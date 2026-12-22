@@ -1,4 +1,7 @@
-﻿namespace ProjectEternity.GameScreens.BrightSkyScreen
+﻿using System;
+using System.IO;
+
+namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// Where Bright Sky finds Dark Cloud 2's files once imported, apart from Dark Cloud's (BrightSkyContent) so both games' files can share names.
@@ -49,6 +52,7 @@
         /// </summary>
         public const string InterfaceTextureFolder = "interface";
         public const string FramePicture = "frame";
+        public const string SecondFramePicture = "frame2";
         public const string StatusIconPicture = "status_icon";
         public const string ItemIconPicture = "itemicon";
         public const string WeaponIconPicture = "wepicon";
@@ -98,6 +102,7 @@
         /// (chr_bg, chr0) in Textures/menu, with the menu texts it shows (allmenu.mes of men0.pac, kept as the game has it).
         /// </summary>
         public const string PartnerMenuScriptName = "chrchg.cfg";
+        public const string CharacterMenuPictureName = "chr0";
         public const string MenuMessageName = "allmenu.mes";
 
         /// <summary>
@@ -113,14 +118,53 @@
         public const string RandomCircleSoundBank = "sp_011";
 
         /// <summary>
-        /// The event system messages (meswin/usa/sysmes.mes, MakeMesWin's buffer: 60 to 63 when a character falls) in Data/menu.
+        /// The village's building menu (CEditMenu): the forms of men0.pac's geo.cfg in Data/menu and the pictures of georama0.pac's g.img in
+        /// Textures/menu (geo, geobg3, geoname, menudl).
+        /// </summary>
+        public const string VillageMenuScriptName = "geo.cfg";
+        public const string VillageMenuPictureName = "geo";
+        public const string VillageMenuBackPictureName = "geobg3";
+        public const string VillageMenuTitlePictureName = "geoname";
+
+        /// <summary>
+        /// The shops' menu (CShopMenu): its forms, the shops' names and the goods and prices of each chapter in Data/menu, its picture and the trade
+        /// board's in Textures/menu, the sound bank of a sale.
+        /// </summary>
+        public const string ShopMenuScriptName = "shop.cfg";
+        public const string ShopNameFile = "shopname.mes";
+        public const string ShopListFileStart = "shopusa";
+        public const string ShopMenuPictureName = "shop";
+        public const string TradeBoardPictureName = "makebrd";
+        public const string ShopSoundBank = "SP_042";
+
+        /// <summary>
+        /// The save menu's picture in Textures/menu, and the title's in Textures/title: its logo and its texts.
+        /// </summary>
+        public const string SaveMenuPictureName = "save";
+        public const string TitleTextureFolder = "title";
+        public const string TitleLogoPictureName = "chro";
+        public const string TitleTextPictureName = "moji";
+
+        /// <summary>
+        /// What the party builds with (etc/gsys.pak): the shovel, the arm and the brush, whose info.cfg are in Data/etc and whose models are in
+        /// Models/etc, the cone at the cursor, and the pictures of the building effects.
+        /// </summary>
+        public const string BuildFolder = "etc/";
+        public const string ShovelPackPath = "etc/sukkopu.chr";
+        public const string ArmPackPath = "etc/a_mu.chr";
+        public const string BrushPackPath = "etc/hake.chr";
+        public const string ConeModelPath = "etc/cone.mds";
+        public const string BuildEffectPicture = "haichi_eff";
+
+        /// <summary>
+        /// The event system messages (meswin/sysmes_1.mes, MakeMesWin's buffer: 60 to 63 when a character falls) in Data/menu.
         /// </summary>
         public const string EventMessageName = "sysmes.mes";
 
         /// <summary>
-        /// What the monsters of the first dungeon say to Monica in their form (dungeon/msg/mostalk0_1.txt: @param lines, one per placed monster).
+        /// What the monsters of a dungeon say to Monica in their form (dungeon/msg/mostalk0_1.txt for the first: @param lines, one per placed monster).
         /// </summary>
-        public const string MonsterTalkPath = "dungeon/msg/mostalk0_1.txt";
+        private const string MonsterTalkPathStart = "dungeon/msg/mostalk";
 
         /// <summary>
         /// The random circle's ring (event/dng/ring.chr, its info.cfg as ring.cfg in Data/event/dng) and the coin of event 1120 (randomcoin.chr),
@@ -141,14 +185,225 @@
         public const string FloorCircleScriptPath = "dungeon/articles/ring_loop.cfg";
 
         /// <summary>
+        /// The treasure boxes: each floor's box (tbox0.chr of its map folder: the box with its lid, and tbox_a.mds, its collision, kept in
+        /// Data), the item table of each dungeon (tbox_d0<n>.cfg) and the red mark over a character by something to use (bikkuri_aka).
+        /// </summary>
+        public const string TreasureBoxPackName = "tbox0.chr";
+        public const string TreasureBoxModelName = "tbox0.chr__tbox0.mds";
+        public const string TreasureBoxShadowName = "tbox1.mds";
+        public const string TreasureBoxCollisionName = "tbox_a.mds";
+        public const string RedMarkModelPath = "dungeon/articles/pack01_1.chr__bikkuri_aka.mds";
+
+        /// <summary>
+        /// The models of event 1100 (a treasure box opened), the info.cfg of the ones that move as .cfg in Data: the light of an item got
+        /// (itemget), the clown and its smoke, its hands' smoke, and the box of each hand.
+        /// </summary>
+        public static readonly string[] ArrayTreasureEventPackPath = { "effect/itemget.chr", "event/tbox/p00_41a.chr", "event/tbox/p00_27a_ex.chr",
+            "event/tbox/p00_27a_ex_l.chr", "event/tbox/p00_27a_ex_r.chr" };
+        public const string ItemGetModelPath = "effect/itemget.chr__itemget.mds";
+        public const string ItemGetScriptPath = "effect/itemget.cfg";
+        public const string ClownModelPath = "event/tbox/p00_41a.chr__p00_41a.mds";
+        public const string ClownScriptPath = "event/tbox/p00_41a.cfg";
+        public const string ClownSmokeModelPath = "event/tbox/p00_27a_ex.chr__p00_27a_ex.mds";
+        public const string ClownSmokeScriptPath = "event/tbox/p00_27a_ex.cfg";
+        public const string ClownLeftSmokeModelPath = "event/tbox/p00_27a_ex_l.chr__p00_27a_ex_l.mds";
+        public const string ClownLeftSmokeScriptPath = "event/tbox/p00_27a_ex_l.cfg";
+        public const string ClownRightSmokeModelPath = "event/tbox/p00_27a_ex_r.chr__p00_27a_ex_r.mds";
+        public const string ClownRightSmokeScriptPath = "event/tbox/p00_27a_ex_r.cfg";
+        public const string ClownLeftBoxModelPath = "event/tbox/l_box.chr__l_box.mds";
+        public const string ClownRightBoxModelPath = "event/tbox/r_box.chr__r_box.mds";
+        public const string ClownSoundBank = "sp_010";
+
+        /// <summary>
+        /// The dungeon's floors (menu/dngmap/dflr<n>.cfg: the time and the task of each floor's medals) and their English titles
+        /// (menu/1/flrtitle<n>.txt), n the dungeon counted from 0, kept in Data/menu.
+        /// </summary>
+        public const string FloorTaskFileStart = "dflr";
+        public const string FloorTitleFileStart = "flrtitle";
+
+        /// <summary>
+        /// A floor cleared (func_1c8c0): its English words (senmetu of dungeon/image/senmetsu/usa/finish.img) in Textures/event, and its jingle.
+        /// </summary>
+        public const string FloorClearBankPath = "dungeon/image/senmetsu/usa/finish.img";
+        public const string EventTextureFolder = "event";
+        public const string FloorClearPicture = "senmetu";
+        public const string FloorClearSoundBank = "SP_000";
+
+        /// <summary>
+        /// What Max and Monica say then (SOUND.DAT's 8500160.wav and 8510170.wav), one entry to each character's number.
+        /// </summary>
+        public const string FloorClearVoiceBank = "FloorClearVoice";
+
+        /// <summary>
+        /// The motion packs the dungeon scripts load onto Max and Monica (_LOAD_MOTION: c01b_miss.chr, c01b_win.chr), by the character's model.
+        /// </summary>
+        public const string ExtraMotionFolder = "dungeon/chara/";
+        private const string GeostoneMotionEnd = "_gio.chr";
+
+        /// <summary>
+        /// The motion packs of the dungeons' locked doors (c01d02gkey.chr), loaded the same way.
+        /// </summary>
+        public const string DoorMotionFolder = "event/dng_inout/";
+        private const string CanyonDoorMotionEnd = "d03gkey.chr";
+
+        /// <summary>
+        /// GetItemFilePath: the folders of the items' own models, and what follows a weapon's name (wep_t/wm001_item.chr).
+        /// </summary>
+        public const string ItemModelFolder = "item/";
+        public const string WeaponItemModelFolder = "wep_t/";
+        public const string WeaponItemSuffix = "_item";
+
+        /// <summary>
+        /// keydoor_key_index: the door key item of each dungeon (the third has none); the fifth dungeon's floors from 17 (counted from 0) take
+        /// the White Wind Vase.
+        /// </summary>
+        public static readonly int[] ArrayDoorKey = { 338, 340, -1, 343, 346, 349, 351 };
+
+        /// <summary>
         /// The command window's names (system.mes of meswin/usa, 5000 + the command) in Data/menu.
         /// </summary>
         public const string SystemMessageName = "system.mes";
 
         /// <summary>
-        /// The English messages of the first dungeon's events (dungeon/msg/d01_1.mes, d01_0 being the Japanese ones), such as its gate's.
+        /// The English messages of the dungeons' events (dungeon/msg/d01_1.mes, d01_0 being the Japanese ones), such as its gate's.
         /// </summary>
         public const string DungeonMessagePath = "dungeon/msg/d01_1.mes";
+
+        /// <summary>
+        /// The story events: the end of the English scripts' names, of the dungeons (GridDungeon) as well as of the maps (FinishedRoom), and the folders of its scenes: the English subtitles (_1.txt), their pictures and the packs of their characters, whose
+        /// info.cfg is written as Data/event/.../pack.cfg and the TEX_ANIME text of their picture banks as pack_texanime.cfg.
+        /// </summary>
+        public const string StoryScriptEnd = "_1.stb";
+        public const string RoomEventExtension = ".cfg";
+        public static readonly string[] ArrayStoryEventFolder = { "event/e100/e103", "event/e100/e104", "event/e100/e107", "event/e100/e108",
+            "event/e100/e110", "event/e100/e111", "event/helpreceiver", "event/e100/e101", "event/e100/e102", "event/e100/e105", "event/e100/e106",
+            "event/e100/e109", "event/e200/e201", "event/e200/e202", "event/train/steam", "event/itemget_ev", "event/basic_evmot", "event/e200/e215",
+            "event/e200/e220", "event/e200/e230", "event/e200/e235", "event/e200/e240", "event/e200/e245", "event/e200/e247", "event/e200/e253",
+            "event/e200/e255", "event/e200/e256", "event/e200/e257", "event/e200/e260", "event/e600/e624",
+            "event/e200/e203", "event/e200/e204", "event/e200/e205", "event/e200/e206", "event/e200/e207", "event/e200/e209", "event/e200/e212", "event/e500/e500",
+            "event/e00/e80", "event/LM/e250r", "event/e200/e208", "event/e200/e250", "event/e200/e254", "event/e200/e270", "event/e200/e272", "event/e200/e275",
+            "event/e200/e277", "event/e200/e280", "event/e200/e285", "event/e500/e522", "event/e500/e523", "event/time_gate/blue", "event/time_gate/red",
+            "event/e300/e300", "event/e300/e302", "event/e300/e304", "event/e300/e305", "event/e300/e306", "event/e300/e307", "event/e300/e308", "event/e300/e312",
+            "event/e300/e314", "event/e300/e315", "event/e300/e316", "event/e300/e317", "event/e300/e320", "event/e300/e324", "event/e300/e328", "event/e300/e330",
+            "event/e300/e332", "event/e300/e336", "event/e300/e340", "event/e300/e344", "event/e300/e348", "event/e300/e352", "event/e300/e356", "event/e300/e360",
+            "event/e300/e364", "event/e300/e368", "event/e300/e372", "event/e300/e376", "event/e600/e628", "event/e400/e424", "event/d03", "event/LM/mo_vs_gil2",
+            "event/e400/e400", "event/e400/e402", "event/e400/e404", "event/e400/e406", "event/e400/e408", "event/e400/e410", "event/e400/e412",
+            "event/e400/e414", "event/e400/e416", "event/e400/e420", "event/e400/e428", "event/e400/e432", "event/e400/e434", "event/e400/e436",
+            "event/e400/e438", "event/e400/e440", "event/e400/e444", "event/e400/e448", "event/e400/e452", "event/e400/e456", "event/e400/e460",
+            "event/e400/e464", "event/e400/e468", "event/e400/boss", "event/e400/d04b01", "event/e400/s27", "event/e600/e632", "event/e200/e283" };
+
+        /// <summary>
+        /// The packs of an item's model, the ones the scenes hand over, the townspeople who stand in the scenes' maps and the sky of the day.
+        /// </summary>
+        public const string ItemPackFolder = "item/";
+        public const string EquipmentPackFolder = "mainchr/";
+        public const string RidepodPartPackFolder = "dungeon/robo/";
+        public static readonly string[] ArrayStoryPackPath = { "item/helpreceiver.chr", "item/camera.chr", "item/d02gkey.chr", "chara/p01_03a.chr", "event/dng/g01_gkey.chr",
+            "event/dng/key_star.chr", "event/dng_inout/d02nkey_h.chr", "event/dng_inout/kumonosu.chr", "dungeon/monster/e205e.chr", "dungeon/monster/b02a.chr",
+            "dungeon/monster/b02a1.chr", "dungeon/monster/b02a2.chr", "dungeon/monster/b02a3.chr", "dungeon/monster/b02a4.chr", "dungeon/monster/b02a5.chr",
+            "dungeon/monster/b02a6.chr", "dungeon/monster/b02a7.chr", "chara/b04a.chr", "event/nanahige/p02_07a.chr", "item/f_rod.chr", "chara/p00_31a.chr",
+            "chara/p01_06a.chr", "chara/p01_07a.chr", ActionGeoStone.PackPath, "dungeon/chara/c01_gio.chr", "dungeon/chara/c02_gio.chr",
+            "mainchr/wg010.chr", "mainchr/wm004.chr", SavePointPackPath, SaveBookPackPath, RedGatePackPath, RedGateLightPackPath, BlueGatePackPath, BlueGateLightPackPath,
+            "dungeon/monster/e220a.chr", "dungeon/monster/e253e.chr", "dungeon/sphida/bball.chr",
+            "dungeon/sphida/rball.chr", "dungeon/sphida/bgool.chr", "dungeon/sphida/bgool2.chr", "dungeon/sphida/rgool.chr", "dungeon/sphida/rgool2.chr",
+            "dungeon/sphida/gool_end.chr", "event/dng_inout/c01d03gkey.chr", "event/dng_inout/c02d03gkey.chr" };
+
+        /// <summary>
+        /// The time gates of the villages and of their futures, each with the light under it.
+        /// </summary>
+        public const string RedGatePackPath = "effect/tg_maru_red.chr";
+        public const string RedGateLightPackPath = "effect/tg_sita_red.chr";
+        public const string BlueGatePackPath = "effect/tg_maru_blue.chr";
+        public const string BlueGateLightPackPath = "effect/tg_sita_blue.chr";
+
+        /// <summary>
+        /// A save point: its circle and the book over it.
+        /// </summary>
+        public const string SavePointPackPath = "effect/savepoint.chr";
+        public const string SaveBookPackPath = "effect/book.chr";
+
+        /// <summary>
+        /// The other people who can live in the village of Sindain.
+        /// </summary>
+        public static readonly string[] ArrayResidentPackPath = { "chara/p01_01a.chr", "chara/p01_02a.chr", "chara/p01_04a.chr", "chara/p01_05a.chr", "chara/p01_08a.chr",
+            "chara/p01_09a.chr", "chara/p01_10a.chr", "chara/p01_11a.chr", "chara/p01_12a.chr", "chara/p01_13a.chr", "chara/p01_14a.chr", "chara/p01_15a.chr",
+            "chara/p01_16a.chr", "chara/p01_17a.chr", "chara/p01_18a.chr", "chara/p01_25a.chr", "chara/p01_27a.chr", "chara/p01_29a.chr", "chara/p01_30a.chr",
+            "chara/p01_31a.chr", "chara/p01_32a.chr", "chara/p00_13a.chr" };
+
+        /// <summary>
+        /// The people of Jurak Mall, of the Starlight Temple and of the Luna Lab.
+        /// </summary>
+        public static readonly string[] ArrayFuturePackPath = { "chara/p03_01a.chr", "chara/p03_02a.chr", "chara/p03_03a.chr", "chara/p03_04a.chr", "chara/p00_19a.chr",
+            "chara/p00_16a.chr", "chara/p03_07a.chr", "chara/p03_08a.chr", "chara/p03_37a.chr", "chara/p01_20a.chr", "chara/p00_25a.chr", "chara/p03_20a.chr", "chara/p03_22a.chr",
+            "chara/p03_24a.chr", "chara/p03_38a.chr", "chara/p03_39a.chr", "chara/p03_11a.chr", "chara/p03_34a.chr", "chara/p03_35a.chr", "chara/p03_36a.chr",
+            "chara/p00_32a.chr" };
+
+        /// <summary>
+        /// The skies of the day, the evening, the night and the morning, and their suns and moon.
+        /// </summary>
+        public static readonly string[] ArraySkyModelPath =
+        {
+            "map/def.sky__sky0.mds", "map/def.sky__sky1.mds", "map/def.sky__sky2.mds", "map/def.sky__sky3.mds",
+        };
+        public static readonly string[] ArraySunModelPath =
+        {
+            "map/def.sky__sky0_1.mds", "map/def.sky__sky1_1.mds", "map/def.sky__sky2_1.mds", "map/def.sky__sky3_1.mds",
+        };
+        public const string StoryTextEnd = "_1.txt";
+        public const string DefeatTextPath = "event/boss_btl_lose_1.txt";
+        public const string DefeatPicturePath = "dungeon/image/gameover.img";
+
+        public const string TownspersonPackFolder = "chara/";
+
+        /// <summary>
+        /// The parts of each village (gpi), its first layout and its river (cfg), and what the future asks of all of them (geo1.cfg).
+        /// </summary>
+        public const string SindainPartPath = "map/g/g01/g011.gpi";
+        public const string SindainLayoutPath = "map/g/g01/g01.cfg";
+        public const string BalanceValleyPartPath = "map/g/g02/g021.gpi";
+        public const string BalanceValleyLayoutPath = "map/g/g02/g02.cfg";
+        public const string VeniccioPartPath = "map/g/g03/g031.gpi";
+        public const string VeniccioLayoutPath = "map/g/g03/g03.cfg";
+        public const string VillageConditionPath = "geo1.cfg";
+
+        /// <summary>
+        /// The picture the scripts show as the party walks into a dungeon (_IMG_SET_NAME "logo_d01"), the first dungeon's being logo_d00.
+        /// </summary>
+        public const string DungeonTitleFolder = "dungeon/image/s_title/usa/";
+        public const string DungeonTitleStart = "logo_d";
+        public const string TextureAnimationEnd = "_texanime.cfg";
+
+        /// <summary>
+        /// The starting clothes Max and Monica wear in the events' own exports, whose picture banks hold their usual face animations.
+        /// </summary>
+        public const string EventCostumePath = "mainchr/c01fuku3.chr";
+        public const string MonicaCostumePath = "mainchr/c02fuku1.chr";
+        private const string EventCostumeModelEnd = "__c01b.mds__c01fuku3.chr__sh001.chr__ha001.chr";
+        private const string MonicaCostumeModelEnd = "__c02a.mds__c02fuku1.chr__bo001.chr__ac000.chr";
+
+        /// <summary>
+        /// Max's and Monica's models with all their clothes (_LOAD_CHARA), and the motions of most of their scenes.
+        /// </summary>
+        public const string MaxEventPath = "chara/c01_base.chr";
+        public const string MonicaEventPath = "chara/c02_base.chr";
+        public const string MaxFaceEventPath = "chara/c01_event.chr";
+
+        /// <summary>
+        /// The motions of their own packs, which come first in their event models; the ones after them there are the ones of the extra packs.
+        /// </summary>
+        private const int MaxMotionCount = 46;
+        private const int MonicaMotionCount = 41;
+
+        /// <summary>
+        /// The story events' voices (SOUND.DAT's 1030010.wav), one entry to each line's number.
+        /// </summary>
+        public const string StoryVoiceBank = "StoryVoice";
+
+        /// <summary>
+        /// The sounds of the menus and of the messages.
+        /// </summary>
+        public const string SystemSoundBank = "SY_000";
+        public const string BaseSoundBank = "BS_110";
 
         /// <summary>
         /// The quick change's strip (change_logo of the English img/esystem1.img, a 256 by 64 row for each character) in Textures/menu.
@@ -173,6 +428,61 @@
         public const string LockOnModelPath = "dungeon/articles/pack01_1.chr__cursor.mds";
 
         /// <summary>
+        /// A model of the pack that BodyModelPath's model comes from (a body wearing clothes has more names after its own).
+        /// </summary>
+        public static string GetPackShadowPath(string BodyModelPath, string ShadowModelName)
+        {
+            return BodyModelPath.Substring(0, BodyModelPath.IndexOf(PackSeparator, StringComparison.Ordinal) + PackSeparator.Length) + ShadowModelName;
+        }
+
+        public static string GetMonsterTalkPath(int DungeonNumber)
+        {
+            return MonsterTalkPathStart + (DungeonNumber - GridDungeon.FirstDungeon) + StoryTextEnd;
+        }
+
+        /// <summary>
+        /// The clothes of a party member's event model, the end of that model's name after its pack and the number of motions of its own pack.
+        /// </summary>
+        public static string GetEventCostumePath(int CharacterNumber)
+        {
+            if (CharacterNumber == ActionCharacter.CharacterMonica)
+            {
+                return MonicaCostumePath;
+            }
+
+            return EventCostumePath;
+        }
+
+        public static string GetEventCostumeModelEnd(int CharacterNumber)
+        {
+            if (CharacterNumber == ActionCharacter.CharacterMonica)
+            {
+                return MonicaCostumeModelEnd;
+            }
+
+            return EventCostumeModelEnd;
+        }
+
+        public static int GetEventMotionCount(int CharacterNumber)
+        {
+            if (CharacterNumber == ActionCharacter.CharacterMonica)
+            {
+                return MonicaMotionCount;
+            }
+
+            return MaxMotionCount;
+        }
+
+        /// <summary>
+        /// Whether the import gave Max's and Monica's own models the motions of a pack.
+        /// </summary>
+        public static bool IsPartyMotionPack(string PackPath)
+        {
+            return (PackPath.StartsWith(ExtraMotionFolder, StringComparison.Ordinal) && !PackPath.EndsWith(GeostoneMotionEnd, StringComparison.Ordinal))
+                || (PackPath.StartsWith(DoorMotionFolder, StringComparison.Ordinal) && !PackPath.EndsWith(CanyonDoorMotionEnd, StringComparison.Ordinal));
+        }
+
+        /// <summary>
         /// A thrown item's model (ItemBaseData: dungeon/articles/item01b.chr, one pack of each model), by its name.
         /// </summary>
         public static string GetThrowItemModelPath(string ModelName)
@@ -186,6 +496,8 @@
         /// </summary>
         public const string SoundsPath = "Content/Bright Sky 2/Sounds/";
         public const string ModelExtension = ".glb";
+        public const string PictureExtension = ".png";
+        public const string PackSeparator = "__";
         public const string MapExtension = ".map";
         public const string ModelPackExtension = ".mpk";
         public const string PackInfoName = "info.cfg";
@@ -304,6 +616,79 @@
             return 0;
         }
 
+        /// <summary>
+        /// GetKeyDoorIndex: the door key of each dungeon, the White Wind Vase from the fifth dungeon's eighteenth floor.
+        /// </summary>
+        public static int GetDoorKey(int DungeonIndex, int FloorIndex)
+        {
+            if (DungeonIndex == RopeDungeon && FloorIndex >= RopeFloor)
+            {
+                return DarkCloud2ItemTable.ItemWhiteWindVase;
+            }
+
+            if (DungeonIndex >= 0 && DungeonIndex < ArrayDoorKey.Length)
+            {
+                return ArrayDoorKey[DungeonIndex];
+            }
+
+            return 0;
+        }
+
+        /// <summary>
+        /// GetItemFilePath: the pack of the item's model, by what the item is used for.
+        /// </summary>
+        public static string GetItemPackPath(DarkCloud2ItemInfo Info)
+        {
+            string Folder = ItemPackFolder;
+            if (Info.UsedType == DarkCloud2ItemInfo.UsedTypes.Weapon || Info.UsedType == DarkCloud2ItemInfo.UsedTypes.Costume)
+            {
+                Folder = EquipmentPackFolder;
+            }
+            else if (Info.UsedType == DarkCloud2ItemInfo.UsedTypes.RidepodPart)
+            {
+                Folder = RidepodPartPackFolder;
+            }
+
+            return Folder + Info.FileName + CharacterPackExtension;
+        }
+
+        /// <summary>
+        /// GetItemFilePath: the item's own model, relative to Models without its extension, or an empty text when the import has none. A weapon's is
+        /// among the weapons' (wep_t); the model inside may not bear its file's name.
+        /// </summary>
+        public static string GetItemModelPath(DarkCloud2ItemInfo Info)
+        {
+            string Folder = ItemModelFolder;
+            string FileStart = Info.FileName + ".chr__";
+            if (Info.UsedType == DarkCloud2ItemInfo.UsedTypes.Weapon)
+            {
+                Folder = WeaponItemModelFolder;
+                FileStart = Info.FileName + WeaponItemSuffix + ".chr__";
+            }
+
+            if (Info.FileName == string.Empty || !Directory.Exists(ModelsPath + Folder))
+            {
+                return string.Empty;
+            }
+
+            string[] ArrayModelPath = Directory.GetFiles(ModelsPath + Folder, FileStart + "*" + ModelExtension);
+            if (ArrayModelPath.Length == 0)
+            {
+                return string.Empty;
+            }
+
+            string ModelName = Path.GetFileName(ArrayModelPath[0]);
+            return Folder + ModelName.Substring(0, ModelName.Length - ModelExtension.Length);
+        }
+
+        /// <summary>
+        /// The item table of a dungeon's treasure boxes, such as Data/dungeon/cfg_file/tbox_d01.cfg.
+        /// </summary>
+        public static string GetTreasureTablePath(int Dungeon)
+        {
+            return DataPath + RoomScriptFolder + "tbox_d0" + Dungeon + RoomScriptExtension;
+        }
+
         public static string GetPickupBankName(int DungeonIndex, int FloorIndex)
         {
             if (DungeonIndex != PickupSplitDungeon)
@@ -321,7 +706,15 @@
 
         public static string GetTexturePath(string TextureFolder, string PictureName)
         {
-            return TexturesPath + TextureFolder + "/" + PictureName + ".png";
+            return TexturesPath + TextureFolder + "/" + PictureName + PictureExtension;
+        }
+
+        /// <summary>
+        /// The event boxes a finished map keeps beside its .map, such as Data/map/s/s06/s06.cfg.
+        /// </summary>
+        public static string GetRoomEventPath(string RoomFolder, string RoomName)
+        {
+            return DataPath + RoomFolder + "/" + RoomName + RoomEventExtension;
         }
 
         /// <summary>

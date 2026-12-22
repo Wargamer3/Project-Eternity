@@ -90,7 +90,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return GetTargetSpellScore(Spell, HandSpellContext, SpellCost, GetExpectedDiscardCost(HandSpell), out BestSpellContext);
         }
 
-        public TerrainSorcererStreet GetTerritoryAbilityTargetForAI(TerrainSorcererStreet SourceTerritory, out long BestAbilityValue)
+        public SpellActivationContext GetTerritoryAbilitySpellContextForAI(TerrainSorcererStreet SourceTerritory, out long BestAbilityValue)
         {
             BestAbilityValue = 0;
             if (!ActionPanelUseTerritoryAbility.CanUseTerritoryAbility(Map, SpellUser, SourceTerritory))
@@ -116,18 +116,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SpellActivationContext SpellContext = new SpellActivationContext(PreviewAbility);
             Params.GlobalSpellContext = SpellContext;
             Params.AIEffectPreview = new AIEffectPreview(SpellContext);
-            TerrainSorcererStreet AbilityTargetTerritory = null;
+            SpellActivationContext AISelectedSpellContext = null;
             if (Spell.Target.PreviewForAI(Spell))
             {
                 BestAbilityValue = GetTargetSpellScore(Spell, SpellContext, AbilityCost, 0, out SpellActivationContext BestSpellContext);
                 if (BestSpellContext != null && BestAbilityValue > 0)
                 {
-                    AbilityTargetTerritory = BestSpellContext.Terrain;
+                    AISelectedSpellContext = BestSpellContext;
                 }
             }
             Params.AIEffectPreview = null;
 
-            return AbilityTargetTerritory;
+            return AISelectedSpellContext;
         }
 
         private long GetTargetSpellScore(ManualSkill Spell, SpellActivationContext SpellContext, int SpellCost, long EstimatedDiscardCost, out SpellActivationContext BestSpellContext)

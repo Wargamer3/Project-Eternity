@@ -10,6 +10,13 @@ namespace ProjectEternity.Editors.RacingMapEditor
     /// </summary>
     public static class TrackMarkerCube
     {
+        /// <summary>
+        /// How far the arrow's tip is from the cube's center, for a cube of half size 1.
+        /// </summary>
+        private const float ArrowLength = 2.5f;
+        private const float ArrowHalfWidth = 0.35f;
+        private const float ArrowHeight = 0.7f;
+
         public static VertexPositionColor[] CreateVertices(Color MarkerColor)
         {
             List<VertexPositionColor> ListVertex = new List<VertexPositionColor>();
@@ -21,6 +28,32 @@ namespace ProjectEternity.Editors.RacingMapEditor
             AddFace(ListVertex, -Vector3.UnitZ, Vector3.UnitX, Vector3.UnitY, Color.Lerp(MarkerColor, Color.Black, 0.4f));
 
             return ListVertex.ToArray();
+        }
+
+        /// <summary>
+        /// The cube with an arrow out of its front face, -Z. The arrow's tip is level with the object's top, which is -Y as the world's up is.
+        /// </summary>
+        public static VertexPositionColor[] CreateOrientedVertices(Color MarkerColor)
+        {
+            List<VertexPositionColor> ListVertex = new List<VertexPositionColor>(CreateVertices(MarkerColor));
+            Vector3 Tip = new Vector3(0f, -1f, -ArrowLength);
+            Vector3 TopLeft = new Vector3(-ArrowHalfWidth, -1f, -1f);
+            Vector3 TopRight = new Vector3(ArrowHalfWidth, -1f, -1f);
+            Vector3 BottomLeft = new Vector3(-ArrowHalfWidth, -1f + ArrowHeight, -1f);
+            Vector3 BottomRight = new Vector3(ArrowHalfWidth, -1f + ArrowHeight, -1f);
+            AddTriangle(ListVertex, TopLeft, TopRight, Tip, Color.Lerp(MarkerColor, Color.White, 0.5f));
+            AddTriangle(ListVertex, TopLeft, BottomLeft, Tip, Color.Lerp(MarkerColor, Color.Black, 0.3f));
+            AddTriangle(ListVertex, TopRight, BottomRight, Tip, Color.Lerp(MarkerColor, Color.Black, 0.3f));
+            AddTriangle(ListVertex, BottomLeft, BottomRight, Tip, Color.Lerp(MarkerColor, Color.Black, 0.6f));
+
+            return ListVertex.ToArray();
+        }
+
+        private static void AddTriangle(List<VertexPositionColor> ListVertex, Vector3 Corner1, Vector3 Corner2, Vector3 Corner3, Color TriangleColor)
+        {
+            ListVertex.Add(new VertexPositionColor(Corner1, TriangleColor));
+            ListVertex.Add(new VertexPositionColor(Corner2, TriangleColor));
+            ListVertex.Add(new VertexPositionColor(Corner3, TriangleColor));
         }
 
         private static void AddFace(List<VertexPositionColor> ListVertex, Vector3 Normal, Vector3 AxisU, Vector3 AxisV, Color FaceColor)

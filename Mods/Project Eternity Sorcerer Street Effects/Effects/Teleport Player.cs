@@ -59,6 +59,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(_TravelAnimationPath);
         }
 
+        public override void PreloadContent()
+        {
+            if (_TravelAnimationPath.Length > 0)
+            {
+                Params.Map.WorldAnimations.Preload(new List<string> { Params.Map.WorldAnimations.GetAnimationPath(_TravelAnimationPath) });
+            }
+        }
+
         public override bool CanActivate()
         {
             SorcererStreetBattleContext Context = Params.GlobalContext;

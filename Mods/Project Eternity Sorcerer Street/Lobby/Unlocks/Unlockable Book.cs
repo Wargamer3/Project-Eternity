@@ -80,8 +80,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 UnlockConditions.IsUnlocked = true;
             }
 
-            ConditionsOwner.UnlockInventory.RootBookContainer.ListLockedBook.Remove(this);
-            ConditionsOwner.UnlockInventory.RootBookContainer.ListUnlockedBook.Add(this);
+            ConditionsOwner.UnlockInventory.RootBookContainer.AddToUnlockedInAllFolders(this);
             BookToBuy = CardBook.GetCardBook(Path, ConditionsOwner.Inventory.GlobalBook, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
 
             if (UnlockQuantity > 0)

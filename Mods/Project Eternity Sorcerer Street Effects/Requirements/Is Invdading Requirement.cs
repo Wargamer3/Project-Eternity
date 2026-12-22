@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivatePassive()
         {
-            return Params.GlobalContext.SelfCreature.Creature != Params.GlobalContext.ActiveTerrain.DefendingCreature;
+            return Params.GlobalContext.SelfCreature == Params.GlobalContext.InvaderCreature;
         }
 
         public override BaseSkillRequirement Copy()

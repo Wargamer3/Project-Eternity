@@ -69,14 +69,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const int NoProgram = -1;
 
+        public enum FishingBoards { None, Exchange, Records }
         public enum MapJumps { None, NextFloor, LeaveDungeon, Map, Interior, Outside }
 
         /// <summary>
         /// _SET_RETURN_CODE's codes the town reads (ED_EVENT_RETURN_*): into an interior, out of it, to talk with the villager.
         /// </summary>
         public const int InteriorReturnCode = 4;
+        public const int MapJumpReturnCode = 99;
         public const int OutsideReturnCode = 7;
         public const int TalkReturnCode = 9;
+        public const int FishingReturnCode = 11;
 
         /// <summary>
         /// _FADEOUT_TO_EVENT not called (EdEventInfo.fadeout_event_no -1), _GOTO_OUTSIDE without a town program, no talk menu.
@@ -159,7 +162,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int NoHandlePlot = -1;
 
         /// <summary>
-        /// A handle that takes no whole fixed part (ArrayHandlePart).
+        /// A handle that takes no part of the map (ArrayHandlePart).
         /// </summary>
         private const int NoHandlePart = -1;
         private const int NoItem = -1;
@@ -252,6 +255,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsWeaponShown;
 
         /// <summary>
+        /// _SET_WIND: the program's wind in place of the map's, while its speed is above 0.
+        /// </summary>
+        public Vector3 WindDirection;
+        public float WindVelocity;
+
+        /// <summary>
         /// The event camera's roll (CCamera::SetRoll), from the camera keys of a motion (MOTION_KEY_CAMERA_ROLL, in the GameCamera frame's
         /// turn); it stays when the motion stops, until the script ends.
         /// </summary>
@@ -292,6 +301,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsAskingItem;
 
         /// <summary>
+        /// _GOTO_CHANGE_ESA: the item asked for is a bait, chosen on the fishing board, which refuses the others.
+        /// </summary>
+        public bool IsAskingBait;
+
+        /// <summary>
+        /// _GOTO_FP_CHANGE and _GOTO_FISH_RANKING: the board the script waits for.
+        /// </summary>
+        public FishingBoards AskedFishingBoard;
+
+        /// <summary>
+        /// The character with the rod that _LOAD_MAIN_CHARA put in the place of the town's; null for the town's own.
+        /// </summary>
+        public DungeonEventCharacter FishingCharacter;
+
+        /// <summary>
         /// _ITEM_USE_WINDOW's item numbers after its answer (item_select_list, up to 16): an item of the list given to the script is used up
         /// when the script named any (item_select_filtered, the window's vanish), as EventItemSelectKey reads the first 13 down to the first
         /// number under ITEM_DUNGEON_START. Every dungeon script so far names none: any item is answered and kept.
@@ -306,10 +330,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsAskingExit;
 
         /// <summary>
+        /// _NAME_REGISTRY: the script waits until the screen's name board names the character of this number.
+        /// </summary>
+        public bool IsAskingName;
+        public int NamedCharacter;
+
+        /// <summary>
         /// _SET_NPC_MOTION on the main character while no model stands for it: the player's motion, and the tick it was set on.
         /// </summary>
         public int PlayerMotion;
         public int PlayerMotionSerial;
+
+        /// <summary>
+        /// The keys a tick the script gives the player's motion, or OwnMotionSpeed; whether the player's steps sound in the scene
+        /// (_SET_NPC_FOOT_SOUND(2, -1)) and on which ground (_SET_NPC_FLOOR_ID).
+        /// </summary>
+        public float PlayerMotionSpeed;
+        public bool IsPlayerFootSoundOn;
+        public int PlayerFootSound;
+        public const float OwnMotionSpeed = -1f;
+        private const int FootSoundOnMode = 2;
 
         /// <summary>
         /// Where the script sends the player once it ends: _RUN_SCRIPT_NO(100) to the next floor, _MAP_JUMP out of the dungeon.
@@ -375,6 +415,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<DungeonEventSprite> ListTableSprite;
 
         /// <summary>
+        /// SpriteTableBack (_DRAW_BG_SPRITE): the pictures drawn over the map and behind the characters, such as Brownboo's sky as the moon ship's
+        /// light falls (e211_1).
+        /// </summary>
+        public readonly List<DungeonEventSprite> ListBackSprite;
+
+        /// <summary>
         /// _RESET_CAMERA and _RESET_CAMERA_ANGLE: once the script ends (BtSystemScriptAfter) the camera turns to the player's facing plus
         /// CameraResetYaw (EdEventInfo.reset_camera_yaw): pi, behind the player, for _RESET_CAMERA, the script's angle for the other.
         /// </summary>
@@ -404,6 +450,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int FilterAlpha;
 
         private readonly DungeonDefinition Dungeon;
+        private const float NoWind = -1f;
+
         private readonly IDungeonEventHost Host;
         private readonly Random GameRandom;
         private readonly DungeonEventCharacter[] ArrayCharacter;
@@ -421,7 +469,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly string[] ArrayHandleObjectName;
 
         /// <summary>
-        /// The turn _SET_OBJ_ROT last gave each object of the map, which _GET_OBJ_ROT reads back (s15's doors open by adding to it).
+        /// The turn _SET_OBJ_ROT last gave each object of the map outside its parts, which _GET_OBJ_ROT reads back.
         /// </summary>
         private readonly Dictionary<string, Vector3> DicObjectRotation;
 
@@ -431,7 +479,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly int[] ArrayHandlePlot;
 
         /// <summary>
-        /// The whole fixed part (its GROUND line, counted from 0) a handle takes when _HOBJ_FIXPARTS names no frame, as s16's past room.
+        /// The map's part a handle takes by number (_HOBJ_FIXPARTS, _HOBJ_INTERIORPARTS): its frame named by ArrayHandleObjectName, or with no
+        /// name the whole part, as s16's past room and the Turtle that sinks.
         /// </summary>
         private readonly int[] ArrayHandlePart;
         private readonly Vector3[] ArrayHandleOffset;
@@ -455,6 +504,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool IsCharacterHelp;
         private int FadeDirection;
         private float FadeStep;
+
+        /// <summary>
+        /// EditInit's fade in, for the first program of a map: its color, and whether it still has to start.
+        /// </summary>
+        private const int ArrivalFadeTicks = 128;
+        private Color ArrivalFadeColor;
+        private bool IsArrivalFadePending;
         private bool IsFadeDone;
         private int LoadedMusic;
 
@@ -499,6 +555,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private int CameraCharacter;
         private Vector3 CameraCharacterOffset;
+
+        /// <summary>
+        /// _SYNC_CAMERA_REF_OBJ and _SYNC_CAMERA_POS_OBJ: the handles whose place the camera looks at, plus the offset, and stands at each tick, or
+        /// NoHandle.
+        /// </summary>
+        private int CameraReferenceHandle;
+        private Vector3 CameraReferenceOffset;
+        private int CameraPositionHandle;
+
+        /// <summary>
+        /// _SYNC_CHARA_CHARA on the main character (-1) with no model standing for it: the player hangs from the frame of this character, its
+        /// place and turn counted from the frame, until _RELEASE_CHARA_CHARA.
+        /// </summary>
+        private DungeonEventCharacter PlayerParent;
+        private string PlayerParentNode;
+        private Vector3 PlayerLocalPosition;
+        private Vector3 PlayerLocalRotation;
         private int BeeCharacter;
         private Vector3 CameraEyeTarget;
         private Vector3 CameraLookAtTarget;
@@ -531,6 +604,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StartPadDownBits = 0;
             CameraCharacter = NoCameraCharacter;
             CameraCharacterOffset = Vector3.Zero;
+            CameraReferenceHandle = NoHandle;
+            CameraReferenceOffset = Vector3.Zero;
+            CameraPositionHandle = NoHandle;
+            PlayerParent = null;
+            PlayerParentNode = string.Empty;
+            PlayerLocalPosition = Vector3.Zero;
+            PlayerLocalRotation = Vector3.Zero;
+            PlayerMotionSpeed = OwnMotionSpeed;
+            IsPlayerFootSoundOn = false;
+            PlayerFootSound = 0;
             BeeCharacter = NoBeeCharacter;
             Machine = new MonsterScriptMachine(Script);
             Window = new DungeonEventWindow();
@@ -576,6 +659,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FadeOutEvent = NoFadeOutEvent;
             ArrayTalkMessage = null;
             MainCharacterBasePackPath = string.Empty;
+            FishingCharacter = null;
+            IsAskingBait = false;
+            AskedFishingBoard = FishingBoards.None;
             MainCharacterBaseConfigName = string.Empty;
             for (int H = 0; H < ObjectHandleCount; ++H)
             {
@@ -609,7 +695,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArraySavedLighting[L] = new DungeonLighting();
             }
             ListTableSprite = new List<DungeonEventSprite>();
+            ListBackSprite = new List<DungeonEventSprite>();
             LoadedMusic = DungeonMusic.NoMusic;
+            ArrivalFadeColor = Color.Black;
+            IsArrivalFadePending = false;
             ClearFade();
             Initialize();
             WorldOrigin = Vector3.Zero;
@@ -633,6 +722,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public DungeonEventCharacter GetLoadedCharacter(int Index)
         {
             return ArrayCharacter[Index];
+        }
+
+        public byte[] GetTalkMessages()
+        {
+            return ArrayTalkMessage;
         }
 
         /// <summary>
@@ -695,12 +789,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// EdEventMode: a return code (_GOTO_INTERIOR, _GOTO_OUTSIDE) ends the event at the end of the tick that set it, the code after it left
-        /// unrun, as Jack's house goes out after his greeting without Ruby instead of running on into the scene with her.
+        /// A start scene's function (DungeonStartScene) in the world coord of the stairs' frame, which program 100's walk in left (F_34d24's
+        /// _SET_WORLD_COORD on in_2). Only a scene that follows the walk in takes cur_floor. False when it already ended.
+        /// </summary>
+        public bool StartSceneFunction(DungeonStartScene StartScene, Vector3 Origin, float Turn, DungeonSounds PlayerSounds)
+        {
+            PrepareStart(null, PlayerSounds, BoxActionMode, false);
+            WorldOrigin = Origin;
+            WorldTurn = Turn;
+            if (StartScene.FollowsWalkIn)
+            {
+                Machine.RunFunction(StartScene.CodeFunctionOffset, StartScene.FloorNumber - 1, this, null);
+            }
+            else
+            {
+                Machine.RunFunction(StartScene.CodeFunctionOffset, this, null);
+            }
+
+            EndOnDoorReturn();
+            UpdateCharacters();
+            StepObjectAnimations();
+            return IsRunning;
+        }
+
+        /// <summary>
+        /// EdEventMode: a return code (_GOTO_INTERIOR, _GOTO_OUTSIDE, _MAP_JUMP) ends the event at the end of the tick that set it, the code after
+        /// it left unrun, as Jack's house goes out after his greeting without Ruby instead of running on into the scene with her, and as the moon
+        /// chamber (s24) leaves the loop its fight plays in.
         /// </summary>
         private void EndOnDoorReturn()
         {
-            if (ReturnCode == InteriorReturnCode || ReturnCode == OutsideReturnCode)
+            if (ReturnCode == InteriorReturnCode || ReturnCode == OutsideReturnCode || ReturnCode == MapJumpReturnCode
+                || ReturnCode == FishingReturnCode)
             {
                 IsStarted = false;
             }
@@ -717,9 +837,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HasFollowOrbit = false;
             HasBackgroundColor = false;
             HasLighting = false;
+            WindVelocity = NoWind;
             ListTableSprite.Clear();
+            ListBackSprite.Clear();
             ResetsCamera = false;
             ClearFade();
+            if (IsArrivalFadePending)
+            {
+                IsArrivalFadePending = false;
+                StartFade(true, ArrivalFadeTicks, ArrivalFadeColor);
+            }
+
             Battle.Exit();
             Box = EventBox;
             if (EventBox != null)
@@ -756,9 +884,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TalkSelectMessage = 0;
             FadeOutEvent = NoFadeOutEvent;
             IsAskingItem = false;
+            IsAskingBait = false;
+            AskedFishingBoard = FishingBoards.None;
             IsAskingExit = false;
+            IsAskingName = false;
             PlayerMotion = 0;
             PlayerMotionSerial = 0;
+            PlayerMotionSpeed = OwnMotionSpeed;
+            IsPlayerFootSoundOn = false;
+            PlayerFootSound = 0;
             Window.Close();
             foreach (DungeonEventSprite ActiveSprite in ArraySprite)
             {
@@ -773,7 +907,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Update(int NewPadDownBits, int NewPadHeldBits, float NewStickY)
         {
-            if (!IsRunning || IsAskingItem || IsAskingExit)
+            if (!IsRunning || IsAskingItem || IsAskingExit || IsAskingName || AskedFishingBoard != FishingBoards.None)
             {
                 return;
             }
@@ -806,6 +940,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 CameraEye += (CameraEyeTarget - CameraEye) / CameraSpeed;
                 CameraLookAt += (CameraLookAtTarget - CameraLookAt) / CameraSpeed;
                 FollowCameraCharacter();
+                FollowCameraHandles();
             }
 
             UpdateCharacters();
@@ -858,7 +993,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 string ObjectName = ArrayHandleObjectName[ActiveAnimation.Handle];
-                if (ActiveAnimation.Property == DungeonObjectAnimation.Properties.Rotation && ObjectName.Length > 0)
+                int PartIndex = ArrayHandlePart[ActiveAnimation.Handle];
+                if (PartIndex != NoHandlePart)
+                {
+                    if (ActiveAnimation.Property == DungeonObjectAnimation.Properties.Rotation)
+                    {
+                        Host.SetMapPartRotation(PartIndex, ObjectName, ActiveAnimation.Current);
+                    }
+                    else if (ActiveAnimation.Property == DungeonObjectAnimation.Properties.Position)
+                    {
+                        Host.SetMapPartPosition(PartIndex, ObjectName, ActiveAnimation.Current);
+                    }
+                    else if (ActiveAnimation.Property == DungeonObjectAnimation.Properties.Scale)
+                    {
+                        Host.SetMapPartScale(PartIndex, ObjectName, ActiveAnimation.Current);
+                    }
+                }
+                else if (ActiveAnimation.Property == DungeonObjectAnimation.Properties.Rotation && ObjectName.Length > 0)
                 {
                     Host.SetObjectRotation(ObjectName, ActiveAnimation.Current);
                 }
@@ -914,7 +1065,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void AnswerItem(Item GivenItem)
         {
             IsAskingItem = false;
+            IsAskingBait = false;
             Machine.SetIntegerAt(ItemAnswerSlot, GetItemNumber(GivenItem));
+        }
+
+        /// <summary>
+        /// The fishing board closed: the script goes on.
+        /// </summary>
+        public void EndFishingBoard()
+        {
+            AskedFishingBoard = FishingBoards.None;
         }
 
         /// <summary>
@@ -1358,21 +1518,51 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                     break;
 
-                case 24: // _GOTO_FP_CHANGE: the fishing points board; fishing is not ported.
-                case 26: // _GOTO_FISH_RANKING
+                case 24: // _GOTO_FP_CHANGE: the fishing points' exchange opens and the script waits for it.
+                    AskedFishingBoard = FishingBoards.Exchange;
+                    break;
+
+                case 26: // _GOTO_FISH_RANKING: the same with the records.
+                    AskedFishingBoard = FishingBoards.Records;
+                    break;
+
+                case 25: // _GOTO_CHANGE_ESA: the bag's baits, whatever the script lists.
+                    ItemAnswerSlot = CallingMachine.GetReference(A);
+                    ListItemChoice.Clear();
+                    foreach (FishingBait ActiveBait in FishingBait.ArrayBait)
+                    {
+                        ListItemChoice.Add(ActiveBait.ItemNumber);
+                    }
+
+                    IsItemChoiceFiltered = true;
+                    IsAskingItem = true;
+                    IsAskingBait = true;
+                    break;
+
                 case 994: // _SET_FISHING_ESA
+                    Host.SetFishingBait(CallingMachine.GetInteger(A));
+                    break;
+
                 case 995: // _EXIT_FISHING
+                    Host.EndFishing();
+                    break;
+
                 case 996: // _INIT_FISH
+                    Host.PlaceFish(CallingMachine.GetFloat(A), CallingMachine.GetFloat(A + 1), CallingMachine.GetFloat(A + 2), CallingMachine.GetFloat(A + 3));
+                    break;
+
+                case 997: // _GOTO_FISHING: the program ends and the fishing goes on.
+                    Host.StartFishing(FishingCharacter);
+                    ReturnCode = FishingReturnCode;
+                    break;
+
                 case 998: // _LOAD_FISHING_DATA
-                case 999: // _LOAD_MAIN_CHARA: Toan keeps his walking model, since he does not fish.
+                    Host.LoadFishingSpot(CallingMachine.GetInteger(A), CallingMachine.GetFloat(A + 1), CallingMachine.GetFloat(A + 2), CallingMachine.GetFloat(A + 3),
+                        CallingMachine.GetFloat(A + 4), CallingMachine.GetFloat(A + 5), CallingMachine.GetFloat(A + 6));
                     break;
 
-                case 25: // _GOTO_CHANGE_ESA: no bait chosen.
-                    CallingMachine.SetInteger(A, 0);
-                    break;
-
-                case 997: // _GOTO_FISHING: not ported; the villagers the fishing cleared come back and Toan walks on.
-                    Host.LoadVillagers();
+                case 999: // _LOAD_MAIN_CHARA: the town's character with a rod in its hands, or back as it was.
+                    LoadTownCharacter(CallingMachine.GetString(A), CallingMachine.GetString(A + 1), CallingMachine.GetInteger(A + 2) != 0);
                     break;
 
                 case 142: // _NPC_COL: the event characters do not block the player here.
@@ -1508,6 +1698,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         MapJumpEvent = CallingMachine.GetInteger(A + 1);
                     }
+
+                    ReturnCode = MapJumpReturnCode;
                     break;
 
                 case 21: // _SET_DUNGEON_FLOOR: the floor, counted from 0, the next jump to the dungeon's map arrives on.
@@ -1516,33 +1708,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 23: // _MAP_JUMP_BGM_STOP and _MAP_JUMP_BGM_PLAY: Bright Sky's floors start their own music as they load, the boss floor's
                 case 27: // being the one the scene leaves playing.
-                case 149: // _SET_NPC_FOOT_SOUND: the event characters make no footsteps.
                 case 527: // _MAP_TITLE_OFF (now_loading_off): there is no loading title.
                     break;
 
-                case 320: // _HOBJ_FIXPARTS: the handle takes a frame of the map's models, which _SET_OBJ_ROT turns, or with no name the whole part.
-                    Index = CallingMachine.GetInteger(A);
-                    if (Index >= 0 && Index < HandleCount)
+                case 149: // _SET_NPC_FOOT_SOUND: mode 2 turns on the steps of the characters after it; the event characters make none.
+                    for (int C = 1; C < ArgumentCount; ++C)
                     {
-                        ArrayHandleCharacter[Index] = NoCharacter;
-                        ArrayHandlePart[Index] = NoHandlePart;
-                        ArrayHandleNode[Index] = string.Empty;
-                        ArrayHandleObjectName[Index] = CallingMachine.GetString(A + 2);
-                        ArrayHandlePlot[Index] = NoHandlePlot;
-                        ArrayHandleOffset[Index] = Vector3.Zero;
-                        if (ArrayHandleObjectName[Index].Length == 0)
+                        if (CallingMachine.GetInteger(A + C) == MainCharacterNumber && CallingMachine.GetInteger(A) == FootSoundOnMode)
                         {
-                            ArrayHandlePart[Index] = CallingMachine.GetInteger(A + 1);
+                            IsPlayerFootSoundOn = true;
                         }
                     }
                     break;
 
-                case 322: // _HOBJ_INTERIORPARTS: the handle takes a frame of the interior's part (EdEventInfo.interior_parts), the map's models here.
+                case 320: // _HOBJ_FIXPARTS: the handle takes a frame of a fixed part of the map (EdEventInfo.fixed_parts), or with no name the whole part.
+                case 322: // _HOBJ_INTERIORPARTS: the same on the interior's parts (EdEventInfo.interior_parts), the map's parts there.
                     Index = CallingMachine.GetInteger(A);
                     if (Index >= 0 && Index < HandleCount)
                     {
                         ArrayHandleCharacter[Index] = NoCharacter;
-                        ArrayHandlePart[Index] = NoHandlePart;
+                        ArrayHandlePart[Index] = CallingMachine.GetInteger(A + 1);
                         ArrayHandleNode[Index] = string.Empty;
                         ArrayHandleObjectName[Index] = CallingMachine.GetString(A + 2);
                         ArrayHandlePlot[Index] = NoHandlePlot;
@@ -1567,8 +1752,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     SetFollowCamera(CallingMachine, A, ArgumentCount);
                     break;
 
-                case 503: // _INIT_SPRITE: the sprite table empties.
+                case 503: // _INIT_SPRITE: the sprite tables empty.
                     ListTableSprite.Clear();
+                    ListBackSprite.Clear();
                     break;
 
                 case 504: // _DRAW_SPRITE: a sheet's part at its own size at a place of the screen, until _INIT_SPRITE.
@@ -1582,7 +1768,40 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     TableSprite.SourceY = CallingMachine.GetInteger(A + 4);
                     TableSprite.SourceWidth = CallingMachine.GetInteger(A + 5);
                     TableSprite.SourceHeight = CallingMachine.GetInteger(A + 6);
+                    TableSprite.SetTableSize();
                     ListTableSprite.Add(TableSprite);
+                    break;
+
+                case 516: // _DRAW_BG_SPRITE: the same behind the characters (SpriteTableBack), until _INIT_SPRITE.
+                    DungeonEventSprite BackSprite = new DungeonEventSprite();
+                    BackSprite.IsEnabled = true;
+                    BackSprite.Layer = 1;
+                    BackSprite.X = CallingMachine.GetInteger(A);
+                    BackSprite.Y = CallingMachine.GetInteger(A + 1);
+                    BackSprite.SheetName = CallingMachine.GetString(A + 2);
+                    BackSprite.SourceX = CallingMachine.GetInteger(A + 3);
+                    BackSprite.SourceY = CallingMachine.GetInteger(A + 4);
+                    BackSprite.SourceWidth = CallingMachine.GetInteger(A + 5);
+                    BackSprite.SourceHeight = CallingMachine.GetInteger(A + 6);
+                    BackSprite.SetTableSize();
+                    ListBackSprite.Add(BackSprite);
+                    break;
+
+                case 158: // _NPC_PLIGHT_INIT: the character's point lights go.
+                    ActiveCharacter = GetCharacter(CallingMachine.GetInteger(A));
+                    if (ActiveCharacter != null)
+                    {
+                        ActiveCharacter.ListPointLight.Clear();
+                    }
+                    break;
+
+                case 159: // _SET_NPC_PLIGHT: a point light for the character: its place, its inner and outer ranges and its colour.
+                    ActiveCharacter = GetCharacter(CallingMachine.GetInteger(A));
+                    if (ActiveCharacter != null)
+                    {
+                        ActiveCharacter.ListPointLight.Add(new DungeonPointLight(GetWorldPosition(GetVector(CallingMachine, A + 1)),
+                            CallingMachine.GetFloat(A + 4), CallingMachine.GetFloat(A + 5), GetVector(CallingMachine, A + 6)));
+                    }
                     break;
 
                 case 507: // _SET_CLIP_POINT: the point (in the event's coordinates) and the distance past which the georama's parts are not drawn.
@@ -1635,7 +1854,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         DungeonEventCharacter LoadedCharacter = LoadCharacter(CallingMachine.GetString(A + 1));
                         if (LoadedCharacter != null && PreviousCharacter != null && LoadedCharacter.Definition.ModelName == LoadedCharacter.Definition.ConfigName)
                         {
-                            LoadedCharacter.SetBaseMotions(PreviousCharacter.Definition, PreviousCharacter.Model);
+                            LoadedCharacter.KeepMotionSets(PreviousCharacter);
                         }
 
                         ArrayCharacter[Index] = LoadedCharacter;
@@ -1654,8 +1873,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 56: // _LOAD_SPRITE_TEXTURE: the screen loads the event battle's sheets with the battle, the sprites theirs by name.
-                case 143: // _INIT_NPC_CLOTH: the cloths are not simulated.
+                case 72: // _LOAD_BG_SPRITE_TEXTURE: the same.
                 case 204: // _SET_MES_FUKIDASHI: the window has no balloon.
+                    break;
+
+                case 143: // _INIT_NPC_CLOTH: the character's cloths at rest.
+                    ActiveCharacter = GetCharacter(CallingMachine.GetInteger(A));
+                    if (ActiveCharacter != null)
+                    {
+                        ActiveCharacter.ClearCloths();
+                    }
+                    break;
+
+                case 156: // _NPC_CLOTH_FLOOR: whether the character's cloths stop at the height it stands at.
+                    ActiveCharacter = GetCharacter(CallingMachine.GetInteger(A));
+                    if (ActiveCharacter != null)
+                    {
+                        ActiveCharacter.HasClothFloor = CallingMachine.GetInteger(A + 1) != 0;
+                    }
                     break;
 
                 case 1065: // _USER_WEAPON_DRAW: the player's weapon drawn or not, with exactly one argument.
@@ -1695,6 +1930,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 152: // _SET_NPC_FLOOR_ID: the character's footstep sound (SetFootSoundID); the event characters play none.
+                    if (CallingMachine.GetInteger(A) == MainCharacterNumber)
+                    {
+                        PlayerFootSound = CallingMachine.GetInteger(A + 1);
+                    }
                     break;
 
                 case 1077: // _INIT_BEE: the character's frames hidden and drawn as a swarm (InitBee, DrawBee).
@@ -1725,9 +1964,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     CameraCharacter = NoCameraCharacter;
                     break;
 
-                case 153: // _NPC_POS_INIT: the characters go back to the world coord's origin, unturned.
+                case 437: // _SYNC_CAMERA_REF_OBJ: the camera keeps looking at the handle's object, plus the offset given with 4 arguments.
+                    CameraReferenceHandle = CallingMachine.GetInteger(A);
+                    CameraReferenceOffset = Vector3.Zero;
+                    if (ArgumentCount == 4)
+                    {
+                        CameraReferenceOffset = GetVector(CallingMachine, A + 1);
+                    }
+                    break;
+
+                case 438: // _RELEASE_CAMERA_REF_OBJ
+                    CameraReferenceHandle = NoHandle;
+                    break;
+
+                case 439: // _SYNC_CAMERA_POS_OBJ: the camera stands at the handle's object.
+                    TakeCamera();
+                    CameraPositionHandle = CallingMachine.GetInteger(A);
+                    break;
+
+                case 440: // _RELEASE_CAMERA_POS_OBJ
+                    CameraPositionHandle = NoHandle;
+                    break;
+
+                case 153: // _NPC_POS_INIT: the characters go back to the world coord's origin, unturned, or to the frame they hang from.
                     for (int C = 0; C < ArgumentCount; ++C)
                     {
+                        if (IsHanging(CallingMachine.GetInteger(A + C)))
+                        {
+                            SetCharacterPosition(CallingMachine.GetInteger(A + C), Vector3.Zero);
+                            SetCharacterRotation(CallingMachine.GetInteger(A + C), Vector3.Zero);
+                            continue;
+                        }
+
                         SetCharacterPosition(CallingMachine.GetInteger(A + C), GetWorldPosition(Vector3.Zero));
                         SetCharacterRotation(CallingMachine.GetInteger(A + C), new Vector3(0f, WorldTurn, 0f));
                     }
@@ -1837,7 +2105,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 54: // _SYNC_CHARA_CHARA: the third character hangs from a frame of the first.
                     ActiveCharacter = GetCharacter(CallingMachine.GetInteger(A + 2));
-                    if (ActiveCharacter != null && ActiveCharacter != GetCharacter(CallingMachine.GetInteger(A)))
+                    if (ActiveCharacter == null && CallingMachine.GetInteger(A + 2) == MainCharacterNumber)
+                    {
+                        PlayerParent = GetCharacter(CallingMachine.GetInteger(A));
+                        PlayerParentNode = CallingMachine.GetString(A + 1);
+                        PlayerLocalPosition = Host.GetPlayerPosition();
+                        PlayerLocalRotation = new Vector3(0f, Host.GetPlayerFacing(), 0f);
+                    }
+                    else if (ActiveCharacter != null && ActiveCharacter != GetCharacter(CallingMachine.GetInteger(A)))
                     {
                         ActiveCharacter.Parent = GetCharacter(CallingMachine.GetInteger(A));
                         ActiveCharacter.ParentNode = CallingMachine.GetString(A + 1);
@@ -1849,6 +2124,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (ActiveCharacter != null)
                     {
                         ActiveCharacter.Parent = null;
+                    }
+                    else if (CallingMachine.GetInteger(A) == MainCharacterNumber)
+                    {
+                        ReleasePlayer();
                     }
                     break;
 
@@ -1968,9 +2247,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 12: // _SKIP: the scenes are not skipped.
                 case 36: // _LOAD_CHARA_TEXTURE: the models carry their textures.
-                case 160: // _NPC_CLOTH_STEP: the cloths are not simulated.
                 case 810: // _LOAD_SPECIAL_SE: every special sound is at hand.
                 case 1072: // _ALL_DRAW_FLAG: the frames the character changes in are not hidden.
+                    break;
+
+                case 160: // _NPC_CLOTH_STEP: so many ticks of the character's cloths at once.
+                    ActiveCharacter = GetCharacter(CallingMachine.GetInteger(A));
+                    if (ActiveCharacter != null)
+                    {
+                        for (int C = CallingMachine.GetInteger(A + 1); C > 0; --C)
+                        {
+                            ActiveCharacter.StepCloths(Host.GetClothWind());
+                        }
+                    }
                     break;
 
                 case 422: // _SET_CAMERA_POS
@@ -2060,6 +2349,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         PlayerMotion = CallingMachine.GetInteger(A + 1);
                         ++PlayerMotionSerial;
+                        PlayerMotionSpeed = OwnMotionSpeed;
+                        if (ArgumentCount >= 3)
+                        {
+                            PlayerMotionSpeed = CallingMachine.GetFloat(A + 2);
+                        }
                     }
                     else if (ActiveCharacter != null)
                     {
@@ -2177,7 +2471,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 74: // _LOAD_TEXTURE: the pack's pictures as sprite sheets; Bright Sky's sprites take theirs by name from the interface pictures.
-                case 529: // _SET_WIND: the scene's wind on the cloths, which are not simulated.
+                    break;
+
+                case 529: // _SET_WIND: the wind's way and speed.
+                    WindDirection = GetVector(CallingMachine, A);
+                    WindVelocity = CallingMachine.GetFloat(A + 3);
                     break;
 
                 case 515: // _LOAD_LIGHT: -1, the event's light from the map's lights; 0 or 1, the set _SAVE_LIGHT kept there.
@@ -2308,7 +2606,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     SetCharacterRotation(MainCharacterNumber, MainRotation + new Vector3(0f, WorldTurn, 0f));
                     break;
 
-                case 137: // _SET_NPC_POS
+                case 137: // _SET_NPC_POS: a character hanging from a frame takes its place from the frame, out of the world coord.
+                    if (IsHanging(CallingMachine.GetInteger(A)))
+                    {
+                        SetCharacterPosition(CallingMachine.GetInteger(A), GetVector(CallingMachine, A + 1));
+                        break;
+                    }
+
                     SetCharacterPosition(CallingMachine.GetInteger(A), GetWorldPosition(GetVector(CallingMachine, A + 1)));
                     break;
 
@@ -2317,6 +2621,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (ArgumentCount >= 4)
                     {
                         Rotation = GetVector(CallingMachine, A + 1);
+                    }
+
+                    if (IsHanging(CallingMachine.GetInteger(A)))
+                    {
+                        SetCharacterRotation(CallingMachine.GetInteger(A), Rotation);
+                        break;
                     }
 
                     SetCharacterRotation(CallingMachine.GetInteger(A), Rotation + new Vector3(0f, WorldTurn, 0f));
@@ -2408,6 +2718,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         ItemPosition = GetVector(CallingMachine, A + 1);
                     }
+                    else if (Index >= 0 && Index < HandleCount && ArrayHandlePart[Index] != NoHandlePart)
+                    {
+                        Host.SetMapPartPosition(ArrayHandlePart[Index], ArrayHandleObjectName[Index], GetVector(CallingMachine, A + 1));
+                    }
                     else if (Index >= 0 && Index < HandleCount && ArrayHandleObjectName[Index].Length > 0)
                     {
                         ArrayHandleOffset[Index] = GetVector(CallingMachine, A + 1);
@@ -2422,7 +2736,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                     break;
 
-                case 325: // _GET_OBJ_POS: the item's place, or where the handle's first frame stands in its parent (frame->position).
+                case 325: // _GET_OBJ_POS: the item's place, the whole part's place, or what was added to the frame's (frame->position).
                     Index = CallingMachine.GetInteger(A);
                     if (ArgumentCount < 4)
                     {
@@ -2433,30 +2747,51 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         SetVector(CallingMachine, A + 1, ItemPosition);
                     }
+                    else if (Index >= 0 && Index < HandleCount && ArrayHandlePart[Index] != NoHandlePart)
+                    {
+                        SetVector(CallingMachine, A + 1, Host.GetMapPartPosition(ArrayHandlePart[Index], ArrayHandleObjectName[Index]));
+                    }
                     else if (Index >= 0 && Index < HandleCount && ArrayHandleObjectName[Index].Length > 0)
                     {
                         SetVector(CallingMachine, A + 1, ArrayHandleOffset[Index]);
                     }
                     break;
 
-                case 326: // _SET_OBJ_ROT: the item, or a frame of the map's models taken by _HOBJ_FIXPARTS.
+                case 326: // _SET_OBJ_ROT: the item, a part of the map or its frame, or a frame of a georama part.
                     Index = CallingMachine.GetInteger(A);
                     if (Index == ItemHandle)
                     {
                         ItemRotation = GetVector(CallingMachine, A + 1);
+                    }
+                    else if (Index >= 0 && Index < HandleCount && ArrayHandlePart[Index] != NoHandlePart)
+                    {
+                        Vector3 PartRotation = GetVector(CallingMachine, A + 1);
+                        PartRotation = new Vector3(MathHelper.WrapAngle(PartRotation.X), MathHelper.WrapAngle(PartRotation.Y), MathHelper.WrapAngle(PartRotation.Z));
+                        Host.SetMapPartRotation(ArrayHandlePart[Index], ArrayHandleObjectName[Index], PartRotation);
                     }
                     else if (Index >= 0 && Index < HandleCount && ArrayHandleObjectName[Index].Length > 0)
                     {
                         Vector3 ObjectRotation = GetVector(CallingMachine, A + 1);
                         ObjectRotation = new Vector3(MathHelper.WrapAngle(ObjectRotation.X), MathHelper.WrapAngle(ObjectRotation.Y), MathHelper.WrapAngle(ObjectRotation.Z));
                         DicObjectRotation[ArrayHandleObjectName[Index]] = ObjectRotation;
-                        Host.SetObjectRotation(ArrayHandleObjectName[Index], ObjectRotation);
+                        if (ArrayHandlePlot[Index] != NoHandlePlot)
+                        {
+                            Host.SetGeoramaObjectRotation(ArrayHandlePlot[Index], ArrayHandleObjectName[Index], ObjectRotation);
+                        }
+                        else
+                        {
+                            Host.SetObjectRotation(ArrayHandleObjectName[Index], ObjectRotation);
+                        }
                     }
                     break;
 
                 case 327: // _GET_OBJ_ROT: the turn _SET_OBJ_ROT last gave the object, 0 before any; with four arguments only.
                     Index = CallingMachine.GetInteger(A);
-                    if (ArgumentCount >= 4 && Index >= 0 && Index < HandleCount && ArrayHandleObjectName[Index].Length > 0)
+                    if (ArgumentCount >= 4 && Index >= 0 && Index < HandleCount && ArrayHandlePart[Index] != NoHandlePart)
+                    {
+                        SetVector(CallingMachine, A + 1, Host.GetMapPartRotation(ArrayHandlePart[Index], ArrayHandleObjectName[Index]));
+                    }
+                    else if (ArgumentCount >= 4 && Index >= 0 && Index < HandleCount && ArrayHandleObjectName[Index].Length > 0)
                     {
                         Vector3 KnownRotation;
                         if (!DicObjectRotation.TryGetValue(ArrayHandleObjectName[Index], out KnownRotation))
@@ -2470,10 +2805,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                     break;
 
-                case 328: // _SET_OBJ_SCALE
-                    if (CallingMachine.GetInteger(A) == ItemHandle)
+                case 328: // _SET_OBJ_SCALE: the item, or a part of the map or its frame.
+                    Index = CallingMachine.GetInteger(A);
+                    if (Index == ItemHandle)
                     {
                         ItemScale = GetVector(CallingMachine, A + 1);
+                    }
+                    else if (Index >= 0 && Index < HandleCount && ArrayHandlePart[Index] != NoHandlePart)
+                    {
+                        Host.SetMapPartScale(ArrayHandlePart[Index], ArrayHandleObjectName[Index], GetVector(CallingMachine, A + 1));
                     }
                     break;
 
@@ -2788,7 +3128,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 725: // _SEQUIP_DEFAULT_WEAPON: each character already holds the weapon he starts with (EquipDefaultWeapon).
                     break;
 
-                case 18: // _NAME_REGISTRY: the characters keep the game's names; the naming board (Osmond's, 5) is not opened.
+                case 18: // _NAME_REGISTRY: the script waits for the character's name.
+                    NamedCharacter = CallingMachine.GetInteger(A);
+                    IsAskingName = true;
                     break;
 
                 case 806: // _GET_BGM_NO
@@ -2849,6 +3191,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 1011: // _SET_FLOOR_LEVEL
                     Host.SetResumeFloor(CallingMachine.GetInteger(A) + 1);
+                    break;
+
+                case 1064: // _GET_GATEKEY_NO: the key the floor's gate takes, one of the forest's three.
+                    CallingMachine.SetInteger(A, Host.GetGateKeyItem());
                     break;
 
                 case 1020: // _GET_ACTION_MODE
@@ -2928,7 +3274,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     for (int O = 0; O < ArgumentCount; ++O)
                     {
                         Index = CallingMachine.GetInteger(A + O);
-                        if (Index >= 0 && Index < ObjectAnimationCount)
+                        if (Index < 0)
+                        {
+                            foreach (DungeonObjectAnimation ClearedAnimation in ArrayObjectAnimation)
+                            {
+                                ClearedAnimation.Clear();
+                            }
+                        }
+                        else if (Index < ObjectAnimationCount)
                         {
                             ArrayObjectAnimation[Index].Clear();
                         }
@@ -3111,7 +3464,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 1088: // _SET_RUBY_ELEMENT: reads its argument and does nothing.
                     break;
 
-                case 1050: // _GO_DUNGEON: the floor already plays once its start is over.
+                case 1053: // _LOAD_MONSTOR: the floor's monsters already stand there before its start runs.
+                    break;
+
+                case 1050: // _GO_DUNGEON: the floor already plays once its start is over; its title and HUD come in from there.
+                    Host.StartFloorPlay();
                     break;
 
                 case 1062: // _GET_NPC_OBJHDL: a handle on one of the map's own characters (PT_NPC, 0 to 3); another number leaves the handle as it was.
@@ -3233,6 +3590,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CameraSpeed = 1f;
             CameraCharacter = NoCameraCharacter;
             CameraCharacterOffset = Vector3.Zero;
+            CameraReferenceHandle = NoHandle;
+            CameraPositionHandle = NoHandle;
+            ReleasePlayer();
             BeeCharacter = NoBeeCharacter;
             LoadedItem = null;
             LoadedItemModel = null;
@@ -3247,6 +3607,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ItemAnswerSlot = -1;
             ExitAnswerSlot = -1;
             IsWeaponShown = true;
+            WindVelocity = NoWind;
             CameraRoll = 0f;
             ScriptProjection = NoProjection;
             ProjectionScale = DungeonCamera.ProjectionScale;
@@ -3265,6 +3626,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            if (FishingCharacter != null)
+            {
+                MainCharacter = FishingCharacter;
+                MainCharacter.IsDrawn = true;
+                MainCharacter.Position = Host.GetPlayerPosition();
+                MainCharacter.Rotation = new Vector3(0f, Host.GetPlayerFacing(), 0f);
+                return;
+            }
+
             DungeonEventModel BaseDefinition = Dungeon.GetEventModel(MainCharacterBasePackPath, MainCharacterBaseConfigName);
             if (BaseDefinition == null)
             {
@@ -3274,6 +3644,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MainCharacter = new DungeonEventCharacter(BaseDefinition, Host.GetEventModel(BaseDefinition.PackPath, BaseDefinition.ModelName));
             MainCharacter.Position = Host.GetPlayerPosition();
             MainCharacter.Rotation = new Vector3(0f, Host.GetPlayerFacing(), 0f);
+        }
+
+        /// <summary>
+        /// _LOAD_MAIN_CHARA (EdLoadMainChara): another file for the town's character, standing and shown as the last one was. The one that fishes
+        /// stays the town's character for the programs run while it does.
+        /// </summary>
+        private void LoadTownCharacter(string PackPath, string ConfigName, bool IsFishing)
+        {
+            DungeonEventModel Definition = Dungeon.GetEventModel(PackPath, ConfigName);
+            FishingCharacter = null;
+            if (Definition == null)
+            {
+                return;
+            }
+
+            DungeonEventCharacter PreviousCharacter = MainCharacter;
+            MainCharacter = new DungeonEventCharacter(Definition, Host.GetEventModel(Definition.PackPath, Definition.ModelName));
+            MainCharacter.Position = Host.GetPlayerPosition();
+            MainCharacter.Rotation = new Vector3(0f, Host.GetPlayerFacing(), 0f);
+            if (PreviousCharacter != null)
+            {
+                MainCharacter.IsDrawn = PreviousCharacter.IsDrawn;
+                MainCharacter.Position = PreviousCharacter.Position;
+                MainCharacter.Rotation = PreviousCharacter.Rotation;
+            }
+
+            if (IsFishing)
+            {
+                FishingCharacter = MainCharacter;
+            }
         }
 
         /// <summary>
@@ -3682,6 +4082,58 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 MainCharacter.Step();
             }
+
+            if (PlayerParent != null)
+            {
+                Host.HangPlayer(Matrix.CreateRotationX(PlayerLocalRotation.X) * Matrix.CreateRotationY(PlayerLocalRotation.Y)
+                    * Matrix.CreateRotationZ(PlayerLocalRotation.Z) * Matrix.CreateTranslation(PlayerLocalPosition) * GetCharacterNodeWorld(PlayerParent, PlayerParentNode));
+            }
+
+            // EdEventNPCStep: the cloths once every character is in its place, one that hangs from another's frame included.
+            foreach (DungeonEventCharacter ActiveCharacter in ArrayCharacter)
+            {
+                if (ActiveCharacter != null)
+                {
+                    ActiveCharacter.StepCloths(Host.GetClothWind());
+                }
+            }
+
+            if (MainCharacter != null)
+            {
+                MainCharacter.StepCloths(Host.GetClothWind());
+            }
+        }
+
+        private static Matrix GetCharacterNodeWorld(DungeonEventCharacter NodeCharacter, string NodeName)
+        {
+            NodeCharacter.Pose();
+            return NodeCharacter.GetNodeWorld(NodeName);
+        }
+
+        /// <summary>
+        /// The player stands on its own again (DeleteReference), where the frame left it.
+        /// </summary>
+        private void ReleasePlayer()
+        {
+            if (PlayerParent != null)
+            {
+                PlayerParent = null;
+                Host.ReleasePlayer();
+            }
+        }
+
+        /// <summary>
+        /// Whether the character hangs from a frame of another (frame->parent).
+        /// </summary>
+        private bool IsHanging(int Character)
+        {
+            DungeonEventCharacter ActiveCharacter = GetCharacter(Character);
+            if (ActiveCharacter == null)
+            {
+                return Character == MainCharacterNumber && PlayerParent != null;
+            }
+
+            return ActiveCharacter.Parent != null;
         }
 
         /// <summary>
@@ -3696,8 +4148,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            DungeonEventCharacter PreviousCharacter = MainCharacter;
             MainCharacter = new DungeonEventCharacter(Definition, Host.GetEventModel(Definition.PackPath, Definition.ModelName));
-            if (MainCharacterBasePackPath.Length > 0)
+            if (PreviousCharacter != null)
+            {
+                MainCharacter.KeepMotionSets(PreviousCharacter);
+            }
+            else if (MainCharacterBasePackPath.Length > 0)
             {
                 DungeonEventModel BaseDefinition = Dungeon.GetEventModel(MainCharacterBasePackPath, MainCharacterBaseConfigName);
                 if (BaseDefinition != null)
@@ -3724,13 +4181,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             List<MonsterMotion> ListBattleMotion = new List<MonsterMotion>();
             for (int M = 1; M < ArgumentCount; ++M)
             {
-                int MotionIndex = CallingMachine.GetInteger(A + M) - BattleCharacter.Definition.FirstMotion;
-                if (MotionIndex < 0 || MotionIndex >= BattleCharacter.Definition.ListMotion.Count)
+                MonsterMotion BattleMotion = BattleCharacter.FindMotion(CallingMachine.GetInteger(A + M));
+                if (BattleMotion == null)
                 {
                     break;
                 }
 
-                ListBattleMotion.Add(BattleCharacter.Definition.ListMotion[MotionIndex]);
+                ListBattleMotion.Add(BattleMotion);
             }
 
             Battle.SetMotions(ListBattleMotion);
@@ -3757,6 +4214,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void FadeIn(int Frames)
         {
             StartFade(true, Frames, Color.Black);
+        }
+
+        /// <summary>
+        /// EditInit's fade in (EdFadeIn(128) in the color of the last fade), which runs as the map's first program starts.
+        /// </summary>
+        public void SetArrivalFade(Color LastFadeColor)
+        {
+            ArrivalFadeColor = LastFadeColor;
+            IsArrivalFadePending = true;
         }
 
         /// <summary>
@@ -3886,6 +4352,64 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CameraLookAtTarget = CameraLookAt;
         }
 
+        /// <summary>
+        /// EdEventStep's sync_camera_ref_obj and sync_camera_pos_obj: the camera looks at the one object's place, plus the offset, and stands at
+        /// the other's.
+        /// </summary>
+        private void FollowCameraHandles()
+        {
+            Vector3 HandlePosition;
+            if (GetHandlePosition(CameraReferenceHandle, out HandlePosition))
+            {
+                CameraLookAt = HandlePosition + CameraReferenceOffset;
+                CameraLookAtTarget = CameraLookAt;
+            }
+
+            if (GetHandlePosition(CameraPositionHandle, out HandlePosition))
+            {
+                CameraEye = HandlePosition;
+                CameraEyeTarget = CameraEye;
+            }
+        }
+
+        /// <summary>
+        /// get_obj_world_pos: where the handle's frame of a character or of the map stands. False for a handle that names neither.
+        /// </summary>
+        private bool GetHandlePosition(int Handle, out Vector3 HandlePosition)
+        {
+            HandlePosition = Vector3.Zero;
+            if (Handle < 0 || Handle >= HandleCount)
+            {
+                return false;
+            }
+
+            if (ArrayHandlePart[Handle] != NoHandlePart)
+            {
+                HandlePosition = Host.GetMapPartWorldPosition(ArrayHandlePart[Handle], ArrayHandleObjectName[Handle]);
+                return true;
+            }
+
+            if (ArrayHandleCharacter[Handle] == NoCharacter)
+            {
+                if (ArrayHandleObjectName[Handle].Length == 0)
+                {
+                    return false;
+                }
+
+                HandlePosition = Host.GetObjectPosition(ArrayHandleObjectName[Handle]);
+                return true;
+            }
+
+            DungeonEventCharacter HandleCharacter = GetCharacter(ArrayHandleCharacter[Handle]);
+            if (HandleCharacter == null)
+            {
+                return false;
+            }
+
+            HandlePosition = GetCharacterNodeWorld(HandleCharacter, ArrayHandleNode[Handle]).Translation;
+            return true;
+        }
+
         private DungeonEventCharacter GetCharacter(int Character)
         {
             if (Character == MainCharacterNumber)
@@ -3941,6 +4465,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (Character == MainCharacterNumber)
             {
+                if (PlayerParent != null)
+                {
+                    PlayerLocalPosition = Position;
+                    return;
+                }
+
                 Host.PlacePlayer(Position);
                 if (MainCharacter != null)
                 {
@@ -3961,6 +4491,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (Character == MainCharacterNumber)
             {
+                if (PlayerParent != null)
+                {
+                    PlayerLocalRotation = Rotation;
+                    return;
+                }
+
                 Host.TurnPlayer(Rotation.Y);
                 if (MainCharacter != null)
                 {
@@ -4017,13 +4553,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (ArrayHandlePart[Handle] != NoHandlePart)
             {
-                Host.SetGroundPartShown(ArrayHandlePart[Handle], IsShown);
+                Host.SetMapPartShown(ArrayHandlePart[Handle], ArrayHandleObjectName[Handle], IsShown);
                 return;
             }
 
             if (ArrayHandleCharacter[Handle] == NoCharacter && ArrayHandleObjectName[Handle].Length > 0)
             {
-                // A frame of the map's models (_HOBJ_FIXPARTS): s28's "7" and its ball hidden as the hall opens.
+                // A frame of the map's models taken from an object handle (_HOBJ_BT_HOBJ).
                 Host.SetObjectShown(ArrayHandleObjectName[Handle], IsShown);
                 return;
             }

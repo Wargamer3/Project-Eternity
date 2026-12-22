@@ -23,7 +23,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int Amount = FightRoll.ApplyResistance(Attacker, Damage.Type, FightRoll.PacketAmount(Damage, 0, false), null, 0, 0);
-            Amount = FightRoll.ApplyHurt(Attacker, Amount);
+            Amount = Fight.Hurt(Attacker, Amount, false, SpellUser);
             Fight.ReportOutcome(new CombatLogLine().AddCombatant(Attacker).AddText(" took ").AddNumber(Amount).AddText(" " + Damage.Type.ToLowerInvariant() + " damage from ")
                 .AddCombatant(SpellUser).AddText("'s spell, ").AddNumber(Attacker.CurrentHP).AddText(" HP left."));
         }

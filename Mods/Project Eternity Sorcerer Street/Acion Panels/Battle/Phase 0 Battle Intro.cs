@@ -12,14 +12,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelBattleIntroPhase : ActionPanelBattle
     {
         private const string PanelName = "BattleIntroPhase";
-        private double AnimationTime;
         private int ActivePlayerIndex;
         private Player ActivePlayer;
+        private readonly BattleIntroduction Introduction;
         protected CreatureCard Invader;
 
         public ActionPanelBattleIntroPhase(SorcererStreetMap Map)
             : base(Map, PanelName)
         {
+            Introduction = new BattleIntroduction(Map, Map.GlobalSorcererStreetBattleContext, BattleAssets, Map.Content);
         }
 
         public ActionPanelBattleIntroPhase(SorcererStreetMap Map, int ActivePlayerIndex, CreatureCard Invader)
@@ -28,11 +29,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.ActivePlayerIndex = ActivePlayerIndex;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             this.Invader = Invader;
+            Introduction = new BattleIntroduction(Map, Map.GlobalSorcererStreetBattleContext, BattleAssets, Map.Content);
         }
 
         public override void OnSelect()
         {
-            AnimationTime = 0;
             SorcererStreetAudio.PlayCreatureBattleMusic(Map);
             Map.GlobalSorcererStreetBattleContext.Reset();
             Map.GlobalSorcererStreetBattleContext.EffectActivationPhase = SorcererStreetBattleContext.EffectActivationPhases.Battle;
@@ -64,20 +65,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DefenderCreature.BonusHP = 0;
             DefenderCreature.BonusST = 0;
 
-            InvaderCreature.Animation = new SimpleAnimation("Invader", "Invader", Invader.sprCard);
-            InvaderCreature.Animation.Position = new Vector2(Constants.Width / 9, Constants.Height / 12);
-            InvaderCreature.Animation.Scale = new Vector2(1);
+            InvaderCreature.Animation = CreatureCardAnimation.CreateStandingCard(Invader, false);
+            DefenderCreature.Animation = CreatureCardAnimation.CreateStandingCard(ActiveTerrain.DefendingCreature, true);
 
-            DefenderCreature.Animation = new SimpleAnimation("Defender", "Defender", ActiveTerrain.DefendingCreature.sprCard);
-            int DefenderCardWidth = 0;
-            if (DefenderCreature.Animation.StaticSprite != null)
-            {
-                DefenderCardWidth = DefenderCreature.Animation.StaticSprite.Width;
-            }
-            DefenderCreature.Animation.Position = new Vector2(Constants.Width - DefenderCardWidth - Constants.Width / 9, Constants.Height / 12);
-            DefenderCreature.Animation.Scale = new Vector2(1);
-
-            CreateBattleBackground(Map, ActiveTerrain);
+            ShowBattleBackground(Map, ActiveTerrain);
             Map.GlobalSorcererStreetBattleContext.SetBeforeBattle(InvaderCreature, DefenderCreature);
             BattleTerrainBonuses.InitializeTerrainBonuses(Map.GlobalSorcererStreetBattleContext);
 
@@ -85,20 +76,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             InvaderSTBar = InvaderCreature.FinalST;
             DefenderHPBar = DefenderCreature.FinalHP;
             DefenderSTBar = DefenderCreature.FinalST;
-
-            SpeakIntroduction();
-        }
-
-        private void SpeakIntroduction()
-        {
-            SorcererStreetAudio.PlayBattleIntroduction(Map, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature);
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (AnimationTime < 8)
+            if (!Introduction.HasEnded)
             {
-                AnimationTime += gameTime.ElapsedGameTime.TotalSeconds;
+                Introduction.Update(gameTime);
             }
             else
             {
@@ -116,16 +100,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             g.GraphicsDevice.Clear(Color.Black);
-            if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation != null)
-            {
-                Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation.BeginDraw(g);
-            }
-
-            if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation != null)
-            {
-                Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation.BeginDraw(g);
-            }
-
+            Map.GlobalSorcererStreetBattleContext.AbilityPlayback.BeginDrawAnimation(g);
             g.End();
         }
 
@@ -133,82 +108,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             g.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1, 0);
             DrawBattleBackground(g, Map.GlobalSorcererStreetBattleContext);
-            DrawIntro(g, BattleAssets, Map.GlobalSorcererStreetBattleContext, AnimationTime);
-        }
-
-        public static void DrawIntro(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext Battle, double AnimationTime)
-        {
-            if (AnimationTime >= 2)
-            {
-                if (AnimationTime < 4)
-                {
-                    IntroduceInvader(g, Battle, AnimationTime);
-                }
-                else if (AnimationTime < 6)
-                {
-                    IntroduceInvader(g, Battle, AnimationTime);
-                    IntroduceDefender(g, Battle, AnimationTime);
-                }
-                else
-                {
-                    IntroduceInvader(g, Battle, AnimationTime);
-                    IntroduceDefender(g, Battle, AnimationTime);
-                    DisplayVersusText(g, BattleAssets, Battle);
-                }
-            }
-        }
-
-        private static void IntroduceInvader(CustomSpriteBatch g, SorcererStreetBattleContext Battle, double AnimationTime)
-        {
-            if (Battle.InvaderCreature.Creature.UseCardAnimation)
-            {
-                //Spin card from the left
-                float MaxScale = 1f;
-                float AnimationProgress = Convert.ToSingle(AnimationTime) - 2;
-                float FinalX = Constants.Width / 9 + Battle.InvaderCreature.Creature.sprCard.Width / 2;
-                float StartX = -10;
-                float DistanceX = FinalX - StartX;
-                float X = StartX + (AnimationProgress) * DistanceX;
-                float Y = Constants.Height / 12;
-                AnimationProgress *= 5;
-                float FinalScale = Convert.ToSingle(Math.Sin(AnimationProgress)) * MaxScale;
-                if (X > FinalX)
-                {
-                    FinalScale = -MaxScale;
-                    AnimationProgress = MathHelper.Pi;
-                    X = FinalX;
-                }
-
-                Texture2D InvaderCard = Battle.InvaderCreature.Creature.sprCard;
-                Card.DrawCard(g, InvaderCard, MenuHelper.sprCardBack, Color.White, X, Y, InvaderCard.Width, InvaderCard.Height, FinalScale, MaxScale, AnimationProgress < MathHelper.Pi);
-            }
-            else if (Battle.InvaderCreature.Animation != null)
-            {
-                Battle.InvaderCreature.Animation.Draw(g);
-            }
-        }
-
-        private static void IntroduceDefender(CustomSpriteBatch g, SorcererStreetBattleContext Battle, double AnimationTime)
-        {
-            //Spin card from the right
-            float MaxScale = 1f;
-            float AnimationProgress = Convert.ToSingle(AnimationTime) - 4;
-            float FinalX = Constants.Width - Constants.Width / 9 - Battle.DefenderCreature.Creature.sprCard.Width / 2;
-            float StartX = Constants.Width + 10;
-            float DistanceX = FinalX - StartX;
-            float X = StartX + (AnimationProgress) * DistanceX;
-            float Y = Constants.Height / 12;
-            AnimationProgress *= 5;
-            float FinalScale = Convert.ToSingle(Math.Sin(AnimationProgress)) * MaxScale;
-            if (X < FinalX)
-            {
-                FinalScale = -MaxScale;
-                AnimationProgress = MathHelper.Pi;
-                X = FinalX;
-            }
-
-            Texture2D DefenderCard = Battle.DefenderCreature.Creature.sprCard;
-            Card.DrawCard(g, DefenderCard, MenuHelper.sprCardBack, Color.White, X, Y, DefenderCard.Width, DefenderCard.Height, FinalScale, MaxScale, AnimationProgress < MathHelper.Pi);
+            Introduction.Draw(g);
         }
 
         public override void DoRead(ByteReader BR)

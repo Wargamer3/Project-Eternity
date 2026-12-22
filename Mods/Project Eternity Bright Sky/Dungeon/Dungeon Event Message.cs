@@ -84,6 +84,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The code of a letter of the message font's grid; a space for any other letter.
+        /// </summary>
+        public static short GetLetterCode(char Letter)
+        {
+            int Place = GridLetters.IndexOf(Letter);
+            if (Place < 0)
+            {
+                return CodeSpace;
+            }
+
+            return (short)(FirstGridCode + Place);
+        }
+
+        /// <summary>
         /// The letters of a page, which the window types one by one.
         /// </summary>
         public int GetLetterCount(int Page)

@@ -125,7 +125,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     DC = 10 + Target.Combat.GetAthleticsModifier() - Target.Combat.CircumstancePenalty("Athletics") + Target.Combat.GetStanceEscapeDifficultyBonus();
                 }
-                StrikeDegree Degree = PracticeMath.Degree(Natural, GetCheckModifier(Character), Penalty, DC);
+                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, GetCheckKind(), GetCheckSkillName(), Natural, GetCheckModifier(Character), Penalty, DC);
                 Character.Combat.StrikesThisTurn++;
                 if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
                 {
@@ -152,6 +152,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Obstacle = Binding.Name;
                 }
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Escape").AddText(" against " + Obstacle + ": ").AddDegree(Degree).AddText("."));
+            }
+
+            // Escaping with an unarmed attack rolls an attack; with Acrobatics or Athletics, a skill check.
+            private CheckEvent.CheckKinds GetCheckKind()
+            {
+                if (Check == CheckTypes.Unarmed)
+                {
+                    return CheckEvent.CheckKinds.Attack;
+                }
+
+                return CheckEvent.CheckKinds.Skill;
+            }
+
+            private string GetCheckSkillName()
+            {
+                if (Check == CheckTypes.Unarmed)
+                {
+                    return "";
+                }
+
+                return Check.ToString();
             }
 
             private int GetCheckModifier(PlayerCharacter Character)

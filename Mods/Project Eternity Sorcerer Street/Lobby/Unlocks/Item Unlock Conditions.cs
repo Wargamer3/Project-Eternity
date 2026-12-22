@@ -138,8 +138,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     PlayerBook = ActiveBookUnlock.Copy();
                 }
 
-                bool IsUnlocked = IsValid(ActiveBookUnlock.UnlockConditions, ConditionsOwner);
                 SorcererStreetPlayerUnlockInventory.BookUnlockContainer Root = ConditionsOwner.UnlockInventory.RootBookContainer;
+                bool IsUnlocked = Root.ListUnlockedBook.Contains(PlayerBook) || ActiveBookUnlock.UnlockConditions.ListUnlockConditions.Count == 0;
                 if (IsUnlocked)
                 {
                     Root.AddToUnlocked(PlayerBook);
@@ -180,8 +180,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     PlayerCard = ActiveCardUnlock.Copy();
                 }
 
-                bool IsUnlocked = IsValid(ActiveCardUnlock.UnlockConditions, ConditionsOwner);
                 SorcererStreetPlayerUnlockInventory.CardUnlockContainer Root = ConditionsOwner.UnlockInventory.RootCardContainer;
+                bool IsUnlocked = Root.ListUnlockedCard.Contains(PlayerCard) || ActiveCardUnlock.UnlockConditions.ListUnlockConditions.Count == 0;
                 if (IsUnlocked)
                 {
                     Root.AddToUnlocked(PlayerCard);
@@ -222,8 +222,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     PlayerCharacter = ActiveCharacterUnlock.Copy();
                 }
 
-                bool IsUnlocked = IsValid(ActiveCharacterUnlock.UnlockConditions, ConditionsOwner);
                 SorcererStreetPlayerUnlockInventory.CharacterUnlockContainer Root = ConditionsOwner.UnlockInventory.RootCharacterContainer;
+                bool IsUnlocked = Root.ListUnlockedCharacter.Contains(PlayerCharacter) || ActiveCharacterUnlock.UnlockConditions.ListUnlockConditions.Count == 0;
                 if (IsUnlocked)
                 {
                     Root.AddToUnlocked(PlayerCharacter);

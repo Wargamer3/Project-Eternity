@@ -536,7 +536,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
         }
 
-        private void OnButtonOver()
+        protected void OnButtonOver()
         {
             sndButtonOver.Play();
         }

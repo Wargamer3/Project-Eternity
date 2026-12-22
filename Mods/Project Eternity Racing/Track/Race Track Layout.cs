@@ -221,6 +221,35 @@ namespace ProjectEternity.GameScreens.RacingScreen
             {
                 ListObject[O].ObjectIndex = O;
             }
+
+            if (RemovedObject.ObjectType == RaceTrackObject.ObjectTypes.Checkpoint)
+            {
+                ShiftChoiceCheckpoints(RemovedObject.ObjectIndex);
+            }
+        }
+
+        /// <summary>
+        /// The choices keep their checkpoint, or take the one after it when it was removed.
+        /// </summary>
+        private void ShiftChoiceCheckpoints(int RemovedIndex)
+        {
+            foreach (RaceTrackObject ChoosingObject in GetAllObjects())
+            {
+                if (ChoosingObject.ListChoice.Count == 0)
+                {
+                    continue;
+                }
+
+                RaceTrackChoice FirstChoice = ChoosingObject.ListChoice[0];
+                if (FirstChoice.CheckpointIndex > RemovedIndex)
+                {
+                    FirstChoice.CheckpointIndex = FirstChoice.CheckpointIndex - 1;
+                }
+                else if (FirstChoice.CheckpointIndex == ListCheckpoint.Count)
+                {
+                    FirstChoice.CheckpointIndex = 0;
+                }
+            }
         }
 
         /// <summary>
@@ -314,6 +343,135 @@ namespace ProjectEternity.GameScreens.RacingScreen
                     StartObject.ObjectContent["choices"].AsArray().Remove(ActiveChoice.ChoiceContent);
                 }
             }
+        }
+
+        /// <summary>
+        /// Lets the bots at the link's start take the link, as often as a choice of weight 1, on their way to the checkpoint of the start's other choices,
+        /// or else to the one ahead of it.
+        /// </summary>
+        public void AddChoice(RaceTrackLink ChosenLink)
+        {
+            RaceTrackObject StartObject = ChosenLink.StartObject;
+            int CheckpointIndex = GetChoiceCheckpointIndex(StartObject);
+
+            JsonObject ChoiceContent = new JsonObject();
+            ChoiceContent["to"] = ChosenLink.EndObject.ObjectIndex;
+            ChoiceContent["toType"] = GetTypeName(ChosenLink.EndObject.ObjectType);
+            ChoiceContent["weight"] = 1;
+            ChoiceContent["checkpoint"] = CheckpointIndex;
+            ChoiceContent["costToCheckpoint"] = 0f;
+            ChoiceContent["jump"] = false;
+            ChoiceContent["narrowJump"] = false;
+            ChoiceContent["jumpResetPoint"] = -1;
+            ChoiceContent["jumpResetPointType"] = GetTypeName(StartObject.ObjectType);
+            StartObject.ObjectContent["choices"].AsArray().Add(ChoiceContent);
+
+            StartObject.ListChoice.Add(new RaceTrackChoice(StartObject, ChosenLink.EndObject, ChoiceContent));
+        }
+
+        public void RemoveChoice(RaceTrackChoice RemovedChoice)
+        {
+            RemovedChoice.StartObject.ListChoice.Remove(RemovedChoice);
+            RemovedChoice.StartObject.ObjectContent["choices"].AsArray().Remove(RemovedChoice.ChoiceContent);
+        }
+
+        /// <summary>
+        /// The checkpoint a new choice of the object is for, or -1 when no checkpoint is ahead of the object.
+        /// </summary>
+        public int GetChoiceCheckpointIndex(RaceTrackObject ChoosingObject)
+        {
+            if (ChoosingObject.ListChoice.Count > 0)
+            {
+                return ChoosingObject.ListChoice[0].CheckpointIndex;
+            }
+
+            return GetCheckpointIndexAhead(ChoosingObject);
+        }
+
+        /// <summary>
+        /// The checkpoint the ships at the object head for: the first from the start grid, the next one from a checkpoint, and elsewhere the one
+        /// the object is the least detour to from the checkpoint before it. -1 when the object is on the way to none.
+        /// </summary>
+        public int GetCheckpointIndexAhead(RaceTrackObject PassedObject)
+        {
+            if (ListCheckpoint.Count == 0)
+            {
+                return -1;
+            }
+
+            if (PassedObject.ObjectType == RaceTrackObject.ObjectTypes.PlayerStart)
+            {
+                return 0;
+            }
+
+            if (PassedObject.ObjectType == RaceTrackObject.ObjectTypes.Checkpoint)
+            {
+                return (PassedObject.ObjectIndex + 1) % ListCheckpoint.Count;
+            }
+
+            int NearestCheckpointIndex = -1;
+            float LeastDetour = float.MaxValue;
+            Dictionary<RaceTrackObject, float> DicCostToPassedObject = GetCostsToObject(PassedObject);
+            for (int C = 0; C < ListCheckpoint.Count; ++C)
+            {
+                RaceTrackObject PreviousCheckpoint = ListCheckpoint[(C + ListCheckpoint.Count - 1) % ListCheckpoint.Count];
+                Dictionary<RaceTrackObject, float> DicCostToCheckpoint = GetCostsToObject(ListCheckpoint[C]);
+                if (!DicCostToPassedObject.ContainsKey(PreviousCheckpoint) || !DicCostToCheckpoint.ContainsKey(PassedObject))
+                {
+                    continue;
+                }
+
+                float Detour = DicCostToPassedObject[PreviousCheckpoint] + DicCostToCheckpoint[PassedObject] - DicCostToCheckpoint[PreviousCheckpoint];
+                if (Detour < LeastDetour)
+                {
+                    LeastDetour = Detour;
+                    NearestCheckpointIndex = C;
+                }
+            }
+
+            return NearestCheckpointIndex;
+        }
+
+        /// <summary>
+        /// Dijkstra over the links walked backward from the target, each as long as the straight line between its objects.
+        /// Objects that never reach the target are left out.
+        /// </summary>
+        public Dictionary<RaceTrackObject, float> GetCostsToObject(RaceTrackObject TargetObject)
+        {
+            Dictionary<RaceTrackObject, float> DicCostByObject = new Dictionary<RaceTrackObject, float>();
+            List<RaceTrackObject> ListOpenObject = new List<RaceTrackObject>();
+            DicCostByObject.Add(TargetObject, 0f);
+            ListOpenObject.Add(TargetObject);
+
+            while (ListOpenObject.Count > 0)
+            {
+                RaceTrackObject NearestObject = ListOpenObject[0];
+                foreach (RaceTrackObject OpenObject in ListOpenObject)
+                {
+                    if (DicCostByObject[OpenObject] < DicCostByObject[NearestObject])
+                    {
+                        NearestObject = OpenObject;
+                    }
+                }
+
+                ListOpenObject.Remove(NearestObject);
+                foreach (RaceTrackLink LinkToNearest in NearestObject.ListIncomingLink)
+                {
+                    RaceTrackObject StartObject = LinkToNearest.StartObject;
+                    float Cost = DicCostByObject[NearestObject] + LinkToNearest.GetLength();
+                    if (!DicCostByObject.ContainsKey(StartObject))
+                    {
+                        DicCostByObject.Add(StartObject, Cost);
+                        ListOpenObject.Add(StartObject);
+                    }
+                    else if (Cost < DicCostByObject[StartObject])
+                    {
+                        DicCostByObject[StartObject] = Cost;
+                    }
+                }
+            }
+
+            return DicCostByObject;
         }
 
         /// <summary>
@@ -424,7 +582,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 foreach (JsonNode ChoiceContent in StartObject.ObjectContent["choices"].AsArray())
                 {
                     RaceTrackObject Destination = GetObject(ChoiceContent["toType"].GetValue<string>(), ChoiceContent["to"].GetValue<int>());
-                    StartObject.ListChoice.Add(new RaceTrackChoice(Destination, ChoiceContent.AsObject()));
+                    StartObject.ListChoice.Add(new RaceTrackChoice(StartObject, Destination, ChoiceContent.AsObject()));
                 }
             }
         }
@@ -505,6 +663,14 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 default:
                     return "camera";
             }
+        }
+
+        /// <summary>
+        /// The name the editor shows the object by: its type and its place in its type's list.
+        /// </summary>
+        public static string GetObjectName(RaceTrackObject NamedObject)
+        {
+            return GetTypeName(NamedObject.ObjectType) + " " + NamedObject.ObjectIndex;
         }
 
         private static string GetArrayName(RaceTrackObject.ObjectTypes ObjectType)

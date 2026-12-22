@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// <summary>
     /// The orders the player can give one of its combatants: a place to go or a capability to use first, a posture, a character to follow or a hostile to strike first.
     /// </summary>
-    public sealed class ActionPanelOverworldEncounterOrderMenu : OverworldEncounterPanel
+    public sealed class ActionPanelOverworldEncounterOrderMenu : OverworldEncounterMenu
     {
         private readonly PlayerCharacter Ally;
 
@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            ListNextChoice.Clear();
+            ClearChoices();
             AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOrderPlace(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Ally));
             AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOrderCapability(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Ally));
             AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOrderPosture(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Ally, CombatTactics.Postures.Free));
@@ -36,6 +36,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ActionMenuCursor = 0;
             }
+
+            KeepCursorReadable();
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -48,11 +50,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 RemoveFromPanelList(this);
             }
-            else if (NavigateThroughNextChoices(MapManager.sndSelection))
+            else
             {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
+                NavigateThroughShownChoices();
+                ConfirmShownChoice();
             }
 
             Owner.EndKeys();
@@ -62,7 +63,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             TextHelper.DrawText(g, "Orders for " + ToString(), new Vector2(40, 48), Color.LightGray);
             TextHelper.DrawText(g, "Escape returns", new Vector2(40, 76), Color.LightGray);
-            DrawNextChoice(g);
+            DrawShownChoices(g);
         }
 
         public override string ToString()

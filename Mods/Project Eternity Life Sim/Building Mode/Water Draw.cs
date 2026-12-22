@@ -18,7 +18,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static DepthStencilState CoverDepth;
         static RasterizerState CoverRaster;
         static readonly Vector4[] RingUpload;
-        static readonly Vector4[] WakeUpload;
         static readonly ConditionalWeakTable<object, WaterCache> MeshCache;
 
         class WaterCache
@@ -39,7 +38,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static WaterDraw()
         {
             RingUpload = new Vector4[8];
-            WakeUpload = new Vector4[WaterTrails.SlotCount];
             MeshCache = new ConditionalWeakTable<object, WaterCache>();
         }
 
@@ -91,12 +89,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Matrix World = Matrix.CreateTranslation(Shift);
             int Rings = 0;
-            int Wakes = 0;
-            if (!Ghost)
-            {
-                Wakes = WaterTrails.Pack(new Vector2(Shift.X + (float)WorldAnchor.X, Shift.Z + (float)WorldAnchor.Z), WakeUpload);
-            }
-
             if (Tracks != null && !Ghost)
             {
                 Rings = PackRings(Tracks);
@@ -136,9 +128,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Effect.Parameters["Ghost"].SetValue(Selectedvalue);
             Effect.Parameters["RingCount"].SetValue(Rings);
-            Effect.Parameters["WakeCount"].SetValue(Wakes);
             Effect.Parameters["Rings"].SetValue(RingUpload);
-            Effect.Parameters["Wakes"].SetValue(WakeUpload);
+            if (Ghost)
+            {
+                WakeMap.Clear(Effect);
+            }
+            else
+            {
+                WakeMap.Apply(Effect, new Vector2(Shift.X + (float)WorldAnchor.X, Shift.Z + (float)WorldAnchor.Z));
+            }
+
+            Effect.Parameters["Sizes"].SetValue(OceanField.Sizes);
+            Effect.Parameters["RippleMid"].SetValue(OceanField.Mid);
+            Effect.Parameters["RippleNear"].SetValue(OceanField.Near);
+            Effect.Parameters["RippleShare"].SetValue(OceanField.GetLakeRippleShare());
             CoverStates();
             Device.BlendState = BlendState.NonPremultiplied;
             Device.SamplerStates[0] = SamplerState.LinearClamp;
@@ -316,6 +319,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 CausticMap.SetValue(Resources.GetSurfaceTexture("Caustics/caustics_atlas_noalpha", Color.Black));
             }
+
+            Shader.Parameters["WashMap"].SetValue(Resources.GetSurfaceTexture("Water/Wake Froth", Color.White));
         }
 
         static void SetMap(string Name, Texture2D Map)

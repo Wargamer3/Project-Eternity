@@ -21,6 +21,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListLandChange = new List<LandChange>();
         }
 
+        public void Preload()
+        {
+            if (Map.Content != null)
+            {
+                Map.WorldAnimations.Preload(new List<string> { Path.Combine(Map.Content.RootDirectory, AnimationAsset) });
+            }
+        }
+
         public void StartLandChange(TerrainSorcererStreet ChangedTerritory)
         {
             ListLandChange.Add(new LandChange(ChangedTerritory));
@@ -55,7 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     if (ActiveLandChange.Animation != null)
                     {
-                        ActiveLandChange.Animation.Unload();
+                        Map.WorldAnimations.StopAnimation(ActiveLandChange.Animation);
                     }
                     ListLandChange.RemoveAt(L);
                 }
@@ -78,11 +86,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (ActiveLandChange.Animation == null)
                 {
-                    ActiveLandChange.Animation = new WorldAnimation(Path.Combine(Map.Content.RootDirectory, AnimationAsset), Map.Content);
+                    ActiveLandChange.Animation = Map.WorldAnimations.StartAnimation(Path.Combine(Map.Content.RootDirectory, AnimationAsset));
                 }
 
                 Vector3 TerrainCenter = Map.GetTerritoryCenter(ActiveLandChange.Terrain);
-                Matrix World = Matrix.CreateScale(Map.GetNativeToBoardScale()) * Matrix.CreateTranslation(TerrainCenter.X, TerrainCenter.Z, TerrainCenter.Y);
+                Matrix World = Map.GetWorldAnimationTransform(new Vector3(TerrainCenter.X, TerrainCenter.Z, TerrainCenter.Y), 1);
                 ActiveLandChange.Animation.AdvanceTo(ActiveLandChange.ElapsedSeconds - DelayTime);
                 ActiveLandChange.Animation.Draw(Device, World, View, Projection);
             }
@@ -90,14 +98,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Unload()
         {
-            foreach (LandChange ActiveLandChange in ListLandChange)
-            {
-                if (ActiveLandChange.Animation != null)
-                {
-                    ActiveLandChange.Animation.Unload();
-                }
-            }
-
             ListLandChange.Clear();
         }
 

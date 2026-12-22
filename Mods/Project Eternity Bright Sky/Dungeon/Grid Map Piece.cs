@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
@@ -19,6 +20,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int StartHour;
         public int EndHour;
 
+        /// <summary>
+        /// PIECE_MATERIAL: the frames with a colour of the script's.
+        /// </summary>
+        public readonly List<GridPieceMaterial> ListMaterial;
+
         public Matrix Local
         {
             get
@@ -39,6 +45,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CollisionType = 0;
             StartHour = 0;
             EndHour = 0;
+            ListMaterial = new List<GridPieceMaterial>();
         }
 
         public bool IsShownAt(int Hour)

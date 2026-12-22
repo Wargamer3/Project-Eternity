@@ -11,6 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private readonly SpellInvasion Invasion;
         private double ElapsedSeconds;
+        private bool Started;
 
         public ActionPanelSpellInvasionArrival(SorcererStreetMap Map, SpellInvasion Invasion)
             : base("Spell Invasion Arrival", Map, false)
@@ -20,6 +21,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
+            if (Started)
+            {
+                return;
+            }
+
+            Started = true;
             Map.LandEffects.StartEffect(Invasion.Destination, LandEffectHelper.CreatureRelocationLandingAsset);
             Map.LandEffects.StartEffect(Invasion.Destination, LandEffectHelper.CreatureRelocationAsset);
             SorcererStreetAudio.PlayCreaturePlacement(Map);
@@ -27,6 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
+            OnSelect();
             ElapsedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
             if (ElapsedSeconds < ArrivalTime)
             {

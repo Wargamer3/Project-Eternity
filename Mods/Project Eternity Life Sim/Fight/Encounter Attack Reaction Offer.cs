@@ -31,7 +31,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private CharacterReaction OfferedReaction;
         private EncounterDecision ReactionDecision;
         // The creature the reactor chooses for a reaction spell that needs one, as the one a transposition swaps in.
-        private ReactionTargetChoice ReactionTargetChoice;
+        private SpellTargetChoice ReactionTargetChoice;
+        private EncounterReactionFollowUp ReactionFollowUp;
 
         // What the reactions used once the attack missed then do, for the game to play in order.
         public readonly List<EncounterSequence> ListReactionSequence;
@@ -39,6 +40,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <param name="AttackName">The weapon, spell or ability the attack is made with.</param>
         public EncounterAttackReactionOffer(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, bool IsStrike, bool IsRanged, StrikeRoll Roll, string AttackName,
             StrikeDegree Degree, string MomentRequirementName, AttackReactions Reactions)
+            : this(Fight, Attacker, Target, IsStrike, IsRanged, Roll, AttackName, Degree, MomentRequirementName, Reactions, null)
+        {
+        }
+
+        /// <param name="AttackSpell">The spell of a spell attack, which a reaction can counteract. Null for a Strike.</param>
+        public EncounterAttackReactionOffer(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, bool IsStrike, bool IsRanged, StrikeRoll Roll, string AttackName,
+            StrikeDegree Degree, string MomentRequirementName, AttackReactions Reactions, TriggeringSpell AttackSpell)
         {
             this.Degree = Degree;
             this.Fight = Fight;
@@ -49,7 +57,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Roll = Roll;
             this.MomentRequirementName = MomentRequirementName;
             this.Reactions = Reactions;
-            Trigger = new ReactionTrigger(Attacker, Target, ReactionTrigger.GetAttackSource(AttackName, IsRanged));
+            Weapon StrikeWeapon = null;
+            if (IsStrike)
+            {
+                StrikeWeapon = Roll.Weapon;
+            }
+
+            List<PlayerCharacter> ListThreatenedCreature = new List<PlayerCharacter>();
+            ListThreatenedCreature.Add(Target);
+            Trigger = new ReactionTrigger(Attacker, ListThreatenedCreature, ReactionTrigger.GetAttackSource(AttackName, IsRanged), StrikeWeapon, AttackSpell);
             ListReactor = new List<PlayerCharacter>();
             ListReactorReaction = new List<CharacterReaction>();
             ListReactionSequence = new List<EncounterSequence>();
@@ -72,7 +88,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             while (!IsComplete)
             {
-                if (ReactionTargetChoice != null)
+                if (ReactionFollowUp != null)
+                {
+                    ReactionFollowUp.PlayStages();
+                    if (!ReactionFollowUp.IsComplete)
+                    {
+                        return;
+                    }
+
+                    ReactionFollowUp = null;
+                }
+                else if (ReactionTargetChoice != null)
                 {
                     if (!ReactionTargetChoice.Answered)
                     {
@@ -155,7 +181,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
             if (ListTargetChoice.Count > 0)
             {
-                ReactionTargetChoice = Fight.AskReactionTarget(ActiveReactor, TriggerText, OfferedReaction.ReactionSpell, ListTargetChoice);
+                ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, TriggerText, OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.CastSpell.Defense != Spell.Defenses.None);
                 return;
             }
 
@@ -172,11 +198,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LifeSimTargetedAttackContext TargetedAttackContext = LifeSimCharacterParams.GlobalParams.TargetedAttackContext;
                 TargetedAttackContext.UsedReaction = UsedReaction;
                 TargetedAttackContext.ReactionSequence = null;
-                OfferedReaction.Activate(Fight, MomentRequirementName, Trigger, CastTarget);
+                EncounterSequence ReactionCast = OfferedReaction.Activate(Fight, MomentRequirementName, Trigger, CastTarget);
                 if (TargetedAttackContext.ReactionSequence != null)
                 {
                     ListReactionSequence.Add(TargetedAttackContext.ReactionSequence);
                 }
+
+                ReactionFollowUp = new EncounterReactionFollowUp(Fight, OfferedReaction, CastTarget, ReactionCast);
 
                 NextReactionIndex = ListReactorReaction.Count;
             }

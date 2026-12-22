@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public readonly string Path;
         public readonly string Name;
+        public readonly string Description;
         public readonly string OracleAnimationPath;
         public readonly bool HasOminousOpening;
         public readonly string SkillChainName;
@@ -28,6 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             using FileStream FS = File.OpenRead(ContentPaths.GetReadPath(FolderPath + Path + FileExtension));
             using BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             Name = BR.ReadString();
+            Description = BR.ReadString();
             OracleAnimationPath = BR.ReadString();
             HasOminousOpening = BR.ReadBoolean();
             SkillChainName = BR.ReadString();

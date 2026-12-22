@@ -47,6 +47,22 @@ namespace ProjectEternity.Core.Scene
             return new SceneAudio();
         }
 
+        /// <summary>
+        /// The same cue on another frame.
+        /// </summary>
+        public SceneAudio CopyTo(int NewFrame)
+        {
+            SceneAudio MovedAudio = new SceneAudio();
+            MovedAudio._Frame = NewFrame;
+            MovedAudio._Operation = _Operation;
+            MovedAudio._InstanceName = _InstanceName;
+            MovedAudio._SoundPath = _SoundPath;
+            MovedAudio._Loop = _Loop;
+            MovedAudio._Volume = _Volume;
+            MovedAudio._Duration = _Duration;
+            return MovedAudio;
+        }
+
         public override void AddToScene(CinematicScene Scene)
         {
             Scene.ListAudio.Add(this);
@@ -440,7 +456,7 @@ namespace ProjectEternity.Core.Scene
 
         public bool HasValidDistances()
         {
-            return StartDistance >= 0 && EndDistance > StartDistance && EndDistance <= float.MaxValue;
+            return StartDistance >= float.MinValue && EndDistance > StartDistance && EndDistance <= float.MaxValue;
         }
 
         public override void Load(BinaryReader BR)
@@ -487,7 +503,7 @@ namespace ProjectEternity.Core.Scene
         }
 
         [Category("Fog")]
-        [Description("Distance in front of the camera where fog starts.")]
+        [Description("Distance in front of the camera where fog starts. Below 0, what stands next to the camera already has some.")]
         [DefaultValue(5f)]
         public float StartDistance
         {

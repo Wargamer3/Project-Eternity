@@ -14,11 +14,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Its model, set once placed; null when the model is missing.
         /// </summary>
         public PlacedPartModel Model;
-
-        /// <summary>
-        /// The file of its model, read again for a frame a script moves.
-        /// </summary>
-        public string ModelPath;
         public readonly List<CollisionTriangle> ListTriangle;
         public readonly List<CollisionTriangle> ListCameraTriangle;
         public readonly List<DungeonSceneFunction> ListSoundFunction;
@@ -34,7 +29,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Part = Part;
             Model = null;
-            ModelPath = string.Empty;
             ListTriangle = new List<CollisionTriangle>();
             ListCameraTriangle = new List<CollisionTriangle>();
             ListSoundFunction = new List<DungeonSceneFunction>();

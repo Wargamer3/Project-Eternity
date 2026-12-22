@@ -11,6 +11,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class DungeonPartyMember
     {
         public readonly PlayerCharacter Character;
+
+        /// <summary>
+        /// The name the player gave the character, its own until then.
+        /// </summary>
+        public string Name;
         public readonly CharacterModel Model;
         public readonly Weapon StartingWeapon;
         public readonly Weapon BrokenWeapon;
@@ -36,6 +41,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public DungeonPartyMember(PlayerCharacter Character, CharacterModel Model, Weapon StartingWeapon, Weapon BrokenWeapon)
         {
             this.Character = Character;
+            Name = Character.Name;
             this.Model = Model;
             this.StartingWeapon = StartingWeapon;
             this.BrokenWeapon = BrokenWeapon;

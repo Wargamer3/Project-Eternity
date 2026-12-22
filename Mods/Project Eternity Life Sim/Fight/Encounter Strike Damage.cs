@@ -5,8 +5,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// Applies the damage of a rolled Strike: the creatures of the fight are asked about the damage it would deal, then it is applied against the target's
-    /// resistances and their reactions. A Strike a reaction delays waits for its spell to end, and one a block takes in the target's place deals only what the block
-    /// can't hold. When the Strike missed, what the reactions to it do follows: one that repels it sends it back at its attacker, then the reactions to the miss.
+    /// resistances and their reactions, and they are asked about the damage it took (EncounterAfterDamage). A Strike a reaction delays waits for its spell to end,
+    /// and one a block takes in the target's place deals only what the block can't hold. When the Strike missed, what the reactions to it do follows: one that repels
+    /// it sends it back at its attacker, then the reactions to the miss.
     /// </summary>
     public sealed class EncounterStrikeDamage : EncounterSequence
     {
@@ -20,6 +21,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Stages Stage;
         private EncounterDamageReactionOffer DamageReactionOffer;
         private EncounterMissReaction MissReaction;
+        // The Strike's damage by type before the target's defenses.
+        private Dictionary<string, int> DicDamageByType;
         private readonly List<EncounterSequence> ListFollowUpSequence;
         private int NextFollowUpIndex;
 
@@ -66,6 +69,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Stage == Stages.PlayMissReaction)
             {
+                if (!Reactions.AreHurtsTaken())
+                {
+                    return;
+                }
+
                 if (MissReaction != null)
                 {
                     MissReaction.PlayStages();
@@ -108,28 +116,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            DicDamageByType = Fight.Strikes.GetDamageByType(Context);
             if (Context.Roll.Hit && Context.Reactions.GetAbsorber() != null)
             {
                 Stage = Stages.ApplyDamage;
                 return;
             }
 
+            Context.Reactions.AddDamageReduction(Reactions, Context.Target);
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Context.Target);
-            DamageReactionOffer = new EncounterDamageReactionOffer(Fight, Context.Attacker, ListTarget, Fight.Strikes.GetDamageByType(Context), Context.Roll, Context.Attack.Name, Reactions);
+            DamageEvent WouldTakeDamage = new DamageEvent(Context.Attacker, ListTarget, LifeSimDamageContext.DamageKinds.Strike, DicDamageByType, Context.Roll, Context.Attack.Name, Reactions);
+            DamageReactionOffer = new EncounterDamageReactionOffer(Fight, EncounterDamageReactionOffer.DamageMoments.WouldTakeDamage, WouldTakeDamage);
             Stage = Stages.OfferDamageReactions;
         }
 
         private void ApplyDamage()
         {
             AttackAbsorber Absorber = Context.Reactions.GetAbsorber();
+            Dictionary<string, int> DicDamageTakenByType;
             if (Context.Roll.Hit && Absorber != null)
             {
-                DamageDealt = Fight.Strikes.ApplyAbsorbedStrike(Context, Absorber);
+                DamageDealt = Fight.Strikes.ApplyAbsorbedStrike(Context, Absorber, Reactions);
+                DicDamageTakenByType = DicDamageByType;
             }
             else
             {
                 DamageDealt = Fight.Strikes.ApplyWithResistance(Context, Reactions);
+                DicDamageTakenByType = Reactions.GetDamageTakenByType(Context.Target);
+            }
+
+            if (DamageDealt > 0)
+            {
+                PlayerCharacter HitTaker = Context.Target;
+                if (Context.Roll.Hit && Context.Reactions.GetHitTaker() != null)
+                {
+                    HitTaker = Context.Reactions.GetHitTaker();
+                }
+
+                ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, new DamageEvent(Context.Attacker, HitTaker, LifeSimDamageContext.DamageKinds.Strike, DicDamageByType, Context.Roll,
+                    Context.Attack.Name, Reactions, DicDamageTakenByType, DamageDealt, FightRoll.GetStrikePersistentTypes(Context.Roll))));
             }
 
             if (!Context.Roll.Hit)

@@ -27,28 +27,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.CardsPaid = CardsPaid;
         }
 
-        private int CountTerritories(Player Owner, string Element)
+        private Team GetOwnerTeam(Player Owner)
         {
-            Team OwnerTeam;
-            SorcererStreetTerrainHolder TerrainHolder;
             if (Params.Map != null)
             {
-                OwnerTeam = Params.Map.DicTeam[Owner.TeamIndex];
-                TerrainHolder = Params.Map.TerrainHolder;
-            }
-            else
-            {
-                SorcererStreetBattleContext Battle = Params.GlobalContext;
-                OwnerTeam = Battle.OpponentCreature.OwnerTeam;
-                if (Battle.SelfCreature.Owner == Owner)
-                {
-                    OwnerTeam = Battle.SelfCreature.OwnerTeam;
-                }
-                TerrainHolder = Battle.TerrainHolder;
+                return Params.Map.DicTeam[Owner.TeamIndex];
             }
 
-            int TerrainIndex = TerrainHolder.ListTerrainType.IndexOf(Element);
-            if (TerrainIndex >= 0 && OwnerTeam.DicCreatureCountByElementType.TryGetValue(Convert.ToByte(TerrainIndex), out byte Count))
+            //A simulated battle has no map, its combatants carry their teams.
+            SorcererStreetBattleContext Battle = Params.GlobalContext;
+            if (Battle.SelfCreature.Owner == Owner)
+            {
+                return Battle.SelfCreature.OwnerTeam;
+            }
+
+            return Battle.OpponentCreature.OwnerTeam;
+        }
+
+        private int CountTerritories(Player Owner, string Element)
+        {
+            int TerrainIndex = Params.GlobalContext.TerrainHolder.ListTerrainType.IndexOf(Element);
+            if (TerrainIndex >= 0 && GetOwnerTeam(Owner).DicCreatureCountByElementType.TryGetValue(Convert.ToByte(TerrainIndex), out byte Count))
             {
                 return Count;
             }
@@ -203,6 +202,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     case "targetplayer":
                         return PlayerStatsFromPlayer(Params.GlobalContext.SpellContext.Target, ArrayExpressionPart[1]);
+
+                    case "sharedrandom":
+                        return Params.GlobalContext.SpellContext.GetSharedRoll(Convert.ToInt32(ArrayExpressionPart[1])).ToString();
 
                     default:
                         if (ArrayExpressionPart[0].Contains("player"))
@@ -489,12 +491,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case "standing":
                 case "currentstanding":
                 case "currentleadername":
-                    ReturnExpression = Params.Map.DicTeam[ActivePlayer.TeamIndex].Rank.ToString();
+                    ReturnExpression = GetOwnerTeam(ActivePlayer).Rank.ToString();
                     break;
 
                 case "territories":
                     int TerritoryCount = 0;
-                    foreach (byte TerritoryCountForElement in Params.Map.DicTeam[ActivePlayer.TeamIndex].DicCreatureCountByElementType.Values)
+                    foreach (byte TerritoryCountForElement in GetOwnerTeam(ActivePlayer).DicCreatureCountByElementType.Values)
                     {
                         TerritoryCount += TerritoryCountForElement;
                     }
@@ -582,6 +584,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case "deck":
                     ReturnExpression = ActivePlayer.ListCardInDeck.Count.ToString();
+                    break;
+
+                case "remainingdeck":
+                    ReturnExpression = ActivePlayer.ListRemainingCardInDeck.Count.ToString();
                     break;
 
                 case "airsymbols":

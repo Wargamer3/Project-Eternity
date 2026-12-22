@@ -48,7 +48,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardAbilities CreatureAbilities = ExpectedCreatureState.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
             Player.PlayerAbilities TerrainOwnerAbilities = ExpectedCreatureState.Owner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
 
-            if (!TerrainOwnerAbilities.LandLevelLock && !CreatureAbilities.LandLevelLock && (_LevelIncrease >= 0 || !CreatureAbilities.LandLevelDowngradeLock))
+            if (_LevelIncrease < 0 && (CreatureAbilities.LandLevelDowngradeLock || Params.Map.GetGlobalCreatureAbilities().ProtectTerritoryLevel))
+            {
+                return true;
+            }
+
+            if (!TerrainOwnerAbilities.LandLevelLock && !CreatureAbilities.LandLevelLock)
             {
                 ExpectedCreatureState.LandLevel = GetNewLandLevel(ExpectedCreatureState.LandLevel);
             }
@@ -63,6 +68,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
+            if (_LevelIncrease < 0 && Params.GlobalContext.GetGlobalAbilities().ProtectTerritoryLevel)
+            {
+                return "Land level change prevented";
+            }
+
             TerrainSorcererStreet ActiveTerrain = LocalContext.ActiveTerrain;
             if (ActiveTerrain.PlayerOwner != null && ActiveTerrain.PlayerOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandLevelLock)
             {

@@ -173,6 +173,11 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
+        public EffectPlayer(GraphicsDevice Device, ContentManager Content, ModelFile File)
+        {
+            Playback = new Animated3DModel(Device, Content, File);
+        }
+
         public bool HasDrawableMaterial(string MaterialName)
         {
             return Playback.HasDrawableMaterial(MaterialName);

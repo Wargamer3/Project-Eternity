@@ -1,4 +1,3 @@
-using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core;
@@ -8,7 +7,7 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal sealed class ActionPanelOverworldEncounterFreeStance : OverworldEncounterPanel
+    internal sealed class ActionPanelOverworldEncounterFreeStance : OverworldEncounterMenu
     {
         internal ActionPanelOverworldEncounterFreeStance(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels,
             OverworldEncounter Encounter, PlayerCharacter Character)
@@ -18,13 +17,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            ListNextChoice.Clear();
+            ClearChoices();
             foreach (CharacterCapability EligibleStance in Encounter.GetFreeStances(Character))
             {
                 AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterOption.FreeStance, EligibleStance));
             }
             AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterOption.FreeStance));
-            ActionMenuCursor = Math.Min(ActionMenuCursor, ListNextChoice.Count - 1);
+            KeepCursorReadable();
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -38,9 +37,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Encounter.ChooseFreeStance(Character, null);
                 RemoveFromPanelList(this);
             }
-            else if (!NavigateThroughNextChoices(MapManager.sndSelection))
+            else
             {
-                ConfirmNextChoices(MapManager.sndConfirm);
+                NavigateThroughShownChoices();
+                ConfirmShownChoice();
             }
             Owner.EndKeys();
         }
@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Prompt = "Choose a free stance before the first turn.";
             }
             TextHelper.DrawText(g, Prompt, new Vector2(40, 48), Color.LightGray);
-            DrawNextChoice(g);
+            DrawShownChoices(g);
         }
 
         public override void DoRead(ByteReader BR)

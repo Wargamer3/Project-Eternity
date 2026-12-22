@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// A PARTS template of a Dark Cloud 2 map file: the pieces one floor cell places, by the name the parts table gives it, and its event boxes.
+    /// A PARTS template of a Dark Cloud 2 map file: the pieces one floor cell places, by the name the parts table gives it, its event boxes, its
+    /// sound sources, its healing springs (the "pos" points named kaifuku) and its other named places.
     /// </summary>
     public class GridMapTemplate
     {
@@ -18,6 +20,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly string Name;
         public readonly List<GridMapPiece> ListPiece;
         public readonly List<GridMapEvent> ListEvent;
+        public readonly List<GridMapSound> ListSound;
+        public readonly List<Vector3> ListHealingPoint;
+        public readonly List<GridMapPoint> ListPoint;
         public int MoveFlag;
 
         public GridMapTemplate(string Name)
@@ -25,7 +30,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Name = Name;
             ListPiece = new List<GridMapPiece>();
             ListEvent = new List<GridMapEvent>();
+            ListSound = new List<GridMapSound>();
+            ListHealingPoint = new List<Vector3>();
+            ListPoint = new List<GridMapPoint>();
             MoveFlag = 0;
+        }
+
+        /// <summary>
+        /// The part's place of that name, or null.
+        /// </summary>
+        public GridMapPoint GetPoint(string PointName)
+        {
+            foreach (GridMapPoint ActivePoint in ListPoint)
+            {
+                if (ActivePoint.Name == PointName)
+                {
+                    return ActivePoint;
+                }
+            }
+
+            return null;
         }
     }
 }

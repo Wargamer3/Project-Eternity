@@ -9,7 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterStrikePair : EncounterSequence
     {
-        public enum Stages { BeforeFirstContact, RollFirstStrike, ApplyFirstStrike, BeforeSecondContact, RollSecondStrike, ApplyPairedHits, ApplySecondStrike, AfterSecondContact }
+        public enum Stages { BeforeFirstContact, RollFirstStrike, ApplyFirstStrike, BeforeSecondContact, RollSecondStrike, ApplyPairedHits, PlayPairedFollowUps, ApplySecondStrike,
+            AfterSecondContact }
 
         private readonly Skirmish Fight;
         private readonly PlayerCharacter Attacker;
@@ -39,6 +40,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The reactions to the damage of two hits on the same target, combined, and the offer that asks about it.
         private DamageReactions PairedDamageReactions;
         private EncounterDamageReactionOffer PairedDamageOffer;
+        private Dictionary<string, int> DicPairedDamageByType;
+        // What follows the paired hits: the reactions to the damage taken (EncounterAfterDamage), then what the reactions to their damage do.
+        private readonly List<EncounterSequence> ListPairedFollowUpSequence;
+        private int NextPairedFollowUpIndex;
         private int FirstDamage;
         private int SecondDamage;
 
@@ -67,6 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ResistanceBypass = ResistanceBypass;
             this.Activity = Activity;
             this.StrikePairPath = StrikePairPath;
+            ListPairedFollowUpSequence = new List<EncounterSequence>();
             Stage = Stages.BeforeFirstContact;
         }
 
@@ -144,7 +150,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Fight.Strikes.ApplyPairedHits(PendingFirstHit, SecondStrike, PairedDamageReactions, out FirstDamage, out SecondDamage);
+                if (FirstDamage + SecondDamage > 0)
+                {
+                    List<string> ListInflictedPersistentType = FightRoll.GetStrikePersistentTypes(PendingFirstHit.Roll);
+                    ListInflictedPersistentType.AddRange(FightRoll.GetStrikePersistentTypes(SecondStrike.Roll));
+                    ListPairedFollowUpSequence.Add(new EncounterAfterDamage(Fight, new DamageEvent(Attacker, SecondTarget, LifeSimDamageContext.DamageKinds.Strike, DicPairedDamageByType,
+                        null, Attack.Name, PairedDamageReactions, PairedDamageReactions.GetDamageTakenByType(SecondTarget), FirstDamage + SecondDamage, ListInflictedPersistentType)));
+                }
+
+                ListPairedFollowUpSequence.AddRange(PairedDamageReactions.ListFollowUpSequence);
                 PendingFirstHit = null;
+                Stage = Stages.PlayPairedFollowUps;
+            }
+
+            if (Stage == Stages.PlayPairedFollowUps)
+            {
+                if (!PairedDamageReactions.AreHurtsTaken())
+                {
+                    return;
+                }
+
+                while (NextPairedFollowUpIndex < ListPairedFollowUpSequence.Count)
+                {
+                    EncounterSequence FollowUpSequence = ListPairedFollowUpSequence[NextPairedFollowUpIndex];
+                    FollowUpSequence.PlayStages();
+                    if (!FollowUpSequence.IsComplete)
+                    {
+                        return;
+                    }
+
+                    NextPairedFollowUpIndex++;
+                }
+
                 EndSecondContact();
             }
 
@@ -218,8 +255,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
                 ListTarget.Add(SecondTarget);
                 PairedDamageReactions = new DamageReactions();
-                PairedDamageOffer = new EncounterDamageReactionOffer(Fight, Attacker, ListTarget, Fight.Strikes.GetCombinedDamageByType(SecondTarget, ListPair), null, Attack.Name,
+                DicPairedDamageByType = Fight.Strikes.GetCombinedDamageByType(SecondTarget, ListPair);
+                DamageEvent WouldTakeDamage = new DamageEvent(Attacker, ListTarget, LifeSimDamageContext.DamageKinds.Strike, DicPairedDamageByType, null, Attack.Name,
                     PairedDamageReactions);
+                PairedDamageOffer = new EncounterDamageReactionOffer(Fight, EncounterDamageReactionOffer.DamageMoments.WouldTakeDamage, WouldTakeDamage);
                 Stage = Stages.ApplyPairedHits;
             }
             else

@@ -27,8 +27,10 @@
     <Compile Include="Dark Cloud Characters.cs" />
     <Compile Include="Dark Cloud Executable.cs" />
     <Compile Include="Dark Cloud Import.cs" />
+    <Compile Include="Dark Cloud Opening Import.cs" />
     <Compile Include="Dark Cloud Import Editor.cs" />
     <Compile Include="Dark Cloud Import Editor.Designer.cs" DependentUpon="Dark Cloud Import Editor.cs" />
+    <Compile Include="Dark Cloud Meadow Sky.cs" />
     <Compile Include="Dark Cloud Messages.cs" />
     <Compile Include="Dark Cloud Motion Key.cs" />
     <Compile Include="Dark Cloud Texture Animations.cs" />

@@ -36,8 +36,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Pan is the held direction on the ground, X to the right and Y forward from the view.
-        // Drag is how far the mouse grabbed the ground this frame, in pixels of a view PaneHeight tall.
-        public void Update(PlayerCharacter WatchedFighter, float Seconds, Vector2 Pan, Vector2 Drag, int PaneHeight)
+        // Drag is how far the mouse grabbed the ground this frame, in pixels of a view PaneHeight tall. Zoom is how far the mouse wheel turned over that view.
+        public void Update(PlayerCharacter WatchedFighter, float Seconds, Vector2 Pan, Vector2 Drag, int Zoom, int PaneHeight)
         {
             if (WatchedFighter != LastWatchedFighter)
             {
@@ -63,11 +63,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Camera.Orbit(MouseX, MouseY);
             }
 
-            int ScrollValue = MouseHelper.InputMouseWheelValue();
-            if (ScrollValue != 0)
+            if (Zoom != 0)
             {
-                float Zoom = (float)Math.Pow(ZoomPerWheelStep, ScrollValue / 120f);
-                Camera.Distance = MathHelper.Clamp(Camera.Distance * Zoom, MinimumDistance, MaximumDistance);
+                float DistanceScale = (float)Math.Pow(ZoomPerWheelStep, Zoom / 120f);
+                Camera.Distance = MathHelper.Clamp(Camera.Distance * DistanceScale, MinimumDistance, MaximumDistance);
             }
 
             if (WatchedFighter == null || WatchedFighter.SharedMapContex == null)

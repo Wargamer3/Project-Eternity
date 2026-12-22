@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ProjectEternity.Core;
 using System.IO;
 using System.ComponentModel;
@@ -49,7 +50,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int DC = Attacker.DicProficiencyLevelByName[_ClassDcProficiency].GetValue(Attacker);
             int Penalty = Math.Max(Target.Combat.StatusPenalty("Fortitude"), Target.Combat.StatusPenalty("Save"));
             Penalty += Math.Max(Target.Combat.CircumstancePenalty("Fortitude"), Target.Combat.CircumstancePenalty("Save"));
-            DefensiveSave FortitudeSave = Fight.RollDefensiveSave(Attacker, Target, "Fortitude", RandomHelper.Next(20) + 1, Target.Combat.Fortitude, Penalty, DC, 0);
+            List<string> ListConditionName = new List<string>();
+            ListConditionName.Add("Slowed");
+            SaveEffect SlowEffect = new SaveEffect(Attacker, "Brawling critical specialization", new List<string>(), ListConditionName, false, Target);
+            DefensiveSave FortitudeSave = Fight.RollDefensiveSave(SlowEffect, Target, "Fortitude", RandomHelper.Next(20) + 1, Target.Combat.Fortitude, Penalty, DC, 0);
             Fight.StartSequence(new BrawlingSlow(Fight, Attacker, Target, FortitudeSave), Attacker);
 
             return "Brawling critical specialization";

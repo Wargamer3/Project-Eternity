@@ -25,10 +25,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const int BoxWidth = 185;
         public const int BoxHeight = 296;
         private int DrawY = 35;
-        public static List<Player> ListAvailablePlayer;//If a player is replaced by a bot
 
         private new SorcererStreetRoomInformations Room;
         private readonly bool IsOfflineRoom;
+        private LobbyQuestionBox BookNotice;
+        private bool ShowsBookNotice;
 
         public SorcererStreetGamePreparationScreen(BattleMapOnlineClient OnlineGameClient, CommunicationClient OnlineCommunicationClient, RoomInformations Room)
             : base(OnlineGameClient, OnlineCommunicationClient, Room)
@@ -41,7 +42,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
             }
 
-            ListAvailablePlayer = new List<Player>();
             ListActionMenuChoice = new ActionPanelHolder();
             SorcererStreetInventoryScreen.CubeBackground = new CubeBackgroundSmall();
         }
@@ -54,6 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprArrowDown = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Buttons/Arrow Down");
             sprIconHuman = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Buttons/Icon Human");
             sprIconBot = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Buttons/Icon Bot");
+            BookNotice = new LobbyQuestionBox(Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top"), Content.Load<SpriteFont>("Fonts/Oxanium Regular"));
 
             ListActionMenuChoice.AddToPanelListAndSelect(new PlayerPreparationDefaultActionPanel(ListActionMenuChoice, fntText, Room, this));
         }
@@ -72,6 +73,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return NewScreen;
         }
 
+        protected override void StartGame()
+        {
+            foreach (Player RoomPlayer in Room.ListRoomPlayer)
+            {
+                if (RoomPlayer == null || RoomPlayer.OnlinePlayerType == OnlinePlayerBase.PlayerTypeNA)
+                {
+                    continue;
+                }
+
+                CardBook PlayedBook = RoomPlayer.Inventory.ActiveBook;
+                if (PlayedBook.TotalCards != CardBook.PlayableCardCount)
+                {
+                    BookNotice.Ask(RoomPlayer.Name + " uses the book \"" + PlayedBook.BookName + "\",\nwhich has " + PlayedBook.TotalCards + " card(s).\nA match needs exactly "
+                        + CardBook.PlayableCardCount + " cards.", 0);
+                    BookNotice.ListChoice.Add("OK");
+                    ShowsBookNotice = true;
+                    return;
+                }
+            }
+
+            base.StartGame();
+        }
+
         protected override void AddPlayersToMap(BattleMap NewMap)
         {
             foreach (Player RoomPlayer in Room.ListRoomPlayer)
@@ -85,6 +109,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Update(GameTime gameTime)
         {
+            if (ShowsBookNotice)
+            {
+                BookNotice.Update();
+                ShowsBookNotice = BookNotice.ChosenIndex == LobbyQuestionBox.NothingChosen;
+                return;
+            }
+
             base.Update(gameTime);
             if (IsOfflineRoom)
             {
@@ -110,6 +141,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public override void Draw(CustomSpriteBatch g)
+        {
+            base.Draw(g);
+
+            if (ShowsBookNotice)
+            {
+                BookNotice.Draw(g);
+            }
+        }
+
         protected override void DrawPlayers(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 2160f;
@@ -120,7 +161,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     g.DrawUnstretched(Room.MapImage, (int)(3260 * Ratio), (int)(140 * Ratio), (int)(800 * Ratio), (int)(450 * Ratio), new Vector2(Room.MapImage.Width / 2, 0));
                 }
 
-                DrawY = (int)(2732 * Ratio);
+                DrawY = (int)(2284 * Ratio);
                 g.DrawString(fntOxanimumBoldSmall, "Max Die Roll:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
                 g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.HighestDieRoll.ToString(), new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
 
@@ -176,9 +217,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     Player ActivePlayer = (Player)Room.ListRoomPlayer[P];
 
-                    g.DrawStringCentered(fntText, "Bot", new Vector2(X + BoxWidth / 2, DrawY + 230), Color.White);
-                    GameScreen.DrawEmptyBox(g, new Vector2(X + BoxWidth / 2 - sprIconHuman.Width / 2 - 5, DrawY + 177), sprIconHuman.Width + 5, sprIconHuman.Height + 5);
-                    g.Draw(sprIconHuman, new Vector2(X + BoxWidth / 2 - sprIconHuman.Width / 2, DrawY + 180), Color.White);
+                    g.DrawStringCentered(fntText, ActivePlayer.Name, new Vector2(X + BoxWidth / 2, DrawY + 230), Color.White);
+                    GameScreen.DrawEmptyBox(g, new Vector2(X + BoxWidth / 2 - sprIconBot.Width / 2 - 5, DrawY + 177), sprIconBot.Width + 5, sprIconBot.Height + 5);
+                    g.Draw(sprIconBot, new Vector2(X + BoxWidth / 2 - sprIconBot.Width / 2, DrawY + 180), Color.White);
                     g.Draw(sprArrowDown, new Vector2(X + BoxWidth - 40, DrawY + 212), Color.White);
                     g.Draw(sprArrowDown, new Vector2(X + BoxWidth - 40, DrawY + 212 + 25), Color.White);
                     g.Draw(sprArrowDown, new Vector2(X + BoxWidth - 40, DrawY + 212 + 25 * 2), Color.White);
@@ -235,14 +276,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     continue;
                 }
-                else if (Room.ListRoomPlayer[P].OnlinePlayerType == OnlinePlayerBase.PlayerTypeBot)
-                {
-                    Player ActivePlayer = (Player)Room.ListRoomBot[P];
-                    float X = 5 + P * BoxWidth;
-                    DrawCharacterPreview(g, ActivePlayer, (int)(X + BoxWidth / 2), DrawY + 170);
-
-                }
-                else if (Room.ListRoomPlayer[P].OnlinePlayerType == OnlinePlayerBase.PlayerTypePlayer)
+                else if (Room.ListRoomPlayer[P].OnlinePlayerType == OnlinePlayerBase.PlayerTypeBot || Room.ListRoomPlayer[P].OnlinePlayerType == OnlinePlayerBase.PlayerTypePlayer)
                 {
                     Player ActivePlayer = (Player)Room.ListRoomPlayer[P];
                     float X = 5 + P * BoxWidth;

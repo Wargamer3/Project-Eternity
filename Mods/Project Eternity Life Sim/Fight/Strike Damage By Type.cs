@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 int RemainingDamage = FightRoll.ApplyResistance(Target, FirstPortion.Type, TypeDamage, ListTypeMaterial, Reactions.GetResistance(Target, FirstPortion.Type),
                     FirstPortion.ResistanceBypass);
-                Reactions.StorePrevented(Target, FirstPortion.Type, TypeDamage, RemainingDamage);
+                Reactions.RecordResistedDamage(Target, FirstPortion.Type, TypeDamage, RemainingDamage);
                 for (int P = ListTypePortion.Count - 1; P > 0; P--)
                 {
                     StrikeDamagePortion LaterPortion = ListTypePortion[P];

@@ -31,9 +31,6 @@ namespace ProjectEternity.GameScreens.RacingScreen
         private readonly List<RacingMap.RaceModes> ListRaceMode;
         private readonly List<BotDifficultyConstants.Difficulties> ListDifficulty;
         private readonly List<string> ListMapPath;
-        /// <summary>
-        /// The game's crafts relative to their folder, then the player's crafts prefixed by Garage/, all without their extension.
-        /// </summary>
         private readonly List<string> ListCraftPath;
         /// <summary>
         /// The garage's craft of a test drive, relative to the player's crafts folder, or an empty string.
@@ -80,8 +77,8 @@ namespace ProjectEternity.GameScreens.RacingScreen
             this.TestDriveCraftName = TestDriveCraftName;
 
             ListSetting = new List<Settings>();
-            ListRaceMode = new List<RacingMap.RaceModes>();
-            ListDifficulty = new List<BotDifficultyConstants.Difficulties>();
+            ListRaceMode = GetListRaceMode(HasPlayer);
+            ListDifficulty = GetListDifficulty();
             ListMapPath = new List<string>();
             ListCraftPath = new List<string>();
 
@@ -94,23 +91,39 @@ namespace ProjectEternity.GameScreens.RacingScreen
             }
             ListSetting.Add(Settings.Start);
 
-            ListRaceMode.Add(RacingMap.RaceModes.Race);
-            ListRaceMode.Add(RacingMap.RaceModes.Vampire);
-            ListRaceMode.Add(RacingMap.RaceModes.Knockout);
-            ListRaceMode.Add(RacingMap.RaceModes.Magnet);
-            ListRaceMode.Add(RacingMap.RaceModes.Velocity);
-            ListRaceMode.Add(RacingMap.RaceModes.Qualifier);
+            DifficultyIndex = ListDifficulty.IndexOf(BotDifficultyConstants.Difficulties.Expert);
+        }
+
+        /// <summary>
+        /// The modes a race may be started in. A time attack has no bot, so it needs a player.
+        /// </summary>
+        public static List<RacingMap.RaceModes> GetListRaceMode(bool HasPlayer)
+        {
+            List<RacingMap.RaceModes> ListAvailableRaceMode = new List<RacingMap.RaceModes>();
+            ListAvailableRaceMode.Add(RacingMap.RaceModes.Race);
+            ListAvailableRaceMode.Add(RacingMap.RaceModes.Vampire);
+            ListAvailableRaceMode.Add(RacingMap.RaceModes.Knockout);
+            ListAvailableRaceMode.Add(RacingMap.RaceModes.Magnet);
+            ListAvailableRaceMode.Add(RacingMap.RaceModes.Velocity);
+            ListAvailableRaceMode.Add(RacingMap.RaceModes.Qualifier);
             if (HasPlayer)
             {
-                ListRaceMode.Add(RacingMap.RaceModes.TimeAttack);
+                ListAvailableRaceMode.Add(RacingMap.RaceModes.TimeAttack);
             }
 
-            ListDifficulty.Add(BotDifficultyConstants.Difficulties.Beginner);
-            ListDifficulty.Add(BotDifficultyConstants.Difficulties.Standard);
-            ListDifficulty.Add(BotDifficultyConstants.Difficulties.Expert);
-            ListDifficulty.Add(BotDifficultyConstants.Difficulties.Master);
-            ListDifficulty.Add(BotDifficultyConstants.Difficulties.TutorialCombat);
-            DifficultyIndex = ListDifficulty.IndexOf(BotDifficultyConstants.Difficulties.Expert);
+            return ListAvailableRaceMode;
+        }
+
+        public static List<BotDifficultyConstants.Difficulties> GetListDifficulty()
+        {
+            List<BotDifficultyConstants.Difficulties> ListAvailableDifficulty = new List<BotDifficultyConstants.Difficulties>();
+            ListAvailableDifficulty.Add(BotDifficultyConstants.Difficulties.Beginner);
+            ListAvailableDifficulty.Add(BotDifficultyConstants.Difficulties.Standard);
+            ListAvailableDifficulty.Add(BotDifficultyConstants.Difficulties.Expert);
+            ListAvailableDifficulty.Add(BotDifficultyConstants.Difficulties.Master);
+            ListAvailableDifficulty.Add(BotDifficultyConstants.Difficulties.TutorialCombat);
+
+            return ListAvailableDifficulty;
         }
 
         public override void Load()
@@ -122,14 +135,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
             sndSelection = new FMODSound(FMODSystem, "Content/SFX/Selection.mp3");
 
             ListMapPath.AddRange(GetFilePaths(MapsFolder, MapExtension));
-            ListCraftPath.AddRange(GetFilePaths(RacingCraft.ContentCraftsFolder, RacingCraft.CraftExtension));
-            if (Directory.Exists(RacingCraft.PlayerCraftsFolder))
-            {
-                foreach (string PlayerCraftName in GetFilePaths(RacingCraft.PlayerCraftsFolder, RacingCraft.CraftExtension))
-                {
-                    ListCraftPath.Add(PlayerCraftPrefix + PlayerCraftName);
-                }
-            }
+            ListCraftPath.AddRange(GetListCraftPath());
 
             MapIndex = GetDefaultIndex(ListMapPath, DefaultMapPath);
             CraftIndex = GetDefaultIndex(ListCraftPath, DefaultCraftPath);
@@ -146,18 +152,34 @@ namespace ProjectEternity.GameScreens.RacingScreen
         {
             if (HasPlayer)
             {
-                return RaceLocalPlayer.GetSoloPlayers(new RacingCraft(GetCraftFilePath()));
+                return RaceLocalPlayer.GetSoloPlayers(new RacingCraft(GetCraftFilePath(ListCraftPath[CraftIndex])));
             }
 
             return new List<RaceLocalPlayer>();
         }
 
         /// <summary>
-        /// The file of the chosen craft.
+        /// The game's crafts relative to their folder, then the player's crafts prefixed by Garage/, all without their extension.
         /// </summary>
-        private string GetCraftFilePath()
+        public static List<string> GetListCraftPath()
         {
-            string CraftPath = ListCraftPath[CraftIndex];
+            List<string> ListAvailableCraftPath = GetFilePaths(RacingCraft.ContentCraftsFolder, RacingCraft.CraftExtension);
+            if (Directory.Exists(RacingCraft.PlayerCraftsFolder))
+            {
+                foreach (string PlayerCraftName in GetFilePaths(RacingCraft.PlayerCraftsFolder, RacingCraft.CraftExtension))
+                {
+                    ListAvailableCraftPath.Add(PlayerCraftPrefix + PlayerCraftName);
+                }
+            }
+
+            return ListAvailableCraftPath;
+        }
+
+        /// <summary>
+        /// The file of a craft GetListCraftPath gave.
+        /// </summary>
+        public static string GetCraftFilePath(string CraftPath)
+        {
             if (CraftPath.StartsWith(PlayerCraftPrefix))
             {
                 return RacingCraft.PlayerCraftsFolder + CraftPath.Substring(PlayerCraftPrefix.Length) + RacingCraft.CraftExtension;

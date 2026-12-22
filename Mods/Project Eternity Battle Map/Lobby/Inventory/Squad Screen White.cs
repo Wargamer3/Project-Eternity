@@ -162,8 +162,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             FolderWithOffsetFinal = (int)(FolderWidthFinal + FolderOffsetFinal);
             FolderPerLine = InventoryWidth / FolderWithOffsetFinal;
 
-            InventoryScrollbar = new Scrollbar(sprScrollbar, new Vector2(2144 * Ratio, InventoryY), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnInventoryScrollbarChange);
-            LoadoutListScrollbar = new Scrollbar(sprScrollbar, new Vector2(2144 * Ratio, InventoryY), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnSquadScrollbarChange);
+            InventoryScrollbar = new Scrollbar(sprScrollbarBackground, sprScrollbar, new Vector2(2144 * Ratio, InventoryY), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnInventoryScrollbarChange);
+            LoadoutListScrollbar = new Scrollbar(sprScrollbarBackground, sprScrollbar, new Vector2(2144 * Ratio, InventoryY), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnSquadScrollbarChange);
 
             LoadoutListScrollbar.ChangeMaxValue(Owner.ActivePlayer.Inventory.ListSquadLoadout.Count * LoadoutEntryHeightWithOffset - BattleMapInventoryWhiteScreen.MiddleSectionHeight);
             InventoryScrollbar.ChangeMaxValue(ListCurrentUnit.Count * BoxHeight - BattleMapInventoryWhiteScreen.MiddleSectionHeight);
@@ -397,8 +397,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public override void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 2160f;
-            g.Draw(sprScrollbarBackground, new Vector2(2144 * Ratio, InventoryY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
-
             InventoryScrollbar.Draw(g);
             //LoadoutListScrollbar.Draw(g);
 

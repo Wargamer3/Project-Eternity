@@ -92,10 +92,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             string ShaderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", "Life Sim", "Shaders", "Precipitation.mgfx");
             ParticleEffect = new Effect(Device, File.ReadAllBytes(ShaderPath));
+            CreateQuads(Device, Count, out Vertices, out Indices);
+        }
+
+        // Makes the buffers of ParticleCount quads, whose corners all hold their particle's random seed.
+        public static void CreateQuads(GraphicsDevice Device, int ParticleCount, out VertexBuffer QuadVertices, out IndexBuffer QuadIndices)
+        {
             Random Seeds = new Random(7);
-            PrecipitationVertex[] ArrayVertices = new PrecipitationVertex[Count * 4];
-            int[] ArrayIndices = new int[Count * 6];
-            for (int P = 0; P < Count; P++)
+            PrecipitationVertex[] ArrayVertices = new PrecipitationVertex[ParticleCount * 4];
+            int[] ArrayIndices = new int[ParticleCount * 6];
+            for (int P = 0; P < ParticleCount; P++)
             {
                 Vector4 Seed = new Vector4(Convert.ToSingle(Seeds.NextDouble()), Convert.ToSingle(Seeds.NextDouble()), Convert.ToSingle(Seeds.NextDouble()), Convert.ToSingle(Seeds.NextDouble()));
                 ArrayVertices[P * 4].Seed = Seed;
@@ -114,10 +120,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ArrayIndices[P * 6 + 5] = P * 4 + 3;
             }
 
-            Vertices = new VertexBuffer(Device, PrecipitationVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
-            Vertices.SetData(ArrayVertices);
-            Indices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ArrayIndices.Length, BufferUsage.WriteOnly);
-            Indices.SetData(ArrayIndices);
+            QuadVertices = new VertexBuffer(Device, PrecipitationVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
+            QuadVertices.SetData(ArrayVertices);
+            QuadIndices = new IndexBuffer(Device, IndexElementSize.ThirtyTwoBits, ArrayIndices.Length, BufferUsage.WriteOnly);
+            QuadIndices.SetData(ArrayIndices);
         }
     }
 }

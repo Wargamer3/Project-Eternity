@@ -38,6 +38,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
     public class CardBook
     {
+        public const int PlayableCardCount = 50;
+
         public string BookName;
         public string BookModel;
         public string Profile;
@@ -180,7 +182,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return NewBook;
         }
 
-        public static CardBook LoadAllCardsBook(ContentManager Content)
+        public static CardBook LoadAllCardsBook()
         {
             CardBook AllCardsBook = new CardBook("Global Book");
 
@@ -191,7 +193,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 foreach (string CardFile in Directory.EnumerateFiles(CardFolder, "*.pec", SearchOption.AllDirectories))
                 {
                     string CardPath = CardFile.Substring(CardRoot.Length, CardFile.Length - CardRoot.Length - 4).Replace('\\', '/');
-                    Card LoadedCard = Card.LoadCard(CardPath, Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+                    Card LoadedCard = Card.LoadCard(CardPath, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
                     AllCardsBook.AddCard(new CardInfo(LoadedCard, 1));
                 }
             }

@@ -12,15 +12,31 @@ namespace ProjectEternity.Core.Scene
     {
         public readonly SceneModel Placement;
         public readonly Animated3DModel Model;
-        public readonly string IdleClip;
+        // The character this model belongs to when the game world lent it; null for a model the stage loaded itself.
+        public readonly CinematicWorldCharacter WorldCharacter;
+        private readonly bool HasTextureCue;
+        private readonly bool HasMaterialSampleCue;
+        private bool HeldByScene;
+        public string IdleClip;
+        public double IdleStartSeconds;
+        public Vector3 StartPosition;
+        public Quaternion StartRotation;
+        public Vector3 StartScale;
         public readonly bool HasStoryPlayerModel;
         public readonly Matrix ModelUnitScale;
         public readonly Dictionary<int, Texture2D> DicTextureByMaterial;
         public readonly Dictionary<int, ModelMaterialSample> DicMaterialSample;
+        // One for each expression the model speaks with; none for a model whose mouth never moves.
+        public readonly List<SceneMouthTexture> ListMouthTexture;
         public readonly List<SceneModelClip> ListClip;
         public readonly List<Animated3DModel.AnimationPoseSample> ListPoseSample;
+        // The gestures this model can make, in the order they start, and the layer each one moves.
+        public readonly List<SceneGesture> ListGesture;
+        public readonly List<ModelAnimationLayer> ListGestureLayer;
+        // The models giving this one's shadow its shape, playing the same clips; empty when it casts its own.
+        public readonly Dictionary<string, CinematicStageModel> DicShadowModelByPath;
 
-        public CinematicStageModel(SceneModel Placement, Animated3DModel Model, List<SceneModelClip> ListOrderedClip, bool HasStoryPlayerModel)
+        public CinematicStageModel(SceneModel Placement, Animated3DModel Model, CinematicScene Scene, List<SceneModelClip> ListOrderedClip, List<SceneGesture> ListOrderedGesture, bool HasStoryPlayerModel)
         {
             this.Placement = Placement;
             this.Model = Model;
@@ -40,6 +56,9 @@ namespace ProjectEternity.Core.Scene
             DicMaterialSample = new Dictionary<int, ModelMaterialSample>();
             ListClip = new List<SceneModelClip>();
             ListPoseSample = new List<Animated3DModel.AnimationPoseSample>();
+            ListGesture = new List<SceneGesture>();
+            ListGestureLayer = new List<ModelAnimationLayer>();
+            DicShadowModelByPath = new Dictionary<string, CinematicStageModel>();
             foreach (SceneModelClip ScheduledClip in ListOrderedClip)
             {
                 if (ScheduledClip.ModelName == Placement.Name)
@@ -48,7 +67,165 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
+            AddGestures(ListOrderedGesture);
+            ListMouthTexture = GetMouthTextures(Scene, Placement.Name);
             Model.SetMaterialTextures(DicTextureByMaterial);
+            Model.SetAnimationLayers(ListGestureLayer);
+        }
+
+        public CinematicStageModel(SceneWorldModel WorldModel, CinematicWorldCharacter WorldCharacter, CinematicScene Scene, List<SceneTexture> ListStoryTexture, List<SceneModelClip> ListOrderedClip, List<SceneGesture> ListOrderedGesture)
+        {
+            this.WorldCharacter = WorldCharacter;
+            Placement = WorldModel.CreatePreviewPlacement();
+            Model = WorldCharacter.Model;
+            IdleClip = Placement.IdleClip;
+            ModelUnitScale = Matrix.Identity;
+            DicTextureByMaterial = new Dictionary<int, Texture2D>();
+            DicMaterialSample = new Dictionary<int, ModelMaterialSample>();
+            ListClip = new List<SceneModelClip>();
+            ListPoseSample = new List<Animated3DModel.AnimationPoseSample>();
+            ListGesture = new List<SceneGesture>();
+            ListGestureLayer = new List<ModelAnimationLayer>();
+            DicShadowModelByPath = new Dictionary<string, CinematicStageModel>();
+            foreach (SceneModelClip ScheduledClip in ListOrderedClip)
+            {
+                if (ScheduledClip.ModelName == Placement.Name)
+                {
+                    ListClip.Add(ScheduledClip);
+                }
+            }
+
+            AddGestures(ListOrderedGesture);
+            ListMouthTexture = GetMouthTextures(Scene, Placement.Name);
+            HasTextureCue = ListMouthTexture.Count > 0;
+            foreach (SceneTexture TextureCue in ListStoryTexture)
+            {
+                if (TextureCue.ModelName == Placement.Name)
+                {
+                    HasTextureCue = true;
+                }
+            }
+
+            foreach (SceneMaterialUvKey UvKey in Scene.ListMaterialUv)
+            {
+                if (UvKey.ModelName == Placement.Name)
+                {
+                    HasMaterialSampleCue = true;
+                }
+            }
+
+            foreach (SceneOpacity OpacityCue in Scene.ListOpacity)
+            {
+                if (OpacityCue.ObjectName == Placement.Name && OpacityCue.Material.Length > 0)
+                {
+                    HasMaterialSampleCue = true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Keeps the gestures whose animation and bones the model has.
+        /// </summary>
+        private void AddGestures(List<SceneGesture> ListOrderedGesture)
+        {
+            foreach (SceneGesture ScheduledGesture in ListOrderedGesture)
+            {
+                if (ScheduledGesture.ModelName != Placement.Name || !HasClip(Model, ScheduledGesture.Clip))
+                {
+                    continue;
+                }
+
+                List<int> ListNodeIndex = Model.GetAttachedNodes(ScheduledGesture.GetBoneNames());
+                if (ListNodeIndex.Count > 0)
+                {
+                    ListGesture.Add(ScheduledGesture);
+                    ListGestureLayer.Add(Model.CreateAnimationLayer(ScheduledGesture.Clip, ListNodeIndex));
+                }
+            }
+        }
+
+        private static List<SceneMouthTexture> GetMouthTextures(CinematicScene Scene, string ModelName)
+        {
+            List<SceneMouthTexture> ListModelMouthTexture = new List<SceneMouthTexture>();
+            foreach (SceneMouthTexture MouthTexture in Scene.ListMouthTexture)
+            {
+                if (MouthTexture.ModelName == ModelName)
+                {
+                    ListModelMouthTexture.Add(MouthTexture);
+                }
+            }
+
+            return ListModelMouthTexture;
+        }
+
+        /// <summary>
+        /// The texture a material shows once the mouth opens: the one it already shows when this expression has no open mouth.
+        /// </summary>
+        public string GetOpenMouthTexture(string MaterialName, string MaterialSlot, string ShownTexture)
+        {
+            foreach (SceneMouthTexture MouthTexture in ListMouthTexture)
+            {
+                if (MouthTexture.ClosedTexture == ShownTexture && (MouthTexture.Material == MaterialName || MouthTexture.Material == MaterialSlot))
+                {
+                    return MouthTexture.OpenTexture;
+                }
+            }
+
+            return ShownTexture;
+        }
+
+        /// <summary>
+        /// Starts the scene from where the lent character stands and from the animation it is playing.
+        /// </summary>
+        public void StartFromWorld()
+        {
+            StartPosition = WorldCharacter.Position;
+            StartRotation = WorldCharacter.Rotation;
+            StartScale = WorldCharacter.Scale;
+            if (Placement.IdleClip.Length == 0 && Model.SelectedAnimationIndex >= 0)
+            {
+                IdleClip = Model.ActiveAnimationName;
+                IdleStartSeconds = Model.AnimationSeconds;
+            }
+        }
+
+        /// <summary>
+        /// Gives the lent model the materials the scene changes. A model whose materials the scene leaves alone keeps those of the game.
+        /// </summary>
+        public void TakeFromWorld()
+        {
+            HeldByScene = true;
+            Model.SetAnimationLayers(ListGestureLayer);
+            if (HasTextureCue)
+            {
+                Model.SetMaterialTextures(DicTextureByMaterial);
+            }
+        }
+
+        /// <summary>
+        /// Gives the lent model back: its current clip without the scene's blending, and without the scene's materials.
+        /// Once it is back, the game changes it freely and the scene leaves it alone.
+        /// </summary>
+        public void ReleaseToWorld()
+        {
+            if (!HeldByScene)
+            {
+                return;
+            }
+
+            HeldByScene = false;
+            Model.SetAnimationSeconds(Model.AnimationSeconds);
+            Model.SetAnimationLayers(null);
+            if (HasTextureCue)
+            {
+                Model.SetMaterialTextures(null);
+            }
+
+            if (HasMaterialSampleCue)
+            {
+                DicMaterialSample.Clear();
+                Model.SetMaterialSamples(null);
+            }
         }
 
         private static bool HasClip(Animated3DModel Model, string Clip)

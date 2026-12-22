@@ -68,6 +68,11 @@ namespace ProjectEternity
             GameScreen FirstScreen = GameScreens.LifeSimScreen.LifeSimLoadScreen.OpenScenePlaytest(Environment.GetCommandLineArgs());
             if (FirstScreen == null)
             {
+                FirstScreen = GameScreens.RacingScreen.RacingTestRaceScreen.CreateFromCommandLine(Environment.GetCommandLineArgs());
+            }
+
+            if (FirstScreen == null)
+            {
                 FirstScreen = new FanprestoScreen();
             }
             FirstScreen.Load();

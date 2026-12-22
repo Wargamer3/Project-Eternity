@@ -27,6 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly ForestDraw Forest;
         public readonly LifeSimPassTimings PassTimings;
         public readonly RenderCostFrame Costs;
+        public readonly StructureInteriorVisibility InteriorVisibility;
         public readonly ForestModelBatches ForestBatches;
         public readonly Dictionary<string, LifeSimForestModel> DicForestModel;
         public readonly Dictionary<string, FbxModel> DicForestFbxModel;
@@ -50,6 +51,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public VertexBuffer PlacedBoxVertices;
         public IndexBuffer PlacedBoxIndices;
         public BasicEffect PlacedBoxEffect;
+        // The span of draws in progress that share the frame lighting, or 0 outside one. LastSharedLightingSpan numbers the spans.
+        private int SharedLightingSpan;
+        private int LastSharedLightingSpan;
 
         static LifeSimRenderResources()
         {
@@ -72,6 +76,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Forest = new ForestDraw(Content);
             PassTimings = new LifeSimPassTimings(Device);
             Costs = new RenderCostFrame();
+            InteriorVisibility = new StructureInteriorVisibility(Device);
             ForestBatches = new ForestModelBatches();
             DicForestModel = new Dictionary<string, LifeSimForestModel>(StringComparer.OrdinalIgnoreCase);
             DicForestFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
@@ -171,6 +176,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SurfaceTexture;
         }
 
+        // Opens a span of draws that all see the same shadows, lamps, dungeon glow and baked light. Each shared model effect then takes
+        // those values once in the span instead of once per part.
+        public void BeginSharedLighting()
+        {
+            LastSharedLightingSpan++;
+            SharedLightingSpan = LastSharedLightingSpan;
+        }
+
+        public void EndSharedLighting()
+        {
+            SharedLightingSpan = 0;
+        }
+
+        // The span the current draws share, or 0 when the frame lighting can change between two draws.
+        public int GetSharedLightingSpan()
+        {
+            return SharedLightingSpan;
+        }
+
         public Effect GetForestEffect()
         {
             if (ForestEffect == null)
@@ -209,6 +233,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             Forest.Dispose();
             PassTimings.Dispose();
+            InteriorVisibility.Dispose();
             ForestBatches.Clear();
             foreach (LifeSimForestModel Model in DicForestModel.Values)
             {

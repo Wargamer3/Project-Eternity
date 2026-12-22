@@ -18,6 +18,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
         public enum ObjectTypes { Checkpoint, WeaponGate, TrackGuide, PathNode, RepairBay, Beacon, PlayerStart, Camera }
 
         private const float RotatorUnitsPerRadian = 65536f / (2f * MathF.PI);
+        /// <summary>
+        /// Cosine of the pitch under which yaw and roll turn the object around the same axis.
+        /// </summary>
+        private const float VerticalCosPitch = 0.001f;
 
         public readonly ObjectTypes ObjectType;
         public readonly JsonObject ObjectContent;
@@ -120,6 +124,31 @@ namespace ProjectEternity.GameScreens.RacingScreen
             AxisX = new Vector3(CosPitch * CosYaw, CosPitch * SinYaw, SinPitch);
             AxisY = new Vector3(SinRoll * SinPitch * CosYaw - CosRoll * SinYaw, SinRoll * SinPitch * SinYaw + CosRoll * CosYaw, -SinRoll * CosPitch);
             AxisZ = new Vector3(-(CosRoll * SinPitch * CosYaw + SinRoll * SinYaw), CosYaw * SinRoll - CosRoll * SinPitch * SinYaw, CosRoll * CosPitch);
+        }
+
+        /// <summary>
+        /// Turns the object so that GetAxes gives these local axes, in simulation space. An object facing straight up or down gets no roll.
+        /// </summary>
+        public void SetAxes(Vector3 AxisX, Vector3 AxisY, Vector3 AxisZ)
+        {
+            float CosPitch = MathF.Sqrt(AxisX.X * AxisX.X + AxisX.Y * AxisX.Y);
+            float YawAngle = MathF.Atan2(AxisX.Y, AxisX.X);
+            float RollAngle = MathF.Atan2(-AxisY.Z, AxisZ.Z);
+            if (CosPitch < VerticalCosPitch)
+            {
+                YawAngle = MathF.Atan2(-AxisY.X, AxisY.Y);
+                RollAngle = 0f;
+            }
+
+            _Pitch = GetRotatorUnits(MathF.Atan2(AxisX.Z, CosPitch));
+            _Yaw = GetRotatorUnits(YawAngle);
+            _Roll = GetRotatorUnits(RollAngle);
+            WriteRotation();
+        }
+
+        private static int GetRotatorUnits(float Angle)
+        {
+            return (int)MathF.Round(Angle * RotatorUnitsPerRadian);
         }
 
         /// <summary>

@@ -26,6 +26,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
+            // A cast is prepared without a target to know what it needs, before its user chooses one.
+            if (Params.BattleContext.Opponent == null)
+            {
+                return false;
+            }
+
             return Params.BattleContext.Fight.Relations.IsHostile(Params.BattleContext.Opponent, Params.BattleContext.Self);
         }
 

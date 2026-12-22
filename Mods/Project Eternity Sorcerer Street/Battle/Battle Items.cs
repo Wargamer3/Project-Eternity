@@ -163,6 +163,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public bool GivesCreatureStats(BattleCreatureInfo ItemHolder)
+        {
+            return ItemHolder.Item is CreatureCard && Context.CanUseBattleEffects && ItemHolder.FinalHP > 0 && !ItemHolder.DisplacedFromBattle
+                && !SorcererStreetBattleContext.IsBattleParalyzed(ItemHolder);
+        }
+
+        public void AddCreatureStats(BattleCreatureInfo ItemHolder)
+        {
+            if (!GivesCreatureStats(ItemHolder))
+            {
+                return;
+            }
+
+            CreatureCard SupportingCreature = ItemHolder.Item as CreatureCard;
+            ItemHolder.BonusST += SupportingCreature.OriginalST;
+            ItemHolder.BonusHP += SupportingCreature.OriginalMaxHP;
+        }
+
         public bool CanRecycleEquippedItem(BattleCreatureInfo ItemHolder)
         {
             if (Context.EffectActivationPhase != SorcererStreetBattleContext.EffectActivationPhases.Battle || !Context.CanUseBattleEffects || Context.ActiveSkillActivation == null

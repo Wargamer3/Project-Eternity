@@ -33,13 +33,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int Damage = Convert.ToInt32(MathF.Floor(Math.Min(1500f, EffectiveFeet) * .5f)) * Arrest.DamageMultiplier;
             Damage = LifeSimCombatOperations.GetDamageAfterResistance(Character, "Bludgeoning", Damage);
-            Damage = LifeSimCombatOperations.ApplyHurt(Character, Damage);
-            if (Damage <= 0)
-            {
-                return;
-            }
-            Character.Combat.Prone = true;
-            Fight.ReportOutcome(new CombatLogLine().AddCombatant(Character).AddText(" takes ").AddNumber(Damage).AddText(" bludgeoning damage from the fall and lands ").AddCondition("prone").AddText("."));
+            // The creatures are asked about the landing before its damage, as one that slows the fall; the creature then lands prone if it takes any.
+            Fight.Land(new FallLanding(Character, FallFeet, Damage));
         }
 
         // A creature with a fly Speed and its reaction can arrest its fall: an Acrobatics check against the DC, which spends the reaction. On a success it takes no damage.
@@ -51,7 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Character.Combat.ReactionLeft--;
-            StrikeDegree Degree = PracticeMath.Degree(RandomHelper.Next(20) + 1, Character.Combat.GetAcrobaticsModifier(), 0, Difficulty);
+            StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Acrobatics", RandomHelper.Next(20) + 1, Character.Combat.GetAcrobaticsModifier(), 0, Difficulty);
             Fight.ReportOutcome(new CombatLogLine().AddCombatant(Character).AddText(" attempts to ").AddAction("Arrest a Fall").AddText(": ").AddDegree(Degree).AddText("."));
             return Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;
         }

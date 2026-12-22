@@ -136,7 +136,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             FolderOffsetY = (int)(30 * Ratio);
             UnitListY = 600;
 
-            SquadListScrollbar = new Scrollbar(sprScrollbar, new Vector2(UnitX + UnitWidth + 120, (UnitListY + 50) * Ratio), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnSquadScrollbarChange);
+            SquadListScrollbar = new Scrollbar(sprScrollbarBackground, sprScrollbar, new Vector2(UnitX + UnitWidth + 120, (UnitListY + 50) * Ratio), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnSquadScrollbarChange);
 
             SquadListScrollbar.ChangeMaxValue(300);
         }
@@ -439,8 +439,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             DrawY = (int)(Constants.Height - 210 * Ratio);
             g.Draw(sprSelectAUnitToBuy, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
             g.DrawString(fntOxanimumBold, "Select a Unit to buy", new Vector2(DrawX + (int)(12 / Ratio), DrawY + (int)(10 / Ratio)), TextColor);
-
-            g.Draw(sprScrollbarBackground, new Vector2(UnitX + UnitWidth + 120, (UnitListY + 50) * Ratio), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.7f);
 
             SquadListScrollbar.Draw(g);
 

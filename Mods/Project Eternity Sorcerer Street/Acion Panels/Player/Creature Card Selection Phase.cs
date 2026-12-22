@@ -45,14 +45,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 SorcererStreetAudio.PlayMenuCursor(Map);
                 RemoveFromPanelList(this);
-                AddToPanelListAndSelect(new ActionPanelLandInfoPhase(Map, ActivePlayerIndex));
+                AddToPanelListAndSelect(new ActionPanelLandInfoPhase(Map, ActivePlayerIndex, false));
             }
             else if (InputHelper.InputDownPressed())
             {
                 SorcererStreetAudio.PlayMenuCursor(Map);
                 RemoveFromPanelList(this);
-                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands));
+                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
             }
+        }
+
+        public static bool AllowsSummoning(SorcererStreetMap Map, TerrainSorcererStreet Territory)
+        {
+            return Territory.DefendingCreature == null && TerrainSorcererStreet.IsCreatureLand(Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex]);
         }
 
         protected override void ChooseCardForAI()

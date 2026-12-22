@@ -14,7 +14,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private ManualSkill EnchantToAdd;
         private int ActivePlayerIndex;
         private double AITimer;
-        private bool Confirmed;
 
         public ActionPanelAllPlayersSpellConfirm(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill EnchantToAdd, int ActivePlayerIndex)
             : base("All Players Spell Confirm", Map, true, SpellContext)
@@ -34,7 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
                 if (AITimer >= 0.5)
                 {
-                    ConfirmSpell();
+                    ChooseDiscards();
                 }
 
                 return;
@@ -45,7 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (ActionMenuCursor == 0)
                 {
                     SorcererStreetAudio.PlayMenuConfirm(Map);
-                    ConfirmSpell();
+                    ChooseDiscards();
                 }
                 else if (ActionMenuCursor == 1)
                 {
@@ -81,17 +80,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
                 }
             }
-        }
-
-        private void ConfirmSpell()
-        {
-            if (Confirmed)
-            {
-                return;
-            }
-
-            Confirmed = true;
-            ChooseDiscards();
         }
 
         public override void CastSpell(System.Collections.Generic.IReadOnlyList<Card> ListDiscardedCard)

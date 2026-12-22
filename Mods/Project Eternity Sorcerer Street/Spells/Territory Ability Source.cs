@@ -11,7 +11,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public readonly TerrainSorcererStreet Terrain;
         public readonly CreatureCard AbilityCreature;
         public readonly ManualSkill Spell;
-        public TerrainSorcererStreet AITargetTerritory;
 
         public override Vector3 Origin
         {

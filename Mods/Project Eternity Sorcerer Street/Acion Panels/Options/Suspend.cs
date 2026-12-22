@@ -7,21 +7,50 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ActionPanelSuspend : ActionPanelSorcererStreet
     {
+        private int CursorIndex;
+
         public ActionPanelSuspend(SorcererStreetMap Map)
-            : base("Suspend", Map, false)
+            : base("Suspend", Map, true)
         {
         }
 
         public override void OnSelect()
         {
+            CursorIndex = 0;
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
-        }
+            if (Map.IsOnlineClient)
+            {
+                return;
+            }
 
-        protected override void OnCancelPanel()
-        {
+            if (ActiveInputManager.InputUpPressed() || ActiveInputManager.InputDownPressed())
+            {
+                SorcererStreetAudio.PlayMenuCursor(Map);
+                CursorIndex = 1 - CursorIndex;
+            }
+            else if (ActiveInputManager.InputConfirmPressed())
+            {
+                if (CursorIndex == 0)
+                {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                    if (SuspendedMatch.Exists())
+                    {
+                        AddToPanelListAndSelect(new ActionPanelReplaceSuspendedMatch(Map));
+                    }
+                    else
+                    {
+                        AddToPanelListAndSelect(new ActionPanelMatchSuspended(Map));
+                    }
+                }
+                else
+                {
+                    SorcererStreetAudio.PlayMenuCancel(Map);
+                    RemoveFromPanelList(this);
+                }
+            }
         }
 
         public override void DoRead(ByteReader BR)
@@ -39,6 +68,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
+            if (Map.IsOnlineClient)
+            {
+                MenuHelper.DrawMenuNotice(g, Map.fntMenuText, "An online match cannot be suspended.", MenuHelper.ButtonHints.Cancel, "Return");
+                return;
+            }
+
+            MenuHelper.DrawConfirmationWindow(g, Map.fntMenuText, "Suspend the match?", CursorIndex);
         }
 
         public override string ToString()

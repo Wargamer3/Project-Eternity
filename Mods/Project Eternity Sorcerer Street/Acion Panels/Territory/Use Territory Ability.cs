@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private TerrainSorcererStreet ActiveTerrain;
         private CreatureCard AbilityCreature;
         private bool AbilityStarted;
-        private readonly TerrainSorcererStreet AITargetTerritory;
+        private readonly SpellActivationContext AISelectedSpellContext;
         private double AITimer;
 
         public ActionPanelUseTerritoryAbility(SorcererStreetMap Map)
@@ -26,13 +26,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        public ActionPanelUseTerritoryAbility(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain, TerrainSorcererStreet AITargetTerritory = null)
+        public ActionPanelUseTerritoryAbility(SorcererStreetMap Map, int ActivePlayerIndex, TerrainSorcererStreet ActiveTerrain, SpellActivationContext AISelectedSpellContext = null)
             : base(PanelName, Map, false)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             this.ActiveTerrain = ActiveTerrain;
-            this.AITargetTerritory = AITargetTerritory;
+            this.AISelectedSpellContext = AISelectedSpellContext;
         }
 
         public override void OnSelect()
@@ -101,19 +101,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return false;
         }
 
-        public static TerrainSorcererStreet GetTerritoryAbilityForAI(AITerritoryCommands Decision, out TerrainSorcererStreet AbilityTarget)
+        public static TerrainSorcererStreet GetTerritoryAbilityForAI(AITerritoryCommands Decision, out SpellActivationContext AISelectedSpellContext)
         {
-            AbilityTarget = null;
+            AISelectedSpellContext = null;
             AISpellForecast Forecast = new AISpellForecast(Decision.Map, Decision.ActivePlayer, Decision.GoldReserve);
             List<AIScoredTerritory> ListScoredTerritory = new List<AIScoredTerritory>();
-            Dictionary<TerrainSorcererStreet, TerrainSorcererStreet> DicAbilityTargetBySource = new Dictionary<TerrainSorcererStreet, TerrainSorcererStreet>();
+            Dictionary<TerrainSorcererStreet, SpellActivationContext> DicSpellContextBySource = new Dictionary<TerrainSorcererStreet, SpellActivationContext>();
             foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
             {
-                TerrainSorcererStreet OwnedAbilityTarget = Forecast.GetTerritoryAbilityTargetForAI(OwnedTerritory, out long AbilityValue);
+                SpellActivationContext AbilitySpellContext = Forecast.GetTerritoryAbilitySpellContextForAI(OwnedTerritory, out long AbilityValue);
                 if (AbilityValue > 0)
                 {
                     AIScoredTerritory.InsertByScore(ListScoredTerritory, new AIScoredTerritory(OwnedTerritory, AbilityValue));
-                    DicAbilityTargetBySource.Add(OwnedTerritory, OwnedAbilityTarget);
+                    DicSpellContextBySource.Add(OwnedTerritory, AbilitySpellContext);
                 }
             }
 
@@ -122,7 +122,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (!AITerritoryCommands.IsScoredTerritorySkippedAI(S, ListScoredTerritory.Count))
                 {
                     TerrainSorcererStreet AbilitySource = ListScoredTerritory[S].Territory;
-                    AbilityTarget = DicAbilityTargetBySource[AbilitySource];
+                    AISelectedSpellContext = DicSpellContextBySource[AbilitySource];
                     return AbilitySource;
                 }
             }
@@ -151,7 +151,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ManualSkill Spell = new ManualSkill(AbilityCreature.TerritoryAbility);
             TerritoryAbilitySource TerritoryAbility = BeginTerritoryAbility(Map, ActivePlayer, ActiveTerrain, Spell);
-            TerritoryAbility.AITargetTerritory = AITargetTerritory;
+            Map.PendingAISpellContext = AISelectedSpellContext;
             AbilityStarted = true;
 
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;

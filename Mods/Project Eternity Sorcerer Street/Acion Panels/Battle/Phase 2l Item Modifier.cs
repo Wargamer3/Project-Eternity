@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string RequirementName = "Sorcerer Street Item Phase";
 
         private readonly bool IsInvaderTurn;
+        private bool CreatureStatsAdded;
 
         public ActionPanelBattleItemModifierPhase(SorcererStreetMap Map, BattleContent BattleAssets, bool IsInvaderTurn)
             : base(Map, PanelName, BattleAssets)
@@ -22,6 +23,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetBattleContext Battle = Map.GlobalSorcererStreetBattleContext;
             Battle.SetBattleAbilityOwnerForTurn(IsInvaderTurn);
             Battle.AbilitySequence.StartAbilities(RequirementName);
+
+            BattleCreatureInfo ItemHolder = GetItemHolder(Battle);
+            if (Battle.Items.GivesCreatureStats(ItemHolder))
+            {
+                BattleItemActivationAnimation.QueueItemActivation(Battle, ItemHolder, ItemHolder.Item);
+            }
+        }
+
+        private BattleCreatureInfo GetItemHolder(SorcererStreetBattleContext Battle)
+        {
+            if (IsInvaderTurn)
+            {
+                return Battle.InvaderCreature;
+            }
+
+            return Battle.DefenderCreature;
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -34,6 +51,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Battle.AbilitySequence.Update(gameTime, Map.Content))
             {
+                return;
+            }
+
+            BattleCreatureInfo ItemHolder = GetItemHolder(Battle);
+            if (!CreatureStatsAdded && Battle.Items.GivesCreatureStats(ItemHolder))
+            {
+                CreatureStatsAdded = true;
+                Battle.Items.AddCreatureStats(ItemHolder);
+                Battle.AbilityPlayback.PlayStatGainSound();
                 return;
             }
 

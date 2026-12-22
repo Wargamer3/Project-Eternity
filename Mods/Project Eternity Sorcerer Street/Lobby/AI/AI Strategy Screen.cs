@@ -66,7 +66,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
 
-            SettingList.Update();
+            SettingList.Update(gameTime);
 
             if (SettingList.CursorIndex < ListSetting.Count)
             {

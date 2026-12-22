@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -133,29 +134,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public class ActionPanelOverworldEncounter : OverworldEncounterPanel
+    public class ActionPanelOverworldEncounter : OverworldEncounterMenu
     {
+        const int LogTop = 80;
         const int LogHeight = 480;
+        const int PromptLeft = 40;
+        const int PromptTop = 76;
+        const int CardGap = 10;
 
         private PlayerCharacter PointedHostile;
-        // What the bottom of the menu says about each choice, written when the choice is added.
-        private readonly Dictionary<ActionPanel, EncounterChoiceCard> DicCardByChoice;
+        // The lines that open a list of their own. They stay the same while the menu is open, so each list keeps its cursor.
+        private readonly ActionPanelOverworldEncounterGroup SpellGroup;
+        private readonly ActionPanelOverworldEncounterGroup ManeuverGroup;
+        private readonly ActionPanelOverworldEncounterGroup SustainGroup;
 
         public ActionPanelOverworldEncounter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character)
             : base("OverworldEncounter", Owner, MapManager, Panels, Encounter, Character)
         {
-            DicCardByChoice = new Dictionary<ActionPanel, EncounterChoiceCard>();
+            SpellGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Spells", "Cast one of the spells you can cast now.");
+            ManeuverGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Maneuvers", "Use one of your other actions, such as Grapple, Seek or Step.");
+            SustainGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Sustain", "Keep one of your spells going, or use it again.");
         }
 
         public override void OnSelect()
         {
-            ListNextChoice.Clear();
-            DicCardByChoice.Clear();
+            ActionPanel PreviousChoice = null;
+            if (ActionMenuCursor < ListNextChoice.Count)
+            {
+                PreviousChoice = ListNextChoice[ActionMenuCursor];
+            }
+
+            ClearChoices();
+            SpellGroup.ClearChoices();
+            ManeuverGroup.ClearChoices();
+            SustainGroup.ClearChoices();
             if (Character.Combat.ChoosingQuickenedActionLoss)
             {
                 AddOption(EncounterOption.KeepRegularAction, null);
                 AddOption(EncounterOption.KeepQuickenedAction, null);
                 ActionMenuCursor = 0;
+                KeepCursorReadable();
                 return;
             }
             bool AllowsOtherActions = Encounter.Fight.AllowsOtherAction(Character);
@@ -170,11 +188,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddOption(EncounterOption.StrikeSpace, null);
             }
 
-            AddCapabilityChoices(Encounter.GetCapabilitiesInEncounter(Character));
-            if (Character.Combat.ActionsLeft > 0 && AllowsOtherActions && Character.Combat.GetActiveStance() != null)
-            {
-                AddOption(EncounterOption.DismissStance, null);
-            }
             if (Encounter.CanUseStride(Character))
             {
                 AddOption(EncounterOption.Stride, null);
@@ -183,21 +196,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 AddOption(EncounterOption.Fly, null);
             }
+
+            AddCapabilityChoices(Encounter.GetCapabilitiesInEncounter(Character));
+            foreach (ActiveSpell SustainableSpell in Character.ActiveSpells.GetSustainableSpells())
+            {
+                if (Encounter.CanSustainSpell(Character, SustainableSpell))
+                {
+                    AddSustainChoices(SustainableSpell);
+                }
+            }
+
+            AddGroup(SpellGroup);
+            AddGroup(ManeuverGroup);
+            AddGroup(SustainGroup);
+            if (Character.Combat.ActionsLeft > 0 && AllowsOtherActions && Character.Combat.GetActiveStance() != null)
+            {
+                AddOption(EncounterOption.DismissStance, null);
+            }
             foreach (ActiveSpell DismissibleSpell in Character.ActiveSpells.GetDismissibleSpells())
             {
                 if (Encounter.CanDismissSpell(Character, DismissibleSpell))
                 {
                     ActionPanelOverworldEncounterDismiss DismissChoice = new ActionPanelOverworldEncounterDismiss(Owner, MapManager, ListActionMenuChoice, Encounter, Character, DismissibleSpell);
                     AddDescribedChoice(DismissChoice, DismissChoice.CreateCard());
-                }
-            }
-
-            foreach (ActiveSpell SustainableSpell in Character.ActiveSpells.GetSustainableSpells())
-            {
-                if (Encounter.CanSustainSpell(Character, SustainableSpell))
-                {
-                    ActionPanelOverworldEncounterSustain SustainChoice = new ActionPanelOverworldEncounterSustain(Owner, MapManager, ListActionMenuChoice, Encounter, Character, SustainableSpell);
-                    AddDescribedChoice(SustainChoice, SustainChoice.CreateCard());
                 }
             }
 
@@ -226,13 +247,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // A minion cannot control other creatures.
             if (Character.Combat.Owner == null)
             {
-                AddDescribedChoice(new ActionPanelOverworldEncounterOrders(Owner, MapManager, ListActionMenuChoice, Encounter, Character),
+                AddPinnedChoice(new ActionPanelOverworldEncounterOrders(Owner, MapManager, ListActionMenuChoice, Encounter, Character),
                     EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "Give orders to the allies who fight beside you."));
             }
-            AddOption(EncounterOption.EndTurn, null);
-            AddDescribedChoice(new ActionPanelViewLogs(Owner, MapManager, ListActionMenuChoice, Character, Encounter.Fight.Record, null, ActionPanelViewLogs.LogViews.Results),
+            AddPinnedChoice(new ActionPanelViewLogs(Owner, MapManager, ListActionMenuChoice, Character, Encounter.Fight.Record, null, ActionPanelViewLogs.LogViews.Results),
                 EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "Read every roll and result of this fight so far."));
-            ActionMenuCursor = System.Math.Min(ActionMenuCursor, ListNextChoice.Count - 1);
+            ActionPanelOverworldEncounterOption EndTurnChoice = CreateOption(EncounterOption.EndTurn, null);
+            AddPinnedChoice(EndTurnChoice, EndTurnChoice.CreateCard());
+
+            // Lines come and go above a list the player just used: the cursor stays on its line.
+            if (ListNextChoice.Contains(PreviousChoice))
+            {
+                ActionMenuCursor = ListNextChoice.IndexOf(PreviousChoice);
+            }
+
+            KeepCursorReadable();
+        }
+
+        private void AddGroup(ActionPanelOverworldEncounterGroup Group)
+        {
+            if (Group.HasChoices())
+            {
+                AddDescribedChoice(Group, Group.CreateCard());
+            }
+        }
+
+        // A line to Sustain the spell, or one for each of its options.
+        private void AddSustainChoices(ActiveSpell SustainableSpell)
+        {
+            List<string> ListSustainChoice = new List<string>(SustainableSpell.SustainRules.ListChoice);
+            if (ListSustainChoice.Count == 0)
+            {
+                ListSustainChoice.Add(string.Empty);
+            }
+
+            foreach (string SustainChoice in ListSustainChoice)
+            {
+                ActionPanelOverworldEncounterSustain SustainLine = new ActionPanelOverworldEncounterSustain(Owner, MapManager, ListActionMenuChoice, Encounter, Character, SustainableSpell,
+                    SustainChoice);
+                SustainGroup.AddDescribedChoice(SustainLine, SustainLine.CreateCard());
+            }
         }
 
         // The Strikes the character can make now, as the turn menu lists them: the basic Strike and its lethal version, the other attacks of a battle form,
@@ -298,22 +352,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListStrikeVariant;
         }
 
-        private void AddOption(EncounterOption Option, Weapon StanceWeapon)
+        private ActionPanelOverworldEncounterOption CreateOption(EncounterOption Option, Weapon StanceWeapon)
         {
-            ActionPanelOverworldEncounterOption Choice = new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, null, StanceWeapon);
-            AddDescribedChoice(Choice, Choice.CreateCard());
+            return new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, null, StanceWeapon);
         }
 
-        private void AddDescribedChoice(ActionPanel Choice, EncounterChoiceCard Card)
+        private void AddOption(EncounterOption Option, Weapon StanceWeapon)
         {
-            AddChoiceToCurrentPanel(Choice);
-            DicCardByChoice[Choice] = Card;
+            ActionPanelOverworldEncounterOption Choice = CreateOption(Option, StanceWeapon);
+            AddDescribedChoice(Choice, Choice.CreateCard());
         }
 
         private void AddCapabilityChoices(List<CharacterCapability> ListCapability)
         {
             foreach (CharacterCapability ActiveCapability in ListCapability)
             {
+                ActionPanelOverworldEncounterGroup CapabilityGroup = ManeuverGroup;
+                if (Character.Combat.CastsSpell(ActiveCapability))
+                {
+                    CapabilityGroup = SpellGroup;
+                }
+
                 ActiveCapability.Init(Character.SharedMapContex);
                 foreach (ActionEffect ActiveEffect in ActiveCapability.ListActionEffect)
                 {
@@ -321,7 +380,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         ActionPanelOverworldEncounterCapability Choice = new ActionPanelOverworldEncounterCapability(Owner, MapManager, ListActionMenuChoice, Encounter, Character, this,
                             ActiveCapability, ActiveEffect);
-                        AddDescribedChoice(Choice, Choice.CreateCard());
+                        CapabilityGroup.AddDescribedChoice(Choice, Choice.CreateCard());
                     }
                 }
             }
@@ -339,9 +398,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.Session.WatchFight(Character);
             AddRanges(Encounter, Character, MapManager, OverworldEncounter.GetEncounterStrikeWeapon(Character));
             PointedHostile = null;
-            if (Character.Combat.HasStrikeAction() && !Character.Combat.ChoosingQuickenedActionLoss)
+            if (Character.Combat.HasStrikeAction() && !Character.Combat.ChoosingQuickenedActionLoss && !IsMenuPointed())
             {
-                PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner.Camera);
+                PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner);
             }
 
             if (PointedHostile != null && MouseHelper.InputLeftButtonPressed())
@@ -351,11 +410,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 MapManager.sndConfirm.Play();
                 OnSelect();
             }
-            else if (NavigateThroughNextChoices(MapManager.sndSelection))
+            else
             {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
+                NavigateThroughShownChoices();
+                ConfirmShownChoice();
             }
 
             Owner.EndKeys();
@@ -376,23 +434,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            EncounterLogText.Draw(g, Encounter.Fight, 80, LogHeight);
             string Prompt = "Click an enemy to Strike it, or Up/Down and Enter.    Strike, Stride and Raise Shield use 1 action. The turn ends when none are left.";
             if (Character.Combat.ChoosingQuickenedActionLoss)
             {
                 Prompt = "You lost actions. Choose which type of action to keep.";
             }
-            TextHelper.DrawText(g, Prompt, new Vector2(40, 76), Color.LightGray);
-            DrawNextChoice(g);
-            EncounterChoiceCard HighlightedCard;
-            if (ActionMenuCursor >= 0 && ActionMenuCursor < ListNextChoice.Count && DicCardByChoice.TryGetValue(ListNextChoice[ActionMenuCursor], out HighlightedCard))
-            {
-                HighlightedCard.Draw(g, ListNextChoice[ActionMenuCursor].ToString());
-            }
-            EncounterResourceBar.Draw(g, Character);
+
+            DrawTurn(g, this, Prompt);
             if (PointedHostile != null && Owner.Camera != null)
             {
                 DrawPointedHostile(g, Encounter, Character, PointedHostile, Owner.Camera, MapManager, OverworldEncounter.GetEncounterStrikeWeapon(Character));
+            }
+        }
+
+        // The turn in the player's pane: the log, the prompt, this menu, the list opened beside it when OpenMenu is one, and at the bottom the resources and what the
+        // highlighted choice of OpenMenu does. The log leaves its place to the card under it and to a list that reaches it.
+        public void DrawTurn(CustomSpriteBatch g, OverworldEncounterMenu OpenMenu, string Prompt)
+        {
+            Viewport Pane = g.GraphicsDevice.Viewport;
+            int LogLeft = EncounterLogText.GetLeft(Pane.Width);
+            int LogBottom = LogTop + LogHeight;
+            EncounterResourceBar.Draw(g, Character);
+            if (OpenMenu.HasHighlightedCard())
+            {
+                EncounterChoiceCard HighlightedCard = OpenMenu.GetHighlightedCard();
+                string HighlightedName = OpenMenu.GetHighlightedName();
+                int CardLeft = Math.Max(OpenMenu.GetMenuRight(), HealthBars.RosterRight) + CardGap;
+                Rectangle CardBounds = HighlightedCard.GetBounds(HighlightedName, CardLeft, Pane.Width, Pane.Height);
+                HighlightedCard.Draw(g, HighlightedName, CardBounds);
+                if (CardBounds.Right > LogLeft)
+                {
+                    LogBottom = Math.Min(LogBottom, CardBounds.Y - CardGap);
+                }
+            }
+
+            if (OpenMenu.GetMenuRight() < LogLeft)
+            {
+                EncounterLogText.Draw(g, Encounter.Fight, LogTop, LogBottom - LogTop);
+            }
+
+            List<string> ListPromptLine = TextHelper.FitToWidth(TextHelper.fntShadowFont, Prompt, LogLeft - PromptLeft * 2);
+            for (int L = 0; L < ListPromptLine.Count; L++)
+            {
+                TextHelper.DrawText(g, ListPromptLine[L], new Vector2(PromptLeft, PromptTop + L * TextHelper.fntShadowFont.LineSpacing), Color.LightGray);
+            }
+
+            DrawShownChoices(g);
+            if (OpenMenu != this)
+            {
+                OpenMenu.DrawShownChoices(g);
             }
         }
 
@@ -420,7 +510,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void DrawPointedHostile(CustomSpriteBatch g, OverworldEncounter Encounter, PlayerCharacter Character, PlayerCharacter Target, Camera3D Camera, NavMapGameManager MapManager,
             Weapon Attack)
         {
-            MapManager.DrawCursorColumn(g, Camera, WorldAnchor.Absolute(Target.WorldMatrix.Translation));
+            MapManager.DrawCursorColumn(g, Camera, GetRingCenter(Target));
             float DistanceFeet = CombatFrame.Distance(Character, Target) / PracticeMath.ToUnits(1f);
             string Line = "Strike " + Encounter.GetTurnName(Target) + "    " + Target.CurrentHP + "/" + Target.MaxHP + " HP    " + DistanceFeet.ToString("0.0") + " ft";
             Color LineColor = Color.Yellow;
@@ -430,8 +520,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LineColor = Color.OrangeRed;
             }
 
-            MouseState Now = Mouse.GetState();
-            TextHelper.DrawText(g, Line, new Vector2(Now.X + 18, Now.Y + 18), LineColor);
+            EncounterPointer.DrawBesideMouse(g, Line, LineColor);
         }
     }
 
@@ -1014,7 +1103,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
-            else if (HasDestination && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed() || MouseHelper.InputLeftButtonPressed()))
+            else if (HasDestination && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed() || Owner.IsPaneClicked()))
             {
                 Vector3 Destination = GetCursorGroundForCharacter();
                 if (UsesGrantedStride)
@@ -1135,8 +1224,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            MouseState Now = Mouse.GetState();
-            TextHelper.DrawText(g, DistanceText, new Vector2(Now.X + 18, Now.Y + 18), DistanceColor);
+            EncounterPointer.DrawBesideMouse(g, DistanceText, DistanceColor);
         }
 
         public override void DoRead(ByteReader BR)

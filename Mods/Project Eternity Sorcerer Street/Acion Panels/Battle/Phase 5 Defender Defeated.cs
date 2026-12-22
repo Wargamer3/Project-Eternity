@@ -79,6 +79,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             RemoveFromPanelList(this);
+            BattleCreatureInfo Invader = Map.GlobalSorcererStreetBattleContext.InvaderCreature;
+            TerrainSorcererStreet ConqueredTerritory = Map.GlobalSorcererStreetBattleContext.BattleTerritory;
+            if (Map.ActiveSpellInvasion == null && ConqueredTerritory.DefendingCreature == Invader.Creature
+                && Invader.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).Immediate)
+            {
+                SorcererStreetAudio.PlayBoardMusic(Map);
+                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, Invader.PlayerIndex, false, ConqueredTerritory));
+                return;
+            }
+
             Map.FinishBattleTurn();
         }
 

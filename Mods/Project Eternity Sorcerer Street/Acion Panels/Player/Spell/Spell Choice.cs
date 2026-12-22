@@ -12,15 +12,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected readonly string[] ArrayPromptLine;
         protected readonly int ChoiceCount;
         private readonly Player SpellUser;
+        private readonly double AIStepSeconds;
         private double AITimer;
         public bool HoldsForConfirm { get; protected set; }
 
-        protected ActionPanelSpellChoice(SorcererStreetMap Map, Player SpellUser, string Prompt, int ChoiceCount, bool CanCancel = true)
+        protected ActionPanelSpellChoice(SorcererStreetMap Map, Player SpellUser, string Prompt, int ChoiceCount, bool CanCancel = true, double AIStepSeconds = 0.5)
             : base("Spell Choice", Map, CanCancel)
         {
             this.SpellUser = SpellUser;
             ArrayPromptLine = Prompt.Split('\n');
             this.ChoiceCount = ChoiceCount;
+            this.AIStepSeconds = AIStepSeconds;
         }
 
         public override void OnSelect()
@@ -42,7 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
-                if (AITimer < 0.5)
+                if (AITimer < AIStepSeconds)
                 {
                     return;
                 }

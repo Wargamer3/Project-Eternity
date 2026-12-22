@@ -89,6 +89,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public const float DefaultClipDistance = 800f;
         public const int DeadAlphaFull = 128;
+        private const int StatusExclamation = 1 << 5;
 
         /// <summary>
         /// The battle bank's sounds of a death (_SET_DEAD_START, _SET_DEAD_OFF) and the death clouds' numbers (_SET_DEAD_OFF): a cloud three body
@@ -144,6 +145,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float LandBounce = -0.6f;
         private const float RotationStopAngle = 0.049087387f;
         private const float SearchAreaLift = 100f;
+        private const float PointProbeLift = 1f;
+        private const float PointProbeDepth = 300f;
+        private const float HeightProbeLift = 5f;
+        private const float HeightProbeDepth = 1000f;
         private const float ViewMargin = 30f;
         private const float ViewFadeStep = 0.05f;
         private const float CameraFadeStep = 1f / 12f;
@@ -175,8 +180,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly ActionPalette RagePalette;
         private readonly ActionSoundCues SoundCues;
 
+        /// <summary>
+        /// The weapon trails (sword_effect, as many as the table's sw_effect_num) and the motions that start them (_SW_EFFECT); their texture
+        /// cell is the second row's first of sweff.
+        /// </summary>
+        public readonly List<SwordAfterEffect> ListTrail;
+        private readonly List<ActionSwordCue> ListSwordCue;
+        private const int TrailTextureV = 32;
+        private const int TrailTextureWidth = 64;
+        private const int TrailTextureHeight = 32;
+
         public Vector3 Position;
         public float Facing;
+
+        /// <summary>
+        /// _SET_ROT's turns about X and Z, for a monster that walks on a wall, and _SET_SCALE.
+        /// </summary>
+        private float RotationX;
+        private float RotationZ;
+        private Vector3 Scale;
         public Vector3 Velocity;
         public Vector3 PlacePosition;
         private Vector3 FrontVector;
@@ -186,6 +208,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float NextRotation;
         private float RotationSpeed;
         private bool IsLanded;
+
+        /// <summary>
+        /// MoveUnit's height above the ground, looked for from 5 above the monster to 1000 below, 0 without ground.
+        /// </summary>
+        private float GroundHeight;
+
+        /// <summary>
+        /// _SET_MODEL_LIGHT_SWITCH turned the model's light off.
+        /// </summary>
+        public bool IsModelUnlit;
 
         public int State;
         public int Life;
@@ -220,6 +252,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public float ViewAlpha;
         public float CameraAlpha;
         public float Alpha;
+
+        /// <summary>
+        /// SCENE_CHARA_EXCLAMATION: the red mark floats over the monster.
+        /// </summary>
+        public bool IsMarked;
         public int DeadAlpha;
         public int Attrib;
         public int MaskFlag;
@@ -287,12 +324,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
+                Matrix Turn = Matrix.CreateScale(Scale) * Matrix.CreateRotationX(RotationX) * Matrix.CreateRotationY(Facing) * Matrix.CreateRotationZ(RotationZ);
                 if (CatchState == CatchHeld)
                 {
-                    return Matrix.CreateRotationY(Facing) * Matrix.CreateTranslation(0f, HeldDrop, 0f) * CatchWorld;
+                    return Turn * Matrix.CreateTranslation(0f, HeldDrop, 0f) * CatchWorld;
                 }
 
-                return Matrix.CreateRotationY(Facing) * Matrix.CreateTranslation(Position + new Vector3(ShakeOffset, 0f, 0f));
+                return Turn * Matrix.CreateTranslation(Position + new Vector3(ShakeOffset, 0f, 0f));
             }
         }
 
@@ -332,6 +370,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.CharacterId = CharacterId;
             this.Position = Position;
             this.Facing = Facing;
+            RotationX = 0f;
+            RotationZ = 0f;
+            Scale = Vector3.One;
 
             Motion = new ActionMotion(Definition.ListMotion, Definition.ListMotionName);
             Machine = new MonsterScriptMachine(Script);
@@ -355,6 +396,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArrayEntryPosition[E] = Position;
             }
 
+            ListSwordCue = new List<ActionSwordCue>();
+            ListTrail = new List<SwordAfterEffect>();
+            for (int S = 0; S < Definition.SwordEffectCount; ++S)
+            {
+                SwordAfterEffect NewTrail = new SwordAfterEffect();
+                NewTrail.TextureU = 0;
+                NewTrail.TextureV = TrailTextureV;
+                NewTrail.TextureWidth = TrailTextureWidth;
+                NewTrail.TextureHeight = TrailTextureHeight;
+                ListTrail.Add(NewTrail);
+            }
+
             Velocity = Vector3.Zero;
             PlacePosition = Position;
             FrontVector = new Vector3((float)Math.Sin(Facing), 0f, (float)Math.Cos(Facing));
@@ -364,6 +417,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             NextRotation = 0f;
             RotationSpeed = 0f;
             IsLanded = false;
+            GroundHeight = 0f;
+            IsModelUnlit = false;
 
             State = StateLive;
             MaximumLife = Definition.MaximumHP;
@@ -393,6 +448,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ViewAlpha = 0f;
             CameraAlpha = 1f;
             Alpha = 1f;
+            IsMarked = false;
             DeadAlpha = 0;
             Attrib = 0;
             MaskFlag = 0;
@@ -519,6 +575,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (State == StateLive && (Attrib & AttribNoBodyHit) == 0)
             {
                 Move = Manager.CollisionCheck(this, Position, Wanted);
+            }
+
+            GroundHeight = 0f;
+            Vector3 GroundPoint;
+            CollisionTriangle GroundTriangle;
+            if (Collision.GetSegmentHit(Position + new Vector3(0f, HeightProbeLift, 0f), Position - new Vector3(0f, HeightProbeDepth, 0f), CollisionMode, out GroundPoint,
+                out GroundTriangle))
+            {
+                GroundHeight = Position.Y - GroundPoint.Y;
             }
 
             Vector3 NewPosition;
@@ -1087,6 +1152,52 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ArrayEntryPosition[E] = Position;
                 }
             }
+
+            StepTrails();
+        }
+
+        /// <summary>
+        /// CActionChara::StepEffect then CCharacter2::StepEffect: a cue whose motion plays with its frame ratio in its window starts its trail
+        /// between its frames and waits 5 ticks; every trail then lays where its frames stand and fades.
+        /// </summary>
+        private void StepTrails()
+        {
+            foreach (ActionSwordCue ActiveCue in ListSwordCue)
+            {
+                if (ActiveCue.Wait > 0)
+                {
+                    --ActiveCue.Wait;
+                }
+                else if (Motion.NowMotionName == ActiveCue.MotionName && !(Motion.FrameRatio < ActiveCue.Start) && Motion.FrameRatio < ActiveCue.End
+                    && Model.HasNode(ActiveCue.Frame0) && Model.HasNode(ActiveCue.Frame1))
+                {
+                    ListTrail[ActiveCue.SwordNumber].Start(ActiveCue.Frame0, ActiveCue.Frame1, ActiveCue.Length, ActiveCue.FadeTicks, ActiveCue.HoldTicks);
+                    ActiveCue.Wait = ActionCharacter.SwordCueWait;
+                }
+            }
+
+            foreach (SwordAfterEffect ActiveTrail in ListTrail)
+            {
+                if (ActiveTrail.IsActive)
+                {
+                    ActiveTrail.Step(GetFramePosition(ActiveTrail.Frame0), GetFramePosition(ActiveTrail.Frame1));
+                }
+            }
+        }
+
+        /// <summary>
+        /// _SW_EFFECT(trail, motion, start, end, frame 0, frame 1, length, hold, fade): a cue for one of the trails the monster has (sw_effect_num).
+        /// </summary>
+        private void AddSwordCue(MonsterScriptMachine Machine, int A)
+        {
+            int SwordNumber = Machine.GetInteger(A);
+            if (SwordNumber < 0 || SwordNumber >= ListTrail.Count || ListSwordCue.Count >= ActionCharacter.SwordCueCount)
+            {
+                return;
+            }
+
+            ListSwordCue.Add(new ActionSwordCue(SwordNumber, Machine.GetString(A + 1), Machine.GetFloat(A + 2), Machine.GetFloat(A + 3),
+                Machine.GetString(A + 4), Machine.GetString(A + 5), Machine.GetInteger(A + 6), Machine.GetInteger(A + 7), Machine.GetInteger(A + 8)));
         }
 
         /// <summary>
@@ -1310,8 +1421,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     SetVector(Machine, A, GetReferencedVector(Machine, A) * Machine.GetFloat(A + 3), false);
                     break;
 
+                case 7: // _ANGLE_LIMIT
+                    Machine.SetFloat(A, MathHelper.WrapAngle(Machine.GetReferencedFloat(A)));
+                    break;
+
+                case 9: // _ATAN2F
+                    Machine.SetFloat(A + 2, (float)Math.Atan2(Machine.GetFloat(A), Machine.GetFloat(A + 1)));
+                    break;
+
+                case 11: // _GET_DIST_VECTOR
+                    Machine.SetFloat(A + 3, GetVector(Machine, A).Length());
+                    break;
+
                 case 12: // _GET_DIST_VECTOR2
                     Machine.SetFloat(A + 6, Vector3.Distance(GetVector(Machine, A), GetVector(Machine, A + 3)));
+                    break;
+
+                case 20: // Not one of the game's functions either: a call the butterflies' scripts kept
                     break;
 
                 case 21: // _MY_SE_PLAY: heard from where the monster stands
@@ -1346,6 +1472,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         Manager.Sounds.Stop(StopMonster.Definition.SoundBank, Machine.GetInteger(A + 1));
                     }
 
+                    break;
+
+                case 25: // _SET_CAMERA_NEXT_REF: the script leads the camera until _SET_CAMERA_FOLLOW
+                    Manager.IsCameraLed = true;
+                    Manager.LedCameraTarget = GetVector(Machine, A);
+                    break;
+
+                case 26: // _SET_CAMERA_FOLLOW: back behind the player's character, or left where it is
+                    Manager.IsCameraLed = Machine.GetInteger(A) == 0;
+                    break;
+
+                case 27: // _SET_CAMERA_NEXT_POS
+                    Manager.IsCameraLed = true;
+                    Manager.LedCameraPosition = GetVector(Machine, A);
+                    break;
+
+                case 28: // _SET_CAMERA_MODE: the battle area's, until the next floor
+                    Manager.CameraMode = Machine.GetInteger(A);
+                    break;
+
+                case 33: // _RESET_CAMERA_CTRL_PARAM
+                    Manager.IsCameraResetAsked = true;
                     break;
 
                 case 30: // _CAMERA_QUAKE(power, ticks)
@@ -1389,6 +1537,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     break;
 
+                case 198: // _ESM_SET_TARGET_ID
+                    Manager.Effects.SetTargetId(CharacterId, Machine.GetInteger(A), Machine.GetInteger(A + 1));
+                    break;
+
+                case 200: // _ESM_SET_USER_ID
+                    Manager.Effects.SetUserId(CharacterId, Machine.GetInteger(A), Machine.GetInteger(A + 1));
+                    break;
+
                 case 202: // _ESM_SET_VALUE(slot, index, value): an integer, or a float kept as its bits
                     SetEffectValue(Machine, A);
                     break;
@@ -1407,6 +1563,49 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     PushVariable(Machine, A);
                     break;
 
+                case 38: // _V_POP
+                    PopVariable(Machine, A);
+                    break;
+
+                case 42: // _GET_USERID
+                    Machine.SetInteger(A, CharacterId);
+                    break;
+
+                case 44: // _RESET_TIMER
+                    Manager.BattleTimer = 0;
+                    break;
+
+                case 45: // _GET_TIMER
+                    Machine.SetInteger(A, Manager.BattleTimer);
+                    break;
+
+                case 53: // _GET_BIT_FLAG
+                    int BitFlag = 0;
+                    if (Manager.ListBitFlag.Contains(Machine.GetInteger(A)))
+                    {
+                        BitFlag = 1;
+                    }
+
+                    Machine.SetInteger(A + 1, BitFlag);
+                    break;
+
+                case 54: // _SET_BIT_FLAG
+                    Manager.ListBitFlag.Remove(Machine.GetInteger(A));
+                    if (Machine.GetInteger(A + 1) != 0)
+                    {
+                        Manager.ListBitFlag.Add(Machine.GetInteger(A));
+                    }
+
+                    break;
+
+                case 39: // _GET_MONSTER_NUM
+                    Machine.SetInteger(A, Manager.ActiveCount);
+                    break;
+
+                case 46: // _CREATE_MONSTER(monster[, position[, rotation]])
+                    CreateMonster(Machine, A, ArgumentCount);
+                    break;
+
                 case 40: // _GET_MONSTER_INDEX
                     Machine.SetInteger(A, Definition.Number);
                     break;
@@ -1419,6 +1618,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     Machine.SetInteger(A, UserMonsterId);
+                    break;
+
+                case 47: // _RUN_EVENT_SCRIPT(program): the event starts once the character can take part (IsEventRun)
+                    Manager.RequestedEvent = Machine.GetInteger(A);
                     break;
 
                 case 48: // _GET_FRAME_POS
@@ -1449,6 +1652,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     break;
 
+                case 49: // _GET_OBJ_POS(frame, out position)
+                    SetVector(Machine, A + 1, GetFramePosition(Machine.GetString(A)), false);
+                    break;
+
+                case 51: // _SET_PAUSE(bits, paused)
+                    Manager.SetPause(Machine.GetInteger(A), Machine.GetInteger(A + 1) != 0);
+                    break;
+
+                case 70: // _GET_DIST(position, out distance)
+                    Machine.SetFloat(A + 3, Vector3.Distance(GetVector(Machine, A), Position));
+                    break;
+
                 case 71: // _SEARCH_AREA
                     Machine.SetFloat(A + 2, SearchArea(Machine.GetFloat(A), Machine.GetFloat(A + 1)));
                     break;
@@ -1461,8 +1676,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     PlacePosition = GetVector(Machine, A);
                     break;
 
+                case 74: // _GET_INDEX_POS(monster number, out position)
+                    ActionMonster PlacedMonster = Manager.GetNumberedMonster(Machine.GetInteger(A));
+                    if (PlacedMonster != null)
+                    {
+                        SetVector(Machine, A + 1, PlacedMonster.Position, false);
+                    }
+
+                    break;
+
                 case 75: // _GET_POS
                     SetVector(Machine, A, Position, false);
+                    break;
+
+                case 76: // _SET_POS
+                    Position = GetVector(Machine, A);
                     break;
 
                 case 77: // _GET_ROT
@@ -1470,7 +1698,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 78: // _SET_ROT
+                    RotationX = MathHelper.WrapAngle(Machine.GetFloat(A));
                     Facing = MathHelper.WrapAngle(Machine.GetFloat(A + 1));
+                    RotationZ = MathHelper.WrapAngle(Machine.GetFloat(A + 2));
                     RotationSpeed = 0f;
                     break;
 
@@ -1531,9 +1761,64 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     SetVector(Machine, A + 2, Position + GetDirection(Facing + Machine.GetFloat(A)) * Machine.GetFloat(A + 1), false);
                     break;
 
+                case 89: // _GET_TARGET_ROT
+                    if (Target != null)
+                    {
+                        SetVector(Machine, A, new Vector3(0f, Target.Facing, 0f), false);
+                    }
+
+                    break;
+
+                case 91: // _GET_HIGH
+                    float Height = 0f;
+                    if (!IsLanded)
+                    {
+                        Height = GroundHeight;
+                    }
+
+                    Machine.SetFloat(A, Height);
+                    break;
+
+                case 101: // _GET_REF_ROT(x, y, z, out x, out y, out z): the turn from the monster to a point
+                    Vector3 Toward = GetVector(Machine, A) - Position;
+                    SetVector(Machine, A + 3, new Vector3(-(float)Math.Atan2(Toward.Y, Math.Sqrt(Toward.X * Toward.X + Toward.Z * Toward.Z)),
+                        (float)Math.Atan2(Toward.X, Toward.Z), 0f), false);
+                    break;
+
+                case 103: // _FLYING_SEARCH_AREA(distance, angle, out): from the monster itself, along an angle of the world
+                    Machine.SetFloat(A + 2, Manager.Collision.GetWallDistance(Position, GetDirection(MathHelper.WrapAngle(Machine.GetFloat(A + 1))),
+                        Machine.GetFloat(A), CollisionMode));
+                    break;
+
+                case 104: // _GET_HIGH2(x, y, z, out): how far under a point the ground is
+                    Machine.SetFloat(A + 3, GetHeightAt(GetVector(Machine, A)));
+                    break;
+
+                case 108: // _SEARCH_AREA2(from, to, out): how far from a point toward another until a wall
+                    Machine.SetFloat(A + 6, GetClearDistance(GetVector(Machine, A), GetVector(Machine, A + 3)));
+                    break;
+
                 case 90: // _GET_REF_ANGLE
                     Vector3 Reference = GetVector(Machine, A) - Position;
                     Machine.SetFloat(A + 3, (float)Math.Atan2(Reference.X, Reference.Z));
+                    break;
+
+                case 95: // _CALC_MOVE_NEXT_POS(from, to, distance, out next, out arrived)
+                    CalculateNextPosition(Machine, A);
+                    break;
+
+                case 96: // _GET_POSREF_ANGLE(from, to, out angle) or (from, to, out x, out y, out z)
+                    Vector3 Way = GetVector(Machine, A + 3) - GetVector(Machine, A);
+                    float WayAngle = (float)Math.Atan2(Way.X, Way.Z);
+                    if (ArgumentCount == 7)
+                    {
+                        Machine.SetFloat(A + 6, WayAngle);
+                    }
+                    else
+                    {
+                        SetVector(Machine, A + 6, new Vector3(-(float)Math.Atan2(Way.Y, Math.Sqrt(Way.X * Way.X + Way.Z * Way.Z)), WayAngle, 0f), false);
+                    }
+
                     break;
 
                 case 94: // _GET_TARGET_SPEED
@@ -1546,6 +1831,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 110: // _SET_OBJ
                     SetObject(Machine.GetInteger(A), Machine.GetString(A + 1));
+                    break;
+
+                case 111: // _SET_BODY: does nothing in the game either
+                case 117: // _SET_SCOOP: what Max's camera can take of the monster, which the floor does not use
                     break;
 
                 case 113: // _SET_DMG2
@@ -1561,8 +1850,48 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     break;
 
+                case 119: // _SET_PRIORITY_LIMMIT
+                    Manager.SetPriorityLimit(Machine.GetInteger(A));
+                    break;
+
+                case 122: // _SET_ALPHA
+                    Alpha = Machine.GetFloat(A);
+                    break;
+
+                case 120: // _SET_MODEL_LIGHT_SWITCH: the whole model, or a named frame of it
+                    if (ArgumentCount == 1)
+                    {
+                        IsModelUnlit = Machine.GetInteger(A) == 0;
+                    }
+                    else
+                    {
+                        Manager.AddUnknownFunction(Function);
+                    }
+
+                    break;
+
+                case 123: // _SET_SCALE
+                    Scale = GetVector(Machine, A);
+                    break;
+
+                case 125: // _SET_PALLET_ANIM and _RESET_PALLET_ANIM: a colour the game keeps for the monster but never draws
+                case 126:
+                    break;
+
                 case 127: // _SET_ATTRIB
                     Attrib = SetBits(Attrib, Machine.GetInteger(A), Machine.GetInteger(A + 1));
+                    break;
+
+                case 128: // _SET_STATUS(scene status[, set]): the exclamation mark over the monster
+                    if (Machine.GetInteger(A) == StatusExclamation)
+                    {
+                        IsMarked = ArgumentCount < 2 || Machine.GetInteger(A + 1) != 0;
+                    }
+                    else
+                    {
+                        Manager.AddUnknownFunction(Function);
+                    }
+
                     break;
 
                 case 129: // _SET_INT_FLAG
@@ -1571,6 +1900,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 130: // _SET_ACT_STATUS
                     NowStatus = Machine.GetInteger(A);
+                    break;
+
+                case 131: // _SET_MUTEKI
+                    MutekiTime = Machine.GetInteger(A);
                     break;
 
                 case 134: // _GET_GEKIRIN
@@ -1601,7 +1934,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 151: // _SET_DEAD_START: dead, the money and the items dropped
                     State = StateDead;
-                    HitPalette.Stop();
                     if (Definition.Money > 0)
                     {
                         SetDeadDrops();
@@ -1629,8 +1961,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Machine.SetInteger(A, Attack);
                     break;
 
+                case 162: // _SET_MONSTER_LIFE: a number, or a part of its whole life
+                    int NewLife = Machine.GetInteger(A);
+                    if (Machine.GetKind(A) == MonsterScriptValue.ValueKinds.Float)
+                    {
+                        NewLife = (int)(MaximumLife * Machine.GetFloat(A));
+                    }
+
+                    Life = Math.Max(0, Math.Min(MaximumLife, NewLife));
+                    if (Life > 0)
+                    {
+                        State = StateLive;
+                    }
+
+                    break;
+
                 case 163: // _GET_MONSTER_LIFE
                     GetMonsterLife(Machine, A, this);
+                    break;
+
+                case 164: // _GET_NO_DAMAGE_CNT
+                    Machine.SetInteger(A, NoDamageCount);
                     break;
 
                 case 165: // _GET_ACTIVE_MONS_LIFEI
@@ -1638,6 +1989,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (LifeMonster != null)
                     {
                         Machine.SetInteger(A + 1, LifeMonster.Life);
+                    }
+
+                    break;
+
+                case 169: // _GET_ACTIVE_MONS_MAX_LIFE
+                    ActionMonster WholeLifeMonster = GetMonsterFromScript(Machine.GetInteger(A));
+                    if (WholeLifeMonster != null)
+                    {
+                        Machine.SetInteger(A + 1, WholeLifeMonster.MaximumLife);
+                    }
+
+                    break;
+
+                case 171: // _GET_MONS_GRADE
+                    ActionMonster GradeMonster = GetMonsterFromScript(Machine.GetInteger(A));
+                    if (GradeMonster != null)
+                    {
+                        Machine.SetInteger(A + 1, GradeMonster.Definition.Grade);
                     }
 
                     break;
@@ -1705,6 +2074,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     CreateEffect(Machine, A, ArgumentCount);
                     break;
 
+                case 207: // _ESM_ALL_CLEAR(character)
+                    Manager.Effects.DeleteOwned(Machine.GetInteger(A));
+                    break;
+
+                case 203: // _SW_EFFECT
+                    AddSwordCue(Machine, A);
+                    break;
+
                 case 204: // _ESM_GET_NOTUESD_TEXB: a texture buffer is always free
                     Machine.SetInteger(A, 0);
                     break;
@@ -1712,6 +2089,35 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 default:
                     Manager.AddUnknownFunction(Function);
                     break;
+            }
+        }
+
+        /// <summary>
+        /// _CREATE_MONSTER: another monster comes out at a place, turned about Y alone or about the three axes.
+        /// </summary>
+        private void CreateMonster(MonsterScriptMachine Machine, int A, int ArgumentCount)
+        {
+            Vector3 NewPosition = Vector3.Zero;
+            Vector3 NewRotation = Vector3.Zero;
+            if (ArgumentCount >= 4)
+            {
+                NewPosition = GetVector(Machine, A + 1);
+            }
+
+            if (ArgumentCount == 5)
+            {
+                NewRotation.Y = Machine.GetFloat(A + 4);
+            }
+            else if (ArgumentCount == 7)
+            {
+                NewRotation = GetVector(Machine, A + 4);
+            }
+
+            ActionMonster NewMonster = Manager.Create(Machine.GetInteger(A), NewPosition, NewRotation.Y);
+            if (NewMonster != null)
+            {
+                NewMonster.RotationX = NewRotation.X;
+                NewMonster.RotationZ = NewRotation.Z;
             }
         }
 
@@ -1802,23 +2208,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void GetRotation(MonsterScriptMachine Machine, int A, int ArgumentCount)
         {
-            float RotationY = Facing;
+            ActionMonster Turned = this;
             int Output = A;
             if (ArgumentCount == 4)
             {
-                ActionMonster Other = Manager.GetMonster(Machine.GetInteger(A) + ActionCollisionPrimitive.FirstMonsterCharacterId);
-                if (Other == null)
+                Turned = Manager.GetMonster(Machine.GetInteger(A) + ActionCollisionPrimitive.FirstMonsterCharacterId);
+                if (Turned == null)
                 {
                     return;
                 }
 
-                RotationY = Other.Facing;
                 Output = A + 1;
             }
 
-            Machine.SetFloat(Output, 0f);
-            Machine.SetFloat(Output + 1, RotationY);
-            Machine.SetFloat(Output + 2, 0f);
+            Machine.SetFloat(Output, Turned.RotationX);
+            Machine.SetFloat(Output + 1, Turned.Facing);
+            Machine.SetFloat(Output + 2, Turned.RotationZ);
         }
 
         /// <summary>
@@ -1847,6 +2252,64 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Vector3 Start = Position + new Vector3(0f, SearchAreaLift, 0f);
             return Manager.Collision.GetWallDistance(Start, GetDirection(MathHelper.WrapAngle(Facing + Angle)), Distance, CollisionMode);
+        }
+
+        /// <summary>
+        /// How far under a point the ground is, looked for from 1 above it to 300 below, or the lowest number when there is none.
+        /// </summary>
+        private float GetHeightAt(Vector3 Point)
+        {
+            Vector3 GroundPoint;
+            CollisionTriangle GroundTriangle;
+            if (Manager.Collision.GetSegmentHit(Point + new Vector3(0f, PointProbeLift, 0f), Point - new Vector3(0f, PointProbeDepth, 0f), CollisionMode, out GroundPoint,
+                out GroundTriangle))
+            {
+                return Point.Y - GroundPoint.Y;
+            }
+
+            return float.MinValue;
+        }
+
+        private float GetClearDistance(Vector3 From, Vector3 To)
+        {
+            float Distance = Vector3.Distance(From, To);
+            if (Distance <= 0f)
+            {
+                return 0f;
+            }
+
+            return Manager.Collision.GetWallDistance(From, (To - From) / Distance, Distance, CollisionMode);
+        }
+
+        /// <summary>
+        /// _V_POP(index, out): the variable _V_PUSH kept, as an integer or a float by what it goes into.
+        /// </summary>
+        private void PopVariable(MonsterScriptMachine Machine, int A)
+        {
+            int Index = Machine.GetInteger(A);
+            if (Index < 0 || Index >= SharedVariableEnd)
+            {
+                return;
+            }
+
+            int Bits;
+            if (Index < VariableCount)
+            {
+                Bits = ArrayVariable[Index];
+            }
+            else
+            {
+                Bits = Manager.ArraySharedVariable[Index - VariableCount];
+            }
+
+            if (Machine.GetReferencedKind(A + 1) == MonsterScriptValue.ValueKinds.Float)
+            {
+                Machine.SetFloat(A + 1, BitConverter.Int32BitsToSingle(Bits));
+            }
+            else
+            {
+                Machine.SetInteger(A + 1, Bits);
+            }
         }
 
         /// <summary>
@@ -1942,6 +2405,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return Manager.GetMonster(Number);
+        }
+
+        /// <summary>
+        /// CalcMoveNextPos: a step of that distance from a point toward another, which it stops at.
+        /// </summary>
+        private void CalculateNextPosition(MonsterScriptMachine Machine, int FirstArgument)
+        {
+            Vector3 From = GetVector(Machine, FirstArgument);
+            Vector3 To = GetVector(Machine, FirstArgument + 3);
+            float Distance = Machine.GetFloat(FirstArgument + 6);
+            Vector3 Next = To;
+            int Arrived = 1;
+            if (Vector3.Distance(From, To) > Distance)
+            {
+                Next = From + Vector3.Normalize(To - From) * Distance;
+                Arrived = 0;
+            }
+
+            SetVector(Machine, FirstArgument + 7, Next, false);
+            Machine.SetInteger(FirstArgument + 10, Arrived);
         }
 
         /// <summary>

@@ -70,6 +70,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool OffGuardMelee;
         public PlayerCharacter OffGuardMeleeFrom;
         public bool RaisedShield;
+        // The spell whose shield is raised, as a shield of force. Null for a raised shield the character holds (ShieldBlock).
+        public ActiveSpell RaisedShieldSpell;
         public int ShieldBonus = 2;
         public int ShieldHardness;
         public int BlockHardness;
@@ -129,7 +131,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool StartingStateApplied;
         public List<Trait> ListCombatTrait;
         public List<DamagePacket> Persistent;
-        public List<DamagePacket> BreakPackets;
         public PlayerCharacter Owner;
         public bool SkipTurn;
         public string CreatureTrait = "";
@@ -176,6 +177,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Dictionary<string, int> DicRaisedDexterityCapByStancePath;
         private readonly Dictionary<string, int> DicArmorDexterityCapByStancePath;
         private readonly Dictionary<string, CombatStance> DicKnownStanceByCapabilityPath;
+        // The capabilities of the character that cast a spell.
+        private readonly HashSet<string> SetSpellCapabilityPath;
         private readonly List<WeaponTraining> ListWeaponTraining;
         private readonly List<string> ListMeleeStrikeSubstitutionTraitPath;
         private readonly Dictionary<string, int> DicCooldownEndTurn;
@@ -196,6 +199,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal EncounterFlight Flight;
         private readonly List<EncounterFlight> ListOtherFlight;
         public bool TookMoveAction;
+        // How many move actions the character started, counted to tell one move action from the next, as for a zone that hurts once per move action.
+        public int MoveActionsStarted;
+        // The last move action it started is a Step, which grease doesn't make slip.
+        public bool MovesCarefully;
         internal bool StartingMoveAction;
         public readonly FocusPool Focus;
         // The slots of a prepared caster and the spell prepared in each.
@@ -436,6 +443,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicRaisedDexterityCapByStancePath = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             DicArmorDexterityCapByStancePath = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             DicKnownStanceByCapabilityPath = new Dictionary<string, CombatStance>(StringComparer.OrdinalIgnoreCase);
+            SetSpellCapabilityPath = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             ListWeaponTraining = new List<WeaponTraining>();
             ListMeleeStrikeSubstitutionTraitPath = new List<string>();
             ListDiscountedCapabilityTraitPath = new List<string>();
@@ -465,7 +473,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicReservedSlotsBySpellListName = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
             ListCombatTrait = new List<Trait>();
             Persistent = new List<DamagePacket>();
-            BreakPackets = new List<DamagePacket>();
         }
 
         public void Equip(Weapon Weapon)
@@ -957,6 +964,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicKnownStanceByCapabilityPath.TryGetValue(StanceCapability.RelativePath, out CombatStance KnownStance);
 
             return KnownStance;
+        }
+
+        public void ClearSpellCapabilities()
+        {
+            SetSpellCapabilityPath.Clear();
+        }
+
+        /// <summary>
+        /// Records that a capability of the character casts a spell. An effect that casts a spell calls it when the character receives the capability.
+        /// </summary>
+        public void AddSpellCapability(CharacterCapability SpellCapability)
+        {
+            SetSpellCapabilityPath.Add(SpellCapability.RelativePath);
+        }
+
+        /// <summary>
+        /// Whether the capability casts a spell the character knows or the spell a carried item holds.
+        /// </summary>
+        public bool CastsSpell(CharacterCapability ActiveCapability)
+        {
+            return ActiveCapability.SourceItemSpell != null || SetSpellCapabilityPath.Contains(ActiveCapability.RelativePath);
         }
 
         public IEnumerable<Weapon> GetStanceWeapons()
@@ -1623,7 +1651,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             GetActiveStance();
-            int MaximumDexterity = DexCap;
+            int StanceDexterityCap = -1;
             foreach (KeyValuePair<string, int> CappedStance in DicArmorDexterityCapByStancePath)
             {
                 int StanceCap = CappedStance.Value;
@@ -1631,16 +1659,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     StanceCap = Math.Max(StanceCap, RaisedCap);
                 }
-                if (MaximumDexterity < 0 || StanceCap < MaximumDexterity)
+                if (StanceDexterityCap < 0 || StanceCap < StanceDexterityCap)
                 {
-                    MaximumDexterity = StanceCap;
+                    StanceDexterityCap = StanceCap;
                 }
             }
+
+            int MaximumDexterity = DexCap;
+            if (StanceDexterityCap >= 0 && (MaximumDexterity < 0 || StanceDexterityCap < MaximumDexterity))
+            {
+                MaximumDexterity = StanceDexterityCap;
+            }
+
             int ArmorWithStance = PracticeMath.GearArmorClass(Character.DEX, MaximumDexterity, ItemArmor + StanceItemArmor, ArmorProficiency, 0);
             if (PrintedArmor)
             {
                 return AC + ArmorWithStance - PracticeMath.GearArmorClass(Character.DEX, DexCap, ItemArmor, ArmorProficiency, 0);
             }
+
+            // Armor made by a spell replaces the armor worn when it protects better.
+            SpellArmor WornSpellArmor = Character.ActiveSpells.GetSpellArmor();
+            if (WornSpellArmor != null)
+            {
+                return Math.Max(ArmorWithStance, WornSpellArmor.GetArmorClass(Character.DEX, Training("Unarmored"), StanceItemArmor, StanceDexterityCap));
+            }
+
             return ArmorWithStance;
         }
 
@@ -2434,9 +2477,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Modifier = Will;
             }
 
-            int SaveStatusPenalty = Math.Max(StatusPenalty(Save), StatusPenalty("Save"));
             int SaveCircumstancePenalty = Math.Max(CircumstancePenalty(Save), CircumstancePenalty("Save"));
-            return Modifier - Math.Max(SaveStatusPenalty, EffectStatusPenalty) - SaveCircumstancePenalty;
+            return Modifier - Math.Max(GetSaveStatusPenalty(Save), EffectStatusPenalty) - SaveCircumstancePenalty;
+        }
+
+        // The best status bonus to the save, from the character's own effects or the spells affecting it.
+        public int GetSaveStatusBonus(string Save)
+        {
+            DicSaveStatusBonus.TryGetValue(Save, out int StatusBonus);
+            return Math.Max(StatusBonus, Character.ActiveSpells.GetBonus("Status", Save));
+        }
+
+        // The worst status penalty to the save, counting penalties to all saves.
+        public int GetSaveStatusPenalty(string Save)
+        {
+            return Math.Max(StatusPenalty(Save), StatusPenalty("Save"));
         }
 
         public SavingThrowResult GetSaveResult(string SavingThrow, int Natural, int Bonus, int Penalty, int DC)
@@ -2446,9 +2501,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal SavingThrowResult GetSaveResult(string SavingThrow, int Natural, int Bonus, int Penalty, int DC, int EffectStatusBonus)
         {
-            DicSaveStatusBonus.TryGetValue(SavingThrow, out int StatusBonus);
-            StatusBonus = Math.Max(StatusBonus, Character.ActiveSpells.GetBonus("Status", SavingThrow));
-            StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus + Math.Max(StatusBonus, EffectStatusBonus) + Character.ActiveSpells.GetBonus("Circumstance", SavingThrow), Penalty, DC);
+            return GetSaveResult(SavingThrow, Natural, Bonus, Penalty, DC, EffectStatusBonus, 0);
+        }
+
+        // EffectStatusBonus and EffectCircumstanceBonus: bonuses to this save only, as a reaction's, which don't stack with the character's own of the same kind.
+        public SavingThrowResult GetSaveResult(string SavingThrow, int Natural, int Bonus, int Penalty, int DC, int EffectStatusBonus, int EffectCircumstanceBonus)
+        {
+            int StatusBonus = Math.Max(GetSaveStatusBonus(SavingThrow), EffectStatusBonus);
+            int CircumstanceBonus = Math.Max(Character.ActiveSpells.GetBonus("Circumstance", SavingThrow), EffectCircumstanceBonus);
+            int ItemBonus = Character.ActiveSpells.GetBonus("Item", SavingThrow);
+            StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus + StatusBonus + CircumstanceBonus + ItemBonus, Penalty, DC);
             if (DicSaveOutcomeChange.TryGetValue(SavingThrow, out Dictionary<StrikeDegree, SavingThrowResult> DicChange)
                 && DicChange.TryGetValue(Degree, out SavingThrowResult ChangedOutcome))
             {
@@ -2500,10 +2562,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BattleCondition.Ensure(Incoming);
+            if (Incoming.Clock == ConditionRules.MoveClock)
+            {
+                Incoming.StartPosition = Character.Position;
+                Incoming.StartFrame = CombatFrame.FrameOf(Character);
+            }
+
             if (Incoming.Scope == "Sight")
             {
                 SeesConcealed = true;
                 return;
+            }
+
+            if (Incoming.SourceSpell != null && !Incoming.SourceSpell.ListConditionBearer.Contains(Character))
+            {
+                Incoming.SourceSpell.ListConditionBearer.Add(Character);
             }
 
             // Turning invisible: each combatant that sees the character now knows its space, the others lose it.
@@ -2539,6 +2612,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Have = ActiveCondition.From(Incoming, Source);
                 Have.PersistentDamage = PersistentDamage;
                 Conditions.Add(Have);
+                if (CombatEncounter != null)
+                {
+                    CombatEncounter.Fight.OfferGainedCondition(Character, Have);
+                }
             }
             else
             {
@@ -2636,6 +2713,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             int OwnModifier = Score("Stealth", Character.DEX) + Character.GetProficiencyItemBonus("Stealth");
             return Character.BattleForm.GetSkillModifier("Stealth", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Stealth") - Math.Max(StatusPenalty("Stealth"), StatusPenalty("DEX"));
+        }
+
+        public int GetPerformanceModifier()
+        {
+            int OwnModifier = Score("Performance", Character.CHA) + Character.GetProficiencyItemBonus("Performance");
+            return Character.BattleForm.GetSkillModifier("Performance", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Performance")
+                - Math.Max(StatusPenalty("Performance"), StatusPenalty("CHA"));
+        }
+
+        // The modifier of a check with the skill, by its name: Acrobatics, Athletics, Performance or Stealth.
+        public int GetSkillCheckModifier(string SkillName)
+        {
+            switch (SkillName)
+            {
+                case "Acrobatics":
+                    return GetAcrobaticsModifier();
+
+                case "Athletics":
+                    return GetAthleticsModifier();
+
+                case "Stealth":
+                    return GetStealthModifier();
+
+                default:
+                    return GetPerformanceModifier();
+            }
         }
 
         public int GetAthleticsModifier()
@@ -2906,6 +3009,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return "";
+        }
+
+        // True when a slot of the rank is left today, whatever spell it holds: a prepared slot not spent yet, or a slot of the rank for a spontaneous caster.
+        public bool HasSlotOfRank(int SpellRank)
+        {
+            if (PreparedSlots.PreparesSlotSpells())
+            {
+                return PreparedSlots.HasUnspentSlot(SpellRank);
+            }
+
+            return SpellRank < Slots.Length && Slots[SpellRank] > 0;
+        }
+
+        // Spends a slot of the rank whatever spell it holds, as for a spell pieced together from another caster's (HasSlotOfRank).
+        public void SpendSlotOfRank(int SpellRank)
+        {
+            if (PreparedSlots.PreparesSlotSpells())
+            {
+                PreparedSlots.SpendSlotOfRank(SpellRank);
+                return;
+            }
+
+            --Slots[SpellRank];
         }
 
         // A slot only the spell's lists can use is spent before one any spell can use.
@@ -3236,6 +3362,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // True when a condition the creature imposed has the flag, as one that keeps the character from being off-guard to that creature.
+        public bool HasFlagFrom(string Name, PlayerCharacter OriginCreature)
+        {
+            foreach (ActiveCondition Condition in Conditions)
+            {
+                if (Condition.OriginCreature == OriginCreature && BattleCondition.Listed(Condition.Flag, Name))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         void SetFlag(string Name, bool On)
         {
             if (!On)
@@ -3264,7 +3404,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        void RemoveCondition(string Name)
+        public void RemoveCondition(string Name)
         {
             bool SpeedChanged = false;
             for (int C = Conditions.Count - 1; C >= 0; C--)

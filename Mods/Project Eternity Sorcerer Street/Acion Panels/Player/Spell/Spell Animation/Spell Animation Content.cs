@@ -198,7 +198,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             double VisualDuration;
             if (ActiveSpellAnimationSettings.UsesWorldAnimation)
             {
-                WorldVisual = Map.SpellVisuals.StartWorldAnimation(ActiveSpellAnimationSettings.Visual);
+                WorldVisual = Map.WorldAnimations.StartAnimation(ActiveSpellAnimationSettings.Visual);
                 VisualDuration = WorldVisual.Duration;
             }
             else
@@ -214,14 +214,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActiveSpellVisualPlayback = new SpellVisualPlayback(VisualDuration, ActiveSpellAnimationSettings.SoundFrame / ActiveSpellAnimationSettings.FramesPerSecond);
             if (!string.IsNullOrEmpty(ActiveSpellAnimationSettings.Announcement))
             {
-                Announcement = new FMODSound(GameScreen.FMODSystem, ActiveSpellAnimationSettings.Announcement);
-                Announcement.SetLoop(false);
+                Announcement = Map.SpellVisuals.GetSound(ActiveSpellAnimationSettings.Announcement);
             }
 
             if (!string.IsNullOrEmpty(ActiveSpellAnimationSettings.Sound))
             {
-                Sound = new FMODSound(GameScreen.FMODSystem, ActiveSpellAnimationSettings.Sound);
-                Sound.SetLoop(false);
+                Sound = Map.SpellVisuals.GetSound(ActiveSpellAnimationSettings.Sound);
             }
 
             if (Map.Camera3D != null)
@@ -410,15 +408,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DepthStencilState Depth = Device.DepthStencilState;
             RasterizerState Rasterizer = Device.RasterizerState;
             SamplerState Sampler = Device.SamplerStates[0];
-            Matrix World;
+            Vector3 WorldPosition = EffectPosition;
             if (EffectCreature != null)
             {
-                World = Map3DDrawable.GetCreatureWorld(Map, EffectCreature, Map.GetNativeToBoardScale() * ActiveSpellAnimationSettings.Scale);
+                Vector3 CreaturePosition = Map3DDrawable.GetCreatureBoardPosition(Map, EffectCreature);
+                WorldPosition = new Vector3(CreaturePosition.X, CreaturePosition.Z, CreaturePosition.Y);
             }
-            else
-            {
-                World = Matrix.CreateScale(Map.GetNativeToBoardScale() * ActiveSpellAnimationSettings.Scale) * Matrix.CreateTranslation(EffectPosition);
-            }
+            Matrix World = Map.GetWorldAnimationTransform(WorldPosition, ActiveSpellAnimationSettings.Scale);
             if (WorldVisual != null)
             {
                 WorldVisual.Draw(Device, World, View, Projection);
@@ -479,7 +475,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (WorldVisual != null)
             {
-                Map.SpellVisuals.StopWorldAnimation(WorldVisual);
+                Map.WorldAnimations.StopAnimation(WorldVisual);
             }
 
             if (VisualEffect != null)

@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int AIUpgradeLevel;
         private string AIElement = "";
         private CreatureCard AIReplacement;
-        private TerrainSorcererStreet AIAbilityTarget;
+        private SpellActivationContext AISelectedSpellContext;
         private double AITimer;
         private bool AIConfirmed;
 
@@ -81,11 +81,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AIReplacement = Replacement;
         }
 
-        public void SetAITerritoryAbility(TerrainSorcererStreet Source, TerrainSorcererStreet Target)
+        public void SetAITerritoryAbility(TerrainSorcererStreet Source, SpellActivationContext AISelectedSpellContext)
         {
             AISource = Source;
             AIMenuIndex = 4;
-            AIAbilityTarget = Target;
+            this.AISelectedSpellContext = AISelectedSpellContext;
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -105,8 +105,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 else
                 {
-                    UpdateCamera();
-                    SetTarget();
                     if (!MoveCursorToTerrain(gameTime, AISource))
                     {
                         return;
@@ -156,7 +154,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActionPanelTerritoryActions Actions = new ActionPanelTerritoryActions(Map, ActivePlayerIndex, ActiveTerrain);
                 if (AIMenuIndex >= 0)
                 {
-                    Actions.SetAITerritoryAction(AIMenuIndex, AIDestination, AIUpgradeLevel, AIElement, AIReplacement, AIAbilityTarget);
+                    Actions.SetAITerritoryAction(AIMenuIndex, AIDestination, AIUpgradeLevel, AIElement, AIReplacement, AISelectedSpellContext);
                 }
                 AddToPanelListAndSelect(Actions);
             }

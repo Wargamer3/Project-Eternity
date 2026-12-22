@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -72,6 +73,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Flags = 0;
             PoisonCount = 0;
             PulseCount = 0;
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(Flags);
+            BW.Write(PoisonCount);
+            foreach (int ActiveTime in ArrayTime)
+            {
+                BW.Write(ActiveTime);
+            }
+        }
+
+        public void Load(BinaryReader BR)
+        {
+            Flags = BR.ReadInt32();
+            PoisonCount = BR.ReadInt32();
+            for (int T = 0; T < TimeCount; ++T)
+            {
+                ArrayTime[T] = BR.ReadInt32();
+            }
         }
 
         public bool Has(int Status)

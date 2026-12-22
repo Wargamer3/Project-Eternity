@@ -69,12 +69,13 @@
     <Compile Include="$(RuntimeSource)Acion Panels\MAP Attack\MAP Targeted.cs"><Link>Shared\Acion Panels\MAP Attack\MAP Targeted.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\MAP Attack\Use MAP Attack.cs"><Link>Shared\Acion Panels\MAP Attack\Use MAP Attack.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Options\Suspend.cs"><Link>Shared\Acion Panels\Options\Suspend.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Acion Panels\Player\Bankrupt Popup.cs"><Link>Shared\Acion Panels\Player\Bankrupt Popup.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Options\Match Suspended.cs"><Link>Shared\Acion Panels\Options\Match Suspended.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Options\Replace Suspended Match.cs"><Link>Shared\Acion Panels\Options\Replace Suspended Match.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Bankrupt Phase.cs"><Link>Shared\Acion Panels\Player\Bankrupt Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Land Chain Update.cs"><Link>Shared\Acion Panels\Player\Land Chain Update.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Magic Check.cs"><Link>Shared\Acion Panels\Player\Magic Check.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Magic Deficiency Phase.cs"><Link>Shared\Acion Panels\Player\Magic Deficiency Phase.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Acion Panels\Player\All Territory Available Popup.cs"><Link>Shared\Acion Panels\Player\All Territory Available Popup.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Player\System Message Panel.cs"><Link>Shared\Acion Panels\Player\System Message Panel.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Sell Territory Confirm.cs"><Link>Shared\Acion Panels\Player\Sell Territory Confirm.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Sell Territory Phase.cs"><Link>Shared\Acion Panels\Player\Sell Territory Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Spell\Spell Animation\Spell Animation Panel.cs"><Link>Shared\Acion Panels\Player\Spell\Spell Animation\Spell Animation Panel.cs</Link></Compile>
@@ -186,6 +187,7 @@
     <Compile Include="$(RuntimeSource)Rendering\Dialog Box.cs"><Link>Shared\Rendering\Dialog Box.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\System Message.cs"><Link>Shared\Rendering\System Message.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\System Message Line.cs"><Link>Shared\Rendering\System Message Line.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\System Message Part.cs"><Link>Shared\Rendering\System Message Part.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Battle\Battle Creature Info.cs"><Link>Shared\Battle\Battle Creature Info.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)AI\AI Battle Forecast.cs"><Link>Shared\AI\AI Battle Forecast.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)AI\AI Battle Simulation.cs"><Link>Shared\AI\AI Battle Simulation.cs</Link></Compile>
@@ -204,6 +206,7 @@
     <Compile Include="$(RuntimeSource)Rendering\Battle Ability Animations\Creature Death Voice.cs"><Link>Shared\Rendering\Battle Ability Animations\Creature Death Voice.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Battle Ability Animations\Creature Displacement Animation.cs"><Link>Shared\Rendering\Battle Ability Animations\Creature Displacement Animation.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Battle Ability Playback.cs"><Link>Shared\Rendering\Battle Ability Playback.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Battle Introduction.cs"><Link>Shared\Rendering\Battle Introduction.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Battle Attack Result Animation.cs"><Link>Shared\Rendering\Battle Attack Result Animation.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Battle Card Death Animation.cs"><Link>Shared\Rendering\Battle Card Death Animation.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Battle Item Activation Animation.cs"><Link>Shared\Rendering\Battle Item Activation Animation.cs</Link></Compile>
@@ -212,6 +215,8 @@
     <Compile Include="$(RuntimeSource)Rendering\Battle Ability Activation Display.cs"><Link>Shared\Rendering\Battle Ability Activation Display.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Relocation Land Change Helper.cs"><Link>Shared\Rendering\Relocation Land Change Helper.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Land Effect Helper.cs"><Link>Shared\Rendering\Land Effect Helper.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\World Animation Pool.cs"><Link>Shared\Rendering\World Animation Pool.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Quote Portraits.cs"><Link>Shared\Rendering\Quote Portraits.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Direction Arrow Helper.cs"><Link>Shared\Rendering\Direction Arrow Helper.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Creature Placement Animation.cs"><Link>Shared\Rendering\Creature Placement Animation.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Layers\Player Movement Helper.cs"><Link>Shared\Layers\Player Movement Helper.cs</Link></Compile>
@@ -280,6 +285,10 @@
     <Compile Include="$(RuntimeSource)Rules\Campaign Game Rule.cs"><Link>Shared\Rules\Campaign Game Rule.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rules\Match Results.cs"><Link>Shared\Rules\Match Results.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rules\Match Start Placement.cs"><Link>Shared\Rules\Match Start Placement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rules\Suspended Match\Suspended Match.cs"><Link>Shared\Rules\Suspended Match\Suspended Match.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rules\Suspended Match\Suspended Board.cs"><Link>Shared\Rules\Suspended Match\Suspended Board.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rules\Suspended Match\Suspended Player.cs"><Link>Shared\Rules\Suspended Match\Suspended Player.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rules\Suspended Match\Suspended Territories.cs"><Link>Shared\Rules\Suspended Match\Suspended Territories.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Bot.cs"><Link>Shared\Lobby\Bot.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\AI\AI Strategy Screen.cs"><Link>Shared\Lobby\AI\AI Strategy Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\AI\AI Strategy Setting.cs"><Link>Shared\Lobby\AI\AI Strategy Setting.cs</Link></Compile>
@@ -299,6 +308,9 @@
     <Compile Include="$(RuntimeSource)Lobby\AI\Reset AI Book Screen.cs"><Link>Shared\Lobby\AI\Reset AI Book Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\AI\Reset AI Screen.cs"><Link>Shared\Lobby\AI\Reset AI Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\AI\Select Seat AI Screen.cs"><Link>Shared\Lobby\AI\Select Seat AI Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\AI\Select Seat Story Character Screen.cs"><Link>Shared\Lobby\AI\Select Seat Story Character Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\AI\Story AI.cs"><Link>Shared\Lobby\AI\Story AI.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\AI\Story Character.cs"><Link>Shared\Lobby\AI\Story Character.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Sorcerer Street Unlock Inventory.cs"><Link>Shared\Lobby\Unlocks\Sorcerer Street Unlock Inventory.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Sorcerer Street Book Loader.cs"><Link>Shared\Lobby\Unlocks\Sorcerer Street Book Loader.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Sorcerer Street Card Loader.cs"><Link>Shared\Lobby\Unlocks\Sorcerer Street Card Loader.cs</Link></Compile>
@@ -322,6 +334,7 @@
     <Compile Include="$(RuntimeSource)Menu Helper.cs"><Link>Shared\Menu Helper.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Camera 3D.cs"><Link>Shared\Camera 3D.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Card.cs"><Link>Shared\Cards\Card.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cards\Damage Neutralization.cs"><Link>Shared\Cards\Damage Neutralization.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Damage Reflection.cs"><Link>Shared\Cards\Damage Reflection.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Creature Card.cs"><Link>Shared\Cards\Creature Card.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Item Card.cs"><Link>Shared\Cards\Item Card.cs</Link></Compile>
@@ -349,6 +362,7 @@
     <Compile Include="$(RuntimeSource)Lobby\Cards\Book Card Comparer.cs"><Link>Shared\Lobby\Cards\Book Card Comparer.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Cards\Sort Book Cards Screen.cs"><Link>Shared\Lobby\Cards\Sort Book Cards Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Cards\Edit Book Card List Screen.cs"><Link>Shared\Lobby\Cards\Edit Book Card List Screen.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Lobby\Change Book Screen.cs"><Link>Shared\Lobby\Change Book Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Choose Book Screen.cs"><Link>Shared\Lobby\Choose Book Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Edit Book Screen.cs"><Link>Shared\Lobby\Edit Book Screen.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Sorcerer Street Create Room Screen.cs"><Link>Shared\Lobby\Sorcerer Street Create Room Screen.cs</Link></Compile>
@@ -381,6 +395,7 @@
     <Compile Include="$(RuntimeSource)Terrain\Linked Transport Terrain.cs"><Link>Shared\Terrain\Linked Transport Terrain.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Shrine\Shrine Event Draw.cs"><Link>Shared\Terrain\Shrine\Shrine Event Draw.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Shrine\Shrine Event.cs"><Link>Shared\Terrain\Shrine\Shrine Event.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Shrine\Shrine Event Outcome.cs"><Link>Shared\Terrain\Shrine\Shrine Event Outcome.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Shrine\Shrine Type.cs"><Link>Shared\Terrain\Shrine\Shrine Type.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Territory\Shrine Event Menu.cs"><Link>Shared\Acion Panels\Territory\Shrine Event Menu.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Territory\Shrine Event Animation.cs"><Link>Shared\Acion Panels\Territory\Shrine Event Animation.cs</Link></Compile>

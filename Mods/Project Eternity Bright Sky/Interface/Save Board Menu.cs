@@ -70,11 +70,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float HandRateY = 0.116355285f;
 
         /// <summary>
-        /// The leader's name as the name sheet's letters (code - 0xA2 in the alphabet sheet): Bright Sky's Toan keeps his name.
-        /// </summary>
-        private const string LeaderName = "Toan";
-
-        /// <summary>
         /// map_name[map_no] for the game's maps 0 to 61: the town name picture each board shows.
         /// </summary>
         private static readonly int[] ArrayMapName = { 0, 1, 2, 3, 6, 0, 0, 0, 0, 0, 0, 1, 1, 1, 9, 9, 9, 9, 9, 2, 2, 4, 10, 4, 13, 13, 13, 10, 9, 4,
@@ -456,7 +451,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             DrawRamped(g, SaveSheet, new Rectangle(X, Y, BoardWidth, BoardHeight), new Rectangle(0, 0, BoardWidth, 0x88), Y, 0x88, Alpha, Color.White);
             DrawNumber(g, File.Slot + 1, X + 0x54, Y + 8, NumberDigitV, NumberDigitHeight, Y, NumberDigitHeight, Alpha);
-            DrawName(g, X + 0x22, Y + 0x1C, Y, Alpha);
+            DrawName(g, File.LeaderName, X + 0x22, Y + 0x1C, Y, Alpha);
 
             int Hours;
             int Minutes;
@@ -521,7 +516,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// DrawSaveBoardCharaName2 for the leader's name: its letters of the alphabet sheet, centred on x + 0x36, drawn right to left 0x14
         /// apart, each with a shadow at (+2, +2).
         /// </summary>
-        private void DrawName(CustomSpriteBatch g, int X, int Y, int RampY, int Alpha)
+        private void DrawName(CustomSpriteBatch g, string LeaderName, int X, int Y, int RampY, int Alpha)
         {
             if (AlphabetSheet == null)
             {
@@ -546,21 +541,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The alphabet sheet's cell of a letter: capitals from 0, small letters from 26.
+        /// The alphabet sheet's cell of a letter: capitals from 0, small letters from 26, then the name board's symbols; -1 for another.
         /// </summary>
         public static int GetAlphabetCell(char Letter)
         {
-            if (Letter >= 'A' && Letter <= 'Z')
-            {
-                return Letter - 'A';
-            }
-
-            if (Letter >= 'a' && Letter <= 'z')
-            {
-                return 26 + Letter - 'a';
-            }
-
-            return -1;
+            return CharacterNameLetters.Letters.IndexOf(Letter);
         }
 
         /// <summary>

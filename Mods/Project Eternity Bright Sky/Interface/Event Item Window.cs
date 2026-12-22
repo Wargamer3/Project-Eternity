@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class EventItemWindow
     {
-        public enum WindowStates { Closed, FadeIn, Choosing }
+        public enum WindowStates { Closed, FadeIn, Choosing, Refused }
 
         public const int PadUp = 1;
         public const int PadDown = 2;
@@ -58,6 +58,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int MoveSnap = 4;
         private const int MessageX = 20 - 4;
         private const int MessageY = 146;
+        private const int RefusalMessage = 1;
+        private const int RefusalX = 0xDC;
+        private const int RefusalY = 0xA0;
 
         /// <summary>
         /// DrawEventAndFishMenuBoard for the US: the board's extra height (kakudai_tate) and its side pieces' extra width (kakudai_yoko).
@@ -85,7 +88,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int MessageWidth = 22 * 11;
 
         private readonly BrightSkyInterface Interface;
-        private readonly Texture2D BoardSheet;
+        private readonly Texture2D EventBoardSheet;
+        private readonly Texture2D BaitBoardSheet;
+        private readonly byte[] ArrayMessage;
+        private Texture2D BoardSheet;
+
+        /// <summary>
+        /// The script that asks for a bait, which knows them; null when any item may be given.
+        /// </summary>
+        private DungeonEventScript BaitScript;
 
         public WindowStates State;
         public int StateTime;
@@ -106,10 +117,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int BracketPhase;
         private Item.ItemCategories NextSortCategory;
 
-        public EventItemWindow(BrightSkyInterface Interface, Texture2D BoardSheet)
+        public EventItemWindow(BrightSkyInterface Interface, Texture2D EventBoardSheet, Texture2D BaitBoardSheet, byte[] ArrayMessage)
         {
             this.Interface = Interface;
-            this.BoardSheet = BoardSheet;
+            this.EventBoardSheet = EventBoardSheet;
+            this.BaitBoardSheet = BaitBoardSheet;
+            this.ArrayMessage = ArrayMessage;
+            BoardSheet = EventBoardSheet;
+            BaitScript = null;
             State = WindowStates.Closed;
             Pack = null;
             SelectedItem = null;
@@ -126,11 +141,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// InitEventItemSelect: the hand on the first cell, the list at its top.
+        /// InitEventItemSelect: the hand on the first cell, the list at its top. With NewBaitScript it is the fishing board, which refuses
+        /// anything but a bait.
         /// </summary>
-        public void Open(ItemPack NewPack)
+        public void Open(ItemPack NewPack, DungeonEventScript NewBaitScript)
         {
             Pack = NewPack;
+            BaitScript = NewBaitScript;
+            BoardSheet = EventBoardSheet;
+            if (BaitScript != null)
+            {
+                BoardSheet = BaitBoardSheet;
+            }
+
             Cursor = 0;
             ScrollRow = 0;
             SelectedItem = null;
@@ -158,6 +181,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (State == WindowStates.Choosing)
             {
                 IsDone = UpdateChoosing(Pad, Sounds);
+            }
+            else if (State == WindowStates.Refused && (Pad & (PadConfirm | PadCancel)) != 0)
+            {
+                State = WindowStates.Choosing;
+                Sounds.Play(DungeonSoundNumbers.MenuRefuse);
             }
 
             if (State == WindowStates.FadeIn)
@@ -247,6 +275,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 DrawMessage(g, ShownItem.Definition, Alpha);
             }
+
+            if (State == WindowStates.Refused)
+            {
+                FishingMessages.DrawFramed(g, Interface, FishingMessages.Create(ArrayMessage, RefusalMessage, string.Empty, new int[0]), RefusalX, RefusalY, Alpha);
+            }
         }
 
         private bool UpdateChoosing(int Pad, DungeonSounds Sounds)
@@ -302,6 +335,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 OwnedItem ChosenItem = GetItemAtCursor();
                 if (ChosenItem == null)
                 {
+                    Sounds.Play(DungeonSoundNumbers.MenuRefuse);
+                    return false;
+                }
+
+                if (BaitScript != null && !BaitScript.IsItemUsedUp(ChosenItem.Definition))
+                {
+                    State = WindowStates.Refused;
                     Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                     return false;
                 }

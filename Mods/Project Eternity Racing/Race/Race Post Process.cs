@@ -55,7 +55,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         private static Vector3 BlendVector(Vector3 From, Vector3 To, float Share)
         {
-            return new Vector3(MathHelper.Lerp(From.X, To.X, Share), MathHelper.Lerp(From.Y, To.Y, Share), MathHelper.Lerp(From.X, To.Z, Share));
+            return new Vector3(MathHelper.Lerp(From.X, To.X, Share), MathHelper.Lerp(From.Y, To.Y, Share), MathHelper.Lerp(From.Z, To.Z, Share));
         }
     }
 }

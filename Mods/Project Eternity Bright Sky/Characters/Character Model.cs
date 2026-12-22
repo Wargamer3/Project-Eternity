@@ -48,7 +48,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly SceneLighting ExcessLighting;
         private readonly Vector3[] ArrayExcessLightColor;
         private readonly Dictionary<int, ModelMaterialSample> DicExcessSample;
+
+        /// <summary>
+        /// The look of the materials for the draw under way, changed in place: a new one given to the model would have it pose its nodes again.
+        /// </summary>
+        private readonly Dictionary<int, ModelMaterialSample> DicShownSample;
         private bool HasExcessLight;
+
+        /// <summary>
+        /// The game lights a face from its normal's side only, whichever side is seen, and brightens a colour up to twice. The second game's
+        /// models keep the engine's light, on both sides and never over their own colours.
+        /// </summary>
+        private readonly bool IsLitAsGame;
+
+        /// <summary>
+        /// The materials no light reaches, which the light over full must not add again.
+        /// </summary>
+        private readonly HashSet<int> SetUnlitMaterialIndex;
         private readonly Dictionary<string, int> DicNodeIndexByName;
         private readonly List<float> ListMotionDuration;
 
@@ -99,10 +115,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly int MaterialCount;
 
         /// <summary>
+        /// The colours put on the materials of single frames (SetNodeColor), over 128, by material.
+        /// </summary>
+        private readonly Dictionary<int, Vector3> DicMaterialColor;
+
+        /// <summary>
         /// Each material's name: the picture it wears, sometimes followed by @ and a draw mode (e101a01@unlit).
         /// </summary>
         private readonly string[] ArrayMaterialName;
         private readonly Dictionary<int, ModelMaterialSample> DicColorSample;
+
+        /// <summary>
+        /// The materials that blend and still write their depth, by index (see BrightSkyModelMetadata.IsBlendedWithDepth).
+        /// </summary>
+        private readonly HashSet<int> SetDepthMaterialIndex;
 
         /// <summary>
         /// For a model with subtractive parts only (aNN): the samples that hide them, the samples that show only them in the engine's additive
@@ -111,6 +137,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Dictionary<int, ModelMaterialSample> DicSubtractiveHiddenSample;
         private readonly Dictionary<int, ModelMaterialSample> DicSubtractiveOnlySample;
         private readonly ScreenInversion SubtractiveInversion;
+
+        /// <summary>
+        /// The cloths the character wears, or null. The lights fall on them from their directions in the world.
+        /// </summary>
+        private readonly CharacterCloths Cloths;
+        private readonly Vector3[] ArrayWorldLightDirection;
+        private bool IsLit;
+        private Dictionary<int, Texture2D> DicMaterialTexture;
 
         /// <summary>
         /// The box of every mesh at the glTF's rest pose, which the item menu scales to its lens (MenuAdjustPolygonScale).
@@ -137,11 +171,73 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// which BrightSkyModelMetadata reads for the engine.
         /// </summary>
         public CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath)
+            : this(g, Content, ModelPath, new List<string>(), 0, false)
+        {
+        }
+
+        /// <summary>
+        /// IsBlendAdded: the parts blended by their alpha add their colour instead, for a model the game draws under its own GS_ALPHA.
+        /// </summary>
+        public CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath, bool IsBlendAdded)
+            : this(g, Content, ModelPath, new List<string>(), 0, IsBlendAdded)
+        {
+        }
+
+        /// <summary>
+        /// The model with the motions of other exports of it, each from FirstAddedMotion, after its own.
+        /// </summary>
+        public CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath, List<string> ListMotionPath, int FirstAddedMotion)
+            : this(g, Content, ModelPath, ListMotionPath, FirstAddedMotion, false)
+        {
+        }
+
+        private CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath, List<string> ListMotionPath, int FirstAddedMotion, bool IsBlendAdded)
         {
             // The character loads keep the frames' S code (SetAttr's masks leave program_option), such as the forest vines' tree and the
             // church scene's e208ex2: those frames draw their front faces only.
             ModelRoot Root = MapFrameCodes.Load(ModelPath);
+            foreach (string MotionPath in ListMotionPath)
+            {
+                ModelMotions.Add(Root, MapFrameCodes.Load(MotionPath), FirstAddedMotion);
+            }
+
+            if (IsBlendAdded)
+            {
+                BrightSkyModelMetadata.AddBlendedMaterials(Root);
+            }
+
+            List<CharacterCloth> ListCloth = CharacterCloth.Load(g, Root);
+            if (ListCloth.Count > 0)
+            {
+                Cloths = new CharacterCloths(this, ListCloth);
+                Cloths.RemoveMeshes(Root);
+            }
+
+            IsLitAsGame = !ModelPath.StartsWith(BrightSky2Content.ContentPath);
+            SetUnlitMaterialIndex = new HashSet<int>();
+            if (IsLitAsGame)
+            {
+                TownModelLight.AddBackFaces(Root);
+                foreach (Material ActiveMaterial in Root.LogicalMaterials)
+                {
+                    if (TownModelLight.IsUnlit(ActiveMaterial))
+                    {
+                        SetUnlitMaterialIndex.Add(ActiveMaterial.LogicalIndex);
+                    }
+                }
+            }
+
             Model = new Animated3DModel(g, Content, Root, true, BrightSkyModelMetadata.Instance, null);
+            DicShownSample = new Dictionary<int, ModelMaterialSample>();
+            Model.SetMaterialSamples(DicShownSample);
+            if (Cloths != null)
+            {
+                Cloths.RestoreMeshes();
+            }
+
+            ArrayWorldLightDirection = new Vector3[DungeonLighting.LightCount];
+            IsLit = false;
+            DicMaterialTexture = null;
             Model.IsLooping = false;
             Model.IsPaused = true;
             ModelLighting = new SceneLighting();
@@ -176,6 +272,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DicColorSample = new Dictionary<int, ModelMaterialSample>();
+            DicMaterialColor = new Dictionary<int, Vector3>();
+            SetDepthMaterialIndex = new HashSet<int>();
+            foreach (Material ActiveMaterial in Root.LogicalMaterials)
+            {
+                if (BrightSkyModelMetadata.IsBlendedWithDepth(ActiveMaterial))
+                {
+                    SetDepthMaterialIndex.Add(ActiveMaterial.LogicalIndex);
+                }
+            }
 
             // The model's armature orders its nodes as the scene walks them, each node before its children (SharpGLTF's ArmatureTemplate): the
             // file's order, unless a node was added under a root after another root (the explorer's GameCamera). Every node index here is the armature's.
@@ -437,6 +542,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The same for one frame alone, 128 full, on the materials it and the frames under it wear. Nothing for a frame the model lacks.
+        /// </summary>
+        public void SetNodeColor(string NodeName, Vector3 Color)
+        {
+            List<int> ListMaterialIndex;
+            if (!DicMaterialIndexByNodeName.TryGetValue(NodeName, out ListMaterialIndex))
+            {
+                return;
+            }
+
+            foreach (int MaterialIndex in ListMaterialIndex)
+            {
+                DicMaterialColor[MaterialIndex] = Color / FullIntensity;
+            }
+        }
+
+        /// <summary>
         /// The vertical field of view, in radians, the motion's camera keys give at that time, or NoFieldOfView.
         /// </summary>
         public float GetCameraFieldOfView(int Motion, float Seconds)
@@ -449,7 +571,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return ListFieldOfViewCurve[Motion].GetPoint(Seconds);
         }
 
-        private static ICurveSampler<float> GetFieldOfViewCurve(Animation LoadedAnimation)
+        /// <summary>
+        /// The curve of the field of view a motion's camera keys, or null.
+        /// </summary>
+        public static ICurveSampler<float> GetFieldOfViewCurve(Animation LoadedAnimation)
         {
             foreach (AnimationChannel ActiveChannel in LoadedAnimation.Channels)
             {
@@ -824,6 +949,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The node a Dark Cloud 2 script names without its drawing codes (light for light--c0appz0n1), or the name itself when the model has none.
+        /// </summary>
+        public string FindCodedNodeName(string FrameName)
+        {
+            if (DicNodeIndexByName.ContainsKey(FrameName))
+            {
+                return FrameName;
+            }
+
+            foreach (string NodeName in DicNodeIndexByName.Keys)
+            {
+                if (NodeName.StartsWith(FrameName + MapFrameCodes.GridCodeSeparator, StringComparison.Ordinal))
+                {
+                    return NodeName;
+                }
+            }
+
+            return FrameName;
+        }
+
+        /// <summary>
         /// The scene's nodes as the armature walks them: each root in turn, each node before its children, in their order.
         /// </summary>
         public static List<Node> GetSceneNodes(ModelRoot Root)
@@ -862,6 +1008,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The place of a node in that order, or -1 when the model has none of its name.
+        /// </summary>
+        public int GetNodeIndex(string NodeName)
+        {
+            int NodeIndex;
+            if (!DicNodeIndexByName.TryGetValue(NodeName, out NodeIndex))
+            {
+                return -1;
+            }
+
+            return NodeIndex;
+        }
+
         public int GetNodeParent(int NodeIndex)
         {
             return ArrayParentIndex[NodeIndex];
@@ -897,18 +1057,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetMaterialTextures(Dictionary<int, Texture2D> DicTexture)
         {
+            DicMaterialTexture = DicTexture;
             Model.SetMaterialTextures(DicTexture);
         }
 
         public Matrix GetNodeMatrix(string NodeName)
         {
             int NodeIndex;
-            if (!DicNodeIndexByName.TryGetValue(NodeName, out NodeIndex))
+            if (DicNodeIndexByName.TryGetValue(NodeName, out NodeIndex))
             {
-                return Matrix.Identity;
+                return Model.GetNodeModelTransform(NodeIndex);
             }
 
-            return Model.GetNodeModelTransform(NodeIndex);
+            // SearchFrame compares names up to the codes of how a frame is drawn ("cam1--v0").
+            foreach (KeyValuePair<string, int> ActiveNode in DicNodeIndexByName)
+            {
+                if (ActiveNode.Key.StartsWith(NodeName + MapFrameCodes.GridCodeSeparator, StringComparison.Ordinal))
+                {
+                    return Model.GetNodeModelTransform(ActiveNode.Value);
+                }
+            }
+
+            return Matrix.Identity;
         }
 
         /// <summary>
@@ -922,6 +1092,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void SetLighting(DungeonLighting Lighting, Vector3 Ambient, Matrix World)
         {
             float Scale = GetLightScale(Ambient);
+            if (IsLitAsGame)
+            {
+                Scale = 1f / FullIntensity;
+            }
+
             Matrix ToModel = Matrix.Invert(World);
 
             for (int L = 0; L < DungeonLighting.LightCount; ++L)
@@ -933,12 +1108,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 ArrayLightDirection[L] = new Vector4(Direction, 0f);
+                ArrayWorldLightDirection[L] = Lighting.ArrayLightDirection[L];
                 ArrayLightColor[L] = Lighting.ArrayLightColor[L] * Scale * Lighting.BrightRate;
             }
 
             ModelLighting.Ambient = Ambient * Scale * Lighting.BrightRate;
             Model.Lighting = ModelLighting;
-            HasExcessLight = Lighting.BrightRate > 1f;
+            IsLit = true;
+            HasExcessLight = Lighting.BrightRate > 1f || (IsLitAsGame && Lighting.CanPassFull(Ambient));
             if (!HasExcessLight)
             {
                 return;
@@ -966,7 +1143,121 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void SetUnlit()
         {
             Model.Lighting = SceneLighting.Unlit;
+            IsLit = false;
             HasExcessLight = false;
+        }
+
+        public bool HasCloths
+        {
+            get
+            {
+                return Cloths != null;
+            }
+        }
+
+        /// <summary>
+        /// CCharacter::ClothStep(0): one tick of the cloths on the pose shown, at the character's place World.
+        /// </summary>
+        public void StepCloths(Matrix World, DungeonWind Wind, bool HasFloor, float FloorHeight)
+        {
+            if (Cloths != null)
+            {
+                Cloths.Step(World, Wind, HasFloor, FloorHeight);
+            }
+        }
+
+        /// <summary>
+        /// CCharacter::ClothStep(-1): the cloths at rest on the pose shown.
+        /// </summary>
+        public void ClearCloths(Matrix World)
+        {
+            if (Cloths != null)
+            {
+                Cloths.Clear(World);
+            }
+        }
+
+        /// <summary>
+        /// The cloths start over from rest at their next step, for a character that was away.
+        /// </summary>
+        public void ForgetCloths()
+        {
+            if (Cloths != null)
+            {
+                Cloths.Forget();
+            }
+        }
+
+        /// <summary>
+        /// The cloths go on from those of another model of the character.
+        /// </summary>
+        public void TakeCloths(CharacterModel Other)
+        {
+            if (Cloths != null && Other.Cloths != null && Other != this)
+            {
+                Cloths.Take(Other.Cloths);
+            }
+        }
+
+        /// <summary>
+        /// Whether SetHiddenNodes leaves out a node wearing that material, itself or with a node it hangs from.
+        /// </summary>
+        public bool IsNodeHidden(string NodeName, int MaterialIndex)
+        {
+            if (DicHiddenSample != null && DicHiddenSample.ContainsKey(MaterialIndex))
+            {
+                return true;
+            }
+
+            int ActiveNode = GetNodeIndex(NodeName);
+            while (ActiveNode >= 0)
+            {
+                if (ListShrunkNodeIndex.Contains(ActiveNode))
+                {
+                    return true;
+                }
+
+                ActiveNode = ArrayParentIndex[ActiveNode];
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The colour SetColor and SetNodeColor give a material.
+        /// </summary>
+        public Vector3 GetShownColor(int MaterialIndex)
+        {
+            Vector3 MaterialColor;
+            if (DicMaterialColor.TryGetValue(MaterialIndex, out MaterialColor))
+            {
+                return FrameColor * MaterialColor;
+            }
+
+            return FrameColor;
+        }
+
+        /// <summary>
+        /// The picture SetMaterialTextures puts on a material, or its own.
+        /// </summary>
+        public Texture2D GetShownTexture(int MaterialIndex, Texture2D OwnTexture)
+        {
+            Texture2D ShownTexture;
+            if (DicMaterialTexture != null && DicMaterialTexture.TryGetValue(MaterialIndex, out ShownTexture))
+            {
+                return ShownTexture;
+            }
+
+            return OwnTexture;
+        }
+
+        private void DrawCloths(GraphicsDevice g, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity,
+            SceneLighting ClothLighting, bool IsAdded)
+        {
+            if (Cloths != null && Opacity > 0f)
+            {
+                Cloths.Draw(g, ModelEffect, View, Projection, World, Opacity, ClothLighting, ArrayWorldLightDirection, IsAdded);
+            }
         }
 
         /// <summary>
@@ -1016,6 +1307,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Dispose()
         {
             Model.Dispose();
+            if (Cloths != null)
+            {
+                Cloths.Dispose();
+            }
+
             if (SubtractiveInversion != null)
             {
                 SubtractiveInversion.Dispose();
@@ -1030,18 +1326,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (SubtractiveInversion == null)
             {
-                Dictionary<int, ModelMaterialSample> DicSample = GetColoredSamples(DicHiddenSample);
-                if (DicSample != null)
+                ShowSamples(GetColoredSamples(DicHiddenSample));
+                Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
+
+                SceneLighting ClothLighting = null;
+                if (IsLit)
                 {
-                    Model.SetMaterialSamples(DicSample);
-                    Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
-                    Model.SetMaterialSamples(null);
-                }
-                else
-                {
-                    Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
+                    ClothLighting = ModelLighting;
                 }
 
+                DrawCloths(g, ModelEffect, View, Projection, World, Opacity, ClothLighting, false);
                 DrawExcessLight(g, gameTime, ModelEffect, View, Projection, World, Opacity);
                 return;
             }
@@ -1051,10 +1345,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Model.SetMaterialSamples(GetColoredSamples(DicSubtractiveHiddenSample));
+            ShowSamples(GetColoredSamples(DicSubtractiveHiddenSample));
             Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
             SubtractiveInversion.Draw(g);
-            Model.SetMaterialSamples(GetColoredSamples(DicSubtractiveOnlySample));
+            ShowSamples(GetColoredSamples(DicSubtractiveOnlySample));
             Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
             SubtractiveInversion.Draw(g);
         }
@@ -1080,23 +1374,47 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
+                if (SetUnlitMaterialIndex.Contains(M))
+                {
+                    DicExcessSample.Add(M, new ModelMaterialSample(0f));
+                    continue;
+                }
+
                 DicExcessSample.Add(M, new ModelMaterialSample(null, Vector2.Zero, 1f, true).MultiplyColor(FrameColor));
             }
 
+            // The fog takes its share of the added light and gives none of its colour a second time.
+            Vector3 FogColor = ModelEffect.FogColor;
+            ModelEffect.FogColor = Vector3.Zero;
             Model.Lighting = ExcessLighting;
-            Model.SetMaterialSamples(DicExcessSample);
+            ShowSamples(DicExcessSample);
             Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
-            Model.SetMaterialSamples(null);
             Model.Lighting = ModelLighting;
+            DrawCloths(g, ModelEffect, View, Projection, World, Opacity, ExcessLighting, true);
+            ModelEffect.FogColor = FogColor;
+        }
+
+        private void ShowSamples(Dictionary<int, ModelMaterialSample> DicSample)
+        {
+            DicShownSample.Clear();
+            if (DicSample == null)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<int, ModelMaterialSample> ActiveSample in DicSample)
+            {
+                DicShownSample.Add(ActiveSample.Key, ActiveSample.Value);
+            }
         }
 
         /// <summary>
-        /// The samples of a draw with the frame colour on every material: those given keep their own and take the colour too. Without a colour,
-        /// the samples given.
+        /// The samples of a draw with the frame colour on every material: those given keep their own and take the colour too. The blended
+        /// materials without one write the depth of their opaque texels. Without a colour nor such a material, the samples given.
         /// </summary>
         private Dictionary<int, ModelMaterialSample> GetColoredSamples(Dictionary<int, ModelMaterialSample> DicSample)
         {
-            if (FrameColor == Vector3.One)
+            if (FrameColor == Vector3.One && SetDepthMaterialIndex.Count == 0 && DicMaterialColor.Count == 0)
             {
                 return DicSample;
             }
@@ -1104,14 +1422,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicColorSample.Clear();
             for (int M = 0; M < MaterialCount; ++M)
             {
+                Vector3 DrawnColor = FrameColor;
+                Vector3 MaterialColor;
+                if (DicMaterialColor.TryGetValue(M, out MaterialColor))
+                {
+                    DrawnColor *= MaterialColor;
+                }
+
                 ModelMaterialSample ActiveSample;
                 if (DicSample != null && DicSample.TryGetValue(M, out ActiveSample))
                 {
-                    DicColorSample.Add(M, ActiveSample.MultiplyColor(FrameColor));
+                    DicColorSample.Add(M, ActiveSample.MultiplyColor(DrawnColor));
+                }
+                else if (SetDepthMaterialIndex.Contains(M))
+                {
+                    DicColorSample.Add(M, new ModelMaterialSample(null, Vector2.Zero, 1f, false, true).MultiplyColor(DrawnColor));
                 }
                 else
                 {
-                    DicColorSample.Add(M, new ModelMaterialSample(FrameColor));
+                    DicColorSample.Add(M, new ModelMaterialSample(DrawnColor));
                 }
             }
 

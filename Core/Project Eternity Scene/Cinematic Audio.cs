@@ -16,6 +16,8 @@ namespace ProjectEternity.Core.Scene
         private readonly List<string> ListFinishedSound;
         // Sound effects and voices decoded once when their scene loads; each play gets its own channel of them. Music streams instead.
         private readonly Dictionary<string, FMODSound> DicLoadedSoundByPath;
+        // The mouth movements of the voices heard in scenes where a model has mouth textures; null for a voice whose samples can't be read.
+        private readonly Dictionary<string, VoiceMouthMovement> DicMouthMovementByVoice;
         private FMODSound PlayingMusic;
         private FMODSound PreviousMusic;
         private uint PreviousMusicPosition;
@@ -35,6 +37,7 @@ namespace ProjectEternity.Core.Scene
             DicNamedSound = new Dictionary<string, NamedSound>(StringComparer.Ordinal);
             ListFinishedSound = new List<string>();
             DicLoadedSoundByPath = new Dictionary<string, FMODSound>(StringComparer.OrdinalIgnoreCase);
+            DicMouthMovementByVoice = new Dictionary<string, VoiceMouthMovement>(StringComparer.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -42,13 +45,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public void LoadSounds(CinematicScene Scene)
         {
-            foreach (SceneAudio AudioCue in Scene.ListAudio)
-            {
-                if (AudioCue.Operation == SceneAudio.Operations.Sound)
-                {
-                    GetLoadedSound(AudioCue.SoundPath);
-                }
-            }
+            LoadCueSounds(Scene.ListAudio);
 
             foreach (SceneDialogue DialogueCue in Scene.ListDialogue)
             {
@@ -56,6 +53,53 @@ namespace ProjectEternity.Core.Scene
                 foreach (SceneDialoguePage DialoguePage in DialogueCue.ListPage)
                 {
                     GetLoadedSound(DialoguePage.VoicePath);
+                    if (Scene.ListMouthTexture.Count > 0)
+                    {
+                        GetMouthMovement(DialoguePage.VoicePath);
+                    }
+
+                    if (DialoguePage.HasMotion())
+                    {
+                        LoadCueSounds(DialoguePage.Motion.ListAudio);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The mouth movement of a voice, read from its sound once; null when there is no voice to hear.
+        /// </summary>
+        public VoiceMouthMovement GetMouthMovement(string VoicePath)
+        {
+            VoiceMouthMovement MouthMovement;
+            if (DicMouthMovementByVoice.TryGetValue(VoicePath, out MouthMovement))
+            {
+                return MouthMovement;
+            }
+
+            FMODSound LoadedVoice = GetLoadedSound(VoicePath);
+            if (LoadedVoice == null)
+            {
+                return null;
+            }
+
+            float[] ArrayLoudness = LoadedVoice.GetLoudness(Convert.ToInt32(Timeline.FramesPerSeconds));
+            if (ArrayLoudness.Length > 0)
+            {
+                MouthMovement = new VoiceMouthMovement(ArrayLoudness);
+            }
+
+            DicMouthMovementByVoice.Add(VoicePath, MouthMovement);
+            return MouthMovement;
+        }
+
+        private void LoadCueSounds(List<SceneAudio> ListAudio)
+        {
+            foreach (SceneAudio AudioCue in ListAudio)
+            {
+                if (AudioCue.Operation == SceneAudio.Operations.Sound)
+                {
+                    GetLoadedSound(AudioCue.SoundPath);
                 }
             }
         }
@@ -75,6 +119,30 @@ namespace ProjectEternity.Core.Scene
             foreach (SceneAudio AudioCue in ListAudio)
             {
                 if (AudioCue.Frame == Frame)
+                {
+                    PlayCue(AudioCue);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Plays the cues of a frame passed over quickly: music, looping sounds and fades still change, sounds heard once stay silent.
+        /// </summary>
+        public void PlaySkippedCues(List<SceneAudio> ListAudio, int Frame)
+        {
+            foreach (SceneAudio AudioCue in ListAudio)
+            {
+                if (AudioCue.Frame != Frame)
+                {
+                    continue;
+                }
+
+                if (AudioCue.Operation == SceneAudio.Operations.Sound && (string.IsNullOrEmpty(AudioCue.InstanceName) || !AudioCue.Loop))
+                {
+                    // A silent sound still takes the place of the one playing under its name.
+                    StopNamedSound(AudioCue.InstanceName);
+                }
+                else
                 {
                     PlayCue(AudioCue);
                 }
@@ -243,7 +311,7 @@ namespace ProjectEternity.Core.Scene
                 return null;
             }
 
-            return new FMODSound(GameScreen.FMODSystem, AudioFile, true);
+            return new FMODSound(GameScreen.FMODSystem, AudioFile, FMODSound.LoadingModes.Stream);
         }
 
         private void StartMusic(SceneAudio AudioCue)

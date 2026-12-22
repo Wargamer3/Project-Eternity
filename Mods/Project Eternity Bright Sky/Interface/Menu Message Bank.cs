@@ -9,7 +9,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// The texts of a menu's message file as the game keeps it (allmenu.mes, read by GetTextLineDataTop): the count of entries, then each entry's
     /// message number and the word where its text starts after the table, then the texts as 16-bit codes. A code below 0xF000 is a glyph of the
     /// message font, 0xFF00 starts a new line, 0xFF02 is a space and 0xFF01 ends the text; of the codes that put values in the text, the item's
-    /// name (0xFAF9) and a number (0xFBFA) keep their places (ActionCommandWindow.NamePlace and NumberPlace), the others are left out.
+    /// name (0xFAF9, 0xFBFE), a second name (0xFBFD) and two numbers (0xFBFA, 0xFBF9) keep their places (ActionCommandWindow.NamePlace and the others there),
+    /// the rest is left out.
     /// </summary>
     public class MenuMessageBank
     {
@@ -19,8 +20,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int SpaceCode = 0xFF02;
         private const int NameCode = 0xFAF9;
         private const int NumberCode = 0xFBFA;
+        private const int EventNameCode = 0xFBFE;
+        private const int SecondNameCode = 0xFBFD;
+        private const int SecondNumberCode = 0xFBF9;
+        private const int NoticeCode = 0xFD1A;
 
         private readonly Dictionary<int, string> DicTextByNumber;
+
+        /// <summary>
+        /// The messages that start with the exclamation mark of the game's advice, which their texts leave out.
+        /// </summary>
+        private readonly List<int> ListNoticeNumber;
 
         /// <summary>
         /// The texts of the message file at MessagePath, their glyphs read with Font. A missing file is added to ListLoadError.
@@ -28,6 +38,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public MenuMessageBank(string MessagePath, MessageFont Font, List<string> ListLoadError)
         {
             DicTextByNumber = new Dictionary<int, string>();
+            ListNoticeNumber = new List<int>();
             if (!File.Exists(MessagePath))
             {
                 ListLoadError.Add("Missing " + MessagePath);
@@ -53,6 +64,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (!DicTextByNumber.ContainsKey(MessageNumber))
                 {
                     DicTextByNumber.Add(MessageNumber, ReadText(ArrayData, TextStart, WordCount, Font));
+                    if (TextStart < WordCount && GetWord(ArrayData, TextStart) == NoticeCode)
+                    {
+                        ListNoticeNumber.Add(MessageNumber);
+                    }
                 }
             }
         }
@@ -80,13 +95,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     Text.Append(' ');
                 }
-                else if (Code == NameCode)
+                else if (Code == NameCode || Code == EventNameCode)
                 {
                     Text.Append(ActionCommandWindow.NamePlace);
+                }
+                else if (Code == SecondNameCode)
+                {
+                    Text.Append(ActionCommandWindow.SecondNamePlace);
                 }
                 else if (Code == NumberCode)
                 {
                     Text.Append(ActionCommandWindow.NumberPlace);
+                }
+                else if (Code == SecondNumberCode)
+                {
+                    Text.Append(ActionCommandWindow.SecondNumberPlace);
                 }
             }
 
@@ -96,6 +119,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static int GetWord(byte[] ArrayData, int WordIndex)
         {
             return BitConverter.ToUInt16(ArrayData, WordIndex * 2);
+        }
+
+        public bool IsNotice(int MessageNumber)
+        {
+            return ListNoticeNumber.Contains(MessageNumber);
         }
 
         /// <summary>

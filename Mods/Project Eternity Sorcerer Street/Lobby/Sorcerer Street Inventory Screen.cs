@@ -88,6 +88,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
 
                     case 1:
+                        PushScreen(new ChangeBookScreen(Symbols, Icons, ActivePlayer));
                         break;
 
                     case 2:
@@ -192,9 +193,41 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DrawX = (int)(212 * Ratio);
             DrawY = (int)(2008 * Ratio);
-            g.DrawString(fntOxanimumRegular, "Open the maintenance menu", new Vector2(DrawX, DrawY), ColorText);
+            g.DrawString(fntOxanimumRegular, GetChoiceHelp(), new Vector2(DrawX, DrawY), ColorText);
         }
 
+        private string GetChoiceHelp()
+        {
+            switch (CursorIndex)
+            {
+                case 0:
+                    return "Create or edit a book";
+
+                case 1:
+                    return "Choose the book to play with";
+
+                case 2:
+                    return "Create or edit an AI character";
+
+                case 3:
+                    return "Choose the character to play with";
+
+                case 4:
+                    return "Open the maintenance menu";
+
+                case 5:
+                    return "Simulate a battle between two creatures";
+
+                case 6:
+                    return "Save this player";
+
+                case 7:
+                    return "Watch the cutscenes";
+
+                default:
+                    return "Return to the lobby";
+            }
+        }
 
         public static void DrawBookEditHints(CustomSpriteBatch g, SpriteFont HintFont, string ConfirmText, Color ColorText)
         {
@@ -225,11 +258,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int DrawY = (int)(80 * Ratio);
             g.DrawStringMiddleAligned(ActiveFont, PlayerName + "/" + ActiveBook.BookName, new Vector2(Constants.Width / 2, DrawY), ColorText);
             g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCards + " card(s)", new Vector2(DrawX, DrawY), ColorText);
-            if (ActiveBook.TotalCards < 50)
+            if (ActiveBook.TotalCards < CardBook.PlayableCardCount)
             {
                 g.DrawString(ActiveFont, "Too few", new Vector2(DrawX + 20, DrawY), ColorText);
             }
-            else if (ActiveBook.TotalCards > 50)
+            else if (ActiveBook.TotalCards > CardBook.PlayableCardCount)
             {
                 g.DrawString(ActiveFont, "Over", new Vector2(DrawX + 20, DrawY), ColorText);
             }

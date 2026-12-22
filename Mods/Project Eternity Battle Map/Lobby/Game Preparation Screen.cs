@@ -40,6 +40,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private SpriteFont fntOxanimumRegular;
         private SpriteFont fntOxanimumBold;
         protected SpriteFont fntOxanimumBoldSmall;
+        private SpriteFont fntOxanimumBoldSmaller;
         private SpriteFont fntOxanimumBoldBig;
         private SpriteFont fntOxanimumBoldTitle;
 
@@ -87,6 +88,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private Point MapSize;
         private List<TeamInfo> ListAllTeamInfo;
         public Texture2D sprMapImage;
+        private readonly TextWrapCache MapDescriptionWrap;
         private List<GameRuleError> ListGameRuleError;
 
         private ActiveDropdownTypes ActiveDropdownType;
@@ -107,6 +109,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             this.OnlineGameClient = OnlineGameClient;
             this.OnlineCommunicationClient = OnlineCommunicationClient;
             this.Room = Room;
+            MapDescriptionWrap = new TextWrapCache();
 
             ActiveDropdownType = ActiveDropdownTypes.None;
 
@@ -141,6 +144,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBold = Content.Load<SpriteFont>("Fonts/Oxanium Bold");
             fntOxanimumBoldSmall = Content.Load<SpriteFont>("Fonts/Oxanium Bold Small");
+            fntOxanimumBoldSmaller = Content.Load<SpriteFont>("Fonts/Oxanium Bold Smaller");
             fntOxanimumBoldBig = Content.Load<SpriteFont>("Fonts/Oxanium Bold Big");
             fntOxanimumBoldTitle = Content.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
@@ -360,7 +364,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         private void AssignButtons()
         {
-            IsHost = false;
+            //Without a server, the player who created the room always hosts it, even when only bots are seated.
+            IsHost = OnlineGameClient == null;
             foreach (OnlinePlayerBase ActivePlayer in Room.GetLocalPlayers())
             {
                 if (ActivePlayer.IsHost())
@@ -520,7 +525,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             RemoveScreen(this);
         }
 
-        private void StartGame()
+        protected virtual void StartGame()
         {
             if (OnlineGameClient != null && OnlineGameClient.IsConnected)
             {
@@ -632,14 +637,16 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 g.DrawString(fntOxanimumBoldSmall, "Map Size:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
                 g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MapSize.X + " X " + Room.MapSize.Y, new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
 
-                DrawY += (int)(300 * Ratio);
+                DrawY += (int)(444 * Ratio);
                 g.DrawString(fntOxanimumBoldSmall, "Map:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
                 g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MapName, new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
 
                 DrawY += (int)(148 * Ratio);
-                g.DrawString(fntOxanimumBoldSmall, "Details:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
-                DrawY += (int)(148 * Ratio);
-                g.DrawString(fntOxanimumBoldSmall, Room.MapDescription, new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
+                foreach (string DescriptionLine in MapDescriptionWrap.WrapToWidth(fntOxanimumBoldSmaller, Room.MapDescription, (int)(872 * Ratio)))
+                {
+                    g.DrawString(fntOxanimumBoldSmaller, DescriptionLine, new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
+                    DrawY += (int)(108 * Ratio);
+                }
             }
 
             foreach (IUIElement ActiveButton in ArrayMenuButton)

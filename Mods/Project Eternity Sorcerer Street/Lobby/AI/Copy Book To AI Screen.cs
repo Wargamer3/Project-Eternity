@@ -76,7 +76,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            SourceList.Update();
+            SourceList.Update(gameTime);
 
             if (InputHelper.InputConfirmPressed())
             {

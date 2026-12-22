@@ -26,7 +26,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 SorcererStreetAudio.PlayInsufficientMagic(Map);
                 AddToPanelListAndSelect(new ActionPanelMagicDeficiencyPhase(Map, Map.ActivePlayerIndex));
-                AddToPanelListAndSelect(new ActionPanelBankruptPopup(Map, Map.ActivePlayerIndex));
                 return;
             }
 

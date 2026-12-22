@@ -1,13 +1,21 @@
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class FortuneTellerTerrain : TerrainSorcererStreet
     {
+        private const string DrawAnimationName = "Sorcerer Street/Fortune Teller Draw";
+
         public FortuneTellerTerrain(int X, int Y, int TileSizeX, int TileSizeY, int LayerIndex, int LayerHeight, float LayerDepth, byte TerrainTypeIndex)
             : base(X, Y, TileSizeX, TileSizeY, LayerIndex, LayerHeight, LayerDepth, TerrainTypeIndex)
         {
+        }
+
+        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        {
+            ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(DrawAnimationName));
         }
 
         public override void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
@@ -24,12 +32,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private sealed class ActionPanelFortuneTeller : ActionPanelSpecialTerrainBookDrawChoice
         {
+            private readonly List<string> ListCardType;
+
             public ActionPanelFortuneTeller(SorcererStreetMap Map, int ActivePlayerIndex)
-                : base(Map, ActivePlayerIndex, "Draw a card of which type?", "Fortune Teller.mp3")
+                : base(Map, ActivePlayerIndex, GetPrompt(Map.ListPlayer[ActivePlayerIndex]), "Don't Get a Fortune Told", 530, "Fortune Teller.mp3")
             {
+                ListCardType = new List<string>();
                 AddCardType(CreatureCard.CreatureCardType);
                 AddCardType(ItemCard.ItemCardType);
                 AddCardType(SpellCard.SpellCardType);
+            }
+
+            private static string GetPrompt(Player BookOwner)
+            {
+                return "Stopped at a fortune-teller.\nYour book currently has " + BookOwner.ListRemainingCardInDeck.Count + " cards left.";
             }
 
             private static int GetBookCardIndex(Player ActivePlayer, string CardType)
@@ -90,28 +106,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (GetBookCardIndex(ActivePlayer, CardType) >= 0)
                 {
-                    ListDrawChoice.Add(CardType);
+                    ListCardType.Add(CardType);
+                    ListDrawChoice.Add(CardType + " Fortune");
                 }
             }
 
             protected override int GetDrawChoiceIndexForAI()
             {
-                string ChosenCardType = GetCardTypeForAI(ActivePlayer, ListDrawChoice);
+                string ChosenCardType = GetCardTypeForAI(ActivePlayer, ListCardType);
                 if (ChosenCardType == null)
                 {
                     return ListDrawChoice.Count;
                 }
-                return ListDrawChoice.IndexOf(ChosenCardType);
+                return ListCardType.IndexOf(ChosenCardType);
             }
 
             protected override string ApplyDrawChoice(int ChoiceIndex)
             {
-                int CardIndex = GetBookCardIndex(ActivePlayer, ListDrawChoice[ChoiceIndex]);
+                int CardIndex = GetBookCardIndex(ActivePlayer, ListCardType[ChoiceIndex]);
                 Card DrawnCard = ActivePlayer.ListRemainingCardInDeck[CardIndex];
                 ActivePlayer.ListRemainingCardInDeck.RemoveAt(CardIndex);
                 ActivePlayer.ListCardInHand.Add(DrawnCard);
                 RevealDrawnCard(DrawnCard, "Fortune Teller Draw");
-                return "Drew " + DrawnCard.Name + ".";
+                return "Drew 1 card";
+            }
+
+            public override void Draw(CustomSpriteBatch g)
+            {
+                ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
+                base.Draw(g);
             }
 
             protected override ActionPanel Copy()

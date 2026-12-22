@@ -14,6 +14,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// ITEM_DATA types the used types are told apart by.
         /// </summary>
+        public const int TypeMaxWeapon = 1;
+        public const int TypeMaxGun = 2;
+        public const int TypeMonicaWeapon = 3;
+        public const int TypeMonicaArmband = 4;
         public const int TypeMaxClothes = 5;
         public const int TypeRidepodCore = 11;
         public const int TypeRidepodEnergyPack = 15;

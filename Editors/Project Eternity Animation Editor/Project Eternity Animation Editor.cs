@@ -113,8 +113,8 @@ namespace ProjectEternity.Editors.AnimationEditor
             BW.Write(decimal.ToInt32(PropertiesDialog.txtLoopStart.Value));
             BW.Write(decimal.ToInt32(PropertiesDialog.txtLoopEnd.Value));
 
-            BW.Write(PropertiesDialog.ScreenWidth);
-            BW.Write(PropertiesDialog.ScreenHeight);
+            BW.Write(decimal.ToInt32(PropertiesDialog.txtScreenWidth.Value));
+            BW.Write(decimal.ToInt32(PropertiesDialog.txtScreenHeight.Value));
 
             BW.Write(AnimationViewer.ActiveAnimation.ListAnimationLayer.BasicLayerCount);
             for (int L = 0; L < AnimationViewer.ActiveAnimation.ListAnimationLayer.BasicLayerCount; L++)

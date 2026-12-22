@@ -60,6 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Amount += RandomHelper.Next(_DiceFaces) + 1;
             }
 
+            SpellCastContext.TemporaryHitPoints = Amount;
             // Temporary Hit Points do not add up: a higher amount given by the same spell, such as at a higher rank, replaces a lower one.
             SpellCastContext.LastingSpell.TemporaryHitPoints = Math.Max(SpellCastContext.LastingSpell.TemporaryHitPoints, Amount);
             return Amount + " temporary Hit Points";

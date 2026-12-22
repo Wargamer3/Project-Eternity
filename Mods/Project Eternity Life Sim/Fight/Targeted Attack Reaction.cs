@@ -26,8 +26,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public ActiveSpell DelayingSpell;
         // What takes the hit in the target's place, as a wooden double. Null for none.
         public AttackAbsorber Absorber;
+        // The reactor takes all the effects of the hit in the target's place, without its own defenses once the target's applied, as a champion for an ally.
+        public bool TakesHit;
+        // How much less damage of the attack the target takes once its defenses applied, as a barrier of earth between it and the attacker.
+        public int DamageReduction;
         // What the reaction adds once the attack is made. The game activates these skills when the attack missed.
         public readonly List<BaseAutomaticSkill> ListActiveSkill;
+        // Damage the reaction adds to the attack's hit, rolled once and not doubled by a critical hit, as a cry that rings with an ally's blow.
+        public readonly List<DamagePacket> ListExtraDamage;
 
         public TargetedAttackReaction(string Name, PlayerCharacter Reactor)
         {
@@ -35,6 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Reactor = Reactor;
             ListBacklash = new List<AttackBacklash>();
             ListActiveSkill = new List<BaseAutomaticSkill>();
+            ListExtraDamage = new List<DamagePacket>();
         }
     }
 }

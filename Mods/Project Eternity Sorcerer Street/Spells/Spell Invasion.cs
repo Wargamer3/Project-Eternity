@@ -105,6 +105,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ActionPanelTerrainChange.ChangeMorphLandElement(Map, Destination, SurvivingInvader);
                 }
             }
+            else if (Source == null)
+            {
+                BattleCreatureRelocation.SendSurvivingInvaderToHand(BattleInvader);
+            }
+
             BattleCreatureRelocation.RelocateDisplacedCreatures(Map);
             Map.UpdateTotalMagic();
         }

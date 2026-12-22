@@ -105,7 +105,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Finished = true;
-            AttackAnimation.ActiveAnimation.Unload();
+            Map.GlobalSorcererStreetBattleContext.AbilityPlayback.EndAnimation(AttackAnimation.Animation);
             if (Defender.EffectAnimation == AttackAnimation)
             {
                 Defender.EffectAnimation = null;

@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// A town's villagers (editloop3's villager control). As the town opens, each of the four hours gets its own shuffle of PEOPLE_LIST
-    /// (EdCreateVillagerTable, a hundred swaps each, the cfg's TIME_TABLE unused). The scripts' appear commands force a villager out (ON, OUT),
+    /// (EdCreateVillagerTable, a hundred swaps each); a map without one keeps its cfg's TIME_TABLE. The scripts' appear commands force a villager out (ON, OUT),
     /// keep it in its house (IN) or away (OFF). EdSelectVillager then takes at most six out: the forced ones, then the hour's list in order.
     /// EdInitVilagerPosition stands half of them at their house's stand point (a villager record of its part, linked to its number) and sends
     /// the others to walk from a free or road cell of the grids at least 200 from the others and within 200 to 600 of their house.
@@ -128,14 +128,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// EdCreateVillagerTable: the PEOPLE_LIST villagers shuffled a hundred times for each hour in turn, each hour's list going on from the
-        /// last's.
+        /// last's. Without a PEOPLE_LIST the cfg's TIME_TABLE rows stay.
         /// </summary>
         public void CreateTables()
         {
             List<int> ListPeople = new List<int>(MapInfo.ListPeople);
             for (int P = 0; P < PeriodCount; ++P)
             {
-                if (ListPeople.Count > 0)
+                if (MapInfo.ListPeople.Count == 0)
+                {
+                    ListPeople = MapInfo.ArrayTimeTable[P];
+                }
+                else
                 {
                     for (int W = 0; W < ShuffleSwaps; ++W)
                     {

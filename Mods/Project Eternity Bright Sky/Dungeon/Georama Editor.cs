@@ -15,7 +15,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// EditMenuMode: placing a part from the stock, placing one picked up, or picking up and taking away.
         /// </summary>
-        public enum EditModes { Place, Replace, Move }
+        /// <summary>
+        /// EDIT_MENU_MODE: with None (closed) the cursor only looks around, until the edit menu gives a part or Move/Remove.
+        /// </summary>
+        public enum EditModes { None, Place, Replace, Move }
 
         public const int NoPlot = -1;
         public const int NoSound = 0;
@@ -42,6 +45,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int OpeningTicks = 30;
 
         /// <summary>
+        /// DrawPartsNameCount: the name of the part under the cursor waits 30 ticks after the mode opens, unless the cursor moves.
+        /// </summary>
+        private const int NameWaitTicks = 30;
+
+        /// <summary>
+        /// ParamDraw: the drawn cursor covers a quarter of what is left to the cursor's place each tick.
+        /// </summary>
+        private const float DrawnCursorEase = 4f;
+
+        /// <summary>
         /// The cursor turns 0.1 radian a tick toward the chosen turn (AngleInterpolate(..., 0.1, INTERPOLATE_STEP)); L2 and R2 are read only
         /// once it has arrived.
         /// </summary>
@@ -59,6 +72,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public bool IsOpen;
         public Vector3 CursorPosition;
+
+        /// <summary>
+        /// Where the cursor's picture stands: over the grid's height, easing after the cursor (NowCursorPos).
+        /// </summary>
+        public Vector3 DrawnCursorPosition;
         public int SelectedPlot;
         public int SelectedTurn;
         public float CursorTurn;
@@ -67,21 +85,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Vector3 CameraEye;
         public Vector3 CameraLookAt;
         public int Sound;
+        public bool IsNameShown;
         private int MoveTicks;
+        private int NameTicks;
 
         public GeoramaEditor()
         {
             IsOpen = false;
             CursorPosition = Vector3.Zero;
+            DrawnCursorPosition = Vector3.Zero;
             SelectedPlot = NoPlot;
             SelectedTurn = 0;
             CursorTurn = 0f;
-            Mode = EditModes.Move;
+            Mode = EditModes.None;
             CameraAngle = 0f;
             CameraEye = Vector3.Zero;
             CameraLookAt = Vector3.Zero;
             Sound = NoSound;
+            IsNameShown = false;
             MoveTicks = 0;
+            NameTicks = 0;
         }
 
         /// <summary>
@@ -91,15 +114,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             IsOpen = true;
             CursorPosition = PlayerPosition;
+            DrawnCursorPosition = PlayerPosition;
             SelectedPlot = NoPlot;
             SelectedTurn = 0;
             CursorTurn = 0f;
-            Mode = EditModes.Move;
+            Mode = EditModes.None;
             CameraAngle = WalkCameraAngle;
             CameraEye = WalkEye;
             CameraLookAt = WalkLookAt;
             Sound = NoSound;
+            IsNameShown = false;
             MoveTicks = OpeningTicks;
+            NameTicks = NameWaitTicks;
         }
 
         /// <summary>
@@ -137,6 +163,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Sound = NoSound;
             CameraAngle += CameraTurn;
             MoveCursor(Ground, StepForward, StepRight, Stick);
+            DrawnCursorPosition += (GetCursorPoint(Ground) - DrawnCursorPosition) / DrawnCursorEase;
+            IsNameShown = NameTicks == 0;
+            if (NameTicks > 0)
+            {
+                --NameTicks;
+            }
+
             UpdateCamera(Ground.Town);
             if (CursorTurn == GeoramaPlacedPart.GetTurnAngle(SelectedTurn) && TurnStep != 0)
             {
@@ -168,6 +201,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 PickUp(Ground);
             }
+        }
+
+        /// <summary>
+        /// The cursor's point, no lower than its grid.
+        /// </summary>
+        private Vector3 GetCursorPoint(GeoramaGround Ground)
+        {
+            return new Vector3(CursorPosition.X, MathHelper.Max(CursorPosition.Y, Ground.GetAltitude(CursorPosition)), CursorPosition.Z);
+        }
+
+        /// <summary>
+        /// CEditGround::SetFocusParts: the part Cross would pick up and Square take away, shown in blue; null in the other modes, or where no part
+        /// may be taken.
+        /// </summary>
+        public GeoramaPlacedPart GetFocusPart(GeoramaGround Ground)
+        {
+            if (Mode != EditModes.Move || !Ground.CanDelete(CursorPosition))
+            {
+                return null;
+            }
+
+            return Ground.GetPartAt(CursorPosition);
         }
 
         /// <summary>
@@ -209,6 +264,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (FocusPart != null && FocusPart.Width * FocusPart.Height > 0)
             {
                 CursorPosition = new Vector3(FocusPart.Position.X, CursorPosition.Y, FocusPart.Position.Z);
+                DrawnCursorPosition = GetCursorPoint(Ground);
             }
 
             Mode = EditModes.Replace;
@@ -248,6 +304,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 StepX *= StickStep * Ground.Town.EditStickScale;
                 StepZ *= StickStep * Ground.Town.EditStickScale;
+            }
+
+            if (StepX != 0f || StepZ != 0f)
+            {
+                NameTicks = 0;
             }
 
             CursorPosition = LimitCursor(Ground.MapInfo, CursorPosition, new Vector3(StepX, 0f, StepZ));
@@ -420,7 +481,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             IsOpen = false;
             SelectedPlot = NoPlot;
-            Mode = EditModes.Move;
+            Mode = EditModes.None;
         }
 
         /// <summary>

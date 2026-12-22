@@ -14,19 +14,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class ActionPanelOverworldEncounterSustainTarget : OverworldEncounterPanel
     {
         private readonly ActiveSpell SustainedSpell;
+        private readonly SustainOrder Order;
         private List<PlayerCharacter> ListTarget;
 
         public ActionPanelOverworldEncounterSustainTarget(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
-            ActiveSpell SustainedSpell)
+            ActiveSpell SustainedSpell, SustainOrder Order)
             : base("OverworldEncounterSustainTarget", Owner, MapManager, Panels, Encounter, Character)
         {
             this.SustainedSpell = SustainedSpell;
+            this.Order = Order;
             ListTarget = new List<PlayerCharacter>();
         }
 
         public override void OnSelect()
         {
-            ListTarget = Encounter.GetSustainTargets(Character, SustainedSpell);
+            ListTarget = SustainOrderRules.GetTargets(Encounter.Fight, SustainedSpell);
             ActionMenuCursor = 0;
         }
 
@@ -60,7 +62,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void SustainOnTarget(PlayerCharacter SustainTarget)
         {
-            Encounter.SustainSpell(Character, SustainedSpell, SustainTarget);
+            Order.Target = SustainTarget;
+            Encounter.SustainSpell(Character, SustainedSpell, Order);
             MapManager.sndConfirm.Play();
             RemoveFromPanelList(this);
             if (ListActionMenuChoice.HasMainPanel)
@@ -100,7 +103,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelOverworldEncounterSustainTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, SustainedSpell);
+            return new ActionPanelOverworldEncounterSustainTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, SustainedSpell, Order);
         }
     }
 }

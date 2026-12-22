@@ -44,6 +44,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return null;
         }
 
+        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        {
+            ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(DepartureAnimation));
+            if (ArrivalAnimation != null)
+            {
+                ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(ArrivalAnimation));
+            }
+        }
+
         public override void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
         {
             TerrainSorcererStreet Destination = GetTransportDestination(Map, MovementRemaining, out float Direction);
@@ -61,7 +70,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Map.Content != null && !Map.IsServer && !Map.IsOnlineClient && Map.OnlineServer == null)
             {
-                Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTransportAnimation(Map, ActivePlayerIndex, DestinationPosition, Direction, DepartureAnimation, ArrivalAnimation));
+                ActionPanelSorcererStreet Transport = new ActionPanelTransportAnimation(Map, ActivePlayerIndex, DestinationPosition, Direction, DepartureAnimation, ArrivalAnimation);
+                if (ArrivalAnimation != null)
+                {
+                    Transport = new ActionPanelSystemMessage(Map, ActivePlayerIndex, "Warp", Transport);
+                }
+
+                Map.ListActionMenuChoice.AddToPanelListAndSelect(Transport);
                 return;
             }
 
@@ -75,7 +90,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly bool WarpWhilePassing;
 
         public WarpCircleTerrain(int XPos, int YPos, int TileSizeX, int TileSizeY, int LayerIndex, int LayerHeight, float LayerDepth, byte TerrainTypeIndex, bool WarpWhilePassing)
-            : base(XPos, YPos, TileSizeX, TileSizeY, LayerIndex, LayerHeight, LayerDepth, TerrainTypeIndex, "Warp Departure", "Warp Arrival")
+            : base(XPos, YPos, TileSizeX, TileSizeY, LayerIndex, LayerHeight, LayerDepth, TerrainTypeIndex, "Sorcerer Street/Warp Departure", "Sorcerer Street/Warp Arrival")
         {
             this.WarpWhilePassing = WarpWhilePassing;
         }
@@ -110,7 +125,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class BridgeTerrain : LinkedTransportTerrain
     {
         public BridgeTerrain(int XPos, int YPos, int TileSizeX, int TileSizeY, int LayerIndex, int LayerHeight, float LayerDepth, byte TerrainTypeIndex)
-            : base(XPos, YPos, TileSizeX, TileSizeY, LayerIndex, LayerHeight, LayerDepth, TerrainTypeIndex, "Bridge Crossing", null)
+            : base(XPos, YPos, TileSizeX, TileSizeY, LayerIndex, LayerHeight, LayerDepth, TerrainTypeIndex, "Sorcerer Street/Bridge Crossing", null)
         {
         }
 

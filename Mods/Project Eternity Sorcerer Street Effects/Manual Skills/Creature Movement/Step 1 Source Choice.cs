@@ -42,7 +42,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SpellActivationContext SourceSpellContext = new SpellActivationContext(SpellContext);
             SourceSpellContext.Target = SpellContext.SpellUser;
             SourceSpellContext.Terrain = SourceTerritory;
-            List<TerrainSorcererStreet> ListDestinationTerritory = MovementTarget.GetDestinationTerritories(Spell, SourceTerritory, SpellContext.SpellUser, SpellContext.SpellType);
+            List<TerrainSorcererStreet> ListDestinationTerritory = MovementTarget.GetDestinationTerritories(Spell, SourceTerritory, SpellContext.SpellType);
             Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelCreatureMovementDestinationChoice(Map, MovementTarget, Spell, SourceSpellContext, ListDestinationTerritory, ListMovableTerritory));
         }
     }

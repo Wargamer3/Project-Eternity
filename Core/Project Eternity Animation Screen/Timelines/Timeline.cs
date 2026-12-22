@@ -3,6 +3,7 @@ using System.Drawing;
 using System.ComponentModel;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core.Rendering;
 
 namespace ProjectEternity.GameScreens.AnimationScreen
 {
@@ -74,6 +75,13 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public abstract void Remove(int Key);
 
         public virtual void OnAnimationEditorLoad(AnimationClass ActiveAnimation)
+        {
+        }
+
+        /// <summary>
+        /// Starts reading in the background the model files LoadResources will need.
+        /// </summary>
+        public virtual void ReadModels(ModelLibrary Library)
         {
         }
 

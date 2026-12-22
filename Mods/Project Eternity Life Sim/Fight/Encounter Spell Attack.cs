@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly AttackReactions Reactions;
         // The reactions used against the attack's damage.
         private readonly DamageReactions DamageReactions;
+        // The spell of the attack, which a reaction can counteract before it is rolled.
+        private readonly TriggeringSpell AttackSpell;
         private EncounterAttackReactionOffer BeforeRollReactionOffer;
         private EncounterAttackReactionOffer WouldHitReactionOffer;
         private EncounterAttackReactionOffer HitReactionOffer;
@@ -32,6 +34,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool AtGuessedSpace;
         private readonly string SpellName;
         private readonly bool IsRanged;
+        // The barrier making the attack, as the limbs of a bulwark: the cover it gives doesn't count. Null for none.
+        private readonly SpellBarrier AttackingBarrier;
         // The attack's damage and effects are applied now, as its delayed consequence once the spell that delayed it ended.
         private readonly bool IsDelayedConsequence;
         private Stages Stage;
@@ -46,9 +50,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int NextFollowUpIndex;
 
         public EncounterSpellAttack(Skirmish Fight, PlayerCharacter SpellUser, PlayerCharacter Target, StrikeRoll Roll, int SpellAttackBonus, int Natural, bool AtGuessedSpace,
-            string SpellName, bool IsRanged)
+            string SpellName, bool IsRanged, SpellBarrier AttackingBarrier)
         {
             this.Fight = Fight;
+            this.AttackingBarrier = AttackingBarrier;
             this.AtGuessedSpace = AtGuessedSpace;
             this.SpellName = SpellName;
             this.IsRanged = IsRanged;
@@ -60,8 +65,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Reactions = new AttackReactions();
             DamageReactions = new DamageReactions();
             ListFollowUpSequence = new List<EncounterSequence>();
+            AttackSpell = Roll.SpellOutcome.CastingSpell;
+            if (AttackSpell == null)
+            {
+                AttackSpell = new TriggeringSpell(SpellUser, SpellName, Roll.ListSpellTraitPath, Roll.SpellOutcome.CastRank, SpellAttackBonus + 10);
+            }
+
             BeforeRollReactionOffer = new EncounterAttackReactionOffer(Fight, SpellUser, Target, false, IsRanged, Roll, SpellName, StrikeDegree.Failure,
-                LifeSimRequirement.BeforeTargetedByAttackRequirementName, Reactions);
+                LifeSimRequirement.BeforeTargetedByAttackRequirementName, Reactions, AttackSpell);
             Stage = Stages.OfferBeforeRollReactions;
         }
 
@@ -72,6 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AtGuessedSpace = DelayedAttack.AtGuessedSpace;
             SpellName = DelayedAttack.SpellName;
             IsRanged = DelayedAttack.IsRanged;
+            AttackingBarrier = DelayedAttack.AttackingBarrier;
             SpellUser = DelayedAttack.SpellUser;
             Target = DelayedAttack.Target;
             Roll = DelayedAttack.Roll;
@@ -80,6 +92,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Bonus = DelayedAttack.Bonus;
             MultipleAttackPenalty = DelayedAttack.MultipleAttackPenalty;
             Armor = DelayedAttack.Armor;
+            AttackSpell = DelayedAttack.AttackSpell;
             Reactions = new AttackReactions();
             DamageReactions = new DamageReactions();
             ListFollowUpSequence = new List<EncounterSequence>();
@@ -94,6 +107,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BeforeRollReactionOffer.PlayStages();
                 if (!BeforeRollReactionOffer.IsComplete)
                 {
+                    return;
+                }
+
+                // A spell counteracted before its attack is rolled does nothing.
+                if (AttackSpell.Counteracted)
+                {
+                    IsComplete = true;
                     return;
                 }
 
@@ -202,6 +222,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Stage == Stages.PlayMissReaction)
             {
+                if (!DamageReactions.AreHurtsTaken())
+                {
+                    return;
+                }
+
                 if (MissReaction != null)
                 {
                     MissReaction.PlayStages();
@@ -234,21 +259,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void RollAttack()
         {
             Armor = GetArmor();
+
             string AttackSource = ReactionTrigger.GetAttackSource(SpellName, IsRanged);
             int StatusPenalty = Math.Max(Math.Max(SpellUser.Combat.StatusPenalty("Attack"), SpellUser.Combat.StatusPenalty("Spell")), ConditionRules.GetStatusPenaltyAgainst(SpellUser, Target, "Attack"));
             StatusPenalty = Math.Max(StatusPenalty, ConditionRules.GetSameAttackPenalty(SpellUser, AttackSource));
             Bonus = SpellAttackBonus + SpellUser.ActiveSpells.GetAttackBonus("Status", AttackSource) + SpellUser.ActiveSpells.GetBonus("Circumstance", "Attack") - StatusPenalty
                 - Math.Max(SpellUser.Combat.CircumstancePenalty("Attack"), ConditionRules.GetCircumstancePenaltyAgainst(SpellUser, Target, "Attack"));
             Roll.CircumstanceDamageBonus -= ConditionRules.GetCircumstancePenaltyAgainst(SpellUser, Target, "Damage");
+            Roll.StatusDamageBonus = SpellUser.ActiveSpells.GetBonus("Status", "Damage");
             MultipleAttackPenalty = 0;
             if (Roll.StrikesAlreadyMade > 0)
             {
                 MultipleAttackPenalty = PracticeMath.MapPenalty(Roll.StrikesAlreadyMade);
             }
 
+            bool HasMisfortune = FightRoll.EndMisfortuneConditions(SpellUser, CheckEvent.GetRollName(CheckEvent.CheckKinds.Attack, ""));
             if (Reactions.ImposesMisfortune())
             {
-                Natural = Fight.Strikes.RollWithMisfortune(Natural, Natural, false, SpellUser);
+                HasMisfortune = true;
+            }
+
+            if (HasMisfortune)
+            {
+                Natural = FightRoll.RollWithMisfortune(SpellUser, Natural, Natural, false);
             }
 
             StrikeDegree Degree = Roll.SpellOutcome.GetAttackDegree(Target, PracticeMath.Degree(Natural, Bonus, MultipleAttackPenalty, Armor));
@@ -257,13 +290,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DefensiveRoll = Fight.AskDefensiveRoll(SpellUser, Target, DefensiveRollKinds.Attack, Degree, Natural, false);
         }
 
-        // The target's Armor Class against the attack, with the highest circumstance bonus among its defenses and the reactions used against the attack,
-        // less what the spell takes from it.
+        // The target's Armor Class against the attack, with the highest circumstance bonus among its defenses, the reactions used against the attack and, for a ranged
+        // attack, its cover, less what the spell takes from it.
         private int GetArmor()
         {
+            // A spell attack against a save DC, as a vine that crushes a creature against its Fortitude, ignores its AC and what adds to it.
+            if (Roll.SpellOutcome.AttackAgainstSave.Length > 0)
+            {
+                return SaveDifficulty.GetDC(Target, Roll.SpellOutcome.AttackAgainstSave);
+            }
+
             int Defense = Math.Max(Fight.GetDefenseBonus(Target, true, false), Reactions.GetCircumstanceArmor());
+            if (IsRanged)
+            {
+                Defense = Math.Max(Defense, Fight.GetRangedCover(SpellUser, Target, AttackingBarrier).ArmorBonus);
+            }
+
             Defense = Math.Max(0, Defense - Roll.SpellOutcome.CircumstanceArmorReduction);
-            return Fight.ArmorOf(Target, 0, Defense);
+            // A countermeasure against the cast gives its target a status bonus to its Armor Class against it, which doesn't stack with its own.
+            int ExtraStatusArmor = Math.Max(0, AttackSpell.DefenseStatusBonus - Target.ActiveSpells.GetBonus("Status", "AC"));
+            return Fight.ArmorOf(Target, 0, Defense) + ExtraStatusArmor;
         }
 
         // Asks the creatures of the fight about an attack that would hit once the target kept its roll. One that misses asks nothing.
@@ -277,7 +323,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             WouldHitReactionOffer = new EncounterAttackReactionOffer(Fight, SpellUser, Target, false, IsRanged, Roll, SpellName, Degree,
-                LifeSimRequirement.TargetedAttackWouldHitRequirementName, Reactions);
+                LifeSimRequirement.TargetedAttackWouldHitRequirementName, Reactions, AttackSpell);
             Stage = Stages.OfferWouldHitReactions;
         }
 
@@ -292,15 +338,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             HitReactionOffer = new EncounterAttackReactionOffer(Fight, SpellUser, Target, false, IsRanged, Roll, SpellName, Degree, LifeSimRequirement.TargetedAttackHitRequirementName,
-                Reactions);
+                Reactions, AttackSpell);
             Stage = Stages.OfferHitReactions;
         }
 
-        // Asks the creatures of the fight about the attack once it is rolled, before its damage is applied.
+        // Asks the creatures of the fight about the attack once it is rolled, before its damage is applied. Its degree is final: they are asked about the attack roll's
+        // result first.
         private void StartAfterRollReactions()
         {
+            FightRoll.OfferCheckResult(new CheckEvent(SpellUser, CheckEvent.CheckKinds.Attack, "", GetDegree()));
             AfterRollReactionOffer = new EncounterAttackReactionOffer(Fight, SpellUser, Target, false, IsRanged, Roll, SpellName, GetDegree(),
-                LifeSimRequirement.AfterTargetedAttackRollRequirementName, Reactions);
+                LifeSimRequirement.AfterTargetedAttackRollRequirementName, Reactions, AttackSpell);
             Stage = Stages.OfferAfterRollReactions;
         }
 
@@ -332,17 +380,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            Reactions.AddDamageReduction(DamageReactions, Target);
+
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Target);
-            DamageReactionOffer = new EncounterDamageReactionOffer(Fight, SpellUser, ListTarget, DicDamageByType, Roll, SpellName, DamageReactions);
+            DamageEvent WouldTakeDamage = new DamageEvent(SpellUser, ListTarget, LifeSimDamageContext.DamageKinds.SpellAttack, DicDamageByType, Roll, SpellName, DamageReactions);
+            DamageReactionOffer = new EncounterDamageReactionOffer(Fight, EncounterDamageReactionOffer.DamageMoments.WouldTakeDamage, WouldTakeDamage);
             Stage = Stages.OfferDamageReactions;
         }
 
+        // The attack's outcome goes to the creature that takes the hit: the target, or one a reaction put in its place, which takes it without its own defenses.
+        // The target keeps what being attacked does to it, as the immunity a spell grants.
         private void ApplyAttack()
         {
             ConditionRules.EndOnHostileAction(Target);
             SpellUser.ActiveSpells.NoteHostileAction();
-            int HitPointsBefore = Target.CurrentHP;
             StrikeDegree Degree = GetDegree();
             // A reaction can make the attacker pay for an attack that ends badly.
             Reactions.ApplyBacklash(Fight, SpellUser, Degree);
@@ -361,7 +413,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SpellUser.Combat.ApplyStanceHitDamage(Target, Roll);
             }
 
+            PlayerCharacter HitTaker = Target;
+            if (Roll.Hit && Reactions.GetHitTaker() != null)
+            {
+                HitTaker = Reactions.GetHitTaker();
+            }
+
+            int HitPointsBefore = HitTaker.CurrentHP;
             int Damage = FightRoll.ApplyDamageDefenses(Target, DicDamageByType, Roll, DamageReactions, 0);
+            Damage = Fight.OfferBlock(Target, Damage, SpellUser, new BlockedHit(DicDamageByType, true, !IsRanged, Roll.ListSpellTraitPath));
+            Damage = DamageReactions.ReduceDamage(Fight, Target, Damage);
             Damage = DamageReactions.RedirectDamage(Fight, Target, Damage);
             string DamageWhen = null;
             if (Degree == StrikeDegree.Failure)
@@ -382,9 +443,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool Nonlethal = Damage > 0 && FightRoll.IsNonlethal(Roll, DamageWhen, AdditionalDamageWhen, 2);
-            Damage = FightRoll.ApplyHurt(Target, Damage, Nonlethal, DyingIncrease);
-            FightRoll.RememberSpellPersistent(Target, Roll, Degree, "Critical");
-            FightRoll.ApplyConditions(Target, Roll, Degree, SpellUser);
+            HurtEvent AttackHurt = new HurtEvent(HitTaker, SpellUser, Damage, Nonlethal, DyingIncrease, 1, true, Roll.SpellOutcome.KillsAtZeroHitPoints);
+            AttackHurt.IgnoredHardness = Roll.SpellOutcome.IgnoredHardness;
+            Damage = DamageReactions.Hurt(Fight, AttackHurt);
+            FightRoll.RememberSpellPersistent(HitTaker, Roll, Degree, "Critical");
+            FightRoll.ApplyConditions(HitTaker, Roll, Degree, SpellUser);
             Roll.SpellOutcome.GrantImmunity(SpellUser, Target, Degree);
             SpellUser.Combat.StrikesThisTurn++;
             Fight.LastDamage = Damage;
@@ -400,19 +463,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Fight.Awareness.NoteFound(SpellUser, Target, EncounterAwareness.DetectionStates.Hidden);
                 }
             }
-            if (Damage > 0)
+            if (HitTaker != Target)
             {
-                Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" was hit for ").AddNumber(Damage).AddText(" damage, ").AddNumber(Target.CurrentHP).AddText(" HP left."));
-                ConditionRules.SickenOnDamagingSource(SpellUser, Target);
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(HitTaker).AddText(" takes the hit in ").AddCombatant(Target).AddText("'s place."));
             }
 
-            Roll.SpellOutcome.KillIfDropped(Target, Fight);
-            Roll.SpellOutcome.GiveSpellUserTemporaryHitPoints(SpellUser, Target, Degree, HitPointsBefore - Target.CurrentHP, Fight);
-            Roll.SpellOutcome.AfflictCreature(SpellUser, Target, Degree, Fight);
-            Roll.SpellOutcome.MoveCreature(SpellUser, Target, Roll, Degree);
-            Roll.SpellOutcome.MakeCreatureFall(Target, Degree);
-            Roll.SpellOutcome.GroundCreature(Target, Degree);
+            if (Damage > 0)
+            {
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(HitTaker).AddText(" was hit for ").AddNumber(Damage).AddText(" damage, ").AddNumber(HitTaker.CurrentHP)
+                    .AddText(" HP left."));
+                ConditionRules.SickenOnDamagingSource(SpellUser, HitTaker);
+                DamageEvent TakenDamage = new DamageEvent(SpellUser, HitTaker, LifeSimDamageContext.DamageKinds.SpellAttack, DicDamageByType, Roll, SpellName, DamageReactions,
+                    DamageReactions.GetDamageTakenByType(Target), Damage, FightRoll.GetSpellPersistentTypes(Roll, Degree, "Critical"));
+                ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, TakenDamage));
+            }
+
+            Roll.SpellOutcome.GiveSpellUserHitPoints(SpellUser, HitTaker, Degree, HitPointsBefore - HitTaker.CurrentHP, DamageReactions.GetDamageTakenByType(Target), Fight);
+            Roll.SpellOutcome.AfflictCreature(SpellUser, HitTaker, Degree, Fight);
+            Roll.SpellOutcome.MoveCreature(SpellUser, HitTaker, Roll, Degree);
+            Roll.SpellOutcome.MakeCreatureFall(HitTaker, Degree);
+            Roll.SpellOutcome.GroundCreature(HitTaker, Degree);
             Roll.SpellOutcome.PlaceZones(Degree, Fight);
+            Roll.SpellOutcome.RaiseBarriers(HitTaker, Degree, Fight);
+            Roll.SpellOutcome.GiveLastingEffect(HitTaker, Degree, Fight);
+            Roll.SpellOutcome.EndForCreature(HitTaker, Degree);
+            Roll.SpellOutcome.ChangeZonesForCreature(HitTaker, Degree, false, Fight);
             ConditionRules.EndConditionsAfterAttackAgainst(Target);
             if (!Roll.Hit)
             {
@@ -429,7 +504,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RolledDamage += TypeDamage;
             }
 
-            int Damage = FightRoll.ApplyHurt(Target, Absorber.GetExcessDamage(RolledDamage));
+            int Damage = DamageReactions.Hurt(Fight, new HurtEvent(Target, SpellUser, Absorber.GetExcessDamage(RolledDamage), false, 1, 1, true, false));
             SpellUser.Combat.StrikesThisTurn++;
             Fight.LastDegree = Degree;
             Fight.LastDamage = Damage;
@@ -437,6 +512,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Fight.ReportOutcome(new CombatLogLine().AddText("The " + Absorber.Name + " takes the blow: ").AddNumber(RolledDamage - Damage).AddText(" held, ").AddCombatant(Target)
                 .AddText(" takes ").AddNumber(Damage).AddText(", ").AddNumber(Target.CurrentHP).AddText(" HP left."));
             ConditionRules.EndConditionsAfterAttackAgainst(Target);
+            if (Damage > 0)
+            {
+                DamageEvent TakenDamage = new DamageEvent(SpellUser, Target, LifeSimDamageContext.DamageKinds.SpellAttack, DicDamageByType, Roll, SpellName, DamageReactions, DicDamageByType, Damage,
+                    new List<string>());
+                ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, TakenDamage));
+            }
         }
     }
 }

@@ -21,6 +21,7 @@ namespace ProjectEternity.Core.Rendering
             public bool FogEnabled;
             public bool Additive;
             public bool HasOpaqueTexels;
+            public bool OverShadows;
         }
 
         private readonly GraphicsDevice Device;
@@ -33,6 +34,7 @@ namespace ProjectEternity.Core.Rendering
         private Matrix Projection;
         private ModelTransparencyModes TransparencyMode;
         private bool UsesGpu;
+        private bool GroundDrawn;
 
         public AnimatedModelDrawBatch(GraphicsDevice Device)
         {
@@ -53,9 +55,18 @@ namespace ProjectEternity.Core.Rendering
             ListTransparentDraw.Clear();
             DicPreparedDrawByModel.Clear();
             UsesGpu = false;
+            GroundDrawn = false;
         }
 
         public void Add(Animated3DModel Model, AlphaTestEffect ModelEffect, Matrix World, float Opacity)
+        {
+            Add(Model, ModelEffect, World, Opacity, false);
+        }
+
+        /// <summary>
+        /// Adds a model. DrawGround leaves out the opaque parts of the models drawn over the shadows.
+        /// </summary>
+        public void Add(Animated3DModel Model, AlphaTestEffect ModelEffect, Matrix World, float Opacity, bool OverShadows)
         {
             Matrix ModelView = World * View;
             Model.PrepareModelDraw(ModelEffect, World, ModelView, Projection);
@@ -78,7 +89,8 @@ namespace ProjectEternity.Core.Rendering
                     Opacity = PartOpacity,
                     FogEnabled = ModelEffect.FogEnabled,
                     Additive = Model.IsPartAdditive(ModelPart),
-                    HasOpaqueTexels = Model.HasOpaqueTexels(ModelPart, PartOpacity)
+                    HasOpaqueTexels = Model.HasOpaqueTexels(ModelPart, PartOpacity),
+                    OverShadows = OverShadows
                 };
 
                 if (PartDraw.Additive || Model.IsPartTranslucent(ModelPart, PartOpacity))
@@ -94,7 +106,31 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
+        /// <summary>
+        /// Draws the opaque parts shadows fall on, once every model is added. Draw does the rest.
+        /// </summary>
+        public void DrawGround()
+        {
+            DrawParts(true);
+            GroundDrawn = true;
+        }
+
         public void Draw()
+        {
+            DrawParts(false);
+        }
+
+        private bool IsDrawnNow(ModelPartDraw PartDraw, bool GroundOnly)
+        {
+            if (GroundOnly)
+            {
+                return !PartDraw.OverShadows;
+            }
+
+            return PartDraw.OverShadows || !GroundDrawn;
+        }
+
+        private void DrawParts(bool GroundOnly)
         {
             BlendState PreviousBlend = Device.BlendState;
             DepthStencilState PreviousDepth = Device.DepthStencilState;
@@ -114,25 +150,28 @@ namespace ProjectEternity.Core.Rendering
             Device.DepthStencilState = DepthStencilState.Default;
             foreach (ModelPartDraw OpaqueDraw in ListOpaqueDraw)
             {
-                DrawPart(OpaqueDraw, CompareFunction.Always);
+                if (IsDrawnNow(OpaqueDraw, GroundOnly))
+                {
+                    DrawPart(OpaqueDraw, CompareFunction.Always);
+                }
             }
 
             if (TransparencyMode != ModelTransparencyModes.SortedDepthRead)
             {
                 foreach (ModelPartDraw TransparentDraw in ListTransparentDraw)
                 {
-                    if (!TransparentDraw.Additive && TransparentDraw.HasOpaqueTexels)
+                    if (!TransparentDraw.Additive && TransparentDraw.HasOpaqueTexels && IsDrawnNow(TransparentDraw, GroundOnly))
                     {
                         DrawPart(TransparentDraw, CompareFunction.Equal);
                     }
                 }
             }
 
-            if (TransparencyMode == ModelTransparencyModes.SeparatePasses)
+            if (!GroundOnly && TransparencyMode == ModelTransparencyModes.SeparatePasses)
             {
                 DrawSeparatePasses();
             }
-            else
+            else if (!GroundOnly)
             {
                 ListTransparentDraw.Sort(CompareBackToFront);
                 foreach (ModelPartDraw SortedDraw in ListTransparentDraw)

@@ -63,6 +63,10 @@ namespace ProjectEternity.Core.Graphics
     {
 
         public const int AutomaticLod = -2;
+        // An animated prop is bounded by its poses at this many points of each clip, then grown by AnimatedBoundsMargin of its size on
+        // each side for what moves between two points.
+        private const int AnimatedBoundsSamples = 16;
+        private const float AnimatedBoundsMargin = 0.25f;
 
         protected readonly bool UndoReflectZ;
         private readonly bool Lamp;
@@ -552,13 +556,14 @@ namespace ProjectEternity.Core.Graphics
             ApplyFrame(true);
         }
 
-        // Placed static props keep their authored node pose. Animated and skinned props use the normal draw path.
+        // Placed props are bounded by their authored node pose, or by every pose their clips reach when they animate. Skinned and morphing
+        // props have no bounds and always draw.
         public bool IsPlacedModelVisible(BoundingFrustum Frustum, Matrix World)
         {
             if (!CheckedPlacedBounds)
             {
                 CheckedPlacedBounds = true;
-                if (!HasSkin && !HasMorphs && AnimationNames.Count == 0)
+                if (!HasSkin && !HasMorphs)
                 {
                     CopyPlacedBounds();
                 }
@@ -580,12 +585,42 @@ namespace ProjectEternity.Core.Graphics
         {
             Vector3 Minimum;
             Vector3 Maximum;
-            if (GetBindBounds(out Minimum, out Maximum))
+            if (!GetBindBounds(out Minimum, out Maximum))
             {
-                PlacedCenter = (Maximum + Minimum) * 0.5f;
-                PlacedExtent = (Maximum - Minimum) * 0.5f;
-                HasPlacedBounds = true;
+                return;
             }
+
+            if (Durations.Length > 0)
+            {
+                for (int A = 0; A < Durations.Length; A++)
+                {
+                    for (int S = 0; S <= AnimatedBoundsSamples; S++)
+                    {
+                        Scene.Armature.SetAnimationFrame(A, Durations[A] * S / AnimatedBoundsSamples, false);
+                        Vector3 PoseMinimum;
+                        Vector3 PoseMaximum;
+                        if (GetBindBounds(out PoseMinimum, out PoseMaximum))
+                        {
+                            Minimum = Vector3.Min(Minimum, PoseMinimum);
+                            Maximum = Vector3.Max(Maximum, PoseMaximum);
+                        }
+                    }
+                }
+
+                // The clip playing goes back to its own pose.
+                if (ActiveAnimationIndex >= 0)
+                {
+                    ApplyFrame();
+                }
+
+                Vector3 Margin = (Maximum - Minimum) * AnimatedBoundsMargin;
+                Minimum -= Margin;
+                Maximum += Margin;
+            }
+
+            PlacedCenter = (Maximum + Minimum) * 0.5f;
+            PlacedExtent = (Maximum - Minimum) * 0.5f;
+            HasPlacedBounds = true;
         }
 
         // The height of a model without a skin or morphs in its authored node pose, or 0 for a skinned or morphing model, whose pose changes it.

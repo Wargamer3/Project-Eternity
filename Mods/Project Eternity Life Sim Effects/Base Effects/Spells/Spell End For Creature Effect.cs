@@ -36,7 +36,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ActiveSpell LastingSpell = Params.SpellCastContext.LastingSpell;
             PlayerCharacter AffectedCreature = Params.SpellCastContext.Target;
-            if (LastingSpell.ListAffected.Contains(AffectedCreature))
+            if (LastingSpell.ListAffected.Contains(AffectedCreature) || LastingSpell.ListConditionBearer.Contains(AffectedCreature))
             {
                 LastingSpell.SpellUser.ActiveSpells.EndForCreature(LastingSpell, AffectedCreature);
             }

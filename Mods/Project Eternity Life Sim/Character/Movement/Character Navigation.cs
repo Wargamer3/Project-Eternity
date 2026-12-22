@@ -76,9 +76,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 List<NavCut> ListCuts = new List<NavCut>();
                 List<NavOffMeshLink> ListLinks = new List<NavOffMeshLink>();
+                List<NavTriangle> ListSurfaces = new List<NavTriangle>();
                 GatherLocalChanges(ListCuts, ListLinks);
                 CutOutOtherCombatants(Chunk, ListCuts);
-                ListSegments = LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, null, null, null, RoadTravel.Preference(Character));
+                CutOutSpellBarriers(Chunk, ListCuts);
+                AddLaidSpellBarriers(Chunk, ListCuts, ListSurfaces);
+                ListSegments = LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, null, null, null,
+                    RoadTravel.Preference(Character), null, ListSurfaces);
             }
 
             GroundGait.Apply(ListSegments, Running, Character.Movement.Body);
@@ -269,6 +273,75 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Cut.Center = CombatFrame.PositionIn(OtherCombatant, Chunk);
                 Cut.Radius = NavCut.DefaultRadius;
                 ListCuts.Add(Cut);
+            }
+        }
+
+        // The standing upright sections of the barriers that stop creatures in the character's fight, as a wall of stone: the path goes around them.
+        // A flat section, as a bridge, is walked on instead.
+        void CutOutSpellBarriers(MapInfo Chunk, List<NavCut> ListCuts)
+        {
+            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            if (Encounter == null)
+            {
+                return;
+            }
+
+            foreach (SpellBarrier StandingBarrier in Encounter.Fight.GetSpellBarriers())
+            {
+                if (!StandingBarrier.Form.BlocksMovement)
+                {
+                    continue;
+                }
+
+                foreach (BarrierSection Section in StandingBarrier.ListSection)
+                {
+                    if (Section.IsDestroyed || Section.Orientation == BarrierSection.Orientations.Flat)
+                    {
+                        continue;
+                    }
+
+                    // A path keeps a character's width from the wall, as from any creature.
+                    float CutRadius = Section.ThicknessUnits * .5f + NavCut.DefaultRadius;
+                    Vector3 Start = ChunkOrigin.Rebase(Section.Start, StandingBarrier.Frame, Chunk);
+                    Vector3 End = ChunkOrigin.Rebase(Section.End, StandingBarrier.Frame, Chunk);
+                    int CutCount = (int)Math.Ceiling(Vector3.Distance(Start, End) / CutRadius) + 1;
+                    for (int C = 0; C < CutCount; C++)
+                    {
+                        NavCut Cut = new NavCut();
+                        Cut.Center = Vector3.Lerp(Start, End, (float)C / (CutCount - 1));
+                        Cut.Radius = CutRadius;
+                        ListCuts.Add(Cut);
+                    }
+                }
+            }
+        }
+
+        // The ground of the barriers laid flat in the character's fight, as a bridge of stone between two roofs or stairs: the path can walk on them, and not on
+        // the ground under them where no creature stands.
+        void AddLaidSpellBarriers(MapInfo Chunk, List<NavCut> ListCuts, List<NavTriangle> ListSurfaces)
+        {
+            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            if (Encounter == null)
+            {
+                return;
+            }
+
+            foreach (SpellBarrier StandingBarrier in Encounter.Fight.GetSpellBarriers())
+            {
+                foreach (NavTriangle Surface in StandingBarrier.GetWalkSurfaces())
+                {
+                    ListSurfaces.Add(new NavTriangle(ChunkOrigin.Rebase(Surface.A, StandingBarrier.Frame, Chunk), ChunkOrigin.Rebase(Surface.B, StandingBarrier.Frame, Chunk),
+                        ChunkOrigin.Rebase(Surface.C, StandingBarrier.Frame, Chunk), Surface.Area));
+                }
+
+                foreach (BoxVolume Step in StandingBarrier.GetWalkSteps())
+                {
+                    NavCut Cut = new NavCut();
+                    Cut.IsUnderCeiling = true;
+                    Cut.Ceiling = Step;
+                    Cut.Ceiling.Position = ChunkOrigin.Rebase(Step.Position, StandingBarrier.Frame, Chunk);
+                    ListCuts.Add(Cut);
+                }
             }
         }
 

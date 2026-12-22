@@ -17,18 +17,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private TerrainSorcererStreet ActiveTerrain;
+        private readonly bool AllTerritory;
         private double AITimer;
-
 
         public ActionPanelLandInfoPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
         {
         }
 
-        public ActionPanelLandInfoPhase(SorcererStreetMap Map, int ActivePlayerIndex)
+        public ActionPanelLandInfoPhase(SorcererStreetMap Map, int ActivePlayerIndex, bool AllTerritory)
             : base(PanelName, Map, false)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
+            this.AllTerritory = AllTerritory;
 
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             ActiveTerrain = Map.GetTerrain(ActivePlayer.GamePiece.Position);
@@ -53,27 +54,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (InputHelper.InputDownPressed() || AITimer >= 1)
             {
                 RemoveFromPanelList(this);
-                switch (Map.TerrainHolder.ListTerrainType[ActiveTerrain.TerrainTypeIndex])
+                if (ActionPanelEndPlayerPhase.OwesToll(ActivePlayer, ActiveTerrain))
                 {
-                    case TerrainSorcererStreet.Temple:
-                    case TerrainSorcererStreet.Castle:
-                    case TerrainSorcererStreet.NorthTower:
-                    case TerrainSorcererStreet.SouthTower:
-                    case TerrainSorcererStreet.EastTower:
-                    case TerrainSorcererStreet.WestTower:
-                        AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands));
-                        break;
-
-                    default:
-                        if (ActionPanelEndPlayerPhase.OwesToll(ActivePlayer, ActiveTerrain))
-                        {
-                            AddToPanelListAndSelect(new ActionPanelPayTollPhase(Map, ActivePlayerIndex, ActiveTerrain));
-                        }
-                        else
-                        {
-                            AddToPanelListAndSelect(new ActionPanelCreatureCardSelectionPhase(Map, ActivePlayerIndex));
-                        }
-                        break;
+                    AddToPanelListAndSelect(new ActionPanelPayTollPhase(Map, ActivePlayerIndex, ActiveTerrain));
+                }
+                else if (ActionPanelCreatureCardSelectionPhase.AllowsSummoning(Map, ActiveTerrain))
+                {
+                    AddToPanelListAndSelect(new ActionPanelCreatureCardSelectionPhase(Map, ActivePlayerIndex));
+                }
+                else
+                {
+                    AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, AllTerritory));
                 }
             }
         }

@@ -7,12 +7,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// The item menu's message windows (MenuDCMsg): the command window (MsgPreset ITEMCMD, a floating window 40 right of and 60 above the
-    /// board's cursor, the commands one per line, the faint ones in 0x202020), the question with Yes and No in the screen's middle, and a
-    /// notice closed by any button.
+    /// board's cursor, the commands one per line, the faint ones in 0x202020), the question with Yes and No in the screen's middle, a notice
+    /// closed by any button, and an event's text whose last lines are its choices.
     /// </summary>
     public class ActionCommandWindow
     {
-        public enum Modes { Closed, Commands, Ask, Notice }
+        public enum Modes { Closed, Commands, Ask, Notice, Choice }
 
         public enum WindowResults { None, Cursor, Chosen, Refused, Cancelled, Yes, No, Closed }
 
@@ -33,10 +33,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int WindowAlpha = 128;
 
         /// <summary>
-        /// The places MenuMessageBank keeps in a text for the item's name (FAF9) and for a number (FBFA).
+        /// The commands seen at once; a longer list follows its cursor.
+        /// </summary>
+        private const int ShownCommandCount = 12;
+
+        /// <summary>
+        /// The places MenuMessageBank keeps in a text for the item's name (FAF9, FBFE), a second one (FBFD), and for two numbers (FBFA, FBF9).
         /// </summary>
         public const char NamePlace = '\u0001';
         public const char NumberPlace = '\u0002';
+        public const char SecondNamePlace = '\u0003';
+        public const char SecondNumberPlace = '\u0004';
 
         private readonly BrightSky2Interface Interface;
         private readonly MessageWindow Window;
@@ -46,6 +53,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private Vector2 TextAnchor;
         private string Text;
         private int CursorTime;
+        private int FirstShownCommand;
+
+        /// <summary>
+        /// A choice's lines before the first one to choose (_SET_MES_QUESTION_GYOU), how many there are to choose and whether Cancel leaves it.
+        /// </summary>
+        private int HeaderLines;
+        private int ChoiceCount;
+        private bool IsCancelAllowed;
 
         public Modes Mode;
         public int Cursor;
@@ -85,6 +100,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TextAnchor = new Vector2(0.5f, 0.5f);
             Text = string.Empty;
             CursorTime = 0;
+            FirstShownCommand = 0;
             Mode = Modes.Closed;
             Cursor = 0;
         }
@@ -94,7 +110,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public static string Fill(string Message, string Name, int Number)
         {
-            return Message.Replace(NamePlace.ToString(), Name).Replace(NumberPlace.ToString(), Number.ToString());
+            return Fill(Message, Name, string.Empty, Number, Number);
+        }
+
+        /// <summary>
+        /// A text with two names and two numbers put in their places.
+        /// </summary>
+        public static string Fill(string Message, string Name, string SecondName, int Number, int SecondNumber)
+        {
+            return Message.Replace(NamePlace.ToString(), Name).Replace(SecondNamePlace.ToString(), SecondName).Replace(NumberPlace.ToString(), Number.ToString())
+                .Replace(SecondNumberPlace.ToString(), SecondNumber.ToString());
+        }
+
+        public string GetSystemText(int TextNumber)
+        {
+            return SystemMessages.GetText(TextNumber);
         }
 
         /// <summary>
@@ -161,6 +191,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Mode = Modes.Notice;
         }
 
+        /// <summary>
+        /// func_6dbc: an event's text with ChoiceCount of its lines to choose from after its HeaderLines, the cursor on StartCursor of them (from 0).
+        /// </summary>
+        public void OpenChoice(string ChoiceText, int HeaderLines, int ChoiceCount, int StartCursor, Vector2 Anchor, bool IsCancelAllowed)
+        {
+            Text = ChoiceText;
+            TextAnchor = Anchor;
+            this.HeaderLines = HeaderLines;
+            this.ChoiceCount = ChoiceCount;
+            this.IsCancelAllowed = IsCancelAllowed;
+            Cursor = StartCursor;
+            CursorTime = 0;
+            Mode = Modes.Choice;
+        }
+
         public void Close()
         {
             Mode = Modes.Closed;
@@ -204,6 +249,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     return WindowResults.None;
 
+                case Modes.Choice:
+                    return UpdateChoice(IsUpPressed, IsDownPressed, IsConfirmPressed, IsCancelPressed);
+
                 case Modes.Notice:
                     if (IsConfirmPressed || IsCancelPressed)
                     {
@@ -212,6 +260,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     return WindowResults.None;
+            }
+
+            return WindowResults.None;
+        }
+
+        /// <summary>
+        /// A choice's cursor stops at its first and last lines.
+        /// </summary>
+        private WindowResults UpdateChoice(bool IsUpPressed, bool IsDownPressed, bool IsConfirmPressed, bool IsCancelPressed)
+        {
+            if (IsConfirmPressed)
+            {
+                Mode = Modes.Closed;
+                return WindowResults.Chosen;
+            }
+
+            if (IsCancelPressed && IsCancelAllowed)
+            {
+                Mode = Modes.Closed;
+                return WindowResults.Cancelled;
+            }
+
+            if (IsUpPressed && Cursor > 0)
+            {
+                --Cursor;
+                return WindowResults.Cursor;
+            }
+
+            if (IsDownPressed && Cursor < ChoiceCount - 1)
+            {
+                ++Cursor;
+                return WindowResults.Cursor;
             }
 
             return WindowResults.None;
@@ -258,7 +338,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return ActiveCommand.Text;
             }
 
-            return SystemMessages.GetText(DarkCloud2ItemCommands.MessageBase + ActiveCommand.Number);
+            return GetSystemText(DarkCloud2ItemCommands.MessageBase + ActiveCommand.Number);
         }
 
         private Rectangle GetCommandWindow(int X, int Y)
@@ -270,9 +350,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             int Width = TextWidth + TextLeft + TextRight;
-            int Height = ListCommand.Count * MessageFont.LineHeight + TextTop + TextBottom;
+            int Height = Math.Min(ListCommand.Count, ShownCommandCount) * MessageFont.LineHeight + TextTop + TextBottom;
             X = Math.Min(Math.Max(X, MessageWindow.BubbleScreen.X), MessageWindow.BubbleScreen.Right - Width);
-            Y = Math.Min(Math.Max(Y, MessageWindow.BubbleScreen.Y), MessageWindow.BubbleScreen.Bottom - Height);
+            Y = Math.Min(Math.Max(Y, MessageWindow.BubbleScreen.Y), BrightSky2Interface.MenuHeight - MessageWindow.BubbleScreen.Y - Height);
             return new Rectangle(X, Y, Width, Height);
         }
 
@@ -309,9 +389,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Rectangle Place = GetCommandWindow(CommandPlace.X, CommandPlace.Y);
                 Window.DrawVersatile4(g, Place, 1f, WindowAlpha);
-                for (int C = 0; C < ListCommand.Count; ++C)
+                FirstShownCommand = Math.Max(Cursor - ShownCommandCount + 1, Math.Min(FirstShownCommand, Cursor));
+                int LastShownCommand = Math.Min(ListCommand.Count, FirstShownCommand + ShownCommandCount) - 1;
+                for (int C = FirstShownCommand; C <= LastShownCommand; ++C)
                 {
-                    int Y = Place.Y + TextTop + C * MessageFont.LineHeight;
+                    int Y = Place.Y + TextTop + (C - FirstShownCommand) * MessageFont.LineHeight;
                     if (ListCommand[C].IsGrey)
                     {
                         Interface.Font.DrawPlainText(g, GetCommandName(ListCommand[C]), Place.X + TextLeft, Y, GreyRed, GreyGreen, GreyBlue, WindowAlpha);
@@ -322,7 +404,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                 }
 
-                Window.DrawSelectCursor(g, Place.X - HandLeft, Place.Y + TextTop + Cursor * MessageFont.LineHeight + HandDrop, CursorTime, WindowAlpha);
+                Window.DrawSelectCursor(g, Place.X - HandLeft, Place.Y + TextTop + (Cursor - FirstShownCommand) * MessageFont.LineHeight + HandDrop, CursorTime,
+                    WindowAlpha);
             }
             else
             {
@@ -350,6 +433,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     Point Choice = MessageWindow.GetChoicePlace(Place, Cursor);
                     Window.DrawSelectCursor(g, Choice.X - HandLeft, Choice.Y, CursorTime, WindowAlpha);
+                }
+                else if (Mode == Modes.Choice)
+                {
+                    Window.DrawSelectCursor(g, Place.X - HandLeft, Place.Y + TextTop + (HeaderLines + Cursor) * MessageFont.LineHeight + HandDrop, CursorTime,
+                        WindowAlpha);
                 }
             }
 

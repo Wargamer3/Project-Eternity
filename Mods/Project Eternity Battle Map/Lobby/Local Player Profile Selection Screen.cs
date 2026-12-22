@@ -31,8 +31,11 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         private IUIElement[] ArrayUIElement;
 
+        private const int VisibleProfileCount = 4;
+
         private int SelectedProfileIndex;
-        private int MapScrollbarValue;
+        private int FirstVisibleProfileIndex;
+        private Rectangle ProfileListArea;
         private List<string> ListPlayerProfile;
         private readonly OnlinePlayerBase ActivePlayer;
 
@@ -63,7 +66,9 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             int MenuX = Constants.Width / 2 - MenuWidth / 2;
             int MenuY = Constants.Height / 2 - MenuHeight / 2;
 
-            ProfilesScrollbar = new Scrollbar(sprScrollbar, new Vector2(MenuX + MenuWidth - 120 * Ratio, MenuY + 250 * Ratio), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnProfileScrollbarChange);
+            ProfileListArea = new Rectangle((int)(MenuX + 120 * Ratio), (int)(MenuY + 250 * Ratio), (int)(MenuWidth - 270 * Ratio), (int)(120 * Ratio) * VisibleProfileCount);
+            ProfilesScrollbar = new Scrollbar(sprScrollbarBackground, sprScrollbar, new Vector2(MenuX + MenuWidth - 120 * Ratio, ProfileListArea.Y), Ratio, ProfileListArea.Height,
+                ListPlayerProfile.Count - VisibleProfileCount, OnProfileScrollbarChange);
 
             ConfirmButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Bigger}{Centered}{Color:243, 243, 243, 255}Confirm}}", "Deathmatch/Lobby Menu/Popup/Button Small Blue", new Vector2((int)(MenuX + MenuWidth - 700 * Ratio), (int)(MenuY + MenuHeight - 150 * Ratio)), 4, 1, Ratio, OnButtonOver, OnConfirmButtonPressed);
 
@@ -71,7 +76,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             ArrayUIElement = new IUIElement[]
             {
-                ConfirmButton, CancelButton, ProfilesScrollbar,
+                ProfilesScrollbar, ConfirmButton, CancelButton,
             };
         }
 
@@ -82,24 +87,29 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 ActiveUIElement.Update(gameTime);
             }
 
-            float Ratio = Constants.Height / 2160f;
-            int MenuWidth = (int)(sprBackground.Width * Ratio);
-            int MenuHeight = (int)(sprBackground.Height * Ratio);
-            float MenuX = Constants.Width / 2 - MenuWidth / 2;
-            float MenuY = Constants.Height / 2 - MenuHeight / 2;
+            ProfilesScrollbar.UpdateMouseWheel(ProfileListArea, 1);
 
-            float DrawY = MenuY + 250 * Ratio;
-            for (int CurrentIndex = MapScrollbarValue; CurrentIndex < ListPlayerProfile.Count; CurrentIndex++)
+            int HoveredProfileIndex = GetProfileIndexUnderMouse();
+            if (HoveredProfileIndex >= 0 && InputHelper.InputConfirmPressed())
             {
-                if (InputHelper.InputConfirmPressed()
-                    &&MouseHelper.MouseStateCurrent.X >= MenuX + 120 * Ratio && MouseHelper.MouseStateCurrent.X < MenuX + MenuWidth - 150 * Ratio
-                    && MouseHelper.MouseStateCurrent.Y >= DrawY && MouseHelper.MouseStateCurrent.Y < DrawY + 120 * Ratio)
-                {
-                    SelectedProfileIndex = CurrentIndex;
-                }
-
-                DrawY += 120 * Ratio;
+                SelectedProfileIndex = HoveredProfileIndex;
             }
+        }
+
+        private int GetProfileIndexUnderMouse()
+        {
+            if (!ProfileListArea.Contains(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y))
+            {
+                return -1;
+            }
+
+            int ProfileIndex = FirstVisibleProfileIndex + (MouseHelper.MouseStateCurrent.Y - ProfileListArea.Y) * VisibleProfileCount / ProfileListArea.Height;
+            if (ProfileIndex >= ListPlayerProfile.Count)
+            {
+                return -1;
+            }
+
+            return ProfileIndex;
         }
 
         private void OnButtonOver()
@@ -125,7 +135,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         private void OnProfileScrollbarChange(float ScrollbarValue)
         {
-            MapScrollbarValue = (int)ScrollbarValue;
+            FirstVisibleProfileIndex = (int)Math.Round(ScrollbarValue);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -146,15 +156,15 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             g.Draw(sprPixel, new Rectangle((int)(MenuX + 100 * Ratio), (int)(MenuY + 210 * Ratio), (int)(1900 * Ratio), (int)(2 * Ratio)), BlackText);
             g.Draw(sprPixel, new Rectangle((int)(MenuX + 100 * Ratio), (int)(MenuY + 750 * Ratio), (int)(1900 * Ratio), (int)(2 * Ratio)), BlackText);
 
-            float DrawY = MenuY + 250 * Ratio;
+            float DrawY = ProfileListArea.Y;
 
-            for (int CurrentIndex = MapScrollbarValue; CurrentIndex < ListPlayerProfile.Count; CurrentIndex++)
+            int HoveredProfileIndex = GetProfileIndexUnderMouse();
+            int LastVisibleProfileIndex = Math.Min(ListPlayerProfile.Count, FirstVisibleProfileIndex + VisibleProfileCount);
+            for (int P = FirstVisibleProfileIndex; P < LastVisibleProfileIndex; P++)
             {
-                string ActiveProfileName = ListPlayerProfile[CurrentIndex];
+                string ActiveProfileName = ListPlayerProfile[P];
 
-                if (CurrentIndex == SelectedProfileIndex ||
-                    (MouseHelper.MouseStateCurrent.X >= MenuX + 120 * Ratio && MouseHelper.MouseStateCurrent.X < MenuX + MenuWidth - 150 * Ratio
-                    && MouseHelper.MouseStateCurrent.Y >= DrawY && MouseHelper.MouseStateCurrent.Y < DrawY + 120 * Ratio))
+                if (P == SelectedProfileIndex || P == HoveredProfileIndex)
                 {
                     g.Draw(sprSelector, new Vector2((int)(MenuX + 120 * Ratio), (int)DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
                     g.DrawString(fntOxanimumBold, ActiveProfileName, new Vector2(MenuX + 150 * Ratio, DrawY + 24 * Ratio), WhiteText);
@@ -164,11 +174,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     g.DrawString(fntOxanimumBold, ActiveProfileName, new Vector2(MenuX + 150 * Ratio, DrawY + 24 * Ratio), BlackText);
                 }
 
-                DrawY += 120 * Ratio;
-                if (DrawY >= MenuY + MenuHeight)
-                {
-                    break;
-                }
+                DrawY += ProfileListArea.Height / VisibleProfileCount;
             }
 
             foreach (IUIElement ActiveUIElement in ArrayUIElement)

@@ -174,10 +174,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListActivatedEffect.Clear();
             ActiveTerrain = null;
             BattleTerritory = null;
-            if (Background != null)
-            {
-                Background.Dispose();
-            }
             Background = null;
         }
 

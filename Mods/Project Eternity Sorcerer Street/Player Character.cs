@@ -648,6 +648,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             this.ArrayBaseQuoteSet = (QuoteSet[])Clone.ArrayBaseQuoteSet.Clone();
 
+            this.ListQuoteSetMapName = new List<string>(Clone.ListQuoteSetMapName);
             this.ListQuoteSetVersusName = new List<string>(Clone.ListQuoteSetVersusName);
         }
 

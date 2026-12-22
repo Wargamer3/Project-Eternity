@@ -62,7 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
 
-            MenuList.Update();
+            MenuList.Update(gameTime);
 
             if (InputHelper.InputConfirmPressed())
             {

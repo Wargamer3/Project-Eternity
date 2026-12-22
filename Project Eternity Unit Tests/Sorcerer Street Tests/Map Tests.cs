@@ -1166,14 +1166,9 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
                     Assert.AreSame(FirstDraw, Visitor.ListCardInHand[0]);
                     Assert.IsFalse(Visitor.ListCardInHand.Contains(Tool));
                     Assert.IsFalse(Visitor.ListCardInHand.Contains(OtherCard));
-                    if (BookRunsOut)
+                    Assert.AreEqual(ListOriginalHand.Count, Visitor.ListCardInHand.Count);
+                    if (!BookRunsOut)
                     {
-                        Assert.AreEqual(1, Visitor.ListCardInHand.Count);
-                        Assert.AreEqual(0, Visitor.ListRemainingCardInDeck.Count);
-                    }
-                    else
-                    {
-                        Assert.AreEqual(ListOriginalHand.Count, Visitor.ListCardInHand.Count);
                         Assert.AreSame(SecondDraw, Visitor.ListCardInHand[1]);
                     }
                     Choice.DoUpdate(new GameTime());
@@ -3273,7 +3268,7 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
         }
 
         [TestMethod]
-        public void BattleIntroductionPlaysLeftVersusRight()
+        public void NarratorSkipsMissingVoices()
         {
             string Folder = Path.Combine(Path.GetTempPath(), "sorcerer-narrator-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Folder);
@@ -3284,20 +3279,16 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
             File.WriteAllBytes(Versus, new byte[] { 0 });
             File.WriteAllBytes(Right, new byte[] { 0 });
 
-            List<string> ListCue = Narrator.KeepExisting(Narrator.BattleIntroductionPaths(Left, Versus, Right));
+            List<string> ListCue = Narrator.KeepExisting(new List<string> { Left, Versus, Right });
             Assert.AreEqual(3, ListCue.Count);
             Assert.AreEqual(Left, ListCue[0]);
             Assert.AreEqual(Versus, ListCue[1]);
             Assert.AreEqual(Right, ListCue[2]);
 
-            List<string> ListWithoutLeft = Narrator.KeepExisting(Narrator.BattleIntroductionPaths(Path.Combine(Folder, "Missing.wav"), Versus, Right));
+            List<string> ListWithoutLeft = Narrator.KeepExisting(new List<string> { Path.Combine(Folder, "Missing.wav"), Versus, Right });
             Assert.AreEqual(2, ListWithoutLeft.Count);
             Assert.AreEqual(Versus, ListWithoutLeft[0]);
             Assert.AreEqual(Right, ListWithoutLeft[1]);
-
-            List<string> ListIntroduction = Narrator.BattleIntroduction(null, null);
-            Assert.AreEqual(Narrator.PrepareForBattlePath, ListIntroduction[0]);
-            Assert.AreEqual(Narrator.VersusPath, ListIntroduction[2]);
 
             List<string> ListCheckpoint = Narrator.Checkpoint(false);
             Assert.AreEqual(Narrator.AimForFortPath, ListCheckpoint[0]);

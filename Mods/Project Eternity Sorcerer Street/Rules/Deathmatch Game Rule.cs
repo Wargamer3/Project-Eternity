@@ -158,7 +158,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public List<GameRuleError> Validate(RoomInformations Room)
         {
-            while (Room.ListRoomBot.Count <= Room.MaxNumberOfPlayer)
+            while (Room.ListRoomBot.Count < Room.MaxNumberOfPlayer)
             {
                 Player NewBot = new Player(PlayerManager.OnlinePlayerID, "Bot " + (Room.ListRoomBot.Count + 1), OnlinePlayerBase.PlayerTypes.Bot, false, Room.ListRoomBot.Count, false, Color.Blue);
                 NewBot.InitFirstTimeInventory();
@@ -170,7 +170,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Room.ListRoomBot.RemoveAt(Room.ListRoomBot.Count - 1);
             }
 
-            while (Room.ListRoomPlayer.Count <= Room.MaxNumberOfPlayer)
+            while (Room.ListRoomPlayer.Count < Room.MaxNumberOfPlayer)
             {
                 Room.ListRoomPlayer.Add(null);
             }

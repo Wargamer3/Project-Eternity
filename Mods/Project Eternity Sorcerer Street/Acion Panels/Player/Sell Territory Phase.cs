@@ -54,8 +54,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 else
                 {
-                    UpdateCamera();
-                    SetTarget();
                     if (!MoveCursorToTerrain(gameTime, AIPick))
                     {
                         return;

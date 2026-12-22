@@ -44,6 +44,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Vector3 HitPosition;
         public Vector3 HitVector;
 
+        /// <summary>
+        /// reversed and revers_vec: a blow of the player sent the hit back, and the way it came from.
+        /// </summary>
+        public bool IsSentBack;
+        public Vector3 SentBackVector;
+
         private Vector3 PositionA;
         private Vector3 PositionB;
         private Vector3 OldPositionA;
@@ -83,6 +89,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Origin = Vector3.Zero;
             HitPosition = Vector3.Zero;
             HitVector = Vector3.Zero;
+            IsSentBack = false;
+            SentBackVector = Vector3.Zero;
             PositionA = Vector3.Zero;
             PositionB = Vector3.Zero;
             OldPositionA = Vector3.Zero;
@@ -194,6 +202,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ++StepCount;
             }
+        }
+
+        /// <summary>
+        /// CColPrim::IsReversVec: whether a blow of Max touches this hit.
+        /// </summary>
+        public bool IsMetBy(ActionCollisionPrimitive Blow)
+        {
+            return IsActive && Blow.Attacker == PlayerCharacterId && Vector3.Distance(PositionA, Blow.PositionA) <= 2f * (Radius + 2f * Blow.Radius);
+        }
+
+        /// <summary>
+        /// CColPrim::GetReversVec.
+        /// </summary>
+        public void SendBack()
+        {
+            IsSentBack = true;
+            SentBackVector = OldPositionA - PositionA;
         }
 
         /// <summary>

@@ -1,24 +1,40 @@
+using System;
+using System.Collections.Generic;
+using ProjectEternity.Core;
+
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// A saving throw the defender may reroll. Skirmish.RollDefensiveSave makes it; its result is read once the defender has chosen, which HasResult says.
+    /// A saving throw, played one stage at a time: the creatures of the fight are asked about it before it is rolled (Before Save), it is rolled, twice keeping the
+    /// better when a reaction gives it that fortune, the defender may reroll it (DefensiveRollChoice), then the creatures are asked about its result (Save Result).
+    /// Once its result is known, the predictions made about it take effect. Skirmish.RollDefensiveSave starts it; HasResult says when its result can be read.
+    /// A spell counteracted before the roll isn't saved against: IsNegated says so.
     /// </summary>
-    public sealed class DefensiveSave
+    public sealed class DefensiveSave : EncounterSequence
     {
+        public enum Stages { OfferBeforeSave, RollSave, WaitForReroll, OfferSaveResult }
+
+        public readonly SaveEffect Effect;
+        public readonly PlayerCharacter Defender;
+        public readonly string Save;
         public readonly int DC;
-        private readonly PlayerCharacter Defender;
-        private readonly string Save;
-        private readonly int Natural;
+        private readonly Skirmish Fight;
         private readonly int Bonus;
         private readonly int Penalty;
         private readonly int EffectStatusBonus;
-        private readonly SavingThrowResult OriginalResult;
-        // Null when the defender has no reroll to choose.
-        private readonly DefensiveRollChoice RerollChoice;
+        // The natural roll the result is read from: a fortune or the defender's reroll replaces it.
+        private int Natural;
+        private Stages Stage;
+        private EncounterSaveReactionOffer ReactionOffer;
+        private DefensiveRollChoice RerollChoice;
+        // The result of a save that isn't rolled, as a willing creature that fails. Read only when HasFixedResult.
+        private readonly bool HasFixedResult;
+        private readonly SavingThrowResult FixedResult;
 
-        public DefensiveSave(PlayerCharacter Defender, string Save, int Natural, int Bonus, int Penalty, int DC, int EffectStatusBonus,
-            SavingThrowResult OriginalResult, DefensiveRollChoice RerollChoice)
+        public DefensiveSave(Skirmish Fight, SaveEffect Effect, PlayerCharacter Defender, string Save, int Natural, int Bonus, int Penalty, int DC, int EffectStatusBonus)
         {
+            this.Fight = Fight;
+            this.Effect = Effect;
             this.Defender = Defender;
             this.Save = Save;
             this.Natural = Natural;
@@ -26,23 +42,231 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Penalty = Penalty;
             this.DC = DC;
             this.EffectStatusBonus = EffectStatusBonus;
-            this.OriginalResult = OriginalResult;
-            this.RerollChoice = RerollChoice;
+            Stage = Stages.OfferBeforeSave;
+        }
+
+        // A save with its result already known, without a roll.
+        public DefensiveSave(SaveEffect Effect, PlayerCharacter Defender, string Save, int DC, SavingThrowResult FixedResult)
+        {
+            this.Effect = Effect;
+            this.Defender = Defender;
+            this.Save = Save;
+            this.DC = DC;
+            this.FixedResult = FixedResult;
+            HasFixedResult = true;
+            IsComplete = true;
+        }
+
+        public override void PlayStages()
+        {
+            if (Stage == Stages.OfferBeforeSave)
+            {
+                if (ReactionOffer == null)
+                {
+                    ReactionOffer = new EncounterSaveReactionOffer(Fight, this, EncounterSaveReactionOffer.SaveMoments.BeforeSave);
+                }
+
+                ReactionOffer.PlayStages();
+                if (!ReactionOffer.IsComplete)
+                {
+                    return;
+                }
+
+                ReactionOffer = null;
+                Stage = Stages.RollSave;
+            }
+
+            if (Stage == Stages.RollSave)
+            {
+                if (IsNegated())
+                {
+                    IsComplete = true;
+                    return;
+                }
+
+                RollWithFortune();
+                PlayerCharacter Lender = Effect.Reactions.GetModifierLender(Defender, Save, Bonus);
+                if (Lender != null)
+                {
+                    Fight.ReportOutcome(new CombatLogLine().AddCombatant(Defender).AddText(" uses ").AddCombatant(Lender).AddText("'s ").AddAction(Save).AddText(" modifier."));
+                }
+
+                RerollChoice = Fight.AskDefensiveRoll(Effect.Source, Defender, DefensiveRollKinds.Save, GetResult(Natural).Degree, Natural, UsesFortune());
+                Stage = Stages.WaitForReroll;
+            }
+
+            if (Stage == Stages.WaitForReroll)
+            {
+                if (RerollChoice != null)
+                {
+                    if (!RerollChoice.Completed)
+                    {
+                        return;
+                    }
+
+                    Natural = RerollChoice.SelectedNatural;
+                    RerollChoice = null;
+                }
+
+                ReactionOffer = new EncounterSaveReactionOffer(Fight, this, EncounterSaveReactionOffer.SaveMoments.SaveResult);
+                Stage = Stages.OfferSaveResult;
+            }
+
+            ReactionOffer.PlayStages();
+            if (!ReactionOffer.IsComplete)
+            {
+                return;
+            }
+
+            ReduceEffectDamage();
+            ApplyPredictions();
+            IsComplete = true;
+        }
+
+        // A reaction that gives the save a fortune has it rolled twice, the better kept.
+        private void RollWithFortune()
+        {
+            if (!Effect.Reactions.RollsTwice(Defender))
+            {
+                return;
+            }
+
+            int SecondNatural = RandomHelper.Next(20) + 1;
+            Fight.ReportOutcome(new CombatLogLine().AddCombatant(Defender).AddText(" rolls the ").AddAction(Save).AddText(" save twice: ").AddNumber(Natural).AddText(" and ")
+                .AddNumber(SecondNatural).AddText("."));
+            Natural = Math.Max(Natural, SecondNatural);
+        }
+
+        public bool UsesFortune()
+        {
+            return Effect.Reactions.HasFortune(Defender);
         }
 
         public bool HasResult()
         {
-            return RerollChoice == null || RerollChoice.Completed;
+            return IsComplete;
         }
 
+        // A spell counteracted before the save was rolled: it affects the creature in no way.
+        public bool IsNegated()
+        {
+            return Effect.Spell != null && Effect.Spell.Counteracted;
+        }
+
+        // The result of the save: the degree of its roll, or of a check a reaction rolled for it when better, changed by the effect's own rules,
+        // as its incapacitation, then by the reactions, as an extreme outcome or one degree better.
         public SavingThrowResult GetResult()
         {
-            if (RerollChoice == null || RerollChoice.SelectedNatural == Natural)
+            if (HasFixedResult)
             {
-                return OriginalResult;
+                return FixedResult;
             }
 
-            return Defender.Combat.GetSaveResult(Save, RerollChoice.SelectedNatural, Bonus, Penalty, DC, EffectStatusBonus);
+            return GetResult(Natural);
+        }
+
+        private SavingThrowResult GetResult(int RolledNatural)
+        {
+            SavingThrowResult RolledResult = GetRolledResult(RolledNatural);
+            SaveReactions Reactions = Effect.Reactions;
+            StrikeDegree Degree = Reactions.GetBetterCheckDegree(Defender, RolledResult.Degree, DC);
+            Degree = Effect.AdjustDegree(Defender, Degree, Reactions.GetIncapacitationLevels(Defender));
+            Degree = Reactions.ChangeDegree(Defender, Degree);
+            return new SavingThrowResult(Degree, RolledResult.DamageDivisor);
+        }
+
+        // The roll's own result with the reactions' bonuses and penalties: a lent modifier when it is better, their status and circumstance bonuses, and a status
+        // penalty beyond the defender's own.
+        private SavingThrowResult GetRolledResult(int RolledNatural)
+        {
+            SaveReactions Reactions = Effect.Reactions;
+            int SaveModifier = Bonus;
+            PlayerCharacter Lender = Reactions.GetModifierLender(Defender, Save, Bonus);
+            if (Lender != null)
+            {
+                SaveModifier = Lender.Combat.GetSaveModifier(Save, 0);
+            }
+
+            int ExtraStatusPenalty = Math.Max(0, Reactions.GetStatusPenalty(Defender) - Defender.Combat.GetSaveStatusPenalty(Save));
+            int StatusBonus = Math.Max(EffectStatusBonus, Reactions.GetStatusBonus(Defender));
+            return Defender.Combat.GetSaveResult(Save, RolledNatural, SaveModifier, Penalty + ExtraStatusPenalty, DC, StatusBonus, Reactions.GetCircumstanceBonus(Defender));
+        }
+
+        // How many of the 20 natural rolls would succeed at the save as its reactions stand now, for the AI to judge a reaction by.
+        public int CountAISucceedingNaturals()
+        {
+            int SucceedingCount = 0;
+            for (int N = 1; N <= 20; N++)
+            {
+                if (GetResult(N).Degree >= StrikeDegree.Success)
+                {
+                    SucceedingCount++;
+                }
+            }
+
+            return SucceedingCount;
+        }
+
+        // The creature that takes the outcome of the save: one a reaction put in the defender's place, or the defender.
+        public PlayerCharacter GetAffectedCreature()
+        {
+            PlayerCharacter Substitute = Effect.Reactions.GetSubstitute(Defender);
+            if (Substitute == null)
+            {
+                return Defender;
+            }
+
+            return Substitute;
+        }
+
+        public List<PlayerCharacter> GetSharingCreatures()
+        {
+            return Effect.Reactions.GetSharingCreatures(Defender);
+        }
+
+        // A reaction that lessens the effect's damage to the defender joins the reactions to that damage.
+        private void ReduceEffectDamage()
+        {
+            int Reduction = Effect.Reactions.GetDamageReduction(Defender);
+            if (Reduction > 0 && Effect.DamageReactions != null)
+            {
+                DamageProtection Protection = new DamageProtection(Defender, "All", 0);
+                Protection.DamageReduction = Reduction;
+                Effect.DamageReactions.ListProtection.Add(Protection);
+            }
+        }
+
+        // Each prediction about the save takes effect: right, its reactor gains its bonus to saves; wrong, the defender takes its penalty to saves, for as long as
+        // the spell that made it lasts.
+        private void ApplyPredictions()
+        {
+            bool Succeeded = GetResult().Degree >= StrikeDegree.Success;
+            foreach (SaveReaction Prediction in Effect.Reactions.GetPredictions(Defender))
+            {
+                ActiveSpell PredictionSpell = Prediction.PredictionSpell;
+                PlayerCharacter Affected = Defender;
+                int Value = -Prediction.PredictionAmount;
+                if (Succeeded == Prediction.PredictsSuccess)
+                {
+                    Affected = Prediction.Reactor;
+                    Value = Prediction.PredictionAmount;
+                }
+
+                PredictionSpell.ListModifier.Add(new ActiveSpellModifier("Status", Value, "Fortitude,Reflex,Will"));
+                PredictionSpell.ListAffected.Add(Affected);
+                Prediction.Reactor.ActiveSpells.Add(PredictionSpell);
+                CombatLogLine PredictionLine = new CombatLogLine().AddCombatant(Prediction.Reactor).AddText("'s prediction was ");
+                if (Succeeded == Prediction.PredictsSuccess)
+                {
+                    PredictionLine.AddText("right: ");
+                }
+                else
+                {
+                    PredictionLine.AddText("wrong: ");
+                }
+
+                Fight.ReportOutcome(PredictionLine.AddCombatant(Affected).AddText(" takes ").AddNumber(Value).AddText(" status to saves."));
+            }
         }
     }
 }

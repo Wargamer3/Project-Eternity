@@ -116,19 +116,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public static void CreateBattleBackground(SorcererStreetMap Map, TerrainSorcererStreet Terrain)
+        public static void ShowBattleBackground(SorcererStreetMap Map, TerrainSorcererStreet Terrain)
         {
             if (Map.GlobalSorcererStreetBattleContext.Background != null)
             {
                 return;
             }
 
-            if (Map.Content == null || GameScreen.GraphicsDevice == null)
+            if (Map.BattleBackground == null)
             {
                 return;
             }
 
-            Map.GlobalSorcererStreetBattleContext.Background = new Rendering.BattleBackground(GameScreen.GraphicsDevice, Map.Content, Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex]);
+            Map.BattleBackground.ShowArena(Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex]);
+            Map.GlobalSorcererStreetBattleContext.Background = Map.BattleBackground;
         }
 
         public static void DrawBattleBackground(CustomSpriteBatch g, SorcererStreetBattleContext Context)
@@ -256,15 +257,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map.GlobalSorcererStreetBattleContext.ListBoostCreatureTerritory = ActionPanelBattleBoostPhase.GetBoostCreatures(Map.ListSummonedCreature);
                 if (!Map.IsServer && Map.Content != null && GameScreen.GraphicsDevice != null)
                 {
-                    InvaderCreature.Animation = new SimpleAnimation("Invader", "Invader", InvaderCreature.Creature.sprCard);
-                    InvaderCreature.Animation.Position = new Vector2(37, 48);
-                    InvaderCreature.Animation.Scale = new Vector2(0.6f);
-                    DefenderCreature.Animation = new SimpleAnimation("Defender", "Defender", ActiveTerrain.DefendingCreature.sprCard);
-                    DefenderCreature.Animation.Position = new Vector2(Constants.Width - 282, 48);
-                    DefenderCreature.Animation.Scale = new Vector2(0.6f);
+                    InvaderCreature.Animation = CreatureCardAnimation.CreateStandingCard(InvaderCreature.Creature, false);
+                    DefenderCreature.Animation = CreatureCardAnimation.CreateStandingCard(ActiveTerrain.DefendingCreature, true);
                 }
 
-                CreateBattleBackground(Map, ActiveTerrain);
+                ShowBattleBackground(Map, ActiveTerrain);
                 InvaderCreature.Creature.CurrentHP = InvaderHP;
                 InvaderCreature.Creature.CurrentST = InvaderST;
                 DefenderCreature.Creature.CurrentHP = DefenderHP;
@@ -527,29 +524,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int Y = Convert.ToInt32(Math.Truncate((165 * Ratio)));
             int BoxX = Constants.Width / 16;
             int BoxWidth = Constants.Width - Constants.Width / 8;
-            g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), 1f, SpriteEffects.None, 0f);
-            Y += 23;
+            g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), Ratio, SpriteEffects.None, 0f);
+            Y += Convert.ToInt32(Math.Truncate(23 * Ratio));
             MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Constants.Height / 5, 1);
             Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
             g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
             g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.DefenderCreature.Owner.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
             Y = Convert.ToInt32(Math.Truncate((225 * Ratio)));
             g.DrawLine(GameScreen.sprPixel, new Vector2(Constants.Width / 12, Y), new Vector2(Constants.Width - Constants.Width / 12, Y), Color.White);
-            g.Draw(BattleAssets.sprVS, new Vector2(Constants.Width / 2, Y + 50 * Ratio), null, Color.White, 0f, new Vector2(BattleAssets.sprVS.Width / 2, BattleAssets.sprVS.Height / 2), 1f, SpriteEffects.None, 0f);
+            g.Draw(BattleAssets.sprVS, new Vector2(Constants.Width / 2, Y + 50 * Ratio), null, Color.White, 0f, new Vector2(BattleAssets.sprVS.Width / 2, BattleAssets.sprVS.Height / 2), Ratio, SpriteEffects.None, 0f);
             int IconX = BoxX + Convert.ToInt32(Math.Truncate((30 * Ratio)));
             Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
             foreach (Texture2D ActiveIcon in Battle.InvaderCreature.Creature.GetIcons(CardSymbols.Symbols))
             {
-                g.Draw(ActiveIcon, new Vector2(IconX, Y), Color.White);
-                IconX += ActiveIcon.Width + 10;
+                g.Draw(ActiveIcon, new Vector2(IconX, Y), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+                IconX += Convert.ToInt32(Math.Truncate((ActiveIcon.Width + 10) * Ratio));
             }
 
             IconX = BoxX + BoxWidth - Convert.ToInt32(Math.Truncate((30 * Ratio)));
             foreach (Texture2D ActiveIcon in Battle.DefenderCreature.Creature.GetIcons(CardSymbols.Symbols))
             {
-                IconX -= ActiveIcon.Width;
-                g.Draw(ActiveIcon, new Vector2(IconX, Y), Color.White);
-                IconX -= 10;
+                IconX -= Convert.ToInt32(Math.Truncate(ActiveIcon.Width * Ratio));
+                g.Draw(ActiveIcon, new Vector2(IconX, Y), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+                IconX -= Convert.ToInt32(Math.Truncate(10 * Ratio));
             }
 
             Y = Convert.ToInt32(Math.Truncate((230 * Ratio)));

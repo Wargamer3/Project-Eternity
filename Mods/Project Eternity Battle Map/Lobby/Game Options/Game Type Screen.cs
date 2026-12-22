@@ -35,10 +35,15 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         private Scrollbar GametypeScrollbar;
 
+        private const int ListBottomY = 2100;
+        private const int ScrollbarX = 1741;
+        private const int GametypesPerWheelNotch = 3;
+
         private readonly RoomInformations Room;
         private readonly GameOptionsScreen Owner;
 
         int PanelY;
+        private int PanelBottomY;
         int PanelWidth;
 
         int LeftPanelX;
@@ -48,7 +53,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         int LineOffsetY;
 
         protected GametypeCategory[] ArrayGametypeCategory;
-        private int GametypeScrollbarValue;
+        private int FirstVisibleGametypeIndex;
+        private Rectangle GametypeListArea;
         protected GameModeInfo SelectedGametype;
 
         public GameOptionsGametypeScreen(RoomInformations Room, GameOptionsScreen Owner)
@@ -83,7 +89,64 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             FirstLineOffsetY = (int)(30 * Ratio);
             LineOffsetY = (int)(76 * Ratio);
 
-            GametypeScrollbar = new Scrollbar(sprScrollbar, new Vector2(LeftPanelX + PanelWidth, PanelY), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnGametypeScrollbarChange);
+            PanelBottomY = (int)(ListBottomY * Ratio);
+            GametypeListArea = new Rectangle(LeftPanelX, PanelY, (int)(ScrollbarX * Ratio) - LeftPanelX, PanelBottomY - PanelY);
+            GametypeScrollbar = new Scrollbar(sprScrollbarBackground, sprScrollbar, new Vector2(ScrollbarX * Ratio, PanelY + HeaderOffsetY + FirstLineOffsetY), Ratio,
+                PanelBottomY - PanelY - HeaderOffsetY - FirstLineOffsetY, GetHiddenGametypeCount(), OnGametypeScrollbarChange);
+        }
+
+        /// <summary>
+        /// Count how many game types must leave the top of the list to show the last one.
+        /// </summary>
+        private int GetHiddenGametypeCount()
+        {
+            int HiddenGametypeCount = 0;
+            while (GetListHeight(HiddenGametypeCount) > PanelBottomY - PanelY)
+            {
+                ++HiddenGametypeCount;
+            }
+
+            return HiddenGametypeCount;
+        }
+
+        private int GetListHeight(int HiddenGametypeCount)
+        {
+            int ListHeight = 0;
+            foreach (GametypeCategory ActiveCategory in ArrayGametypeCategory)
+            {
+                int VisibleGametypeCount = ActiveCategory.ArrayGametype.Length - HiddenGametypeCount;
+                if (VisibleGametypeCount <= 0)
+                {
+                    HiddenGametypeCount -= ActiveCategory.ArrayGametype.Length;
+                    continue;
+                }
+
+                if (ListHeight > 0)
+                {
+                    ListHeight += CategoryOffsetY;
+                }
+
+                ListHeight += HeaderOffsetY + GetCategoryBoxHeight(VisibleGametypeCount);
+                HiddenGametypeCount = 0;
+            }
+
+            return ListHeight;
+        }
+
+        private int GetCategoryBoxHeight(int VisibleGametypeCount)
+        {
+            float Ratio = Constants.Height / 2160f;
+            return VisibleGametypeCount * LineOffsetY + FirstLineOffsetY + (int)(sprFrameTop.Height * 2 * Ratio);
+        }
+
+        /// <summary>
+        /// Count how many game types of a category fit between its first line and the bottom of the panel.
+        /// </summary>
+        private int GetVisibleGametypeCount(GametypeCategory ActiveCategory, int FirstGametypeIndex, float FirstLineY)
+        {
+            float Ratio = Constants.Height / 2160f;
+            int FittingGametypeCount = (int)((PanelBottomY - sprFrameTop.Height * 2 * Ratio - FirstLineY) / LineOffsetY);
+            return Math.Max(0, Math.Min(FittingGametypeCount, ActiveCategory.ArrayGametype.Length - FirstGametypeIndex));
         }
 
         protected virtual void LoadGameTypes()
@@ -127,50 +190,49 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public override void Update(GameTime gameTime)
         {
             GametypeScrollbar.Update(gameTime);
+            GametypeScrollbar.UpdateMouseWheel(GametypeListArea, GametypesPerWheelNotch);
 
-            SelectGametype();
+            if (InputHelper.InputConfirmPressed())
+            {
+                SelectGametypeUnderMouse();
+            }
         }
 
-        private void SelectGametype()
+        private void SelectGametypeUnderMouse()
         {
             float DrawY = PanelY;
-            int CurrentIndex = 0;
-            for (int G = 0; G < ArrayGametypeCategory.Length; ++G)
+            int HiddenGametypeCount = FirstVisibleGametypeIndex;
+            for (int C = 0; C < ArrayGametypeCategory.Length; ++C)
             {
-                DrawY += HeaderOffsetY;
-                DrawY += FirstLineOffsetY;
+                GameModeInfo[] ArrayGametype = ArrayGametypeCategory[C].ArrayGametype;
+                if (HiddenGametypeCount >= ArrayGametype.Length)
+                {
+                    HiddenGametypeCount -= ArrayGametype.Length;
+                    continue;
+                }
 
-                if (SelectGametype(ArrayGametypeCategory[G], ref CurrentIndex, ref DrawY))
-                    break;
+                DrawY += HeaderOffsetY + FirstLineOffsetY;
+                int VisibleGametypeCount = GetVisibleGametypeCount(ArrayGametypeCategory[C], HiddenGametypeCount, DrawY);
+                for (int G = HiddenGametypeCount; G < HiddenGametypeCount + VisibleGametypeCount; ++G)
+                {
+                    if (IsGametypeUnderMouse(DrawY) && ArrayGametype[G].IsUnlocked)
+                    {
+                        SelectGametype(C, G);
+                        return;
+                    }
+
+                    DrawY += LineOffsetY;
+                }
 
                 DrawY += CategoryOffsetY;
+                HiddenGametypeCount = 0;
             }
         }
 
-        private bool SelectGametype(GametypeCategory ActiveCategory, ref int CurrentIndex, ref float DrawY)
+        private bool IsGametypeUnderMouse(float GametypeY)
         {
-            ++CurrentIndex;
-
-            for (int G = 0; G < ActiveCategory.ArrayGametype.Length; ++G)
-            {
-                if (CurrentIndex >= GametypeScrollbarValue && ActiveCategory.ArrayGametype[G].IsUnlocked)
-                {
-                    if (MouseHelper.MouseStateCurrent.X >= LeftPanelX && MouseHelper.MouseStateCurrent.X < LeftPanelX + PanelWidth
-                        && MouseHelper.MouseStateCurrent.Y >= DrawY && MouseHelper.MouseStateCurrent.Y < DrawY + LineOffsetY
-                        && InputHelper.InputConfirmPressed())
-                    {
-                        SelectedGametype = ActiveCategory.ArrayGametype[G];
-                        Room.GameMode = SelectedGametype.Name;
-                        Owner.OnGametypeUpdate();
-                        return true;
-                    }
-                }
-
-                DrawY += LineOffsetY;
-                ++CurrentIndex;
-            }
-
-            return false;
+            return MouseHelper.MouseStateCurrent.X >= GametypeListArea.X && MouseHelper.MouseStateCurrent.X < GametypeListArea.Right
+                && MouseHelper.MouseStateCurrent.Y >= GametypeY && MouseHelper.MouseStateCurrent.Y < GametypeY + LineOffsetY;
         }
 
         public void SelectGametype(int CategoryIndex, int GametypeIndex)
@@ -182,7 +244,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         private void OnGametypeScrollbarChange(float ScrollbarValue)
         {
-            GametypeScrollbarValue = (int)ScrollbarValue;
+            FirstVisibleGametypeIndex = (int)Math.Round(ScrollbarValue);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -194,11 +256,18 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             g.Draw(sprFrameDescription, new Vector2(2280 * Ratio, DrawY + 78 * Ratio), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
 
-            int CurrentIndex = 0;
-            for (int G = 0; G < ArrayGametypeCategory.Length; ++G)
+            int HiddenGametypeCount = FirstVisibleGametypeIndex;
+            foreach (GametypeCategory ActiveCategory in ArrayGametypeCategory)
             {
-                DrawGametypeCategory(g, ArrayGametypeCategory[G], ref CurrentIndex, ref DrawY);
+                if (HiddenGametypeCount >= ActiveCategory.ArrayGametype.Length)
+                {
+                    HiddenGametypeCount -= ActiveCategory.ArrayGametype.Length;
+                    continue;
+                }
+
+                DrawGametypeCategory(g, ActiveCategory, HiddenGametypeCount, ref DrawY);
                 DrawY += CategoryOffsetY;
+                HiddenGametypeCount = 0;
             }
 
             if (SelectedGametype != null)
@@ -217,48 +286,46 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             GametypeScrollbar.Draw(g);
         }
 
-        private void DrawGametypeCategory(CustomSpriteBatch g, GametypeCategory ActiveCategory, ref int CurrentIndex, ref float DrawY)
+        private void DrawGametypeCategory(CustomSpriteBatch g, GametypeCategory ActiveCategory, int FirstGametypeIndex, ref float DrawY)
         {
             float Ratio = Constants.Height / 2160f;
+            int VisibleGametypeCount = GetVisibleGametypeCount(ActiveCategory, FirstGametypeIndex, DrawY + HeaderOffsetY + FirstLineOffsetY);
+            if (VisibleGametypeCount == 0)
+            {
+                return;
+            }
+
             Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
 
             g.DrawStringMiddleAligned(fntOxanimumBold, ActiveCategory.Category, new Vector2(LeftPanelX + PanelWidth / 2, DrawY), ColorText);
             DrawY += HeaderOffsetY;
 
-            int BoxHeight = (int)(ActiveCategory.ArrayGametype.Length * LineOffsetY + FirstLineOffsetY);
+            int BoxHeight = VisibleGametypeCount * LineOffsetY + FirstLineOffsetY;
 
             g.Draw(sprFrameTop, new Vector2(364 * Ratio, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
             g.Draw(sprPixel, new Rectangle((int)(364 * Ratio), (int)(DrawY + sprFrameTop.Height * Ratio), (int)(sprFrameTop.Width * Ratio), BoxHeight), null, ColorBox, 0f, Vector2.Zero, SpriteEffects.None, 0.9f);
             g.Draw(sprFrameTop, new Vector2(364 * Ratio, DrawY + sprFrameTop.Height * Ratio + BoxHeight), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.FlipVertically, 0.9f);
 
             DrawY += FirstLineOffsetY;
-            ++CurrentIndex;
 
-            for (int G = 0; G < ActiveCategory.ArrayGametype.Length; ++G)
+            for (int G = FirstGametypeIndex; G < FirstGametypeIndex + VisibleGametypeCount; ++G)
             {
-                if (CurrentIndex >= GametypeScrollbarValue)
+                if (ActiveCategory.ArrayGametype[G].IsUnlocked)
                 {
-                    if (ActiveCategory.ArrayGametype[G].IsUnlocked)
+                    if (SelectedGametype == ActiveCategory.ArrayGametype[G] || (IsGametypeUnderMouse(DrawY) && Owner.IsOnTop))
                     {
-                        if (SelectedGametype == ActiveCategory.ArrayGametype[G]
-                            || (MouseHelper.MouseStateCurrent.X >= LeftPanelX && MouseHelper.MouseStateCurrent.X < LeftPanelX + PanelWidth
-                                && MouseHelper.MouseStateCurrent.Y >= DrawY && MouseHelper.MouseStateCurrent.Y < DrawY + LineOffsetY
-                                && Owner.IsOnTop))
-                        {
-                            g.Draw(sprHighlight, new Vector2(400 * Ratio, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.8f);
-                        }
+                        g.Draw(sprHighlight, new Vector2(400 * Ratio, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.8f);
+                    }
 
-                        g.DrawString(fntOxanimumRegular, ActiveCategory.ArrayGametype[G].Name, new Vector2(LeftPanelX + 5, DrawY), ColorText);
-                    }
-                    else
-                    {
-                        g.DrawString(fntOxanimumRegular, ActiveCategory.ArrayGametype[G].Name, new Vector2(LeftPanelX + 5, DrawY), Color.Gray);
-                    }
+                    g.DrawString(fntOxanimumRegular, ActiveCategory.ArrayGametype[G].Name, new Vector2(LeftPanelX + 5, DrawY), ColorText);
+                }
+                else
+                {
+                    g.DrawString(fntOxanimumRegular, ActiveCategory.ArrayGametype[G].Name, new Vector2(LeftPanelX + 5, DrawY), Color.Gray);
                 }
 
                 DrawY += LineOffsetY;
-                ++CurrentIndex;
             }
         }
 

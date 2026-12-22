@@ -161,7 +161,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(Map.fntMenuText, "Insufficient magic", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), Color.White);
             g.DrawString(Map.fntMenuText, "Give up symbols", new Vector2(WindowX + 70 * Ratio, WindowY + 60 * Ratio), SymbolsColor);
             g.DrawString(Map.fntMenuText, "Give up territory", new Vector2(WindowX + 70 * Ratio, WindowY + 96 * Ratio), TerritoryColor);
-            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * ActionMenuCursor) * Ratio));
+            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * ActionMenuCursor) * Ratio), Ratio);
         }
     }
 }

@@ -63,7 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivatePassive()
         {
-            List<string> ListTerrainType = Params.Map.TerrainHolder.ListTerrainType;
+            List<string> ListTerrainType = Params.GlobalContext.TerrainHolder.ListTerrainType;
             int OwnedTerritories = 0;
             if (_Target == Targets.SpellUser)
             {

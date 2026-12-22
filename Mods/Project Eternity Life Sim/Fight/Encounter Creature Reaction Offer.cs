@@ -1,0 +1,287 @@
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// Asks creatures about their reactions to what happens to one creature: the creature itself when a hurt would bring it to 0 Hit Points; the other creatures in the
+    /// fight's order once it did, when it would die, once it died and once it gained a condition; every creature, the falling one first, when it lands from a fall.
+    /// Each creature is asked about its reactions in turn until it uses one or declines them all, and a reaction used is over before the next creature is asked
+    /// (EncounterReactionFollowUp). What the reactions do is kept on the hurt (HurtEvent), the death (CreatureDeath) or the landing (FallLanding), and the asking stops
+    /// once a reaction kept the creature from 0 Hit Points, from dying or from the fall's damage.
+    /// </summary>
+    public sealed class EncounterCreatureReactionOffer : EncounterSequence
+    {
+        public enum CreatureMoments { WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult }
+
+        private readonly Skirmish Fight;
+        private readonly CreatureMoments Moment;
+        private readonly string MomentRequirementName;
+        private readonly PlayerCharacter Creature;
+        // The hurt the creature takes. Null at the moments of its death.
+        private readonly HurtEvent Hurt;
+        // The creature's death. Null at the moments of its hurt.
+        private readonly CreatureDeath Death;
+        // The creature's landing from a fall. Null at the other moments.
+        private readonly FallLanding Landing;
+        // The condition the creature gained. Null at the other moments.
+        private readonly ActiveCondition GainedCondition;
+        // The check the creature rolled. Null at the other moments.
+        private readonly CheckEvent Check;
+        private readonly ReactionTrigger Trigger;
+        private readonly List<PlayerCharacter> ListReactor;
+        private readonly List<CharacterReaction> ListReactorReaction;
+        private int NextReactorIndex;
+        private int NextReactionIndex;
+        private PlayerCharacter ActiveReactor;
+        private CharacterReaction OfferedReaction;
+        private EncounterDecision ReactionDecision;
+        private SpellTargetChoice ReactionTargetChoice;
+        private EncounterReactionFollowUp ReactionFollowUp;
+
+        public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, HurtEvent Hurt)
+            : this(Fight, Moment, Hurt.Target, Hurt, null, null, null, null)
+        {
+        }
+
+        public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, CreatureDeath Death)
+            : this(Fight, Moment, Death.Creature, null, Death, null, null, null)
+        {
+        }
+
+        public EncounterCreatureReactionOffer(Skirmish Fight, FallLanding Landing)
+            : this(Fight, CreatureMoments.LandsFromFall, Landing.Creature, null, null, Landing, null, null)
+        {
+        }
+
+        public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter Creature, ActiveCondition GainedCondition)
+            : this(Fight, CreatureMoments.GainsCondition, Creature, null, null, null, GainedCondition, null)
+        {
+        }
+
+        public EncounterCreatureReactionOffer(Skirmish Fight, CheckEvent Check)
+            : this(Fight, CreatureMoments.CheckResult, Check.Creature, null, null, null, null, Check)
+        {
+        }
+
+        private EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, PlayerCharacter Creature, HurtEvent Hurt, CreatureDeath Death, FallLanding Landing,
+            ActiveCondition GainedCondition, CheckEvent Check)
+        {
+            this.Fight = Fight;
+            this.Moment = Moment;
+            this.Creature = Creature;
+            this.Hurt = Hurt;
+            this.Death = Death;
+            this.Landing = Landing;
+            this.GainedCondition = GainedCondition;
+            this.Check = Check;
+            MomentRequirementName = GetMomentRequirementName(Moment);
+            Trigger = new ReactionTrigger(Creature, Hurt, Death, Landing, GainedCondition, Check);
+            ListReactor = new List<PlayerCharacter>();
+            ListReactorReaction = new List<CharacterReaction>();
+            // The creature is asked first about a hurt that would bring it to 0 Hit Points, and only it, and first about its landing; the others about the rest.
+            if (Moment == CreatureMoments.WouldBeReducedToZeroHitPoints || Moment == CreatureMoments.LandsFromFall)
+            {
+                ListReactor.Add(Creature);
+            }
+
+            if (Moment == CreatureMoments.WouldBeReducedToZeroHitPoints)
+            {
+                return;
+            }
+
+            foreach (PlayerCharacter Body in Fight.Bodies)
+            {
+                if (Body != Creature)
+                {
+                    ListReactor.Add(Body);
+                }
+            }
+        }
+
+        private static string GetMomentRequirementName(CreatureMoments Moment)
+        {
+            switch (Moment)
+            {
+                case CreatureMoments.WouldBeReducedToZeroHitPoints:
+                    return LifeSimRequirement.WouldBeReducedToZeroHitPointsRequirementName;
+
+                case CreatureMoments.ReducedToZeroHitPoints:
+                    return LifeSimRequirement.ReducedToZeroHitPointsRequirementName;
+
+                case CreatureMoments.WouldDie:
+                    return LifeSimRequirement.WouldDieRequirementName;
+
+                case CreatureMoments.Dies:
+                    return LifeSimRequirement.DiesRequirementName;
+
+                case CreatureMoments.LandsFromFall:
+                    return LifeSimRequirement.LandsFromFallRequirementName;
+
+                case CreatureMoments.GainsCondition:
+                    return LifeSimRequirement.GainsConditionRequirementName;
+
+                default:
+                    return LifeSimRequirement.CheckResultRequirementName;
+            }
+        }
+
+        public override void PlayStages()
+        {
+            while (!IsComplete)
+            {
+                if (ReactionFollowUp != null)
+                {
+                    ReactionFollowUp.PlayStages();
+                    if (!ReactionFollowUp.IsComplete)
+                    {
+                        return;
+                    }
+
+                    ReactionFollowUp = null;
+                }
+                else if (ReactionTargetChoice != null)
+                {
+                    if (!ReactionTargetChoice.Answered)
+                    {
+                        return;
+                    }
+
+                    PlayerCharacter ChosenTarget = ReactionTargetChoice.ChosenTarget;
+                    ReactionTargetChoice = null;
+                    if (ChosenTarget != null)
+                    {
+                        UseOfferedReaction(ChosenTarget);
+                    }
+                }
+                else if (ReactionDecision != null)
+                {
+                    if (!ReactionDecision.Answered)
+                    {
+                        return;
+                    }
+
+                    bool Accepted = ReactionDecision.Accepted;
+                    ReactionDecision = null;
+                    if (Accepted)
+                    {
+                        UseOfferedReaction(OfferedReaction.GetCastTarget(Fight, Trigger));
+                    }
+                }
+                else if (IsSettled())
+                {
+                    IsComplete = true;
+                }
+                else if (NextReactionIndex < ListReactorReaction.Count)
+                {
+                    OfferedReaction = ListReactorReaction[NextReactionIndex];
+                    NextReactionIndex++;
+                    OfferReaction();
+                }
+                else if (NextReactorIndex < ListReactor.Count)
+                {
+                    ActiveReactor = ListReactor[NextReactorIndex];
+                    NextReactorIndex++;
+                    ListReactorReaction.Clear();
+                    NextReactionIndex = 0;
+                    if (ActiveReactor.CurrentHP > 0)
+                    {
+                        ListReactorReaction.AddRange(ActiveReactor.GetReactions());
+                    }
+                }
+                else
+                {
+                    IsComplete = true;
+                }
+            }
+        }
+
+        // True once a reaction kept the creature from 0 Hit Points before the hurt, from dying, or from the fall's damage.
+        private bool IsSettled()
+        {
+            switch (Moment)
+            {
+                case CreatureMoments.WouldBeReducedToZeroHitPoints:
+                    return !FightRoll.WouldReduceToZeroHitPoints(Hurt);
+
+                case CreatureMoments.WouldDie:
+                    return Death.IsPrevented;
+
+                case CreatureMoments.LandsFromFall:
+                    return Landing.IsDamagePrevented;
+
+                default:
+                    return false;
+            }
+        }
+
+        private string GetTriggerText()
+        {
+            switch (Moment)
+            {
+                case CreatureMoments.WouldBeReducedToZeroHitPoints:
+                    return Creature.Name + " would be reduced to 0 Hit Points.";
+
+                case CreatureMoments.ReducedToZeroHitPoints:
+                    return Creature.Name + " is reduced to 0 Hit Points.";
+
+                case CreatureMoments.WouldDie:
+                    return Creature.Name + " would die.";
+
+                case CreatureMoments.Dies:
+                    return Creature.Name + " dies.";
+
+                case CreatureMoments.LandsFromFall:
+                    return Creature.Name + " lands from a fall of " + Landing.FallFeet.ToString("0") + " feet.";
+
+                case CreatureMoments.GainsCondition:
+                    return Creature.Name + " becomes " + GainedCondition.Name.ToLowerInvariant() + ".";
+
+                default:
+                    return Creature.Name + "'s " + CheckEvent.GetRollName(Check.Kind, Check.SkillName) + " roll: " + Check.Degree + ".";
+            }
+        }
+
+        // Asks the reactor about the offered reaction when it can use it: which creature to cast it at for a spell that needs one, or else whether to use it.
+        // The AI skips a reaction it finds not worth it.
+        private void OfferReaction()
+        {
+            if (!Fight.HasReaction(ActiveReactor, OfferedReaction.ReactionName) || !CanUseOfferedReaction()
+                || (OverworldEncounter.GetManualUser(ActiveReactor) == null && !OfferedReaction.IsWorthAI(Fight, MomentRequirementName, Trigger)))
+            {
+                return;
+            }
+
+            List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
+            if (ListTargetChoice.Count > 0)
+            {
+                ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, GetTriggerText(), OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.CastSpell.Defense != Spell.Defenses.None);
+                return;
+            }
+
+            ReactionDecision = Fight.AskCombatDecision(ActiveReactor, GetTriggerText(), "Use " + OfferedReaction.ReactionName, "Decline");
+        }
+
+        // The answer can come later: the reactor must still have the reaction and be able to use it. Once it used one, it is asked about no other.
+        private void UseOfferedReaction(PlayerCharacter CastTarget)
+        {
+            if (OfferedReaction.IsKept() && CanUseOfferedReaction() && Fight.SpendReaction(ActiveReactor, OfferedReaction.ReactionName))
+            {
+                EncounterSequence ReactionCast = OfferedReaction.Activate(Fight, MomentRequirementName, Trigger, CastTarget);
+                ReactionFollowUp = new EncounterReactionFollowUp(Fight, OfferedReaction, CastTarget, ReactionCast);
+                NextReactionIndex = ListReactorReaction.Count;
+            }
+        }
+
+        // The contexts the reaction's requirements read: the reactor facing the creature the moment is about.
+        private bool CanUseOfferedReaction()
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            BattleContext.Self = ActiveReactor;
+            BattleContext.Opponent = Creature;
+            BattleContext.Roll = null;
+            BattleContext.Fight = Fight;
+            BattleContext.ThreatenedCreature = Creature;
+            return OfferedReaction.CanUse(Fight, MomentRequirementName, Trigger);
+        }
+    }
+}

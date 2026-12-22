@@ -13,6 +13,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.UpdateTotalMagic();
         }
 
+        public static void SendSurvivingInvaderToHand(BattleCreatureInfo Invader)
+        {
+            if (Invader.Creature.CurrentHP > 0 && !Invader.DisplacedFromBattle)
+            {
+                Invader.DisplacedFromBattle = true;
+                Invader.ExitDestination = SorcererStreetBattleContext.BattleExitDestinations.Hand;
+            }
+        }
+
         public static void ReturnDisplacedCreatureToHand(SorcererStreetBattleContext Battle, BattleCreatureInfo DisplacedCreature, SorcererStreetBattleParams Params)
         {
             if (DisplacedCreature == null || !DisplacedCreature.DisplacedFromBattle || DisplacedCreature.DisplacementResolved

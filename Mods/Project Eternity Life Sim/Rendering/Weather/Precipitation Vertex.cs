@@ -3,8 +3,8 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A corner of one snow flake or rain streak. Seed holds the particle's fixed random place in its box and its layer; Corner runs
-    // from -1 to 1 across the quad.
+    // A corner of one snow flake, rain streak or puff of spray. Seed holds the particle's fixed random numbers, which place a flake or a
+    // streak in its box; Corner runs from -1 to 1 across the quad.
     public struct PrecipitationVertex : IVertexType
     {
         public Vector4 Seed;

@@ -19,11 +19,64 @@
     <Compile Include="$(RuntimeSource)Cinematic Playback.cs"><Link>Shared\Cinematic Playback.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cinematic Stage.cs"><Link>Shared\Cinematic Stage.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Key Index.cs"><Link>Shared\Scene Key Index.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Scene Lens Track.cs"><Link>Shared\Scene Lens Track.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Camera Value Track.cs"><Link>Shared\Scene Camera Value Track.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Rotation Track.cs"><Link>Shared\Scene Rotation Track.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Vector Track.cs"><Link>Shared\Scene Vector Track.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cinematic Stage Model.cs"><Link>Shared\Cinematic Stage Model.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematic World.cs"><Link>Shared\Cinematic World.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematic World Character.cs"><Link>Shared\Cinematic World Character.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene World Model.cs"><Link>Shared\Scene World Model.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Motion.cs"><Link>Shared\Scene Motion.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Motion Segment.cs"><Link>Shared\Scene Motion Segment.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Dialogue Motion.cs"><Link>Shared\Scene Dialogue Motion.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Moving Key.cs"><Link>Shared\Scene Moving Key.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Key Easing.cs"><Link>Shared\Scene Key Easing.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Key Setting.cs"><Link>Shared\Scene Key Setting.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Key Speed.cs"><Link>Shared\Scene Key Speed.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Key Movement.cs"><Link>Shared\Scene Key Movement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Mouth Texture.cs"><Link>Shared\Scene Mouth Texture.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Mouth Key.cs"><Link>Shared\Scene Mouth Key.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Voice Mouth Movement.cs"><Link>Shared\Voice Mouth Movement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Clip Timing.cs"><Link>Shared\Scene Clip Timing.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Shadow.cs"><Link>Shared\Scene Shadow.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Section.cs"><Link>Shared\Scene Section.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Camera Roll.cs"><Link>Shared\Scene Camera Roll.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Camera Follow.cs"><Link>Shared\Scene Camera Follow.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Camera Focus.cs"><Link>Shared\Scene Camera Focus.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Focus.cs"><Link>Shared\Scene Focus.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Focus Blur.cs"><Link>Shared\Scene Focus Blur.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Color Filter.cs"><Link>Shared\Scene Color Filter.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Color Grade.cs"><Link>Shared\Scene Color Grade.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Gesture.cs"><Link>Shared\Scene Gesture.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Colors.cs"><Link>Shared\Scene Colors.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Compute Pass.cs"><Link>Shared\Scene Compute Pass.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Stage Picture.cs"><Link>Shared\Scene Stage Picture.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Camera Pose.cs"><Link>Shared\Scene Camera Pose.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cinematic Scene Cues.cs"><Link>Shared\Cinematic Scene Cues.cs</Link></Compile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Focus Measure Blur.cso">
+      <LogicalName>Scene Focus Measure Blur.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Focus Measure Blur Samples.cso">
+      <LogicalName>Scene Focus Measure Blur Samples.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Focus Shrink Stage.cso">
+      <LogicalName>Scene Focus Shrink Stage.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Focus Measure Tiles.cso">
+      <LogicalName>Scene Focus Measure Tiles.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Focus Blur Stage.cso">
+      <LogicalName>Scene Focus Blur Stage.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Focus Combine Stage.cso">
+      <LogicalName>Scene Focus Combine Stage.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Colors.cso">
+      <LogicalName>Scene Colors.cso</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <Import Project="..\UwpLibrary.targets" />
 </Project>

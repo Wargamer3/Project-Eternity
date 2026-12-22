@@ -57,10 +57,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// Uses (or, with Apply false, tries) the item of Slot on Target: Member for a character or the ridepod, TargetWeapon (held by Member) for a
         /// weapon. Max and Monica are both given for the Double Pudding. Returns how many effects the item had; Sound is the system sound of
-        /// the use, -1 for none.
+        /// the use, -1 for none. A character healed counts against FloorTask (needed with Apply only).
         /// </summary>
         public static int Use(PartyBagSlot Slot, DarkCloud2ItemTable ItemTable, Targets Target, ActionPartyMember Member, OwnedWeapon TargetWeapon,
-            ActionPartyMember Max, ActionPartyMember Monica, bool Apply, Random LevelRandom, out int Sound)
+            ActionPartyMember Max, ActionPartyMember Monica, bool Apply, Random LevelRandom, ActionFloorTask FloorTask, out int Sound)
         {
             Sound = -1;
             if (Slot == null || Slot.IsEmpty)
@@ -79,7 +79,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             switch (Target)
             {
                 case Targets.Character:
-                    UseOnCharacter(Info, Member, Max, Monica, Apply, ref Count, ref Used, ref Sound);
+                    UseOnCharacter(Info, Member, Max, Monica, Apply, FloorTask, ref Count, ref Used, ref Sound);
                     break;
 
                 case Targets.Weapon:
@@ -109,7 +109,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Max and Monica, then the life the item restores (value[0]); a fallen character eats nothing.
         /// </summary>
         private static void UseOnCharacter(DarkCloud2ItemInfo Info, ActionPartyMember Member, ActionPartyMember Max, ActionPartyMember Monica,
-            bool Apply, ref int Count, ref int Used, ref int Sound)
+            bool Apply, ActionFloorTask FloorTask, ref int Count, ref int Used, ref int Sound)
         {
             if (Member == null || ((Info.TargetFlags & (DarkCloud2ItemInfo.TargetMax | DarkCloud2ItemInfo.TargetMonica)) == 0
                 && (Info.TargetFlags & DarkCloud2ItemInfo.TargetMonster) == 0))
@@ -159,6 +159,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         ++Used;
                         Member.HP = Member.MaximumHP;
                         Member.Status.Flags = 0;
+                        FloorTask.Actions |= ActionFloorTask.ActionHeal;
                         Sound = SoundRecover;
                     }
                 }
@@ -191,6 +192,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                             Monica.HP = Monica.MaximumHP;
                         }
 
+                        FloorTask.Actions |= ActionFloorTask.ActionHeal;
                         Sound = SoundRecover;
                     }
                 }
@@ -209,19 +211,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (Apply)
                 {
                     Member.HP = Math.Min(Member.HP + Info.ArrayValue[Used], Member.MaximumHP);
+                    FloorTask.Actions |= ActionFloorTask.ActionHeal;
                     Sound = SoundRecover;
                     ++Used;
                 }
             }
 
-            UseOnStatus(Info, Member, Apply, ref Count, ref Used, ref Sound);
+            UseOnStatus(Info, Member, Apply, FloorTask, ref Count, ref Used, ref Sound);
         }
 
         /// <summary>
         /// The conditions of MenuUseItemCheckFunc: each one the item brings that the character lacks, each one it cures that the character has.
         /// A change counts as one use; a cure sounds SYSTEM_SE_RECOVER, a condition brought alone the battle bank's 0x56.
         /// </summary>
-        private static void UseOnStatus(DarkCloud2ItemInfo Info, ActionPartyMember Member, bool Apply, ref int Count, ref int Used, ref int Sound)
+        private static void UseOnStatus(DarkCloud2ItemInfo Info, ActionPartyMember Member, bool Apply, ActionFloorTask FloorTask, ref int Count,
+            ref int Used, ref int Sound)
         {
             int Add = 0;
             int Cure = 0;
@@ -290,6 +294,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Sound = SoundStatusRequest;
                 }
 
+                FloorTask.Actions |= ActionFloorTask.ActionHeal;
                 ++Used;
             }
         }

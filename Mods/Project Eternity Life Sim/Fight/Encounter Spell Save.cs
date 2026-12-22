@@ -3,40 +3,56 @@ using System.Collections.Generic;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// A spell one creature saves against: once the save has its result, the creatures of the fight are asked about the damage it would deal, then its damage
-    /// and conditions are applied, and what the reactions do afterwards follows.
+    /// A spell one creature saves against: its save is rolled with the reactions to it (DefensiveSave), then the creatures of the fight are asked about the damage
+    /// it would deal, its damage and conditions are applied to the creature that takes the outcome, and to each creature that shares it, the creatures are asked
+    /// about the damage each took (EncounterAfterDamage), and what the reactions do afterwards follows. A spell counteracted before the save does nothing.
     /// </summary>
     public sealed class EncounterSpellSave : EncounterSequence
     {
-        public enum Stages { WaitForSave, OfferDamageReactions, PlayFollowUps }
+        public enum Stages { StartSave, WaitForSave, OfferDamageReactions, PlayFollowUps }
 
         private readonly Skirmish Fight;
         private readonly PlayerCharacter SpellUser;
         private readonly PlayerCharacter Target;
         // What the log says first: the spell user casting the spell, or the spell reaching the creature again.
         private readonly CombatLogLine OpeningLine;
+        private readonly string SpellName;
         private readonly StrikeRoll Roll;
-        private readonly DefensiveSave SpellSave;
+        private readonly int Natural;
         private readonly DamageReactions Reactions;
         private Stages Stage;
+        private DefensiveSave SpellSave;
+        private Dictionary<string, int> DicDamageByType;
         private Dictionary<string, int> DicSavedDamage;
         private EncounterDamageReactionOffer DamageReactionOffer;
+        private readonly List<EncounterSequence> ListFollowUpSequence;
         private int NextFollowUpIndex;
 
-        public EncounterSpellSave(Skirmish Fight, PlayerCharacter SpellUser, PlayerCharacter Target, CombatLogLine OpeningLine, StrikeRoll Roll, DefensiveSave SpellSave)
+        public EncounterSpellSave(Skirmish Fight, PlayerCharacter SpellUser, PlayerCharacter Target, CombatLogLine OpeningLine, string SpellName, StrikeRoll Roll, int Natural)
         {
             this.Fight = Fight;
             this.SpellUser = SpellUser;
             this.Target = Target;
             this.OpeningLine = OpeningLine;
+            this.SpellName = SpellName;
             this.Roll = Roll;
-            this.SpellSave = SpellSave;
+            this.Natural = Natural;
             Reactions = new DamageReactions();
-            Stage = Stages.WaitForSave;
+            ListFollowUpSequence = new List<EncounterSequence>();
+            Stage = Stages.StartSave;
         }
 
         public override void PlayStages()
         {
+            if (Stage == Stages.StartSave)
+            {
+                List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+                ListTarget.Add(Target);
+                SaveEffect SpellEffect = Fight.Spells.CreateSpellSaveEffect(SpellUser, SpellName, Roll, ListTarget, Reactions);
+                SpellSave = Fight.Spells.RollSpellSave(SpellEffect, Target, Roll, Natural);
+                Stage = Stages.WaitForSave;
+            }
+
             if (Stage == Stages.WaitForSave)
             {
                 if (!SpellSave.HasResult())
@@ -44,10 +60,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                DicSavedDamage = Fight.Spells.GetSavedDamageByType(Target, Roll, SpellSave.GetResult(), Fight.Spells.RollSpellSaveDamage(Roll));
+                if (SpellSave.IsNegated())
+                {
+                    IsComplete = true;
+                    return;
+                }
+
+                DicDamageByType = Fight.Spells.RollSpellSaveDamage(Roll);
+                DicSavedDamage = Fight.Spells.GetSavedDamageByType(Roll, SpellSave.GetResult(), DicDamageByType);
                 List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
                 ListTarget.Add(Target);
-                DamageReactionOffer = new EncounterDamageReactionOffer(Fight, SpellUser, ListTarget, DicSavedDamage, Roll, Roll.Save + " save", Reactions);
+                DamageEvent WouldTakeDamage = new DamageEvent(SpellUser, ListTarget, LifeSimDamageContext.DamageKinds.Spell, DicSavedDamage, Roll, Roll.Save + " save", Reactions);
+                DamageReactionOffer = new EncounterDamageReactionOffer(Fight, EncounterDamageReactionOffer.DamageMoments.WouldTakeDamage, WouldTakeDamage);
                 Stage = Stages.OfferDamageReactions;
             }
 
@@ -60,13 +84,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Fight.Report(OpeningLine);
-                Fight.LastDamage = Fight.Spells.ApplySpellSave(SpellUser, Target, Roll, SpellSave.GetResult(), DicSavedDamage, Reactions);
+                Fight.LastDamage = Fight.Spells.ApplySpellSave(SpellUser, SpellSave, Roll, DicSavedDamage, Reactions);
+                StrikeDegree Degree = SpellSave.GetResult().Degree;
+                AddAfterDamage(SpellSave.GetAffectedCreature(), Target, Fight.LastDamage, Degree);
+                foreach (PlayerCharacter SharingCreature in SpellSave.GetSharingCreatures())
+                {
+                    AddAfterDamage(SharingCreature, SharingCreature, Fight.Spells.ApplySharedSpellSave(SpellUser, SharingCreature, SpellSave, Roll, DicDamageByType, Reactions), Degree);
+                }
+
+                ListFollowUpSequence.AddRange(Reactions.ListFollowUpSequence);
                 Stage = Stages.PlayFollowUps;
             }
 
-            while (NextFollowUpIndex < Reactions.ListFollowUpSequence.Count)
+            if (!Reactions.AreHurtsTaken())
             {
-                EncounterSequence FollowUpSequence = Reactions.ListFollowUpSequence[NextFollowUpIndex];
+                return;
+            }
+
+            while (NextFollowUpIndex < ListFollowUpSequence.Count)
+            {
+                EncounterSequence FollowUpSequence = ListFollowUpSequence[NextFollowUpIndex];
                 FollowUpSequence.PlayStages();
                 if (!FollowUpSequence.IsComplete)
                 {
@@ -77,6 +114,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             IsComplete = true;
+        }
+
+        // The creatures of the fight are asked about the damage the creature took, once it took some. DefendedCreature: the creature whose defenses the damage went
+        // through, the target for a creature that took the outcome in its place.
+        private void AddAfterDamage(PlayerCharacter DamagedCreature, PlayerCharacter DefendedCreature, int DamageTaken, StrikeDegree Degree)
+        {
+            if (DamageTaken <= 0)
+            {
+                return;
+            }
+
+            DamageEvent TakenDamage = new DamageEvent(SpellUser, DamagedCreature, LifeSimDamageContext.DamageKinds.Spell, DicSavedDamage, Roll, Roll.Save + " save", Reactions,
+                Reactions.GetDamageTakenByType(DefendedCreature), DamageTaken, FightRoll.GetSpellPersistentTypes(Roll, Degree, "CriticalFailure"));
+            ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, TakenDamage));
         }
     }
 }

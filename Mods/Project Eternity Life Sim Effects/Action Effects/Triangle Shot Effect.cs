@@ -172,7 +172,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (Hits == ShotCount && !Target.Combat.Dead)
                 {
-                    if (LifeSimCombatOperations.AddPersistentDamage(Target, new DamagePacket { Type = "Bleed", Count = 3, Faces = 6, When = "Persistent" }))
+                    if (LifeSimCombatOperations.AddPersistentDamage(Target, new DamagePacket { Type = "Bleed", Count = 3, Faces = 6, When = "Persistent" }, Attacker))
                     {
                         Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" takes ").AddNumber("3d6").AddText(" persistent bleed damage."));
                     }

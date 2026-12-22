@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class ActionItemMenu
     {
-        public enum MenuResults { None, Close, Refused, Cursor, Commands, Pick, Place, Drop, TakeBack, Select }
+        public enum MenuResults { None, Close, Refused, Cursor, Commands, Pick, Place, Drop, TakeBack, Select, Leave }
 
         /// <summary>
         /// The equipment cursor's places on the character's panel: its two weapons (c_w0, c_w1), its three active slots (c_i0 to c_i2) and,
@@ -32,24 +32,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string MoneyFormName = "moneybrd";
 
         /// <summary>
-        /// The counts of the board's items, in the frame's small digits.
+        /// The counts of the board's items (MenuItemModeItemDraw): the menus' digits, right to left from there in the cell, in the medals'
+        /// colour, that of an item held as much as it can be, or plain.
         /// </summary>
-        private const int BoardDigitU = 0;
-        private const int BoardDigitV = 0xE8;
-        private const int BoardDigitSize = 12;
-        private const int BoardDigitSpacing = 10;
-
-        /// <summary>
-        /// The money board's bag and "Gilda" in the saved mt0 sheet: item.cfg's TD places them at (102, 236) and (122, 236), 144 left of and
-        /// 236 under where the sheet has them.
-        /// </summary>
-        private static readonly string[] ArrayMovedPictureName = { "お金袋", "ギルダ" };
-        private static readonly Rectangle[] ArrayMovedPictureSource = { new Rectangle(246, 0, 20, 20), new Rectangle(266, 0, 36, 16) };
+        private const string BoardDigitName = "num0";
+        private const int BoardCountX = 37;
+        private const int BoardCountY = 30;
+        private static readonly Color MedalCountColor = BrightSkyInterface.GetColor(0xA4, 0xA4, 0x40, 0x80);
+        private static readonly Color FullCountColor = BrightSkyInterface.GetColor(0x52, 0x52, 0x94, 0x80);
 
         private const int BoardColumns = 6;
         private const int BoardViewLines = 5;
         private const int KomaWidth = 40;
         private const int KomaHeight = 50;
+        private const int BoardLeft = 16;
         private const float LensX = 158f;
         private const float LensWeaponRange = 4.2f;
         private const float LensTurnSpeed = 0.01308997f;
@@ -151,16 +147,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int EquipmentCursor;
 
         /// <summary>
-        /// have_item: the bag slot of the pile carried on the cursor (-1 for none) and its icon, drawn by the hand; the pile stays in its slot,
+        /// have_item: the bag slot of the pile carried on the cursor (-1 for none) and its item, whose icon the hand holds; the pile stays in its slot,
         /// faded, until it is put down.
         /// </summary>
         public int CarriedSlot;
-        public int CarriedIcon;
+        public DarkCloud2ItemInfo CarriedInfo;
 
         /// <summary>
         /// CItemSelect (_GOTO_USE_ITEM): the board only chooses an item, Confirm on it gives Select; the character's panel is not reached.
         /// </summary>
         public bool IsSelecting;
+
+        /// <summary>
+        /// The board of a shop's bag side: Confirm on a weapon or an item gives Select, Left off the first column gives Leave.
+        /// </summary>
+        public bool IsShopping;
 
         /// <summary>
         /// Where the board's cursor points on the screen, for the command window.
@@ -233,8 +234,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsOnEquipment = false;
             EquipmentCursor = 0;
             CarriedSlot = -1;
-            CarriedIcon = -1;
+            CarriedInfo = null;
             IsSelecting = false;
+            IsShopping = false;
             Counter = 0;
             LensTurn = 0f;
             BoardPosition = GetStart(BoardFormName);
@@ -252,6 +254,81 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsOpen = false;
         }
 
+        /// <summary>
+        /// The board as a shop shows it, without the rest of the menu.
+        /// </summary>
+        public void OpenShop()
+        {
+            Open(0);
+            IsOpen = false;
+            IsShopping = true;
+        }
+
+        /// <summary>
+        /// The row in sight the cursor is on, from 0.
+        /// </summary>
+        public int ShownRow
+        {
+            get
+            {
+                return Cursor / BoardColumns - TopLine;
+            }
+        }
+
+        /// <summary>
+        /// The cursor comes onto the board from its left, on a row in sight.
+        /// </summary>
+        public void EnterBoard(int Row)
+        {
+            Cursor = (TopLine + Math.Min(Row, BoardViewLines - 1)) * BoardColumns;
+            CursorPosition = GetCursorTarget();
+        }
+
+        /// <summary>
+        /// One frame of the board while the cursor is elsewhere.
+        /// </summary>
+        public void StepBoard(int EntryCount)
+        {
+            ++Counter;
+            SlideForms(Math.Max(1, (EntryCount + BoardColumns - 1) / BoardColumns));
+        }
+
+        /// <summary>
+        /// GetPosMenuItemBrdKoma: the corner of the cell under the cursor.
+        /// </summary>
+        public Point GetCursorCell()
+        {
+            return new Point((int)BoardPosition.X + BoardLeft + (Cursor % BoardColumns) * KomaWidth,
+                (int)(GetBoardTop(TopLine) + (Cursor / BoardColumns) * KomaHeight));
+        }
+
+        /// <summary>
+        /// The board of a shop with the party's weapons and items, and its money board.
+        /// </summary>
+        public void DrawShopBoard(CustomSpriteBatch g, List<OwnedWeapon> ListWeapon, PartyBag Bag, DarkCloud2ItemTable ItemTable, bool IsMoneyShown)
+        {
+            DrawBoard(g, ListWeapon, Bag, GetBoardItems(Bag), ItemTable);
+            if (!IsMoneyShown)
+            {
+                return;
+            }
+
+            DicNumberByPart.Clear();
+            DicNumberByPart["num"] = Bag.Money;
+            Interface.BeginMenu(g, false, Rectangle.Empty);
+            DrawForm(g, Layout.GetForm(MoneyFormName), MoneyFormPosition);
+            g.End();
+        }
+
+        /// <summary>
+        /// The hand on the board, with the pile it carries.
+        /// </summary>
+        public void DrawShopCursor(CustomSpriteBatch g)
+        {
+            Interface.BeginMenu(g, false, Rectangle.Empty);
+            DrawCursor(g);
+            g.End();
+        }
 
         private Vector2 GetStart(string FormName)
         {
@@ -323,7 +400,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
                 else if (IsLeftPressed)
                 {
-                    if (Cursor % BoardColumns == 0 && IsSelecting)
+                    if (Cursor % BoardColumns == 0 && IsShopping && CarriedSlot < 0)
+                    {
+                        Result = MenuResults.Leave;
+                    }
+                    else if (Cursor % BoardColumns == 0 && (IsSelecting || IsShopping))
                     {
                         Result = MenuResults.Refused;
                     }
@@ -381,7 +462,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
                 else if (IsConfirmPressed)
                 {
-                    if (Cursor < BagCount)
+                    if (Cursor < BagCount && IsShopping)
+                    {
+                        Result = MenuResults.Select;
+                    }
+                    else if (Cursor < BagCount)
                     {
                         Result = MenuResults.Commands;
                     }
@@ -694,7 +779,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            int BoardX = (int)BoardPosition.X + 16;
+            int BoardX = (int)BoardPosition.X + BoardLeft;
             int BoardY = (int)BoardPosition.Y + 20;
             Rectangle Clip = new Rectangle(BoardX, BoardY - 2, 245, 254);
             Color White = BrightSkyInterface.GetAlpha(0x80);
@@ -723,7 +808,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                             IconColor = BrightSkyInterface.GetAlpha(CarriedSourceAlpha);
                         }
 
-                        DrawItemIcon(g, ItemTable.GetIcon(Slot.ItemNumber), BoardX + 4 + C * KomaWidth, RowY + 4, IconColor);
+                        Interface.DrawItemIcon(g, ItemTable.GetInfo(Slot.ItemNumber), BoardX + 4 + C * KomaWidth, RowY + 4, IconColor);
                     }
                 }
 
@@ -736,10 +821,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 for (int C = 0; C < BoardColumns; ++C)
                 {
                     int Index = R * BoardColumns + C - ListBag.Count;
-                    if (Index >= 0 && Index < ListItemSlot.Count && Bag.ArraySlot[ListItemSlot[Index]].Count > 1)
+                    if (Index < 0 || Index >= ListItemSlot.Count)
                     {
-                        Interface.DrawNumber(g, Interface.FrameSheet, BoardX + C * KomaWidth + 34, RowY + 32, Bag.ArraySlot[ListItemSlot[Index]].Count,
-                            BoardDigitU, BoardDigitV, BoardDigitSize, BoardDigitSize, 3, true, BoardDigitSpacing, White);
+                        continue;
+                    }
+
+                    PartyBagSlot Slot = Bag.ArraySlot[ListItemSlot[Index]];
+                    bool IsMedalHolder = Slot.ItemNumber == DarkCloud2ItemTable.ItemMedalHolder;
+                    int ShownCount = Slot.Count;
+                    if (IsMedalHolder)
+                    {
+                        ShownCount = Bag.Medals;
+                    }
+
+                    if (ShownCount > 1 || IsMedalHolder)
+                    {
+                        Color CountColor = White;
+                        if (IsMedalHolder)
+                        {
+                            CountColor = MedalCountColor;
+                        }
+                        else if (Bag.GetCount(Slot.ItemNumber) >= ItemTable.GetInfo(Slot.ItemNumber).Maximum)
+                        {
+                            CountColor = FullCountColor;
+                        }
+
+                        Rectangle DigitSource;
+                        Texture2D DigitSheet = GetPicture(BoardDigitName, out DigitSource);
+                        if (DigitSheet != null)
+                        {
+                            DrawDigits(g, DigitSheet, DigitSource, BoardX + C * KomaWidth + BoardCountX, RowY + BoardCountY, ShownCount, DigitSource.Width, 0, CountColor);
+                        }
                     }
                 }
 
@@ -894,10 +1006,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            if (CarriedIcon >= 0)
-            {
-                DrawItemIcon(g, CarriedIcon, (int)X + CarriedIconOffset, (int)Y + CarriedIconOffset, BrightSkyInterface.GetAlpha(0x80));
-            }
+            Interface.DrawItemIcon(g, CarriedInfo, (int)X + CarriedIconOffset, (int)Y + CarriedIconOffset, BrightSkyInterface.GetAlpha(0x80));
 
             g.Draw(CursorSheet, new Rectangle((int)X + 3, (int)Y + 3, HandSource.Width, HandSource.Height), HandSource, BrightSkyInterface.GetAlpha(0x80));
         }
@@ -1118,26 +1227,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Color DigitColor = BrightSkyInterface.GetColor(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, ActivePart.PartColor.A);
-            int Remaining = Value;
-            for (int D = 0; D < DigitCount; ++D)
-            {
-                PutX -= Step;
-                Rectangle DigitSource = new Rectangle(Source.X + Source.Width * (Remaining % 10), Source.Y, Source.Width, Source.Height);
-                g.Draw(Sheet, new Rectangle(PutX, PutY, Source.Width, Source.Height), DigitSource, DigitColor);
-                PutY -= ActivePart.Height;
-                Remaining /= 10;
-            }
+            DrawDigits(g, Sheet, Source, PutX, PutY, Value, Step, ActivePart.Height, DigitColor);
         }
 
-        private void DrawItemIcon(CustomSpriteBatch g, int IconIndex, int X, int Y, Color IconColor)
+        /// <summary>
+        /// The digits right to left from X, each Step apart and Lift higher than the one before; Source is the 0 of the sheet's row.
+        /// </summary>
+        private static void DrawDigits(CustomSpriteBatch g, Texture2D Sheet, Rectangle Source, int X, int Y, int Value, int Step, int Lift, Color DigitColor)
         {
-            if (IconIndex < 0)
+            int Remaining = Value;
+            do
             {
-                return;
+                X -= Step;
+                Rectangle DigitSource = new Rectangle(Source.X + Source.Width * (Remaining % 10), Source.Y, Source.Width, Source.Height);
+                g.Draw(Sheet, new Rectangle(X, Y, Source.Width, Source.Height), DigitSource, DigitColor);
+                Y -= Lift;
+                Remaining /= 10;
             }
-
-            Rectangle Cell = BrightSky2Interface.GetIconCell(IconIndex);
-            g.Draw(Interface.ItemIconSheet, new Rectangle(X, Y, 32, 40), Cell, IconColor);
+            while (Remaining > 0);
         }
 
         private void DrawWeaponIcon(CustomSpriteBatch g, OwnedWeapon ShownWeapon, int X, int Y, int Width, int Height, Color IconColor)
@@ -1234,12 +1341,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Source = Rectangle.Empty;
                 return null;
-            }
-
-            int Moved = Array.IndexOf(ArrayMovedPictureName, PictureName);
-            if (Moved >= 0)
-            {
-                Source = ArrayMovedPictureSource[Moved];
             }
 
             return GetSheet(SheetName);

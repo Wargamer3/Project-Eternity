@@ -49,16 +49,9 @@ namespace ProjectEternity.GameScreens.RacingScreen
             ListDicLeavingCostByObject = new List<Dictionary<RaceTrackObject, List<float>>>();
             ListDicSegmentByLink = new List<Dictionary<RaceTrackLink, TrackSegment>>();
 
-            List<RaceTrackObject> ListTrackObject = new List<RaceTrackObject>();
-            ListTrackObject.AddRange(Layout.ListCheckpoint);
-            ListTrackObject.AddRange(Layout.ListWeaponGate);
-            ListTrackObject.AddRange(Layout.ListPathNode);
-            ListTrackObject.AddRange(Layout.ListRepairBay);
-            ListTrackObject.AddRange(Layout.ListPlayerStart);
-
             for (int C = 0; C < Layout.ListCheckpoint.Count; ++C)
             {
-                ListDicCostByObject.Add(GetCostsToObject(ListTrackObject, Layout.ListCheckpoint[C]));
+                ListDicCostByObject.Add(Layout.GetCostsToObject(Layout.ListCheckpoint[C]));
                 ListDicLeavingLinkByObject.Add(new Dictionary<RaceTrackObject, List<RaceTrackLink>>());
                 ListDicLeavingWeightByObject.Add(new Dictionary<RaceTrackObject, List<int>>());
                 ListDicLeavingCostByObject.Add(new Dictionary<RaceTrackObject, List<float>>());
@@ -76,58 +69,6 @@ namespace ProjectEternity.GameScreens.RacingScreen
             }
 
             CreateCheckpoints(Scenery);
-        }
-
-        /// <summary>
-        /// Dijkstra over the links walked backward from the target, each as long as the straight line between its objects.
-        /// Objects that never reach the target are left out.
-        /// </summary>
-        private static Dictionary<RaceTrackObject, float> GetCostsToObject(List<RaceTrackObject> ListTrackObject, RaceTrackObject TargetObject)
-        {
-            Dictionary<RaceTrackObject, float> DicCostByObject = new Dictionary<RaceTrackObject, float>();
-            List<RaceTrackObject> ListOpenObject = new List<RaceTrackObject>();
-            DicCostByObject.Add(TargetObject, 0f);
-            ListOpenObject.Add(TargetObject);
-
-            while (ListOpenObject.Count > 0)
-            {
-                RaceTrackObject NearestObject = ListOpenObject[0];
-                foreach (RaceTrackObject OpenObject in ListOpenObject)
-                {
-                    if (DicCostByObject[OpenObject] < DicCostByObject[NearestObject])
-                    {
-                        NearestObject = OpenObject;
-                    }
-                }
-
-                ListOpenObject.Remove(NearestObject);
-                foreach (RaceTrackObject StartObject in ListTrackObject)
-                {
-                    RaceTrackLink LinkToNearest = StartObject.GetLinkTo(NearestObject);
-                    if (LinkToNearest == null)
-                    {
-                        continue;
-                    }
-
-                    float Cost = DicCostByObject[NearestObject] + GetLinkLength(LinkToNearest);
-                    if (!DicCostByObject.ContainsKey(StartObject))
-                    {
-                        DicCostByObject.Add(StartObject, Cost);
-                        ListOpenObject.Add(StartObject);
-                    }
-                    else if (Cost < DicCostByObject[StartObject])
-                    {
-                        DicCostByObject[StartObject] = Cost;
-                    }
-                }
-            }
-
-            return DicCostByObject;
-        }
-
-        private static float GetLinkLength(RaceTrackLink ActiveLink)
-        {
-            return Vector3.Distance(ActiveLink.StartObject.Location, ActiveLink.EndObject.Location);
         }
 
         /// <summary>
@@ -218,7 +159,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 {
                     foreach (RaceTrackChoice ActiveChoice in ReachedObject.ListChoice)
                     {
-                        if (ActiveChoice.Weight > 0 || ActiveChoice.IsJump)
+                        if (ActiveChoice.IsOpenToBots())
                         {
                             AddLink(ReachedObject.GetLinkTo(ActiveChoice.Destination), ActiveChoice.Weight, ActiveChoice.CostToCheckpoint, ListLeavingLink, ListLeavingWeight, ListLeavingCost);
                         }
@@ -262,7 +203,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 return 0f;
             }
 
-            return GetLinkLength(ShortestLink) + ListDicCostByObject[TargetCheckpointIndex][ShortestLink.EndObject];
+            return ShortestLink.GetLength() + ListDicCostByObject[TargetCheckpointIndex][ShortestLink.EndObject];
         }
 
         private static int GetPositiveWeightSum(RaceTrackObject ReachedObject)
@@ -308,7 +249,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
                     continue;
                 }
 
-                float Cost = GetLinkLength(LeavingLink) + DicCostByObject[LeavingLink.EndObject];
+                float Cost = LeavingLink.GetLength() + DicCostByObject[LeavingLink.EndObject];
                 if (Cost < ShortestCost)
                 {
                     ShortestCost = Cost;

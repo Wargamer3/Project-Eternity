@@ -191,13 +191,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void RollDice()
         {
-            ShrinePlayerEnchantment.StartTollMovement(ActivePlayer, ActivePlayerIndex);
+            EnchantHelper.StartNextMoveLifetimes(ActivePlayer, ActivePlayerIndex);
             Player ReleasedPlayer = ShrinePlayerEnchantment.ReleaseImprisonedPlayers(Map, VisibleDiceValue);
             RemoveFromPanelList(this);
             ActionPanelSorcererStreet Movement = GetMovementPanel();
             if (ReleasedPlayer != null && Map.Content != null && !Map.IsServer)
             {
-                AddToPanelListAndSelect(new ShrineResultPanel(Map, ActivePlayerIndex, "The effect of Imprisonment on\n" + ReleasedPlayer.Name + " ended", Movement));
+                AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, ActivePlayerIndex, "The effect of Imprisonment on\n" + ReleasedPlayer.Name + " ended", Movement));
             }
             else
             {

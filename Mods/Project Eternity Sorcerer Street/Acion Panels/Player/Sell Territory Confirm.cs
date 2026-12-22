@@ -148,7 +148,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(Map.fntMenuText, "No", new Vector2(WindowX + 70 * Ratio, WindowY + 96 * Ratio), Color.White);
             g.DrawString(Map.fntMenuText, "If you give up this land, your magic", new Vector2(WindowX + 40 * Ratio, WindowY + 132 * Ratio), Color.White);
             g.DrawString(Map.fntMenuText, "will become " + (ActivePlayer.Gold + ActiveTerrain.CurrentValue) + "G.", new Vector2(WindowX + 40 * Ratio, WindowY + 168 * Ratio), Color.White);
-            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * CursorIndex) * Ratio));
+            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * CursorIndex) * Ratio), Ratio);
         }
     }
 }

@@ -17,9 +17,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class DungeonEntranceMenu
     {
-        public enum MenuStates { Closed, DungeonFadeIn, DungeonSelect, DungeonFadeOut, FloorFadeIn, FloorSelect, FloorFadeOut, Continue }
+        public enum MenuStates { Closed, DungeonFadeIn, DungeonSelect, DungeonFadeOut, FloorFadeIn, FloorSelect, FloorFadeOut, Continue, NewGame }
 
-        public enum MenuResults { None, Enter, Exit, Continue }
+        public enum MenuResults { None, Enter, Exit, Continue, NewGame }
 
         public const int PadUp = 1;
         public const int PadDown = 2;
@@ -104,6 +104,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// (the title's Load, which TitleInit points at when InitExistData finds a save).
         /// </summary>
         public const int ContinueRow = -1;
+
+        /// <summary>
+        /// The New Game row, the list's first (the title's NEW GAME): it stands right over the dungeons while there is nothing to continue.
+        /// </summary>
+        public const int NewGameRow = -2;
+        private const string NewGameTitle = "New Game";
+        private const int NewGameTitleY = 8;
         private const int ContinueCardX = DungeonListX + 0x40;
         private const int ContinueTitleX = DungeonListX + 0x84;
 
@@ -116,6 +123,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// maxFloorTbl: the floors of each dungeon, its boss's included.
         /// </summary>
         private static readonly int[] ArrayMaximumFloor = { 15, 17, 18, 18, 15, 25, 100 };
+
+        private static readonly GaijiTextStyle NewGameStyle = new GaijiTextStyle(16, 24, true, false, GaijiTextStyle.Edges.Double, GaijiFont.White);
 
         private readonly BrightSkyInterface Interface;
         private readonly Texture2D BoardSheet;
@@ -130,6 +139,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Whether the Continue row shows, and the save board's sheet it is drawn from.
         /// </summary>
         public bool HasContinue;
+
+        /// <summary>
+        /// Whether the New Game row shows: the opening it plays was imported.
+        /// </summary>
+        public bool HasNewGame;
 
         /// <summary>
         /// Whether the Demon Shaft, the list's last dungeon, is listed: the game reaches it only by its world map place once cleared.
@@ -188,7 +202,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Open(int Dungeon)
         {
-            SelectedDungeon = Math.Max(GetFirstRow(), Math.Min(GetShownDungeonCount() - 1, Dungeon));
+            SelectedDungeon = GetNearestRow(Dungeon, -1);
             State = MenuStates.DungeonFadeIn;
             Counter = 0;
             HeldTicks = 0;
@@ -218,12 +232,43 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private int GetFirstRow()
         {
+            if (HasNewGame)
+            {
+                return NewGameRow;
+            }
+
             if (HasContinue)
             {
                 return ContinueRow;
             }
 
             return 0;
+        }
+
+        /// <summary>
+        /// The row the hand stands on for one asked for, within the list; the missing Continue row is stepped over the way the hand goes.
+        /// </summary>
+        private int GetNearestRow(int Row, int Direction)
+        {
+            if (Row == ContinueRow && !HasContinue)
+            {
+                Row += Direction;
+            }
+
+            return Math.Max(GetFirstRow(), Math.Min(GetShownDungeonCount() - 1, Row));
+        }
+
+        /// <summary>
+        /// The line a row of the dungeon list is drawn from.
+        /// </summary>
+        private int GetRowY(int Row)
+        {
+            if (Row == NewGameRow && !HasContinue)
+            {
+                Row = ContinueRow;
+            }
+
+            return DungeonListY + Row * DungeonRowHeight;
         }
 
         /// <summary>
@@ -334,6 +379,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         return MenuResults.Continue;
                     }
+
+                    if (State == MenuStates.NewGame)
+                    {
+                        // The board stays closed behind the storybook, which fades in from black.
+                        State = MenuStates.Closed;
+                        return MenuResults.NewGame;
+                    }
                     break;
 
                 case MenuStates.FloorSelect:
@@ -395,20 +447,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int OldDungeon = SelectedDungeon;
             if ((DownBits & PadUp) != 0)
             {
-                --SelectedDungeon;
+                SelectedDungeon = GetNearestRow(SelectedDungeon - 1, -1);
             }
             else if ((DownBits & PadDown) != 0)
             {
-                ++SelectedDungeon;
+                SelectedDungeon = GetNearestRow(SelectedDungeon + 1, 1);
             }
 
-            SelectedDungeon = Math.Max(GetFirstRow(), Math.Min(GetShownDungeonCount() - 1, SelectedDungeon));
             if (OldDungeon != SelectedDungeon)
             {
                 Sounds.Play(DungeonSoundNumbers.MenuCursor);
             }
 
-            if ((DownBits & PadConfirm) != 0 && SelectedDungeon == ContinueRow)
+            if ((DownBits & PadConfirm) != 0 && SelectedDungeon == NewGameRow)
+            {
+                Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+                State = MenuStates.NewGame;
+            }
+            else if ((DownBits & PadConfirm) != 0 && SelectedDungeon == ContinueRow)
             {
                 Sounds.Play(DungeonSoundNumbers.MenuConfirm);
                 State = MenuStates.Continue;
@@ -603,14 +659,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (HasContinue && ContinueSheet != null)
             {
-                int ContinueY = DungeonListY + ContinueRow * DungeonRowHeight;
+                int ContinueY = GetRowY(ContinueRow);
                 Interface.DrawStretchedSprite(g, ContinueSheet, new Rectangle(ContinueCardX, ContinueY, 0x3A, 0x27), 0x110, 0xD8, 0x3A, 0x28, PlateColor);
                 Interface.DrawStretchedSprite(g, ContinueSheet, new Rectangle(ContinueTitleX, ContinueY + 5, 0x4A, 0x1E), 0x110, 0x100, 0x4A, 0x1E, PlateColor);
             }
 
+            if (HasNewGame)
+            {
+                int TitleX = DungeonListX + (PlateWidth - Interface.Font.MeasureWidth(NewGameTitle, NewGameStyle)) / 2;
+                Interface.DrawText(g, NewGameTitle, TitleX, GetRowY(NewGameRow) + NewGameTitleY, NewGameStyle, Alpha);
+            }
+
             if (State == MenuStates.DungeonSelect)
             {
-                int HandY = DungeonListY + SelectedDungeon * DungeonRowHeight + DungeonHandOffsetY;
+                int HandY = GetRowY(SelectedDungeon) + DungeonHandOffsetY;
                 DrawHand(g, DungeonListX - DungeonHandOffsetX, HandY, Alpha);
             }
         }

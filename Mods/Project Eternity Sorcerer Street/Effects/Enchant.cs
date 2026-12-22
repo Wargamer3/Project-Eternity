@@ -7,6 +7,7 @@ using ProjectEternity.Core.Skill;
 using ProjectEternity.Core.Units;
 using ProjectEternity.Core.Graphics;
 using static ProjectEternity.GameScreens.SorcererStreetScreen.SorcererStreetBattleContext;
+using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -35,11 +36,86 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Unit3DSprite = new UnitMap3D(GameScreen.GraphicsDevice, GameScreen.ContentFallback.Load<Effect>("Shaders/Billboard 3D"), sprIcon, 1, 0f);
             Unit3DSprite.SetScale(new Microsoft.Xna.Framework.Vector2(16, 16));
         }
+
+        public Enchant(BinaryReader BR, SorcererStreetMap Map)
+            : this(LoadSkill(BR, Map.SorcererStreetParams), LoadIcon(BR, Map.Content))
+        {
+            int SourcePlayerIndex = BR.ReadInt32();
+            if (SourcePlayerIndex >= 0)
+            {
+                SourcePlayer = Map.ListPlayer[SourcePlayerIndex];
+            }
+        }
+
+        private static BaseAutomaticSkill LoadSkill(BinaryReader BR, SorcererStreetBattleParams Params)
+        {
+            string SkillName = BR.ReadString();
+            BaseAutomaticSkill LoadedSkill = new BaseAutomaticSkill(BR, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget);
+            LoadedSkill.Name = SkillName;
+            foreach (BaseEffectLifetime LoadedLifetime in GetSkillLifetimes(LoadedSkill))
+            {
+                LoadedLifetime.Lifetime = BR.ReadInt32();
+            }
+
+            return LoadedSkill;
+        }
+
+        private static Texture2D LoadIcon(BinaryReader BR, ContentManager Content)
+        {
+            string IconPath = BR.ReadString();
+            if (IconPath.Length == 0)
+            {
+                return null;
+            }
+
+            return Content.Load<Texture2D>(IconPath);
+        }
+
+        public List<BaseEffectLifetime> GetLifetimes()
+        {
+            return GetSkillLifetimes(Skill);
+        }
+
+        private static List<BaseEffectLifetime> GetSkillLifetimes(BaseAutomaticSkill EnchantSkill)
+        {
+            List<BaseEffectLifetime> ListLifetime = new List<BaseEffectLifetime>();
+            foreach (BaseSkillActivation Activation in EnchantSkill.CurrentSkillLevel.ListActivation)
+            {
+                foreach (BaseEffect EnchantEffect in Activation.ListEffect)
+                {
+                    ListLifetime.AddRange(EnchantEffect.Lifetime);
+                }
+            }
+
+            return ListLifetime;
+        }
+
+        public void Save(BinaryWriter BW, SorcererStreetMap Map)
+        {
+            BW.Write(Skill.Name);
+            Skill.Save(BW);
+            foreach (BaseEffectLifetime RemainingLifetime in GetLifetimes())
+            {
+                BW.Write(RemainingLifetime.Lifetime);
+            }
+
+            if (sprIcon != null)
+            {
+                BW.Write(sprIcon.Name);
+            }
+            else
+            {
+                BW.Write(string.Empty);
+            }
+
+            BW.Write(Map.ListPlayer.IndexOf(SourcePlayer));
+        }
     }
 
     public static class EnchantHelper
     {
         public const string RemoveEnchantEffectName = "Sorcerer Street Remove Enchant";
+        public const string NextMoveLifetimeType = "Next Move";
 
         public static bool RemovesEnchantments(ManualSkill Spell)
         {
@@ -107,6 +183,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Player EffectPlayer = Map.GlobalPlayerContext.ActivePlayer;
             int EffectPlayerIndex = Map.GlobalPlayerContext.ActivePlayerIndex;
             TerrainSorcererStreet CreatureTerritory = Map.GetTerrain(SelfCreature.GamePiece.Position);
+            Enchant PreviousEnchant = SelfCreature.Enchant;
             GlobalContext.SetMapEffectTarget(Map, SelfCreature, PlayerIndex, CreatureTerritory, SelfCreature, PlayerIndex);
             GlobalContext.SpellContext = SpellContext;
             Map.SorcererStreetParams.GlobalSpellContext = SpellContext;
@@ -126,27 +203,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 GlobalContext.SetMapEffectTarget(Map, SelfCreature, PlayerIndex, CreatureTerritory, SelfCreature, PlayerIndex);
                 GlobalContext.SpellContext = SpellContext;
-                if (GlobalContext.ActiveTerrain.DefendingCreature == SelfCreature && SelfCreature.Enchant != null)
+                if (GlobalContext.ActiveTerrain.DefendingCreature == SelfCreature && SelfCreature.Enchant != PreviousEnchant)
                 {
-                    foreach (BaseSkillActivation Activation in SelfCreature.Enchant.Skill.CurrentSkillLevel.ListActivation)
+                    if (SelfCreature.Enchant != null)
                     {
-                        for (int E = Activation.ListEffect.Count - 1; E >= 0; --E)
-                        {
-                            BaseEffect ActiveEffect = Activation.ListEffect[E];
-
-                            foreach (BaseEffectLifetime ActiveLifetime in ActiveEffect.Lifetime)
-                            {
-                                if (ActiveLifetime.LifetimeType == SkillEffect.LifetimeTypeTurns)
-                                {
-                                    ActiveLifetime.LifetimeType = SkillEffect.LifetimeTypeTurns + GlobalContext.SelfCreature.PlayerIndex;
-                                }
-
-                                ActiveLifetime.Lifetime = ActiveLifetime.LifetimeTypeValue;
-                            }
-                        }
+                        StartEnchantLifetimes(SelfCreature.Enchant, PlayerIndex);
                     }
 
-                    GlobalContext.SkillActivation.ActivateCreatureEnchant(SelfCreature.Enchant, SorcererStreetEnchantPhaseRequirement.Name, false);
+                    ReapplyCreatureAbilities(GlobalContext, GlobalContext.SelfCreature);
                 }
             }
         }
@@ -175,9 +239,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ActivePlayer.Enchant != null && !RemovesEnchantments(Spell) && ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).NeutralizeNextSpell)
             {
                 ActivePlayer.Enchant = null;
+                ActivePlayer.ClearAbilities();
                 return;
             }
 
+            Enchant PreviousEnchant = ActivePlayer.Enchant;
             TerrainSorcererStreet TargetTerritory = null;
             if (SpellContext != null)
             {
@@ -209,36 +275,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActiveEffect.ExecuteEffect();
             }
 
-            if (ActivePlayer.Enchant != null)
+            if (ActivePlayer.Enchant != PreviousEnchant)
             {
-                StartPlayerEnchantLifetimes(ActivePlayer, PlayerIndex);
-
-                List<BaseSkillActivation> ListActivation = ActivePlayer.Enchant.Skill.GetAvailableActivation(SorcererStreetOnCreateRequirement.Name);
-
-                foreach (BaseSkillActivation ActiveSkill in ListActivation)
+                if (ActivePlayer.Enchant != null)
                 {
-                    ActiveSkill.Activate(ActivePlayer.Enchant.Skill.Name);
+                    StartEnchantLifetimes(ActivePlayer.Enchant, PlayerIndex);
                 }
+
+                ReapplyPlayerEnchant(Map, ActivePlayer);
             }
         }
 
-        public static void StartPlayerEnchantLifetimes(Player EnchantedPlayer, int PlayerIndex)
+        public static void StartEnchantLifetimes(Enchant StartedEnchant, int EnchantOwnerIndex)
         {
-            foreach (BaseSkillActivation Activation in EnchantedPlayer.Enchant.Skill.CurrentSkillLevel.ListActivation)
+            foreach (BaseEffectLifetime ActiveLifetime in StartedEnchant.GetLifetimes())
             {
-                for (int E = Activation.ListEffect.Count - 1; E >= 0; --E)
+                if (ActiveLifetime.LifetimeType == SkillEffect.LifetimeTypeTurns)
                 {
-                    BaseEffect ActiveEffect = Activation.ListEffect[E];
+                    ActiveLifetime.LifetimeType = SkillEffect.LifetimeTypeTurns + EnchantOwnerIndex;
+                }
 
-                    foreach (BaseEffectLifetime ActiveLifetime in ActiveEffect.Lifetime)
-                    {
-                        if (ActiveLifetime.LifetimeType == SkillEffect.LifetimeTypeTurns)
-                        {
-                            ActiveLifetime.LifetimeType = SkillEffect.LifetimeTypeTurns + PlayerIndex;
-                        }
+                ActiveLifetime.Lifetime = ActiveLifetime.LifetimeTypeValue;
+            }
+        }
 
-                        ActiveLifetime.Lifetime = ActiveLifetime.LifetimeTypeValue;
-                    }
+        public static void StartNextMoveLifetimes(Player MovingPlayer, int MovingPlayerIndex)
+        {
+            if (MovingPlayer.Enchant == null)
+            {
+                return;
+            }
+
+            foreach (BaseEffectLifetime ActiveLifetime in MovingPlayer.Enchant.GetLifetimes())
+            {
+                if (ActiveLifetime.LifetimeType == NextMoveLifetimeType)
+                {
+                    ActiveLifetime.LifetimeType = SkillEffect.LifetimeTypeTurns + MovingPlayerIndex;
                 }
             }
         }
@@ -316,16 +388,47 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public static void UpdateLifetime(Player ActivePlayer, string LifetimeType)
+        public static void CountDownTurnLifetimes(SorcererStreetMap Map, int EndingTurnPlayerIndex)
         {
-            if (ActivePlayer.Enchant != null && !UpdateLifetime(ActivePlayer.Enchant, LifetimeType))
+            string TurnLifetime = SkillEffect.LifetimeTypeTurns + EndingTurnPlayerIndex;
+            foreach (TerrainSorcererStreet CreatureTerritory in Map.ListSummonedCreature)
             {
-                ActivePlayer.Enchant = null;
-                ActivePlayer.ClearAbilities();
+                if (CreatureTerritory.DefendingCreature != null && CreatureTerritory.DefendingCreature.Enchant != null)
+                {
+                    CountDownLifetimes(CreatureTerritory.DefendingCreature.Enchant, TurnLifetime);
+                }
+            }
+
+            foreach (Player EnchantedPlayer in Map.ListPlayer)
+            {
+                if (EnchantedPlayer.Enchant != null)
+                {
+                    CountDownLifetimes(EnchantedPlayer.Enchant, TurnLifetime);
+                }
             }
         }
 
-        public static void UpdateCreaturesLifetime(List<TerrainSorcererStreet> ListSummonedCreature, string LifetimeType)
+        public static void CountDownLifetimes(Enchant ActiveEnchant, string LifetimeType)
+        {
+            foreach (BaseEffectLifetime ActiveLifetime in ActiveEnchant.GetLifetimes())
+            {
+                if (ActiveLifetime.LifetimeType == LifetimeType)
+                {
+                    --ActiveLifetime.Lifetime;
+                }
+            }
+        }
+
+        public static void EndExpiredPlayerEnchant(Player EnchantedPlayer, string LifetimeType)
+        {
+            if (EnchantedPlayer.Enchant != null && !KeepUnexpiredEffects(EnchantedPlayer.Enchant, LifetimeType))
+            {
+                EnchantedPlayer.Enchant = null;
+                EnchantedPlayer.ClearAbilities();
+            }
+        }
+
+        public static void EndExpiredCreatureEnchants(List<TerrainSorcererStreet> ListSummonedCreature, string LifetimeType)
         {
             foreach (TerrainSorcererStreet Terrain in ListSummonedCreature)
             {
@@ -334,7 +437,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     continue;
                 }
-                if (!UpdateLifetime(Creature.Enchant, LifetimeType))
+
+                if (!KeepUnexpiredEffects(Creature.Enchant, LifetimeType))
                 {
                     Creature.Enchant = null;
                     Creature.ClearAbilities();
@@ -342,28 +446,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private static bool UpdateLifetime(Enchant Enchant, string LifetimeType)
+        private static bool KeepUnexpiredEffects(Enchant ActiveEnchant, string LifetimeType)
         {
             bool HasEffects = false;
-            foreach (BaseSkillActivation Activation in Enchant.Skill.CurrentSkillLevel.ListActivation)
+            foreach (BaseSkillActivation Activation in ActiveEnchant.Skill.CurrentSkillLevel.ListActivation)
             {
                 for (int E = Activation.ListEffect.Count - 1; E >= 0; --E)
                 {
-                    BaseEffect Effect = Activation.ListEffect[E];
+                    BaseEffect EnchantEffect = Activation.ListEffect[E];
                     bool Expired = false;
-                    foreach (BaseEffectLifetime Lifetime in Effect.Lifetime)
+                    foreach (BaseEffectLifetime ActiveLifetime in EnchantEffect.Lifetime)
                     {
-                        if (Lifetime.LifetimeType != LifetimeType)
+                        if (ActiveLifetime.LifetimeType != LifetimeType)
                         {
                             continue;
                         }
-                        --Lifetime.Lifetime;
-                        Effect.ResetState();
-                        if (Lifetime.Lifetime <= 0)
+
+                        EnchantEffect.ResetState();
+                        if (ActiveLifetime.Lifetime <= 0)
                         {
                             Expired = true;
                         }
                     }
+
                     if (Expired)
                     {
                         Activation.ListEffect.RemoveAt(E);
@@ -374,6 +479,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
             }
+
             return HasEffects;
         }
 

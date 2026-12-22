@@ -36,7 +36,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (_Target == Targets.Self)
             {
-                return Params.GlobalContext.SelfCreature.Item == null;
+                Card EquippedItem = Params.GlobalContext.SelfCreature.Item;
+                return EquippedItem == null || EquippedItem == Params.GlobalContext.ActiveSkillItem;
             }
             else
             {

@@ -74,16 +74,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card EquippedItem = SelfCreature.Item;
             if (ListDestinationCard.Count < Capacity)
             {
-                Card CardToReturn;
-                if (EquippedItem is CreatureCard)
-                {
-                    CardToReturn = new CreatureCard(EquippedItem.Path, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-                }
-                else
-                {
-                    CardToReturn = new ItemCard(EquippedItem.Path, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-                }
-                CardToReturn.sprCard = EquippedItem.sprCard;
+                Card CardToReturn = EquippedItem.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
                 int Position = ListDestinationCard.Count;
                 if (ReturnToBook && Position > 0)
                 {

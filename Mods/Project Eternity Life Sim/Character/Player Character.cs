@@ -684,13 +684,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void EquipCapabilities()
         {
             Combat.ClearKnownStances();
+            Combat.ClearSpellCapabilities();
             foreach (CharacterCapability EquippedCapability in GetEncounterCapabilities())
             {
                 EquipCapability(EquippedCapability);
             }
         }
 
-        private void EquipCapability(CharacterCapability EquippedCapability)
+        public void EquipCapability(CharacterCapability EquippedCapability)
         {
             CharacterCapability PreviousActivatedAction = SharedMapContex.ActivationContext.ActivatedAction;
             SharedMapContex.ActivationContext.ActivatedAction = EquippedCapability;
@@ -1201,7 +1202,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TraitUnlockGranted = true;
         }
 
-        // The capabilities of the character itself, then the ones its traits give.
+        // The capabilities of the character itself, then the ones its traits give, then the ones its lasting spells grant, as a breath of smoke after eating fire.
         public IEnumerable<CharacterCapability> GetEncounterCapabilities()
         {
             HashSet<string> CapabilityPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1221,6 +1222,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (CapabilityPaths.Add(TraitCapability.RelativePath))
                 {
                     yield return TraitCapability;
+                }
+            }
+
+            foreach (CharacterCapability SpellCapability in ActiveSpells.GetGrantedCapabilities())
+            {
+                if (CapabilityPaths.Add(SpellCapability.RelativePath))
+                {
+                    yield return SpellCapability;
                 }
             }
         }
@@ -1646,9 +1655,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (OwnedSpell.LearnedSpell.CastingTime == Spell.CastingTimes.Reaction)
                 {
                     CastableSpell ReactionSpell = new CastableSpell(this, OwnedSpell.LearnedSpell);
+                    // A psi cantrip its user can amp is offered amped first, as the AI amps one while it has a Focus Point. A spell with options is offered once
+                    // per option, as a prediction of success or of failure.
+                    bool CanAmp = ReactionSpell.CanAmpAsReaction();
+                    List<string> ListCastChoice = ReactionSpell.GetReactionCastChoices();
                     foreach (BaseAutomaticSkill SpellSkill in OwnedSpell.LearnedSpell.ListActiveSkill)
                     {
-                        ListReaction.Add(new CharacterReaction(this, SpellSkill, OwnedSpell.LearnedSpell.Name, ReactionSpell));
+                        if (CanAmp)
+                        {
+                            ListReaction.Add(new CharacterReaction(this, SpellSkill, OwnedSpell.LearnedSpell.Name + " (amped)", ReactionSpell.CreateAmped()));
+                        }
+
+                        foreach (string CastChoice in ListCastChoice)
+                        {
+                            ListReaction.Add(new CharacterReaction(this, SpellSkill, OwnedSpell.LearnedSpell.Name + " (" + CastChoice + ")", ReactionSpell.CreateWithChoice(CastChoice)));
+                        }
+
+                        if (ListCastChoice.Count == 0)
+                        {
+                            ListReaction.Add(new CharacterReaction(this, SpellSkill, OwnedSpell.LearnedSpell.Name, ReactionSpell));
+                        }
                     }
                 }
             }
@@ -1979,6 +2005,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Copy.FloorNeedsSourceSight = Source.FloorNeedsSourceSight;
                 Copy.InteractionCheck = Source.InteractionCheck;
                 Copy.QuickenedActions = Source.QuickenedActions;
+                Copy.Misfortune = Source.Misfortune;
                 Copy.Source = Source.Source;
                 Copy.OriginSpell = Source.OriginSpell;
                 Copy.OriginCreature = Source.OriginCreature;

@@ -305,7 +305,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     int Sound;
-                    NewCommand.IsGrey = DarkCloud2ItemUse.Use(Slot, ItemTable, DarkCloud2ItemUse.Targets.Character, Target, null, Max, Monica, false, UseRandom, out Sound) == 0;
+                    NewCommand.IsGrey = DarkCloud2ItemUse.Use(Slot, ItemTable, DarkCloud2ItemUse.Targets.Character, Target, null, Max, Monica, false, UseRandom,
+                        null, out Sound) == 0;
                     if (Info.ItemNumber == ItemHeartThrobCherry && !Target.Status.Has(ActionCharacterStatus.Stop))
                     {
                         NewCommand.IsGrey = true;

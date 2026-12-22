@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// Lists the capabilities a combatant can use in the encounter, as its turn menu does, to order one of them on a target.
     /// The list shows them all: the combatant may lack the actions for one now and use it once it has them.
     /// </summary>
-    public sealed class ActionPanelOverworldEncounterOrderCapability : OverworldEncounterPanel
+    public sealed class ActionPanelOverworldEncounterOrderCapability : OverworldEncounterMenu
     {
         private readonly PlayerCharacter Ally;
 
@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            ListNextChoice.Clear();
+            ClearChoices();
             foreach (CharacterCapability AllyCapability in Encounter.GetCapabilitiesInEncounter(Ally))
             {
                 AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOrderCapabilityTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Ally, AllyCapability));
@@ -36,6 +36,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ActionMenuCursor = 0;
             }
+
+            KeepCursorReadable();
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -48,11 +50,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 RemoveFromPanelList(this);
             }
-            else if (NavigateThroughNextChoices(MapManager.sndSelection))
+            else
             {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
+                NavigateThroughShownChoices();
+                ConfirmShownChoice();
             }
 
             Owner.EndKeys();
@@ -62,7 +63,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             TextHelper.DrawText(g, "Capability for " + Ally.Name, new Vector2(40, 48), Color.LightGray);
             TextHelper.DrawText(g, "Escape returns", new Vector2(40, 76), Color.LightGray);
-            DrawNextChoice(g);
+            DrawShownChoices(g);
         }
 
         public override string ToString()

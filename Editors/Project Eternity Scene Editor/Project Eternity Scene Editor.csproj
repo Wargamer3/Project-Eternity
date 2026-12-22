@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\Core\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Scene\Project Eternity Scene.csproj" />
     <ProjectReference Include="..\Project Eternity Animation Editor\Project Eternity Animation Editor.csproj" />
     <ProjectReference Include="..\Project Eternity Base Editor\Project Eternity Base Editor.csproj" />
@@ -26,6 +27,18 @@
 
   <ItemGroup>
     <Compile Include="Cinematic Preview.cs" />
+    <Compile Include="Scene History.cs" />
+    <Compile Include="Scene Box.cs" />
+    <Compile Include="Scene Box View.cs" />
+    <Compile Include="Scene Boxes.cs" />
+    <Compile Include="Scene Movement.cs" />
+    <Compile Include="Scene Camera Drag.cs" />
+    <Compile Include="Scene Camera Outline.cs" />
+    <Compile Include="Scene Line View.cs" />
+    <Compile Include="Scene Timeline Selection.cs" />
+    <Compile Include="Scene Coordinates.cs" />
+    <Compile Include="Scene Object Drag.cs" />
+    <Compile Include="Scene Object Turn.cs" />
     <Compile Include="Scene Workbench.cs" />
     <Compile Include="Scene Workbench Timeline.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

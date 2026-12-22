@@ -9,8 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// the capability that deals the most damage, a thrown weapon and a strike pair over a plain strike. A crossbow is reloaded before it shoots.
     /// A third plain Strike needs a weapon that lowers the multiple attack penalty or a target nearly down; otherwise the last action is defensive: Hide when
     /// the owner has cover or concealment, a step away from melee for a ranged attacker, or a raised shield.
-    /// It turns itself invisible when its spells allow and the estimate favors it, keeping an invisibility that ends on a hostile action until its next turn,
-    /// and Seeks a hidden target first when that beats attacking through the flat check.
+    /// It protects itself with a spell when its spells allow and the estimate favors it, as an invisibility, which it keeps until its next turn when a hostile
+    /// action ends it, or a wall across the way of a hostile, and Seeks a hidden target first when that beats attacking through the flat check.
     /// </summary>
     public sealed class CombatStrikeBehavior : CombatTurnBehavior
     {
@@ -73,10 +73,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
-            CombatCapabilityStep InvisibilityStep = PlanAIInvisibilityCapability(AITarget, StrikeWeapon);
-            if (InvisibilityStep != null)
+            CombatCapabilityStep ProtectionStep = PlanAIProtectionCapability(AITarget, StrikeWeapon);
+            if (ProtectionStep != null)
             {
-                ListSteps.Add(InvisibilityStep);
+                ListSteps.Add(ProtectionStep);
                 return ListSteps;
             }
 
@@ -117,6 +117,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CharacterCapability StrikePairCapability = ChooseAIStrikePair(AITarget);
             if (!InStrikeRange && StrikePairCapability == null)
             {
+                CombatTurnStep BarrierStep = PlanAIBarrierStrike(AITarget);
+                if (BarrierStep != null)
+                {
+                    ListSteps.Add(BarrierStep);
+                }
+
                 return ListSteps;
             }
 
@@ -146,6 +152,150 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListSteps.Add(new CombatStrikeStep(Owner, Encounter, AITarget, StrikeWeapon));
             return ListSteps;
+        }
+
+        /// <summary>
+        /// A Strike against the section of a spell's barrier between the owner and its target, when no path leads around it, as a creature caged in a hedge; or,
+        /// when its hits wouldn't get past the section's Hardness, a spell it casts at the section, as a wall of force it disintegrates. Null when no barrier the
+        /// owner reaches stands in the way, a path leads to the target, or nothing the owner has hurts the section.
+        /// </summary>
+        private CombatTurnStep PlanAIBarrierStrike(PlayerCharacter AITarget)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            Weapon StrikeWeapon = OverworldEncounter.GetEncounterStrikeWeapon(Owner);
+            if (AITarget == null || StrikeWeapon == null)
+            {
+                return null;
+            }
+
+            CombatBarrierStrikeStep StrikeStep = PlanAISectionStrike(AITarget, StrikeWeapon);
+            if (StrikeStep != null)
+            {
+                return StrikeStep;
+            }
+
+            return PlanAISectionSpell(AITarget, StrikeWeapon);
+        }
+
+        // A Strike against a section in the way that the owner's hits get past the Hardness of.
+        private CombatBarrierStrikeStep PlanAISectionStrike(PlayerCharacter AITarget, Weapon StrikeWeapon)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+
+            foreach (BarrierSectionTarget SectionTarget in BarrierStrike.GetTargets(Encounter.Fight, Owner, StrikeWeapon))
+            {
+                SpellBarrier InTheWay = SectionTarget.Barrier;
+                Vector3 From = InTheWay.ToBarrierFrame(Owner.Position, CombatFrame.FrameOf(Owner)) + SpellBarrier.LineRise;
+                Vector3 To = InTheWay.ToBarrierFrame(AITarget.Position, CombatFrame.FrameOf(AITarget)) + SpellBarrier.LineRise;
+                bool HurtsSection = WeaponStrikeEstimate.GetAverageHitDamage(Owner, StrikeWeapon, 0) > InTheWay.Form.Hardness;
+                if (HurtsSection && SectionTarget.Section.IsCrossedBy(From, To) && !HasPathToAI(Owner, AITarget, StrikeWeapon))
+                {
+                    return new CombatBarrierStrikeStep(Owner, Encounter, SectionTarget, StrikeWeapon);
+                }
+            }
+
+            return null;
+        }
+
+        // A spell the owner can cast at a section of a barrier between it and its target, with no path around it, that the section would take damage from.
+        private CombatCapabilityStep PlanAISectionSpell(PlayerCharacter AITarget, Weapon StrikeWeapon)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            List<BarrierSectionTarget> ListInTheWay = new List<BarrierSectionTarget>();
+            foreach (SpellBarrier InTheWay in Encounter.Fight.GetSpellBarriers())
+            {
+                Vector3 From = InTheWay.ToBarrierFrame(Owner.Position, CombatFrame.FrameOf(Owner)) + SpellBarrier.LineRise;
+                Vector3 To = InTheWay.ToBarrierFrame(AITarget.Position, CombatFrame.FrameOf(AITarget)) + SpellBarrier.LineRise;
+                BarrierSection Crossed = InTheWay.GetCrossedSection(From, To);
+                if (InTheWay.Form.HasHitPoints && Crossed != null)
+                {
+                    ListInTheWay.Add(new BarrierSectionTarget(InTheWay, Crossed));
+                }
+            }
+
+            if (ListInTheWay.Count == 0 || HasPathToAI(Owner, AITarget, StrikeWeapon))
+            {
+                return null;
+            }
+
+            foreach (CharacterCapability EncounterCapability in Owner.GetEncounterCapabilities())
+            {
+                if (Owner.Combat.ActionsLeft < Owner.Combat.GetDiscountedActionCost(EncounterCapability) || !IsSpellCapabilityAI(EncounterCapability))
+                {
+                    continue;
+                }
+
+                EncounterCapability.Init(Params);
+                foreach (BarrierSectionTarget Section in ListInTheWay)
+                {
+                    if (GetAIPreviewAtSection(EncounterCapability, Section).ExpectedDamage > 0)
+                    {
+                        return new CombatCapabilityStep(Owner, Encounter, EncounterCapability, Section);
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        // True when the capability casts a spell, of its user or of an item, and it can be used now.
+        private bool IsSpellCapabilityAI(CharacterCapability EncounterCapability)
+        {
+            EncounterCapability.Init(Params);
+            foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
+            {
+                if ((ActiveEffect.EffectTypeName == "Cast Spell" || ActiveEffect.EffectTypeName == "Cast Item Spell") && ActiveEffect.CanActivate(EncounterCapability))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when a path leads the owner within its reach of the target without passing through a barrier that stops creatures.
+        private static bool HasPathToAI(PlayerCharacter Owner, PlayerCharacter AITarget, Weapon StrikeWeapon)
+        {
+            FollowPath Path = Owner.Navigation.PlanPath(CombatFrame.FrameOf(Owner), CombatFrame.PositionSeenBy(Owner, AITarget), false);
+            if (Path.Segments.Count == 0)
+            {
+                return false;
+            }
+
+            foreach (PathSegment Segment in Path.Segments)
+            {
+                for (int P = 1; P < Segment.Polyline.Count; P++)
+                {
+                    if (CrossesBlockingBarrierAI(Owner.Combat.CombatEncounter.Fight, Path.Frame, Segment.Polyline[P - 1], Segment.Polyline[P]))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            List<Vector3> ListLastPoint = Path.Segments[Path.Segments.Count - 1].Polyline;
+            Vector3 PathEnd = ListLastPoint[ListLastPoint.Count - 1];
+            Vector3 Offset = CombatFrame.PositionSeenBy(Owner, AITarget) - PathEnd;
+            Offset.Z = 0f;
+            return Offset.Length() <= OverworldEncounter.GetMeleeReachUnits(Owner, AITarget, StrikeWeapon);
+        }
+
+        // True when the step between the two points, in the frame given, passes through a standing barrier that stops creatures.
+        private static bool CrossesBlockingBarrierAI(Skirmish Fight, MapInfo Frame, Vector3 From, Vector3 To)
+        {
+            foreach (SpellBarrier StandingBarrier in Fight.GetSpellBarriers())
+            {
+                if (StandingBarrier.Form.BlocksMovement && StandingBarrier.GetCrossedSection(StandingBarrier.ToBarrierFrame(From, Frame) + SpellBarrier.LineRise,
+                    StandingBarrier.ToBarrierFrame(To, Frame) + SpellBarrier.LineRise) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -421,19 +571,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// A spell that makes the owner invisible, when the damage the hostiles would not deal it this round beats the damage of the Strikes it gives up:
-        /// those of the actions the cast takes, or of the whole turn for an invisibility that a hostile action ends, since it then waits for its next turn.
-        /// Null when it has none, is invisible already or the estimate doesn't favor it. StrikeWeapon is null when no Strike reaches the target this turn.
+        /// A spell that keeps damage away from the owner this round, as one that makes it invisible or a wall across the way of a hostile, when the damage the hostiles
+        /// would not deal it beats the damage of the Strikes it gives up: those of the actions the cast takes, or of the whole turn for an invisibility that a hostile
+        /// action ends, since it then waits for its next turn. Null when it has none or the estimate doesn't favor it; an invisible owner gains nothing from another
+        /// invisibility. StrikeWeapon is null when no Strike reaches the target this turn.
         /// </summary>
-        private CombatCapabilityStep PlanAIInvisibilityCapability(PlayerCharacter AITarget, Weapon StrikeWeapon)
+        private CombatCapabilityStep PlanAIProtectionCapability(PlayerCharacter AITarget, Weapon StrikeWeapon)
         {
             PlayerCharacter Owner = Params.Owner;
             OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
-            if (ConditionRules.IsInvisible(Owner))
-            {
-                return null;
-            }
-
             foreach (CharacterCapability EncounterCapability in Owner.GetEncounterCapabilities())
             {
                 int ActionCost = Owner.Combat.GetDiscountedActionCost(EncounterCapability);
@@ -443,14 +589,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 EncounterCapability.Init(Params);
-                AIActionPreview InvisibilityPreview = GetAIPreview(EncounterCapability, Owner);
-                if (InvisibilityPreview.ExpectedDamageAvoided <= 0)
+                AIActionPreview ProtectionPreview = GetAIPreview(EncounterCapability, Owner);
+                if (ProtectionPreview.ExpectedDamageAvoided <= 0)
                 {
                     continue;
                 }
 
                 int StrikesGivenUp = 0;
-                if (StrikeWeapon != null && InvisibilityPreview.EndsOnTargetHostileAction)
+                if (StrikeWeapon != null && ProtectionPreview.EndsOnTargetHostileAction)
                 {
                     StrikesGivenUp = GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft);
                 }
@@ -465,7 +611,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     StrikeDamage = FlatCheckAI.ScaleAIEstimate(Encounter.Fight, Owner, AITarget, WeaponStrikeEstimate.GetAverageHitDamage(Owner, StrikeWeapon, 0));
                 }
 
-                if (InvisibilityPreview.ExpectedDamageAvoided > StrikesGivenUp * StrikeDamage)
+                if (ProtectionPreview.ExpectedDamageAvoided > StrikesGivenUp * StrikeDamage)
                 {
                     return new CombatCapabilityStep(Owner, Encounter, EncounterCapability, Owner, null);
                 }

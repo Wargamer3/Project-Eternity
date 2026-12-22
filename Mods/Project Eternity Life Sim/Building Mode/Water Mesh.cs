@@ -819,6 +819,13 @@ static WaterSheet BrushSurface(WaterVolume Volume, HeightField Ground, IList<Wat
             return Fill(Volumes, Position.X, Position.Y, Volume.SurfaceAt(Position.X, Position.Y), GetDepthShare(Volumes, Volume, Ground, Position.X, Position.Y));
         }
 
+        // How much of a wave stands over Depth units of water, as ShoreFade in Water Surface.fx.
+        public static float GetShoreFade(float Depth)
+        {
+            float DepthShare = MathHelper.Lerp(ShoreShare, DeepShare, MathHelper.Clamp(Depth / OpaqueDepth, 0f, 1f));
+            return MathHelper.Clamp((DepthShare - 0.15f) / 0.7f, 0f, 1f);
+        }
+
         // The opacity a vertex keeps for the water standing over it: its own body's, or deeper brushed water overlapping it,
         // so where two bodies meet neither edge reads as a shore.
         static float GetDepthShare(IList<WaterVolume> Volumes, WaterVolume Volume, HeightField Ground, float X, float Y)

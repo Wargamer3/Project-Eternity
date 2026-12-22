@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using Microsoft.Xna.Framework;
-using ProjectEternity.Core;
 using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -60,8 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Map = Map;
             if (Map.Content != null && !Map.IsServer)
             {
-                string AnimationPath = Path.Combine(Map.Content.RootDirectory, "Animations/Sorcerer Street", AnimationName + ".pea");
-                IntroAnimation = new WorldAnimation(ContentPaths.GetReadPath(AnimationPath), Map.Content);
+                IntroAnimation = Map.WorldAnimations.StartAnimation(Map.WorldAnimations.GetAnimationPath(AnimationName));
                 IntroAnimation.AdvanceTo(0);
                 Map.ActiveCheckpointAnimation = this;
             }
@@ -80,7 +77,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (IntroAnimation != null)
             {
-                IntroAnimation.Unload();
+                Map.WorldAnimations.StopAnimation(IntroAnimation);
                 IntroAnimation = null;
                 Map.ActiveCheckpointAnimation = null;
             }

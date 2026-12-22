@@ -19,6 +19,7 @@ namespace ProjectEternity.Xbox
     {
         public const int ScreenWidth = 1920;
         public const int ScreenHeight = 1080;
+        private const float StickDirectionThreshold = 0.6f;
 
         private readonly GraphicsDeviceManager Graphics;
         public readonly XboxAudioSystem Audio;
@@ -110,10 +111,16 @@ namespace ProjectEternity.Xbox
             AddControllerKey(ListKeys, Buttons.B, Keys.Z);
             AddControllerKey(ListKeys, Buttons.X, Keys.A);
             AddControllerKey(ListKeys, Buttons.Y, Keys.S);
+            AddControllerKey(ListKeys, Buttons.LeftShoulder, Keys.D);
+            AddControllerKey(ListKeys, Buttons.RightShoulder, Keys.C);
             AddControllerKey(ListKeys, Buttons.DPadUp, Keys.Up);
             AddControllerKey(ListKeys, Buttons.DPadDown, Keys.Down);
             AddControllerKey(ListKeys, Buttons.DPadLeft, Keys.Left);
             AddControllerKey(ListKeys, Buttons.DPadRight, Keys.Right);
+            if (IsMatchOnTop())
+            {
+                AddStickKeys(ListKeys);
+            }
             if (KeyboardState.IsKeyDown(Keys.Enter))
             {
                 ListKeys.Add(Keys.X);
@@ -125,10 +132,13 @@ namespace ProjectEternity.Xbox
             MouseState PhysicalMouse = Mouse.GetState();
             if (Controller.IsConnected)
             {
-                Vector2 Stick = Controller.LeftStickPosition();
-                PointerPosition += new Vector2(Stick.X, -Stick.Y) * Convert.ToSingle(GameTime.ElapsedGameTime.TotalSeconds) * 950f;
-                PointerPosition.X = MathHelper.Clamp(PointerPosition.X, 0, ScreenWidth - 1);
-                PointerPosition.Y = MathHelper.Clamp(PointerPosition.Y, 0, ScreenHeight - 1);
+                if (!IsMatchOnTop())
+                {
+                    Vector2 Stick = Controller.LeftStickPosition();
+                    PointerPosition += new Vector2(Stick.X, -Stick.Y) * Convert.ToSingle(GameTime.ElapsedGameTime.TotalSeconds) * 950f;
+                    PointerPosition.X = MathHelper.Clamp(PointerPosition.X, 0, ScreenWidth - 1);
+                    PointerPosition.Y = MathHelper.Clamp(PointerPosition.Y, 0, ScreenHeight - 1);
+                }
                 ButtonState LeftButton = ButtonState.Released;
                 ButtonState RightButton = ButtonState.Released;
                 if (Controller.IsButtonDown(Buttons.A))
@@ -147,6 +157,32 @@ namespace ProjectEternity.Xbox
                 int PointerY = PhysicalMouse.Y * ScreenHeight / GraphicsDevice.Viewport.Height;
                 PointerPosition = new Vector2(PointerX, PointerY);
                 MouseHelper.MouseStateCurrent = new MouseState(PointerX, PointerY, PhysicalMouse.ScrollWheelValue, PhysicalMouse.LeftButton, PhysicalMouse.MiddleButton, PhysicalMouse.RightButton, PhysicalMouse.XButton1, PhysicalMouse.XButton2);
+            }
+        }
+
+        private bool IsMatchOnTop()
+        {
+            return GameplayParams.Map != null && ListScreen.Count > 0 && ListScreen[0] == GameplayParams.Map;
+        }
+
+        private void AddStickKeys(List<Keys> ListKeys)
+        {
+            Vector2 Stick = Controller.LeftStickPosition();
+            if (Stick.X < -StickDirectionThreshold)
+            {
+                ListKeys.Add(Keys.Left);
+            }
+            else if (Stick.X > StickDirectionThreshold)
+            {
+                ListKeys.Add(Keys.Right);
+            }
+            if (Stick.Y > StickDirectionThreshold)
+            {
+                ListKeys.Add(Keys.Up);
+            }
+            else if (Stick.Y < -StickDirectionThreshold)
+            {
+                ListKeys.Add(Keys.Down);
             }
         }
 
@@ -367,7 +403,7 @@ namespace ProjectEternity.Xbox
             {
                 NativeSpriteBatch.DrawString(ErrorFont, "Sorcerer Street could not continue. Open diagnostics with View / F1.\n" + Status, new Vector2(24, 24), Color.White);
             }
-            else if (!Failed)
+            else if (!Failed && (!Controller.IsConnected || !IsMatchOnTop()))
             {
                 Vector2 ScreenPointer = PointerPosition * new Vector2(Device.Viewport.Width / Convert.ToSingle(ScreenWidth), Device.Viewport.Height / Convert.ToSingle(ScreenHeight));
                 NativeSpriteBatch.Draw(GameScreen.sprPixel, new Rectangle(Convert.ToInt32(ScreenPointer.X) - 7, Convert.ToInt32(ScreenPointer.Y) - 1, 15, 3), Color.Black);

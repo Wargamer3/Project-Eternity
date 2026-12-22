@@ -22,6 +22,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListLandEffect = new List<LandEffect>();
         }
 
+        public void Preload()
+        {
+            if (Map.Content == null)
+            {
+                return;
+            }
+
+            Map.WorldAnimations.Preload(new List<string>
+            {
+                Path.Combine(Map.Content.RootDirectory, CardMovementAsset),
+                Path.Combine(Map.Content.RootDirectory, CreatureRelocationLandingAsset),
+                Path.Combine(Map.Content.RootDirectory, CreatureRelocationAsset),
+                Path.Combine(Map.Content.RootDirectory, CastleLapAsset)
+            });
+        }
+
         public void StartEffect(TerrainSorcererStreet EffectTerritory, string AnimationAsset)
         {
             if (Map.Content == null)
@@ -29,7 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            ListLandEffect.Add(new LandEffect(EffectTerritory, new WorldAnimation(Path.Combine(Map.Content.RootDirectory, AnimationAsset), Map.Content)));
+            ListLandEffect.Add(new LandEffect(EffectTerritory, Map.WorldAnimations.StartAnimation(Path.Combine(Map.Content.RootDirectory, AnimationAsset))));
         }
 
         public bool HasEffect(TerrainSorcererStreet EffectTerritory)
@@ -53,7 +69,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActiveLandEffect.ElapsedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
                 if (ActiveLandEffect.ElapsedSeconds >= ActiveLandEffect.Animation.Duration)
                 {
-                    ActiveLandEffect.Animation.Unload();
+                    Map.WorldAnimations.StopAnimation(ActiveLandEffect.Animation);
                     ListLandEffect.RemoveAt(L);
                 }
             }
@@ -64,7 +80,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (LandEffect ActiveLandEffect in ListLandEffect)
             {
                 Vector3 TerrainCenter = Map.GetTerritoryCenter(ActiveLandEffect.Territory);
-                Matrix World = Matrix.CreateScale(Map.GetNativeToBoardScale()) * Matrix.CreateTranslation(TerrainCenter.X, TerrainCenter.Z, TerrainCenter.Y);
+                Matrix World = Map.GetWorldAnimationTransform(new Vector3(TerrainCenter.X, TerrainCenter.Z, TerrainCenter.Y), 1);
                 ActiveLandEffect.Animation.AdvanceTo(ActiveLandEffect.ElapsedSeconds);
                 ActiveLandEffect.Animation.Draw(Device, World, View, Projection);
             }
@@ -72,11 +88,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Unload()
         {
-            foreach (LandEffect ActiveLandEffect in ListLandEffect)
-            {
-                ActiveLandEffect.Animation.Unload();
-            }
-
             ListLandEffect.Clear();
         }
 

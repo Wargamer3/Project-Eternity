@@ -19,7 +19,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class DungeonCamera
     {
         public const float NearPlane = 1f;
-        public const float FarPlane = 5000f;
+
+        /// <summary>
+        /// MGSetRenderInfo's far depth on the floors and the maps: the moon's sky (gedit/s11) stands 12717 around the camera.
+        /// </summary>
+        public const float FarPlane = 65535f;
 
         /// <summary>
         /// L1 and R1 turn the camera 2 degrees a tick (movechara), when nothing is locked on.
@@ -360,6 +364,50 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Step();
             DrawPosition = GetDrawnEye(CameraCollision);
+            View = Matrix.CreateLookAt(DrawPosition, Target, Vector3.Up);
+        }
+
+        /// <summary>
+        /// A tick over the angler: the same camera held Height high, looking at FollowPoint when HasFollowPoint, such as between the angler and
+        /// his float.
+        /// </summary>
+        public void UpdateFishing(Vector3 PlayerPosition, float StickX, float FishingHeight, bool HasFollowPoint, Vector3 FollowPoint, DungeonCollision CameraCollision)
+        {
+            Vector3 StoodPosition = LastPlayerPosition;
+            Vector3 StoodMovement = LastPlayerMovement;
+            LastPlayerMovement = PlayerPosition - LastPlayerPosition;
+            LastPlayerPosition = PlayerPosition;
+            Speed = FollowSpeed;
+            Height = FishingHeight;
+            Follow = FollowPoint;
+            if (!HasFollowPoint)
+            {
+                Follow = new Vector3(StoodPosition.X + FollowLead * StoodMovement.X, StoodPosition.Y + FollowHeight + FollowClimb * StoodMovement.Y,
+                    StoodPosition.Z + FollowLead * StoodMovement.Z);
+            }
+
+            KeepClear(CameraCollision, StoodPosition, StoodMovement, StickX);
+            Step();
+            DrawPosition = GetDrawnEye(CameraCollision);
+            View = Matrix.CreateLookAt(DrawPosition, Target, Vector3.Up);
+        }
+
+        /// <summary>
+        /// The camera at once in front of the player at that distance and height (SetAngleSoon, SetDistance, SetHeight and the step skipped).
+        /// </summary>
+        public void ShowFront(Vector3 PlayerPosition, float PlayerFacing, float FrontDistance, float FrontHeight)
+        {
+            LastPlayerMovement = Vector3.Zero;
+            LastPlayerPosition = PlayerPosition;
+            Angle = PlayerFacing;
+            NextAngle = PlayerFacing;
+            Distance = FrontDistance;
+            Height = FrontHeight;
+            Follow = PlayerPosition + new Vector3(0f, FollowHeight, 0f);
+            SetNextPlaces();
+            Position = NextPosition;
+            Target = NextTarget;
+            DrawPosition = Position;
             View = Matrix.CreateLookAt(DrawPosition, Target, Vector3.Up);
         }
 

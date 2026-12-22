@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
@@ -47,6 +49,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(ItemNumber);
+            BW.Write(Count);
+            BW.Write(SpectrumValue);
+            foreach (int ActiveGift in ArrayGiftItem)
+            {
+                BW.Write(ActiveGift);
+            }
+
+            foreach (int ActiveStatus in ArrayAttachStatus)
+            {
+                BW.Write(ActiveStatus);
+            }
+        }
+
+        public void Load(BinaryReader BR)
+        {
+            ItemNumber = BR.ReadInt32();
+            Count = BR.ReadInt32();
+            SpectrumValue = BR.ReadInt32();
+            for (int G = 0; G < GiftItemCount; ++G)
+            {
+                ArrayGiftItem[G] = BR.ReadInt32();
+            }
+
+            for (int A = 0; A < AttachStatusCount; ++A)
+            {
+                ArrayAttachStatus[A] = BR.ReadInt32();
+            }
+        }
+
         /// <summary>
         /// How many items the Gift Capsule holds.
         /// </summary>
@@ -65,6 +99,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 return Total;
             }
+        }
+
+        /// <summary>
+        /// GetGiftBoxSameItemNum: how many of the item the Gift Capsule holds.
+        /// </summary>
+        public int GetGiftCount(int GiftNumber)
+        {
+            int Total = 0;
+            foreach (int GiftItem in ArrayGiftItem)
+            {
+                if (GiftItem == GiftNumber)
+                {
+                    ++Total;
+                }
+            }
+
+            return Total;
         }
 
         /// <summary>

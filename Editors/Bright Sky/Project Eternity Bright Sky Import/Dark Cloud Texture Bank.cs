@@ -7,14 +7,17 @@ namespace ProjectEternity.Editors.BrightSkyImport
     /// <summary>
     /// The game's texture banks (.img): a directory of named TIM2 pictures. The magic is IMG, IM2 or IM3 followed by a zero byte, then the count
     /// (at 4, or at 8 for IM3) and entries of a 32-byte name and the picture offset (48 bytes each, 64 for IM3). IM2 banks store 8-bit pixels
-    /// in the swizzled layout the game's Conv8to32 makes; an IM3 entry says so itself, with 1 at its byte 40 (Dark Cloud 2).
+    /// in the swizzled layout the game's Conv8to32 makes; an IM3 entry says so itself, with 1 at its byte 40 (Dark Cloud 2),
+    /// and a number other than 0 at its byte 48 marks a picture without pixels, which only a texture animation fills.
     /// Colours use the PS2 alpha, where 0x80 is opaque.
     /// </summary>
     public static class DarkCloudTextureBank
     {
         private const int BankHeaderSize = 16;
         private const int NameLength = 32;
+        private const int ShiftJisCodePage = 932;
         private const int ThirdVersionSwizzlePosition = 40;
+        private const int ThirdVersionNoImagePosition = 48;
 
         private static readonly byte[] ArraySwizzleOrder;
         private static readonly byte[,] ArrayUnswizzleOrder;
@@ -88,6 +91,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 bool IsPictureSwizzled = IsSwizzled;
                 if (IsThirdVersion)
                 {
+                    if (BitConverter.ToInt16(ArrayData, EntryOffset + ThirdVersionNoImagePosition) != 0)
+                    {
+                        ListPicture.Add(CreateBlankPicture(ArrayData, PictureOffset, PictureName));
+                        continue;
+                    }
+
                     IsPictureSwizzled = BitConverter.ToInt32(ArrayData, EntryOffset + ThirdVersionSwizzlePosition) == 1;
                 }
 
@@ -99,6 +108,22 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             return ListPicture;
+        }
+
+        /// <summary>
+        /// A clear picture of the size the TIM2 header at Offset gives.
+        /// </summary>
+        private static DarkCloudPicture CreateBlankPicture(byte[] ArrayData, int Offset, string PictureName)
+        {
+            int PictureHeader = Offset + 16;
+            if (ArrayData[Offset + 5] != 0)
+            {
+                PictureHeader = Offset + 0x80;
+            }
+
+            int Width = BitConverter.ToUInt16(ArrayData, PictureHeader + 20);
+            int Height = BitConverter.ToUInt16(ArrayData, PictureHeader + 22);
+            return new DarkCloudPicture(PictureName, Width, Height, new byte[Width * Height * 4]);
         }
 
         /// <summary>
@@ -399,6 +424,9 @@ namespace ProjectEternity.Editors.BrightSkyImport
             return true;
         }
 
+        /// <summary>
+        /// The games name some pictures in Japanese (Shift-JIS).
+        /// </summary>
         private static string ReadName(byte[] ArrayData, int Offset)
         {
             int NameEnd = 0;
@@ -407,7 +435,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 ++NameEnd;
             }
 
-            return Encoding.ASCII.GetString(ArrayData, Offset, NameEnd);
+            return CodePagesEncodingProvider.Instance.GetEncoding(ShiftJisCodePage).GetString(ArrayData, Offset, NameEnd);
         }
     }
 }

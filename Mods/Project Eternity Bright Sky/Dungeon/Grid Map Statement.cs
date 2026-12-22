@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// One statement of a Dark Cloud 2 text script (a .map file), "TAG a, b, ...;", as CScriptInterpreter splits it.
-    /// Quoted arguments keep their text. The game reads an unquoted argument holding any letter as 0 (so 8.4208e-007 is 0), which GetNumber keeps.
+    /// Quoted arguments keep their text. An unquoted argument ends at its first white space, so a forgotten comma loses the argument after it. The game reads an unquoted argument holding any letter as 0 (so 8.4208e-007 is 0), which GetNumber keeps.
     /// </summary>
     public class GridMapStatement
     {
@@ -37,6 +37,35 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int GetInteger(int Index)
         {
             return (int)GetNumber(Index);
+        }
+
+        /// <summary>
+        /// The arguments the statement lacks are those that the statements before it left on the interpreter's stack (s05.cfg's boxes 503 and 507).
+        /// </summary>
+        public void AddLeftArguments(List<string> ListStack)
+        {
+            for (int A = ListArgument.Count; A < ListStack.Count; ++A)
+            {
+                ListArgument.Add(ListStack[A]);
+            }
+        }
+
+        /// <summary>
+        /// CScriptInterpreter::PushStack: the arguments go over those of the statements before.
+        /// </summary>
+        public void PushArguments(List<string> ListStack)
+        {
+            for (int A = 0; A < ListArgument.Count; ++A)
+            {
+                if (A < ListStack.Count)
+                {
+                    ListStack[A] = ListArgument[A];
+                }
+                else
+                {
+                    ListStack.Add(ListArgument[A]);
+                }
+            }
         }
 
         public static float ReadNumber(string Token)
@@ -120,6 +149,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 StringBuilder Token = new StringBuilder();
                 bool IsQuoted = false;
                 bool HasToken = false;
+                bool IsTokenEnded = false;
 
                 while (Position < Text.Length)
                 {
@@ -154,12 +184,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                         Token.Clear();
                         HasToken = false;
+                        IsTokenEnded = false;
                         if (ActiveCharacter == ';')
                         {
                             break;
                         }
                     }
-                    else if (!char.IsWhiteSpace(ActiveCharacter))
+                    else if (char.IsWhiteSpace(ActiveCharacter))
+                    {
+                        IsTokenEnded = HasToken;
+                    }
+                    else if (!IsTokenEnded)
                     {
                         Token.Append(ActiveCharacter);
                         HasToken = true;

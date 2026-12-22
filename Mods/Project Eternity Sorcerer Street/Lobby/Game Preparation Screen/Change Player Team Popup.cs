@@ -98,7 +98,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override ActionPanel Copy()
         {
-            return new GamePreparationChangePlayerTypePopup(ListActionMenuChoice, fntText, Room, SelectedPlayerIndex);
+            return new GamePreparationChangePlayerTeamPopup(ListActionMenuChoice, fntText, Room, SelectedPlayerIndex);
         }
 
         protected override void OnCancelPanel()

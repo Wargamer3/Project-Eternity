@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -46,7 +47,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int SeenThroughDifficulty = GetSeenThroughDifficulty(Observer, Target, IgnoreConcealment);
-            return Math.Max(Math.Max(Math.Max(ConditionDifficulty, LightDifficulty), Math.Max(ZoneDifficulty, SpellDifficulty)), SeenThroughDifficulty);
+            int BarrierDifficulty = Math.Max(GetBarrierDifficulty(Fight, Observer, Target), GetTrailDifficulty(Fight, Observer, Target));
+            if (IsRevealed || IgnoreConcealment)
+            {
+                BarrierDifficulty = RemoveConcealment(BarrierDifficulty);
+            }
+
+            int Difficulty = Math.Max(Math.Max(ConditionDifficulty, LightDifficulty), Math.Max(ZoneDifficulty, SpellDifficulty));
+            return Math.Max(Difficulty, Math.Max(SeenThroughDifficulty, BarrierDifficulty));
+        }
+
+        // A barrier between the observer and the creature conceals it, as a wall of fire, or hides it from an observer whose vision can't see through it,
+        // as a wall of shadow.
+        private static int GetBarrierDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target)
+        {
+            if (Fight == null)
+            {
+                return 0;
+            }
+
+            CreatureVision.Visions Vision = CreatureVision.GetVision(Observer);
+            int Difficulty = 0;
+            foreach (SpellBarrier StandingBarrier in Fight.GetSpellBarriers())
+            {
+                Vector3 From = StandingBarrier.ToBarrierFrame(Observer.Position, CombatFrame.FrameOf(Observer)) + SpellBarrier.LineRise;
+                Vector3 To = StandingBarrier.ToBarrierFrame(Target.Position, CombatFrame.FrameOf(Target)) + SpellBarrier.LineRise;
+                SpellBarrierForm.Sights Sight = StandingBarrier.GetSightAcross(Vision, From, To);
+                if (Sight == SpellBarrierForm.Sights.Opaque)
+                {
+                    return HiddenDifficulty;
+                }
+
+                if (Sight == SpellBarrierForm.Sights.Concealing)
+                {
+                    Difficulty = ConcealedDifficulty;
+                }
+            }
+
+            return Difficulty;
+        }
+
+        // The trail of a spell between the observer and the creature can conceal it, as flames left behind a runner.
+        private static int GetTrailDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target)
+        {
+            if (Fight == null)
+            {
+                return 0;
+            }
+
+            foreach (SpellZone ActiveZone in Fight.GetSpellZones())
+            {
+                if (ActiveZone.Trail != null && ActiveZone.Trail.ConcealsBetween(Observer.Position, CombatFrame.FrameOf(Observer), Target.Position, CombatFrame.FrameOf(Target)))
+                {
+                    return ConcealedDifficulty;
+                }
+            }
+
+            return 0;
         }
 
         // A zone such as smoke conceals the creatures standing in it, and the creatures outside it from those in it.

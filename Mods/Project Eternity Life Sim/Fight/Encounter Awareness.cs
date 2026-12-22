@@ -72,11 +72,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private readonly Dictionary<PlayerCharacter, CreatureDetection> DicDetectionByCreature;
         private readonly List<PlayerCharacter> ListExposingObserver;
+        // The creatures each observer can't observe until the end of its turn, as one a curse of outrage blinds it to.
+        private readonly Dictionary<PlayerCharacter, List<PlayerCharacter>> DicBlockedCreaturesByObserver;
 
         public EncounterAwareness()
         {
             DicDetectionByCreature = new Dictionary<PlayerCharacter, CreatureDetection>();
             ListExposingObserver = new List<PlayerCharacter>();
+            DicBlockedCreaturesByObserver = new Dictionary<PlayerCharacter, List<PlayerCharacter>>();
         }
 
         // How the observer detects the creature. Without a fight, such as in a practice, an invisible creature is hidden.
@@ -99,7 +102,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (IsUnseen)
+            if (IsUnseen || (Fight != null && Fight.Awareness.IsObservationBlocked(Observer, Creature)))
             {
                 return GetDeepest(DetectionState, DetectionStates.Hidden);
             }
@@ -107,9 +110,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DetectionState;
         }
 
-        // A creature the observer can't detect at all can't be its target.
+        // The observer can't observe the creature until the end of its own turn: the creature is at least hidden to it, and one it observes now stays where it knows it.
+        public void BlockObservation(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            if (GetDetectionState(Fight, Observer, Creature) != DetectionStates.Undetected)
+            {
+                EnsureDetection(Creature).DicLastKnownPlaceByObserver[Observer] = new DetectedPlace(Creature.Position, CombatFrame.FrameOf(Creature));
+            }
+
+            if (!DicBlockedCreaturesByObserver.ContainsKey(Observer))
+            {
+                DicBlockedCreaturesByObserver.Add(Observer, new List<PlayerCharacter>());
+            }
+
+            if (!DicBlockedCreaturesByObserver[Observer].Contains(Creature))
+            {
+                DicBlockedCreaturesByObserver[Observer].Add(Creature);
+            }
+        }
+
+        public bool IsObservationBlocked(PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            List<PlayerCharacter> ListBlockedCreature;
+            return DicBlockedCreaturesByObserver.TryGetValue(Observer, out ListBlockedCreature) && ListBlockedCreature.Contains(Creature);
+        }
+
+        // The observer's turn ends: it can observe again the creatures it couldn't.
+        public void EndObservationBlocks(PlayerCharacter Observer)
+        {
+            DicBlockedCreaturesByObserver.Remove(Observer);
+        }
+
+        // A creature the observer can't detect at all can't be its target, nor one that can't be targeted, as a creature dispersed into air.
         public static bool CanTarget(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
         {
+            if (Observer != Creature && Creature.Combat.HasFlag(ConditionRules.UntargetableFlag))
+            {
+                return false;
+            }
+
             return GetDetectionState(Fight, Observer, Creature) != DetectionStates.Undetected;
         }
 
@@ -251,10 +290,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // A creature that seems to have fallen dead has no place its enemies look for (ActiveSpell.FeignsDeath).
         public bool HasLastKnownPlace(PlayerCharacter Observer, PlayerCharacter Creature)
         {
             CreatureDetection Detection;
-            return DicDetectionByCreature.TryGetValue(Creature, out Detection) && Detection.DicLastKnownPlaceByObserver.ContainsKey(Observer);
+            return DicDetectionByCreature.TryGetValue(Creature, out Detection) && Detection.DicLastKnownPlaceByObserver.ContainsKey(Observer)
+                && !(Creature.ActiveSpells.FeignsDeath() && Observer.Combat.CombatEncounter.Fight.Relations.IsHostile(Observer, Creature));
         }
 
         // Where the observer last placed the creature. Only for an observer that has one, as HasLastKnownPlace tells.

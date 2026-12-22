@@ -67,6 +67,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// SE_CHEST_OPEN_BIG and SE_CHEST_OPEN_SMALL: a treasure box's lid opens, or lifts and falls back when the box is refused.
         /// </summary>
+        public const int TownBoxOpen = 153;
         public const int LargeBoxOpen = 206;
         public const int SmallBoxOpen = 207;
         public const int ItemGet = 223;

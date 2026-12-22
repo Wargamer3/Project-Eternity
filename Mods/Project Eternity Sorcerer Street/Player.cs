@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
+using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Skill;
 using ProjectEternity.Core.Units;
 using ProjectEternity.GameScreens.BattleMapScreen;
@@ -16,6 +17,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ClosedPlayer : Player
     {
         public override string SaveFileFolder => throw new NotImplementedException();
+
+        public ClosedPlayer()
+        {
+            Name = "Closed";
+            OnlinePlayerType = PlayerTypeNA;
+            TeamIndex = -1;
+            OnlineClient = new OnlineConnectionDummy();
+        }
 
         public override List<MissionInfo> GetUnlockedMissions()
         {

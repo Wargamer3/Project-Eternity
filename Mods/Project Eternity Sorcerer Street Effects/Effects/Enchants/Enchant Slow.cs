@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Effects;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -13,7 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public EnchantSlowEffect(SorcererStreetBattleParams Params)
-            : base(Name, "Slow", Params, 1, 3, 2)
+            : base(Name, "Slow", Params, 1, 3, SkillEffect.LifetimeTypeTurns, 2)
         {
         }
 

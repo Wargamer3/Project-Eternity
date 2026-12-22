@@ -44,10 +44,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The creatures the reactor chooses from for its reaction spell, as the creature a transposition swaps in. Empty when there is no choice:
-        // a trait's reaction, a spell without a target, or one whose only target is a creature of the trigger, as the attacker or the attacked creature.
+        // a trait's reaction, a spell without a target, one whose only target is a creature of the trigger, as the attacker or the attacked creature,
+        // or one that reaches several creatures, cast at all those it can, the nearest first (GetCastTargets).
         public List<PlayerCharacter> GetTargetChoices(Skirmish Fight, ReactionTrigger Trigger)
         {
-            if (ReactionSpell == null || ReactionSpell.CastSpell.TargetType == Spell.TargetTypes.None)
+            if (ReactionSpell == null || ReactionSpell.CastSpell.TargetType == Spell.TargetTypes.None || ReactionSpell.CastSpell.MaxTargetCount > 1)
             {
                 return new List<PlayerCharacter>();
             }
@@ -80,7 +81,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // True when the AI uses the reaction: always for a trait's reaction. For a spell, the effects of its moment must say it is worth it (PreviewForAI),
         // as a flight away only for a creature that fights at range, and the creature it is cast at must fit: a hostile one for a spell with a defense,
-        // as a foe that saves, and one that isn't hostile otherwise, as an ally it protects.
+        // as a foe that saves, and one that isn't hostile for a spell without one, as an ally it protects. A spell without a defense cast at the triggering
+        // creature, as a reload for an ally or a Disarm of an attacker, goes where its requirements say. At a save, the effects judge the creature that saves:
+        // a predicted failure is cast at a foe.
         public bool IsWorthAI(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger)
         {
             if (ReactionSpell == null)
@@ -91,7 +94,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ReactionSpell.CastSpell.TargetType == Spell.TargetTypes.None || GetTargetChoices(Fight, Trigger).Count == 0)
             {
                 PlayerCharacter CastTarget = GetCastTarget(Fight, Trigger);
-                if (CastTarget != null && Fight.Relations.IsHostile(Reactor, CastTarget) != (ReactionSpell.CastSpell.Defense != Spell.Defenses.None))
+                bool HasDefense = ReactionSpell.CastSpell.Defense != Spell.Defenses.None;
+                bool IsSaveMoment = MomentRequirementName == LifeSimRequirement.BeforeSaveRequirementName || MomentRequirementName == LifeSimRequirement.SaveResultRequirementName;
+                bool GoesWhereEffectsSay = CastTarget == Trigger.TriggeringCreature || (IsSaveMoment && CastTarget == Trigger.ThreatenedCreature);
+                // A spell centered on its user, as an emanation, doesn't defend against its user.
+                if (CastTarget != null && CastTarget != Reactor && (HasDefense || !GoesWhereEffectsSay) && Fight.Relations.IsEnemy(Reactor, CastTarget) != HasDefense)
                 {
                     return false;
                 }
@@ -101,15 +108,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Uses the reaction once it was spent: the skill of a trait acts at the moment, and a spell is cast at the creature given as the reaction to what triggered it.
-        public void Activate(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger, PlayerCharacter CastTarget)
+        // Returns the spell's cast, which the offer waits for (EncounterReactionFollowUp). Null for a trait's reaction, or a spell that wasn't cast.
+        public EncounterSequence Activate(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger, PlayerCharacter CastTarget)
+        {
+            return Activate(Fight, MomentRequirementName, Trigger, CastTarget, null);
+        }
+
+        // DestinationChoice: where a reaction spell that teleports its user sends it (SpaceChoice). Null for a reaction without one.
+        public EncounterSequence Activate(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger, PlayerCharacter CastTarget, SpaceChoice DestinationChoice)
         {
             if (ReactionSpell == null)
             {
                 ReactionSkill.AddSkillEffectsToTarget(MomentRequirementName);
-                return;
+                return null;
             }
 
-            ReactionSpell.CastAsReaction(Fight, MomentRequirementName, Trigger, CastTarget);
+            // A spell that reaches several creatures is cast at all those it can, the nearest first, as a barrier around up to 5 creatures an area would harm.
+            if (ReactionSpell.CastSpell.MaxTargetCount > 1)
+            {
+                List<PlayerCharacter> ListCastTarget = ReactionSpell.GetReactionTargets(Fight, Trigger);
+                if (ListCastTarget.Count > ReactionSpell.CastSpell.MaxTargetCount)
+                {
+                    ListCastTarget.RemoveRange(ReactionSpell.CastSpell.MaxTargetCount, ListCastTarget.Count - ReactionSpell.CastSpell.MaxTargetCount);
+                }
+
+                return ReactionSpell.CastAsReaction(Fight, MomentRequirementName, Trigger, ListCastTarget);
+            }
+
+            CastableSpell CastSpell = ReactionSpell;
+            if (DestinationChoice != null && DestinationChoice.HasDestination)
+            {
+                CastSpell = ReactionSpell.CreateWithDestination(DestinationChoice.Destination);
+            }
+
+            return CastSpell.CastAsReaction(Fight, MomentRequirementName, Trigger, CastTarget);
         }
     }
 }

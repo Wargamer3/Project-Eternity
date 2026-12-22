@@ -74,6 +74,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Spell StoredSpell = Capability.SourceItemSpell;
             List<CastableSpell> ListCastWay = CreateCastWays(Capability);
             CastableSpell SpellToCast = ListCastWay[0];
+            if (SpellToCast.NeedsPlacement())
+            {
+                Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterSpellBarrier(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
+                    Encounter, SpellUser, Capability, SpellToCast, StoredSpell.MinActions));
+                return;
+            }
+
             List<string> ListCastChoice = SpellToCast.GetCastChoices();
             bool Overcharges = Capability.SourceItem.NeedsOvercharge();
             if (ListCastChoice.Count == 0 && StoredSpell.MinActions == StoredSpell.MaxActions && !Overcharges && ListCastWay.Count == 1
@@ -134,6 +141,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SpellToCast = SpellToCast.CreateWithChoice(ListCastChoice[0]);
             }
 
+            SpellToCast = SpellAimAI.CreateAimedAI(Params, SpellToCast);
+            if (SpellToCast.Placement == null && SpellToCast.NeedsPlacement())
+            {
+                return;
+            }
+
             EncounterManeuverAI.QueueAIManeuver(Params, new CastSpellManeuver(SpellToCast, GetLeastActions(Capability)), GetLeastActions(Capability));
         }
 
@@ -146,7 +159,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            CastableSpell SpellToCast = CreateCastableSpell(Capability);
+            CastableSpell SpellToCast = SpellAimAI.CreateAimedAI(Params, CreateCastableSpell(Capability));
+            if (SpellToCast.Placement == null && SpellToCast.NeedsPlacement())
+            {
+                return true;
+            }
+
             return SpellCastAIPreview.PreviewSpellCastAI(Params, SpellToCast, new CastSpellManeuver(SpellToCast, GetLeastActions(Capability)), GetLeastActions(Capability));
         }
 

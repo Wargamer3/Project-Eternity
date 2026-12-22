@@ -22,9 +22,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int SoundKind = 21;
 
         /// <summary>
+        /// EPARTS_FUNC_UNK_E: a lamp that is not drawn and lights its own part during its hours, its parameters the light's colour.
+        /// </summary>
+        public const int LampKind = 14;
+
+        /// <summary>
+        /// EPARTS_FUNC_SMOKE: a chimney's smoke (DungeonTownPuffs), its size in Parameters.X.
+        /// </summary>
+        public const int SmokeKind = 4;
+
+        /// <summary>
+        /// EPARTS_FUNC_OBJ_ANIME: an animation of the frame it names (DungeonSceneAnimation).
+        /// </summary>
+        public const int ObjectAnimationKind = 6;
+
+        /// <summary>
         /// EPARTS_FUNC_EVENT: an event point, its program in Values.X, its range in Parameters.X (DungeonEventPoint).
         /// </summary>
         public const int EventKind = 18;
+
+        /// <summary>
+        /// EPARTS_FUNC_ITEM_BOX: a treasure box (DungeonTownBox).
+        /// </summary>
+        public const int ItemBoxKind = 17;
 
         // EPARTS_FUNC kinds of the georama's houses (objanime.hpp): where a villager stands, a door and its two sides, the fixed camera of an
         // interior.
@@ -48,6 +68,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int FunctionEndOffset = 0x1C;
         private const int FunctionLinkOffset = 0x20;
         private const int FunctionFlagOffset = 0x24;
+        private const int FunctionShownOffset = 0x28;
         private const int FunctionFrameNameOffset = 0x30;
         private const int FunctionFrameNameSize = 0x10;
         private const int FunctionPositionOffset = 0x40;
@@ -88,6 +109,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public readonly Matrix Transform;
 
+        /// <summary>
+        /// LoadPTS: whether the record's map flag starts clear, the record on (the byte at 0x28); a new game's flag is set for one that is not,
+        /// such as the box of Dran's Windmill, which its scene brings out.
+        /// </summary>
+        public bool StartsShown;
+
         public DungeonSceneFunction(string PartName, long ModelOffset, int Kind, float StartHour, float EndHour, int LinkNumber, int CompletionFlag,
             string FrameName, Vector3 Position, Vector3 Rotation, Vector4 Parameters, Vector4 Values)
             : this(PartName, ModelOffset, Kind, StartHour, EndHour, LinkNumber, CompletionFlag, FrameName, Position, Rotation, Parameters, Values,
@@ -111,6 +138,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Rotation = Rotation;
             this.Parameters = Parameters;
             this.Values = Values;
+            StartsShown = true;
         }
 
         /// <summary>
@@ -163,12 +191,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         break;
                     }
 
-                    ListFunction.Add(new DungeonSceneFunction(PartName, ModelOffset, BitConverter.ToInt32(ArrayScene, Record + FunctionKindOffset),
+                    DungeonSceneFunction NewFunction = new DungeonSceneFunction(PartName, ModelOffset, BitConverter.ToInt32(ArrayScene, Record + FunctionKindOffset),
                         BitConverter.ToSingle(ArrayScene, Record + FunctionStartOffset), BitConverter.ToSingle(ArrayScene, Record + FunctionEndOffset),
                         BitConverter.ToInt32(ArrayScene, Record + FunctionLinkOffset), BitConverter.ToInt32(ArrayScene, Record + FunctionFlagOffset),
                         ReadName(ArrayScene, Record + FunctionFrameNameOffset, FunctionFrameNameSize), ReadVector3(ArrayScene, Record + FunctionPositionOffset),
                         ReadVector3(ArrayScene, Record + FunctionRotationOffset), ReadVector4(ArrayScene, Record + FunctionParametersOffset),
-                        ReadVector4(ArrayScene, Record + FunctionValuesOffset), ReadMatrix(ArrayScene, Record + FunctionMatrixOffset)));
+                        ReadVector4(ArrayScene, Record + FunctionValuesOffset), ReadMatrix(ArrayScene, Record + FunctionMatrixOffset));
+                    NewFunction.StartsShown = ArrayScene[Record + FunctionShownOffset] != 0;
+                    ListFunction.Add(NewFunction);
                 }
             }
 

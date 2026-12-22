@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int _AmountPerHeighten = 0;
         private string _Clock = "SourceStart";
         private int _Rounds = 1;
+        private int _LevelDivisor = 0;
 
         public SpellWeaknessEffect()
             : base(Name, false)
@@ -35,6 +36,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _AmountPerHeighten = BR.ReadInt32();
             _Clock = BR.ReadString();
             _Rounds = BR.ReadInt32();
+            _LevelDivisor = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -45,6 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_AmountPerHeighten);
             BW.Write(_Clock);
             BW.Write(_Rounds);
+            BW.Write(_LevelDivisor);
         }
 
         public override bool CanActivate()
@@ -58,6 +61,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RollCondition WeaknessCondition = new RollCondition();
             WeaknessCondition.Name = SpellCastContext.CastSpell.Name + " weakness";
             WeaknessCondition.Value = _Amount + _AmountPerHeighten * SpellCastContext.HeightenSteps;
+            if (_LevelDivisor > 0)
+            {
+                WeaknessCondition.Value += SpellCastContext.LastingSpell.SpellUser.Level / _LevelDivisor;
+            }
+
             WeaknessCondition.WeaknessTypes = _DamageTypes;
             WeaknessCondition.When = _When;
             WeaknessCondition.Clock = _Clock;
@@ -82,6 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._AmountPerHeighten = _AmountPerHeighten;
             NewEffect._Clock = _Clock;
             NewEffect._Rounds = _Rounds;
+            NewEffect._LevelDivisor = _LevelDivisor;
             return NewEffect;
         }
 
@@ -94,6 +103,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _AmountPerHeighten = CopyEffect._AmountPerHeighten;
             _Clock = CopyEffect._Clock;
             _Rounds = CopyEffect._Rounds;
+            _LevelDivisor = CopyEffect._LevelDivisor;
         }
 
         #region Properties
@@ -185,6 +195,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _Rounds = value;
+            }
+        }
+
+        [Category("Weakness")]
+        [Description("Adds the spell user's level divided by this, rounded down: 1 for its level, 2 for half of it. 0 for nothing.")]
+        [DefaultValue(0)]
+        public int LevelDivisor
+        {
+            get
+            {
+                return _LevelDivisor;
+            }
+            set
+            {
+                _LevelDivisor = value;
             }
         }
 

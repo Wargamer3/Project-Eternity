@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// Lists the combatants of the player in the fight, each with its posture, to give it orders.
     /// In real time the fight stands still while the panel is open, and the pause key or Cancel resumes it.
     /// </summary>
-    public sealed class ActionPanelOverworldEncounterOrders : OverworldEncounterPanel
+    public sealed class ActionPanelOverworldEncounterOrders : OverworldEncounterMenu
     {
         public ActionPanelOverworldEncounterOrders(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character)
             : base("OverworldEncounterOrders", Owner, MapManager, Panels, Encounter, Character)
@@ -20,7 +20,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            ListNextChoice.Clear();
+            ClearChoices();
             foreach (PlayerCharacter Ally in GetOrderedAllies())
             {
                 AddChoiceToCurrentPanel(new ActionPanelOverworldEncounterOrderMenu(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Ally));
@@ -30,6 +30,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ActionMenuCursor = 0;
             }
+
+            KeepCursorReadable();
         }
 
         // The character of the panel, then the characters assigned to the player, while they stand in the fight.
@@ -64,11 +66,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Encounter.ResumeFromOrders();
                 RemoveFromPanelList(this);
             }
-            else if (NavigateThroughNextChoices(MapManager.sndSelection))
+            else
             {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
+                NavigateThroughShownChoices();
+                ConfirmShownChoice();
             }
 
             Owner.EndKeys();
@@ -86,7 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             TextHelper.DrawText(g, Header, new Vector2(40, 48), Color.LightGray);
             TextHelper.DrawText(g, Hint, new Vector2(40, 76), Color.LightGray);
-            DrawNextChoice(g);
+            DrawShownChoices(g);
         }
 
         public override string ToString()

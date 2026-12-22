@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly SorcererStreetBattleParams Params;
         private readonly Dictionary<Player, Player> DicPlayerCopy;
         private readonly Dictionary<Card, Card> DicCardCopy;
+        private bool LastTrialRolledDice;
 
         public AIBattleForecast(SorcererStreetBattleContext Original, AIBattleSimulation Simulation)
             : this(Original, Original.InvaderCreature, Original.DefenderCreature, Original.BattleNumber, Simulation)
@@ -245,6 +246,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Owner.GetFinalCardCost(Item, null, Battle);
         }
 
+        private sealed class TrialDice : Random
+        {
+            public bool WasRolled;
+
+            public TrialDice(int Seed)
+                : base(Seed)
+            {
+            }
+
+            public override int Next(int MaxValue)
+            {
+                WasRolled = true;
+                return base.Next(MaxValue);
+            }
+
+            public override double NextDouble()
+            {
+                WasRolled = true;
+                return base.NextDouble();
+            }
+        }
+
         public sealed class ItemForecast
         {
             public readonly Card Item;
@@ -311,7 +334,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void Play(BattleCreatureInfo InvaderSource, Card InvaderItem, Card DefenderItem, int Sample, int SummonCost, List<Card> ListSacrifice)
         {
-            Random PreviousRandom = RandomHelper.SetThreadRandom(new Random(Sample));
+            // Without a roll, every sample ends the same way and the battle still holds the result of the first one.
+            if (Sample > 0 && !LastTrialRolledDice)
+            {
+                return;
+            }
+
+            TrialDice Dice = new TrialDice(Sample);
+            Random PreviousRandom = RandomHelper.SetThreadRandom(Dice);
             SetUp(InvaderSource, InvaderItem, DefenderItem, SummonCost, ListSacrifice);
             BattleTerrainBonuses.InitializeTerrainBonuses(Battle);
             SimulatedBattlePreparation Preparation = new SimulatedBattlePreparation(Battle);
@@ -329,6 +359,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ApplyPendingAbilities();
             }
             RandomHelper.SetThreadRandom(PreviousRandom);
+            LastTrialRolledDice = Dice.WasRolled;
         }
 
         public bool InvaderRemainsOnBoard
@@ -493,17 +524,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void CopyPlayerCards(Player Owner, Player Copy)
         {
-            CopyCards(Owner.ListCardInHand, Copy.ListCardInHand);
-            CopyCards(Owner.ListCardInDeck, Copy.ListCardInDeck);
-            CopyCards(Owner.ListRemainingCardInDeck, Copy.ListRemainingCardInDeck);
-        }
-
-        private void CopyCards(List<Card> ListSourceCard, List<Card> ListDestinationCard)
-        {
-            foreach (Card SourceCard in ListSourceCard)
+            foreach (Card HandCard in Owner.ListCardInHand)
             {
-                ListDestinationCard.Add(CopyCard(SourceCard));
+                Copy.ListCardInHand.Add(CopyCard(HandCard));
             }
+
+            // Battles count, draw and return book cards without changing them, so every trial shares the cards and only copies the lists.
+            Copy.ListCardInDeck.AddRange(Owner.ListCardInDeck);
+            Copy.ListRemainingCardInDeck.AddRange(Owner.ListRemainingCardInDeck);
         }
 
         private CreatureCard CopyCreature(CreatureCard Creature)

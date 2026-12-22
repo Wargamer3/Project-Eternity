@@ -355,10 +355,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             List<Card> ListEligibleCard = new List<Card>();
-            List<Card> ListSourceCard = TargetPlayer.ListCardInHand;
+            List<Card> ListSourceCard = new List<Card>();
+            if (_CardLocation != CardLocations.Book)
+            {
+                ListSourceCard.AddRange(TargetPlayer.ListCardInHand);
+            }
+
             if (_CardLocation != CardLocations.Hand)
             {
-                ListSourceCard = TargetPlayer.ListRemainingCardInDeck;
+                ListSourceCard.AddRange(TargetPlayer.ListRemainingCardInDeck);
             }
 
             foreach (Card CardToDestroy in ListSourceCard)

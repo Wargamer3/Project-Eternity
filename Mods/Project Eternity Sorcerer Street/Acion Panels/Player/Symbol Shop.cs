@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Item;
@@ -11,22 +12,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ActionPanelSymbolShop : ActionPanelSorcererStreet
     {
-        private enum ShopSteps { Trade, Area, Element, Quantity }
+        private enum ShopSteps { Trade, Area, Element, Quantity, Confirmation }
 
         private const int MaximumPurchase = 50;
         private const int AffordablePriceMultiplier = 10;
         private const int TeamLandCountSetting = 5;
         private const int DeficiencySaleReserveMultiplier = 2;
 
-        private int PlayerIndex;
+        private int ActivePlayerIndex;
         private int MovementRemaining;
         private bool IsDeficiencySale;
-        private Player Owner;
+        private Player ActivePlayer;
         private ShopSteps Step;
         private bool Selling;
         private int AreaIndex;
         private int ElementIndex;
         private int Quantity;
+        private int ConfirmationCursor;
         private bool AIPlanReady;
         private bool AILeave;
         private bool AISelling;
@@ -35,19 +37,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int AIQuantity;
         private double AITimer;
 
-
         public ActionPanelSymbolShop(SorcererStreetMap Map)
             : base("Symbol Shop", Map, false)
         {
         }
 
-        public ActionPanelSymbolShop(SorcererStreetMap Map, int PlayerIndex, int MovementRemaining)
+        public ActionPanelSymbolShop(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
             : this(Map)
         {
-            this.PlayerIndex = PlayerIndex;
+            this.ActivePlayerIndex = ActivePlayerIndex;
             this.MovementRemaining = MovementRemaining;
-            Owner = Map.ListPlayer[PlayerIndex];
-            AreaIndex = Map.ListArea.IndexOf(Map.GetTerrainArea(Map.GetTerrain(Owner.GamePiece.Position)));
+            ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
+            AreaIndex = Map.ListArea.IndexOf(Map.GetTerrainArea(Map.GetTerrain(ActivePlayer.GamePiece.Position)));
         }
 
         public ActionPanelSymbolShop(SorcererStreetMap Map, int ActivePlayerIndex)
@@ -63,7 +64,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!Owner.IsPlayerControlled)
+            if (!ActivePlayer.IsPlayerControlled)
             {
                 if (!AIPlanReady)
                 {
@@ -84,8 +85,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ActiveInputManager.InputConfirmPressed())
             {
-                SorcererStreetAudio.PlayMenuConfirm(Map);
-                ConfirmChoice();
+                if (CanConfirmChoice())
+                {
+                    SorcererStreetAudio.PlayMenuConfirm(Map);
+                    ConfirmChoice();
+                }
+                else
+                {
+                    SorcererStreetAudio.PlayMenuCancel(Map);
+                }
             }
             else if (ActiveInputManager.InputCancelPressed())
             {
@@ -134,7 +142,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     int Maximum = GetTradeLimit(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex], Selling);
                     Quantity = Convert.ToInt32(Math.Clamp(Convert.ToInt64(Quantity) + QuantityChange, Math.Min(1, Maximum), Maximum));
                     break;
+
+                case ShopSteps.Confirmation:
+                    ConfirmationCursor = (ConfirmationCursor + 1) % 2;
+                    break;
             }
+        }
+
+        private bool CanConfirmChoice()
+        {
+            return Step != ShopSteps.Element || GetTradeLimit(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex], Selling) > 0;
         }
 
         private void ConfirmChoice()
@@ -161,9 +178,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case ShopSteps.Quantity:
-                    if (Trade(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex], Quantity, Selling))
+                    ConfirmationCursor = 0;
+                    Step = ShopSteps.Confirmation;
+                    break;
+
+                case ShopSteps.Confirmation:
+                    if (ConfirmationCursor == 0 && Trade(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex], Quantity, Selling))
                     {
                         Leave();
+                    }
+                    else
+                    {
+                        Step = ShopSteps.Quantity;
                     }
                     break;
             }
@@ -173,6 +199,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             switch (Step)
             {
+                case ShopSteps.Confirmation:
+                    Step = ShopSteps.Quantity;
+                    break;
+
                 case ShopSteps.Quantity:
                     Step = ShopSteps.Element;
                     break;
@@ -201,15 +231,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int GetTradeLimit(Area Area, ElementalAffinity Element, bool Selling)
         {
             int Price = Map.SymbolEconomy.GetMarket(Area).GetPrice(Element);
-            int Holding = Owner.GetOwnedSymbols(Area, Element);
+            int Holding = ActivePlayer.GetOwnedSymbols(Area, Element);
             if (Selling)
             {
-                long SellLimit = (int.MaxValue - Convert.ToInt64(Owner.Gold)) / Price;
+                long SellLimit = (int.MaxValue - Convert.ToInt64(ActivePlayer.Gold)) / Price;
                 return Convert.ToInt32(Math.Min(Holding, SellLimit));
             }
 
-            int Capacity = Math.Min(SymbolMarket.MaximumHolding - Holding, int.MaxValue - Owner.DicOwnedSymbols[Element]);
-            return Math.Max(0, Math.Min(MaximumPurchase, Math.Min(Capacity, Owner.Gold / Price)));
+            int Capacity = Math.Min(SymbolMarket.MaximumHolding - Holding, int.MaxValue - ActivePlayer.DicOwnedSymbols[Element]);
+            return Math.Max(0, Math.Min(MaximumPurchase, Math.Min(Capacity, ActivePlayer.Gold / Price)));
         }
 
         private bool Trade(Area Area, ElementalAffinity Element, int Count, bool Selling)
@@ -222,15 +252,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Selling)
             {
-                return Map.SymbolEconomy.Sell(Owner, Area, Element, Count);
+                return Map.SymbolEconomy.Sell(ActivePlayer, Area, Element, Count);
             }
-            return Map.SymbolEconomy.Buy(Owner, Area, Element, Count);
+            return Map.SymbolEconomy.Buy(ActivePlayer, Area, Element, Count);
         }
 
         private void PlanAITrade()
         {
             AILeave = true;
-            PlayerCharacterAIParameters Preferences = Owner.Inventory.Character.Character.PlayerCharacterAIParameter;
+            PlayerCharacterAIParameters Preferences = ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter;
             int GoldReserve = Preferences.GetGoldReserve();
             Area ChosenArea = null;
             ElementalAffinity ChosenElement = ElementalAffinity.Neutral;
@@ -247,18 +277,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                if (Preferences.IsWillingToBuySymbols(Owner.Gold))
+                if (Preferences.IsWillingToBuySymbols(ActivePlayer.Gold))
                 {
                     GetPurchaseForAI(Preferences, GoldReserve, out ChosenArea, out ChosenElement, out ChosenCount);
                 }
 
-                if (ChosenArea == null && Preferences.IsWillingToSellSymbols(Owner.Gold))
+                if (ChosenArea == null && Preferences.IsWillingToSellSymbols(ActivePlayer.Gold))
                 {
                     AISelling = true;
                     GetHighestPricedHoldingForAI(out ChosenArea, out ChosenElement);
                     if (ChosenArea != null)
                     {
-                        ChosenCount = Math.Min(Preferences.GetSymbolSaleCount(), Owner.GetOwnedSymbols(ChosenArea, ChosenElement));
+                        ChosenCount = Math.Min(Preferences.GetSymbolSaleCount(), ActivePlayer.GetOwnedSymbols(ChosenArea, ChosenElement));
                     }
                 }
             }
@@ -351,6 +381,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
+            if (Step == ShopSteps.Confirmation)
+            {
+                SorcererStreetAudio.PlayMenuConfirm(Map);
+                ConfirmChoice();
+                return;
+            }
+
             if (Quantity < AIQuantity)
             {
                 int Change = 1;
@@ -397,7 +434,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 foreach (ElementalAffinity Element in SymbolMarket.Elements)
                 {
                     int Price = Market.GetPrice(Element);
-                    if (Price * AffordablePriceMultiplier > Owner.Gold || Owner.GetOwnedSymbols(MarketArea, Element) >= SymbolMarket.MaximumHolding)
+                    if (Price * AffordablePriceMultiplier > ActivePlayer.Gold || ActivePlayer.GetOwnedSymbols(MarketArea, Element) >= SymbolMarket.MaximumHolding)
                     {
                         continue;
                     }
@@ -418,8 +455,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            int Holding = Owner.GetOwnedSymbols(ChosenArea, ChosenElement);
-            ChosenCount = Math.Min(Preferences.GetSymbolPurchaseCount(), (Owner.Gold - GoldReserve) / LowestPrice);
+            int Holding = ActivePlayer.GetOwnedSymbols(ChosenArea, ChosenElement);
+            ChosenCount = Math.Min(Preferences.GetSymbolPurchaseCount(), (ActivePlayer.Gold - GoldReserve) / LowestPrice);
             ChosenCount = Math.Min(ChosenCount, SymbolMarket.MaximumHolding - Holding);
         }
 
@@ -463,7 +500,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 foreach (ElementalAffinity Element in SymbolMarket.Elements)
                 {
                     int Price = Market.GetPrice(Element);
-                    if (Price > HighestPrice && Owner.GetOwnedSymbols(MarketArea, Element) > 0)
+                    if (Price > HighestPrice && ActivePlayer.GetOwnedSymbols(MarketArea, Element) > 0)
                     {
                         HoldingArea = MarketArea;
                         HoldingElement = Element;
@@ -476,8 +513,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int GetDeficiencySaleCountForAI(Area HoldingArea, ElementalAffinity HoldingElement, int GoldReserve)
         {
             int Price = Map.SymbolEconomy.GetMarket(HoldingArea).GetPrice(HoldingElement);
-            int Holding = Owner.GetOwnedSymbols(HoldingArea, HoldingElement);
-            long NeededGold = Convert.ToInt64(GoldReserve) * DeficiencySaleReserveMultiplier - Owner.Gold;
+            int Holding = ActivePlayer.GetOwnedSymbols(HoldingArea, HoldingElement);
+            long NeededGold = Convert.ToInt64(GoldReserve) * DeficiencySaleReserveMultiplier - ActivePlayer.Gold;
             if (NeededGold > Convert.ToInt64(Holding) * Price)
             {
                 return Holding;
@@ -509,89 +546,191 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (MovementRemaining <= 0)
             {
-                bool AllTerritory = Owner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands;
-                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, PlayerIndex, AllTerritory));
+                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
             }
         }
 
         public override void Draw(CustomSpriteBatch g)
         {
-            int BoxWidth = Math.Min(580, Constants.Width - 32);
-            int BoxX = (Constants.Width - BoxWidth) / 2;
-            int BoxY = Constants.Height / 2 - 110;
-            int LineHeight = Map.fntMenuText.LineSpacing + 8;
-            MenuHelper.DrawBorderlessBox(g, new Vector2(BoxX, BoxY), BoxWidth, LineHeight * 8);
-            int TextX = BoxX + 18;
-            int TextY = BoxY + 8;
-            string ShopTitle = "Temple";
-            if (IsDeficiencySale)
-            {
-                ShopTitle = "Insufficient magic";
-            }
-            g.DrawString(Map.fntMenuText, ShopTitle + "   Gold " + Owner.Gold + "G", new Vector2(TextX, TextY), Color.White);
-            TextY += LineHeight;
-
+            float Ratio = Constants.Height / 720f;
             if (Step == ShopSteps.Trade)
             {
-                DrawOption(g, "Buy symbols", TextX, TextY, ActionMenuCursor == 0);
-                DrawOption(g, "Sell symbols", TextX, TextY + LineHeight, ActionMenuCursor == 1);
-                DrawOption(g, "Leave", TextX, TextY + 2 * LineHeight, ActionMenuCursor == 2);
+                DrawTradeMenu(g, Ratio);
                 return;
             }
 
-            if (Step == ShopSteps.Area)
+            DrawAreaWindow(g, Ratio);
+            DrawMarketWindow(g, Ratio);
+            if (Step == ShopSteps.Quantity || Step == ShopSteps.Confirmation)
             {
-                int FirstArea = Math.Max(0, Math.Min(AreaIndex - 2, Map.ListArea.Count - 5));
-                for (int A = FirstArea; A < Math.Min(Map.ListArea.Count, FirstArea + 5); A++)
-                {
-                    DrawOption(g, Map.ListArea[A].Name, TextX, TextY, A == AreaIndex);
-                    TextY += LineHeight;
-                }
-                return;
+                DrawQuantityWindow(g, Ratio);
             }
 
-            Area Area = Map.ListArea[AreaIndex];
-            SymbolMarket Market = Map.SymbolEconomy.GetMarket(Area);
-            g.DrawString(Map.fntMenuText, Area.Name, new Vector2(TextX, TextY), Color.White);
-            TextY += LineHeight;
-            if (Step == ShopSteps.Element)
+            if (Step == ShopSteps.Confirmation)
             {
-                for (int E = 0; E < SymbolMarket.Elements.Count; E++)
-                {
-                    ElementalAffinity Element = SymbolMarket.Elements[E];
-                    DrawOption(g, Element + "   " + Market.GetPrice(Element) + "G each   Owned " + Owner.GetOwnedSymbols(Area, Element), TextX, TextY, E == ElementIndex);
-                    TextY += LineHeight;
-                }
-                return;
+                DrawTradeConfirmation(g, Ratio);
             }
-
-            ElementalAffinity SelectedElement = SymbolMarket.Elements[ElementIndex];
-            string TradeLabel = "Buy";
-            if (Selling)
-            {
-                TradeLabel = "Sell";
-            }
-            int UnitPrice = Market.GetPrice(SelectedElement);
-            DrawOption(g, TradeLabel + " " + Quantity + " " + SelectedElement + "   " + Convert.ToInt64(Quantity) * UnitPrice + "G", TextX, TextY, true);
-            DrawOption(g, UnitPrice + "G each   Maximum " + GetTradeLimit(Area, SelectedElement, Selling), TextX, TextY + LineHeight, false);
-            DrawOption(g, "Up/Down 1   Left/Right 10", TextX, TextY + 2 * LineHeight, false);
         }
 
-        private void DrawOption(CustomSpriteBatch g, string Label, int X, int Y, bool Selected)
+        private void DrawTradeMenu(CustomSpriteBatch g, float Ratio)
         {
-            if (Selected)
+            float WindowX = 465 * Ratio;
+            float WindowY = 305 * Ratio;
+            ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
+            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(350 * Ratio), (int)(185 * Ratio));
+
+            g.DrawString(Map.fntMenuText, "Stopped at a temple", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, "Buy symbols", new Vector2(WindowX + 70 * Ratio, WindowY + 60 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, "Sell symbols", new Vector2(WindowX + 70 * Ratio, WindowY + 96 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, "Do nothing", new Vector2(WindowX + 70 * Ratio, WindowY + 132 * Ratio), SorcererStreetMap.TextColor);
+            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * ActionMenuCursor) * Ratio), Ratio);
+        }
+
+        private void DrawAreaWindow(CustomSpriteBatch g, float Ratio)
+        {
+            float WindowX = 425 * Ratio;
+            float WindowY = 33 * Ratio;
+            float TextY = WindowY + 15 * Ratio;
+            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(430 * Ratio), (int)(60 * Ratio));
+
+            g.DrawString(Map.fntMenuText, "Area " + (AreaIndex + 1) + "/" + Map.ListArea.Count, new Vector2(WindowX + 50 * Ratio, TextY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, Map.ListArea[AreaIndex].Name, new Vector2(WindowX + 230 * Ratio, TextY), SorcererStreetMap.TextColor);
+            if (Step == ShopSteps.Area)
             {
-                Label = "> " + Label;
+                MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 46 * Ratio, TextY), Ratio);
             }
-            g.DrawString(Map.fntMenuText, Label, new Vector2(X, Y), Color.White);
+        }
+
+        private void DrawMarketWindow(CustomSpriteBatch g, float Ratio)
+        {
+            Area SelectedArea = Map.ListArea[AreaIndex];
+            SymbolMarket Market = Map.SymbolEconomy.GetMarket(SelectedArea);
+            float WindowX = 185 * Ratio;
+            float WindowY = 123 * Ratio;
+            float HeaderY = WindowY + 15 * Ratio;
+            int IconWidth = (int)(17 * Ratio);
+            int IconHeight = (int)(32 * Ratio);
+            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(910 * Ratio), (int)(384 * Ratio));
+
+            g.DrawString(Map.fntMenuText, SelectedArea.Name, new Vector2(WindowX + 50 * Ratio, HeaderY), SorcererStreetMap.TextColor);
+            for (int E = 0; E < SymbolMarket.Elements.Count; E++)
+            {
+                float ColumnX = WindowX + (350 + 135 * E) * Ratio;
+                g.Draw(GetElementIcon(SymbolMarket.Elements[E]), new Rectangle((int)ColumnX, (int)HeaderY, IconHeight, IconHeight), Color.White);
+                g.DrawString(Map.fntMenuText, Market.GetPrice(SymbolMarket.Elements[E]).ToString(), new Vector2(ColumnX + 45 * Ratio, HeaderY), SorcererStreetMap.TextColor);
+            }
+
+            for (int P = 0; P < Map.ListPlayer.Count; P++)
+            {
+                Player SymbolOwner = Map.ListPlayer[P];
+                float NameY = WindowY + (60 + 81 * P) * Ratio;
+                float MagicY = NameY + 36 * Ratio;
+                g.Draw(GameScreen.sprPixel, new Rectangle((int)(235 * Ratio), (int)(NameY - 9 * Ratio), (int)(810 * Ratio), (int)(3 * Ratio)), new Color(170, 170, 170));
+                g.DrawString(Map.fntMenuText, SymbolOwner.Name, new Vector2(WindowX + 50 * Ratio, NameY), SorcererStreetMap.TextColor);
+                g.Draw(Map.Symbols.sprMenuG, new Rectangle((int)(WindowX + 104 * Ratio), (int)MagicY, IconWidth, IconHeight), Color.White);
+                g.DrawString(Map.fntMenuText, SymbolOwner.Gold.ToString(), new Vector2(WindowX + 125 * Ratio, MagicY), SorcererStreetMap.TextColor);
+                g.Draw(Map.Symbols.sprMenuTG, new Rectangle((int)(WindowX + 224 * Ratio), (int)MagicY, IconWidth, IconHeight), Color.White);
+                g.DrawString(Map.fntMenuText, Map.DicTeam[SymbolOwner.TeamIndex].TotalMagic.ToString(), new Vector2(WindowX + 245 * Ratio, MagicY), SorcererStreetMap.TextColor);
+
+                for (int E = 0; E < SymbolMarket.Elements.Count; E++)
+                {
+                    int Holding = SymbolOwner.GetOwnedSymbols(SelectedArea, SymbolMarket.Elements[E]);
+                    g.DrawString(Map.fntMenuText, Holding.ToString(), new Vector2(WindowX + (395 + 135 * E) * Ratio, NameY), SorcererStreetMap.TextColor);
+                }
+
+                if (SymbolOwner == ActivePlayer && Step != ShopSteps.Area)
+                {
+                    MenuHelper.DrawFingerIcon(g, new Vector2(WindowX + (299 + 135 * ElementIndex) * Ratio, NameY), Ratio);
+                }
+            }
+        }
+
+        private Texture2D GetElementIcon(ElementalAffinity Element)
+        {
+            switch (Element)
+            {
+                case ElementalAffinity.Fire:
+                    return Map.Symbols.sprElementFire;
+
+                case ElementalAffinity.Water:
+                    return Map.Symbols.sprElementWater;
+
+                case ElementalAffinity.Earth:
+                    return Map.Symbols.sprElementEarth;
+
+                default:
+                    return Map.Symbols.sprElementAir;
+            }
+        }
+
+        private void DrawQuantityWindow(CustomSpriteBatch g, float Ratio)
+        {
+            Area SelectedArea = Map.ListArea[AreaIndex];
+            ElementalAffinity SelectedElement = SymbolMarket.Elements[ElementIndex];
+            long TotalPrice = Convert.ToInt64(Quantity) * Map.SymbolEconomy.GetMarket(SelectedArea).GetPrice(SelectedElement);
+            float WindowX = 425 * Ratio;
+            float WindowY = 537 * Ratio;
+            float QuantityY = WindowY + 51 * Ratio;
+            float TotalY = WindowY + 87 * Ratio;
+            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(430 * Ratio), (int)(132 * Ratio));
+
+            string Prompt = "How many will you buy?";
+            if (Selling)
+            {
+                Prompt = "How many will you sell?";
+            }
+
+            g.DrawString(Map.fntMenuText, Prompt, new Vector2(WindowX + 50 * Ratio, WindowY + 15 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawStringRightAligned(Map.fntMenuText, "1", new Vector2(WindowX + 182 * Ratio, QuantityY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, "~", new Vector2(WindowX + 192 * Ratio, QuantityY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, GetTradeLimit(SelectedArea, SelectedElement, Selling).ToString(), new Vector2(WindowX + 215 * Ratio, QuantityY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, Quantity.ToString(), new Vector2(WindowX + 330 * Ratio, QuantityY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, "Total", new Vector2(WindowX + 88 * Ratio, TotalY), SorcererStreetMap.TextColor);
+            g.Draw(Map.Symbols.sprMenuG, new Rectangle((int)(WindowX + 165 * Ratio), (int)TotalY, (int)(17 * Ratio), (int)(32 * Ratio)), Color.White);
+            g.DrawString(Map.fntMenuText, TotalPrice.ToString(), new Vector2(WindowX + 186 * Ratio, TotalY), SorcererStreetMap.TextColor);
+            if (Step == ShopSteps.Quantity)
+            {
+                MenuHelper.DrawFingerIcon(g, new Vector2(WindowX + 260 * Ratio, QuantityY), Ratio);
+            }
+        }
+
+        private void DrawTradeConfirmation(CustomSpriteBatch g, float Ratio)
+        {
+            ElementalAffinity SelectedElement = SymbolMarket.Elements[ElementIndex];
+            int Price = Map.SymbolEconomy.GetMarket(Map.ListArea[AreaIndex]).GetPrice(SelectedElement);
+            int WindowWidth = (int)(400 * Ratio);
+            int WindowHeight = (int)(204 * Ratio);
+            int WindowX = (Constants.Width - WindowWidth) / 2;
+            int WindowY = (Constants.Height - WindowHeight) / 2;
+            float CenterX = Constants.Width / 2;
+            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), WindowWidth, WindowHeight);
+
+            string TradeLabel = "Purchase ";
+            if (Selling)
+            {
+                TradeLabel = "Sell ";
+            }
+
+            string SymbolLabel = " symbols";
+            if (Quantity == 1)
+            {
+                SymbolLabel = " symbol";
+            }
+
+            g.DrawStringMiddleAligned(Map.fntMenuText, TradeLabel + Quantity + " " + SelectedElement + SymbolLabel, new Vector2(CenterX, WindowY + 12 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawStringMiddleAligned(Map.fntMenuText, "for " + Price + "G each,", new Vector2(CenterX, WindowY + 48 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawStringMiddleAligned(Map.fntMenuText, "for a total of " + Convert.ToInt64(Quantity) * Price + "G?", new Vector2(CenterX, WindowY + 84 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawStringMiddleAligned(Map.fntMenuText, "Yes", new Vector2(CenterX, WindowY + 120 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawStringMiddleAligned(Map.fntMenuText, "No", new Vector2(CenterX, WindowY + 156 * Ratio), SorcererStreetMap.TextColor);
+            MenuHelper.DrawFingerIcon(g, new Vector2(CenterX - 150 * Ratio, WindowY + (120 + 36 * ConfirmationCursor) * Ratio), Ratio);
         }
 
         public override void DoRead(ByteReader Reader)
         {
-            PlayerIndex = Reader.ReadInt32();
+            ActivePlayerIndex = Reader.ReadInt32();
             MovementRemaining = Reader.ReadInt32();
             AreaIndex = Reader.ReadInt32();
-            Owner = Map.ListPlayer[PlayerIndex];
+            ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             if (Reader.ReadBoolean())
             {
                 OpenDeficiencySale();
@@ -600,7 +739,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoWrite(ByteWriter Writer)
         {
-            Writer.AppendInt32(PlayerIndex);
+            Writer.AppendInt32(ActivePlayerIndex);
             Writer.AppendInt32(MovementRemaining);
             Writer.AppendInt32(AreaIndex);
             Writer.AppendBoolean(IsDeficiencySale);

@@ -20,6 +20,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool _ExpiresAtTurnStart = true;
         private bool _OnlyWhenTargetDies = false;
         private int _LostHitPointsDivisor = 1;
+        private string _LostDamageTypes = "";
 
         public SpellUserTemporaryHitPointsEffect()
             : base(Name, false)
@@ -43,6 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ExpiresAtTurnStart = BR.ReadBoolean();
             _OnlyWhenTargetDies = BR.ReadBoolean();
             _LostHitPointsDivisor = BR.ReadInt32();
+            _LostDamageTypes = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -57,6 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_ExpiresAtTurnStart);
             BW.Write(_OnlyWhenTargetDies);
             BW.Write(_LostHitPointsDivisor);
+            BW.Write(_LostDamageTypes);
         }
 
         public override bool CanActivate()
@@ -71,8 +74,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Amount.Count = _DiceCount + _DiceCountPerHeighten * SpellCastContext.HeightenSteps;
             Amount.Faces = _DiceFaces;
             Amount.Flat = _Flat + _FlatPerHeighten * SpellCastContext.HeightenSteps;
-            SpellCastContext.Outcome.ListSpellUserTemporaryHitPoints.Add(new SpellUserTemporaryHitPointsGrant(_When, Amount, _FromHitPointsLost, _LostHitPointsDivisor, _ExpiresAtTurnStart,
-                _OnlyWhenTargetDies));
+            SpellCastContext.Outcome.ListSpellUserHitPoints.Add(new SpellUserHitPointsGrant(_When, Amount, _FromHitPointsLost, _LostHitPointsDivisor, _LostDamageTypes, _ExpiresAtTurnStart,
+                _OnlyWhenTargetDies, true));
             return "Spell user temporary Hit Points";
         }
 
@@ -89,6 +92,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._ExpiresAtTurnStart = _ExpiresAtTurnStart;
             NewEffect._OnlyWhenTargetDies = _OnlyWhenTargetDies;
             NewEffect._LostHitPointsDivisor = _LostHitPointsDivisor;
+            NewEffect._LostDamageTypes = _LostDamageTypes;
             return NewEffect;
         }
 
@@ -105,6 +109,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ExpiresAtTurnStart = CopyEffect._ExpiresAtTurnStart;
             _OnlyWhenTargetDies = CopyEffect._OnlyWhenTargetDies;
             _LostHitPointsDivisor = CopyEffect._LostHitPointsDivisor;
+            _LostDamageTypes = CopyEffect._LostDamageTypes;
         }
 
         #region Properties
@@ -256,6 +261,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _LostHitPointsDivisor = value;
+            }
+        }
+
+        [Category("Hit Points")]
+        [Description("The damage types the Hit Points lost count, separated by commas, as Void. Empty for all of them.")]
+        [DefaultValue("")]
+        public string LostDamageTypes
+        {
+            get
+            {
+                return _LostDamageTypes;
+            }
+            set
+            {
+                _LostDamageTypes = value;
             }
         }
 

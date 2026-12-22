@@ -29,9 +29,7 @@ float FogSpan = 24000;
 float Time;
 float Ghost;
 int RingCount;
-int WakeCount;
 float4 Rings[8];
-float4 Wakes[48];
 float3 SunDir = float3(0.35, 0.86, 0.25);
 // Where the light comes from at night: the moon while it is up, else straight above.
 float3 NightKey = float3(0.2, 1.0, 0.15);
@@ -59,10 +57,11 @@ sampler LampTileSampler = sampler_state
     AddressV = Clamp;
 };
 
-texture WaterNormal;
-sampler WaterNormalSampler = sampler_state
+// The sea's two finer wave cascades, which ripple the lakes. RippleShare brings the sea's heights down to a lake's.
+texture RippleMid;
+sampler RippleMidSampler = sampler_state
 {
-    Texture = (WaterNormal);
+    Texture = (RippleMid);
     MinFilter = Linear;
     MagFilter = Linear;
     MipFilter = Linear;
@@ -70,59 +69,22 @@ sampler WaterNormalSampler = sampler_state
     AddressV = Wrap;
 };
 
-texture CausticMap;
-sampler CausticSampler = sampler_state
+texture RippleNear;
+sampler RippleNearSampler = sampler_state
 {
-    Texture = (CausticMap);
+    Texture = (RippleNear);
     MinFilter = Linear;
     MagFilter = Linear;
-    MipFilter = None;
+    MipFilter = Linear;
     AddressU = Wrap;
     AddressV = Wrap;
 };
+float3 Sizes = float3(1024, 256, 48);
+float RippleShare;
 
-// Authored tangent-space normals, rather than RGB water-color frames.
-float3 FlowNormal(float2 Uv)
-{
-    float3 N = tex2D(WaterNormalSampler, Uv).xyz * 2 - 1;
-    return normalize(float3(N.xy, max(N.z, 0.05)));
-}
-float CausticFrame(float2 Uv, float Index)
-{
-    float2 Cell = float2(fmod(Index, 4), floor(Index / 4));
-    float2 Inside = frac(Uv) * (255.0 / 256.0) + 0.5 / 256.0;
-    return tex2D(CausticSampler, (Cell + Inside) * 0.25).r;
-}
-float AnimatedCaustic(float2 Uv)
-{
-    float Frame = fmod(Time * 12, 16);
-    float Index = floor(Frame);
-    return lerp(CausticFrame(Uv, Index), CausticFrame(Uv, fmod(Index + 1, 16)), frac(Frame));
-}
-
-float Hash12(float2 p)
-{
-    return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453);
-}
-
-float FadeNoise(float2 p)
-{
-    float2 cell = floor(p);
-    float2 f = frac(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = Hash12(cell);
-    float b = Hash12(cell + float2(1, 0));
-    float c = Hash12(cell + float2(0, 1));
-    float d = Hash12(cell + float2(1, 1));
-    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
-}
-
-float2 Spin(float2 p)
-{
-    return float2(p.x * 0.8910065 - p.y * 0.4539905, p.x * 0.4539905 + p.y * 0.8910065);
-}
-
-
+#include "Wave Cascades.fxh"
+#include "Water Wakes.fxh"
+#include "Caustics.fxh"
 
 struct WaterInput
 {
@@ -193,52 +155,16 @@ float2 FlowGrad(float2 Plane, float2 Flow)
     return lerp(RippleGrad(A), RippleGrad(B), Blend) * lerp(0.02, 0.04, saturate(Speed / 12.0));
 }
 
-void WakeWave(float2 Local, out float Height, out float2 Grad, out float Foam)
-{
-    Height = 0;
-    Grad = 0;
-    Foam = 0;
-    [loop]
-    for (int i = 0; i < 48; i++)
-    {
-        if (i >= WakeCount)
-        {
-            break;
-        }
-
-        float Age = Time - Wakes[i].z;
-        if (Age < 0.05 || Age > 8.0)
-        {
-            continue;
-        }
-
-        float2 Offset = Local - Wakes[i].xy;
-        float Radius = length(Offset);
-        Radius = max(Radius, 0.001);
-        float Packet = Radius - 12.0 * Age;
-        float Bell = exp(-(Packet * Packet) / (36.0 * 36.0));
-        float Fade = saturate(1.0 - Age / 8.0);
-        float Amp = 0.45 * Fade;
-        float S = sin(0.157 * Packet);
-        float C = cos(0.157 * Packet);
-        Height += Amp * Bell * S;
-        float Slope = Amp * Bell * ((-2.0 * Packet) / (36.0 * 36.0) * S + 0.157 * C);
-        Grad += (Offset / Radius) * Slope;
-    }
-
-    Foam = saturate(Height * 0.22);
-}
+// A lake's wakes stand half as tall as the sea's.
+static const float LakeWakeShare = 0.5;
 
 float2 Disturb(float2 Local, out float Foam)
 {
-    Foam = 0;
-    float2 Grad = 0;
-    float WaveHeight;
-    float2 WaveGrad;
-    float WaveFoam;
-    WakeWave(Local, WaveHeight, WaveGrad, WaveFoam);
-    Grad += WaveGrad;
-    Foam = max(Foam, WaveFoam);
+    float WakeHeight;
+    float2 WakeSlope;
+    ReadWake(Local, WakeLevel(Local, WakeTexels, max(WakeSpan, 1.0)), WakeHeight, WakeSlope);
+    float2 Grad = WakeSlope * LakeWakeShare;
+    Foam = saturate(WakeHeight * LakeWakeShare * 0.22);
     [unroll]
     for (int Ring = 0; Ring < 8; Ring++)
     {
@@ -270,11 +196,10 @@ WaterOutput WaterVertex(WaterInput Input)
     float3 Wave = Swell(Plane, Input.Flow, SwellGrad);
     float Moved;
     float2 MovedGrad;
-    float MovedFoam;
-    WakeWave(Input.WorldXZ, Moved, MovedGrad, MovedFoam);
+    ReadWake(Input.WorldXZ, 1.0, Moved, MovedGrad);
     float ShoreFade = saturate((Input.Shallow.w - 0.15) / 0.70);
     float3 Position = Input.Position + Wave * ShoreFade;
-    Position.y += Moved * ShoreFade;
+    Position.y += Moved * LakeWakeShare * ShoreFade;
     float4 WorldPosition = mul(float4(Position, 1), World);
     Output.Clip = mul(float4(Position, 1), WorldViewProj);
     Output.WorldXZ = Input.WorldXZ;
@@ -343,12 +268,15 @@ float4 WaterPixel(WaterOutput Input) : SV_Target0
     float2 Detail = FlowGrad(Input.Plane, Input.Flow) + Chop + Disturb(Input.WorldXZ, Foam);
     float2 Drift = float2(Time * 0.0012, Time * 0.0007);
     float2 Broad = Input.Plane * 0.02 + Drift;
-    float3 Near = FlowNormal(Broad);
-    float3 Far = FlowNormal(Spin(Input.Plane) * 0.034 - Drift.yx + 6.0);
-    float Mix = lerp(0.32, 0.68, FadeNoise(Input.Plane * 0.007));
     float NormalFade = 1 - smoothstep(512.0, 1536.0, length(EyePosition - Input.World));
-    float2 Mapped = lerp(Near.xy, Far.xy, Mix) * 0.18 * NormalFade;
-    float3 Smooth = normalize(float3(-(SwellGrad.x + Detail.x) + Mapped.x, 1.0, -(SwellGrad.y + Detail.y) + Mapped.y));
+    // The wind does not reach the water under rock.
+    float3 AlongX = 0;
+    float3 AlongZ = 0;
+    float RippleHeight = 0;
+    AddWave(RippleMidSampler, Input.Plane, Sizes.y, 1.0, AlongX, AlongZ, RippleHeight);
+    AddWave(RippleNearSampler, Input.Plane, Sizes.z, 1.0, AlongX, AlongZ, RippleHeight);
+    float2 Windy = float2(AlongX.y, AlongZ.y) * RippleShare * NormalFade * (1.0 - Input.UnderRock);
+    float3 Smooth = normalize(float3(-(SwellGrad.x + Detail.x + Windy.x), 1.0, -(SwellGrad.y + Detail.y + Windy.y)));
 
     float3 Eye = normalize(EyePosition - Input.World);
     float Facing = saturate(dot(Eye, Smooth));
@@ -380,9 +308,9 @@ float4 WaterPixel(WaterOutput Input) : SV_Target0
     float3 Body = lerp(Input.Deep.rgb, Input.Shallow.rgb, lerp(0.22, 0.72, Facing) * lerp(1.0, 0.5, DepthShare));
     float Shade = saturate(dot(Smooth, LightDir)) * Sunlit;
     Body *= SkyLight * Open + SunLight * Shade * WaterScatter;
-    float Ripple = saturate(0.5 + lerp(Near.x, Far.y, Mix));
+    float Ripple = saturate(0.5 + Windy.x * 5.0);
     Body *= lerp(lerp(0.94, 1.05, Ripple), 1.0, Fresnel);
-    float Spark = AnimatedCaustic(Broad) * 0.75 * lift * NormalFade * (1 - saturate(Input.Shallow.w)) * Sunlit;
+    float Spark = AnimatedCaustic(Broad, CausticLevel(Broad), Time * 12) * 0.75 * lift * NormalFade * (1 - saturate(Input.Shallow.w)) * Sunlit;
     Body += saturate(Spark) * float3(0.08, 0.10, 0.09) * (1.0 - Fresnel);
     Body = lerp(Body, Shore, Edge * 0.55);
     float3 Color = lerp(Body, Mirror, saturate(Fresnel + Edge * 0.35));
@@ -391,6 +319,14 @@ float4 WaterPixel(WaterOutput Input) : SV_Target0
     float Specular = pow(saturate(dot(Smooth, HalfVector)), 64.0);
     Color += Specular * SunColor * Input.Deep.w * 0.1 * lift * Sunlit;
     Color = lerp(Color, float3(0.55, 0.58, 0.60) * BankLight, saturate(Foam) * 0.35);
+    float Wash = ReadWakeFroth(Input.WorldXZ, WakeLevel(Input.WorldXZ, WakeTexels, max(WakeSpan, 1.0))).y;
+    float WashMip = WakeLevel(Input.Plane, WashTexels, WashWidth);
+    [branch]
+    if (Wash > 0.004)
+    {
+        Color = lerp(Color, float3(0.84, 0.89, 0.92) * BankLight, WashFoam(Input.Plane, Wash, WashMip, Time) * 0.95);
+    }
+
     // Daylight drowns the lamps only where it reaches: under rock they keep their whole light.
     Color += LampOnWater(Input.World, Smooth, Body, lift * Rock, Input.Clip.xy) * (1.0 - Fresnel);
 

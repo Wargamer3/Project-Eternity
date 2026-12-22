@@ -5,7 +5,8 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Gives each creature the spell affects resistance to damage types for its duration.
+    // Gives each creature the spell affects resistance to damage types for its duration, or to the one of them the damage that triggered the reaction spell dealt
+    // the most of, as a body that adapts to the energy that harmed it.
     public sealed class SpellResistanceEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Spell Resistance";
@@ -14,6 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int _Amount = 0;
         private int _AmountPerHeighten = 0;
         private bool _AddsLevel = false;
+        private bool _ChoosesTriggeringType = false;
 
         public SpellResistanceEffect()
             : base(Name, false)
@@ -31,6 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _Amount = BR.ReadInt32();
             _AmountPerHeighten = BR.ReadInt32();
             _AddsLevel = BR.ReadBoolean();
+            _ChoosesTriggeringType = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -39,6 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_Amount);
             BW.Write(_AmountPerHeighten);
             BW.Write(_AddsLevel);
+            BW.Write(_ChoosesTriggeringType);
         }
 
         public override bool CanActivate()
@@ -63,6 +67,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            if (_ChoosesTriggeringType && Params.SpellCastContext.Trigger != null)
+            {
+                string TriggeringType = SpellOutcomeRules.GetMostDamagingType(Params.DamageContext.DicDamageTakenByType, string.Join("|", ListDamageType));
+                ListDamageType.Clear();
+                ListDamageType.Add(TriggeringType);
+            }
+
             Params.SpellCastContext.LastingSpell.ListResistance.Add(new ActiveSpellResistance(ListDamageType, Resistance));
             return "Resistance " + Resistance + " to " + _DamageTypes;
         }
@@ -74,6 +85,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._Amount = _Amount;
             NewEffect._AmountPerHeighten = _AmountPerHeighten;
             NewEffect._AddsLevel = _AddsLevel;
+            NewEffect._ChoosesTriggeringType = _ChoosesTriggeringType;
             return NewEffect;
         }
 
@@ -84,6 +96,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _Amount = CopyEffect._Amount;
             _AmountPerHeighten = CopyEffect._AmountPerHeighten;
             _AddsLevel = CopyEffect._AddsLevel;
+            _ChoosesTriggeringType = CopyEffect._ChoosesTriggeringType;
         }
 
         #region Properties
@@ -145,6 +158,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _AddsLevel = value;
+            }
+        }
+
+        [Category("Resistance")]
+        [Description("True when the resistance counts only against the one listed type the damage that triggered the reaction spell dealt the most of, as energy that harmed its user.")]
+        [DefaultValue(false)]
+        public bool ChoosesTriggeringType
+        {
+            get
+            {
+                return _ChoosesTriggeringType;
+            }
+            set
+            {
+                _ChoosesTriggeringType = value;
             }
         }
 

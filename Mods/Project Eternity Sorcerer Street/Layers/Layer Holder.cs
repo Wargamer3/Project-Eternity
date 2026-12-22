@@ -61,10 +61,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Unload3DBoard();
             Board3DDrawable = new Map3DDrawable(Map, this, GameScreen.GraphicsDevice);
             LayerHolderDrawable = Board3DDrawable;
-            foreach (Player BookOwner in Map.ListPlayer)
-            {
-                Board3DDrawable.PreloadCreatureModels(BookOwner);
-            }
+            Board3DDrawable.PreloadCreatureModels();
         }
 
         private void Unload3DBoard()
@@ -73,6 +70,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Board3DDrawable.Unload();
                 Board3DDrawable = null;
+            }
+        }
+
+        public void UpdateTileLighting()
+        {
+            if (Board3DDrawable != null)
+            {
+                Board3DDrawable.UpdateTileLighting();
             }
         }
 

@@ -60,6 +60,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public static class SplitLayout
     {
+        // A pane shorter than this shows its lists with tighter lines.
+        const int ShortPaneHeight = 800;
+
+        public static bool IsShortPane(int PaneHeight)
+        {
+            return PaneHeight < ShortPaneHeight;
+        }
+
         public static Rectangle[] Panes(int Count, int Width, int Height)
         {
             return Panes(Count, Width, Height, false);

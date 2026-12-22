@@ -119,8 +119,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            int Natural = RandomHelper.Next(20) + 1;
-            StrikeDegree CheckDegree = PracticeMath.Degree(Natural, CompletedStudy.GetCheckModifier(Student), 0, CompletedStudy.Difficulty);
+            StrikeDegree CheckDegree = FightRoll.RollCheck(Student, CheckEvent.CheckKinds.Skill, CompletedStudy.SkillProficiency, RandomHelper.Next(20) + 1, CompletedStudy.GetCheckModifier(Student), 0, CompletedStudy.Difficulty);
             ApplyStudyDegree(Student, CompletedStudy, CheckDegree);
         }
 

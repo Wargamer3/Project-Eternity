@@ -66,8 +66,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return;
                 }
 
-                UpdateCamera();
-                SetTarget();
                 if (!MoveCursorToTerrain(gameTime, Planned))
                 {
                     return;
@@ -109,11 +107,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private TerrainSorcererStreet PlannedTerrain(Player SpellUser)
         {
-            if (SpellContext.TerritoryAbility != null && SpellContext.TerritoryAbility.AITargetTerritory != null)
-            {
-                return SpellContext.TerritoryAbility.AITargetTerritory;
-            }
-
             if (Map.PendingAISpellContext != null && Map.PendingAISpellContext.Terrain != null)
             {
                 return Map.PendingAISpellContext.Terrain;

@@ -291,23 +291,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 default:
-                    return LoadCreatureTemplate(_CreatureName);
+                    CreatureCard NamedTemplate = LoadCreatureTemplate(_CreatureName);
+                    LoadTemplateAssets(NamedTemplate);
+                    return NamedTemplate;
             }
+
             if (ListTransformationCreature.Count == 0)
             {
                 return null;
             }
-            return ListTransformationCreature[RandomHelper.Next(ListTransformationCreature.Count)];
+
+            CreatureCard SelectedTemplate = ListTransformationCreature[RandomHelper.Next(ListTransformationCreature.Count)];
+            LoadTemplateAssets(SelectedTemplate);
+            return SelectedTemplate;
         }
 
         private CreatureCard LoadCreatureTemplate(string CreaturePath)
+        {
+            return (CreatureCard)Card.LoadCard("Creature Cards/" + CreaturePath, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+        }
+
+        private void LoadTemplateAssets(CreatureCard Template)
         {
             Microsoft.Xna.Framework.Content.ContentManager Content = GameScreen.ContentFallback;
             if (Params.Map != null && Params.Map.Content != null)
             {
                 Content = Params.Map.Content;
             }
-            return new CreatureCard(CreaturePath, Content, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+
+            if (Content != null)
+            {
+                Template.LoadCardAssets(Content);
+            }
         }
 
         protected override BaseEffect DoCopy()
@@ -320,6 +335,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             NewEffect._ArrayTransformationCreaturePath = (string[])_ArrayTransformationCreaturePath.Clone();
             NewEffect._TransformationCreatureFolder = _TransformationCreatureFolder;
+            NewEffect.ArrayRandomTemplate = ArrayRandomTemplate;
 
             return NewEffect;
         }
@@ -334,7 +350,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             _ArrayTransformationCreaturePath = (string[])NewEffect._ArrayTransformationCreaturePath.Clone();
             _TransformationCreatureFolder = NewEffect._TransformationCreatureFolder;
-            ArrayRandomTemplate = null;
+            ArrayRandomTemplate = NewEffect.ArrayRandomTemplate;
         }
 
         private static string[] CopyTransformationCreaturePaths(string[] ArrayTransformationCreaturePath)

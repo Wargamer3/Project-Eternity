@@ -15,6 +15,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int OwnSize = -1;
 
         /// <summary>
+        /// CSpriteTable::AddTable: a picture as high as the television's 448 lines covers the 480 of the 2D screen.
+        /// </summary>
+        private const int FullPictureHeight = 448;
+        private const int FullScreenHeight = 480;
+
+        /// <summary>
         /// InitSprite: red, green, blue and alpha at 128, the colours as they are.
         /// </summary>
         public const int NeutralColor = 128;
@@ -70,6 +76,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Alpha = NeutralColor;
             MoveX = 0f;
             MoveY = 0f;
+        }
+
+        /// <summary>
+        /// A sprite of the tables (_DRAW_SPRITE, _DRAW_BG_SPRITE): at its sheet part's size, unless that is a full picture.
+        /// </summary>
+        public void SetTableSize()
+        {
+            Width = OwnSize;
+            Height = OwnSize;
+            if (SourceHeight == FullPictureHeight)
+            {
+                Height = FullScreenHeight;
+            }
         }
 
         /// <summary>

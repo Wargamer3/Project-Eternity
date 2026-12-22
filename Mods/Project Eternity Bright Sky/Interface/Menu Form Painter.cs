@@ -20,6 +20,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly Dictionary<string, Vector2> DicPlaceByPart;
         public readonly List<string> ListHiddenPart;
 
+        /// <summary>
+        /// The colours the menu gave parts in place of their scripts', in the game's scale (128 full).
+        /// </summary>
+        public readonly Dictionary<string, Color> DicColorByPart;
+
         private readonly BrightSky2Interface Interface;
         private readonly Dictionary<string, Texture2D> DicSheetByName;
         private readonly Dictionary<string, Texture2D> DicDarkenedSheetByName;
@@ -33,6 +38,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicWidthByPart = new Dictionary<string, int>();
             DicPlaceByPart = new Dictionary<string, Vector2>();
             ListHiddenPart = new List<string>();
+            DicColorByPart = new Dictionary<string, Color>();
             DicSheetByName = new Dictionary<string, Texture2D>();
             DicDarkenedSheetByName = new Dictionary<string, Texture2D>();
             IsDarkened = false;
@@ -244,7 +250,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            Color DigitColor = BrightSkyInterface.GetColor(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, ActivePart.PartColor.A);
+            Color PartColor;
+            if (!DicColorByPart.TryGetValue(ActivePart.Name, out PartColor))
+            {
+                PartColor = ActivePart.PartColor;
+            }
+
+            Color DigitColor = BrightSkyInterface.GetColor(PartColor.R, PartColor.G, PartColor.B, PartColor.A);
             int Remaining = Value;
             for (int D = 0; D < DigitCount; ++D)
             {

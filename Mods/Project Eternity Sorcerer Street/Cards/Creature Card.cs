@@ -209,11 +209,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GamePiece.GltfPath = Clone.GamePiece.GltfPath;
             GamePiece.SetCreatureBoardModel(Clone.GamePiece.UnitGltfModel);
 
-            if (TextParser != null)
-            {
-                DescriptionText = TextParser.Copy();
-            }
-
             ActivateOnCreatedSkills();
         }
 
@@ -308,7 +303,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ActivateOnCreatedSkills()
         {
-            string OnCreated = BaseSkillRequirement.OnCreatedRequirementName;
+            if (ListActiveSkill.Count == 0)
+            {
+                return;
+            }
+
+            if (AbilitiesBeforeOnLoad != null)
+            {
+                Abilities = new CardAbilities(AbilitiesBeforeOnLoad);
+            }
+
+            ActivateCardSkills(BaseSkillRequirement.OnCreatedRequirementName);
+            AbilitiesBeforeOnLoad = new CardAbilities(Abilities);
+            ActivateCardSkills(SorcererStreetOnCreateRequirement.Name);
+        }
+
+        private void ActivateCardSkills(string RequirementName)
+        {
             BattleCreatureInfo CreatedCreature = null;
             foreach (BaseAutomaticSkill Skill in ListActiveSkill)
             {
@@ -319,16 +330,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 foreach (BaseSkillActivation Activation in Skill.CurrentSkillLevel.ListActivation)
                 {
-                    bool IsOnCreatedActivation = false;
-                    foreach (BaseSkillRequirement Requirement in Activation.ListRequirement)
-                    {
-                        if (Requirement.SkillRequirementName == OnCreated)
-                        {
-                            IsOnCreatedActivation = true;
-                            break;
-                        }
-                    }
-                    if (!IsOnCreatedActivation || !Activation.CanActivate(OnCreated, Skill.Name) || !Activation.RollActivationChance())
+                    if (!BattleSkillActivation.ActivationHasRequirement(Activation, RequirementName) || !Activation.CanActivate(RequirementName, Skill.Name) || !Activation.RollActivationChance())
                     {
                         continue;
                     }
@@ -359,10 +361,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SorcererStreetBattleContext Context = Effect.Params.GlobalContext;
+            BattleCreatureInfo PreviousSelfCreature = Context.SelfCreature;
+            BattleCreatureInfo PreviousOpponentCreature = Context.OpponentCreature;
+            SorcererStreetBattleContext.EffectActivationPhases PreviousActivationPhase = Context.EffectActivationPhase;
+            bool PreviousRememberEffects = Effect.Params.RememberEffects;
+
             Context.SelfCreature = CreatedCreature;
             Context.OpponentCreature = new BattleCreatureInfo();
             Context.EffectActivationPhase = SorcererStreetBattleContext.EffectActivationPhases.None;
+            Effect.Params.RememberEffects = false;
             Effect.ExecuteEffect();
+
+            Context.SelfCreature = PreviousSelfCreature;
+            Context.OpponentCreature = PreviousOpponentCreature;
+            Context.EffectActivationPhase = PreviousActivationPhase;
+            Effect.Params.RememberEffects = PreviousRememberEffects;
+        }
+
+        public override bool IsEquipmentRestricted(CreatureCard Creature)
+        {
+            return !KeepsAbilitiesWhenEquipped() && !Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).SupportCreature;
+        }
+
+        public override bool KeepsAbilitiesWhenEquipped()
+        {
+            return GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ItemCreature;
         }
 
         public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,

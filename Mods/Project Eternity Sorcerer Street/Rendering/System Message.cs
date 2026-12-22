@@ -9,6 +9,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SystemMessage
     {
+        private const string IconTagStart = "{{Icon:";
+        private const string IconTagEnd = "}}";
+
         public readonly List<SystemMessageLine> ListLine;
 
         public SystemMessage()
@@ -16,61 +19,70 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListLine = new List<SystemMessageLine>();
         }
 
+        public SystemMessage(string Text, CardSymbols Symbols)
+            : this()
+        {
+            foreach (string LineText in Text.Split('\n'))
+            {
+                SystemMessageLine MessageLine = new SystemMessageLine();
+                string[] ArrayLinePart = LineText.Split(new string[] { IconTagStart }, StringSplitOptions.None);
+                MessageLine.AddPart(null, ArrayLinePart[0]);
+                for (int P = 1; P < ArrayLinePart.Length; P++)
+                {
+                    int IconNameLength = ArrayLinePart[P].IndexOf(IconTagEnd);
+                    Texture2D Icon = Symbols.DicIconByName[ArrayLinePart[P].Substring(0, IconNameLength)];
+                    MessageLine.AddPart(Icon, ArrayLinePart[P].Substring(IconNameLength + IconTagEnd.Length));
+                }
+
+                ListLine.Add(MessageLine);
+            }
+        }
+
         public void AddLine(string Text)
         {
-            ListLine.Add(new SystemMessageLine(null, Text));
+            AddLine(null, Text);
         }
 
         public void AddLine(Texture2D Icon, string Text)
         {
-            ListLine.Add(new SystemMessageLine(Icon, Text));
+            SystemMessageLine MessageLine = new SystemMessageLine();
+            if (Icon != null)
+            {
+                Text = " " + Text;
+            }
+
+            MessageLine.AddPart(Icon, Text);
+            ListLine.Add(MessageLine);
         }
 
         public void Draw(CustomSpriteBatch g, SpriteFont Font)
         {
+            Draw(g, Font, new Vector2(Constants.Width * 639f / 1280, Constants.Height * 549f / 720));
+        }
+
+        public void Draw(CustomSpriteBatch g, SpriteFont Font, Vector2 Center)
+        {
             float Scale = Constants.Height / 720f;
-            Vector2 Center = new Vector2(Constants.Width * 639f / 1280, 549 * Scale);
-            float LineHeight = Font.LineSpacing;
             float Width = 0;
             foreach (SystemMessageLine MessageLine in ListLine)
             {
-                Width = Math.Max(Width, GetLineWidth(Font, MessageLine));
+                Width = Math.Max(Width, MessageLine.GetWidth(Font));
             }
 
             Width += 40 * Scale;
-            float Height = LineHeight * ListLine.Count + 20 * Scale;
+            float Height = Font.LineSpacing * ListLine.Count + 20 * Scale;
             MenuHelper.DrawBorderlessBox(g, Center - new Vector2(Width, Height) / 2, (int)Width, (int)Height);
+            DrawText(g, Font, Center);
+        }
 
-            Vector2 Position = Center - new Vector2(0, LineHeight * ListLine.Count / 2f);
+        public void DrawText(CustomSpriteBatch g, SpriteFont Font, Vector2 Center)
+        {
+            Vector2 Position = Center - new Vector2(0, Font.LineSpacing * ListLine.Count / 2f);
             foreach (SystemMessageLine MessageLine in ListLine)
             {
-                DrawLine(g, Font, MessageLine, Position);
-                Position.Y += LineHeight;
+                MessageLine.Draw(g, Font, Position);
+                Position.Y += Font.LineSpacing;
             }
-        }
-
-        private static float GetLineWidth(SpriteFont Font, SystemMessageLine MessageLine)
-        {
-            float TextWidth = Font.MeasureString(MessageLine.Text).X;
-            if (MessageLine.Icon == null)
-            {
-                return TextWidth;
-            }
-
-            return Font.LineSpacing * 1.25f + TextWidth;
-        }
-
-        private static void DrawLine(CustomSpriteBatch g, SpriteFont Font, SystemMessageLine MessageLine, Vector2 Position)
-        {
-            if (MessageLine.Icon == null)
-            {
-                g.DrawStringMiddleAligned(Font, MessageLine.Text, Position, Color.White);
-                return;
-            }
-
-            float Left = Position.X - GetLineWidth(Font, MessageLine) / 2;
-            g.Draw(MessageLine.Icon, new Rectangle((int)Left, (int)Position.Y, Font.LineSpacing, Font.LineSpacing), Color.White);
-            g.DrawString(Font, MessageLine.Text, new Vector2(Left + Font.LineSpacing * 1.25f, Position.Y), Color.White);
         }
     }
 }

@@ -622,7 +622,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            Shade.GraphicsDevice.SamplerStates[CompareSlot] = Compare;
             Set(Shade, "SkyCast", System.Convert.ToSingle(SkyCast));
             Set(Shade, "SkyView", SkyViewProj);
             Set(Shade, "SkyDepthRange", SkyDepthRange);
@@ -633,7 +632,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Heights.SetValue(SkyMap);
             }
 
-            Shade.GraphicsDevice.SamplerStates[SkyLinearSlot] = SamplerState.LinearClamp;
+            ApplySamplers(Shade.GraphicsDevice);
+        }
+
+        // The device slots the shadow maps are read through. An effect that already holds this frame's shadow values still needs them
+        // bound again, since other draws can change these slots.
+        public void ApplySamplers(GraphicsDevice Device)
+        {
+            Device.SamplerStates[CompareSlot] = Compare;
+            Device.SamplerStates[SkyLinearSlot] = SamplerState.LinearClamp;
         }
 
         // An unbound shadow map samples as zero, which the comparison reads as fully shadowed. The comparison sampler weighs the four

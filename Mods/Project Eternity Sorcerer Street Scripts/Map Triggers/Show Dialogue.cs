@@ -17,7 +17,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool _OncePerMatch;
         private MapDialoguePage[] _ArrayPage;
-        private bool Shown;
 
         public ShowDialogueTrigger(SorcererStreetMap Map)
             : base(Map, 140, 70, "Show Dialogue", new string[] { "Show", "Mark As Shown" }, new string[] { "Shown" })
@@ -57,19 +56,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return;
 
                 case MarkAsShownInput:
-                    Shown = true;
+                    MarkAsShown();
                     return;
             }
         }
 
         private void ShowDialogue()
         {
-            if (_ArrayPage.Length == 0 || (_OncePerMatch && Shown) || !ActionPanelDialogPhase.CanShowQuotes(DialogueMap))
+            if (_ArrayPage.Length == 0 || (_OncePerMatch && HasBeenShown()) || !ActionPanelDialogPhase.CanShowQuotes(DialogueMap))
             {
                 return;
             }
 
-            Shown = true;
+            MarkAsShown();
             List<DialogPhasePage> ListPage = new List<DialogPhasePage>();
             foreach (MapDialoguePage ActivePage in _ArrayPage)
             {
@@ -78,6 +77,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DialogueMap.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelDialogPhase(DialogueMap, ListPage));
             DialogueMap.ExecuteFollowingScripts(this, ShownOutput);
+        }
+
+        private string GetVariableName()
+        {
+            return "Dialogue Shown " + DialogueMap.ListMapScript.IndexOf(this);
+        }
+
+        private bool HasBeenShown()
+        {
+            return DialogueMap.DicMapVariables.ContainsKey(GetVariableName());
+        }
+
+        private void MarkAsShown()
+        {
+            DialogueMap.DicMapVariables[GetVariableName()] = 1;
         }
 
         public override MapScript CopyScript()

@@ -9,11 +9,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class BattleAbilityPlayback
     {
+        private const string StatGainSoundPath = "Content/SFX/Sorcerer Street/Battle/Stat Gain.wav";
 
         private readonly SorcererStreetBattleContext Battle;
         private readonly BattleDrawMessage DrawMessage;
         private readonly Queue<BattleAbilityAnimation> PendingAbilityAnimations;
         private readonly List<FMODSound> ListCompletingAbilitySound;
+        private readonly List<AnimationScreen> ListSoundingAnimation;
         private CreatureCardAnimation PlayingAnimation;
         private FMODSound FinalDeathSound;
 
@@ -37,6 +39,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.DrawMessage = DrawMessage;
             PendingAbilityAnimations = new Queue<BattleAbilityAnimation>();
             ListCompletingAbilitySound = new List<FMODSound>();
+            ListSoundingAnimation = new List<AnimationScreen>();
         }
 
         public void QueueAnimation(BattleAbilityAnimation Animation)
@@ -70,9 +73,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PlayingAnimation = CardAnimation;
         }
 
+        public void EndAnimation(AnimationScreen EndedAnimation)
+        {
+            EndedAnimation.StopSoundsEndingWithAnimation();
+            if (EndedAnimation.ListActiveSFX.Count == 0)
+            {
+                EndedAnimation.Unload();
+                return;
+            }
+
+            ListSoundingAnimation.Add(EndedAnimation);
+        }
+
         public void KeepSoundPlaying(FMODSound Sound)
         {
             ListCompletingAbilitySound.Add(Sound);
+        }
+
+        public void PlayStatGainSound()
+        {
+            if (GameScreen.FMODSystem == null)
+            {
+                return;
+            }
+
+            FMODSound StatGainSound = new FMODSound(GameScreen.FMODSystem, StatGainSoundPath);
+            StatGainSound.SetLoop(false);
+            StatGainSound.Play();
+            KeepSoundPlaying(StatGainSound);
         }
 
         public void WaitForDeathSound(FMODSound DeathSound)
@@ -108,6 +136,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SoundSystem.ReleaseSound(AbilitySound);
             }
             ListCompletingAbilitySound.Clear();
+            foreach (AnimationScreen SoundingAnimation in ListSoundingAnimation)
+            {
+                SoundingAnimation.Unload();
+            }
+            ListSoundingAnimation.Clear();
         }
 
         public void UpdateCompletingAbilitySounds()
@@ -119,6 +152,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     SoundSystem.ReleaseSound(Sound);
                     ListCompletingAbilitySound.RemoveAt(S);
+                }
+            }
+
+            for (int A = ListSoundingAnimation.Count - 1; A >= 0; A--)
+            {
+                AnimationScreen SoundingAnimation = ListSoundingAnimation[A];
+                SoundingAnimation.UpdateSoundKeyFrame(SoundingAnimation.ActiveKeyFrame);
+                if (SoundingAnimation.ListActiveSFX.Count == 0)
+                {
+                    SoundingAnimation.Unload();
+                    ListSoundingAnimation.RemoveAt(A);
                 }
             }
         }
@@ -152,8 +196,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 PlayingAnimation.Update(gameTime);
                 if (PlayingAnimation.HasEnded)
                 {
-                    ListCompletingAbilitySound.AddRange(PlayingAnimation.Animation.DetachFullLengthSounds());
-                    PlayingAnimation.ActiveAnimation.Unload();
+                    EndAnimation(PlayingAnimation.Animation);
                     PlayingAnimation = null;
                 }
                 return true;

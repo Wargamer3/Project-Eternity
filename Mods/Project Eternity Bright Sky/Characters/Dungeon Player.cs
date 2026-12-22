@@ -505,6 +505,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int FootStepWait;
 
         /// <summary>
+        /// Whether a scene hangs the player from a frame (CFrame::SetReference), and the world the frame gives, which may lean.
+        /// </summary>
+        private bool IsHanging;
+        private Matrix HangingWorld;
+
+        /// <summary>
         /// The puffs of dust the character raised at its feet this tick (CRunFx Set): one for its steps and one for the other dust keys.
         /// </summary>
         public int DustPuffCount;
@@ -554,6 +560,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
+                if (IsHanging)
+                {
+                    return HangingWorld;
+                }
+
                 return Matrix.CreateRotationY(Facing) * Matrix.CreateTranslation(Position);
             }
         }
@@ -730,6 +741,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HasPlayedKnockedOutSound = false;
             WarningTicksLeft = 0;
             FootStepWait = 0;
+            IsHanging = false;
+            HangingWorld = Matrix.Identity;
             ComboStep = 0;
             IsNextHitQueued = false;
             HasReleasedAttack = false;
@@ -2316,6 +2329,57 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             State = PlayerStates.InScene;
             Position = ScenePosition;
             Facing = SceneFacing;
+            IsHanging = false;
+        }
+
+        /// <summary>
+        /// The player hangs from a frame of a scene: it stands and faces as the frame does.
+        /// </summary>
+        public void Hang(Matrix FrameWorld)
+        {
+            IsHanging = true;
+            HangingWorld = FrameWorld;
+            Position = FrameWorld.Translation;
+            Facing = (float)Math.Atan2(FrameWorld.M31, FrameWorld.M33);
+        }
+
+        public void Release()
+        {
+            IsHanging = false;
+        }
+
+        /// <summary>
+        /// Seconds until a motion stands EndKeys keys before its end.
+        /// </summary>
+        public float GetSceneMotionSeconds(int SceneMotion, float EndKeys)
+        {
+            return GetKeySeconds(SceneMotion, GetMotionKeys(SceneMotion).End - EndKeys);
+        }
+
+        /// <summary>
+        /// How much faster than its own speed a motion runs at MotionSpeed keys a tick (SetMotionSpeed); 1 when a scene gives none.
+        /// </summary>
+        public float GetSceneMotionRate(int SceneMotion, float MotionSpeed)
+        {
+            MonsterMotion Keys = GetMotionKeys(SceneMotion);
+            if (MotionSpeed <= 0f || Keys.Speed <= 0f)
+            {
+                return 1f;
+            }
+
+            return MotionSpeed / Keys.Speed;
+        }
+
+        /// <summary>
+        /// The pose of a scene in which the player's steps sound, on the ground the scene names (SetFootSoundID).
+        /// </summary>
+        public void StepScene(int SceneMotion, float SceneSeconds, int FootSound)
+        {
+            int OldMotion = Motion;
+            float OldMotionTime = MotionTime;
+            PoseScene(SceneMotion, SceneSeconds);
+            GroundFootSound = FootSound;
+            UpdateFootSteps(OldMotion, OldMotionTime);
         }
 
         public void PoseScene(int SceneMotion, float SceneSeconds)
@@ -2333,6 +2397,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             State = PlayerStates.Free;
             Position = EndPosition;
             Facing = EndFacing;
+            IsHanging = false;
             SetMotionAtOnce(Character.IdleMotion);
         }
 

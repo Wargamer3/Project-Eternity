@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int StatusEnd = 4;
 
         private const float BlendStart = 0.1f;
-        private const float DefaultBlendSpeed = 0.2f;
+        public const float DefaultBlendSpeed = 0.2f;
 
         /// <summary>
         /// The game counts key frames a 30 Hz tick; MonsterMotion keeps them a 60 Hz tick.
@@ -142,6 +142,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             NextMotion = Motion;
             NextFlags = Flags;
             BlendSpeed = DefaultBlendSpeed;
+        }
+
+        /// <summary>
+        /// CEohMother::SetChangeStep: the motion coming in takes this much of the pose a tick, all of it at once from 1.
+        /// </summary>
+        public void SetBlendSpeed(float NewBlendSpeed)
+        {
+            BlendSpeed = NewBlendSpeed;
+            if (BlendSpeed >= 1f)
+            {
+                Blend = 1f;
+            }
+        }
+
+        /// <summary>
+        /// CEohMother::SetMotionNowTime: the playing motion goes on from Time key frames after its first; nothing past its last.
+        /// </summary>
+        public void SetTime(float Time)
+        {
+            if (NowMotion == NoMotion)
+            {
+                return;
+            }
+
+            float NewFrame = ListMotion[NowMotion].Start + Time;
+            if (NewFrame >= ListMotion[NowMotion].End)
+            {
+                return;
+            }
+
+            Frame = NewFrame;
+            NormalDrive();
+            Frame = NewFrame;
         }
 
         /// <summary>

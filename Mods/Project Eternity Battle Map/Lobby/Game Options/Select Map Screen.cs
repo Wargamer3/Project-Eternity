@@ -250,6 +250,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         private Scrollbar MapScrollbar;
 
+        private const int ListBottomY = 2060;
+        private const int ScrollbarX = 1741;
+        private const int MapsPerWheelNotch = 3;
+
         private readonly RoomInformations Room;
         private readonly GameOptionsScreen OptionsScreen;
         private readonly GamePreparationScreen Owner;
@@ -257,15 +261,16 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private MapFolderCache DicCacheByFolderName;
 
         private Dictionary<string, MapInfo> DicMapInfoByPath;
+        private readonly List<MapInfo> ListMapInfo;
         private MapInfo ActiveMapInfo;
-        private int MapScrollbarValue;
+        private int FirstVisibleMapIndex;
+        private int VisibleMapCount;
+        private Rectangle MapListArea;
 
         int PanelY;
         int PanelWidth;
 
         int LeftPanelX;
-        int CategoryOffsetY;
-        int HeaderOffsetY;
         int FirstLineOffsetY;
         int LineOffsetY;
 
@@ -278,6 +283,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             DicCacheByFolderName = new MapFolderCache();
 
             DicMapInfoByPath = new Dictionary<string, MapInfo>();
+            ListMapInfo = new List<MapInfo>();
         }
 
         public override void Load()
@@ -299,8 +305,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             LeftPanelX = (int)(390 * Ratio);
 
-            CategoryOffsetY = (int)(200 * Ratio);
-            HeaderOffsetY = (int)(78 * Ratio);
             FirstLineOffsetY = (int)(30 * Ratio);
             LineOffsetY = (int)(76 * Ratio);
 
@@ -310,41 +314,92 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 MapCache.Content.RootDirectory = "Content";
             }
 
-            MapScrollbar = new Scrollbar(sprScrollbar, new Vector2(LeftPanelX + PanelWidth - 20, PanelY), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnGametypeScrollbarChange);
+            float ListHeight = (ListBottomY - sprFrameTop.Height * 2) * Ratio - PanelY - FirstLineOffsetY;
+            VisibleMapCount = (int)(ListHeight / LineOffsetY);
+            MapListArea = new Rectangle(LeftPanelX, PanelY + FirstLineOffsetY, (int)(ScrollbarX * Ratio) - LeftPanelX, VisibleMapCount * LineOffsetY);
+            MapScrollbar = new Scrollbar(sprScrollbarBackground, sprScrollbar, new Vector2(ScrollbarX * Ratio, MapListArea.Y), Ratio, MapListArea.Height, 0, OnMapScrollbarChange);
         }
 
-        private void OnGametypeScrollbarChange(float ScrollbarValue)
+        private void OnMapScrollbarChange(float ScrollbarValue)
         {
-            MapScrollbarValue = (int)ScrollbarValue;
+            FirstVisibleMapIndex = (int)Math.Round(ScrollbarValue);
         }
 
         public override void Update(GameTime gameTime)
         {
             MapScrollbar.Update(gameTime);
+            MapScrollbar.UpdateMouseWheel(MapListArea, MapsPerWheelNotch);
 
-            float DrawY = PanelY + FirstLineOffsetY;
-            int CurrentIndex = 0;
-            foreach (MapInfo ActiveMap in DicMapInfoByPath.Values)
+            int HoveredMapIndex = GetMapIndexUnderMouse();
+            if (HoveredMapIndex >= 0 && InputHelper.InputConfirmPressed())
             {
-                if (CurrentIndex >= MapScrollbarValue)
-                {
-                    if (MouseHelper.MouseStateCurrent.X >= LeftPanelX && MouseHelper.MouseStateCurrent.X < LeftPanelX + PanelWidth
-                        && MouseHelper.MouseStateCurrent.Y >= DrawY && MouseHelper.MouseStateCurrent.Y < DrawY + LineOffsetY
-                        && InputHelper.InputConfirmPressed())
-                    {
-                        SelectMap(ActiveMap);
-                    }
+                SelectMap(ListMapInfo[HoveredMapIndex]);
+            }
+            else if (InputHelper.InputUpPressed())
+            {
+                MoveMapSelection(-1);
+            }
+            else if (InputHelper.InputDownPressed())
+            {
+                MoveMapSelection(1);
+            }
+        }
 
-                    DrawY += LineOffsetY;
-                }
+        private int GetMapIndexUnderMouse()
+        {
+            if (!MapListArea.Contains(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y))
+            {
+                return -1;
+            }
 
-                ++CurrentIndex;
+            int MapIndex = FirstVisibleMapIndex + (MouseHelper.MouseStateCurrent.Y - MapListArea.Y) / LineOffsetY;
+            if (MapIndex >= ListMapInfo.Count)
+            {
+                return -1;
+            }
+
+            return MapIndex;
+        }
+
+        private void MoveMapSelection(int Offset)
+        {
+            if (ListMapInfo.Count == 0)
+            {
+                return;
+            }
+
+            int NewMapIndex = ListMapInfo.IndexOf(ActiveMapInfo) + Offset;
+            if (NewMapIndex < 0)
+            {
+                NewMapIndex = ListMapInfo.Count - 1;
+            }
+            else if (NewMapIndex >= ListMapInfo.Count)
+            {
+                NewMapIndex = 0;
+            }
+
+            SelectMap(ListMapInfo[NewMapIndex]);
+        }
+
+        private void ShowSelectedMap()
+        {
+            int SelectedMapIndex = ListMapInfo.IndexOf(ActiveMapInfo);
+            if (SelectedMapIndex < FirstVisibleMapIndex)
+            {
+                FirstVisibleMapIndex = SelectedMapIndex;
+                MapScrollbar.SetValue(FirstVisibleMapIndex);
+            }
+            else if (SelectedMapIndex >= FirstVisibleMapIndex + VisibleMapCount)
+            {
+                FirstVisibleMapIndex = SelectedMapIndex - VisibleMapCount + 1;
+                MapScrollbar.SetValue(FirstVisibleMapIndex);
             }
         }
 
         private void SelectMap(MapInfo MapInfoToSelect)
         {
             ActiveMapInfo = MapInfoToSelect;
+            ShowSelectedMap();
             LoadMapInfo(MapInfoToSelect, Room.GameMode);
             Owner.UpdateSelectedMap(ActiveMapInfo);
             OptionsScreen.OnMapUpdate();
@@ -393,6 +448,12 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             {
                 DicMapInfoByPath = DicCacheByFolderName.GetMaps(Content.RootDirectory, Room.MapModName, Room.GameMode);
             }
+
+            ListMapInfo.Clear();
+            ListMapInfo.AddRange(DicMapInfoByPath.Values);
+            FirstVisibleMapIndex = 0;
+            MapScrollbar.ChangeMaxValue(ListMapInfo.Count - VisibleMapCount);
+            MapScrollbar.SetValue(FirstVisibleMapIndex);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -405,11 +466,11 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             int RightPanelX = (int)(2280 * Ratio);
             int RightPanelContentX = RightPanelX + RightPanelContentWidth / 2;
             float DrawY = PanelY;
-            //MapScrollbar.Draw(g);
 
             g.Draw(sprFrameDescription, new Vector2(RightPanelX, DrawY + 78 * Ratio), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
 
-            int BoxHeight = (DicMapInfoByPath.Values.Count * LineOffsetY + FirstLineOffsetY);
+            int LastVisibleMapIndex = Math.Min(ListMapInfo.Count, FirstVisibleMapIndex + VisibleMapCount);
+            int BoxHeight = (LastVisibleMapIndex - FirstVisibleMapIndex) * LineOffsetY + FirstLineOffsetY;
 
             g.Draw(sprFrameTop, new Vector2(364 * Ratio, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
             g.Draw(sprPixel, new Rectangle((int)(364 * Ratio), (int)(DrawY + sprFrameTop.Height * Ratio), (int)(sprFrameTop.Width * Ratio), BoxHeight), null, ColorBox, 0f, Vector2.Zero, SpriteEffects.None, 0.9f);
@@ -417,27 +478,21 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             DrawY += FirstLineOffsetY;
 
-            int CurrentIndex = 0;
-            foreach (MapInfo ActiveMap in DicMapInfoByPath.Values)
+            int HoveredMapIndex = GetMapIndexUnderMouse();
+            for (int M = FirstVisibleMapIndex; M < LastVisibleMapIndex; M++)
             {
-                if (CurrentIndex >= MapScrollbarValue)
+                if (ActiveMapInfo == ListMapInfo[M] || (M == HoveredMapIndex && OptionsScreen.IsOnTop))
                 {
-                    if (ActiveMapInfo == ActiveMap ||
-                        (MouseHelper.MouseStateCurrent.X >= LeftPanelX && MouseHelper.MouseStateCurrent.X < LeftPanelX + PanelWidth
-                            && MouseHelper.MouseStateCurrent.Y >= DrawY && MouseHelper.MouseStateCurrent.Y < DrawY + 20
-                            && OptionsScreen.IsOnTop))
-                    {
-                        g.Draw(sprHighlight, new Vector2(400 * Ratio, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.8f);
-                    }
-
-                    g.DrawString(fntOxanimumRegular, ActiveMap.MapName, new Vector2(LeftPanelX + 5, DrawY), ColorText);
-
-                    DrawY += LineOffsetY;
+                    g.Draw(sprHighlight, new Vector2(400 * Ratio, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.8f);
                 }
 
-                ++CurrentIndex;
+                g.DrawString(fntOxanimumRegular, ListMapInfo[M].MapName, new Vector2(LeftPanelX + 5, DrawY), ColorText);
+
+                DrawY += LineOffsetY;
             }
-            
+
+            MapScrollbar.Draw(g);
+
             if (ActiveMapInfo != null && ActiveMapInfo.MapName != null)
             {
                 string MapPlayers;
@@ -455,7 +510,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     g.DrawUnstretched(ActiveMapInfo.MapImage, RightPanelContentX, (int)(700 * Ratio), (int)(600 * Ratio), (int)(340 * Ratio), new Vector2(ActiveMapInfo.MapImage.Width / 2, 0));
                 }
 
-                DrawY = 560;
+                DrawY = (int)(1120 * Ratio);
                 g.DrawStringCentered(fntOxanimumRegular, MapPlayers,
                     new Vector2(RightPanelContentX,
                         DrawY), ColorText);

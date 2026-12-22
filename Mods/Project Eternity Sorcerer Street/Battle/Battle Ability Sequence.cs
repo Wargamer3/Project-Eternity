@@ -184,6 +184,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
 
                     ListIntroHeldAnimation.Clear();
+                    if (HasRisingBar())
+                    {
+                        Battle.AbilityPlayback.PlayStatGainSound();
+                    }
                 }
 
                 return true;
@@ -201,6 +205,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return HasPendingAbility;
+        }
+
+        private bool HasRisingBar()
+        {
+            if (Battle.InvaderHPBar < Battle.InvaderCreature.FinalHP || Battle.InvaderSTBar < Battle.InvaderCreature.FinalST)
+            {
+                return true;
+            }
+
+            return Battle.DefenderHPBar < Battle.DefenderCreature.FinalHP || Battle.DefenderSTBar < Battle.DefenderCreature.FinalST;
         }
 
         public void ApplyCurrentAbility()

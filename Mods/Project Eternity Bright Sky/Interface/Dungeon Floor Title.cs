@@ -68,10 +68,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Start()
         {
+            Restart();
+            IsHidden = false;
+        }
+
+        /// <summary>
+        /// _GO_DUNGEON at the end of a floor's start: the title starts over, but stays undrawn when the script turned it off.
+        /// </summary>
+        public void Restart()
+        {
             Step = TitleSteps.FadeIn;
             Alpha = 0;
             HoldTicksLeft = 0;
-            IsHidden = false;
         }
 
         /// <summary>

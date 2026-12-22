@@ -55,13 +55,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 SorcererStreetAudio.PlayMenuCursor(Map);
                 RemoveFromPanelList(this);
-                AddToPanelListAndSelect(new ActionPanelLandInfoPhase(Map, ActivePlayerIndex));
+                AddToPanelListAndSelect(new ActionPanelLandInfoPhase(Map, ActivePlayerIndex, false));
             }
             else if (InputHelper.InputDownPressed())
             {
                 SorcererStreetAudio.PlayMenuCursor(Map);
                 RemoveFromPanelList(this);
-                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, ActivePlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).AllowTerrainCommands));
+                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
             }
         }
 
@@ -421,14 +421,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (Player TollSharePlayer in Map.ListPlayer)
             {
-                if (TollSharePlayer.TeamIndex < 0)
+                if (TollSharePlayer.TeamIndex < 0 || TollSharePlayer == ActiveTerrain.PlayerOwner)
                 {
                     continue;
                 }
 
                 if (TollSharePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TollGainShareMultiplier > 0)
                 {
-                    TollSharePlayer.Gold += (int)(ActiveTerrain.CurrentToll * TollSharePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TollGainShareMultiplier);
+                    TollSharePlayer.Gold += (int)(Toll * TollSharePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TollGainShareMultiplier);
                 }
             }
 

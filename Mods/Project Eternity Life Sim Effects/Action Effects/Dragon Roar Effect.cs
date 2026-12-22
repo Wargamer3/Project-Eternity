@@ -244,7 +244,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     int Penalty = Math.Max(Combatant.Combat.StatusPenalty("Will"), Combatant.Combat.StatusPenalty("Save"));
                     Penalty += Math.Max(Combatant.Combat.CircumstancePenalty("Will"), Combatant.Combat.CircumstancePenalty("Save"));
                     SaveTarget = Combatant;
-                    WillSave = Fight.RollDefensiveSave(RoarUser, Combatant, "Will", RandomHelper.Next(20) + 1, Combatant.Combat.Will, Penalty, DC, 0);
+                    List<string> ListConditionName = new List<string>();
+                    ListConditionName.Add("Frightened");
+                    SaveEffect RoarEffect = new SaveEffect(RoarUser, "Dragon Roar", new List<string>(), ListConditionName, true, Combatant);
+                    WillSave = Fight.RollDefensiveSave(RoarEffect, Combatant, "Will", RandomHelper.Next(20) + 1, Combatant.Combat.Will, Penalty, DC, 0);
                     Stage = Stages.WaitForSave;
                     return;
                 }

@@ -27,6 +27,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public DungeonCollision Collision;
         public ActionMonsters Monsters;
         public ActionSounds Sounds;
+        public StoryEventScene EventScene;
 
         /// <summary>
         /// The scene's battle bank (se_battle_id, FG_nnn) and base bank (se_base_id, BS_nnn).
@@ -165,6 +166,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// CEffectScriptMan::ClearEffectFromChrid: every effect of a character.
+        /// </summary>
+        public void DeleteOwned(int UserId)
+        {
+            for (int E = ListEffect.Count - 1; E >= 0; --E)
+            {
+                if (ListEffect[E].UserId == UserId)
+                {
+                    Delete(ListEffect[E]);
+                }
+            }
+        }
+
+        /// <summary>
         /// CEffectScriptMan::Step: every effect in the order they were started, including the ones started during this step; the ones whose
         /// script ended are gone.
         /// </summary>
@@ -209,6 +224,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ActiveEffect.WorkVector2 = Value;
             return true;
+        }
+
+        /// <summary>
+        /// SetScriptTargetId and SetScriptUserId: who the effect goes for, and whose it is.
+        /// </summary>
+        public void SetTargetId(int UserId, int Slot, int NewTargetId)
+        {
+            ActionEffect ActiveEffect = GetEffect(UserId, Slot);
+            if (ActiveEffect != null)
+            {
+                ActiveEffect.TargetId = NewTargetId;
+            }
+        }
+
+        public void SetUserId(int UserId, int Slot, int NewUserId)
+        {
+            ActionEffect ActiveEffect = GetEffect(UserId, Slot);
+            if (ActiveEffect != null)
+            {
+                ActiveEffect.UserId = NewUserId;
+            }
         }
 
         /// <summary>
@@ -295,10 +331,52 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ActionMonster ActiveMonster = Monsters.GetMonster(CharacterId);
             if (ActiveMonster == null)
             {
-                return false;
+                return GetEventCharacterPosition(CharacterId, out Position);
             }
 
             Position = ActiveMonster.Position;
+            return true;
+        }
+
+        /// <summary>
+        /// The characters a story event brings have the numbers before the monsters'.
+        /// </summary>
+        private bool GetEventCharacterPosition(int CharacterId, out Vector3 Position)
+        {
+            Position = Vector3.Zero;
+            if (EventScene == null)
+            {
+                return false;
+            }
+
+            StoryEventObject EventCharacter = EventScene.GetCharacter(CharacterId);
+            if (EventCharacter == null)
+            {
+                return false;
+            }
+
+            Position = EventCharacter.GetPosition();
+            return true;
+        }
+
+        /// <summary>
+        /// Where the object a handle of the story event holds is, such as the train its smoke follows.
+        /// </summary>
+        public bool GetEventObjectPosition(int HandleNumber, out Vector3 Position)
+        {
+            Position = Vector3.Zero;
+            if (EventScene == null)
+            {
+                return false;
+            }
+
+            StoryEventObject EventObject = EventScene.GetHandle(HandleNumber);
+            if (EventObject == null)
+            {
+                return false;
+            }
+
+            Position = EventObject.GetPosition();
             return true;
         }
 

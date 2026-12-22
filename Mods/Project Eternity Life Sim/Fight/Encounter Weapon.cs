@@ -45,7 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Holder != null)
             {
-                return Holder.Name + " • " + Weapon.Name;
+                return Holder.Name + " - " + Weapon.Name;
             }
             return Weapon.Name + " (on ground)";
         }

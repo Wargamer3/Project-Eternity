@@ -28,8 +28,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool StrikeOpening;
         public bool OnOwnTurn;
         public int StatusPenalty;
-        // The damage an active spell of the attacker adds to the Strike. Null when none does.
-        public DamagePacket SpellStrikeDamage;
+        // The damage the spells affecting the attacker add to the Strike on a hit.
+        public readonly List<DamagePacket> ListSpellStrikeDamage;
         public bool ForcesLethalStrikes;
 
         // The reactions used against this Strike, by its target and by the creatures around it.
@@ -49,9 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Damage;
         public DamagePacket AugmentedDamage;
         public int AugmentedAmount;
-        public DamagePacket FormDamage;
-        public int FormAmount;
-        // Damage of other types a weapon Strike adds on a hit, such as a battle form's poison, each with its amount before the target's resistance to its type.
+        // Damage of other types a Strike adds on a hit, such as a battle form's poison or an ally's spell, each with its amount before the target's resistance to its type.
         public readonly List<DamagePacket> ListExtraDamage;
         public readonly List<int> ListExtraAmount;
         public bool Nonlethal;
@@ -69,6 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Attack = Attack;
             this.Roll = Roll;
             Reactions = new AttackReactions();
+            ListSpellStrikeDamage = new List<DamagePacket>();
             ListExtraDamage = new List<DamagePacket>();
             ListExtraAmount = new List<int>();
         }

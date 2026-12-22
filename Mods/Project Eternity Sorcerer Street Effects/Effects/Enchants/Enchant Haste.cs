@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Effects;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -13,7 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public EnchantHasteEffect(SorcererStreetBattleParams Params)
-            : base(Name, "Haste", Params, 6, 8, 2)
+            : base(Name, "Haste", Params, 6, 8, SkillEffect.LifetimeTypeTurns, 2)
         {
         }
 

@@ -14,21 +14,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const string PanelName = "BankruptPhase";
         private const string DepartureAnimation = "Warp Departure";
         private const string ArrivalAnimation = "Warp Arrival";
-        private const double BonusDisplayTime = 5;
+        private const double MessageSeconds = 3;
 
         private int ActivePlayerIndex;
         private Player ActivePlayer;
+        private bool ExhaustionEventStarted;
         private bool CastleReturnStarted;
         private bool RestartedAtCastle;
 
-        private double BonusDisplayElapsed;
-
-        private int BasicBonus;
-        private int TerritoryBonus;
-        private int SymbolBonus;
-        private int Fluctuation;
-        private int ExhaustionBonus;
-        private int Total;
+        private SystemMessage ShownMessage;
+        private double MessageElapsedSeconds;
 
         public ActionPanelBankruptPhase(SorcererStreetMap Map)
             : base(PanelName, Map, false)
@@ -46,7 +41,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void OnSelect()
         {
             SorcererStreetAudio.PlayMagicExhausted(Map);
-            Map.UpdateMapEvent(SorcererStreetMap.EventTypePlayerExhausted, 0);
+            SystemMessage ExhaustedMessage = new SystemMessage();
+            ExhaustedMessage.AddLine("Insufficient magic and nothing");
+            ExhaustedMessage.AddLine("left to give up");
+            ShowMessage(ExhaustedMessage);
+        }
+
+        private void ShowMessage(SystemMessage NewMessage)
+        {
+            ShownMessage = NewMessage;
+            MessageElapsedSeconds = 0;
         }
 
         private void StartCastleReturn()
@@ -69,19 +73,36 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer.Enchant = null;
             ActivePlayer.ClearAbilities();
 
+            int BasicBonus;
+            int TerritoryBonus;
+            int SymbolBonus;
             int LapBonus = ActionPanelCastlePhase.GetLapBonus(Map, ActivePlayer, ActivePlayer.CompletedLaps + 1, out BasicBonus, out TerritoryBonus, out SymbolBonus);
-            Fluctuation = 0;
-            ExhaustionBonus = LapBonus / 2;
-            Total = LapBonus + ExhaustionBonus;
 
-            ActivePlayer.Gold = Total;
+            ActivePlayer.Gold = LapBonus + LapBonus / 2;
             ActivePlayer.ListPassedCheckpoint.Clear();
             Map.UpdateTotalMagic();
             RestartedAtCastle = true;
+
+            SystemMessage RecoveryMessage = new SystemMessage();
+            RecoveryMessage.AddLine("Managed to recover " + ActivePlayer.Gold + "G");
+            ShowMessage(RecoveryMessage);
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
+            if (ShownMessage != null)
+            {
+                UpdateMessage(gameTime);
+                return;
+            }
+
+            if (!ExhaustionEventStarted)
+            {
+                ExhaustionEventStarted = true;
+                Map.UpdateMapEvent(SorcererStreetMap.EventTypePlayerExhausted, 0);
+                return;
+            }
+
             if (!CastleReturnStarted)
             {
                 StartCastleReturn();
@@ -94,17 +115,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            BonusDisplayElapsed += gameTime.ElapsedGameTime.TotalSeconds;
-            if (BonusDisplayElapsed >= BonusDisplayTime)
-            {
-                Map.EndPlayerPhase();
-                return;
-            }
+            Map.EndPlayerPhase();
+        }
 
+        private void UpdateMessage(GameTime gameTime)
+        {
+            MessageElapsedSeconds += gameTime.ElapsedGameTime.TotalSeconds;
             if (InputHelper.InputConfirmPressed())
             {
                 SorcererStreetAudio.PlayMenuConfirm(Map);
-                Map.EndPlayerPhase();
+                ShownMessage = null;
+            }
+            else if (MessageElapsedSeconds >= MessageSeconds)
+            {
+                ShownMessage = null;
             }
         }
 
@@ -130,50 +154,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            if (RestartedAtCastle)
+            if (ShownMessage != null)
             {
-                int BoxWidth = (int)(Constants.Width / 2);
-                int BoxHeight = (int)(Constants.Height / 2);
-                float InfoBoxX = Constants.Width / 2 - BoxWidth / 2;
-                float InfoBoxY = Constants.Height / 4;
-
-                float Ratio = Constants.Height / 720f;
-                MenuHelper.DrawNamedBox(g, "Information", new Vector2(InfoBoxX, InfoBoxY), BoxWidth, BoxHeight);
-
-                float CurrentX = (int)(InfoBoxX + 30 * Ratio);
-                float CurrentY = InfoBoxY - 10;
-
-                CurrentY += (int)(20 * Ratio);
-
-                g.DrawStringMiddleAligned(Map.fntMenuText, "Out of mana, returning to castle", new Vector2(Constants.Width / 2, CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(20 * Ratio);
-
-                g.DrawString(Map.fntMenuText, "Basic Bonus", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, BasicBonus + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(30 * Ratio);
-
-                g.DrawString(Map.fntMenuText, "Territory Bonus", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, TerritoryBonus + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(30 * Ratio);
-
-                g.DrawString(Map.fntMenuText, "Symbol Bonus", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, SymbolBonus + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(30 * Ratio);
-
-                g.DrawString(Map.fntMenuText, "Fluctuation", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, Fluctuation + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(30 * Ratio);
-
-                g.DrawString(Map.fntMenuText, "Exhaustion Bonus", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, ExhaustionBonus + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(35 * Ratio);
-                g.DrawLine(GameScreen.sprPixel, new Vector2(CurrentX, CurrentY), new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(5 * Ratio);
-                g.DrawString(Map.fntMenuText, "Total", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, Total + "G", new Vector2((int)(CurrentX + BoxWidth - 60 * Ratio), CurrentY), SorcererStreetMap.TextColor);
-                CurrentY += (int)(60 * Ratio);
-
-                MenuHelper.DrawConfirmIcon(g, new Vector2((int)(InfoBoxX + BoxWidth - 40 * Ratio), (int)(InfoBoxY + BoxHeight - 50 * Ratio)));
+                ShownMessage.Draw(g, Map.fntMenuText);
             }
         }
     }

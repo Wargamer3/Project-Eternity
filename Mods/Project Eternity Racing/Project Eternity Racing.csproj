@@ -191,6 +191,7 @@
     <Compile Include="Menus\Racing Quick Race Track Display.cs" />
     <Compile Include="Menus\Racing Quick Race Track Info.cs" />
     <Compile Include="Menus\Racing Setup Screen.cs" />
+    <Compile Include="Menus\Racing Test Race Screen.cs" />
     <Compile Include="Menus\Racing Ship Select Catalog.cs" />
     <Compile Include="Menus\Racing Ship Select Class.cs" />
     <Compile Include="Menus\Racing Ship Select Palette.cs" />
@@ -268,6 +269,7 @@
     <Compile Include="Box Overlap Hit Handler.cs" />
     <Compile Include="Body Overlap Hit Handler.cs" />
     <Compile Include="Ground Ray Hit Handler.cs" />
+    <Compile Include="Map Ground Ray Hit Handler.cs" />
     <Compile Include="Projectile Sweep Hit Handler.cs" />
     <Compile Include="Ship Narrow Phase Callbacks.cs" />
     <Compile Include="Ship Contact Log.cs" />

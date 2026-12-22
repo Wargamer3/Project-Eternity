@@ -38,6 +38,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static Matrix PlacedProjection;
         // Where the drawn pieces count their detail levels while the editor shows render costs, or null.
         static PieceLodCounts LodCounts;
+        // Leaves the colour untouched while an occlusion query counts the pixels of a box.
+        static readonly BlendState NoColorBlend = new BlendState { ColorWriteChannels = ColorWriteChannels.None };
 
         public static void All(GraphicsDevice GraphicsDevice, IList<FurnitureItem> Furniture, IList<BuildingItem> Buildings, Matrix View, Matrix Projection, int ShownFloor, bool HideAbove)
         {
@@ -218,6 +220,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Height = System.Math.Min(64f, System.Math.Max(12f, System.Math.Max(Width, Length) * 0.35f));
             Vector3 Center = new Vector3((Bounds.Min.X + Bounds.Max.X) * 0.5f, Height * 0.5f, (Bounds.Min.Y + Bounds.Max.Y) * 0.5f);
             Solid(Center, Width, Height, Length, new Vector3(0.38f, 0.4f, 0.36f), 0f, 0.75f, Sight.View, Sight.Projection);
+        }
+
+        /// <summary>
+        /// Draws a box that is no piece, such as a section of a spell's barrier, lit as the pieces without a model are. Center is in render space.
+        /// Below an Opacity of 1 the scene shows through the box and its depth is left as it was. A glowing box is not lit: it adds its swatch to the scene
+        /// as light, Opacity strong, as fire. The caller draws the see-through and glowing boxes after the solid ones, the farthest first, and puts the
+        /// device's states back.
+        /// </summary>
+        public static void DrawBox(GraphicsDevice GraphicsDevice, Vector3 Center, float Width, float Height, float Length, float Angle, Vector3 Swatch, float Opacity, bool Glows,
+            Matrix View, Matrix Projection)
+        {
+            Ensure(GraphicsDevice);
+            Brighten();
+            // Both sides of a see-through box show, the far one through the near one: what lies behind it is seen through two faces.
+            Device.RasterizerState = RasterizerState.CullNone;
+            if (Glows)
+            {
+                Device.BlendState = BlendState.Additive;
+                Device.DepthStencilState = DepthStencilState.DepthRead;
+                Effect.LightingEnabled = false;
+                // Each of the two faces gives half of the light.
+                Solid(Center, Width, Height, Length, Swatch * (Opacity * .5f), Angle, 1f, View, Projection);
+                Effect.LightingEnabled = true;
+                return;
+            }
+
+            if (Opacity >= 1f)
+            {
+                Device.BlendState = BlendState.Opaque;
+                Device.DepthStencilState = DepthStencilState.Default;
+                Solid(Center, Width, Height, Length, Swatch, Angle, 1f, View, Projection);
+                return;
+            }
+
+            // The effect gives its color already multiplied by its alpha. Each face hides the share that makes the two together hide Opacity.
+            Device.BlendState = BlendState.AlphaBlend;
+            Device.DepthStencilState = DepthStencilState.DepthRead;
+            float FaceOpacity = 1f - System.MathF.Sqrt(1f - Opacity);
+            Solid(Center, Width, Height, Length, Swatch, Angle, FaceOpacity, View, Projection);
         }
 
         public static void ResourceNodes(GraphicsDevice GraphicsDevice, MapInfo Chunk, Vector3 Shift, in PieceSight Sight)

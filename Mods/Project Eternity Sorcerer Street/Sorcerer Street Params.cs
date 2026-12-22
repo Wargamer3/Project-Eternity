@@ -112,7 +112,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!IsInvader && !Combatant.TemporarilyTransformed && BattleTerritory != null && (BattleTerritory.DefendingCreature == OriginalCreature || StationedCreature != null
                 && BattleTerritory.DefendingCreature == StationedCreature))
             {
-                BattleTerritory.DefendingCreature = ReplacementCreature;
+                if (Map == null)
+                {
+                    BattleTerritory.DefendingCreature = ReplacementCreature;
+                }
+                else
+                {
+                    Map.ReplaceDefendingCreature(BattleTerritory, ReplacementCreature);
+                }
             }
         }
 
@@ -125,7 +132,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 StationTerritory = GlobalContext.BattleTerritory;
             }
-            else if (Map.ActiveSpellInvasion != null)
+            else if (Map != null && Map.ActiveSpellInvasion != null)
             {
                 StationTerritory = Map.ActiveSpellInvasion.Source;
             }
@@ -140,12 +147,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ReplacementCreature.InitBattleBonuses();
             if (StationTerritory != null)
             {
-                if (StationTerritory.DefendingCreature == OriginalCreature)
+                if (Map == null)
                 {
-                    Map.KillCreature(StationTerritory);
+                    StationTerritory.DefendingCreature = ReplacementCreature;
                 }
+                else
+                {
+                    if (StationTerritory.DefendingCreature == OriginalCreature)
+                    {
+                        Map.KillCreature(StationTerritory);
+                    }
 
-                Map.PlaceSpellCreature(StationTerritory, CreatureOwner, ReplacementCreature);
+                    Map.PlaceSpellCreature(StationTerritory, CreatureOwner, ReplacementCreature);
+                }
             }
 
             DefeatedCreature.Creature = ReplacementCreature;

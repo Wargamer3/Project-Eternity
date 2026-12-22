@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const string DefaultAnimationPath = "Sorcerer Street/Default";
         private const float AuthoredCardHeight = 510f;
         private const float AuthoredCanvasHeight = 720f;
+        private const string InvaderName = "Invader";
+        private const string DefenderName = "Defender";
         public readonly AnimationScreen Animation;
         private readonly BattleCreatureInfo AnimatedCreature;
         private readonly bool AnimationOnRight;
@@ -71,13 +73,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void PlaceOnBattleCard()
         {
             Scale = new Vector2(1f);
-            Position = GetBattleCardSlotPosition(AnimatedCreature, AnimationOnRight);
+            Position = GetBattleCardSlotPosition(AnimatedCreature.Creature, AnimationOnRight);
             if (!AnimatedCreature.Creature.UseCardAnimation)
             {
                 return;
             }
 
-            Vector2 StandingCardScale = Vector2.One;
+            Vector2 StandingCardScale = new Vector2(GetBattleCardScale());
             float StandingCardAngle = 0f;
             if (HasStandingCard(AnimatedCreature))
             {
@@ -92,6 +94,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Animation.HorizontalMirror = !AnimationOnRight && !OrientedForSide;
         }
 
+        public static float GetBattleCardScale()
+        {
+            return Constants.Height / AuthoredCanvasHeight;
+        }
+
+        public static SimpleAnimation CreateStandingCard(CreatureCard StandingCreature, bool CardOnRight)
+        {
+            string StandingCardName = InvaderName;
+            if (CardOnRight)
+            {
+                StandingCardName = DefenderName;
+            }
+
+            SimpleAnimation StandingCard = new SimpleAnimation(StandingCardName, StandingCardName, StandingCreature.sprCard);
+            StandingCard.Position = GetBattleCardSlotPosition(StandingCreature, CardOnRight);
+            StandingCard.Scale = new Vector2(GetBattleCardScale());
+            return StandingCard;
+        }
+
         public static Vector2 GetBattleCardCenter(BattleCreatureInfo CardCreature, bool CardOnRight)
         {
             Vector2 CardSize = new Vector2(CardCreature.Creature.sprCard.Width, CardCreature.Creature.sprCard.Height);
@@ -101,7 +122,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return StandingCard.Position + Vector2.Transform((CardSize * 0.5f - StandingCard.Origin) * StandingCard.Scale, Matrix.CreateRotationZ(StandingCard.Angle));
             }
 
-            return GetBattleCardSlotPosition(CardCreature, CardOnRight) + CardSize * 0.5f;
+            return GetBattleCardSlotPosition(CardCreature.Creature, CardOnRight) + CardSize * 0.5f * GetBattleCardScale();
         }
 
         private static bool HasStandingCard(BattleCreatureInfo CardCreature)
@@ -109,11 +130,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return CardCreature.Animation != null && !CardCreature.Animation.IsAnimated;
         }
 
-        private static Vector2 GetBattleCardSlotPosition(BattleCreatureInfo CardCreature, bool CardOnRight)
+        public static Vector2 GetBattleCardSlotPosition(CreatureCard CardCreature, bool CardOnRight)
         {
-            if (CardOnRight)
+            if (CardOnRight && CardCreature.sprCard != null)
             {
-                return new Vector2(Constants.Width - CardCreature.Creature.sprCard.Width - Constants.Width / 9, Constants.Height / 12);
+                return new Vector2(Constants.Width - CardCreature.sprCard.Width * GetBattleCardScale() - Constants.Width / 9, Constants.Height / 12);
             }
 
             return new Vector2(Constants.Width / 9, Constants.Height / 12);

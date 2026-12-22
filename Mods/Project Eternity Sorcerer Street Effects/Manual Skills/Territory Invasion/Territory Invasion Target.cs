@@ -135,7 +135,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            if (TargetTerritory.DefendingCreature == null || TargetTerritory.PlayerOwner.TeamIndex == SpellUser.TeamIndex)
+            if (!TargetTerritory.CanBeInvadedBy(SpellUser))
             {
                 return false;
             }

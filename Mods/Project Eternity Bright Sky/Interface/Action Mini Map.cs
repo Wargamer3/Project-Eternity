@@ -18,6 +18,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private const int TileSize = 16;
         private const int TilesPerRow = 16;
+        private const int OpenDoorTileOffset = 4;
 
         /// <summary>
         /// CMiniMapSymbol's blink_cnt: counted at each drawing, back to 0 past 30; a blinking mark shows below 16.
@@ -133,6 +134,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// MinimapDoorOpen: the locked door's cell takes the tile of its open part (4 before it) and loses the wall on the side its corridor comes
+        /// from.
+        /// </summary>
+        public void OpenDoor(int Column, int Row)
+        {
+            int CellIndex = Row * GridWidth + Column;
+            int TileIndex = ListTileCell.IndexOf(CellIndex);
+            if (TileIndex >= 0)
+            {
+                ListTile[TileIndex] -= OpenDoorTileOffset;
+            }
+
+            switch (Floor.Generator.GetCell(Column, Row).Link)
+            {
+                case GridPartsInfo.SideNegativeZ:
+                    ArrayWall[CellIndex] &= ~GridMapTemplate.WallNegativeZ;
+                    break;
+
+                case GridPartsInfo.SidePositiveZ:
+                    ArrayWall[CellIndex] &= ~GridMapTemplate.WallPositiveZ;
+                    break;
+
+                case GridPartsInfo.SidePositiveX:
+                    ArrayWall[CellIndex] &= ~GridMapTemplate.WallPositiveX;
+                    break;
+
+                case GridPartsInfo.SideNegativeX:
+                    ArrayWall[CellIndex] &= ~GridMapTemplate.WallNegativeX;
+                    break;
+            }
+        }
+
+        /// <summary>
         /// MinimapVisTest, each tick at Max's place.
         /// </summary>
         public void CheckSight(Vector3 Position)
@@ -230,10 +264,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The map around Center (Max's place), the monsters' marks and Max's arrow turned by Facing. A mark shows on a cell seen, or anywhere
         /// once the Magic Crystal showed the symbols (MINIMAP_REVEAL_SYMBOLS); a blinking one (MINIMAP_SYMBOL_MONSTER_BLINK) shows for 16 of
-        /// every 31 drawings (blink_cnt). The random circles' yellow marks (MINIMAP_SYMBOL_RANDOM_CIRCLE) follow the monsters'.
+        /// every 31 drawings (blink_cnt). The brown marks of the unopened treasure boxes (MINIMAP_SYMBOL_TREASURE_BOX) and the random circles'
+        /// yellow ones (MINIMAP_SYMBOL_RANDOM_CIRCLE) follow the monsters', then the geostone's pink one.
         /// </summary>
         public void Draw(CustomSpriteBatch g, BrightSky2Interface Interface, Vector3 Center, float Facing, List<Vector3> ListMonsterPosition,
-            List<bool> ListMonsterBlink, List<Vector3> ListCirclePosition, bool IsSymbolRevealed)
+            List<bool> ListMonsterBlink, List<Vector3> ListBoxPosition, List<Vector3> ListCirclePosition, List<Vector3> ListGeostonePosition,
+            bool IsSymbolRevealed)
         {
             if (Mode == MapModes.Off || Floor == null)
             {
@@ -285,19 +321,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Interface.DrawStretch(g, Interface.FrameSheet, MarkX - 5 + 8, MarkY - 5 + 8, 10, 10, 0xBA, 0xF6, 10, 10, MonsterColor);
             }
 
-            Color CircleColor = BrightSkyInterface.GetColor(255, 255, 0, 0x80);
-            foreach (Vector3 CirclePosition in ListCirclePosition)
-            {
-                if (!IsCellVisible(CirclePosition) && !IsSymbolRevealed)
-                {
-                    continue;
-                }
-
-                Vector3 Delta = CirclePosition - Center;
-                int MarkX = X + (int)(TileSize * (Delta.X / Floor.CellWidth));
-                int MarkY = Y + (int)(TileSize * (Delta.Z / Floor.CellDepth));
-                Interface.DrawStretch(g, Interface.FrameSheet, MarkX - 5 + 8, MarkY - 5 + 8, 10, 10, 0xBA, 0xF6, 10, 10, CircleColor);
-            }
+            DrawMarks(g, Interface, new Point(X, Y), Center, ListBoxPosition, BrightSkyInterface.GetColor(96, 64, 0, 0x80), IsSymbolRevealed);
+            DrawMarks(g, Interface, new Point(X, Y), Center, ListCirclePosition, BrightSkyInterface.GetColor(255, 255, 0, 0x80), IsSymbolRevealed);
+            DrawMarks(g, Interface, new Point(X, Y), Center, ListGeostonePosition, BrightSkyInterface.GetColor(255, 0, 180, 0x80), IsSymbolRevealed);
 
             Interface.DrawTurned(g, Interface.FrameSheet, new Vector2(X + 8, Y + 8), 12f, 14f, new Rectangle(0xC4, 0xF2, 12, 14), Facing,
                 BrightSkyInterface.GetAlpha(0x60));
@@ -307,6 +333,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (BlinkCount > BlinkCycle)
             {
                 BlinkCount = 0;
+            }
+        }
+
+        /// <summary>
+        /// The marks of one kind over the cells seen, on the map centred at Middle.
+        /// </summary>
+        private void DrawMarks(CustomSpriteBatch g, BrightSky2Interface Interface, Point Middle, Vector3 Center, List<Vector3> ListPosition, Color MarkColor,
+            bool IsSymbolRevealed)
+        {
+            foreach (Vector3 MarkPosition in ListPosition)
+            {
+                if (!IsCellVisible(MarkPosition) && !IsSymbolRevealed)
+                {
+                    continue;
+                }
+
+                Vector3 Delta = MarkPosition - Center;
+                int MarkX = Middle.X + (int)(TileSize * (Delta.X / Floor.CellWidth));
+                int MarkY = Middle.Y + (int)(TileSize * (Delta.Z / Floor.CellDepth));
+                Interface.DrawStretch(g, Interface.FrameSheet, MarkX - 5 + 8, MarkY - 5 + 8, 10, 10, 0xBA, 0xF6, 10, 10, MarkColor);
             }
         }
     }

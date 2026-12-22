@@ -20,6 +20,7 @@
   <ItemGroup>
     <Compile Include="Animated Model Content Processor.cs" />
     <Compile Include="AnimationClipWriter.cs" />
+    <Compile Include="Character Region Font Processor.cs" />
     <Compile Include="ModelAnimationInfoWriter.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

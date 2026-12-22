@@ -55,8 +55,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ObjectChipLimit = 40;
         private const int PersonSocketU = 144;
         private const int PersonSocketV = 180;
-        private const int MessageBase = 1000;
-        private const int MessagesPerTown = 200;
+        public const int MessageBase = 1000;
+        public const int MessagesPerTown = 200;
         private const int ChipMessageOffset = 40;
         private const int EmptySlotMessageOffset = 60;
         private const int UnknownSlotMessage = 212;
@@ -938,7 +938,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (SlotCursor == PlateSlot)
             {
-                return TownBase + Ground.Town.ArrayPartData[Plot].MessageNumber;
+                return TownBase + Ground.GetPlotMessage(Plot);
             }
 
             int Slot = SlotCursor - 1;
@@ -1438,7 +1438,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                string Name = GetMessageText(ArraySystemMessage, MessageBase + MessagesPerTown * TownNumber + Ground.Town.ArrayPartData[ListPlot[Position]].MessageNumber);
+                string Name = GetMessageText(ArraySystemMessage, MessageBase + MessagesPerTown * TownNumber + Ground.GetPlotMessage(ListPlot[Position]));
                 if (Name.Length == 0)
                 {
                     continue;

@@ -164,9 +164,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Weapon DisarmWeapon = GetDisarmWeapon(Character, Target);
                 int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, DisarmWeapon) + Target.Combat.GetWeaponGripPenalty(Selection.Weapon);
                 int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, DisarmWeapon);
-                int DefensePenalty = Math.Max(Target.Combat.StatusPenalty("Reflex"), Target.Combat.StatusPenalty("Save"));
-                DefensePenalty += Math.Max(Target.Combat.CircumstancePenalty("Reflex"), Target.Combat.CircumstancePenalty("Save"));
-                StrikeDegree Degree = PracticeMath.Degree(RandomHelper.Next(20) + 1, Bonus, Penalty, 10 + Target.Combat.Reflex - DefensePenalty);
+                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", RandomHelper.Next(20) + 1, Bonus, Penalty,
+                    SaveDifficulty.GetManeuverDC(Target, "Reflex"));
                 Character.Combat.StrikesThisTurn++;
                 Encounter.Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Disarm").AddText(" on ").AddCombatant(Target).AddText("'s ").AddAction(Selection.Weapon.Name).AddText(": ").AddDegree(Degree).AddText("."));
                 if (Degree == StrikeDegree.CriticalSuccess)

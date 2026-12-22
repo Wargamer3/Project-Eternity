@@ -425,7 +425,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float GroundProbeLift = 10f;
         private const float GroundProbeDepth = 20f;
         private const float GroundMargin = 4f;
-        private const int SwordCueWait = 5;
+        public const int SwordCueWait = 5;
 
         /// <summary>
         /// Sounds of CActionChara::CheckDamage (the battle bank: guarded 0x21, hit 0x16; Max's bank: guarded 0x1D, hit 0x24) and of
@@ -1310,6 +1310,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Monsters.Primitives.Delete(ActiveDamage.Primitive);
                     ActiveDamage.Primitive = null;
                 }
+                else
+                {
+                    Monsters.Primitives.SendBack(ActiveDamage.Primitive);
+                }
             }
         }
 
@@ -1436,6 +1440,43 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             ListBullet.Clear();
+        }
+
+        /// <summary>
+        /// _ACTCHR_SET_DEF_MOTION: after an event the character stands, its action and what it held over (ResetAction).
+        /// </summary>
+        public void ResetAction()
+        {
+            Leave();
+            RemoveThrowItem();
+            ResetScript();
+            if (Machine != null && Machine.HasProgram(ProgramReset))
+            {
+                Machine.Run(ProgramReset, this, null);
+            }
+
+            ProgramNumber = ProgramMain;
+            Motion.SetMotion(DefaultMotionName, ActionMotion.Restart);
+        }
+
+        /// <summary>
+        /// _SET_MOTION on the leader of the party: a step of its own also starts the motion at once, from its first frame.
+        /// </summary>
+        public void SetEventMotion(string MotionName, int Flags, float StepRate)
+        {
+            Motion.SetMotion(MotionName, Flags);
+            if (StepRate == StoryEventObject.OwnStep)
+            {
+                return;
+            }
+
+            Motion.NormalDrive();
+            Motion.StepRate = StepRate;
+            int MotionIndex = Motion.GetMotionIndex(Motion.NowMotionName);
+            if (MotionIndex != ActionMotion.NoMotion)
+            {
+                Motion.Frame = Motion.GetMotion(MotionIndex).Start;
+            }
         }
 
         /// <summary>
@@ -1967,6 +2008,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// Once a story event is over: a character it left in the thickness of a wall comes out on the side that has ground under it.
+        /// </summary>
+        public void LeaveWalls(DungeonCollision Collision)
+        {
+            Vector3 PushedPosition = Collision.PushOutOfWalls(Position, 4f + 2f * Character.BodyWidth, Character.Height, MoveCollisionMode);
+            float GroundHeight;
+            if (!Collision.GetGroundHeight(PushedPosition, GroundProbeLift, MoveCollisionMode, out GroundHeight) || GroundHeight < Position.Y - GroundProbeDepth)
+            {
+                Vector3 OtherPosition = Position + Position - PushedPosition;
+                if (Collision.GetGroundHeight(OtherPosition, GroundProbeLift, MoveCollisionMode, out GroundHeight) && GroundHeight >= Position.Y - GroundProbeDepth)
+                {
+                    PushedPosition = OtherPosition;
+                }
+                else
+                {
+                    PushedPosition = Position;
+                }
+            }
+
+            Position = PushedPosition;
+        }
+
+        /// <summary>
         /// The move of RunScript (MoveCheck with a radius of 4 + 2 x the body's width): the step pushed out of the walls, then the ground under
         /// it looked for from 10 above the move down 20. The character lands when the ground is above where the move goes less 10 and a margin
         /// of 4 (none while rising), else it goes where the move goes.
@@ -2014,21 +2078,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Step(DungeonCollision Collision)
         {
             StepParam();
-            SoundCues.Step(Motion, true, GetHeadPosition(), Monsters.Sounds, Character.SoundBank, Monsters.BattleSoundBank, Monsters.BaseSoundBank, FootSound);
-            Motion.NormalDrive();
-            Motion.Pose(BodyModel);
-            BodyModel.SetNodeTurnZ(GunArmFrame, GetGunPitch());
-            foreach (ActionCharacterPart ActivePart in ListPart)
-            {
-                if (ActivePart.Motion != null)
-                {
-                    ActivePart.SoundCues.Step(ActivePart.Motion, true, GetHeadPosition(), Monsters.Sounds, Character.SoundBank, Monsters.BattleSoundBank,
-                        Monsters.BaseSoundBank, FootSound);
-                    ActivePart.Motion.NormalDrive();
-                }
-            }
-
-            PoseParts();
+            StepMotion();
             StepFootEffect();
             StepEffect();
             StepHeldStone();
@@ -2047,6 +2097,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ListBullet.RemoveAt(B);
                 }
             }
+        }
+
+        /// <summary>
+        /// CCharacter2::Step: the sounds of the motions of the character and of its parts, then the motions; a story event only steps these.
+        /// </summary>
+        public void StepMotion()
+        {
+            SoundCues.Step(Motion, true, GetHeadPosition(), Monsters.Sounds, Character.SoundBank, Monsters.BattleSoundBank, Monsters.BaseSoundBank, FootSound);
+            Motion.NormalDrive();
+            Motion.Pose(BodyModel);
+            BodyModel.SetNodeTurnZ(GunArmFrame, GetGunPitch());
+            foreach (ActionCharacterPart ActivePart in ListPart)
+            {
+                if (ActivePart.Motion != null)
+                {
+                    ActivePart.SoundCues.Step(ActivePart.Motion, true, GetHeadPosition(), Monsters.Sounds, Character.SoundBank, Monsters.BattleSoundBank,
+                        Monsters.BaseSoundBank, FootSound);
+                    ActivePart.Motion.NormalDrive();
+                }
+            }
+
+            PoseParts();
         }
 
         /// <summary>

@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int AIUpgradeLevel;
         private string AIElement = "";
         private CreatureCard AIReplacement;
-        private TerrainSorcererStreet AIAbilityTarget;
+        private SpellActivationContext AISelectedSpellContext;
         private bool AICommandSent;
         private double AITimer;
 
@@ -67,19 +67,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SetAITerritoryAction(2, Destination, 0, "", null, null);
         }
 
-        public void SetAITerritoryAbility(TerrainSorcererStreet Target)
+        public void SetAITerritoryAbility(SpellActivationContext AISelectedSpellContext)
         {
-            SetAITerritoryAction(4, null, 0, "", null, Target);
+            SetAITerritoryAction(4, null, 0, "", null, AISelectedSpellContext);
         }
 
-        public void SetAITerritoryAction(int MenuIndex, TerrainSorcererStreet Destination, int UpgradeLevel, string Element, CreatureCard Replacement, TerrainSorcererStreet AbilityTarget)
+        public void SetAITerritoryAction(int MenuIndex, TerrainSorcererStreet Destination, int UpgradeLevel, string Element, CreatureCard Replacement, SpellActivationContext AISelectedSpellContext)
         {
             AIMenuIndex = MenuIndex;
             AIDestination = Destination;
             AIUpgradeLevel = UpgradeLevel;
             AIElement = Element;
             AIReplacement = Replacement;
-            AIAbilityTarget = AbilityTarget;
+            this.AISelectedSpellContext = AISelectedSpellContext;
         }
 
         public override void OnSelect()
@@ -199,7 +199,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     if (HasTerritoryAbility)
                     {
                         SorcererStreetAudio.PlayMenuConfirm(Map);
-                        AddToPanelListAndSelect(new ActionPanelUseTerritoryAbility(Map, ActivePlayerIndex, ActiveTerrain, AIAbilityTarget));
+                        AddToPanelListAndSelect(new ActionPanelUseTerritoryAbility(Map, ActivePlayerIndex, ActiveTerrain, AISelectedSpellContext));
                     }
                     else
                     {

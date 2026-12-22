@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Content;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Rendering;
@@ -24,24 +23,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
         private const double FadeOutSeconds = 0.75;
 
         private readonly GraphicsDevice Device;
-        private readonly List<EffectPlayer> ListArena;
+        private readonly Dictionary<string, List<SceneryModel>> DicListArenaModelByArenaName;
         private readonly AlphaTestEffect Effect;
         private readonly GameTime DrawTime;
+        private List<SceneryModel> ListArenaModel;
         private RenderTarget2D BackgroundTarget;
         private double TransitionSeconds;
         private double TransitionDuration = FadeInSeconds;
         private float TransitionStartOpacity;
         private float TransitionTargetOpacity = 1;
-        private bool Disposed;
 
         public float Opacity;
-        public IReadOnlyList<EffectPlayer> ListBackgroundModel
-        {
-            get
-            {
-                return ListArena.AsReadOnly();
-            }
-        }
 
         public Vector3 CameraTarget
         {
@@ -62,35 +54,41 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             }
         }
 
-        public BattleBackground(GraphicsDevice Device, ContentManager Content, string TerrainType)
+        public BattleBackground(GraphicsDevice Device)
         {
-            ListArena = new List<EffectPlayer>();
-            DrawTime = new GameTime();
             this.Device = Device;
-            IReadOnlyList<string> ListPath = GetModelPaths(TerrainType);
-
+            DicListArenaModelByArenaName = new Dictionary<string, List<SceneryModel>>();
+            ListArenaModel = new List<SceneryModel>();
+            DrawTime = new GameTime();
             Effect = new AlphaTestEffect(Device);
-            for (int P = 0; P < ListPath.Count; P++)
-            {
-                EffectPlayer Arena = new EffectPlayer(Device, Content, ListPath[P], true, null, SorcererStreetModelLighting.Default);
-                ListArena.Add(Arena);
-                Arena.IsLooping = true;
-                if (Arena.AnimationNames.Count > 0)
-                {
-                    Arena.PlayAnimation(0);
-                }
-            }
         }
 
-        public static IReadOnlyList<string> GetModelPaths(string TerrainType)
+        public void LoadArena(string TerrainType)
         {
-            string[] ArrayArenaName = ArenaFileNames(TerrainType);
-            string[] ArrayArenaPath = new string[ArrayArenaName.Length];
-            for (int A = 0; A < ArrayArenaName.Length; A++)
+            string[] ArrayModelName = GetArenaModelNames(TerrainType);
+            if (DicListArenaModelByArenaName.ContainsKey(ArrayModelName[0]))
             {
-                ArrayArenaPath[A] = ContentPaths.GetReadPath(Path.Combine("Content", "Sorcerer Street", "Models", "Battle", ArrayArenaName[A] + ".glb"));
+                return;
             }
-            return ArrayArenaPath;
+
+            List<SceneryModel> ListLoadedModel = new List<SceneryModel>(ArrayModelName.Length);
+            foreach (string ModelName in ArrayModelName)
+            {
+                string ModelPath = ContentPaths.GetReadPath(Path.Combine("Content", "Sorcerer Street", "Models", "Battle", ModelName + ".glb"));
+                ListLoadedModel.Add(new SceneryModel(Device, ModelPath, SorcererStreetModelLighting.Default));
+            }
+            DicListArenaModelByArenaName.Add(ArrayModelName[0], ListLoadedModel);
+        }
+
+        public void ShowArena(string TerrainType)
+        {
+            LoadArena(TerrainType);
+            ListArenaModel = DicListArenaModelByArenaName[GetArenaModelNames(TerrainType)[0]];
+            Opacity = 0;
+            TransitionStartOpacity = 0;
+            TransitionTargetOpacity = 1;
+            TransitionSeconds = 0;
+            TransitionDuration = FadeInSeconds;
         }
 
         public Matrix GetViewMatrix()
@@ -119,9 +117,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
         {
             TransitionSeconds = Math.Min(TransitionDuration, TransitionSeconds + gameTime.ElapsedGameTime.TotalSeconds);
             Opacity = MathHelper.Lerp(TransitionStartOpacity, TransitionTargetOpacity, (float)(TransitionSeconds / TransitionDuration));
-            for (int A = 0; A < ListArena.Count; A++)
+            foreach (SceneryModel ArenaModel in ListArenaModel)
             {
-                ListArena[A].Update(gameTime);
+                ArenaModel.Update(gameTime);
             }
         }
 
@@ -168,24 +166,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Color.Black, 1, 0);
             Matrix View = GetViewMatrix();
             Matrix Projection = GetProjectionMatrix(Width, Height);
-            for (int A = 0; A < ListArena.Count; A++)
+            foreach (SceneryModel ArenaModel in ListArenaModel)
             {
-                ListArena[A].Draw(Device, gameTime, Effect, View, Projection, Matrix.Identity);
+                ArenaModel.Draw(Device, Effect, View, Projection, Matrix.Identity);
             }
         }
 
         public void Dispose()
         {
-            if (Disposed)
+            foreach (List<SceneryModel> ListLoadedModel in DicListArenaModelByArenaName.Values)
             {
-                return;
+                foreach (SceneryModel LoadedModel in ListLoadedModel)
+                {
+                    LoadedModel.Dispose();
+                }
             }
-            Disposed = true;
-            for (int A = 0; A < ListArena.Count; A++)
-            {
-                ListArena[A].Dispose();
-            }
-            ListArena.Clear();
             if (BackgroundTarget != null)
             {
                 BackgroundTarget.Dispose();
@@ -193,7 +188,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen.Rendering
             Effect.Dispose();
         }
 
-        private static string[] ArenaFileNames(string TerrainType)
+        private static string[] GetArenaModelNames(string TerrainType)
         {
             if (TerrainType == TerrainSorcererStreet.EarthElement)
             {

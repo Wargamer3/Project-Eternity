@@ -135,7 +135,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (ListHoldingArea.Count == 0)
                 {
-                    return null;
+                    return "No symbols to change";
                 }
 
                 int HoldingIndex = RandomHelper.Next(ListHoldingArea.Count);

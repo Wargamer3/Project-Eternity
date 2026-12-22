@@ -7,8 +7,10 @@ using System.Windows.Forms.Design;
 using ProjectEternity.Core.Editor;
 #endif
 using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -60,6 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             private readonly int ActivePlayerIndex;
             private readonly string Prompt;
             private readonly List<ShrineEvent> ListOption;
+            private readonly List<SystemMessage> ListOptionDescription;
             private readonly int AIChoiceIndex;
 
             public EventChoicePanel(SorcererStreetMap Map, int ActivePlayerIndex, string Prompt, List<ShrineEvent> ListOption)
@@ -68,6 +71,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 this.ActivePlayerIndex = ActivePlayerIndex;
                 this.Prompt = Prompt;
                 this.ListOption = ListOption;
+                ListOptionDescription = new List<SystemMessage>(ListOption.Count);
+                foreach (ShrineEvent Option in ListOption)
+                {
+                    ListOptionDescription.Add(new SystemMessage(Option.Description, Map.Symbols));
+                }
+
                 Player ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
                 _ActiveInputManager = ActivePlayer.InputManager;
                 if (!ActivePlayer.IsPlayerControlled)
@@ -89,6 +98,33 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             protected override void Choose(int ChoiceIndex)
             {
                 AddToPanelListAndSelect(new ShrineEventMenu(Map, ActivePlayerIndex, ListOption[ChoiceIndex], false));
+            }
+
+            public override void Draw(CustomSpriteBatch g)
+            {
+                float Ratio = Constants.Height / 720f;
+                float WindowX = Constants.Width / 2f - 206 * Ratio;
+                float WindowY = 195 * Ratio;
+                float FirstOptionY = WindowY + (24 + 36 * ArrayPromptLine.Length) * Ratio;
+                ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, Map.ListPlayer[ActivePlayerIndex]);
+
+                int WindowHeight = 41 + 36 * (ArrayPromptLine.Length + ListOption.Count);
+                MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(410 * Ratio), (int)(WindowHeight * Ratio));
+                for (int L = 0; L < ArrayPromptLine.Length; L++)
+                {
+                    g.DrawString(Map.fntMenuText, ArrayPromptLine[L], new Vector2(WindowX + 40 * Ratio, WindowY + (24 + 36 * L) * Ratio), SorcererStreetMap.TextColor);
+                }
+
+                for (int O = 0; O < ListOption.Count; O++)
+                {
+                    g.DrawString(Map.fntMenuText, ListOption[O].Name, new Vector2(WindowX + 70 * Ratio, FirstOptionY + 36 * O * Ratio), SorcererStreetMap.TextColor);
+                }
+
+                MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, FirstOptionY + 36 * ActionMenuCursor * Ratio), Ratio);
+
+                float DescriptionY = WindowY + (WindowHeight + 7) * Ratio;
+                MenuHelper.DrawBox(g, new Vector2(Constants.Width / 2f - 454 * Ratio, DescriptionY), (int)(908 * Ratio), (int)(114 * Ratio));
+                ListOptionDescription[ActionMenuCursor].DrawText(g, Map.fntMenuText, new Vector2(Constants.Width / 2f, DescriptionY + 57 * Ratio));
             }
 
             protected override ActionPanel Copy()

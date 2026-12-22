@@ -44,6 +44,14 @@ namespace ProjectEternity.GameScreens.RacingScreen
         }
 
         /// <summary>
+        /// The straight line between the objects, which the path costs add up, in simulation units.
+        /// </summary>
+        public float GetLength()
+        {
+            return Vector3.Distance(StartObject.Location, EndObject.Location);
+        }
+
+        /// <summary>
         /// The native distance is the span's length cut to a whole number.
         /// </summary>
         public void SetSpan(Vector3 NewSpan)

@@ -39,6 +39,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public Vector3 Center;
         public float Radius;
+        // A cut under a low ceiling, as the steps of a stair a spell laid down: it removes the ground under the footprint, whose bottom is the ceiling, too close to it
+        // for a creature to stand: walkable ground left under it would split the stair from the ground. The circle is unused then.
+        public bool IsUnderCeiling;
+        public BoxVolume Ceiling;
+
+        // True when the cut removes the ground triangle: a circle, the triangle whose center is in it; a ceiling, the triangle that reaches under it anywhere.
+        public bool Removes(NavTriangle Triangle)
+        {
+            Vector3 TriangleCenter = (Triangle.A + Triangle.B + Triangle.C) / 3f;
+            if (IsUnderCeiling)
+            {
+                return IsUnderCeilingPoint(TriangleCenter) || IsUnderCeilingPoint(Triangle.A) || IsUnderCeilingPoint(Triangle.B) || IsUnderCeilingPoint(Triangle.C);
+            }
+
+            float CutRadius = Radius;
+            if (CutRadius <= 0f)
+            {
+                CutRadius = DefaultRadius;
+            }
+
+            float DX = TriangleCenter.X - Center.X;
+            float DY = TriangleCenter.Y - Center.Y;
+            return DX * DX + DY * DY <= CutRadius * CutRadius;
+        }
+
+        private bool IsUnderCeilingPoint(Vector3 Point)
+        {
+            float Room = Ceiling.Position.Z - Point.Z;
+            return Ceiling.FootprintContains(Point.X, Point.Y) && Room >= 0f && Room < NavMeshLimits.StandingHeight;
+        }
     }
 
     public class NavOffMeshLink

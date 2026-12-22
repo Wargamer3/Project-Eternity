@@ -98,6 +98,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListLockedBook.Remove(PlayerBook);
             }
 
+            public void AddToUnlockedInAllFolders(UnlockableBook PlayerBook)
+            {
+                AddToUnlocked(PlayerBook);
+                foreach (BookUnlockContainer Folder in ListFolder)
+                {
+                    if (Folder.ListLockedBook.Contains(PlayerBook))
+                    {
+                        Folder.AddToUnlockedInAllFolders(PlayerBook);
+                    }
+                }
+            }
+
             public void AddToLocked(UnlockableBook PlayerBook)
             {
                 if (!ListLockedBook.Contains(PlayerBook))
@@ -172,6 +184,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListLockedCard.Remove(PlayerCard);
             }
 
+            public void AddToUnlockedInAllFolders(UnlockableCard PlayerCard)
+            {
+                AddToUnlocked(PlayerCard);
+                foreach (CardUnlockContainer Folder in ListFolder)
+                {
+                    if (Folder.ListLockedCard.Contains(PlayerCard))
+                    {
+                        Folder.AddToUnlockedInAllFolders(PlayerCard);
+                    }
+                }
+            }
+
             public void AddToLocked(UnlockableCard PlayerCard)
             {
                 if (!ListLockedCard.Contains(PlayerCard))
@@ -244,6 +268,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 ListLockedCharacter.Remove(PlayerCharacter);
+            }
+
+            public void AddToUnlockedInAllFolders(UnlockablePlayerCharacter PlayerCharacter)
+            {
+                AddToUnlocked(PlayerCharacter);
+                foreach (CharacterUnlockContainer Folder in ListFolder)
+                {
+                    if (Folder.ListLockedCharacter.Contains(PlayerCharacter))
+                    {
+                        Folder.AddToUnlockedInAllFolders(PlayerCharacter);
+                    }
+                }
             }
 
             public void AddToLocked(UnlockablePlayerCharacter PlayerCharacter)

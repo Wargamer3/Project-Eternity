@@ -131,6 +131,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.ActivationContext.User = Params.Owner;
             Params.ActivationContext.Target = AimTarget;
             Params.ActivationContext.Weapon = null;
+            Params.ActivationContext.TargetSection = null;
             Params.AIActionPreview = CapabilityPreview;
             IsFullyPreviewed = true;
             foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
@@ -143,6 +144,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Params.AIActionPreview = null;
 
+            return CapabilityPreview;
+        }
+
+        /// <summary>
+        /// Asks each effect of a spell capability to preview its cast at the section of a barrier, as a spell that breaks a wall (SpellAimAI). The preview's
+        /// expected damage is the damage the section would take.
+        /// </summary>
+        protected AIActionPreview GetAIPreviewAtSection(CharacterCapability SpellCapability, BarrierSectionTarget Section)
+        {
+            AIActionPreview CapabilityPreview = new AIActionPreview();
+            Params.ActivationContext.ActivatedAction = SpellCapability;
+            Params.ActivationContext.User = Params.Owner;
+            Params.ActivationContext.Target = null;
+            Params.ActivationContext.Weapon = null;
+            Params.ActivationContext.TargetSection = Section;
+            Params.AIActionPreview = CapabilityPreview;
+            foreach (ActionEffect ActiveEffect in SpellCapability.ListActionEffect)
+            {
+                ActiveEffect.PreviewForAI();
+            }
+
+            Params.AIActionPreview = null;
+            Params.ActivationContext.TargetSection = null;
             return CapabilityPreview;
         }
 

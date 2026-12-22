@@ -130,6 +130,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             IsOnline = Clone.IsOnline;
             TeamIndex = Clone.TeamIndex;
             Level = Clone.Level;
+            EXP = Clone.EXP;
             IsPlayerControlled = Clone.IsPlayerControlled;
             Color = Clone.Color;
             GameplayType = Clone.GameplayType;

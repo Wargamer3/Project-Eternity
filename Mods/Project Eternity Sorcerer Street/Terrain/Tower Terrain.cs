@@ -1,9 +1,12 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class TowerTerrain : TerrainSorcererStreet
     {
+        public const string CheckpointAnimationName = "Sorcerer Street/Fort Checkpoint";
+
         public TowerTerrain(int XPos, int YPos, int TileSizeX, int TileSizeY, int LayerIndex, int LayerHeight, float LayerDepth, byte TerrainTypeIndex)
             : base(XPos, YPos, TileSizeX, TileSizeY, LayerIndex, LayerHeight, LayerDepth, TerrainTypeIndex)
         {
@@ -41,6 +44,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Convert.ToInt32(Math.Truncate(Map.TowerMagicGain * Multiplier));
         }
 
+        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        {
+            ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(CheckpointAnimationName));
+        }
+
         public override void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
         {
             Player Visitor = Map.ListPlayer[ActivePlayerIndex];
@@ -51,7 +59,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (MovementRemaining <= 0)
             {
-                Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
+                ActionPanelTerritoryMenuPhase.OpenForAllTerritories(Map, ActivePlayerIndex);
             }
         }
     }

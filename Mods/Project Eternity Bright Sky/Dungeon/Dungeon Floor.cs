@@ -23,9 +23,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const float DrawDistance = 720f;
 
         /// <summary>
-        /// The gate's marker (out_2) of the stair-up part, which faces south: PT_MARKER gives it a radius of 20 in the dungeons Bright Sky has.
+        /// What a standing piece's model is kept under, after the path it shares with the falling one.
         /// </summary>
-        public const float GateMarkerRadius = 20f;
+        private const string StandingPieceNameEnd = "@standing";
+
+        /// <summary>
+        /// CDungeonMap::DrawMap on the Moon Sea: a cell further than this from the camera loses its alpha, all of it 128 further.
+        /// </summary>
+        private const float FadeStartDistance = 480f;
+        private const float FadeLength = 128f;
 
         /// <summary>
         /// Treasure boxes keep 20 from one another and monsters 20 from boxes (CheckTreasureBox).
@@ -82,6 +88,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<PlacedPartModel> ListPlacedModel;
 
         /// <summary>
+        /// Whether the town is seen from its building mode (edit_mode_draw), whose scenery has models of its own.
+        /// </summary>
+        public bool IsEditView;
+
+        /// <summary>
+        /// The windows of a placed part by day and by night.
+        /// </summary>
+        private const string DayWindowName = "win1";
+        private const string NightWindowName = "win2";
+
+        /// <summary>
         /// _DRAW_EDIT_WATER (suppress_water): the georama's water cells, ripples and river sound are not drawn nor heard.
         /// </summary>
         public bool IsEditWaterHidden;
@@ -92,6 +109,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public readonly List<CharacterModel> ListBackgroundModel;
         private readonly List<PlacedPartModel> ListDummyModel;
+
+        /// <summary>
+        /// The lights the map is drawn in, its own until SetLighting gives others.
+        /// </summary>
+        private DungeonLighting DrawnLighting;
         public readonly List<DungeonFloorPiece> ListPiece;
         public readonly List<string> ListMissingModelPath;
 
@@ -169,6 +191,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int FixedFireCount;
 
         /// <summary>
+        /// A town scene map's smoking chimneys, and the puffs of its smoke and spray.
+        /// </summary>
+        private readonly List<DungeonTownFire> ListTownSmoke;
+        public readonly DungeonTownPuffs TownPuffs;
+
+        /// <summary>
+        /// The animations a town scene map's parts play (EditMapInfo's obj_anime).
+        /// </summary>
+        private readonly List<DungeonSceneAnimation> ListSceneAnimation;
+
+        /// <summary>
         /// A town's georama (a walkable scene map with a GeoramaTown), null elsewhere; what each of its 128 slots put on the floor; its
         /// building grids' ground, drawn and walked on; and the scene's models and part records, which its parts are placed from.
         /// </summary>
@@ -188,22 +221,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<DungeonEventPoint> ListEventPoint;
 
         /// <summary>
-        /// The map's flags set (EdSetMapFlag) while it shows: the fires whose completion flag is one of them go out (s30's during Dran's
-        /// landing). The save keeps none of them: the scenes that set one clear it again.
+        /// The map's flags set (EdSetMapFlag), which the screen keeps with the game's flags: the fires whose completion flag is one of them go
+        /// out (s30's during Dran's landing) and the treasure boxes go (RefreshTownBoxes).
         /// </summary>
         public readonly HashSet<int> SetMapFlag;
 
         /// <summary>
-        /// The model of each GROUND line of a town map, in the cfg's order (null where it has none): the fixed parts _HOBJ_FIXPARTS takes
-        /// whole by number.
+        /// The town map's treasure boxes there now (DungeonTownBox), of its ground, its house or its placed parts.
         /// </summary>
-        public readonly List<PlacedPartModel> ListGroundModel;
+        public readonly List<DungeonTownBox> ListTownBox;
+        private readonly List<DungeonTownBox> ListGroundTownBox;
+        private readonly List<DungeonTownBox> ListPlacedTownBox;
+        private readonly List<CollisionTriangle> ListTownBoxTriangle;
 
         /// <summary>
-        /// A walkable map's fixed objects by their cfg index (GROUND, BUILD and WATER lines, _HOBJ_FIXPARTS's numbers): the model of a ground or
-        /// building, or the water model and its ripples of a WATER object; null where none.
+        /// CheckEventPoint: the deepest floor, counted from 1, the town's dungeon was gone down to; its boxes wait for theirs.
         /// </summary>
-        public readonly List<PlacedPartModel> ListFixedModel;
+        public int TownFloorReached;
+
+        /// <summary>
+        /// The parts a script takes by number: a walkable map's fixed objects by their cfg index (GROUND, BUILD and WATER lines) or a scene
+        /// map's GROUND lines (_HOBJ_FIXPARTS), or an interior's own parts (_HOBJ_INTERIORPARTS).
+        /// </summary>
+        public readonly List<DungeonMapPart> ListMapPart;
+
+        /// <summary>
+        /// The water model and its ripples of each of a walkable map's fixed objects; null where none.
+        /// </summary>
         public readonly List<PlacedPartModel> ListFixedWaterModel;
         public readonly List<PlacedPartModel> ListFixedRippleModel;
 
@@ -221,10 +265,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<GeoramaDoor> ListGroundDoor;
 
         /// <summary>
-        /// An interior's camera (its CAMERA record, SetCameraPos): the eye stands at the record's own matrix and looks at the player.
+        /// An interior's cameras (its CAMERA records), which look at the player from where they stand.
         /// </summary>
-        public bool HasFixedCamera;
-        public Vector3 FixedCameraEye;
+        public readonly InteriorCamera InteriorCamera;
         private readonly List<string> ListSceneModelPath;
         public readonly List<DungeonSceneFunction> ListSceneFunction;
 
@@ -257,22 +300,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float FixedStartTurn;
 
         /// <summary>
-        /// On a random floor: where the player arrives in the stair-down part and where the gate's marker sits in the stair-up part, both
-        /// from the part's centre before its turn (the dungeon's own, see DungeonFloorSetup).
+        /// On a random floor: where the player arrives in the stair-down part, from the part's centre before its turn (the dungeon's own, see
+        /// DungeonFloorSetup).
         /// </summary>
         private readonly Vector3 ArrivalOffset;
-        private readonly Vector3 GateOffset;
-
-        /// <summary>
-        /// A random floor has a gate out; a fixed map ends some other way, such as Dran's defeat.
-        /// </summary>
-        public bool HasGate
-        {
-            get
-            {
-                return Layout != null && !Layout.IsBackFloor;
-            }
-        }
 
         public bool IsBackFloor
         {
@@ -309,9 +340,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicFrameWorld = new Dictionary<string, Matrix>();
             Layout = NewLayout;
             PartSet = new DungeonPartSet(BrightSkyContent.DataPath + FloorMap.PartConfigPath, Layout.IsBackFloor);
+            DrawnLighting = PartSet.Lighting;
             PartPackPath = FloorMap.PartPackPath;
             ArrivalOffset = Setup.ArrivalOffset;
-            GateOffset = Setup.GateMarkerOffset;
             ListSwitchCollision = new List<DungeonSwitchCollision>();
             ListHiddenObjectName = new List<string>();
             ListStartHiddenObjectName = new List<string>();
@@ -340,6 +371,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListObjectTimer = new List<DungeonSceneFunction>();
             ListObjectTimerModel = new List<PlacedPartModel>();
             ListTownFire = new List<DungeonTownFire>();
+            ListTownSmoke = new List<DungeonTownFire>();
+            ListSceneAnimation = new List<DungeonSceneAnimation>();
+            TownPuffs = new DungeonTownPuffs();
             Georama = null;
             ArrayGeoramaView = new GeoramaPartView[0];
             ListBaseGround = new List<GeoramaBaseGround>();
@@ -348,15 +382,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListGroundDoor = new List<GeoramaDoor>();
             ListEventPoint = new List<DungeonEventPoint>();
             SetMapFlag = new HashSet<int>();
-            ListGroundModel = new List<PlacedPartModel>();
-            ListFixedModel = new List<PlacedPartModel>();
+            ListTownBox = new List<DungeonTownBox>();
+            ListGroundTownBox = new List<DungeonTownBox>();
+            ListPlacedTownBox = new List<DungeonTownBox>();
+            ListTownBoxTriangle = new List<CollisionTriangle>();
+            TownFloorReached = int.MaxValue;
+            ListMapPart = new List<DungeonMapPart>();
             ListFixedWaterModel = new List<PlacedPartModel>();
             ListFixedRippleModel = new List<PlacedPartModel>();
             ListFrameAnimationModel = new List<PlacedPartModel>();
             ListFrameAnimationName = new List<string>();
             ListFrameAnimationPlayer = new List<DungeonObjectAnimation>();
-            HasFixedCamera = false;
-            FixedCameraEye = Vector3.Zero;
+            InteriorCamera = new InteriorCamera();
             ListSceneModelPath = new List<string>();
             ListSceneFunction = new List<DungeonSceneFunction>();
 
@@ -437,7 +474,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// TEIGI_BG_MODEL: the map pack's background models, unlit; a missing one is reported.
+        /// TEIGI_BG_MODEL: the map pack's background models; a missing one is reported.
         /// </summary>
         private void LoadBackgroundModels(GraphicsDevice g, ContentManager Content)
         {
@@ -450,15 +487,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                CharacterModel BackgroundModel = new CharacterModel(g, Content, ModelPath);
-                BackgroundModel.SetUnlit();
-                ListBackgroundModel.Add(BackgroundModel);
+                ListBackgroundModel.Add(new CharacterModel(g, Content, ModelPath));
             }
         }
 
         /// <summary>
-        /// DrawBGModel: each background model at the camera's x and z, y 0, without fog, before the map; the depth is cleared after them so the
-        /// map draws over.
+        /// DrawBGModel: each background model at the camera's x and z, y 0, under the map's lights and without fog, before the map; the depth is
+        /// cleared after them so the map draws over.
         /// </summary>
         public void DrawBackground(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Vector3 CameraPosition)
         {
@@ -472,6 +507,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Matrix World = Matrix.CreateTranslation(CameraPosition.X, 0f, CameraPosition.Z);
             foreach (CharacterModel BackgroundModel in ListBackgroundModel)
             {
+                BackgroundModel.SetLighting(DrawnLighting, DrawnLighting.Ambient, World);
                 BackgroundModel.Draw(g, gameTime, ModelEffect, View, Projection, World, 1f);
             }
 
@@ -517,6 +553,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            HideStartHiddenObjects();
+        }
+
+        private void HideStartHiddenObjects()
+        {
             foreach (string HiddenObjectName in ListStartHiddenObjectName)
             {
                 SetObjectShown(HiddenObjectName, false);
@@ -525,11 +566,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// Whether a part's objects can be switched and moved by the script and its markers placed: every part's on a fixed map, the room
-        /// gate's, the character parts' and the way to the back floor's on a random floor.
+        /// gate's, the character parts', the way to the back floor's and the stair up's, with its gate key and exit places (programs 161 and
+        /// 160), on a random floor.
         /// </summary>
         private bool HasSwitchObjects(int PartNumber)
         {
-            if (Layout == null || PartNumber == DungeonPartNumbers.BackFloorEntranceNorth)
+            if (Layout == null || PartNumber == DungeonPartNumbers.BackFloorEntranceNorth || PartNumber == DungeonPartNumbers.StairUp)
             {
                 return true;
             }
@@ -543,8 +585,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Whether a part's objects can be switched and moved by the script: those whose event places are placed, and the stairs' when the
-        /// dungeon moves objects of its stairs (their gate and arrival stay the screen's own).
+        /// Whether a part's objects can be switched and moved by the script: those whose event places are placed, and the stair down's when
+        /// the dungeon moves objects of its stairs (the arrival stays the screen's own).
         /// </summary>
         private bool HasMovingObjects(int PartNumber)
         {
@@ -553,7 +595,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return true;
             }
 
-            return HasStairObjects && (PartNumber == DungeonPartNumbers.StairDown || PartNumber == DungeonPartNumbers.StairUp);
+            return HasStairObjects && PartNumber == DungeonPartNumbers.StairDown;
         }
 
         /// <summary>
@@ -566,21 +608,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// be one of those frames too.
         /// The camera meets each part's PT_CAM mesh, placed the same way; the pieces have none.
         /// The drawn models do not cover the same ground: on Dran's floor d01g02 draws the walkways between the pieces, and d01g01_a holds them.
-        /// The part models come from DicModelByPath and the pieces' from DicPieceModelByPath, which the screen keeps and frees when it unloads;
+        /// The part models and the pieces' come from DicModelByPath, which the screen keeps and frees when it unloads;
         /// MapTextures runs the texture scrolls of the part models.
         /// </summary>
         public DungeonFloor(GraphicsDevice g, ContentManager Content, string PartPackPath, string PartConfigPath, string StartMarkerName,
-            List<string> ListSwitchObjectName, Dictionary<string, Animated3DModel> DicModelByPath, Dictionary<string, CharacterModel> DicPieceModelByPath,
-            DungeonMapTextures MapTextures)
+            List<string> ListSwitchObjectName, Dictionary<string, Animated3DModel> DicModelByPath, DungeonMapTextures MapTextures)
         {
             Layout = null;
             HasStairObjects = false;
             DicFrameWorld = new Dictionary<string, Matrix>();
             PartSet = new DungeonPartSet(BrightSkyContent.DataPath + PartConfigPath);
+            DrawnLighting = PartSet.Lighting;
             this.PartPackPath = PartPackPath;
             this.ListSwitchObjectName = ListSwitchObjectName;
             ArrivalOffset = Vector3.Zero;
-            GateOffset = Vector3.Zero;
             ListSwitchCollision = new List<DungeonSwitchCollision>();
             ListHiddenObjectName = new List<string>();
             ListStartHiddenObjectName = new List<string>();
@@ -608,6 +649,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListObjectTimer = new List<DungeonSceneFunction>();
             ListObjectTimerModel = new List<PlacedPartModel>();
             ListTownFire = new List<DungeonTownFire>();
+            ListTownSmoke = new List<DungeonTownFire>();
+            ListSceneAnimation = new List<DungeonSceneAnimation>();
+            TownPuffs = new DungeonTownPuffs();
             Georama = null;
             ArrayGeoramaView = new GeoramaPartView[0];
             ListBaseGround = new List<GeoramaBaseGround>();
@@ -616,15 +660,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListGroundDoor = new List<GeoramaDoor>();
             ListEventPoint = new List<DungeonEventPoint>();
             SetMapFlag = new HashSet<int>();
-            ListGroundModel = new List<PlacedPartModel>();
-            ListFixedModel = new List<PlacedPartModel>();
+            ListTownBox = new List<DungeonTownBox>();
+            ListGroundTownBox = new List<DungeonTownBox>();
+            ListPlacedTownBox = new List<DungeonTownBox>();
+            ListTownBoxTriangle = new List<CollisionTriangle>();
+            TownFloorReached = int.MaxValue;
+            ListMapPart = new List<DungeonMapPart>();
             ListFixedWaterModel = new List<PlacedPartModel>();
             ListFixedRippleModel = new List<PlacedPartModel>();
             ListFrameAnimationModel = new List<PlacedPartModel>();
             ListFrameAnimationName = new List<string>();
             ListFrameAnimationPlayer = new List<DungeonObjectAnimation>();
-            HasFixedCamera = false;
-            FixedCameraEye = Vector3.Zero;
+            InteriorCamera = new InteriorCamera();
             ListSceneModelPath = new List<string>();
             ListSceneFunction = new List<DungeonSceneFunction>();
 
@@ -666,13 +713,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     Matrix World = GetPartRotation(ActivePartModel.GetQuarterTurns(0)) * Matrix.CreateTranslation(ActivePartModel.Offset);
                     PlacedPartModel NewPlacedModel = new PlacedPartModel(PartModel, World, ActivePartModel.Offset);
+                    NewPlacedModel.KeepsOwnTurn = true;
                     List<string> ListAnimatedFrameName = DungeonFrameAnimation.GetFrameNames(PartSet.ListFrameAnimation, PartNumber);
                     foreach (Node ActiveNode in PartRoot.LogicalNodes)
                     {
-                        string ObjectName = DungeonCollisionMesh.GetBaseName(ActiveNode.Name);
+                        string ObjectName = GetSwitchObjectName(ActiveNode.Name);
                         if (ListSwitchObjectName.Contains(ObjectName) || ListAnimatedFrameName.Contains(ObjectName))
                         {
                             NewPlacedModel.AddSwitchNode(ObjectName, ActiveNode.LogicalIndex, ActiveNode.LocalMatrix);
+                            AddStartHiddenObject(ActiveNode.Name, ObjectName);
                         }
                     }
 
@@ -709,16 +758,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 int PieceNumber = P + 1;
                 Collision.AddPiece(PieceNumber, PieceCollisionPath, Matrix.Identity);
-                CharacterModel PieceModel;
-                if (!DicPieceModelByPath.TryGetValue(PieceModelPath, out PieceModel))
-                {
-                    PieceModel = new CharacterModel(g, Content, PieceModelPath);
-                    DicPieceModelByPath.Add(PieceModelPath, PieceModel);
-                }
-
-                ListPiece.Add(new DungeonFloorPiece(PieceNumber, PieceModel));
+                ModelRoot PieceRoot;
+                PlacedPartModel StandingModel = new PlacedPartModel(GetStandingPieceModel(g, Content, PieceModelPath), Matrix.Identity, Vector3.Zero);
+                PlacedPartModel FallingModel = new PlacedPartModel(GetModel(g, Content, PieceModelPath, out PieceRoot), Matrix.Identity, Vector3.Zero);
+                ListPiece.Add(new DungeonFloorPiece(PieceNumber, StandingModel, FallingModel));
             }
 
+            HideStartHiddenObjects();
             LoadBackgroundModels(g, Content);
         }
 
@@ -734,10 +780,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HasStairObjects = false;
             DicFrameWorld = new Dictionary<string, Matrix>();
             PartSet = new DungeonPartSet(BrightSkyContent.DataPath + SceneMap.ConfigPath);
+            DrawnLighting = PartSet.Lighting;
             PartPackPath = SceneMap.Folder;
             ListSwitchObjectName = SceneMap.ListSwitchObjectName;
             ArrivalOffset = Vector3.Zero;
-            GateOffset = Vector3.Zero;
             ListSwitchCollision = new List<DungeonSwitchCollision>();
             ListHiddenObjectName = new List<string>();
             ListStartHiddenObjectName = new List<string>();
@@ -765,6 +811,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListObjectTimer = new List<DungeonSceneFunction>();
             ListObjectTimerModel = new List<PlacedPartModel>();
             ListTownFire = new List<DungeonTownFire>();
+            ListTownSmoke = new List<DungeonTownFire>();
+            ListSceneAnimation = new List<DungeonSceneAnimation>();
+            TownPuffs = new DungeonTownPuffs();
             Georama = null;
             ArrayGeoramaView = new GeoramaPartView[GeoramaGround.MaximumPlacedCount];
             ListBaseGround = new List<GeoramaBaseGround>();
@@ -773,18 +822,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListGroundDoor = new List<GeoramaDoor>();
             ListEventPoint = new List<DungeonEventPoint>();
             SetMapFlag = new HashSet<int>();
-            ListGroundModel = new List<PlacedPartModel>();
-            ListFixedModel = new List<PlacedPartModel>();
+            ListTownBox = new List<DungeonTownBox>();
+            ListGroundTownBox = new List<DungeonTownBox>();
+            ListPlacedTownBox = new List<DungeonTownBox>();
+            ListTownBoxTriangle = new List<CollisionTriangle>();
+            TownFloorReached = int.MaxValue;
+            ListMapPart = new List<DungeonMapPart>();
             ListFixedWaterModel = new List<PlacedPartModel>();
             ListFixedRippleModel = new List<PlacedPartModel>();
             ListFrameAnimationModel = new List<PlacedPartModel>();
             ListFrameAnimationName = new List<string>();
             ListFrameAnimationPlayer = new List<DungeonObjectAnimation>();
-            HasFixedCamera = false;
-            FixedCameraEye = Vector3.Zero;
+            InteriorCamera = new InteriorCamera();
             if (DungeonSky.HasSky(PartSet))
             {
-                Sky = new DungeonSky(g, Content, PartSet, ListMissingModelPath);
+                Sky = new DungeonSky(g, Content, PartSet, SceneMap.Folder, ListMissingModelPath);
             }
 
             List<DungeonWaterSurfaceInfo> ListBuiltWater = PartSet.GetBuiltWaterSurfaces();
@@ -801,7 +853,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ListSceneFunction = DungeonSceneFunction.ReadAll(BrightSkyContent.DataPath + SceneMap.ScenePackPath);
             ListSceneModelPath = SceneMap.GetModelPaths();
-            if (ListSceneModelPath.Count == 0)
+            // A map without a scene.scn only leads somewhere else (gedit/s36, whose program goes into the King's house at once).
+            if (ListSceneModelPath.Count == 0 && File.Exists(BrightSkyContent.DataPath + SceneMap.ScenePackPath))
             {
                 ListMissingModelPath.Add(BrightSkyContent.ModelsPath + SceneMap.Folder + "/" + SceneMap.ModelNamePrefix + "*" + BrightSkyContent.ModelExtension);
             }
@@ -835,8 +888,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     for (int G = 0; G < ListGroundModelPath.Count; ++G)
                     {
-                        ListGroundModel.Add(AddSceneModel(g, Content, ListGroundModelPath[G], PartSet.ListGround[G].GetWorld(), new List<string>(),
-                            new List<DungeonSceneFunction>()));
+                        AddMapPart(PartSet.ListGround[G], null, new GeoramaPartView(null), AddSceneModel(g, Content, ListGroundModelPath[G],
+                            PartSet.ListGround[G].GetWorld(), new List<string>(), new List<DungeonSceneFunction>()));
                     }
                 }
                 else
@@ -852,7 +905,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         PlacedPartModel SceneModel = AddSceneModel(g, Content, ListSceneModelPath[M], SceneWorld, new List<string>(), new List<DungeonSceneFunction>());
                         if (M < PartSet.ListGround.Count)
                         {
-                            ListGroundModel.Add(SceneModel);
+                            AddMapPart(PartSet.ListGround[M], null, new GeoramaPartView(null), SceneModel);
                         }
                     }
                 }
@@ -869,40 +922,41 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 DungeonGroundPlace ActivePlace = PartSet.ListFixedPlace[F];
                 bool IsWater = PartSet.ListFixedKind[F] == DungeonPartSet.FixedWaterKind;
                 DungeonScenePart PlacedPart = DungeonScenePart.Find(ListScenePart, ActivePlace.Name);
-                ListFixedModel.Add(null);
                 ListFixedWaterModel.Add(null);
                 ListFixedRippleModel.Add(null);
                 if (PlacedPart == null)
                 {
-                    ListMissingModelPath.Add(BrightSkyContent.DataPath + SceneMap.ScenePackPath + " " + ActivePlace.Name);
-                    if (PartSet.ListFixedKind[F] == DungeonPartSet.FixedGroundKind)
-                    {
-                        ListGroundModel.Add(null);
-                    }
-
+                    // The scene file itself lacks it, as Brownboo's waves (s04w02): the game places nothing.
+                    AddMapPart(ActivePlace, null, new GeoramaPartView(null), null);
                     continue;
                 }
 
                 if (IsWater)
                 {
                     // A WATER object has no collision; DrawWater draws its model and DrawRipple its extra chunk, whatever _DRAW_EDIT_WATER says.
-                    ListFixedWaterModel[F] = GetWaterModel(g, Content, PlacedPart.ModelOffset, ActivePlace.GetWorld());
+                    ListFixedWaterModel[F] = GetWaterModel(g, Content, PlacedPart.ModelOffset, ActivePlace.GetWorld(), new List<string>(), PlacedPart.ModelOffset);
                     if (PlacedPart.ExtraOffset != DungeonScenePart.NoExtra)
                     {
-                        ListFixedRippleModel[F] = GetWaterModel(g, Content, PlacedPart.ExtraOffset, ActivePlace.GetWorld());
+                        ListFixedRippleModel[F] = GetWaterModel(g, Content, PlacedPart.ExtraOffset, ActivePlace.GetWorld(), new List<string>(), PlacedPart.ModelOffset);
                     }
 
+                    AddMapPart(ActivePlace, null, new GeoramaPartView(null), ListFixedWaterModel[F]);
+                    ListMapPart[F].AddModel(ListFixedRippleModel[F]);
                     continue;
                 }
 
-                PlacedPartModel GroundModel = AddScenePart(g, Content, PlacedPart, ActivePlace.GetWorld(), new List<string>(), new GeoramaPartView(null));
-                ListFixedModel[F] = GroundModel;
-                if (PartSet.ListFixedKind[F] == DungeonPartSet.FixedGroundKind)
+                GeoramaPartView GroundView = new GeoramaPartView(null);
+                AddMapPart(ActivePlace, PlacedPart, GroundView, AddScenePart(g, Content, PlacedPart, ActivePlace.GetWorld(), new List<string>(), GroundView));
+                if (PartSet.ListFixedKind[F] == DungeonPartSet.FixedBuildKind)
                 {
-                    ListGroundModel.Add(GroundModel);
+                    foreach (PlacedPartModel BuildModel in ListMapPart[F].ListModel)
+                    {
+                        BuildModel.IsDetailFree = true;
+                    }
                 }
 
                 DungeonEventPoint.AddEventPoints(ListEventPoint, ListSceneFunction, PlacedPart.Name, ActivePlace.GetWorld());
+                DungeonTownBox.AddBoxes(ListGroundTownBox, ListSceneFunction, PlacedPart.Name, ActivePlace.GetWorld(), ActivePlace.Rotation.Y, DungeonTownBox.NoPlot);
             }
 
             if (SceneMap.IsInterior)
@@ -912,17 +966,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 PartSet.HasFog = false;
                 foreach (DungeonScenePart ActivePart in ListScenePart)
                 {
-                    AddScenePart(g, Content, ActivePart, Matrix.Identity, new List<string>(), new GeoramaPartView(null));
+                    GeoramaPartView InteriorView = new GeoramaPartView(null);
+                    AddMapPart(new DungeonGroundPlace(ActivePart.Name, Vector3.Zero, Vector3.Zero), ActivePart, InteriorView,
+                        AddScenePart(g, Content, ActivePart, Matrix.Identity, new List<string>(), InteriorView));
                     GeoramaDoor.AddDoors(ListDoor, ListSceneFunction, ActivePart.Name, Matrix.Identity, 0f, SceneMap.InteriorName, -1);
                     DungeonEventPoint.AddEventPoints(ListEventPoint, ListSceneFunction, ActivePart.Name, Matrix.Identity);
+                    DungeonTownBox.AddBoxes(ListGroundTownBox, ListSceneFunction, ActivePart.Name, Matrix.Identity, 0f, DungeonTownBox.NoPlot);
                 }
 
                 foreach (DungeonSceneFunction ActiveFunction in ListSceneFunction)
                 {
-                    if (ActiveFunction.Kind == DungeonSceneFunction.CameraKind && !HasFixedCamera)
+                    if (ActiveFunction.Kind == DungeonSceneFunction.CameraKind)
                     {
-                        HasFixedCamera = true;
-                        FixedCameraEye = ActiveFunction.Transform.Translation;
+                        InteriorCamera.AddCamera(ActiveFunction);
                     }
                 }
             }
@@ -937,20 +993,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 // The ground starts empty: the screen gives it the town's save (EditLoad) or the developer's layout.
                 Georama = new GeoramaGround(SceneMap.Town, PartSet.Georama, ListScenePart);
-                // The edit cursor shows the chosen part before any copy stands: every plot's model is loaded with the town.
+                // The edit cursor shows the chosen part before any copy stands: every plot's models are loaded with the town, at each level of detail.
                 for (int P = 0; P < GeoramaMapInfo.PlotCount; ++P)
                 {
                     DungeonScenePart PlotPart = Georama.GetPlotPart(P);
-                    string PlotModelPath = string.Empty;
-                    if (PlotPart != null)
+                    for (int L = 0; L < DungeonScenePart.DetailCount && PlotPart != null; ++L)
                     {
-                        PlotModelPath = DungeonSceneMap.FindModelPath(ListSceneModelPath, PlotPart.ModelOffset);
-                    }
-
-                    if (PlotModelPath.Length > 0)
-                    {
-                        ModelRoot PlotRoot;
-                        GetModel(g, Content, PlotModelPath, out PlotRoot);
+                        string PlotModelPath = DungeonSceneMap.FindModelPath(ListSceneModelPath, PlotPart.ArrayDetailOffset[L]);
+                        if (PlotModelPath.Length > 0)
+                        {
+                            ModelRoot PlotRoot;
+                            GetModel(g, Content, PlotModelPath, out PlotRoot);
+                            DungeonModelNodes.Get(PlotModelPath, PlotRoot);
+                        }
                     }
                 }
 
@@ -974,6 +1029,88 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The next part the scripts take by number, where Place puts it: its model, null when it has none, and what View holds of it on the
+        /// floor's collision (ScenePart is null for a part without any).
+        /// </summary>
+        private void AddMapPart(DungeonGroundPlace Place, DungeonScenePart ScenePart, GeoramaPartView View, PlacedPartModel PartModel)
+        {
+            DungeonMapPart NewPart = new DungeonMapPart(Place, ScenePart, View);
+            NewPart.AddModel(PartModel);
+            ListMapPart.Add(NewPart);
+        }
+
+        /// <summary>
+        /// The part's other levels of detail, which take the place of its model by the distance or in the building mode (SelectDetail). Its extent is
+        /// its box's with its collision's and its camera collision's (LoadPTS).
+        /// </summary>
+        private void AddDetailModels(GraphicsDevice g, ContentManager Content, DungeonScenePart Part, string ModelPath, PlacedPartModel PartModel)
+        {
+            for (int L = 1; L < DungeonScenePart.DetailCount; ++L)
+            {
+                if (Part.ArrayDetailOffset[L] == DungeonScenePart.NoExtra)
+                {
+                    continue;
+                }
+
+                string DetailPath = DungeonSceneMap.FindModelPath(ListSceneModelPath, Part.ArrayDetailOffset[L]);
+                if (DetailPath.Length == 0)
+                {
+                    continue;
+                }
+
+                ModelRoot DetailRoot;
+                Animated3DModel DetailModel = GetModel(g, Content, DetailPath, out DetailRoot);
+                if (DetailModel != null)
+                {
+                    PartModel.AddDetailModel(L, new PlacedPartModel(DetailModel, PartModel.World, PartModel.CellCenter), DungeonModelNodes.Get(DetailPath, DetailRoot));
+                }
+            }
+
+            DungeonModelNodes PartNodes = DungeonModelNodes.Get(ModelPath, null);
+            Vector3 Lowest = PartNodes.Lowest;
+            Vector3 Highest = PartNodes.Highest;
+            foreach (byte[] ArrayMesh in new byte[][] { Part.ArrayCollisionMesh, Part.ArrayCameraMesh })
+            {
+                if (ArrayMesh != null)
+                {
+                    foreach (Vector3 ActivePosition in new DungeonCollisionMesh(ArrayMesh).ListTrianglePosition)
+                    {
+                        Lowest = Vector3.Min(Lowest, ActivePosition);
+                        Highest = Vector3.Max(Highest, ActivePosition);
+                    }
+                }
+            }
+
+            PartModel.DetailExtent = ((Highest.X - Lowest.X) + (Highest.Z - Lowest.Z)) / 4f;
+        }
+
+        /// <summary>
+        /// MainDraw's bounds on the levels of detail: the first three while the town is walked in, the last while it is built, and all four by
+        /// the distance for the map's own buildings. Before SetLighting, which lights the models the next draw shows.
+        /// </summary>
+        public void SelectDetail(Matrix View)
+        {
+            foreach (PlacedPartModel ActivePlacedModel in ListPlacedModel)
+            {
+                int Lowest = 0;
+                int Highest = DungeonScenePart.DetailCount - 1;
+                if (!ActivePlacedModel.IsDetailFree)
+                {
+                    if (IsEditView)
+                    {
+                        Lowest = Highest;
+                    }
+                    else
+                    {
+                        --Highest;
+                    }
+                }
+
+                ActivePlacedModel.SelectDetail(View, Lowest, Highest);
+            }
+        }
+
+        /// <summary>
         /// A scene model placed at SceneWorld with its part's object timers, placed sounds (added to ListAddedSound) and fires, the objects
         /// ListElementObjectName names kept by name for the georama's elements. Null when the model is missing.
         /// </summary>
@@ -993,6 +1130,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             PlacedPartModel NewPlacedModel = new PlacedPartModel(SceneModel, SceneWorld, Vector3.Zero);
+            NewPlacedModel.KeepsOwnTurn = true;
             long ModelOffset = DungeonSceneMap.GetSceneOffset(ModelPath);
             List<string> ListTimerName = new List<string>();
             foreach (DungeonSceneFunction ActiveFunction in ListSceneFunction)
@@ -1018,6 +1156,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             foreach (Node ActiveNode in SceneRoot.LogicalNodes)
             {
                 string ObjectName = DungeonCollisionMesh.GetBaseName(ActiveNode.Name);
+                NewPlacedModel.AddNamedNode(ObjectName, ActiveNode.LogicalIndex, ActiveNode.LocalMatrix);
                 if (ListSwitchObjectName.Contains(ObjectName) || ListTimerName.Contains(ObjectName) || ListElementObjectName.Contains(ObjectName))
                 {
                     NewPlacedModel.AddSwitchNode(ObjectName, ActiveNode.LogicalIndex, ActiveNode.LocalMatrix);
@@ -1028,12 +1167,92 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (ActiveFunction.ModelOffset == ModelOffset && DungeonTownFire.IsFire(ActiveFunction))
                 {
-                    AddTownFire(ActiveFunction, SceneModel, SceneRoot, SceneWorld, NewPlacedModel);
+                    ListTownFire.Add(CreateTownFire(ActiveFunction, SceneModel, SceneRoot, SceneWorld, NewPlacedModel));
+                }
+                else if (ActiveFunction.ModelOffset == ModelOffset && DungeonTownFire.IsSmoke(ActiveFunction))
+                {
+                    ListTownSmoke.Add(CreateTownFire(ActiveFunction, SceneModel, SceneRoot, SceneWorld, NewPlacedModel));
+                }
+                else if (ActiveFunction.ModelOffset == ModelOffset && ActiveFunction.Kind == DungeonSceneFunction.LampKind)
+                {
+                    NewPlacedModel.ListLamp.Add(CreateTownFire(ActiveFunction, SceneModel, SceneRoot, SceneWorld, NewPlacedModel));
                 }
             }
 
+            AddSceneAnimations(ModelOffset, NewPlacedModel, SceneRoot);
             ListPlacedModel.Add(NewPlacedModel);
             return NewPlacedModel;
+        }
+
+        /// <summary>
+        /// InitObjAnime on one of the part's models: each of its animations whose frame the model holds, the first of that name, plays on it.
+        /// </summary>
+        private void AddSceneAnimations(long PartOffset, PlacedPartModel PlacedModel, ModelRoot PartRoot)
+        {
+            foreach (DungeonSceneFunction ActiveFunction in ListSceneFunction)
+            {
+                if (ActiveFunction.ModelOffset != PartOffset || ActiveFunction.Kind != DungeonSceneFunction.ObjectAnimationKind || ActiveFunction.FrameName.Length == 0)
+                {
+                    continue;
+                }
+
+                string FrameName = DungeonCollisionMesh.GetBaseName(ActiveFunction.FrameName);
+                foreach (Node ActiveNode in PartRoot.LogicalNodes)
+                {
+                    if (DungeonCollisionMesh.GetBaseName(ActiveNode.Name) != FrameName)
+                    {
+                        continue;
+                    }
+
+                    DungeonSceneAnimation NewAnimation = new DungeonSceneAnimation(PlacedModel, FrameName, ActiveFunction);
+                    if (NewAnimation.Player.Property == DungeonObjectAnimation.Properties.Color)
+                    {
+                        PlacedModel.SetObjectMaterials(FrameName, DungeonModelNodes.GetMaterialIndices(ActiveNode));
+                    }
+                    else
+                    {
+                        PlacedModel.AddNamedNode(FrameName, ActiveNode.LogicalIndex, ActiveNode.LocalMatrix);
+                        PlacedModel.UseNode(FrameName);
+                    }
+
+                    ListSceneAnimation.Add(NewAnimation);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The town loop's ObjAnimePlay: every part's animation whose map flag is not set sets its value and takes the next.
+        /// </summary>
+        public void StepSceneAnimations()
+        {
+            foreach (DungeonSceneAnimation ActiveAnimation in ListSceneAnimation)
+            {
+                if (ActiveAnimation.StopFlag <= 0 || !SetMapFlag.Contains(ActiveAnimation.StopFlag))
+                {
+                    DungeonFrameAnimation.Play(ActiveAnimation.PlacedModel, ActiveAnimation.FrameName, ActiveAnimation.Player, FrameAnimationRandom);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The town loop's effect group: the puffs move on, then the waterfall's spray and the chimneys that smoke at the clock add theirs.
+        /// </summary>
+        public void StepTownPuffs(float Clock, bool HasWaterfall)
+        {
+            TownPuffs.Step();
+            if (HasWaterfall)
+            {
+                TownPuffs.StepWaterfall(FrameAnimationRandom);
+            }
+
+            foreach (DungeonTownFire ActiveSmoke in ListTownSmoke)
+            {
+                if (IsTownFireBurning(ActiveSmoke, Clock))
+                {
+                    TownPuffs.StepSmoke(ActiveSmoke.Position, ActiveSmoke.Function.Parameters.X, FrameAnimationRandom);
+                }
+            }
         }
 
         /// <summary>
@@ -1053,7 +1272,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else
             {
                 NewPlacedModel = AddSceneModel(g, Content, ModelPath, World, ListElementObjectName, View.ListSoundFunction);
-                View.ModelPath = ModelPath;
+                if (NewPlacedModel != null && Part.GetCoarsestOffset() != Part.ModelOffset)
+                {
+                    AddDetailModels(g, Content, Part, ModelPath, NewPlacedModel);
+                }
             }
 
             if (Part.ArrayCollisionMesh != null)
@@ -1105,6 +1327,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (NewView.Model != null)
                 {
                     NewView.Model.IsGeoramaPart = true;
+                    NewView.Model.AreaIndex = ActivePart.AreaIndex;
                     NewView.Model.IsNeverClipped = ActivePart.Shape != null && ActivePart.Shape.HasFlatCell();
                 }
 
@@ -1151,6 +1374,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             RebuildTownDoors();
+            RefreshTownBoxes();
         }
 
         /// <summary>
@@ -1170,10 +1394,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// EdInitEventPoint over the town's parts: the doors of the BUILD houses and of each placed house whose plot has an interior.
+        /// EdInitEventPoint over the town's parts: the doors of the BUILD houses and of each placed house whose plot has an interior, and the
+        /// treasure boxes of the placed parts.
         /// </summary>
         private void RebuildTownDoors()
         {
+            ListPlacedTownBox.Clear();
             ListDoor.Clear();
             ListDoor.AddRange(ListGroundDoor);
             for (int B = 0; B < PartSet.Georama.ListBuild.Count; ++B)
@@ -1195,8 +1421,59 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     GeoramaDoor.AddDoors(ListDoor, ListSceneFunction, ActivePlaced.DrawnPart.Name, ActivePlaced.GetWorld(),
                         GeoramaPlacedPart.GetTurnAngle(ActivePlaced.Turn), PartSet.Georama.ArrayPlotMapJump[ActivePlaced.Plot], ActivePlaced.Plot);
+                    DungeonTownBox.AddBoxes(ListPlacedTownBox, ListSceneFunction, ActivePlaced.DrawnPart.Name, ActivePlaced.GetWorld(),
+                        GeoramaPlacedPart.GetTurnAngle(ActivePlaced.Turn), ActivePlaced.Plot);
                 }
             }
+        }
+
+        /// <summary>
+        /// CheckEventPoint over the treasure boxes: those whose map flag is clear, whose frame is drawn and whose floor was reached are there,
+        /// each with its walls.
+        /// </summary>
+        public void RefreshTownBoxes()
+        {
+            Collision.RemoveTriangles(ListTownBoxTriangle);
+            ListTownBoxTriangle.Clear();
+            ListTownBox.Clear();
+            foreach (DungeonTownBox ActiveBox in ListGroundTownBox)
+            {
+                AddShownTownBox(ActiveBox);
+            }
+
+            foreach (DungeonTownBox ActiveBox in ListPlacedTownBox)
+            {
+                AddShownTownBox(ActiveBox);
+            }
+        }
+
+        private void AddShownTownBox(DungeonTownBox ActiveBox)
+        {
+            if (ActiveBox.Flag > 0 && SetMapFlag.Contains(ActiveBox.Flag))
+            {
+                return;
+            }
+
+            if (ActiveBox.NeededFloor > 0 && TownFloorReached < ActiveBox.NeededFloor)
+            {
+                return;
+            }
+
+            if (ActiveBox.FrameName.Length > 0)
+            {
+                if (ListHiddenObjectName.Contains(ActiveBox.FrameName))
+                {
+                    return;
+                }
+
+                if (ActiveBox.Plot != DungeonTownBox.NoPlot && GetHiddenElementObjects(ActiveBox.Plot).Contains(ActiveBox.FrameName))
+                {
+                    return;
+                }
+            }
+
+            ListTownBox.Add(ActiveBox);
+            ListTownBoxTriangle.AddRange(Collision.AddRemovableMesh(ActiveBox.CreateWalls(), ActiveBox.GetWorld()));
         }
 
         /// <summary>
@@ -1250,7 +1527,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (ActivePart.DrawnPart.ExtraOffset != DungeonScenePart.NoExtra)
             {
                 // CMapParts::FrameObjectOnOff also switches the elements' frames in the extra chunk (the fountain's mizu and hukidasi).
-                PlacedPartModel Ripple = GetWaterModel(g, Content, ActivePart.DrawnPart.ExtraOffset, ActivePart.GetWorld(), GetElementObjectNames(ActivePart.Plot));
+                PlacedPartModel Ripple = GetWaterModel(g, Content, ActivePart.DrawnPart.ExtraOffset, ActivePart.GetWorld(), GetElementObjectNames(ActivePart.Plot),
+                    ActivePart.DrawnPart.ModelOffset);
                 if (Ripple != null)
                 {
                     Ripple.IsGeoramaPart = true;
@@ -1274,13 +1552,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private PlacedPartModel GetWaterModel(GraphicsDevice g, ContentManager Content, long ModelOffset, Matrix World)
         {
-            return GetWaterModel(g, Content, ModelOffset, World, new List<string>());
+            return GetWaterModel(g, Content, ModelOffset, World, new List<string>(), DungeonScenePart.NoExtra);
         }
 
         /// <summary>
-        /// The same, its objects named in ListElementObjectName kept switchable for the elements.
+        /// The same, its objects named in ListElementObjectName kept switchable for the elements, and the animations of the part at PartOffset
+        /// (none for NoExtra) playing on it.
         /// </summary>
-        private PlacedPartModel GetWaterModel(GraphicsDevice g, ContentManager Content, long ModelOffset, Matrix World, List<string> ListElementObjectName)
+        private PlacedPartModel GetWaterModel(GraphicsDevice g, ContentManager Content, long ModelOffset, Matrix World, List<string> ListElementObjectName,
+            long PartOffset)
         {
             string ModelPath = DungeonSceneMap.FindModelPath(ListSceneModelPath, ModelOffset);
             if (ModelPath.Length == 0)
@@ -1298,13 +1578,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             PlacedPartModel NewWater = new PlacedPartModel(WaterModel, World, Vector3.Zero);
+            NewWater.KeepsOwnTurn = true;
+            bool HasAnimation = HasSceneAnimation(PartOffset);
+            if (WaterRoot == null && (ListElementObjectName.Count > 0 || HasAnimation))
+            {
+                WaterRoot = ModelRoot.Load(ModelPath);
+            }
+
+            if (HasAnimation)
+            {
+                AddSceneAnimations(PartOffset, NewWater, WaterRoot);
+            }
+
             if (ListElementObjectName.Count > 0)
             {
-                if (WaterRoot == null)
-                {
-                    WaterRoot = ModelRoot.Load(ModelPath);
-                }
-
                 foreach (Node ActiveNode in WaterRoot.LogicalNodes)
                 {
                     string ObjectName = DungeonCollisionMesh.GetBaseName(ActiveNode.Name);
@@ -1316,6 +1603,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return NewWater;
+        }
+
+        private bool HasSceneAnimation(long PartOffset)
+        {
+            foreach (DungeonSceneFunction ActiveFunction in ListSceneFunction)
+            {
+                if (ActiveFunction.ModelOffset == PartOffset && ActiveFunction.Kind == DungeonSceneFunction.ObjectAnimationKind)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -1346,7 +1646,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             foreach (GeoramaPartView ActiveView in ArrayGeoramaView)
             {
-                if (ActiveView == null)
+                if (ActiveView == null || IsGeoramaPartClipped(ActiveView.Part, ActiveView.Part.Shape != null && ActiveView.Part.Shape.HasFlatCell()))
                 {
                     continue;
                 }
@@ -1368,6 +1668,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Collision.RemoveTriangles(View.ListTriangle);
             CameraCollision.RemoveTriangles(View.ListCameraTriangle);
+            for (int A = ListSceneAnimation.Count - 1; A >= 0; --A)
+            {
+                if (ListSceneAnimation[A].PlacedModel == View.Model || View.ListRippleModel.Contains(ListSceneAnimation[A].PlacedModel))
+                {
+                    ListSceneAnimation.RemoveAt(A);
+                }
+            }
+
             if (View.Model == null)
             {
                 return;
@@ -1395,6 +1703,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ListTownFire.RemoveAt(F);
                 }
             }
+
+            for (int M = ListTownSmoke.Count - 1; M >= 0; --M)
+            {
+                if (ListTownSmoke[M].PlacedModel == View.Model)
+                {
+                    ListTownSmoke.RemoveAt(M);
+                }
+            }
         }
 
         /// <summary>
@@ -1415,6 +1731,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            ListObjectName.Add(DayWindowName);
+            ListObjectName.Add(NightWindowName);
             if (Georama.Town.ConnectorObjectName.Length > 0 && !ListObjectName.Contains(Georama.Town.ConnectorObjectName))
             {
                 ListObjectName.Add(Georama.Town.ConnectorObjectName);
@@ -1471,19 +1789,131 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// A scene part's level of detail 0 model at World, as the edit cursor shows the chosen part; nothing when it was not loaded.
+        /// The lights the next draws of the map take: a town's or a scene's (EdSetLightParam, or the running script's), its grids' ground and its
+        /// water included, or a dungeon's (DngMainDraw's main_light and main_ambientlight, sub_light and sub_ambientlight on a back floor).
+        /// FocusPart is CEditGround::Draw's focus, the placed part drawn in the blue ambient under the same lights, null for none.
         /// </summary>
-        public void DrawScenePart(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, DungeonScenePart Part,
-            Matrix World)
+        public void SetLighting(DungeonLighting Lighting, GeoramaPlacedPart FocusPart)
         {
-            string ModelPath = DungeonSceneMap.FindModelPath(ListSceneModelPath, Part.ModelOffset);
+            DrawnLighting = Lighting;
+            PlacedPartModel FocusModel = null;
+            if (Georama != null)
+            {
+                foreach (GeoramaPartView ActiveView in ArrayGeoramaView)
+                {
+                    if (ActiveView == null)
+                    {
+                        continue;
+                    }
+
+                    if (FocusPart != null && ActiveView.Part == FocusPart)
+                    {
+                        FocusModel = ActiveView.Model;
+                    }
+
+                    SetPartLighting(ActiveView.ListWaterModel, null, Lighting);
+                    SetPartLighting(ActiveView.ListRippleModel, null, Lighting);
+                }
+            }
+
+            SetPartLighting(ListPlacedModel, FocusModel, Lighting);
+            SetPartLighting(ListDummyModel, null, Lighting);
+            SetPartLighting(ListFixedWaterModel, null, Lighting);
+            SetPartLighting(ListFixedRippleModel, null, Lighting);
+            foreach (GeoramaBaseGround ActiveGround in ListBaseGround)
+            {
+                ActiveGround.SetLighting(Lighting);
+            }
+        }
+
+        private void SetPartLighting(List<PlacedPartModel> ListModel, PlacedPartModel FocusModel, DungeonLighting Lighting)
+        {
+            foreach (PlacedPartModel ActiveModel in ListModel)
+            {
+                if (ActiveModel == null || !ActiveModel.TakesLighting)
+                {
+                    continue;
+                }
+
+                Vector3 Ambient = Lighting.Ambient;
+                if (ActiveModel == FocusModel)
+                {
+                    Ambient = DungeonLighting.FocusAmbient;
+                }
+
+                ActiveModel.SetLighting(GetLampLighting(ActiveModel, Lighting), Ambient);
+            }
+        }
+
+        /// <summary>
+        /// CMapParts::DrawParts: each lamp of the part that is on at the clock takes one of the four lights, from the last down, and shines from
+        /// its place toward the part's; the map's own lights without one.
+        /// </summary>
+        private DungeonLighting GetLampLighting(PlacedPartModel PartModel, DungeonLighting Lighting)
+        {
+            DungeonLighting LampLighting = Lighting;
+            int Light = DungeonLighting.LightCount - 1;
+            foreach (DungeonTownFire ActiveLamp in PartModel.ListLamp)
+            {
+                bool IsPutOut = ActiveLamp.Function.CompletionFlag > 0 && SetMapFlag.Contains(ActiveLamp.Function.CompletionFlag);
+                if (Light < 0 || IsPutOut || !ActiveLamp.IsBurning(PartSet.Clock))
+                {
+                    continue;
+                }
+
+                if (LampLighting == Lighting)
+                {
+                    LampLighting = new DungeonLighting();
+                    LampLighting.CopyFrom(Lighting);
+                }
+
+                Vector4 LampColor = ActiveLamp.Function.Parameters;
+                LampLighting.SetLight(Light + 1, ActiveLamp.Position - PartModel.World.Translation, new Vector3(LampColor.X, LampColor.Y, LampColor.Z));
+                --Light;
+            }
+
+            return LampLighting;
+        }
+
+        private static string GetHiddenWindowName(float Clock)
+        {
+            if (DungeonPartSet.GetTimePeriod(Clock) == DungeonPartSet.NightPeriod)
+            {
+                return DayWindowName;
+            }
+
+            return NightWindowName;
+        }
+
+        /// <summary>
+        /// The coarsest model of the plot's scene part at World under Lighting, as the edit cursor shows the chosen part, with the plot's elements and
+        /// the hour's windows; nothing when it was not loaded.
+        /// </summary>
+        public void DrawScenePart(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, DungeonScenePart Part, int Plot,
+            Matrix World, DungeonLighting Lighting)
+        {
+            string ModelPath = DungeonSceneMap.FindModelPath(ListSceneModelPath, Part.GetCoarsestOffset());
             Animated3DModel PartModel;
             if (ModelPath.Length == 0 || !DicModelByPath.TryGetValue(ModelPath, out PartModel) || PartModel == null)
             {
                 return;
             }
 
-            PartModel.Draw(g, gameTime, ModelEffect, View, Projection, World);
+            PlacedPartModel PreviewModel = new PlacedPartModel(PartModel, World, Vector3.Zero);
+            List<string> ListHiddenName = GetHiddenElementObjects(Plot);
+            ListHiddenName.Add(GetHiddenWindowName(PartSet.Clock));
+            DungeonModelNodes PreviewNodes = DungeonModelNodes.Get(ModelPath, null);
+            for (int N = 0; N < PreviewNodes.ListName.Count; ++N)
+            {
+                if (ListHiddenName.Contains(PreviewNodes.ListName[N]))
+                {
+                    PreviewModel.AddSwitchNode(PreviewNodes.ListName[N], PreviewNodes.ListIndex[N], PreviewNodes.ListLocal[N]);
+                }
+            }
+
+            PreviewModel.SetElementHiddenObjects(ListHiddenName);
+            PreviewModel.SetLighting(Lighting, Lighting.Ambient);
+            PreviewModel.Draw(g, gameTime, ModelEffect, View, Projection);
         }
 
 
@@ -1491,7 +1921,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// InitEditEffect's frame (SearchFrame: the first of the record's frame name, else the part's root) and the record's position in it.
         /// The frames above it are kept to see whether an object timer hides it.
         /// </summary>
-        private void AddTownFire(DungeonSceneFunction Function, Animated3DModel SceneModel, ModelRoot SceneRoot, Matrix SceneWorld, PlacedPartModel PlacedModel)
+        private DungeonTownFire CreateTownFire(DungeonSceneFunction Function, Animated3DModel SceneModel, ModelRoot SceneRoot, Matrix SceneWorld, PlacedPartModel PlacedModel)
         {
             Matrix FrameWorld = SceneWorld;
             List<string> ListFrameChainName = new List<string>();
@@ -1512,7 +1942,46 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 break;
             }
 
-            ListTownFire.Add(new DungeonTownFire(Function, PlacedModel, Vector3.Transform(Function.Position, FrameWorld), ListFrameChainName));
+            return new DungeonTownFire(Function, PlacedModel, Vector3.Transform(Function.Position, FrameWorld), ListFrameChainName);
+        }
+
+        /// <summary>
+        /// Whether a town fire, or a chimney, burns at the clock: its map flag is not set, and its part's effects are drawn
+        /// (CEditGround::DrawEffect, which leaves out those of a clipped part, a river's too).
+        /// </summary>
+        private bool IsTownFireBurning(DungeonTownFire Fire, float Clock)
+        {
+            bool IsPutOut = Fire.Function.CompletionFlag > 0 && SetMapFlag.Contains(Fire.Function.CompletionFlag);
+            return !IsPutOut && Fire.IsBurning(Clock) && !IsPlacedModelClipped(Fire.PlacedModel, false);
+        }
+
+        /// <summary>
+        /// Whether the georama leaves a placed part out of the picture: its grid is not shown (area_visible), or it stands past the clip point,
+        /// which a part with a flat cell never does.
+        /// </summary>
+        private bool IsGeoramaPartClipped(int AreaIndex, Vector3 Position, bool IsNeverClipped)
+        {
+            if (Georama == null)
+            {
+                return false;
+            }
+
+            if (!Georama.IsAreaShown(AreaIndex))
+            {
+                return true;
+            }
+
+            return !IsNeverClipped && Georama.ClipDistance > 0f && Vector3.Distance(Position, Georama.ClipPoint) > Georama.ClipDistance;
+        }
+
+        private bool IsGeoramaPartClipped(GeoramaPlacedPart Part, bool IsNeverClipped)
+        {
+            return IsGeoramaPartClipped(Part.AreaIndex, Part.Position, IsNeverClipped);
+        }
+
+        private bool IsPlacedModelClipped(PlacedPartModel PlacedModel, bool IsNeverClipped)
+        {
+            return PlacedModel.IsGeoramaPart && IsGeoramaPartClipped(PlacedModel.AreaIndex, PlacedModel.World.Translation, IsNeverClipped);
         }
 
         /// <summary>
@@ -1528,8 +1997,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListFire.RemoveRange(FixedFireCount, ListFire.Count - FixedFireCount);
             foreach (DungeonTownFire ActiveFire in ListTownFire)
             {
-                bool IsPutOut = ActiveFire.Function.CompletionFlag > 0 && SetMapFlag.Contains(ActiveFire.Function.CompletionFlag);
-                if (ActiveFire.IsBurning(Clock) && !IsPutOut)
+                if (IsTownFireBurning(ActiveFire, Clock))
                 {
                     ListFire.Add(ActiveFire.FirePoint);
                 }
@@ -1593,14 +2061,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// The object timers (EDIT_OBJECT_TIMER, stepped two a frame by the town loop): each frame shown from its start to its end hour, hidden
-        /// otherwise, in its own part's model.
+        /// otherwise, in its own part's model. A placed part's windows are the lit ones at night, the others at any other hour (WalkMode).
         /// </summary>
         public void ApplyObjectTimers(float Clock)
         {
-            if (ListObjectTimer.Count == 0)
+            if (ListObjectTimer.Count == 0 && Georama == null)
             {
                 return;
             }
+
+            string HiddenWindowName = GetHiddenWindowName(Clock);
 
             foreach (PlacedPartModel ActivePlacedModel in ListPlacedModel)
             {
@@ -1611,6 +2081,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         ListTimerHidden.Add(ListObjectTimer[T].FrameName);
                     }
+                }
+
+                if (ActivePlacedModel.IsGeoramaPart && !ListTimerHidden.Contains(HiddenWindowName))
+                {
+                    ListTimerHidden.Add(HiddenWindowName);
                 }
 
                 ActivePlacedModel.SetTimerHiddenObjects(ListTimerHidden);
@@ -1720,40 +2195,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// _SET_DRAW_FLAG on a fixed map: the object's nodes are drawn or not, and its collision stands or goes.
+        /// The part a script takes by its number, or null (the handle then takes nothing).
         /// </summary>
-        /// <summary>
-        /// _OBJ_DRAW on a handle of a whole fixed part: the GROUND line's model shown or hidden.
-        /// </summary>
-        public void SetGroundPartShown(int GroundPart, bool IsShown)
+        public DungeonMapPart GetMapPart(int PartIndex)
         {
-            // A walkable map counts its fixed objects as the game does, GROUND, BUILD and WATER lines together.
-            if (ListFixedModel.Count > 0)
+            if (PartIndex < 0 || PartIndex >= ListMapPart.Count)
             {
-                if (GroundPart >= 0 && GroundPart < ListFixedModel.Count)
-                {
-                    List<PlacedPartModel> ListShown = new List<PlacedPartModel>();
-                    ListShown.Add(ListFixedModel[GroundPart]);
-                    ListShown.Add(ListFixedWaterModel[GroundPart]);
-                    ListShown.Add(ListFixedRippleModel[GroundPart]);
-                    foreach (PlacedPartModel ActiveModel in ListShown)
-                    {
-                        if (ActiveModel != null)
-                        {
-                            ActiveModel.IsPartHidden = !IsShown;
-                        }
-                    }
-                }
-
-                return;
+                return null;
             }
 
-            if (GroundPart >= 0 && GroundPart < ListGroundModel.Count && ListGroundModel[GroundPart] != null)
-            {
-                ListGroundModel[GroundPart].IsPartHidden = !IsShown;
-            }
+            return ListMapPart[PartIndex];
         }
 
+        /// <summary>
+        /// _SET_DRAW_FLAG on a fixed map: the object's nodes are drawn or not, and its collision stands or goes.
+        /// </summary>
         public void SetObjectShown(string ObjectName, bool IsShown)
         {
             if (IsShown)
@@ -1816,7 +2272,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// _SET_OBJHDL_ROT and the object animations: the object's nodes turn by Rotation (radians) in place of their own turn, and so does its
+        /// _SET_OBJHDL_ROT and the object animations: the object's nodes turn by Rotation (radians) after their own turn, and so does its
         /// collision when it is a switchable object (the Moon Sea's doors swing shut and open).
         /// </summary>
         public void SetObjectRotation(string ObjectName, Vector3 Rotation)
@@ -1844,30 +2300,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// _SET_OBJ_POS on a frame of the georama part of a plot (SetObjHandle on ObjParts): each placed copy's frame of that name, its model read
-        /// again for the frame's nodes the first time, moves by Offset in its parent until the part is placed again.
+        /// _SET_OBJ_POS on a frame of the georama part of a plot (SetObjHandle on ObjParts): each placed copy's frame of that name moves by Offset in its parent until the part is placed again.
         /// </summary>
         public void SetGeoramaObjectOffset(int Plot, string FrameName, Vector3 Offset)
         {
             foreach (GeoramaPartView ActiveView in ArrayGeoramaView)
             {
-                if (ActiveView == null || ActiveView.Model == null || ActiveView.Part.Plot != Plot)
+                if (ActiveView != null && ActiveView.Model != null && ActiveView.Part.Plot == Plot && ActiveView.Model.UseNode(FrameName))
                 {
-                    continue;
+                    ActiveView.Model.SetObjectOffset(FrameName, Offset);
                 }
+            }
+        }
 
-                if (!ActiveView.Model.HasSwitchObject(FrameName))
+        /// <summary>
+        /// _SET_OBJ_ROT on such a frame, as Norune's windmill sails (hane).
+        /// </summary>
+        public void SetGeoramaObjectRotation(int Plot, string FrameName, Vector3 Rotation)
+        {
+            foreach (GeoramaPartView ActiveView in ArrayGeoramaView)
+            {
+                if (ActiveView != null && ActiveView.Model != null && ActiveView.Part.Plot == Plot && ActiveView.Model.UseNode(FrameName))
                 {
-                    foreach (Node ActiveNode in ModelRoot.Load(ActiveView.ModelPath).LogicalNodes)
-                    {
-                        if (DungeonCollisionMesh.GetBaseName(ActiveNode.Name) == FrameName)
-                        {
-                            ActiveView.Model.AddSwitchNode(FrameName, ActiveNode.LogicalIndex, ActiveNode.LocalMatrix);
-                        }
-                    }
+                    ActiveView.Model.SetObjectRotation(FrameName, Rotation);
                 }
-
-                ActiveView.Model.SetObjectOffset(FrameName, Offset);
             }
         }
 
@@ -2013,6 +2469,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 Matrix World = GetPartRotation(ActivePartModel.GetQuarterTurns(ActiveCell.Direction)) * Matrix.CreateTranslation(CellCenter + ActivePartModel.Offset);
                 PlacedPartModel NewPlacedModel = new PlacedPartModel(PartModel, World, CellCenter);
+                NewPlacedModel.KeepsOwnTurn = true;
                 if (HasMovingObjects(ActiveCell.PartNumber) && ListSwitchObjectName.Count > 0)
                 {
                     AddSwitchNodes(NewPlacedModel, PartRoot, ModelPath);
@@ -2110,15 +2567,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             foreach (Node ActiveNode in PartRoot.LogicalNodes)
             {
-                string ObjectName = DungeonCollisionMesh.GetBaseName(ActiveNode.Name);
+                string ObjectName = GetSwitchObjectName(ActiveNode.Name);
                 if (ListSwitchObjectName.Contains(ObjectName))
                 {
                     NewPlacedModel.AddSwitchNode(ObjectName, ActiveNode.LogicalIndex, ActiveNode.LocalMatrix);
-                    if (DungeonCollisionMesh.HasStartHiddenCode(ActiveNode.Name) && !ListStartHiddenObjectName.Contains(ObjectName))
-                    {
-                        ListStartHiddenObjectName.Add(ObjectName);
-                    }
+                    AddStartHiddenObject(ActiveNode.Name, ObjectName);
                 }
+            }
+        }
+
+        /// <summary>
+        /// The name a node's object is switched by: without its codes, unless the scripts name it with them, as the King's Curse signets
+        /// (key_moon__v).
+        /// </summary>
+        private string GetSwitchObjectName(string NodeName)
+        {
+            if (NodeName != null && ListSwitchObjectName.Contains(NodeName))
+            {
+                return NodeName;
+            }
+
+            return DungeonCollisionMesh.GetBaseName(NodeName);
+        }
+
+        private void AddStartHiddenObject(string NodeName, string ObjectName)
+        {
+            if (DungeonCollisionMesh.HasStartHiddenCode(NodeName) && !ListStartHiddenObjectName.Contains(ObjectName))
+            {
+                ListStartHiddenObjectName.Add(ObjectName);
             }
         }
 
@@ -2140,8 +2616,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// A part model, loaded once for every floor; its texture scrolls join MapTextures then. LoadedRoot is the glTF read to build it now, or null
-        /// when it was already loaded or is missing.
+        /// A part model, loaded once for every floor and made ready for the map's lights (SetLighting); its texture scrolls join MapTextures then.
+        /// LoadedRoot is the glTF read to build it now, or null when it was already loaded or is missing.
         /// </summary>
         private Animated3DModel GetModel(GraphicsDevice g, ContentManager Content, string ModelPath, out ModelRoot LoadedRoot)
         {
@@ -2165,10 +2641,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             LoadedRoot = MapFrameCodes.Load(ModelPath);
+            TownModelLight.Prepare(LoadedRoot);
             PartModel = new Animated3DModel(g, Content, LoadedRoot, BrightSkyModelMetadata.Instance, null);
+            TownModelLight.Add(PartModel, LoadedRoot);
+            ModelBillboards.Add(PartModel, LoadedRoot);
+            CutoutTextureLevels.Fix(PartModel, LoadedRoot);
             DicModelByPath.Add(ModelPath, PartModel);
             MapTextures.Add(g, PartModel, LoadedRoot);
             return PartModel;
+        }
+
+        /// <summary>
+        /// A piece of Dran's floor as it stands, its meshes joined; the file must be there.
+        /// </summary>
+        private Animated3DModel GetStandingPieceModel(GraphicsDevice g, ContentManager Content, string ModelPath)
+        {
+            string StandingName = ModelPath + StandingPieceNameEnd;
+            Animated3DModel StandingModel;
+            if (!DicModelByPath.TryGetValue(StandingName, out StandingModel))
+            {
+                ModelRoot StandingRoot = MapFrameCodes.Load(ModelPath);
+                StandingPieceMesh.Join(StandingRoot, DungeonFloorPiece.FallMotion);
+                TownModelLight.Prepare(StandingRoot);
+                StandingModel = new Animated3DModel(g, Content, StandingRoot, BrightSkyModelMetadata.Instance, null);
+                TownModelLight.Add(StandingModel, StandingRoot);
+                DicModelByPath.Add(StandingName, StandingModel);
+            }
+
+            return StandingModel;
         }
 
         /// <summary>
@@ -2215,12 +2715,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public float GetStartTurn()
         {
             return FixedStartTurn;
-        }
-
-        public Vector3 GetGatePosition()
-        {
-            Vector3 CellCenter = DungeonFloorLayout.GetCellCenter(Layout.StairUpColumn, Layout.StairUpRow);
-            return CellCenter + Vector3.Transform(GateOffset, GetPartRotation(Layout.GetCell(Layout.StairUpColumn, Layout.StairUpRow).Direction));
         }
 
         /// <summary>
@@ -2409,10 +2903,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The alpha a Moon Sea cell is drawn with at that place from the camera, its height left out: its far parts let the sky show.
+        /// </summary>
+        public static float GetFadeOpacity(Vector3 FromCamera)
+        {
+            float Distance = new Vector2(FromCamera.X, FromCamera.Z).Length();
+            return MathHelper.Clamp(1f - (Distance - FadeStartDistance) / FadeLength, 0f, 1f);
+        }
+
+        /// <summary>
         /// A random floor only draws the cells near the view; a fixed map, whose parts span the whole map, draws them all.
         /// </summary>
         public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Vector3 ViewCenter)
         {
+            Vector3 Eye = Matrix.Invert(View).Translation;
+
             // DrawBaseGround: a town's grids come first, in every mode.
             foreach (GeoramaBaseGround ActiveGround in ListBaseGround)
             {
@@ -2427,8 +2932,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                if (ActivePlacedModel.IsGeoramaPart && !ActivePlacedModel.IsNeverClipped && Georama != null && Georama.ClipDistance > 0f
-                    && Vector3.Distance(ActivePlacedModel.World.Translation, Georama.ClipPoint) > Georama.ClipDistance)
+                if (IsPlacedModelClipped(ActivePlacedModel, ActivePlacedModel.IsNeverClipped))
                 {
                     continue;
                 }
@@ -2438,12 +2942,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
+                if (Layout != null && Layout.HasDummyModels)
+                {
+                    ActivePlacedModel.Opacity = GetFadeOpacity(ActivePlacedModel.CellCenter - Eye);
+                    if (ActivePlacedModel.Opacity <= 0f)
+                    {
+                        continue;
+                    }
+                }
+
                 ActivePlacedModel.Draw(g, gameTime, ModelEffect, View, Projection);
             }
 
             foreach (DungeonFloorPiece ActivePiece in ListPiece)
             {
-                ActivePiece.Draw(g, gameTime, ModelEffect, View, Projection, Collision);
+                ActivePiece.Draw(g, gameTime, ModelEffect, View, Projection, Collision, DrawnLighting);
             }
 
             // DrawDummyModel: a scenery model within 160 x (1 + VIEWLEVEL).

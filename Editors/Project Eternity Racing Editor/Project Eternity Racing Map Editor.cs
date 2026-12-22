@@ -14,6 +14,7 @@ namespace ProjectEternity.Editors.RacingMapEditor
     public partial class ProjectEternityRacingMapEditor : BaseEditor
     {
         private enum ItemSelectionChoices { Tile, TileAsBackground, BGM, UnitPosition, Cutscene, Scenery };
+        private enum AddedObjects { CollisionBox, TrackObject, Mine }
 
         private const string SceneryFolder = "Content/Racing/Scenery/";
         private const string SceneryExtension = ".glb";
@@ -25,19 +26,25 @@ namespace ProjectEternity.Editors.RacingMapEditor
         /// </summary>
         private const float CameraDistanceBehindStart = 60f;
         private const float CameraHeightOverStart = 25f;
-        /// <summary>
-        /// Distance from the selected object to a new track object, in simulation units.
-        /// </summary>
-        private const float NewObjectSpacing = 4000f;
-        /// <summary>
-        /// Distance from the camera to a new track object when no object is selected, in world units.
-        /// </summary>
-        private const float NewObjectDistanceFromCamera = 100f;
 
         private ItemSelectionChoices ItemSelectionChoice;
 
+        private string MapLogicName;
+        private SnapshotHistory History;
+        private ToolStripMenuItem tsmUndo;
+        private ToolStripMenuItem tsmRedo;
+        private TestRaceDialog RaceDialog;
+        private TrackChoiceCosts ChoiceCosts;
+
         private RadioButton cbMoveObject;
         private RadioButton cbRotateObject;
+        private CheckBox cbFollowGround;
+
+        /// <summary>
+        /// What the next place chosen in the viewport is for, with its type for a track object.
+        /// </summary>
+        private AddedObjects AddedObject;
+        private RaceTrackObject.ObjectTypes AddedTrackObjectType;
 
         private RaceTrackObject SelectedTrackObject;
         private readonly List<RaceTrackLink> ListSelectedTrackObjectLink;
@@ -64,6 +71,18 @@ namespace ProjectEternity.Editors.RacingMapEditor
             }
 
             cboTrackObjectType.SelectedIndex = 0;
+
+            tsmSave.ShortcutKeys = Keys.Control | Keys.S;
+
+            tsmUndo = new ToolStripMenuItem("Undo (Ctrl+Z)");
+            tsmUndo.ShortcutKeys = Keys.Control | Keys.Z;
+            tsmUndo.Click += new EventHandler(tsmUndo_Click);
+            mnuToolBar.Items.Add(tsmUndo);
+
+            tsmRedo = new ToolStripMenuItem("Redo (Ctrl+Y)");
+            tsmRedo.ShortcutKeys = Keys.Control | Keys.Y;
+            tsmRedo.Click += new EventHandler(tsmRedo_Click);
+            mnuToolBar.Items.Add(tsmRedo);
 
             #region cbMoveObject
 
@@ -93,6 +112,30 @@ namespace ProjectEternity.Editors.RacingMapEditor
 
             #endregion
 
+            #region cbFollowGround
+
+            cbFollowGround = new CheckBox();
+            cbFollowGround.Text = "Follow Ground";
+            cbFollowGround.AutoSize = false;
+            //Make it 10 pixel after the last mnuToolBar item.
+            cbFollowGround.Padding = new Padding(10, 0, 0, 0);
+            s = new ToolStripControlHost(cbFollowGround);
+            s.AutoSize = false;
+            s.Width = 150;
+            mnuToolBar.Items.Add(s);
+
+            #endregion
+
+            ToolStripMenuItem tsmDropToGround = new ToolStripMenuItem("Drop to Ground (End)");
+            tsmDropToGround.Click += new EventHandler(tsmDropToGround_Click);
+            mnuToolBar.Items.Add(tsmDropToGround);
+
+            ToolStripMenuItem tsmTestRace = new ToolStripMenuItem("Test Race (F5)");
+            tsmTestRace.ShortcutKeys = Keys.F5;
+            tsmTestRace.Click += new EventHandler(tsmTestRace_Click);
+            mnuToolBar.Items.Add(tsmTestRace);
+
+            cbFollowGround.CheckedChanged += new EventHandler(cbFollowGround_CheckedChanged);
             cbMoveObject.Checked = true;
             cbMoveObject.CheckedChanged += new EventHandler(ObjectSelection_CheckedChanged);
             cbRotateObject.CheckedChanged += new EventHandler(ObjectSelection_CheckedChanged);
@@ -110,6 +153,22 @@ namespace ProjectEternity.Editors.RacingMapEditor
             }
         }
 
+        private void cbFollowGround_CheckedChanged(object sender, EventArgs e)
+        {
+            RacingMapViewer.IsFollowingGround = cbFollowGround.Checked;
+        }
+
+        private void tsmDropToGround_Click(object sender, EventArgs e)
+        {
+            DropSelectedObject();
+        }
+
+        private void DropSelectedObject()
+        {
+            RacingMapViewer.DropSelectedObject();
+            ShowMovedObject();
+        }
+
         public ProjectEternityRacingMapEditor(string FilePath, object[] Params)
             : this()
         {
@@ -118,7 +177,7 @@ namespace ProjectEternity.Editors.RacingMapEditor
             {
                 FileStream fs = File.Create(FilePath);
                 fs.Close();
-                string MapLogicName = FilePath.Substring(0, FilePath.Length - 4).Substring(20);
+                MapLogicName = FilePath.Substring(0, FilePath.Length - 4).Substring(20);
                 RacingMapViewer.ActiveMap = new RacingMap(MapLogicName);
 
                 SaveItem(FilePath, FilePath);
@@ -145,32 +204,200 @@ namespace ProjectEternity.Editors.RacingMapEditor
 
         private void LoadMap(string Path)
         {
-            string MapLogicName = FilePath.Substring(0, FilePath.Length - 4).Substring(20);
+            MapLogicName = FilePath.Substring(0, FilePath.Length - 4).Substring(20);
+            RaceDialog = new TestRaceDialog();
+            ChoiceCosts = new TrackChoiceCosts();
 
             RacingMapViewer.Preload();
             RacingMapViewer.ActiveMap = new RacingMap(MapLogicName);
+            RacingMapViewer.ActiveMap.IsEditor = true;
             RacingMapViewer.ActiveMap.Content = RacingMapViewer.content;
             RacingMapViewer.ActiveMap.Load();
-            RacingMapViewer.ActiveCamera = RacingMapViewer.ActiveMap.ListView[0].Camera = new FreeCamera(RacingMapViewer.GraphicsDevice);
+            RacingMapViewer.MapCamera = new FreeCamera(RacingMapViewer.GraphicsDevice);
+            RacingMapViewer.ActiveMap.ListView[0].Camera = RacingMapViewer.MapCamera;
+            RacingMapViewer.ActiveCamera = RacingMapViewer.MapCamera;
             RacingMapViewer.ActiveMap.ListView[0].Camera.MoveCamera(250, Vector3.Forward);
             RacingMapViewer.BackgroundGrid = new Lines3D(RacingMapViewer.GraphicsDevice, RacingMapViewer.ActiveMap.ListView[0].Camera.Projection);
             RacingMapViewer.MoveHelper = new CrossArrow3D(RacingMapViewer.GraphicsDevice, RacingMapViewer.ActiveMap.ListView[0].Camera.Projection);
             RacingMapViewer.RotationHelper = new CrossRing3D(RacingMapViewer.GraphicsDevice, RacingMapViewer.ActiveMap.ListView[0].Camera.Projection);
             RacingMapViewer.LayoutDrawer = new TrackLayoutDrawer(RacingMapViewer.GraphicsDevice);
+            RacingMapViewer.UpdateProjection();
             pgTrackInfo.SelectedObject = RacingMapViewer.ActiveMap.TrackInfo;
 
-            for (int C = 0; C < RacingMapViewer.ActiveMap.GetCollisionBoxCount(); ++C)
-            {
-                lvCollisionsBoxes.Items.Add(new ListViewItem("Collision Box " + (lvCollisionsBoxes.Items.Count + 1)));
-            }
-
-            for (int M = 0; M < RacingMapViewer.ActiveMap.GetTrackMineCount(); ++M)
-            {
-                lvTrackMines.Items.Add(new ListViewItem("Mine " + (lvTrackMines.Items.Count + 1)));
-            }
-
+            ShowCollisionBoxes();
+            ShowTrackMines();
             ShowTrackLayout();
             PlaceCameraBehindStart();
+            History = new SnapshotHistory(RacingMapViewer.ActiveMap.CreateSnapshot());
+            ShowHistory();
+        }
+
+        /// <summary>
+        /// Remembers the edit made to the map, if any, so that it can be undone, with the costs it gives the track's choices.
+        /// </summary>
+        private void RecordEdit()
+        {
+            ChoiceCosts.Update();
+            History.Record(RacingMapViewer.ActiveMap.CreateSnapshot());
+            ShowHistory();
+        }
+
+        /// <summary>
+        /// The title names the map, with a star while it has changes to save.
+        /// </summary>
+        private void ShowHistory()
+        {
+            tsmUndo.Enabled = History.CanUndo;
+            tsmRedo.Enabled = History.CanRedo;
+            Text = MapLogicName;
+            if (!History.IsSaved)
+            {
+                Text += " *";
+            }
+        }
+
+        /// <summary>
+        /// Taking the focus from a property being typed in gives it its value, which is then recorded with an object still being dragged.
+        /// </summary>
+        private void FinishEdit()
+        {
+            RacingMapViewer.Focus();
+            ShowMovedObject();
+        }
+
+        private void tsmUndo_Click(object sender, EventArgs e)
+        {
+            FinishEdit();
+            if (History.CanUndo)
+            {
+                RestoreMap(History.Undo());
+            }
+        }
+
+        private void tsmRedo_Click(object sender, EventArgs e)
+        {
+            FinishEdit();
+            if (History.CanRedo)
+            {
+                RestoreMap(History.Redo());
+            }
+        }
+
+        /// <summary>
+        /// Shows the map as the snapshot has it, with the open tab's object, link and choice still selected when the snapshot has them.
+        /// </summary>
+        private void RestoreMap(byte[] ArraySnapshotByte)
+        {
+            int SelectedBoxIndex = GetSelectedIndex(lvCollisionsBoxes);
+            int SelectedMineIndex = GetSelectedIndex(lvTrackMines);
+            int SelectedLinkIndex = lsTrackLinks.SelectedIndex;
+            int SelectedChoiceIndex = lsTrackChoices.SelectedIndex;
+            string SelectedTrackObjectName = string.Empty;
+            if (SelectedTrackObject != null)
+            {
+                SelectedTrackObjectName = RaceTrackLayout.GetObjectName(SelectedTrackObject);
+            }
+
+            RacingMapViewer.ActiveMap.RestoreSnapshot(ArraySnapshotByte);
+            pgTrackInfo.SelectedObject = RacingMapViewer.ActiveMap.TrackInfo;
+            ShowCollisionBoxes();
+            ShowTrackMines();
+            ShowTrackLayout();
+
+            switch (tabToolBox.SelectedIndex)
+            {
+                case CollisionBoxesTabIndex:
+                    SelectListItem(lvCollisionsBoxes, SelectedBoxIndex);
+                    break;
+
+                case TrackLayoutTabIndex:
+                    SelectTrackObjectByName(SelectedTrackObjectName, SelectedLinkIndex, SelectedChoiceIndex);
+                    break;
+
+                case TrackMinesTabIndex:
+                    SelectListItem(lvTrackMines, SelectedMineIndex);
+                    break;
+            }
+
+            ShowHistory();
+        }
+
+        private static int GetSelectedIndex(ListView SelectionList)
+        {
+            if (SelectionList.SelectedIndices.Count == 0)
+            {
+                return -1;
+            }
+
+            return SelectionList.SelectedIndices[0];
+        }
+
+        private static void SelectListItem(ListView SelectionList, int ItemIndex)
+        {
+            if (ItemIndex >= 0 && ItemIndex < SelectionList.Items.Count)
+            {
+                SelectionList.Items[ItemIndex].Selected = true;
+                SelectionList.EnsureVisible(ItemIndex);
+            }
+        }
+
+        private void SelectTrackObjectByName(string TrackObjectName, int LinkIndex, int ChoiceIndex)
+        {
+            for (int O = 0; O < lvTrackObjects.Items.Count; ++O)
+            {
+                if (lvTrackObjects.Items[O].Text == TrackObjectName)
+                {
+                    SelectListItem(lvTrackObjects, O);
+                    if (LinkIndex < lsTrackLinks.Items.Count)
+                    {
+                        lsTrackLinks.SelectedIndex = LinkIndex;
+                    }
+
+                    if (ChoiceIndex < lsTrackChoices.Items.Count)
+                    {
+                        lsTrackChoices.SelectedIndex = ChoiceIndex;
+                    }
+
+                    return;
+                }
+            }
+        }
+
+        private void SaveMap()
+        {
+            FinishEdit();
+            SaveItem(FilePath, null);
+            History.MarkSaved();
+            ShowHistory();
+        }
+
+        /// <summary>
+        /// Saves the map if the user wants to. Returns false when the user would rather stay on it.
+        /// </summary>
+        private bool AskToSave(string Question)
+        {
+            switch (MessageBox.Show(this, Question, MapLogicName, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question))
+            {
+                case DialogResult.Yes:
+                    SaveMap();
+                    return true;
+
+                case DialogResult.No:
+                    return true;
+            }
+
+            return false;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+
+            FinishEdit();
+            if (!History.IsSaved)
+            {
+                e.Cancel = !AskToSave("Save the changes to this map before closing it?");
+            }
         }
 
         private Object3D GetObjectUnderMouse(MouseEventArgs e, int TabIndex)
@@ -178,7 +405,7 @@ namespace ProjectEternity.Editors.RacingMapEditor
             switch (TabIndex)
             {
                 case CollisionBoxesTabIndex:
-                    return RacingMapViewer.ActiveMap.GetCollisionBoxUnderMouse(e.X, e.Y, RacingMapViewer.GraphicsDevice.Viewport,
+                    return RacingMapViewer.ActiveMap.GetCollisionBoxUnderMouse(e.X, e.Y, RacingMapViewer.ControlViewport,
                                                                                                 RacingMapViewer.ActiveMap.ListView[0].Camera.View,
                                                                                                 RacingMapViewer.ActiveMap.ListView[0].Camera.Projection);
 
@@ -186,7 +413,7 @@ namespace ProjectEternity.Editors.RacingMapEditor
                     return RacingMapViewer.GetTrackMarkerUnderMouse(e.X, e.Y);
 
                 case TrackMinesTabIndex:
-                    return RacingMapViewer.ActiveMap.GetTrackMineUnderMouse(e.X, e.Y, RacingMapViewer.GraphicsDevice.Viewport,
+                    return RacingMapViewer.ActiveMap.GetTrackMineUnderMouse(e.X, e.Y, RacingMapViewer.ControlViewport,
                                                                                                 RacingMapViewer.ActiveMap.ListView[0].Camera.View,
                                                                                                 RacingMapViewer.ActiveMap.ListView[0].Camera.Projection);
             }
@@ -238,9 +465,17 @@ namespace ProjectEternity.Editors.RacingMapEditor
 
         /// <summary>
         /// Gives the map the scenery picked, a file of Content/Racing/Scenery, or none for the None entry, and draws it with its track.
+        /// The history starts over, since the edits before it were made to the tracks of the scenery before.
         /// </summary>
         private void SelectScenery(string SceneryItem)
         {
+            FinishEdit();
+            bool HasEdits = History.CanUndo || History.CanRedo;
+            if (HasEdits && !History.IsSaved && !AskToSave("Save the changes to this map before changing its scenery? Those to the scenery's tracks are lost otherwise."))
+            {
+                return;
+            }
+
             string SceneryPath = string.Empty;
             if (SceneryItem.StartsWith(SceneryFolder) && SceneryItem.EndsWith(SceneryExtension))
             {
@@ -252,6 +487,9 @@ namespace ProjectEternity.Editors.RacingMapEditor
             pgTrackInfo.Refresh();
             ShowTrackLayout();
             PlaceCameraBehindStart();
+            History = new SnapshotHistory(RacingMapViewer.ActiveMap.CreateSnapshot());
+            History.MarkUnsaved();
+            ShowHistory();
         }
 
         private void btnSelectScenery_Click(object sender, EventArgs e)
@@ -267,39 +505,164 @@ namespace ProjectEternity.Editors.RacingMapEditor
         {
             RacingMapViewer.ActiveMap.LoadTrack();
             ShowTrackLayout();
+            RecordEdit();
+        }
+
+        private void pgMapObject_PropertyValueChanged(object s, PropertyValueChangedEventArgs e)
+        {
+            RecordEdit();
         }
 
         private void tsmSave_Click(object sender, EventArgs e)
         {
-            SaveItem(FilePath, null);
+            SaveMap();
+        }
+
+        /// <summary>
+        /// Starts the game on a race of the map, saved first since the game reads its files.
+        /// </summary>
+        private void tsmTestRace_Click(object sender, EventArgs e)
+        {
+            FinishEdit();
+            RaceDialog.ShowTrack(new RaceTrackCheck(RacingMapViewer.ActiveMap.Layout), History.IsSaved);
+            if (RaceDialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            if (!History.IsSaved)
+            {
+                SaveMap();
+            }
+
+            RacingTestRaceScreen.StartGame(MapLogicName, RaceDialog.GetCraftFilePath(), RaceDialog.GetDifficulty(), RaceDialog.GetRaceMode());
         }
 
         private void ProjectEternityRacingEditor_Shown(object sender, EventArgs e)
         {
             RacingMapViewer.GetObjectUnderMouse = delegate (MouseEventArgs E) { return GetObjectUnderMouse(E, tabToolBox.SelectedIndex); };
             RacingMapViewer.OnObjectSelected = OnObjectSelected;
+            RacingMapViewer.OnPlaceChosen = AddObjectAtPlace;
             RacingMapViewer.MouseUp += new MouseEventHandler(RacingMapViewer_MouseUp);
+            RacingMapViewer.MouseWheel += new MouseEventHandler(RacingMapViewer_MouseWheel);
+            RacingMapViewer.KeyDown += new KeyEventHandler(RacingMapViewer_KeyDown);
+        }
+
+        private void RacingMapViewer_KeyDown(object sender, KeyEventArgs e)
+        {
+            switch (e.KeyCode)
+            {
+                case Keys.End:
+                    DropSelectedObject();
+                    break;
+
+                case Keys.Escape:
+                    StopChoosing();
+                    break;
+            }
         }
 
         /// <summary>
-        /// Once a marker is let go, the race track is built again from the places it wrote.
+        /// The next click in the viewport chooses where the object added goes.
         /// </summary>
+        private void StartChoosingPlace(AddedObjects AddedObject, string AddedObjectName)
+        {
+            IsChoosingLinkEnd = false;
+            this.AddedObject = AddedObject;
+            RacingMapViewer.IsChoosingPlace = true;
+            tslInformation.Text = "Click where the new " + AddedObjectName + " goes. Escape cancels.";
+        }
+
+        /// <summary>
+        /// Lets go of the link's end or of the place that was to be picked.
+        /// </summary>
+        private void StopChoosing()
+        {
+            IsChoosingLinkEnd = false;
+            RacingMapViewer.IsChoosingPlace = false;
+            tslInformation.Text = string.Empty;
+        }
+
+        private void AddObjectAtPlace(Vector3 ChosenPlace)
+        {
+            StopChoosing();
+            switch (AddedObject)
+            {
+                case AddedObjects.CollisionBox:
+                    AddCollisionBox(ChosenPlace);
+                    break;
+
+                case AddedObjects.TrackObject:
+                    AddTrackObject(ChosenPlace);
+                    break;
+
+                case AddedObjects.Mine:
+                    AddTrackMine(ChosenPlace);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Tells the camera's new speed, unless the status bar asks to pick a link's end or a place.
+        /// </summary>
+        private void RacingMapViewer_MouseWheel(object sender, MouseEventArgs e)
+        {
+            if (!IsChoosingLinkEnd && !RacingMapViewer.IsChoosingPlace)
+            {
+                tslInformation.Text = "Camera speed: " + RacingMapViewer.MapCamera.CameraSpeed.ToString("0");
+            }
+        }
+
         private void RacingMapViewer_MouseUp(object sender, MouseEventArgs e)
         {
+            ShowMovedObject();
+        }
+
+        /// <summary>
+        /// Once an object is let go, its properties show where it was moved, the race track is built again from the places its markers wrote,
+        /// and the move is recorded.
+        /// </summary>
+        private void ShowMovedObject()
+        {
+            RacingMapViewer.UpdateTrackMarkers();
+            pgCollisionBox.Refresh();
+            pgTrackMine.Refresh();
+
             if (RacingMapViewer.HasTrackChanged)
             {
                 RacingMapViewer.HasTrackChanged = false;
                 RacingMapViewer.ActiveMap.LoadTrack();
                 pgTrackObject.Refresh();
             }
+
+            RecordEdit();
         }
 
         #region Collision Boxes
 
+        private void ShowCollisionBoxes()
+        {
+            pgCollisionBox.SelectedObject = null;
+            lvCollisionsBoxes.Items.Clear();
+            for (int C = 0; C < RacingMapViewer.ActiveMap.GetCollisionBoxCount(); ++C)
+            {
+                lvCollisionsBoxes.Items.Add(new ListViewItem("Collision Box " + (lvCollisionsBoxes.Items.Count + 1)));
+            }
+        }
+
         private void btnAddCollisionBox_Click(object sender, EventArgs e)
         {
-            RacingMapViewer.ActiveMap.CreateCollisionBox();
+            StartChoosingPlace(AddedObjects.CollisionBox, "collision box");
+        }
+
+        private void AddCollisionBox(Vector3 GroundPosition)
+        {
+            CollisionBox NewCollisionBox = RacingMapViewer.ActiveMap.CreateCollisionBox();
+            NewCollisionBox.Position = GroundPosition - Vector3.UnitY * RacingMapViewer.GetGroundHeight(NewCollisionBox);
+            lvCollisionsBoxes.SelectedIndices.Clear();
             lvCollisionsBoxes.Items.Add(new ListViewItem("Collision Box " + (lvCollisionsBoxes.Items.Count + 1)));
+            lvCollisionsBoxes.Items[lvCollisionsBoxes.Items.Count - 1].Selected = true;
+            RecordEdit();
         }
 
         private void btnRemoveCollisionBox_Click(object sender, EventArgs e)
@@ -309,6 +672,8 @@ namespace ProjectEternity.Editors.RacingMapEditor
                 RacingMapViewer.ActiveMap.RemoveCollisionBox(lvCollisionsBoxes.SelectedIndices[0]);
                 lvCollisionsBoxes.Items.RemoveAt(lvCollisionsBoxes.SelectedIndices[0]);
                 pgCollisionBox.SelectedObject = null;
+                RacingMapViewer.SelectObject(null);
+                RecordEdit();
             }
         }
 
@@ -333,10 +698,11 @@ namespace ProjectEternity.Editors.RacingMapEditor
         {
             lvTrackObjects.Items.Clear();
             lsTrackLinks.Items.Clear();
+            lsTrackChoices.Items.Clear();
             pgTrackObject.SelectedObject = null;
             SelectedTrackObject = null;
             ListSelectedTrackObjectLink.Clear();
-            IsChoosingLinkEnd = false;
+            StopChoosing();
             RacingMapViewer.SelectedTrackLink = null;
             RacingMapViewer.ListTrackObjectMarker.Clear();
             RacingMapViewer.ListTrackWidthMarker.Clear();
@@ -344,6 +710,7 @@ namespace ProjectEternity.Editors.RacingMapEditor
 
             RaceTrackLayout Layout = RacingMapViewer.ActiveMap.Layout;
             pgTrackLayout.SelectedObject = Layout;
+            ChoiceCosts.Follow(Layout);
             if (Layout == null)
             {
                 return;
@@ -351,14 +718,9 @@ namespace ProjectEternity.Editors.RacingMapEditor
 
             foreach (RaceTrackObject ShownObject in Layout.GetAllObjects())
             {
-                lvTrackObjects.Items.Add(new ListViewItem(GetTrackObjectName(ShownObject)));
+                lvTrackObjects.Items.Add(new ListViewItem(RaceTrackLayout.GetObjectName(ShownObject)));
                 RacingMapViewer.ListTrackObjectMarker.Add(new TrackObjectMarker(RacingMapViewer.GraphicsDevice, RacingMapViewer.ActiveMap.ListView[0].Camera.Projection, ShownObject));
             }
-        }
-
-        private static string GetTrackObjectName(RaceTrackObject NamedObject)
-        {
-            return RaceTrackLayout.GetTypeName(NamedObject.ObjectType) + " " + NamedObject.ObjectIndex;
         }
 
         /// <summary>
@@ -420,18 +782,34 @@ namespace ProjectEternity.Editors.RacingMapEditor
 
             if (IsChoosingLinkEnd)
             {
-                IsChoosingLinkEnd = false;
-                tslInformation.Text = string.Empty;
-                RacingMapViewer.ActiveMap.Layout.AddLink(SelectedTrackObject, PickedObject);
+                StopChoosing();
+                OfferChoices(RacingMapViewer.ActiveMap.Layout.AddLink(SelectedTrackObject, PickedObject));
                 RacingMapViewer.ActiveMap.LoadTrack();
+                RecordEdit();
             }
 
             SelectTrackObject(PickedObject);
         }
 
         /// <summary>
-        /// Shows the object's properties and lists its links, those leaving it then those reaching it. The first one shows its width markers
-        /// until another is picked in the list.
+        /// Asks to add a choice for each link the new link makes a way to the next checkpoint, which the bots ignore otherwise.
+        /// </summary>
+        private void OfferChoices(RaceTrackLink NewLink)
+        {
+            foreach (RaceTrackLink IgnoredLink in new TrackBranchSearch(RacingMapViewer.ActiveMap.Layout, NewLink).ListIgnoredLink)
+            {
+                string StartName = RaceTrackLayout.GetObjectName(IgnoredLink.StartObject);
+                string Question = "The bots only take the links the choices of " + StartName + " name. Add a choice to " + RaceTrackLayout.GetObjectName(IgnoredLink.EndObject) + "?";
+                if (MessageBox.Show(this, Question, MapLogicName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                {
+                    RacingMapViewer.ActiveMap.Layout.AddChoice(IgnoredLink);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Shows the object's properties and lists its links, those leaving it then those reaching it, and its choices. The first link shows its
+        /// width markers until another is picked in the list.
         /// </summary>
         private void SelectTrackObject(RaceTrackObject SelectedObject)
         {
@@ -443,15 +821,16 @@ namespace ProjectEternity.Editors.RacingMapEditor
             foreach (RaceTrackLink LeavingLink in SelectedObject.ListLink)
             {
                 ListSelectedTrackObjectLink.Add(LeavingLink);
-                lsTrackLinks.Items.Add("To " + GetTrackObjectName(LeavingLink.EndObject));
+                lsTrackLinks.Items.Add("To " + RaceTrackLayout.GetObjectName(LeavingLink.EndObject));
             }
 
             foreach (RaceTrackLink ReachingLink in SelectedObject.ListIncomingLink)
             {
                 ListSelectedTrackObjectLink.Add(ReachingLink);
-                lsTrackLinks.Items.Add("From " + GetTrackObjectName(ReachingLink.StartObject));
+                lsTrackLinks.Items.Add("From " + RaceTrackLayout.GetObjectName(ReachingLink.StartObject));
             }
 
+            ShowTrackChoices();
             if (ListSelectedTrackObjectLink.Count > 0)
             {
                 SelectTrackLink(ListSelectedTrackObjectLink[0]);
@@ -502,30 +881,142 @@ namespace ProjectEternity.Editors.RacingMapEditor
             }
         }
 
-        /// <summary>
-        /// Adds an object of the type chosen. Placed after the selected object, along the link reaching it or its yaw, it is linked from it
-        /// when Link From Selected is checked. With no object selected, it is placed in front of the camera.
-        /// </summary>
-        private void btnAddTrackObject_Click(object sender, EventArgs e)
+        private void ShowTrackChoices()
         {
-            RaceTrackLayout Layout = RacingMapViewer.ActiveMap.Layout;
-            if (Layout == null || cboTrackObjectType.SelectedIndex < 0)
+            lsTrackChoices.Items.Clear();
+            foreach (RaceTrackChoice ListedChoice in SelectedTrackObject.ListChoice)
+            {
+                lsTrackChoices.Items.Add(GetChoiceText(ListedChoice));
+            }
+        }
+
+        private static string GetChoiceText(RaceTrackChoice ListedChoice)
+        {
+            string ChoiceText = "Choice: " + RaceTrackLayout.GetObjectName(ListedChoice.Destination) + ", weight " + ListedChoice.Weight;
+            if (ListedChoice.IsJump)
+            {
+                ChoiceText += ", jump";
+            }
+
+            return ChoiceText;
+        }
+
+        /// <summary>
+        /// Shows the choice's properties and its link in the viewport.
+        /// </summary>
+        private void lsTrackChoices_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (lsTrackChoices.SelectedIndex >= 0)
+            {
+                RaceTrackChoice SelectedChoice = SelectedTrackObject.ListChoice[lsTrackChoices.SelectedIndex];
+                SelectTrackLink(SelectedTrackObject.GetLinkTo(SelectedChoice.Destination));
+                pgTrackObject.SelectedObject = SelectedChoice;
+            }
+        }
+
+        /// <summary>
+        /// The link picked in the list when it leaves the selected object without a choice naming it yet. Otherwise tells what to pick and returns null.
+        /// </summary>
+        private RaceTrackLink GetLinkForChoice()
+        {
+            if (SelectedTrackObject == null || lsTrackLinks.SelectedIndex < 0 || lsTrackLinks.SelectedIndex >= SelectedTrackObject.ListLink.Count)
+            {
+                tslInformation.Text = "Select a link that leaves the object, a \"To\" link, for the choice to take.";
+                return null;
+            }
+
+            RaceTrackLink SelectedLink = SelectedTrackObject.ListLink[lsTrackLinks.SelectedIndex];
+            foreach (RaceTrackChoice ObjectChoice in SelectedTrackObject.ListChoice)
+            {
+                if (ObjectChoice.Destination == SelectedLink.EndObject)
+                {
+                    tslInformation.Text = "A choice already takes this link.";
+                    return null;
+                }
+            }
+
+            tslInformation.Text = string.Empty;
+            return SelectedLink;
+        }
+
+        private void btnAddTrackChoice_Click(object sender, EventArgs e)
+        {
+            RaceTrackLink ChosenLink = GetLinkForChoice();
+            if (ChosenLink == null)
             {
                 return;
             }
 
-            System.Numerics.Vector3 NewLocation;
-            if (SelectedTrackObject == null)
+            if (RacingMapViewer.ActiveMap.Layout.GetChoiceCheckpointIndex(SelectedTrackObject) < 0)
             {
-                Camera3D MapCamera = RacingMapViewer.ActiveMap.ListView[0].Camera;
-                NewLocation = TrackEditorSpace.ToSimulationUnits(MapCamera.CameraPosition3D + MapCamera.Forward * NewObjectDistanceFromCamera);
-            }
-            else
-            {
-                NewLocation = SelectedTrackObject.Location + GetForwardFromSelectedObject() * NewObjectSpacing;
+                tslInformation.Text = RaceTrackLayout.GetObjectName(SelectedTrackObject) + " is on the way to no checkpoint. Link it first.";
+                return;
             }
 
-            RaceTrackObject NewObject = Layout.AddObject(ListAddableTrackObjectType[cboTrackObjectType.SelectedIndex], NewLocation);
+            RacingMapViewer.ActiveMap.Layout.AddChoice(ChosenLink);
+            ShowEditedChoices(SelectedTrackObject.ListChoice.Count - 1);
+        }
+
+        /// <summary>
+        /// The selected choice takes the selected link instead of its own.
+        /// </summary>
+        private void btnRedirectTrackChoice_Click(object sender, EventArgs e)
+        {
+            int ChoiceIndex = lsTrackChoices.SelectedIndex;
+            if (ChoiceIndex < 0)
+            {
+                tslInformation.Text = "Select the choice to change, and the link it should take.";
+                return;
+            }
+
+            RaceTrackLink ChosenLink = GetLinkForChoice();
+            if (ChosenLink != null)
+            {
+                SelectedTrackObject.ListChoice[ChoiceIndex].SetDestination(ChosenLink.EndObject);
+                ShowEditedChoices(ChoiceIndex);
+            }
+        }
+
+        private void btnRemoveTrackChoice_Click(object sender, EventArgs e)
+        {
+            if (lsTrackChoices.SelectedIndex >= 0)
+            {
+                RacingMapViewer.ActiveMap.Layout.RemoveChoice(SelectedTrackObject.ListChoice[lsTrackChoices.SelectedIndex]);
+                pgTrackObject.SelectedObject = SelectedTrackObject;
+                ShowEditedChoices(-1);
+            }
+        }
+
+        /// <summary>
+        /// Builds the race track again after its choices were edited, and lists them with the one at the index selected, or none for -1.
+        /// </summary>
+        private void ShowEditedChoices(int SelectedChoiceIndex)
+        {
+            RacingMapViewer.ActiveMap.LoadTrack();
+            RecordEdit();
+            ShowTrackChoices();
+            lsTrackChoices.SelectedIndex = SelectedChoiceIndex;
+        }
+
+        private void btnAddTrackObject_Click(object sender, EventArgs e)
+        {
+            if (RacingMapViewer.ActiveMap.Layout == null || cboTrackObjectType.SelectedIndex < 0)
+            {
+                return;
+            }
+
+            AddedTrackObjectType = ListAddableTrackObjectType[cboTrackObjectType.SelectedIndex];
+            StartChoosingPlace(AddedObjects.TrackObject, RaceTrackLayout.GetTypeName(AddedTrackObjectType));
+        }
+
+        /// <summary>
+        /// Adds an object of the type chosen over the ground position. It is linked from the selected object when Link From Selected is checked.
+        /// </summary>
+        private void AddTrackObject(Vector3 GroundPosition)
+        {
+            RaceTrackLayout Layout = RacingMapViewer.ActiveMap.Layout;
+            Vector3 NewPosition = GroundPosition - Vector3.UnitY * TrackObjectMarker.GetGroundHeight(AddedTrackObjectType);
+            RaceTrackObject NewObject = Layout.AddObject(AddedTrackObjectType, TrackEditorSpace.ToSimulationUnits(NewPosition));
             if (SelectedTrackObject != null && cbLinkFromSelected.Checked)
             {
                 Layout.AddLink(SelectedTrackObject, NewObject);
@@ -534,25 +1025,7 @@ namespace ProjectEternity.Editors.RacingMapEditor
             RacingMapViewer.ActiveMap.LoadTrack();
             ShowTrackLayout();
             SelectTrackObjectInList(NewObject);
-        }
-
-        /// <summary>
-        /// The horizontal way the track goes at the selected object: along the first link reaching it, or its yaw when none does.
-        /// </summary>
-        private System.Numerics.Vector3 GetForwardFromSelectedObject()
-        {
-            if (SelectedTrackObject.ListIncomingLink.Count > 0)
-            {
-                RaceTrackLink ReachingLink = SelectedTrackObject.ListIncomingLink[0];
-                System.Numerics.Vector3 Span = ReachingLink.EndObject.Location - ReachingLink.StartObject.Location;
-                Span.Z = 0f;
-                if (Span.LengthSquared() > 0f)
-                {
-                    return System.Numerics.Vector3.Normalize(Span);
-                }
-            }
-
-            return SelectedTrackObject.GetYawDirection();
+            RecordEdit();
         }
 
         private void SelectTrackObjectInList(RaceTrackObject ListedObject)
@@ -574,6 +1047,7 @@ namespace ProjectEternity.Editors.RacingMapEditor
                 RacingMapViewer.ActiveMap.Layout.RemoveObject(SelectedTrackObject);
                 RacingMapViewer.ActiveMap.LoadTrack();
                 ShowTrackLayout();
+                RecordEdit();
             }
         }
 
@@ -584,8 +1058,9 @@ namespace ProjectEternity.Editors.RacingMapEditor
         {
             if (SelectedTrackObject != null)
             {
+                RacingMapViewer.IsChoosingPlace = false;
                 IsChoosingLinkEnd = true;
-                tslInformation.Text = "Pick the object the link from " + GetTrackObjectName(SelectedTrackObject) + " goes to.";
+                tslInformation.Text = "Pick the object the link from " + RaceTrackLayout.GetObjectName(SelectedTrackObject) + " goes to.";
             }
         }
 
@@ -596,11 +1071,12 @@ namespace ProjectEternity.Editors.RacingMapEditor
                 RacingMapViewer.ActiveMap.Layout.RemoveLink(ListSelectedTrackObjectLink[lsTrackLinks.SelectedIndex]);
                 RacingMapViewer.ActiveMap.LoadTrack();
                 SelectTrackObject(SelectedTrackObject);
+                RecordEdit();
             }
         }
 
         /// <summary>
-        /// A place typed in moves the markers, and the race track is built again.
+        /// A place typed in moves the markers, and the race track is built again. A choice's text and cost show its new values.
         /// </summary>
         private void pgTrackObject_PropertyValueChanged(object s, PropertyValueChangedEventArgs e)
         {
@@ -615,16 +1091,41 @@ namespace ProjectEternity.Editors.RacingMapEditor
             }
 
             RacingMapViewer.ActiveMap.LoadTrack();
+            RecordEdit();
+            pgTrackObject.Refresh();
+            for (int C = 0; C < lsTrackChoices.Items.Count; ++C)
+            {
+                lsTrackChoices.Items[C] = GetChoiceText(SelectedTrackObject.ListChoice[C]);
+            }
         }
 
         #endregion
 
         #region Mines
 
+        private void ShowTrackMines()
+        {
+            pgTrackMine.SelectedObject = null;
+            lvTrackMines.Items.Clear();
+            for (int M = 0; M < RacingMapViewer.ActiveMap.GetTrackMineCount(); ++M)
+            {
+                lvTrackMines.Items.Add(new ListViewItem("Mine " + (lvTrackMines.Items.Count + 1)));
+            }
+        }
+
         private void btnAddTrackMine_Click(object sender, EventArgs e)
         {
-            RacingMapViewer.ActiveMap.CreateTrackMine();
+            StartChoosingPlace(AddedObjects.Mine, "mine");
+        }
+
+        private void AddTrackMine(Vector3 GroundPosition)
+        {
+            TrackMine NewTrackMine = RacingMapViewer.ActiveMap.CreateTrackMine();
+            NewTrackMine.Position = GroundPosition - Vector3.UnitY * RacingMapViewer.GetGroundHeight(NewTrackMine);
+            lvTrackMines.SelectedIndices.Clear();
             lvTrackMines.Items.Add(new ListViewItem("Mine " + (lvTrackMines.Items.Count + 1)));
+            lvTrackMines.Items[lvTrackMines.Items.Count - 1].Selected = true;
+            RecordEdit();
         }
 
         private void btnRemoveTrackMine_Click(object sender, EventArgs e)
@@ -634,6 +1135,8 @@ namespace ProjectEternity.Editors.RacingMapEditor
                 RacingMapViewer.ActiveMap.RemoveTrackMine(lvTrackMines.SelectedIndices[0]);
                 lvTrackMines.Items.RemoveAt(lvTrackMines.SelectedIndices[0]);
                 pgTrackMine.SelectedObject = null;
+                RacingMapViewer.SelectObject(null);
+                RecordEdit();
             }
         }
 

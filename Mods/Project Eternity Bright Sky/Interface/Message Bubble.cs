@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int AreaHeight = 0x1A0;
         private const int ScreenMargin = 0x10;
         private const int TailHalfWidth = 8;
-        private const int TailLength = 0x40;
+        private const int DefaultTailLength = 0x40;
         private const int PaperTileSize = 0x80;
         private const float MirrorRange = 4f;
         private const float DimShade = 0x60 / 128f;
@@ -73,6 +73,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int TailX;
         public int TailY;
         public int TailToX;
+        public int TailLength;
         public int TailToY;
         public Point TailLeft;
         public Point TailRight;
@@ -115,6 +116,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TailX = 0x12C;
             TailY = 0xC8;
             TailToX = 0x140;
+            TailLength = DefaultTailLength;
             TailToY = 0xC8;
             TailLeft = Point.Zero;
             TailRight = Point.Zero;

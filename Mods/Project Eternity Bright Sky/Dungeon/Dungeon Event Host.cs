@@ -66,6 +66,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         void TurnPlayer(float Facing);
 
         /// <summary>
+        /// _SYNC_CHARA_CHARA on the main character: the player is drawn with this world, that of the frame it hangs from, until it is released.
+        /// </summary>
+        void HangPlayer(Matrix PlayerWorld);
+        void ReleasePlayer();
+
+        /// <summary>
         /// _SET_STATUS_ERR: the trap's ailment, then a small hit once play resumes.
         /// </summary>
         void SetTrapAilment(DungeonPlayer.Ailments Ailment);
@@ -74,6 +80,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _BOM_SET: the trap's explosion on Toan.
         /// </summary>
         void SetTrapBomb();
+
+        /// <summary>
+        /// _GET_GATEKEY_NO: the item number of the key the floor's gate takes.
+        /// </summary>
+        int GetGateKeyItem();
 
         /// <summary>
         /// The floor Toan is on, counted from 1, for the Happy Clown's set.
@@ -112,17 +123,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         void SetObjectShown(string ObjectName, bool IsShown);
 
         /// <summary>
-        /// _OBJ_DRAW on a whole fixed part (_HOBJ_FIXPARTS with no frame name): the map's GROUND line, counted from 0, shown or hidden.
+        /// _OBJ_DRAW, _SET_OBJ_POS, _SET_OBJ_ROT, _SET_OBJ_SCALE and their readings on a handle of _HOBJ_FIXPARTS or _HOBJ_INTERIORPARTS: the
+        /// map's part by its number, whole when FrameName is empty, or its frame of that name.
         /// </summary>
-        void SetGroundPartShown(int GroundPart, bool IsShown);
+        void SetMapPartShown(int PartIndex, string FrameName, bool IsShown);
+        void SetMapPartPosition(int PartIndex, string FrameName, Vector3 Position);
+        void SetMapPartRotation(int PartIndex, string FrameName, Vector3 Rotation);
+        void SetMapPartScale(int PartIndex, string FrameName, Vector3 Scale);
+        Vector3 GetMapPartPosition(int PartIndex, string FrameName);
+        Vector3 GetMapPartRotation(int PartIndex, string FrameName);
+
+        /// <summary>
+        /// get_obj_world_pos on such a handle: where the part or its frame stands on the map.
+        /// </summary>
+        Vector3 GetMapPartWorldPosition(int PartIndex, string FrameName);
 
         /// <summary>
         /// _SET_OBJ_POS on a handle of _HOBJ_EDITPARTS: the frame of the town's georama part of the plot moves by Offset in its parent.
         /// </summary>
         void SetGeoramaObjectOffset(int Plot, string FrameName, Vector3 Offset);
+        void SetGeoramaObjectRotation(int Plot, string FrameName, Vector3 Rotation);
 
         /// <summary>
-        /// _SET_OBJHDL_ROT and the object animations: the object's turn (radians about X, Y and Z) in place of its own.
+        /// _SET_OBJHDL_ROT and the object animations: the object's turn (radians about X, Y and Z), after its own.
         /// </summary>
         void SetObjectRotation(string ObjectName, Vector3 Rotation);
 
@@ -141,6 +164,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _SET_FLOOR_TITLE (FloorTitleOn): the floor's title shows again.
         /// </summary>
         void ShowFloorTitle();
+
+        /// <summary>
+        /// _GO_DUNGEON: the floor's title and the HUD's slide start over, the title still not drawn when the script turned it off.
+        /// </summary>
+        void StartFloorPlay();
 
         /// <summary>
         /// _SET_FLOOR_TITLE_OFF: the floor's title is not drawn until the next floor.
@@ -184,6 +212,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The lights of the map shown, which _SET_LIGHT and _SET_AMBIENT start from.
         /// </summary>
         DungeonLighting GetLighting();
+
+        /// <summary>
+        /// The wind the main character's cloths take, and with it the event's (EdEventNPCStep); null where there is none, as indoors and in a dungeon.
+        /// </summary>
+        DungeonWind GetClothWind();
 
         /// <summary>
         /// _SET_CLOCK: the town clock set to that hour of the day, which lights the map shown with its light presets (none for a dungeon).
@@ -350,6 +383,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// EdInitVilagerPosition).
         /// </summary>
         void LoadVillagers();
+
+        /// <summary>
+        /// _LOAD_FISHING_DATA: a fishing spot (FishingSpot.Spots) between two corners, with the height of its water and of the ground under it.
+        /// </summary>
+        void LoadFishingSpot(int Spot, float X1, float Z1, float X2, float Z2, float WaterLevel, float GroundLevel);
+
+        /// <summary>
+        /// _INIT_FISH: its fish start in the middle of a rectangle.
+        /// </summary>
+        void PlaceFish(float X1, float Z1, float X2, float Z2);
+
+        /// <summary>
+        /// _SET_FISHING_ESA, _GOTO_FISHING (with the character _LOAD_MAIN_CHARA gave the rod to) and _EXIT_FISHING.
+        /// </summary>
+        void SetFishingBait(int ItemNumber);
+        void StartFishing(DungeonEventCharacter Character);
+        void EndFishing();
+
+        /// <summary>
+        /// The map's talk messages, which tell a catch too; and whether a program runs.
+        /// </summary>
+        byte[] GetTalkMessages();
+        bool IsEventRunning();
 
         /// <summary>
         /// _LOAD_IN_VILLAGER and _LOAD_OUT_VILLAGER: the villager in the slot with its character (chara/name.chr), standing where it is put, and

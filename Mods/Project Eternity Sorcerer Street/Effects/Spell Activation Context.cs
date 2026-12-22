@@ -1,4 +1,5 @@
-﻿using ProjectEternity.Core.Item;
+﻿using ProjectEternity.Core;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -22,6 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Card SelectedCard;
         public string SelectedCardType;
         public CardLocations Location;
+        private int SharedRoll = -1;
 
         public SpellActivationContext(Player SpellUser, SpellCard HandSpell)
         {
@@ -73,6 +75,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Target = SpellUser;
             }
+        }
+
+        public int GetSharedRoll(int SideCount)
+        {
+            if (SharedRoll < 0)
+            {
+                SharedRoll = RandomHelper.Next(int.MaxValue);
+            }
+
+            return SharedRoll % SideCount;
         }
     }
 }

@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Difficulty = CounteractRules.GetLevelDifficulty(FormSpell.SpellUser.Level);
                 }
 
-                StrikeDegree Degree = PracticeMath.Degree(Natural, Modifier, Penalty, Difficulty);
+                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", Natural, Modifier, Penalty, Difficulty);
                 int Rank = PracticeMath.CantripRank(Character.Level);
                 string FormName = FormSpell.CastSpell.Name;
                 Character.Combat.StrikesThisTurn++;

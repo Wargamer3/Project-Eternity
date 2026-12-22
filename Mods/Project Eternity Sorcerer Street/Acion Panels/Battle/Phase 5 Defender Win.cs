@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private double AITimer;
         private int TollPaid;
-        private bool WaitingForBattleQuote;
+        private bool WaitingForBattleMessages;
         private bool WaitingForTollQuotes;
 
         public ActionPanelBattleDefenderWinPhase(SorcererStreetMap Map)
@@ -25,19 +25,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            ActivePlayer = Map.ListPlayer[Map.GlobalSorcererStreetBattleContext.InvaderCreature.PlayerIndex];
+            BattleCreatureInfo Invader = Map.GlobalSorcererStreetBattleContext.InvaderCreature;
+            ActivePlayer = Map.ListPlayer[Invader.PlayerIndex];
+            bool InvaderSurvived = Invader.Creature.CurrentHP > 0;
             if (Map.ActiveSpellInvasion != null)
             {
                 Map.ActiveSpellInvasion.ApplyOutcome(Map);
+                ShowInvaderLostMessage(Invader, InvaderSurvived, out _);
             }
             else
             {
+                BattleCreatureRelocation.SendSurvivingInvaderToHand(Invader);
                 BattleCreatureRelocation.RelocateDisplacedCreatures(Map);
-                WaitingForBattleQuote = ActionPanelBattleResultPhase.ShowBoardResultQuote(Map);
-                if (!WaitingForBattleQuote)
+                bool BattleQuoteShown = ActionPanelBattleResultPhase.ShowBoardResultQuote(Map);
+                ShowInvaderLostMessage(Invader, InvaderSurvived, out bool InvaderLostMessageShown);
+                WaitingForBattleMessages = BattleQuoteShown || InvaderLostMessageShown;
+                if (!WaitingForBattleMessages)
                 {
                     ShowTollQuotesOrPay();
                 }
+            }
+        }
+
+        private void ShowInvaderLostMessage(BattleCreatureInfo Invader, bool InvaderSurvived, out bool MessageShown)
+        {
+            MessageShown = InvaderSurvived && Invader.Creature.CurrentHP <= 0 && Invader.ExitDestination == SorcererStreetBattleContext.BattleExitDestinations.Hand;
+            if (MessageShown)
+            {
+                string LostMessage = Invader.Owner.Name + "'s\n" + Invader.Creature.Name + "\ncould not return to the hand\nand was destroyed.";
+                AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, Invader.PlayerIndex, LostMessage, null));
             }
         }
 
@@ -54,9 +70,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (WaitingForBattleQuote)
+            if (WaitingForBattleMessages)
             {
-                WaitingForBattleQuote = false;
+                WaitingForBattleMessages = false;
                 ShowTollQuotesOrPay();
                 return;
             }

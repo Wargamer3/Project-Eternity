@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private const string DirectoryPath = "User data/Saves/Life Sim";
         private const string Signature = "Life Sim Character";
-        private const int Format = 14;
+        private const int Format = 15;
 
         public readonly Guid Id;
         public readonly string World;

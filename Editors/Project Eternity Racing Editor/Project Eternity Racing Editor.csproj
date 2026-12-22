@@ -26,7 +26,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="Race Track Check.cs" />
     <Compile Include="Racing Map Viewer.cs" />
+    <Compile Include="Test Race Dialog.cs" />
+    <Compile Include="Test Race Dialog.Designer.cs" DependentUpon="Test Race Dialog.cs" />
+    <Compile Include="Track Branch Search.cs" />
+    <Compile Include="Track Choice Costs.cs" />
     <Compile Include="Track Editor Space.cs" />
     <Compile Include="Track Layout Drawer.cs" />
     <Compile Include="Track Marker Cube.cs" />

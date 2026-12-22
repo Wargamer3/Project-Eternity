@@ -40,6 +40,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly PartyBag Bag;
         public readonly DarkCloud2ItemTable ItemTable;
         public readonly Random UseRandom;
+
+        /// <summary>
+        /// The floor's task, set by the screen: healing counts against it.
+        /// </summary>
+        public ActionFloorTask FloorTask;
         public ActionPartyMember Member;
         public ActionPartyMember Max;
         public ActionPartyMember Monica;
@@ -168,7 +173,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Member.HP = CurrentHP;
             int Sound;
-            int Used = DarkCloud2ItemUse.Use(Slot, ItemTable, Target, Member, TargetWeapon, Max, Monica, true, UseRandom, out Sound);
+            int Used = DarkCloud2ItemUse.Use(Slot, ItemTable, Target, Member, TargetWeapon, Max, Monica, true, UseRandom, FloorTask, out Sound);
             CurrentHP = Member.HP;
             if (Used == 0)
             {

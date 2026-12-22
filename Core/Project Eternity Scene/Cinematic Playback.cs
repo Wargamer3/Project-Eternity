@@ -34,6 +34,12 @@ namespace ProjectEternity.Core.Scene
 
         private const int OverlayCanvasWidth = 1280;
         private const int OverlayCanvasHeight = 720;
+        private const float SceneNearPlane = 0.02f;
+        private const float SceneFarPlane = 5000;
+        // Time the rest of a page's motion takes once the player asks for the next page.
+        private const int PageSkipDuration = 15;
+        // Frames a mouth stays closed, then open, while the text of a line without a voice appears.
+        private const int TextMouthFrames = 6;
         // The scene the playback starts with, then each scene it chains to, loaded before the first one plays.
         private readonly List<CinematicStage> ListStage;
         private CinematicStage Stage;
@@ -43,9 +49,14 @@ namespace ProjectEternity.Core.Scene
         private readonly string StoryPlayerModelPath;
         private readonly string StoryPlayerPortraitAnimationPath;
         private readonly ContentManager Content;
+        // The game world the scene plays in; null when the scene plays alone.
+        private readonly ICinematicWorld World;
+        private readonly List<CinematicWorldCharacter> ListLentCharacter;
         private readonly GraphicsDevice Device;
         private readonly AlphaTestEffect ModelEffect;
         private readonly AnimatedModelDrawBatch ModelDrawBatch;
+        private readonly ModelShadowVolumes ShadowVolumes;
+        private readonly SceneStagePicture StagePicture;
         private readonly Texture2D FadeTexture;
         private readonly Dictionary<string, SceneOverlay> DicVisibleOverlay;
         private readonly List<SceneOverlay> ListVisibleOverlay;
@@ -61,18 +72,31 @@ namespace ProjectEternity.Core.Scene
         private FMODSound PlayingVoice;
         private QuotePlayback BoxAnimation;
         private string LoadedBoxAnimationPath = "";
+        // A box can set the speed of its text on its own timeline; the dialogue's speed is used otherwise.
+        private bool BoxSetsTextSpeed;
+        private float BoxLettersPerFrame;
+        private bool BoxShowsSpacesAtOnce;
         private QuotePlayback PortraitAnimation;
         private string LoadedPortraitAnimationPath = "";
         private double VoiceDelayFrames;
         private bool VoicePending;
+        // Time since the page appeared; its voice starts after its delay.
+        private double DialoguePageFrames;
 
         private SceneDialoguePage DialoguePage => ActiveDialogue.ListPage[DialoguePageIndex];
-        private double FullDialogueRevealFrames => DialoguePage.Text.Length * Convert.ToDouble(ActiveDialogue.RevealFramesPerCharacter);
+        private double FullDialogueRevealFrames => GetTimedCharacterCount(DialoguePage.Text) * Convert.ToDouble(ActiveDialogue.RevealFramesPerCharacter);
         private double FrameRemainder;
         private double IdleSeconds;
         private double DialogueHoldFrames;
         private double DialogueCursorFrames;
         private int[] ArrayDialogueHoldFramesAtCue;
+        // The timeline of the page on screen; null while the scene's own timeline or a page without one plays.
+        private SceneMotionSegment PageMotion;
+        private double PageMotionFrames;
+        // Page motion frames played per frame while the player skips to the next page; 0 when they don't.
+        private double PageSkipSpeed;
+        // Length of the page timelines played so far; the scene frame plus this is the story frame of the motion.
+        private int StoryOffset;
         private double FadeWaitFrames;
         private SceneFade ClosingFade;
         private VideoPlayer ScenePlayer;
@@ -80,6 +104,9 @@ namespace ProjectEternity.Core.Scene
         private SceneVideo PlayingVideoCue;
         private bool VideoFrameHeld;
         private TimeSpan VideoStartPosition;
+        private readonly ModelLibrary Library;
+        // A view an editor looks through instead of the scene's cameras. It shows the stage alone, without shake, video, overlay, dialogue or fade; null for the scene's own cameras.
+        public SceneCameraPose FreeCamera;
 
         public int Frame { get; private set; }
         public string PlayingScenePath { get; private set; } = string.Empty;
@@ -93,8 +120,48 @@ namespace ProjectEternity.Core.Scene
         public string PendingSignal { get; private set; } = "";
         public event EventHandler SignalRequested;
 
-        public CinematicPlayback(CinematicScene Scene, GraphicsDevice Device, ContentManager Content, string StoryPlayerName = "", string StoryPlayerModelPath = "", string StoryPlayerPortraitAnimationPath = "")
+        // The page whose timeline is playing, and the frame it is on.
+        public SceneDialoguePage MovingPage
         {
+            get
+            {
+                if (PageMotion == null)
+                {
+                    return null;
+                }
+
+                return PageMotion.Page;
+            }
+        }
+
+        public int PageFrame
+        {
+            get
+            {
+                return Convert.ToInt32(Math.Floor(PageMotionFrames));
+            }
+        }
+
+        public CinematicPlayback(CinematicScene Scene, GraphicsDevice Device, ContentManager Content, string StoryPlayerName = "", string StoryPlayerModelPath = "", string StoryPlayerPortraitAnimationPath = "")
+            : this(Scene, Device, Content, StoryPlayerName, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, null)
+        {
+        }
+
+        public CinematicPlayback(CinematicScene Scene, GraphicsDevice Device, ContentManager Content, string StoryPlayerName, string StoryPlayerModelPath, string StoryPlayerPortraitAnimationPath, ICinematicWorld World)
+            : this(Scene, Device, Content, StoryPlayerName, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, World, new ModelLibrary())
+        {
+            // The models are made: a game has no more use for their files.
+            Library.Clear();
+        }
+
+        /// <summary>
+        /// Plays a scene whose model files stay in the caller's library, for an editor that loads the same scene again after each change.
+        /// </summary>
+        public CinematicPlayback(CinematicScene Scene, GraphicsDevice Device, ContentManager Content, string StoryPlayerName, string StoryPlayerModelPath, string StoryPlayerPortraitAnimationPath, ICinematicWorld World, ModelLibrary Library)
+        {
+            this.World = World;
+            this.Library = Library;
+            ListLentCharacter = new List<CinematicWorldCharacter>();
             this.StoryPlayerName = StoryPlayerName;
             this.StoryPlayerModelPath = StoryPlayerModelPath;
             this.StoryPlayerPortraitAnimationPath = StoryPlayerPortraitAnimationPath;
@@ -103,6 +170,8 @@ namespace ProjectEternity.Core.Scene
             this.Content = Content;
             ModelEffect = new AlphaTestEffect(Device);
             ModelDrawBatch = new AnimatedModelDrawBatch(Device);
+            ShadowVolumes = new ModelShadowVolumes(Device);
+            StagePicture = new SceneStagePicture(Device);
             FadeTexture = Content.Load<Texture2D>("Pixel");
             DicVisibleOverlay = new Dictionary<string, SceneOverlay>(StringComparer.Ordinal);
             ListVisibleOverlay = new List<SceneOverlay>();
@@ -116,7 +185,7 @@ namespace ProjectEternity.Core.Scene
                 DicDialogueTimelineByType[OwnedTimeline.Key] = OwnedTimeline.Value;
             }
 
-            ListStage.Add(new CinematicStage(Scene, string.Empty, Device, Content, DicDialogueTimelineByType, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath));
+            ListStage.Add(new CinematicStage(Scene, string.Empty, Device, Content, DicDialogueTimelineByType, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, World, ListLentCharacter, Library));
             Audio.LoadSounds(Scene);
             for (int S = 0; S < ListStage.Count; S++)
             {
@@ -127,14 +196,32 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
+            PrepareStagePicture();
             SetStage(ListStage[0]);
+            Stage.StartFromWorld();
+        }
+
+        private void PrepareStagePicture()
+        {
+            bool UsesFocus = false;
+            bool UsesColors = false;
+            foreach (CinematicStage LoadedStage in ListStage)
+            {
+                UsesFocus |= LoadedStage.ListCameraFocus.Count > 0;
+                UsesColors |= LoadedStage.ListColorGrade.Count > 0;
+            }
+
+            if (UsesFocus || UsesColors)
+            {
+                StagePicture.Prepare(UsesFocus, UsesColors);
+            }
         }
 
         private CinematicStage LoadChainedStage(string ScenePath)
         {
             CinematicScene ChainedScene = new CinematicScene(GetContentPath(ScenePath));
             Audio.LoadSounds(ChainedScene);
-            return new CinematicStage(ChainedScene, ScenePath, Device, Content, DicDialogueTimelineByType, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath);
+            return new CinematicStage(ChainedScene, ScenePath, Device, Content, DicDialogueTimelineByType, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, World, ListLentCharacter, Library);
         }
 
         private CinematicStage GetLoadedStage(string ScenePath)
@@ -152,10 +239,16 @@ namespace ProjectEternity.Core.Scene
 
         private void SetStage(CinematicStage NextStage)
         {
+            if (Stage != null)
+            {
+                Stage.ReleaseToWorld();
+            }
+
             Stage = NextStage;
+            Stage.TakeFromWorld();
             Scene = NextStage.Scene;
             PlayingScenePath = NextStage.ScenePath;
-            ArrayDialogueHoldFramesAtCue = new int[Math.Max(0, Scene.FrameCount)];
+            ArrayDialogueHoldFramesAtCue = new int[NextStage.Motion.StoryLength];
         }
 
         private string GetContentPath(string AssetPath)
@@ -167,9 +260,16 @@ namespace ProjectEternity.Core.Scene
         {
             ResetToFirstScene();
             SetFrame(StartFrame);
-            Audio.PlayMusicAtFrame(Scene.ListAudio, Frame);
-            Audio.PlaySoundsAtFrame(Scene.ListAudio, Frame);
+            StartAudioAt(Frame + StoryOffset);
             StartFramePlayback();
+        }
+
+        // The music and sounds started before a story frame go on from there.
+        private void StartAudioAt(int StoryFrame)
+        {
+            List<SceneAudio> ListStoryAudio = Stage.Motion.GetStoryAudio();
+            Audio.PlayMusicAtFrame(ListStoryAudio, StoryFrame);
+            Audio.PlaySoundsAtFrame(ListStoryAudio, StoryFrame);
         }
 
         private void StartFramePlayback()
@@ -200,15 +300,68 @@ namespace ProjectEternity.Core.Scene
                 if (ActiveDialogue.WaitForConfirm)
                 {
                     DialoguePageIndex = 0;
+                    DialoguePageFrames = 0;
+                    if (ActiveDialogue.Frame == Frame)
+                    {
+                        ScrubToFirstPageMotion();
+                    }
                 }
                 else
                 {
                     UpdateTimedDialogue(false);
                 }
-                DialogueRevealFrames = FullDialogueRevealFrames;
             }
             LoadDialogueAnimations();
+            if (ActiveDialogue != null)
+            {
+                DialogueRevealFrames = FullDialogueRevealFrames;
+            }
             UpdateAnimations(false);
+        }
+
+        /// <summary>
+        /// Shows a frame of a dialogue page's timeline. The pages before it are played through.
+        /// </summary>
+        public void ScrubToPage(SceneDialogue Dialogue, int PageIndex, int PageFrame)
+        {
+            ResetToFirstScene();
+            SetFrame(Dialogue.Frame);
+            StartVideoAtFrame(true);
+            ActiveDialogue = Dialogue;
+            DialoguePageIndex = PageIndex;
+            StoryOffset = Stage.Motion.GetPageStoryFrame(Dialogue, PageIndex, 0) - Frame;
+            PageMotion = Stage.Motion.GetPageSegment(DialoguePage);
+            if (PageMotion != null)
+            {
+                PageMotionFrames = Math.Min(PageFrame, PageMotion.Length);
+            }
+
+            IdleSeconds += PageFrame / Timeline.FramesPerSeconds;
+            DialoguePageFrames = PageFrame;
+            LoadDialogueAnimations();
+            DialogueRevealFrames = FullDialogueRevealFrames;
+            UpdateAnimations(false);
+        }
+
+        /// <summary>
+        /// Plays the scene from a frame of a dialogue page's timeline.
+        /// </summary>
+        public void PlayFromPage(SceneDialogue Dialogue, int PageIndex, int PageFrame)
+        {
+            ResetToFirstScene();
+            SetFrame(Dialogue.Frame);
+            int StoryFrame = Stage.Motion.GetPageStoryFrame(Dialogue, PageIndex, PageFrame);
+            if (Stage.Motion.GetPageSegment(Dialogue.ListPage[PageIndex]) == null)
+            {
+                // A page without a timeline comes after the cues of the frame it waits on.
+                StoryFrame++;
+            }
+
+            StartAudioAt(StoryFrame);
+            StartVideoAtFrame(false);
+            StoryOffset = Stage.Motion.GetPageStoryFrame(Dialogue, PageIndex, 0) - Frame;
+            StartDialogue(Dialogue, PageIndex, PageFrame);
+            UpdateAnimations(true);
         }
 
         private void ResetToFirstScene()
@@ -238,6 +391,7 @@ namespace ProjectEternity.Core.Scene
 
             ClearStage();
             SetStage(NextStage);
+            Stage.StartFromWorld();
             SetFrame(0);
             StartFramePlayback();
             return true;
@@ -255,6 +409,10 @@ namespace ProjectEternity.Core.Scene
             IdleSeconds = Frame / Timeline.FramesPerSeconds;
             DialogueHoldFrames = 0;
             Array.Clear(ArrayDialogueHoldFramesAtCue, 0, ArrayDialogueHoldFramesAtCue.Length);
+            PageMotion = null;
+            PageMotionFrames = 0;
+            PageSkipSpeed = 0;
+            StoryOffset = Stage.Motion.GetStoryOffset(Frame);
             WaitingForConfirm = false;
             Finished = Scene.FrameCount <= 0;
             ActiveDialogue = null;
@@ -294,7 +452,9 @@ namespace ProjectEternity.Core.Scene
 
             if (WaitingForConfirm)
             {
-                DialogueHoldFrames += ElapsedSeconds * Timeline.FramesPerSeconds;
+                double ElapsedFrames = ElapsedSeconds * Timeline.FramesPerSeconds;
+                // The clips keep playing through the dialogue: a page's motion advances their clock itself, the rest of the wait is held time.
+                DialogueHoldFrames += ElapsedFrames - AdvancePageMotion(ElapsedFrames);
                 DialogueCursorFrames += ElapsedSeconds * Timeline.FramesPerSeconds;
                 UpdateDialogueVoice(ElapsedSeconds);
                 UpdateWaitingDialogue(ElapsedSeconds, ConfirmPressed, ConfirmHeld);
@@ -355,7 +515,7 @@ namespace ProjectEternity.Core.Scene
                 Frame++;
                 // Cue times stay on the scene clock. Clip sampling includes time spent in dialogue.
                 DialogueHoldFrames = Math.Floor(DialogueHoldFrames);
-                ArrayDialogueHoldFramesAtCue[Frame] = Convert.ToInt32(DialogueHoldFrames);
+                ArrayDialogueHoldFramesAtCue[Frame + StoryOffset] = Convert.ToInt32(DialogueHoldFrames);
                 if (GetVideoCue(Frame) != PlayingVideoCue)
                 {
                     StartVideoAtFrame(false);
@@ -463,7 +623,7 @@ namespace ProjectEternity.Core.Scene
             // The sounds started under the video end with it; the music the scene has at the end frame plays from there.
             Audio.StopAll();
             SetFrame(VideoEndFrame);
-            Audio.PlayMusicAtFrame(Scene.ListAudio, Frame);
+            Audio.PlayMusicAtFrame(Stage.Motion.GetStoryAudio(), Frame + StoryOffset);
             StartFramePlayback();
         }
 
@@ -528,21 +688,32 @@ namespace ProjectEternity.Core.Scene
             {
                 if (DialogueCue.Frame == Frame && DialogueCue.ListPage.Count > 0)
                 {
-                    ActiveDialogue = DialogueCue;
-                    WaitingForConfirm = DialogueCue.WaitForConfirm;
-                    DialogueStartupUpdates = 0;
-                    DialogueCanReveal = false;
-                    ShowDialoguePage(0, true);
+                    StartDialogue(DialogueCue, 0, 0);
                     return;
                 }
             }
         }
 
-        private void ShowDialoguePage(int PageIndex, bool PlayVoice)
+        private void StartDialogue(SceneDialogue DialogueCue, int PageIndex, int PageFrame)
+        {
+            ActiveDialogue = DialogueCue;
+            WaitingForConfirm = DialogueCue.WaitForConfirm;
+            DialogueStartupUpdates = 0;
+            DialogueCanReveal = false;
+            ShowDialoguePage(PageIndex, PageFrame, true);
+        }
+
+        private void ShowDialoguePage(int PageIndex, int PageFrame, bool PlayVoice)
         {
             StopVoice();
             DialoguePageIndex = PageIndex;
+            DialoguePageFrames = 0;
             DialogueRevealFrames = 0;
+            if (WaitingForConfirm)
+            {
+                StartPageMotion(PageFrame);
+            }
+
             LoadDialogueAnimations();
             if (PlayVoice && !string.IsNullOrEmpty(DialoguePage.VoicePath))
             {
@@ -562,6 +733,96 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
+        private void ScrubToFirstPageMotion()
+        {
+            PageMotion = Stage.Motion.GetPageSegment(DialoguePage);
+            if (PageMotion != null)
+            {
+                StoryOffset = PageMotion.StoryStart - Frame;
+            }
+        }
+
+        private void StartPageMotion(int StartFrame)
+        {
+            FinishPageMotion();
+            PageMotion = Stage.Motion.GetPageSegment(DialoguePage);
+            if (PageMotion != null)
+            {
+                // The page starts on the next story frame at the same moment, so the clips' clock gives that frame back.
+                DialogueHoldFrames = Math.Floor(DialogueHoldFrames) - (PageMotion.StoryStart - Frame - StoryOffset);
+                StoryOffset = PageMotion.StoryStart - Frame;
+                ArrayDialogueHoldFramesAtCue[PageMotion.StoryStart] = Convert.ToInt32(DialogueHoldFrames);
+                MovePageTo(Math.Min(StartFrame, PageMotion.Length));
+                Audio.PlayCues(PageMotion.Timeline.ListAudio, PageFrame);
+            }
+        }
+
+        /// <summary>
+        /// Leaves the page on the last pose of its timeline.
+        /// </summary>
+        private void FinishPageMotion()
+        {
+            if (PageMotion != null)
+            {
+                StoryOffset = PageMotion.StoryStart + PageMotion.Length - Frame;
+                PageMotion = null;
+            }
+
+            PageMotionFrames = 0;
+            PageSkipSpeed = 0;
+        }
+
+        /// <summary>
+        /// Plays the page's timeline and returns how many of the elapsed frames it used; the others are spent waiting on its last pose.
+        /// </summary>
+        private double AdvancePageMotion(double ElapsedFrames)
+        {
+            if (PageMotion == null || PageMotionFrames >= PageMotion.Length)
+            {
+                return 0;
+            }
+
+            int PreviousFrame = PageFrame;
+            if (PageSkipSpeed > 0)
+            {
+                MovePageTo(Math.Min(PageMotion.Length, PageMotionFrames + ElapsedFrames * PageSkipSpeed));
+                for (int F = PreviousFrame + 1; F <= PageFrame; F++)
+                {
+                    Audio.PlaySkippedCues(PageMotion.Timeline.ListAudio, F);
+                }
+
+                return ElapsedFrames;
+            }
+
+            double UsedFrames = Math.Min(ElapsedFrames, PageMotion.Length - PageMotionFrames);
+            MovePageTo(PageMotionFrames + UsedFrames);
+            for (int F = PreviousFrame + 1; F <= PageFrame; F++)
+            {
+                Audio.PlayCues(PageMotion.Timeline.ListAudio, F);
+            }
+
+            return UsedFrames;
+        }
+
+        private void MovePageTo(double NextMotionFrames)
+        {
+            int LastFrame = Convert.ToInt32(Math.Floor(NextMotionFrames));
+            for (int F = PageFrame + 1; F <= LastFrame; F++)
+            {
+                ArrayDialogueHoldFramesAtCue[PageMotion.StoryStart + F] = Convert.ToInt32(DialogueHoldFrames);
+            }
+
+            PageMotionFrames = NextMotionFrames;
+        }
+
+        /// <summary>
+        /// The moment of the motion for a scene frame being drawn, page timelines included.
+        /// </summary>
+        private float GetStoryFrame(float SceneFrame)
+        {
+            return SceneFrame + StoryOffset + Convert.ToSingle(PageMotionFrames);
+        }
+
         private void StartDialogueVoice()
         {
             VoicePending = false;
@@ -571,6 +832,7 @@ namespace ProjectEternity.Core.Scene
 
         private void UpdateDialogueVoice(double ElapsedSeconds)
         {
+            DialoguePageFrames += ElapsedSeconds * Timeline.FramesPerSeconds;
             if (VoicePending)
             {
                 VoiceDelayFrames -= ElapsedSeconds * Timeline.FramesPerSeconds;
@@ -590,6 +852,16 @@ namespace ProjectEternity.Core.Scene
                 return;
             }
 
+            if (PageSkipSpeed > 0)
+            {
+                if (PageMotionFrames >= PageMotion.Length)
+                {
+                    ShowNextPage();
+                }
+
+                return;
+            }
+
             if (ConfirmPressed)
             {
                 Audio.PlaySound(ActiveDialogue.ConfirmSoundPath, ActiveDialogue.ConfirmSoundVolume);
@@ -597,18 +869,30 @@ namespace ProjectEternity.Core.Scene
                 {
                     DialogueRevealFrames = FullDialogueRevealFrames;
                 }
-                else if (DialoguePageIndex + 1 < ActiveDialogue.ListPage.Count)
+                else if (PageMotion != null && PageMotionFrames < PageMotion.Length)
                 {
-                    ShowDialoguePage(DialoguePageIndex + 1, true);
+                    PageSkipSpeed = Math.Max(1, (PageMotion.Length - PageMotionFrames) / PageSkipDuration);
                 }
                 else
                 {
-                    EndDialogue();
+                    ShowNextPage();
                 }
             }
             else
             {
-                DialogueRevealFrames = Math.Min(FullDialogueRevealFrames, DialogueRevealFrames + ElapsedSeconds * Timeline.FramesPerSeconds);
+                DialogueRevealFrames = Math.Min(FullDialogueRevealFrames, DialogueRevealFrames + GetRevealFrames(ElapsedSeconds * Timeline.FramesPerSeconds));
+            }
+        }
+
+        private void ShowNextPage()
+        {
+            if (DialoguePageIndex + 1 < ActiveDialogue.ListPage.Count)
+            {
+                ShowDialoguePage(DialoguePageIndex + 1, 0, true);
+            }
+            else
+            {
+                EndDialogue();
             }
         }
 
@@ -626,16 +910,76 @@ namespace ProjectEternity.Core.Scene
             int PageIndex = Convert.ToInt32(Convert.ToInt64(ElapsedFrames) * PageCount / Duration);
             if (DialoguePageIndex != PageIndex)
             {
-                ShowDialoguePage(PageIndex, PlayVoice);
+                ShowDialoguePage(PageIndex, 0, PlayVoice);
+            }
+            else if (BoxSetsTextSpeed)
+            {
+                DialogueRevealFrames += GetRevealFrames(1);
             }
 
             long PageStartFrame = (Convert.ToInt64(PageIndex) * Duration + PageCount - 1) / PageCount;
-            DialogueRevealFrames = ElapsedFrames - PageStartFrame;
+            if (!PlayVoice)
+            {
+                DialoguePageFrames = ElapsedFrames - PageStartFrame;
+            }
+
+            if (!BoxSetsTextSpeed)
+            {
+                DialogueRevealFrames = ElapsedFrames - PageStartFrame;
+            }
+        }
+
+        /// <summary>
+        /// Sets the speed of the text from now on, until the box is replaced. Called by the timeline of the box being shown.
+        /// </summary>
+        public void SetBoxTextSpeed(float LettersPerFrame, bool ShowsSpacesAtOnce)
+        {
+            // Loading an animation also runs its first frame, before any box is shown.
+            if (BoxAnimation == null)
+            {
+                return;
+            }
+
+            BoxSetsTextSpeed = true;
+            BoxLettersPerFrame = LettersPerFrame;
+            BoxShowsSpacesAtOnce = ShowsSpacesAtOnce;
+        }
+
+        // The frames of text shown in some frames of the scene, at the dialogue's own speed.
+        private double GetRevealFrames(double ElapsedFrames)
+        {
+            if (!BoxSetsTextSpeed)
+            {
+                return ElapsedFrames;
+            }
+
+            return ElapsedFrames * BoxLettersPerFrame * ActiveDialogue.RevealFramesPerCharacter;
+        }
+
+        // The characters that take time to appear.
+        private int GetTimedCharacterCount(string Text)
+        {
+            if (!BoxShowsSpacesAtOnce)
+            {
+                return Text.Length;
+            }
+
+            int TimedCharacterCount = 0;
+            foreach (char ActiveCharacter in Text)
+            {
+                if (!char.IsWhiteSpace(ActiveCharacter))
+                {
+                    TimedCharacterCount++;
+                }
+            }
+
+            return TimedCharacterCount;
         }
 
         private void EndDialogue()
         {
             StopVoice();
+            FinishPageMotion();
             WaitingForConfirm = false;
             ActiveDialogue = null;
             DialoguePageIndex = -1;
@@ -718,61 +1062,36 @@ namespace ProjectEternity.Core.Scene
         public void Draw(CustomSpriteBatch g, Rectangle Canvas)
         {
             g.End();
-            Device.Clear(Color.Black);
+            if (World == null)
+            {
+                Device.Clear(Color.Black);
+            }
+
             float FadeSampleFrame = Frame + Convert.ToSingle(Math.Min(FrameRemainder, 1));
             float SampleFrame = FadeSampleFrame;
             if (ClosingFade != null)
             {
                 SampleFrame = Frame;
             }
-            SceneCameraCut CameraCut = Scene.GetCameraCut(SampleFrame);
+
+            if (FreeCamera != null)
+            {
+                GetCameraMatrices(FreeCamera, SampleFrame, Canvas, out Matrix FreeView, out Matrix FreeProjection);
+                DrawStage(g, FreeView, FreeProjection, SampleFrame);
+                g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
+                return;
+            }
+
+            SceneCameraCut CameraCut = Stage.Motion.GetCameraCut(GetStoryFrame(SampleFrame));
             if (CameraCut != null)
             {
-                Vector3 Eye = Stage.KeyIndex.GetCameraPosition(CameraCut.CameraName, SampleFrame);
-                Vector3 LookAt = Stage.KeyIndex.GetCameraTarget(CameraCut.CameraName, SampleFrame);
-                float FieldOfView = Stage.KeyIndex.GetCameraFieldOfView(CameraCut.CameraName, SampleFrame);
-
-                ApplyCameraShake(SampleFrame, ref Eye, ref LookAt);
-                if (Vector3.DistanceSquared(Eye, LookAt) < 0.0001f)
-                {
-                    Eye += Vector3.Backward;
-                }
-
-                Vector3 CameraUp = Vector3.Up;
-                if (Math.Abs(Vector3.Dot(Vector3.Normalize(Eye - LookAt), CameraUp)) > 0.999f)
-                {
-                    CameraUp = Vector3.Backward;
-                }
-
-                Matrix View = Matrix.CreateLookAt(Eye, LookAt, CameraUp);
-                Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(Math.Clamp(FieldOfView, 10, 120)), Canvas.Width / (float)Canvas.Height, 0.02f, 5000);
-                bool SceneFogEnabled = Scene.Fog.Enabled && Scene.Fog.HasValidDistances();
-                if (SceneFogEnabled)
-                {
-                    ModelEffect.FogStart = Scene.Fog.StartDistance;
-                    ModelEffect.FogEnd = Scene.Fog.EndDistance;
-                    ModelEffect.FogColor = Vector3.Clamp(CinematicScene.ReadVector(Scene.Fog.Color, new Vector3(0.6f, 0.65f, 0.7f)), Vector3.Zero, Vector3.One);
-                }
-
-                SceneTransparency ActiveTransparency = GetTransparencyCue(SampleFrame);
-                if (ActiveTransparency != null)
-                {
-                    ModelDrawBatch.Begin(View, Projection, ActiveTransparency.TransparencyMode);
-                }
-
-                foreach (CinematicStageModel VisibleModel in Stage.ListStageModel)
-                {
-                    ModelEffect.FogEnabled = SceneFogEnabled && ModelReceivesFog(VisibleModel.Placement.Name, SampleFrame);
-                    DrawModel(VisibleModel, SampleFrame, View, Projection, ActiveTransparency != null);
-                }
-
-                if (ActiveTransparency != null)
-                {
-                    DrawStageAnimations(View, Projection, SampleFrame, ModelDrawBatch, false);
-                    ModelDrawBatch.Draw();
-                }
-
-                DrawStageAnimations(View, Projection, SampleFrame, null, ActiveTransparency != null);
+                SceneCameraPose CameraPose = GetCameraPose(CameraCut.CameraName, SampleFrame);
+                GetCameraMatrices(CameraPose, SampleFrame, Canvas, out Matrix View, out Matrix Projection);
+                DrawStagePicture(g, View, Projection, GetFocus(CameraCut.CameraName, View, SampleFrame), SampleFrame);
+            }
+            else if (World != null)
+            {
+                DrawStagePicture(g, World.View, World.Projection, new SceneFocus(), SampleFrame);
             }
 
             if (PlayingVideo != null)
@@ -790,6 +1109,660 @@ namespace ProjectEternity.Core.Scene
             DrawDialogue(g, Canvas);
 
             DrawScreenFade(g, Canvas, FadeSampleFrame);
+        }
+
+        private void GetCameraMatrices(SceneCameraPose CameraPose, float SampleFrame, Rectangle Canvas, out Matrix View, out Matrix Projection)
+        {
+            Vector3 Eye = CameraPose.Position;
+            Vector3 LookAt = CameraPose.Target;
+            if (FreeCamera == null)
+            {
+                ApplyCameraShake(SampleFrame, ref Eye, ref LookAt);
+            }
+
+            if (Vector3.DistanceSquared(Eye, LookAt) < 0.0001f)
+            {
+                Eye += Vector3.Backward;
+            }
+
+            Vector3 CameraUp = Vector3.Up;
+            if (Math.Abs(Vector3.Dot(Vector3.Normalize(Eye - LookAt), CameraUp)) > 0.999f)
+            {
+                CameraUp = Vector3.Backward;
+            }
+
+            if (CameraPose.Roll != 0)
+            {
+                CameraUp = Vector3.Transform(CameraUp, Matrix.CreateFromAxisAngle(Vector3.Normalize(LookAt - Eye), MathHelper.ToRadians(CameraPose.Roll)));
+            }
+
+            float NearPlane = SceneNearPlane;
+            float FarPlane = SceneFarPlane;
+            if (World != null)
+            {
+                NearPlane = World.NearPlane;
+                FarPlane = World.FarPlane;
+            }
+
+            View = Matrix.CreateLookAt(Eye, LookAt, CameraUp);
+            Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(Math.Clamp(CameraPose.FieldOfView, 10, 120)), Canvas.Width / (float)Canvas.Height, NearPlane, FarPlane);
+        }
+
+        /// <summary>
+        /// The camera of the frame on screen. False when the scene shows no camera there.
+        /// </summary>
+        public bool GetCurrentCameraMatrices(Rectangle Canvas, out Matrix View, out Matrix Projection)
+        {
+            if (FreeCamera != null)
+            {
+                GetCameraMatrices(FreeCamera, Frame, Canvas, out View, out Projection);
+                return true;
+            }
+
+            SceneCameraCut CameraCut = Stage.Motion.GetCameraCut(GetStoryFrame(Frame));
+            if (CameraCut == null)
+            {
+                View = Matrix.Identity;
+                Projection = Matrix.Identity;
+                return false;
+            }
+
+            GetCameraMatrices(GetCameraPose(CameraCut.CameraName, Frame), Frame, Canvas, out View, out Projection);
+            return true;
+        }
+
+        /// <summary>
+        /// The scene's own camera on the frame on screen, even while a free camera is looked through. False when the scene shows no camera there.
+        /// </summary>
+        public bool GetSceneCamera(Rectangle Canvas, out SceneCameraPose CameraPose, out Matrix View)
+        {
+            CameraPose = null;
+            View = Matrix.Identity;
+            SceneCameraCut CameraCut = GetCurrentCameraCut();
+            if (CameraCut == null)
+            {
+                return false;
+            }
+
+            CameraPose = GetCameraPose(CameraCut.CameraName, Frame);
+            GetCameraMatrices(CameraPose, Frame, Canvas, out View, out Matrix Projection);
+            return true;
+        }
+
+        /// <summary>
+        /// The name of the model or animation seen at a point of the canvas; empty when there is none.
+        /// Every object is drawn on that single pixel with a shared depth, so the last one to change it is the one in front.
+        /// </summary>
+        public string GetObjectAt(Rectangle Canvas, Vector2 CanvasPoint)
+        {
+            string ObjectName = string.Empty;
+            bool HiddenByVideo = PlayingVideo != null && FreeCamera == null;
+            if (HiddenByVideo || !Canvas.Contains(CanvasPoint) || !GetCurrentCameraMatrices(Canvas, out Matrix View, out Matrix Projection))
+            {
+                return ObjectName;
+            }
+
+            float PixelX = (CanvasPoint.X - Canvas.X + 0.5f) * 2 / Canvas.Width - 1;
+            float PixelY = 1 - (CanvasPoint.Y - Canvas.Y + 0.5f) * 2 / Canvas.Height;
+            Matrix PixelProjection = Projection * Matrix.CreateTranslation(-PixelX, -PixelY, 0) * Matrix.CreateScale(Canvas.Width, Canvas.Height, 1);
+            using RenderTarget2D PixelTarget = new RenderTarget2D(Device, 1, 1, false, SurfaceFormat.Color, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
+            Device.SetRenderTarget(PixelTarget);
+            Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.Transparent, 1, 0);
+            ModelEffect.FogEnabled = false;
+            // Effects come first: their transparent parts leave no depth, so a model behind a glow can still be reached.
+            foreach (KeyValuePair<SceneAnimation, WorldAnimation> PlayingAnimation in DicPlayingAnimation)
+            {
+                DrawStageAnimation(PlayingAnimation.Key, PlayingAnimation.Value, View, PixelProjection, Frame, null, false);
+                if (TakeDrawnPixel(PixelTarget))
+                {
+                    ObjectName = PlayingAnimation.Key.Name;
+                }
+            }
+
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                DrawModel(StageObject, Frame, View, PixelProjection, false, false);
+                if (TakeDrawnPixel(PixelTarget))
+                {
+                    ObjectName = StageObject.Placement.Name;
+                }
+            }
+
+            Device.SetRenderTarget(null);
+            return ObjectName;
+        }
+
+        /// <summary>
+        /// Whether something was drawn on the pixel since the last call. Its depth stays for what is drawn next.
+        /// </summary>
+        private bool TakeDrawnPixel(RenderTarget2D PixelTarget)
+        {
+            Color[] ArrayPixel = new Color[1];
+            Device.SetRenderTarget(null);
+            PixelTarget.GetData(ArrayPixel);
+            Device.SetRenderTarget(PixelTarget);
+            Device.Clear(ClearOptions.Target, Color.Transparent, 1, 0);
+            return ArrayPixel[0] != Color.Transparent;
+        }
+
+        /// <summary>
+        /// Where an object is on the frame on screen, and the space its position keys are in: that of the model holding it, or the scene's.
+        /// </summary>
+        public bool GetObjectPlacement(string ObjectName, out Vector3 Position, out Matrix HolderWorld)
+        {
+            HolderWorld = Matrix.Identity;
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.Placement.Name == ObjectName)
+                {
+                    Position = GetModelWorld(StageObject, Frame, 0).Translation;
+                    if (StageObject.WorldCharacter == null && !string.IsNullOrEmpty(StageObject.Placement.ParentModelName))
+                    {
+                        CinematicStageModel ParentModel = GetParentModel(StageObject);
+                        if (ParentModel != null)
+                        {
+                            DrawModelClip(ParentModel, Frame);
+                            Matrix ParentWorld = GetModelWorld(ParentModel, Frame, 1);
+                            HolderWorld = ParentModel.Model.GetNodeModelTransform(StageObject.Placement.ParentNodeIndex) * ParentWorld;
+                        }
+                    }
+
+                    return true;
+                }
+            }
+
+            foreach (SceneAnimation AnimationCue in DicPlayingAnimation.Keys)
+            {
+                if (AnimationCue.Name == ObjectName)
+                {
+                    Position = GetObjectTransform(ObjectName, CinematicScene.ReadVector(AnimationCue.PositionText, Vector3.Zero), Quaternion.Identity, Vector3.One, Frame).Translation;
+                    return true;
+                }
+            }
+
+            Position = Vector3.Zero;
+            return false;
+        }
+
+        /// <summary>
+        /// The rotation the keys give an object on the frame on screen, in the space of the model holding it.
+        /// </summary>
+        public Quaternion GetObjectRotation(string ObjectName)
+        {
+            Quaternion InitialRotation = Quaternion.Identity;
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.Placement.Name == ObjectName)
+                {
+                    InitialRotation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(StageObject.Placement.Yaw));
+                    if (StageObject.WorldCharacter != null)
+                    {
+                        InitialRotation = StageObject.StartRotation;
+                    }
+
+                    break;
+                }
+            }
+
+            return Stage.Motion.GetObjectRotation(ObjectName, InitialRotation, GetStoryFrame(Frame));
+        }
+
+        /// <summary>
+        /// The camera change in effect on the frame on screen; null when the scene shows no camera there.
+        /// </summary>
+        public SceneCameraCut GetCurrentCameraCut()
+        {
+            return Stage.Motion.GetCameraCut(GetStoryFrame(Frame));
+        }
+
+        /// <summary>
+        /// Where the keys of a camera put it on the frame on screen, before it follows any object.
+        /// </summary>
+        public SceneCameraPose GetKeyedCameraPose(string CameraName)
+        {
+            float StoryFrame = GetStoryFrame(Frame);
+            Vector3 KeyedPosition = Stage.Motion.GetCameraPosition(CameraName, StoryFrame);
+            Vector3 KeyedTarget = Stage.Motion.GetCameraTarget(CameraName, StoryFrame);
+            return new SceneCameraPose(KeyedPosition, KeyedTarget, Stage.Motion.GetCameraFieldOfView(CameraName, StoryFrame), Stage.Motion.GetCameraRoll(CameraName, StoryFrame));
+        }
+
+        /// <summary>
+        /// Takes the keys and placements an editor changed, without loading the scene again. Scrub to a frame afterwards to show them.
+        /// </summary>
+        public void ReloadPlacements()
+        {
+            Stage.ReloadPlacements();
+        }
+
+        /// <summary>
+        /// What the free camera shows, or the scene's camera on the frame the playback is on, before any shake. A scene without a camera on screen gives the default one.
+        /// </summary>
+        public SceneCameraPose GetCurrentCameraPose()
+        {
+            if (FreeCamera != null)
+            {
+                return new SceneCameraPose(FreeCamera.Position, FreeCamera.Target, FreeCamera.FieldOfView, FreeCamera.Roll);
+            }
+
+            SceneCameraCut CameraCut = Stage.Motion.GetCameraCut(GetStoryFrame(Frame));
+            if (CameraCut == null)
+            {
+                return new SceneCameraPose(CinematicScene.DefaultCameraPosition, CinematicScene.DefaultCameraTarget, CinematicScene.DefaultFieldOfView, 0);
+            }
+
+            return GetCameraPose(CameraCut.CameraName, Frame);
+        }
+
+        /// <summary>
+        /// The animations a model of the scene can play.
+        /// </summary>
+        public List<string> GetModelClipNames(string ModelName)
+        {
+            List<string> ListClipName = new List<string>();
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.Placement.Name == ModelName)
+                {
+                    ListClipName.AddRange(StageObject.Model.AnimationNames);
+                    break;
+                }
+            }
+
+            return ListClipName;
+        }
+
+        /// <summary>
+        /// The bones of a model of the scene, each one followed by those attached to it.
+        /// </summary>
+        public List<string> GetModelBoneNames(string ModelName)
+        {
+            List<string> ListBoneName = new List<string>();
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.Placement.Name == ModelName)
+                {
+                    ListBoneName.AddRange(StageObject.Model.GetNodeNames());
+                    break;
+                }
+            }
+
+            return ListBoneName;
+        }
+
+        /// <summary>
+        /// The bones a gesture moves on the frame on screen, as the two ends of a line for each one: the bone holding it, then itself. The first of a part is held by none and gives twice its own place.
+        /// </summary>
+        public List<Vector3> GetBoneLines(string ModelName, List<string> ListBoneName)
+        {
+            List<Vector3> ListLineEnd = new List<Vector3>();
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.Placement.Name != ModelName)
+                {
+                    continue;
+                }
+
+                Animated3DModel Model = StageObject.Model;
+                DrawModelClip(StageObject, Frame);
+                Matrix World = GetModelWorld(StageObject, Frame, 0);
+                List<int> ListNodeIndex = Model.GetAttachedNodes(ListBoneName);
+                foreach (int NodeIndex in ListNodeIndex)
+                {
+                    int HoldingIndex = Model.GetHoldingNode(NodeIndex);
+                    if (!ListNodeIndex.Contains(HoldingIndex))
+                    {
+                        HoldingIndex = NodeIndex;
+                    }
+
+                    ListLineEnd.Add((Model.GetNodeModelTransform(HoldingIndex) * World).Translation);
+                    ListLineEnd.Add((Model.GetNodeModelTransform(NodeIndex) * World).Translation);
+                }
+
+                break;
+            }
+
+            return ListLineEnd;
+        }
+
+        public List<string> GetModelMaterialNames(string ModelName)
+        {
+            List<string> ListMaterialName = new List<string>();
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.Placement.Name == ModelName)
+                {
+                    foreach (VisualEffectAnimation.EffectMaterial ModelMaterial in StageObject.Model.Definition.Materials)
+                    {
+                        ListMaterialName.Add(ModelMaterial.Name);
+                    }
+
+                    break;
+                }
+            }
+
+            return ListMaterialName;
+        }
+
+        private SceneCameraPose GetCameraPose(string CameraName, float SampleFrame)
+        {
+            float StoryFrame = GetStoryFrame(SampleFrame);
+            Vector3 KeyedPosition = Stage.Motion.GetCameraPosition(CameraName, StoryFrame);
+            Vector3 KeyedTarget = Stage.Motion.GetCameraTarget(CameraName, StoryFrame);
+            SceneCameraPose CameraPose = new SceneCameraPose(KeyedPosition, KeyedTarget, Stage.Motion.GetCameraFieldOfView(CameraName, StoryFrame), Stage.Motion.GetCameraRoll(CameraName, StoryFrame));
+
+            // Each cue takes over from the view the cues before it give, so going from one to the next never jumps while it blends.
+            foreach (SceneCameraFollow FollowCue in Stage.ListCameraFollow)
+            {
+                if (FollowCue.CameraName == CameraName && FollowCue.Frame <= StoryFrame)
+                {
+                    ApplyCameraFollow(CameraPose, FollowCue, KeyedPosition, KeyedTarget, StoryFrame);
+                }
+            }
+
+            return CameraPose;
+        }
+
+        private void ApplyCameraFollow(SceneCameraPose CameraPose, SceneCameraFollow FollowCue, Vector3 KeyedPosition, Vector3 KeyedTarget, float StoryFrame)
+        {
+            Vector3 FollowedPosition = KeyedPosition;
+            Vector3 FollowedTarget = KeyedTarget;
+            if (FollowCue.ObjectName.Length > 0)
+            {
+                Vector3 ObjectPosition = GetFollowedObjectPosition(FollowCue.ObjectName, StoryFrame);
+                if (FollowCue.MoveWithObject)
+                {
+                    Vector3 Displacement = ObjectPosition - GetFollowedObjectPosition(FollowCue.ObjectName, FollowCue.Frame);
+                    FollowedPosition += Displacement;
+                    FollowedTarget += Displacement;
+                }
+
+                if (FollowCue.LookAtObject)
+                {
+                    FollowedTarget = ObjectPosition + CinematicScene.ReadVector(FollowCue.LookAtOffset, Vector3.Zero);
+                }
+            }
+
+            float Progress = GetBlendProgress(StoryFrame - FollowCue.Frame, FollowCue.BlendFrames);
+            if (Progress >= 1)
+            {
+                CameraPose.Position = FollowedPosition;
+                CameraPose.Target = FollowedTarget;
+                return;
+            }
+
+            CameraPose.Position = Vector3.Lerp(CameraPose.Position, FollowedPosition, Progress);
+            CameraPose.Target = Vector3.Lerp(CameraPose.Target, FollowedTarget, Progress);
+        }
+
+        /// <summary>
+        /// How far a cue has taken over from the ones before it: 1 once its transition is over.
+        /// </summary>
+        private static float GetBlendProgress(float ElapsedFrames, int BlendFrames)
+        {
+            if (ElapsedFrames >= BlendFrames)
+            {
+                return 1;
+            }
+
+            return SceneKeyEasing.GetProgress(SceneKeyEasing.Easings.EaseInOut, ElapsedFrames / BlendFrames);
+        }
+
+        /// <summary>
+        /// How the colors of the stage are changed. Each cue takes over from the colors the cues before it give.
+        /// </summary>
+        private SceneColors GetColors(float SampleFrame)
+        {
+            float StoryFrame = GetStoryFrame(SampleFrame);
+            SceneColors Colors = new SceneColors();
+            foreach (SceneColorGrade ColorCue in Stage.ListColorGrade)
+            {
+                if (ColorCue.Frame <= StoryFrame)
+                {
+                    Colors.BlendTo(ColorCue, GetBlendProgress(StoryFrame - ColorCue.Frame, ColorCue.BlendFrames));
+                }
+            }
+
+            return Colors;
+        }
+
+        /// <summary>
+        /// What a camera shows sharp. Each cue takes over from the focus the cues before it give.
+        /// </summary>
+        private SceneFocus GetFocus(string CameraName, Matrix View, float SampleFrame)
+        {
+            float StoryFrame = GetStoryFrame(SampleFrame);
+            SceneFocus Focus = new SceneFocus();
+            foreach (SceneCameraFocus FocusCue in Stage.ListCameraFocus)
+            {
+                if (FocusCue.CameraName == CameraName && FocusCue.Frame <= StoryFrame)
+                {
+                    ApplyCameraFocus(Focus, FocusCue, View, StoryFrame);
+                }
+            }
+
+            return Focus;
+        }
+
+        private void ApplyCameraFocus(SceneFocus Focus, SceneCameraFocus FocusCue, Matrix View, float StoryFrame)
+        {
+            float Distance = FocusCue.FocusDistance;
+            if (FocusCue.ObjectName.Length > 0)
+            {
+                Vector3 FocusedPoint = GetFollowedObjectPosition(FocusCue.ObjectName, StoryFrame) + CinematicScene.ReadVector(FocusCue.FocusOffset, Vector3.Zero);
+                Distance = -Vector3.Transform(FocusedPoint, View).Z;
+            }
+
+            float Progress = GetBlendProgress(StoryFrame - FocusCue.Frame, FocusCue.BlendFrames);
+            // A blur that appears or disappears stays around the same focus: a sharp picture has none to come from or to go to.
+            float FocusProgress = Progress;
+            if (Focus.Blur <= 0)
+            {
+                FocusProgress = 1;
+            }
+            else if (FocusCue.Blur <= 0 && Progress < 1)
+            {
+                FocusProgress = 0;
+            }
+
+            Focus.Distance = MathHelper.Lerp(Focus.Distance, Distance, FocusProgress);
+            Focus.SharpDepth = MathHelper.Lerp(Focus.SharpDepth, FocusCue.SharpDepth, FocusProgress);
+            Focus.Blur = MathHelper.Lerp(Focus.Blur, FocusCue.Blur, Progress);
+        }
+
+        /// <summary>
+        /// Where an object a camera follows or focuses on is at any moment of the scene. An object held by another is found through its holder.
+        /// </summary>
+        private Vector3 GetFollowedObjectPosition(string ObjectName, float StoryFrame)
+        {
+            Vector3 InitialPosition = Vector3.Zero;
+            foreach (SceneAnimation AnimationCue in Scene.ListAnimation)
+            {
+                if (AnimationCue.Name == ObjectName)
+                {
+                    InitialPosition = CinematicScene.ReadVector(AnimationCue.PositionText, Vector3.Zero);
+                }
+            }
+
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.Placement.Name == ObjectName)
+                {
+                    CinematicStageModel Holder = GetHolder(StageObject);
+                    ObjectName = Holder.Placement.Name;
+                    InitialPosition = CinematicScene.ReadVector(Holder.Placement.PositionText, Vector3.Zero);
+                    if (Holder.WorldCharacter != null)
+                    {
+                        InitialPosition = Holder.StartPosition;
+                    }
+
+                    break;
+                }
+            }
+
+            return Stage.Motion.GetObjectPosition(ObjectName, InitialPosition, StoryFrame);
+        }
+
+        private CinematicStageModel GetHolder(CinematicStageModel StageObject)
+        {
+            CinematicStageModel Holder = StageObject;
+            for (int P = 0; P < Stage.ListStageModel.Count && !string.IsNullOrEmpty(Holder.Placement.ParentModelName); P++)
+            {
+                CinematicStageModel ParentModel = GetParentModel(Holder);
+                if (ParentModel == null)
+                {
+                    return Holder;
+                }
+
+                Holder = ParentModel;
+            }
+
+            return Holder;
+        }
+
+        /// <summary>
+        /// Draws the stage as the scene's cues want it: straight to the screen unless one blurs it or changes its colors.
+        /// </summary>
+        private void DrawStagePicture(CustomSpriteBatch g, Matrix View, Matrix Projection, SceneFocus Focus, float SampleFrame)
+        {
+            SceneColors Colors = GetColors(SampleFrame);
+            if (Focus.Blur <= 0 && Colors.ChangeNothing())
+            {
+                DrawStage(g, View, Projection, SampleFrame);
+                return;
+            }
+
+            StagePicture.Begin();
+            DrawStage(g, View, Projection, SampleFrame);
+            StagePicture.End(g, Focus, Colors, Projection);
+        }
+
+        private void DrawStage(CustomSpriteBatch g, Matrix View, Matrix Projection, float SampleFrame)
+        {
+            if (World != null)
+            {
+                foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+                {
+                    if (StageObject.WorldCharacter != null)
+                    {
+                        ApplyModelMaterials(StageObject, SampleFrame);
+                        DrawModelClip(StageObject, SampleFrame);
+                        PlaceWorldCharacter(StageObject, SampleFrame);
+                    }
+                }
+
+                World.Draw(g, View, Projection, ListLentCharacter);
+            }
+
+            bool SceneFogEnabled = Scene.Fog.Enabled && Scene.Fog.HasValidDistances();
+            if (SceneFogEnabled)
+            {
+                ModelEffect.FogStart = Scene.Fog.StartDistance;
+                ModelEffect.FogEnd = Scene.Fog.EndDistance;
+                ModelEffect.FogColor = Vector3.Clamp(CinematicScene.ReadVector(Scene.Fog.Color, new Vector3(0.6f, 0.65f, 0.7f)), Vector3.Zero, Vector3.One);
+            }
+
+            SceneTransparency ActiveTransparency = GetTransparencyCue(SampleFrame);
+            if (ActiveTransparency != null)
+            {
+                ModelDrawBatch.Begin(View, Projection, ActiveTransparency.TransparencyMode);
+            }
+
+            bool HasShadows = Scene.ListShadow.Count > 0;
+            if (HasShadows)
+            {
+                AddShadows(SampleFrame);
+            }
+
+            foreach (CinematicStageModel VisibleModel in Stage.ListStageModel)
+            {
+                // The world draws the characters it lent, with its own lighting and shadows.
+                if (VisibleModel.WorldCharacter == null)
+                {
+                    bool OverShadows = HasShadows && IsDrawnOverShadows(VisibleModel, SampleFrame);
+                    if (ActiveTransparency != null || !OverShadows)
+                    {
+                        ModelEffect.FogEnabled = SceneFogEnabled && ModelReceivesFog(VisibleModel.Placement.Name, SampleFrame);
+                        DrawModel(VisibleModel, SampleFrame, View, Projection, ActiveTransparency != null, OverShadows);
+                    }
+                }
+            }
+
+            if (HasShadows && ActiveTransparency == null)
+            {
+                ShadowVolumes.Draw(View, Projection);
+                foreach (CinematicStageModel VisibleModel in Stage.ListStageModel)
+                {
+                    if (VisibleModel.WorldCharacter == null && IsDrawnOverShadows(VisibleModel, SampleFrame))
+                    {
+                        ModelEffect.FogEnabled = SceneFogEnabled && ModelReceivesFog(VisibleModel.Placement.Name, SampleFrame);
+                        DrawModel(VisibleModel, SampleFrame, View, Projection, false, true);
+                    }
+                }
+            }
+
+            if (ActiveTransparency != null)
+            {
+                DrawStageAnimations(View, Projection, SampleFrame, ModelDrawBatch, false);
+                if (HasShadows)
+                {
+                    ModelDrawBatch.DrawGround();
+                    ShadowVolumes.Draw(View, Projection);
+                }
+
+                ModelDrawBatch.Draw();
+            }
+
+            DrawStageAnimations(View, Projection, SampleFrame, null, ActiveTransparency != null);
+        }
+
+        private void PlaceWorldCharacter(CinematicStageModel StageObject, float SampleFrame)
+        {
+            CinematicWorldCharacter LentCharacter = StageObject.WorldCharacter;
+            string ObjectName = StageObject.Placement.Name;
+            float StoryFrame = GetStoryFrame(SampleFrame);
+            LentCharacter.Position = Stage.Motion.GetObjectPosition(ObjectName, StageObject.StartPosition, StoryFrame);
+            LentCharacter.Rotation = Stage.Motion.GetObjectRotation(ObjectName, StageObject.StartRotation, StoryFrame);
+            LentCharacter.Scale = Stage.Motion.GetObjectScale(ObjectName, StageObject.StartScale, StoryFrame);
+            LentCharacter.Opacity = GetModelOpacity(StageObject, SampleFrame, 0);
+        }
+
+        /// <summary>
+        /// Ends the scene, played through or skipped, and gives the lent characters back where the last scene of the chain leaves them.
+        /// </summary>
+        public List<CinematicWorldCharacter> ReturnCharactersToWorld()
+        {
+            Audio.StopAll();
+            PlaceWorldCharactersAtEnd();
+            for (int S = 1; S < ListStage.Count && !string.IsNullOrEmpty(Scene.NextScene.ScenePath); S++)
+            {
+                ClearStage();
+                SetStage(GetLoadedStage(Scene.NextScene.ScenePath));
+                Stage.StartFromWorld();
+                PlaceWorldCharactersAtEnd();
+            }
+
+            ClearStage();
+            Stage.ReleaseToWorld();
+            WaitingForConfirm = false;
+            PendingSignal = string.Empty;
+            ActiveDialogue = null;
+            Finished = true;
+            return ListLentCharacter;
+        }
+
+        private void PlaceWorldCharactersAtEnd()
+        {
+            Frame = Math.Max(0, Scene.FrameCount - 1);
+            FinishPageMotion();
+            // A dialogue on the last frame is over too.
+            StoryOffset = Stage.Motion.StoryLength - Math.Max(0, Scene.FrameCount);
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.WorldCharacter != null)
+                {
+                    PlaceWorldCharacter(StageObject, Frame);
+                }
+            }
         }
 
         private void DrawOverlays(CustomSpriteBatch g, Rectangle Canvas, float SampleFrame)
@@ -884,28 +1857,34 @@ namespace ProjectEternity.Core.Scene
         {
             foreach (KeyValuePair<SceneAnimation, WorldAnimation> PlayingAnimation in DicPlayingAnimation)
             {
-                SceneAnimation AnimationCue = PlayingAnimation.Key;
-                double AnimationSeconds = (Frame - AnimationCue.Frame) / Timeline.FramesPerSeconds;
-                if (AnimationSeconds < PlayingAnimation.Value.Duration)
-                {
-                    Scene.SampleOpacity(AnimationCue.Name, SampleFrame, out float Opacity);
-                    if (Opacity == 0)
-                    {
-                        continue;
-                    }
+                DrawStageAnimation(PlayingAnimation.Key, PlayingAnimation.Value, View, Projection, SampleFrame, DrawBatch, SkipQueuedModels);
+            }
+        }
 
-                    Vector3 InitialPosition = CinematicScene.ReadVector(AnimationCue.PositionText, Vector3.Zero);
-                    Matrix World = GetObjectTransform(AnimationCue.Name, InitialPosition, Quaternion.Identity, Vector3.One, SampleFrame);
-                    SceneLighting AnimationLighting = GetGroupLighting(AnimationCue.LightingGroup, SampleFrame);
-                    if (DrawBatch != null)
-                    {
-                        PlayingAnimation.Value.QueueModels(Device, World, View, Projection, AnimationLighting, DrawBatch, Opacity);
-                    }
-                    else
-                    {
-                        PlayingAnimation.Value.Draw(Device, World, View, Projection, AnimationLighting, SkipQueuedModels, Opacity);
-                    }
-                }
+        private void DrawStageAnimation(SceneAnimation AnimationCue, WorldAnimation EffectAnimation, Matrix View, Matrix Projection, float SampleFrame, AnimatedModelDrawBatch DrawBatch, bool SkipQueuedModels)
+        {
+            double AnimationSeconds = (Frame - AnimationCue.Frame) / Timeline.FramesPerSeconds;
+            if (AnimationSeconds >= EffectAnimation.Duration)
+            {
+                return;
+            }
+
+            Scene.SampleOpacity(AnimationCue.Name, SampleFrame, out float Opacity);
+            if (Opacity == 0)
+            {
+                return;
+            }
+
+            Vector3 InitialPosition = CinematicScene.ReadVector(AnimationCue.PositionText, Vector3.Zero);
+            Matrix World = GetObjectTransform(AnimationCue.Name, InitialPosition, Quaternion.Identity, Vector3.One, SampleFrame);
+            SceneLighting AnimationLighting = GetGroupLighting(AnimationCue.LightingGroup, SampleFrame);
+            if (DrawBatch != null)
+            {
+                EffectAnimation.QueueModels(Device, World, View, Projection, AnimationLighting, DrawBatch, Opacity);
+            }
+            else
+            {
+                EffectAnimation.Draw(Device, World, View, Projection, AnimationLighting, SkipQueuedModels, Opacity);
             }
         }
 
@@ -1022,7 +2001,86 @@ namespace ProjectEternity.Core.Scene
             return FogEnabled;
         }
 
-        private void DrawModel(CinematicStageModel StageObject, float SampleFrame, Matrix View, Matrix Projection, bool UseModelDrawBatch)
+        /// <summary>
+        /// The shadow a model casts on a frame; null when it casts none.
+        /// </summary>
+        private SceneShadow GetShadowCue(string ModelName, float Frame)
+        {
+            SceneShadow ActiveShadow = null;
+            foreach (SceneShadow ShadowCue in Scene.ListShadow)
+            {
+                if (ShadowCue.ModelName == ModelName && ShadowCue.Frame <= Frame && (ActiveShadow == null || ShadowCue.Frame >= ActiveShadow.Frame))
+                {
+                    ActiveShadow = ShadowCue;
+                }
+            }
+
+            if (ActiveShadow != null && !ActiveShadow.Enabled)
+            {
+                return null;
+            }
+
+            return ActiveShadow;
+        }
+
+        /// <summary>
+        /// True for a model that casts a shadow and for those it carries: shadows fall on the others, drawn before them.
+        /// </summary>
+        private bool IsDrawnOverShadows(CinematicStageModel StageObject, float Frame)
+        {
+            CinematicStageModel Holder = StageObject;
+            for (int P = 0; P <= Stage.ListStageModel.Count && Holder != null; P++)
+            {
+                if (GetShadowCue(Holder.Placement.Name, Frame) != null)
+                {
+                    return true;
+                }
+
+                Holder = GetParentModel(Holder);
+            }
+
+            return false;
+        }
+
+        private void AddShadows(float SampleFrame)
+        {
+            ShadowVolumes.Begin();
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                SceneShadow ShadowCue = GetShadowCue(StageObject.Placement.Name, SampleFrame);
+                float Opacity = GetModelOpacity(StageObject, SampleFrame, 0);
+                // The world gives the characters it lent their shadows.
+                if (ShadowCue == null || Opacity == 0 || StageObject.WorldCharacter != null)
+                {
+                    continue;
+                }
+
+                CinematicStageModel ShadowObject;
+                if (!StageObject.DicShadowModelByPath.TryGetValue(ShadowCue.ShadowModelPath, out ShadowObject))
+                {
+                    ShadowObject = StageObject;
+                }
+
+                DrawModelClip(ShadowObject, SampleFrame);
+                Matrix World = GetModelWorld(StageObject, SampleFrame, 0);
+                ShadowVolumes.Add(ShadowObject.Model, World, GetShadowDirection(ShadowCue, StageObject.Placement.LightingGroup, SampleFrame), World.Translation.Y - ShadowCue.Reach, ShadowCue.Darkness * Opacity);
+            }
+        }
+
+        private Vector3 GetShadowDirection(SceneShadow ShadowCue, string LightingGroup, float SampleFrame)
+        {
+            Vector3 LightDirection = Vector3.Up;
+            SceneLighting Lighting = GetGroupLighting(LightingGroup, SampleFrame);
+            if (Lighting.LightDirections.Length > 0)
+            {
+                Vector4 GroupDirection = Lighting.LightDirections[0];
+                LightDirection = new Vector3(GroupDirection.X, GroupDirection.Y, GroupDirection.Z);
+            }
+
+            return CinematicScene.ReadVector(ShadowCue.Direction, LightDirection);
+        }
+
+        private void DrawModel(CinematicStageModel StageObject, float SampleFrame, Matrix View, Matrix Projection, bool UseModelDrawBatch, bool OverShadows)
         {
             SceneModel Placement = StageObject.Placement;
             float Opacity = GetModelOpacity(StageObject, SampleFrame, 0);
@@ -1043,7 +2101,7 @@ namespace ProjectEternity.Core.Scene
             Matrix World = GetModelWorld(StageObject, SampleFrame, 0);
             if (UseModelDrawBatch)
             {
-                ModelDrawBatch.Add(StageObject.Model, ModelEffect, World, Opacity);
+                ModelDrawBatch.Add(StageObject.Model, ModelEffect, World, Opacity, OverShadows);
             }
             else
             {
@@ -1066,6 +2124,11 @@ namespace ProjectEternity.Core.Scene
         private Matrix GetModelWorld(CinematicStageModel StageObject, float Frame, int ParentDepth)
         {
             SceneModel Placement = StageObject.Placement;
+            if (StageObject.WorldCharacter != null)
+            {
+                return GetObjectTransform(Placement.Name, StageObject.StartPosition, StageObject.StartRotation, StageObject.StartScale, Frame);
+            }
+
             Vector3 InitialPosition = CinematicScene.ReadVector(Placement.PositionText, Vector3.Zero);
             Quaternion InitialRotation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(Placement.Yaw));
             Matrix World = StageObject.ModelUnitScale * GetObjectTransform(Placement.Name, InitialPosition, InitialRotation, new Vector3(Placement.Scale), Frame);
@@ -1098,29 +2161,74 @@ namespace ProjectEternity.Core.Scene
 
         private Matrix GetObjectTransform(string ObjectName, Vector3 InitialPosition, Quaternion InitialRotation, Vector3 InitialScale, float Frame)
         {
-            Vector3 Position = Stage.KeyIndex.GetObjectPosition(ObjectName, InitialPosition, Frame);
-            Quaternion Rotation = Stage.KeyIndex.GetObjectRotation(ObjectName, InitialRotation, Frame);
-            Vector3 Scale = Stage.KeyIndex.GetObjectScale(ObjectName, InitialScale, Frame);
+            float StoryFrame = GetStoryFrame(Frame);
+            Vector3 Position = Stage.Motion.GetObjectPosition(ObjectName, InitialPosition, StoryFrame);
+            Quaternion Rotation = Stage.Motion.GetObjectRotation(ObjectName, InitialRotation, StoryFrame);
+            Vector3 Scale = Stage.Motion.GetObjectScale(ObjectName, InitialScale, StoryFrame);
             return Matrix.CreateScale(Scale) * Matrix.CreateFromQuaternion(Rotation) * Matrix.CreateTranslation(Position);
         }
 
         private void DrawModelClip(CinematicStageModel StageObject, float Frame)
         {
+            SetModelClip(StageObject, Frame);
+            if (StageObject.ListGesture.Count > 0)
+            {
+                SetGestures(StageObject, GetStoryFrame(Frame));
+            }
+        }
+
+        /// <summary>
+        /// Places each gesture of a model on its frame. The time spent waiting in dialogues counts, as it does for the clip under them.
+        /// </summary>
+        private void SetGestures(CinematicStageModel StageObject, float StoryFrame)
+        {
+            Animated3DModel Model = StageObject.Model;
+            float MotionFrame = StoryFrame + Convert.ToSingle(DialogueHoldFrames);
+            bool LayerChanged = false;
+            for (int G = 0; G < StageObject.ListGesture.Count; G++)
+            {
+                SceneGesture Gesture = StageObject.ListGesture[G];
+                ModelAnimationLayer Layer = StageObject.ListGestureLayer[G];
+                float Weight = 0;
+                double Seconds = 0;
+                if (Gesture.Frame <= StoryFrame)
+                {
+                    float ElapsedFrames = MotionFrame - GetMotionCueFrame(Gesture.Frame);
+                    Weight = Gesture.GetWeight(ElapsedFrames, Convert.ToSingle(Model.AnimationDuration(Gesture.Clip) * Timeline.FramesPerSeconds));
+                    Seconds = GetClipTime(Model, Gesture.Clip, Gesture.GetClipFrame(ElapsedFrames) / Timeline.FramesPerSeconds, Gesture.Loop);
+                }
+
+                LayerChanged |= Layer.Weight != Weight || (Weight > 0 && Layer.Seconds != Seconds);
+                Layer.Weight = Weight;
+                Layer.Seconds = Seconds;
+            }
+
+            // A pose is only built again when something moved: several objects can hang from the same model.
+            if (LayerChanged)
+            {
+                Model.SetAnimationLayers(StageObject.ListGestureLayer);
+            }
+        }
+
+        private void SetModelClip(CinematicStageModel StageObject, float Frame)
+        {
             Animated3DModel Model = StageObject.Model;
             List<SceneModelClip> ListClip = StageObject.ListClip;
+            // The clips of a stage model start and end on story frames.
+            float StoryFrame = GetStoryFrame(Frame);
             int ActiveClipIndex = ListClip.Count - 1;
-            while (ActiveClipIndex >= 0 && ListClip[ActiveClipIndex].Frame > Frame)
+            while (ActiveClipIndex >= 0 && ListClip[ActiveClipIndex].Frame > StoryFrame)
             {
                 ActiveClipIndex--;
             }
 
-            if (ActiveClipIndex < 0 || !ClipIsActive(StageObject, ListClip[ActiveClipIndex], Frame))
+            if (ActiveClipIndex < 0 || !ClipIsActive(StageObject, ListClip[ActiveClipIndex], StoryFrame))
             {
                 string IdleClip = StageObject.IdleClip;
                 if (HasClip(Model, IdleClip))
                 {
                     Model.PlayAnimation(IdleClip);
-                    Model.SetAnimationSeconds(GetClipTime(Model, IdleClip, IdleSeconds, true));
+                    Model.SetAnimationSeconds(GetClipTime(Model, IdleClip, StageObject.IdleStartSeconds + IdleSeconds, true));
                 }
                 else
                 {
@@ -1132,8 +2240,8 @@ namespace ProjectEternity.Core.Scene
             }
 
             SceneModelClip ActiveClip = ListClip[ActiveClipIndex];
-            float MotionFrame = Frame + Convert.ToSingle(DialogueHoldFrames);
-            float ClipFrame = MotionFrame - GetMotionCueFrame(ActiveClip);
+            float MotionFrame = StoryFrame + Convert.ToSingle(DialogueHoldFrames);
+            float ClipFrame = MotionFrame - GetMotionCueFrame(ActiveClip.Frame);
             if (ClipFrame >= ActiveClip.BlendFrames - 1)
             {
                 Model.PlayAnimation(ActiveClip.Clip);
@@ -1144,14 +2252,14 @@ namespace ProjectEternity.Core.Scene
             SetBlendedClipPose(StageObject, ActiveClipIndex, MotionFrame);
         }
 
-        private int GetMotionCueFrame(SceneModelClip Clip)
+        private int GetMotionCueFrame(int CueFrame)
         {
-            if (Clip.Frame < 0 || Clip.Frame >= ArrayDialogueHoldFramesAtCue.Length)
+            if (CueFrame < 0 || CueFrame >= ArrayDialogueHoldFramesAtCue.Length)
             {
-                return Clip.Frame;
+                return CueFrame;
             }
 
-            return Clip.Frame + ArrayDialogueHoldFramesAtCue[Clip.Frame];
+            return CueFrame + ArrayDialogueHoldFramesAtCue[CueFrame];
         }
 
         private void SetBlendedClipPose(CinematicStageModel StageObject, int ActiveClipIndex, float MotionFrame)
@@ -1163,8 +2271,8 @@ namespace ProjectEternity.Core.Scene
             {
                 SceneModelClip PreviousClip = ListClip[FirstBlendIndex - 1];
                 SceneModelClip FirstBlendClip = ListClip[FirstBlendIndex];
-                int PreviousMotionFrame = GetMotionCueFrame(FirstBlendClip) - 1;
-                if (!ClipIsActive(StageObject, PreviousClip, FirstBlendClip.Frame - 1) || PreviousMotionFrame - GetMotionCueFrame(PreviousClip) >= PreviousClip.BlendFrames - 1)
+                int PreviousMotionFrame = GetMotionCueFrame(FirstBlendClip.Frame) - 1;
+                if (!ClipIsActive(StageObject, PreviousClip, FirstBlendClip.Frame - 1) || PreviousMotionFrame - GetMotionCueFrame(PreviousClip.Frame) >= PreviousClip.BlendFrames - 1)
                 {
                     break;
                 }
@@ -1173,13 +2281,13 @@ namespace ProjectEternity.Core.Scene
             }
 
             SceneModelClip FirstClip = ListClip[FirstBlendIndex];
-            int InitialPoseMotionFrame = GetMotionCueFrame(FirstClip) - 1;
+            int InitialPoseMotionFrame = GetMotionCueFrame(FirstClip.Frame) - 1;
             List<Animated3DModel.AnimationPoseSample> ListPoseSample = StageObject.ListPoseSample;
             ListPoseSample.Clear();
             if (FirstBlendIndex > 0 && ClipIsActive(StageObject, ListClip[FirstBlendIndex - 1], FirstClip.Frame - 1))
             {
                 SceneModelClip InitialClip = ListClip[FirstBlendIndex - 1];
-                ListPoseSample.Add(new Animated3DModel.AnimationPoseSample(InitialClip.Clip, GetSceneClipTime(Model, InitialClip, InitialPoseMotionFrame - GetMotionCueFrame(InitialClip)), 1));
+                ListPoseSample.Add(new Animated3DModel.AnimationPoseSample(InitialClip.Clip, GetSceneClipTime(Model, InitialClip, InitialPoseMotionFrame - GetMotionCueFrame(InitialClip.Frame)), 1));
             }
             else
             {
@@ -1187,7 +2295,7 @@ namespace ProjectEternity.Core.Scene
                 double IdleTime = 0;
                 if (HasClip(Model, IdleClip))
                 {
-                    IdleTime = GetClipTime(Model, IdleClip, Math.Max(0, InitialPoseMotionFrame) / Timeline.FramesPerSeconds, true);
+                    IdleTime = GetClipTime(Model, IdleClip, StageObject.IdleStartSeconds + Math.Max(0, InitialPoseMotionFrame) / Timeline.FramesPerSeconds, true);
                 }
                 else
                 {
@@ -1202,11 +2310,11 @@ namespace ProjectEternity.Core.Scene
             for (int C = FirstBlendIndex; C <= ActiveClipIndex; C++)
             {
                 SceneModelClip BlendingClip = ListClip[C];
-                int MotionCueFrame = GetMotionCueFrame(BlendingClip);
+                int MotionCueFrame = GetMotionCueFrame(BlendingClip.Frame);
                 int LastBlendFrame = LastWholeMotionFrame;
                 if (C < ActiveClipIndex)
                 {
-                    LastBlendFrame = GetMotionCueFrame(ListClip[C + 1]) - 1;
+                    LastBlendFrame = GetMotionCueFrame(ListClip[C + 1].Frame) - 1;
                 }
 
                 for (int F = MotionCueFrame; F <= LastBlendFrame; F++)
@@ -1221,7 +2329,7 @@ namespace ProjectEternity.Core.Scene
             if (FractionalFrame > 0)
             {
                 SceneModelClip ActiveClip = ListClip[ActiveClipIndex];
-                int MotionCueFrame = GetMotionCueFrame(ActiveClip);
+                int MotionCueFrame = GetMotionCueFrame(ActiveClip.Frame);
                 float Weight = FractionalFrame / (ActiveClip.BlendFrames - (LastWholeMotionFrame - MotionCueFrame) - 1);
                 ListPoseSample.Add(new Animated3DModel.AnimationPoseSample(ActiveClip.Clip, GetSceneClipTime(Model, ActiveClip, MotionFrame - MotionCueFrame), Weight));
             }
@@ -1236,7 +2344,7 @@ namespace ProjectEternity.Core.Scene
 
         private static double GetSceneClipTime(Animated3DModel Model, SceneModelClip Clip, float ClipFrame)
         {
-            return GetClipTime(Model, Clip.Clip, ClipFrame / Timeline.FramesPerSeconds, Clip.Loop);
+            return GetClipTime(Model, Clip.Clip, Clip.GetClipFrame(ClipFrame) / Timeline.FramesPerSeconds, Clip.Loop);
         }
 
         private static bool HasClip(Animated3DModel Model, string Clip)
@@ -1266,11 +2374,14 @@ namespace ProjectEternity.Core.Scene
         private void ApplyModelMaterials(CinematicStageModel StageObject, float Frame)
         {
             StageObject.DicTextureByMaterial.Clear();
-            if (Scene.ListTexture.Count == 0 && Scene.ListOpacity.Count == 0 && Scene.ListMaterialUv.Count == 0 && StageObject.DicMaterialSample.Count == 0)
+            bool HasTexture = Stage.ListTexture.Count > 0 || StageObject.ListMouthTexture.Count > 0;
+            if (!HasTexture && Scene.ListOpacity.Count == 0 && Scene.ListMaterialUv.Count == 0 && StageObject.DicMaterialSample.Count == 0)
             {
                 return;
             }
 
+            float StoryFrame = GetStoryFrame(Frame);
+            bool MouthOpen = StageObject.ListMouthTexture.Count > 0 && IsMouthOpen(StageObject.Placement.Name, Frame);
             bool MaterialSamplesChanged = false;
             for (int M = 0; M < StageObject.Model.Definition.Materials.Count; M++)
             {
@@ -1293,19 +2404,30 @@ namespace ProjectEternity.Core.Scene
                 }
 
                 SceneTexture ActiveTexture = null;
-                foreach (SceneTexture TextureCue in Scene.ListTexture)
+                foreach (SceneTexture TextureCue in Stage.ListTexture)
                 {
                     if (TextureCue.ModelName == StageObject.Placement.Name && (TextureCue.Material == MaterialName || TextureCue.Material == MaterialSlot)
-                        && TextureCue.Frame <= Frame
+                        && TextureCue.Frame <= StoryFrame
                         && (ActiveTexture == null || TextureCue.Frame >= ActiveTexture.Frame))
                     {
                         ActiveTexture = TextureCue;
                     }
                 }
 
-                if (ActiveTexture != null && !string.IsNullOrWhiteSpace(ActiveTexture.TexturePath))
+                string TexturePath = string.Empty;
+                if (ActiveTexture != null)
                 {
-                    Texture2D ReplacementTexture = Stage.GetTexture(ActiveTexture.TexturePath);
+                    TexturePath = ActiveTexture.TexturePath;
+                }
+
+                if (MouthOpen)
+                {
+                    TexturePath = StageObject.GetOpenMouthTexture(MaterialName, MaterialSlot, TexturePath);
+                }
+
+                if (!string.IsNullOrWhiteSpace(TexturePath))
+                {
+                    Texture2D ReplacementTexture = Stage.GetTexture(TexturePath);
 
                     if (ReplacementTexture != null)
                     {
@@ -1318,6 +2440,69 @@ namespace ProjectEternity.Core.Scene
             {
                 StageObject.Model.SetMaterialSamples(StageObject.DicMaterialSample);
             }
+        }
+
+        /// <summary>
+        /// Whether the mouth of a model is open: as its keys say where the timeline has some, otherwise with the line it is saying.
+        /// </summary>
+        private bool IsMouthOpen(string ModelName, float Frame)
+        {
+            if (PageMotion != null)
+            {
+                SceneMouthKey PageKey = PageMotion.Timeline.GetMouthKey(ModelName, PageMotionFrames);
+                if (PageKey != null)
+                {
+                    return PageKey.Open;
+                }
+
+                if (PageMotion.Timeline.HasMouthKeyAfter(ModelName, PageMotionFrames))
+                {
+                    return false;
+                }
+            }
+
+            // The scene's own keys don't open the mouth while the scene waits on a dialogue.
+            if (ActiveDialogue == null || !ActiveDialogue.WaitForConfirm || ActiveDialogue.Frame < Frame)
+            {
+                SceneMouthKey SceneKey = Scene.GetMouthKey(ModelName, Frame);
+                if (SceneKey != null && Scene.HasMouthKeyAfter(ModelName, Frame))
+                {
+                    return SceneKey.Open;
+                }
+            }
+
+            return ActiveDialogue != null && Scene.ModelSaysPage(ModelName, DialoguePage) && IsLineMouthOpen();
+        }
+
+        /// <summary>
+        /// Whether the line on screen opens the mouth of its speaker: with its voice, or while its text appears when it has none.
+        /// </summary>
+        private bool IsLineMouthOpen()
+        {
+            VoiceMouthMovement MouthMovement = Audio.GetMouthMovement(DialoguePage.VoicePath);
+            if (MouthMovement != null)
+            {
+                int VoiceFrame = Convert.ToInt32(Math.Floor(DialoguePageFrames)) - DialoguePage.VoiceDelay;
+                return VoiceFrame >= 0 && VoiceFrame < MouthMovement.ArrayOpenFrame.Length && MouthMovement.ArrayOpenFrame[VoiceFrame];
+            }
+
+            double MouthMove = Math.Floor(DialogueRevealFrames / TextMouthFrames);
+            if (DialogueRevealFrames >= FullDialogueRevealFrames || MouthMove % 2 == 0)
+            {
+                return false;
+            }
+
+            // The mouth doesn't open on punctuation, so a line of dots stays silent.
+            int VisibleCharacterCount = GetVisibleCharacterCount(MouthMove * TextMouthFrames);
+            return VisibleCharacterCount > 0 && !char.IsPunctuation(DialoguePage.Text[VisibleCharacterCount - 1]);
+        }
+
+        /// <summary>
+        /// The mouth movement of a voice, for an editor that writes it as keys; null when the voice has none.
+        /// </summary>
+        public VoiceMouthMovement GetMouthMovement(string VoicePath)
+        {
+            return Audio.GetMouthMovement(VoicePath);
         }
 
         private SceneLighting GetGroupLighting(string LightingGroup, float Frame)
@@ -1421,7 +2606,15 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            return Stage.KeyIndex.GetObjectPosition(PointLightCue.PositionNode, Position, Frame);
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.WorldCharacter != null && StageObject.Placement.Name == PointLightCue.PositionNode)
+                {
+                    return Vector3.Transform(Position, GetModelWorld(StageObject, Frame, 0));
+                }
+            }
+
+            return Stage.Motion.GetObjectPosition(PointLightCue.PositionNode, Position, GetStoryFrame(Frame));
         }
 
         private void SamplePointLights(string LightingGroup, float Frame)
@@ -1528,6 +2721,8 @@ namespace ProjectEternity.Core.Scene
                 BoxAnimation = null;
             }
             LoadedBoxAnimationPath = string.Empty;
+            BoxSetsTextSpeed = false;
+            BoxShowsSpacesAtOnce = false;
         }
 
         private void ReleasePortraitAnimation()
@@ -1552,7 +2747,34 @@ namespace ProjectEternity.Core.Scene
 
         public int GetVisibleDialogueCharacterCount()
         {
-            return Convert.ToInt32(Math.Min(DialoguePage.Text.Length, Math.Floor(DialogueRevealFrames / ActiveDialogue.RevealFramesPerCharacter)));
+            return GetVisibleCharacterCount(DialogueRevealFrames);
+        }
+
+        private int GetVisibleCharacterCount(double RevealFrames)
+        {
+            int TimedCharacterCount = Convert.ToInt32(Math.Min(DialoguePage.Text.Length, Math.Floor(RevealFrames / ActiveDialogue.RevealFramesPerCharacter)));
+            if (!BoxShowsSpacesAtOnce)
+            {
+                return TimedCharacterCount;
+            }
+
+            int VisibleCharacterCount = 0;
+            foreach (char ActiveCharacter in DialoguePage.Text)
+            {
+                if (!char.IsWhiteSpace(ActiveCharacter))
+                {
+                    if (TimedCharacterCount == 0)
+                    {
+                        break;
+                    }
+
+                    TimedCharacterCount--;
+                }
+
+                VisibleCharacterCount++;
+            }
+
+            return VisibleCharacterCount;
         }
 
         public double GetDialogueCursorFrames()
@@ -1611,6 +2833,7 @@ namespace ProjectEternity.Core.Scene
         {
             Audio.StopAll();
             ClearStage();
+            Stage.ReleaseToWorld();
             foreach (CinematicStage LoadedStage in ListStage)
             {
                 LoadedStage.Dispose();
@@ -1623,6 +2846,8 @@ namespace ProjectEternity.Core.Scene
                 ScenePlayer.Dispose();
             }
             ModelDrawBatch.Dispose();
+            ShadowVolumes.Dispose();
+            StagePicture.Dispose();
             ModelEffect.Dispose();
         }
     }

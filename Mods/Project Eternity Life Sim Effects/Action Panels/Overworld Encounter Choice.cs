@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// <summary>
     /// Lists the ways to use one capability in an encounter. The effect that opens it supplies the panel behind each line.
     /// </summary>
-    public sealed class ActionPanelOverworldEncounterChoice : OverworldEncounterPanel
+    public sealed class ActionPanelOverworldEncounterChoice : OverworldEncounterMenu
     {
         private readonly string Prompt;
         private readonly List<ActionPanel> ListChoice;
@@ -26,11 +26,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            ListNextChoice.Clear();
+            ClearChoices();
             foreach (ActionPanel AvailableChoice in ListChoice)
             {
                 AddChoiceToCurrentPanel(AvailableChoice);
             }
+
+            KeepCursorReadable();
         }
 
         /// <summary>
@@ -46,22 +48,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListActionMenuChoice.Last().OnSelect();
                 }
             }
-            else if (!NavigateThroughNextChoices(MapManager.sndSelection) && IsChoiceConfirmed())
+            else
             {
-                ActionPanel SelectedChoice = ListNextChoice[ActionMenuCursor];
-                RemoveFromPanelList(this);
-                AddToPanelListAndSelect(SelectedChoice);
-                MapManager.sndConfirm.Play();
+                NavigateThroughShownChoices();
+                if (IsShownChoiceConfirmed())
+                {
+                    ActionPanel SelectedChoice = ListNextChoice[ActionMenuCursor];
+                    RemoveFromPanelList(this);
+                    AddToPanelListAndSelect(SelectedChoice);
+                    MapManager.sndConfirm.Play();
+                }
             }
 
             Owner.EndKeys();
-        }
-
-        private bool IsChoiceConfirmed()
-        {
-            int ChoiceTop = FinalMenuY + 6 + ActionMenuCursor * PannelHeight;
-
-            return ActiveInputManager.InputConfirmPressed(FinalMenuX, ChoiceTop, FinalMenuX + ActionMenuWidth, ChoiceTop + PannelHeight);
         }
 
         public override void DoRead(ByteReader BR)
@@ -80,7 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Draw(CustomSpriteBatch g)
         {
             TextHelper.DrawText(g, Prompt, new Vector2(40, 48), Color.LightGray);
-            DrawNextChoice(g);
+            DrawShownChoices(g);
         }
     }
 }

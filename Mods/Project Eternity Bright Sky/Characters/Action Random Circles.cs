@@ -22,6 +22,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const string LoopMotion = "ループ";
 
+        /// <summary>
+        /// A KEY line counts key frames a 30 Hz tick; MonsterMotion keeps them a 60 Hz tick.
+        /// </summary>
+        private const float KeySpeedRatio = 0.5f;
+
         private readonly Vector3[] ArrayPosition;
         private readonly bool[] ArrayActive;
 
@@ -231,7 +236,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (ActiveStatement.Tag == "KEY")
                 {
                     ListMotionName.Add(ActiveStatement.GetText(0));
-                    ListMotion.Add(new MonsterMotion(ActiveStatement.GetInteger(1), ActiveStatement.GetInteger(2), ActiveStatement.GetNumber(3)));
+                    ListMotion.Add(new MonsterMotion(ActiveStatement.GetInteger(1), ActiveStatement.GetInteger(2), ActiveStatement.GetNumber(3) * KeySpeedRatio));
                 }
             }
 

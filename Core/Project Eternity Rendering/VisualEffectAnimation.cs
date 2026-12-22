@@ -66,6 +66,19 @@ namespace ProjectEternity.Core.Rendering
             ImageBytes = new byte[0][];
         }
 
+        internal bool UsesStraightImages()
+        {
+            foreach (EffectMaterial Material in Materials)
+            {
+                if (Material.AlphaMode != MaterialAlphaModes.OpaqueAndBlend)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>Extracts animation and material metadata for glTF playback.</summary>
         public static VisualEffectAnimation FromModel(ModelRoot Model, IEffectGltfMetadata Metadata = null)
         {

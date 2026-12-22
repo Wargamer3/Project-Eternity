@@ -24,8 +24,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int SelectedMenuIndex;
 
         private readonly int SelectedPlayerIndex;
-        private List<Player> ListAvailablePlayer => SorcererStreetGamePreparationScreen.ListAvailablePlayer;
-        private int PlayerTypeItemCount => SorcererStreetGamePreparationScreen.ListAvailablePlayer.Count + 3;
+        private readonly List<Player> ListAvailablePlayer;
 
         public GamePreparationChangePlayerTypePopup(ActionPanelHolder ListActionMenuChoice, SpriteFont fntText, RoomInformations Room, int SelectedPlayerIndex)
             : base("Change Player Type Popup", ListActionMenuChoice, false)
@@ -33,6 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.fntText = fntText;
             this.Room = Room;
             this.SelectedPlayerIndex = SelectedPlayerIndex;
+            ListAvailablePlayer = new List<Player>();
 
             BoxWidth = SorcererStreetGamePreparationScreen.BoxWidth;
             BoxHeight = SorcererStreetGamePreparationScreen.BoxHeight;
@@ -40,6 +40,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
+            foreach (Player LocalPlayer in PlayerManager.ListLocalPlayer)
+            {
+                if (!Room.ListRoomPlayer.Contains(LocalPlayer))
+                {
+                    ListAvailablePlayer.Add(LocalPlayer);
+                }
+            }
+        }
+
+        private int GetPlayerTypeItemCount()
+        {
+            return ListAvailablePlayer.Count + 3;
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -48,7 +60,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int X = 15 + SelectedPlayerIndex * BoxWidth;
 
-            for (int I = 0; I < PlayerTypeItemCount; ++I)
+            for (int I = 0; I < GetPlayerTypeItemCount(); ++I)
             {
                 int Y = DrawY + 218 + I * 25;
                 if (MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20 && MouseHelper.MouseStateCurrent.Y >= Y && MouseHelper.MouseStateCurrent.Y <= Y + 25)
@@ -59,19 +71,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         if (SelectedMenuIndex < ListAvailablePlayer.Count)//Player
                         {
-                            if (SelectedPlayerIndex < PlayerManager.ListLocalPlayer.Count)
-                            {
-                                Room.ListRoomPlayer[SelectedPlayerIndex] = ListAvailablePlayer[SelectedMenuIndex];
-
-                                ListAvailablePlayer.RemoveAt(SelectedMenuIndex);
-                            }
+                            Room.ListRoomPlayer[SelectedPlayerIndex] = ListAvailablePlayer[SelectedMenuIndex];
                         }
                         else if (SelectedMenuIndex == ListAvailablePlayer.Count)//Bot
                         {
-                            if (SelectedPlayerIndex < PlayerManager.ListLocalPlayer.Count)
-                            {
-                                ListAvailablePlayer.Add((Player)PlayerManager.ListLocalPlayer[SelectedPlayerIndex]);
-                            }
                             Room.ListRoomPlayer[SelectedPlayerIndex] = Room.ListRoomBot[SelectedPlayerIndex];
                         }
                         else if (SelectedMenuIndex == ListAvailablePlayer.Count + 1)//Open
@@ -105,8 +108,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             int X = 5 + SelectedPlayerIndex * BoxWidth;
             int Y = DrawY + 213;
-            g.Draw(GameScreen.sprPixel, new Rectangle(X + 15, Y, BoxWidth - 30, PlayerTypeItemCount * 25 + 10), Lobby.BackgroundColor);
-            GameScreen.DrawEmptyBox(g, new Vector2(X + 15, Y), BoxWidth - 30, PlayerTypeItemCount * 25 + 10, 10, HoverProgression);
+            int PopupHeight = GetPlayerTypeItemCount() * 25 + 10;
+            g.Draw(GameScreen.sprPixel, new Rectangle(X + 15, Y, BoxWidth - 30, PopupHeight), Lobby.BackgroundColor);
+            GameScreen.DrawEmptyBox(g, new Vector2(X + 15, Y), BoxWidth - 30, PopupHeight, 10, HoverProgression);
             Y += 5;
             g.Draw(GameScreen.sprPixel, new Rectangle(X + 20, Y + SelectedMenuIndex * 25, BoxWidth - 40, 25), Color.FromNonPremultiplied(255, 255, 255, 127));
 

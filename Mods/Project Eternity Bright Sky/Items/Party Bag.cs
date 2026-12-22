@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -16,6 +17,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// CUserDataManager::AddMoney's limit.
         /// </summary>
         public const int MoneyLimit = 999999;
+        public const int MedalLimit = 999;
 
         /// <summary>
         /// GetItemBoardMaxNum(ITEM_BOARD_MAIN) before the board is expanded.
@@ -68,6 +70,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int Money;
 
         /// <summary>
+        /// yarikomi_medal: the medals the floors' tasks gave, shown as the Medal Holder's count.
+        /// </summary>
+        public int Medals;
+
+        /// <summary>
         /// now_npc: the townsperson with the party (0 for none) and the ability points it has left (PARTY_CHARA_INFO.point).
         /// </summary>
         public int AllyNumber;
@@ -77,6 +84,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The board cells the party's weapons in the bags take.
         /// </summary>
         public int WeaponCount;
+
+        /// <summary>
+        /// special_item_bought: how many Shield Kits Cedric sold, each making the next one dearer; and whether the ridepod has its voice (CheckVoiceUnit).
+        /// </summary>
+        public int ShieldKitsBought;
+        public bool HasVoiceUnit;
 
         /// <summary>
         /// The Map and the Magic Crystal are not kept: picking them up shows the floor's rooms or symbols (battle_area.minimap_reveal).
@@ -110,11 +123,70 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             MonsterFormNumber = -1;
             Money = 0;
+            Medals = 0;
             AllyNumber = 0;
             AllyPoints = 0;
             WeaponCount = 0;
+            ShieldKitsBought = 0;
+            HasVoiceUnit = false;
             IsMapRevealed = false;
             IsSymbolRevealed = false;
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(Money);
+            BW.Write(Medals);
+            BW.Write(AllyNumber);
+            BW.Write(AllyPoints);
+            BW.Write(MonsterFormNumber);
+            BW.Write(ShieldKitsBought);
+            BW.Write(HasVoiceUnit);
+            foreach (PartyBagSlot ActiveSlot in ArraySlot)
+            {
+                ActiveSlot.Save(BW);
+            }
+
+            foreach (PartyBagSlot[] ArrayCharacterItem in ArrayActiveItem)
+            {
+                foreach (PartyBagSlot ActiveSlot in ArrayCharacterItem)
+                {
+                    ActiveSlot.Save(BW);
+                }
+            }
+
+            foreach (MonsterBadge ActiveBadge in ArrayBadge)
+            {
+                ActiveBadge.Save(BW);
+            }
+        }
+
+        public void Load(BinaryReader BR)
+        {
+            Money = BR.ReadInt32();
+            Medals = BR.ReadInt32();
+            AllyNumber = BR.ReadInt32();
+            AllyPoints = BR.ReadInt32();
+            MonsterFormNumber = BR.ReadInt32();
+            ShieldKitsBought = BR.ReadInt32();
+            HasVoiceUnit = BR.ReadBoolean();
+            foreach (PartyBagSlot ActiveSlot in ArraySlot)
+            {
+                ActiveSlot.Load(BR);
+            }
+
+            foreach (PartyBagSlot[] ArrayCharacterItem in ArrayActiveItem)
+            {
+                foreach (PartyBagSlot ActiveSlot in ArrayCharacterItem)
+                {
+                    ActiveSlot.Load(BR);
+                }
+            }
+
+            foreach (MonsterBadge ActiveBadge in ArrayBadge)
+            {
+                ActiveBadge.Load(BR);
+            }
         }
 
         /// <summary>
@@ -123,6 +195,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void AddMoney(int Amount)
         {
             Money = Math.Min(Math.Max(Money + Amount, 0), MoneyLimit);
+        }
+
+        /// <summary>
+        /// CUserDataManager::AddYarikomiMedal.
+        /// </summary>
+        public void AddMedal(int Amount)
+        {
+            Medals = Math.Min(Math.Max(Medals + Amount, 0), MedalLimit);
         }
 
         /// <summary>
@@ -164,6 +244,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return Total;
+        }
+
+        /// <summary>
+        /// CUserDataManager::DeleteItem: takes some of an item from the board, the cells over, then the active slots.
+        /// </summary>
+        public void RemoveItem(int ItemNumber, int Count)
+        {
+            int Left = Count;
+            for (int S = 0; S < ArraySlot.Length; ++S)
+            {
+                Left -= RemoveFromSlot(ArraySlot[S], ItemNumber, Left);
+            }
+
+            for (int C = 0; C < ActiveCharacterCount; ++C)
+            {
+                for (int S = 0; S < ActiveItemCount; ++S)
+                {
+                    Left -= RemoveFromSlot(ArrayActiveItem[C][S], ItemNumber, Left);
+                }
+            }
+        }
+
+        private static int RemoveFromSlot(PartyBagSlot ActiveSlot, int ItemNumber, int Count)
+        {
+            if (ActiveSlot.ItemNumber != ItemNumber || Count <= 0)
+            {
+                return 0;
+            }
+
+            int Removed = Math.Min(Count, ActiveSlot.Count);
+            ActiveSlot.Remove(Removed);
+            return Removed;
         }
 
         /// <summary>
@@ -228,16 +340,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 && ItemNumber != DarkCloud2ItemTable.ItemSpectol && ItemNumber != DarkCloud2ItemTable.ItemMonsterDrop);
             if (IsPiled)
             {
-                int BagRoom = Math.Max(0, BoardSize - GetUsedSlotCount()) * Info.StackCount;
-                for (int S = 0; S < BoardSize; ++S)
-                {
-                    if (!ArraySlot[S].IsEmpty && ArraySlot[S].ItemNumber == ItemNumber)
-                    {
-                        BagRoom += GetStackRoom(ArraySlot[S], Info);
-                    }
-                }
-
-                BagRoom = Math.Min(BagRoom, Info.Maximum);
+                int BagRoom = Math.Min(GetStackingRoom(Info), Info.Maximum);
                 Take = Math.Min(Take, BagRoom);
                 if (Info.Maximum < Take + Held)
                 {
@@ -250,6 +353,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return Take;
+        }
+
+        /// <summary>
+        /// How many of the item the empty cells and its own piles on the board can take.
+        /// </summary>
+        public int GetStackingRoom(DarkCloud2ItemInfo Info)
+        {
+            int BagRoom = Math.Max(0, BoardSize - GetUsedSlotCount()) * Info.StackCount;
+            for (int S = 0; S < BoardSize; ++S)
+            {
+                if (!ArraySlot[S].IsEmpty && ArraySlot[S].ItemNumber == Info.ItemNumber)
+                {
+                    BagRoom += GetStackRoom(ArraySlot[S], Info);
+                }
+            }
+
+            return BagRoom;
         }
 
         /// <summary>

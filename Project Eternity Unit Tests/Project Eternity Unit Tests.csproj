@@ -125,6 +125,13 @@
     <Compile Include="Sorcerer Street Tests\Battle Preparation Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Map Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Cinematic Scene Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Scene Timeline Selection Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic World Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic Camera Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic Gesture Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic Page Motion Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic Clip Timing Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic Face And Smooth Key Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Symbol Economy Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Spell Presentation Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Effect Definition Tests.cs" />

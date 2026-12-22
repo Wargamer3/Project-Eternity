@@ -5,12 +5,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class PlacedTileModel
     {
-        public readonly Animated3DModel Model;
+        public readonly SceneryModel Model;
         public readonly Matrix World;
         public readonly float Opacity;
         public readonly int LayerIndex;
 
-        public PlacedTileModel(Animated3DModel Model, Matrix World, float Opacity, int LayerIndex)
+        public PlacedTileModel(SceneryModel Model, Matrix World, float Opacity, int LayerIndex)
         {
             this.Model = Model;
             this.World = World;

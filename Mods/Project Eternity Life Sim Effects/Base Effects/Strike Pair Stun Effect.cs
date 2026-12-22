@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ProjectEternity.Core;
 using System.IO;
 using System.ComponentModel;
@@ -51,7 +52,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // A target of a higher level is offered its reroll only against a critical failure.
             if (Target.Level <= Attacker.Level || SaveDegree == StrikeDegree.CriticalFailure)
             {
-                DefensiveSave FortitudeSave = Fight.RollDefensiveSave(Attacker, Target, "Fortitude", Natural, Target.Combat.Fortitude, Penalty, DC, 0);
+                List<string> ListConditionName = new List<string>();
+                ListConditionName.Add("Stunned");
+                SaveEffect StunEffect = new SaveEffect(Attacker, "Stunning Blows", new List<string>(), ListConditionName, true, Target);
+                DefensiveSave FortitudeSave = Fight.RollDefensiveSave(StunEffect, Target, "Fortitude", Natural, Target.Combat.Fortitude, Penalty, DC, 0);
                 Fight.StartSequence(new StunSave(Fight, Attacker, Target, FortitudeSave), Attacker);
             }
             else

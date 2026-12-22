@@ -81,7 +81,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 MapManager.AddGroundRing(ActionPanelOverworldEncounter.GetRingCenter(Character), Encounter.GetStrikeRange(Character, Attack), 3f, new Color(255, 80, 60, 200));
             }
-            PlayerCharacter PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner.Camera);
+            PlayerCharacter PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner);
             bool PointedTarget = PointedHostile != null && ListTarget.Contains(PointedHostile);
             if (PointedTarget && MouseHelper.MouseMoved() && ListTarget.IndexOf(PointedHostile) != ActionMenuCursor)
             {
@@ -164,9 +164,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ActionMenuCursor < ListTarget.Count && Owner.Camera != null)
             {
-                MapManager.DrawCursorColumn(g, Owner.Camera, WorldAnchor.Absolute(ListTarget[ActionMenuCursor].WorldMatrix.Translation));
+                MapManager.DrawCursorColumn(g, Owner.Camera, ActionPanelOverworldEncounter.GetRingCenter(ListTarget[ActionMenuCursor]));
             }
-            PlayerCharacter PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner.Camera);
+            PlayerCharacter PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner);
             if (PointedHostile != null)
             {
                 ActionPanelOverworldEncounter.DrawPointedHostile(g, Encounter, Character, PointedHostile, Owner.Camera, MapManager, Attack);

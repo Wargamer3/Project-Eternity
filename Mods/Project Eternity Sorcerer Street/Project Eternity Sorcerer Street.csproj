@@ -85,12 +85,13 @@
     <Compile Include="Acion Panels\MAP Attack\MAP Targeted.cs" />
     <Compile Include="Acion Panels\MAP Attack\Use MAP Attack.cs" />
     <Compile Include="Acion Panels\Options\Suspend.cs" />
-    <Compile Include="Acion Panels\Player\Bankrupt Popup.cs" />
+    <Compile Include="Acion Panels\Options\Match Suspended.cs" />
+    <Compile Include="Acion Panels\Options\Replace Suspended Match.cs" />
     <Compile Include="Acion Panels\Player\Bankrupt Phase.cs" />
     <Compile Include="Acion Panels\Player\Land Chain Update.cs" />
     <Compile Include="Acion Panels\Player\Magic Check.cs" />
     <Compile Include="Acion Panels\Player\Magic Deficiency Phase.cs" />
-    <Compile Include="Acion Panels\Player\All Territory Available Popup.cs" />
+    <Compile Include="Acion Panels\Player\System Message Panel.cs" />
     <Compile Include="Acion Panels\Player\Move\MovementDirectionChoice.cs" />
     <Compile Include="Acion Panels\Player\Sell Territory Confirm.cs" />
     <Compile Include="Acion Panels\Player\Sell Territory Phase.cs" />
@@ -203,6 +204,7 @@
     <Compile Include="Rendering\Dialog Box.cs" />
     <Compile Include="Rendering\System Message.cs" />
     <Compile Include="Rendering\System Message Line.cs" />
+    <Compile Include="Rendering\System Message Part.cs" />
     <Compile Include="Battle\Battle Creature Info.cs" />
     <Compile Include="AI\AI Battle Forecast.cs" />
     <Compile Include="AI\AI Battle Simulation.cs" />
@@ -221,6 +223,7 @@
     <Compile Include="Rendering\Battle Ability Animations\Creature Death Voice.cs" />
     <Compile Include="Rendering\Battle Ability Animations\Creature Displacement Animation.cs" />
     <Compile Include="Rendering\Battle Ability Playback.cs" />
+    <Compile Include="Rendering\Battle Introduction.cs" />
     <Compile Include="Rendering\Battle Attack Result Animation.cs" />
     <Compile Include="Rendering\Battle Card Death Animation.cs" />
     <Compile Include="Rendering\Battle Item Activation Animation.cs" />
@@ -229,6 +232,8 @@
     <Compile Include="Rendering\Battle Ability Activation Display.cs" />
     <Compile Include="Rendering\Relocation Land Change Helper.cs" />
     <Compile Include="Rendering\Land Effect Helper.cs" />
+    <Compile Include="Rendering\World Animation Pool.cs" />
+    <Compile Include="Rendering\Quote Portraits.cs" />
     <Compile Include="Rendering\Direction Arrow Helper.cs" />
     <Compile Include="Rendering\Creature Placement Animation.cs" />
     <Compile Include="Layers\Player Movement Helper.cs" />
@@ -302,6 +307,10 @@
     <Compile Include="Rules\Campaign Game Rule.cs" />
     <Compile Include="Rules\Match Results.cs" />
     <Compile Include="Rules\Match Start Placement.cs" />
+    <Compile Include="Rules\Suspended Match\Suspended Match.cs" />
+    <Compile Include="Rules\Suspended Match\Suspended Board.cs" />
+    <Compile Include="Rules\Suspended Match\Suspended Player.cs" />
+    <Compile Include="Rules\Suspended Match\Suspended Territories.cs" />
     <Compile Include="Lobby\Bot.cs" />
     <Compile Include="Lobby\AI\AI Strategy Screen.cs" />
     <Compile Include="Lobby\AI\AI Strategy Setting.cs" />
@@ -321,6 +330,9 @@
     <Compile Include="Lobby\AI\Reset AI Book Screen.cs" />
     <Compile Include="Lobby\AI\Reset AI Screen.cs" />
     <Compile Include="Lobby\AI\Select Seat AI Screen.cs" />
+    <Compile Include="Lobby\AI\Select Seat Story Character Screen.cs" />
+    <Compile Include="Lobby\AI\Story AI.cs" />
+    <Compile Include="Lobby\AI\Story Character.cs" />
     <Compile Include="Lobby\Unlocks\Sorcerer Street Unlock Inventory.cs" />
     <Compile Include="Lobby\Unlocks\Sorcerer Street Book Loader.cs" />
     <Compile Include="Lobby\Unlocks\Sorcerer Street Card Loader.cs" />
@@ -344,6 +356,7 @@
     <Compile Include="Menu Helper.cs" />
     <Compile Include="Camera 3D.cs" />
     <Compile Include="Cards\Card.cs" />
+    <Compile Include="Cards\Damage Neutralization.cs" />
     <Compile Include="Cards\Damage Reflection.cs" />
     <Compile Include="Cards\Creature Card.cs" />
     <Compile Include="Cards\Item Card.cs" />
@@ -367,6 +380,7 @@
     <Compile Include="Lobby\Reset Book Screen.cs" />
     <Compile Include="Lobby\Cards\Edit Book Card Screen.cs" />
     <Compile Include="Lobby\Cards\Edit Book Card List Screen.cs" />
+    <Compile Include="Lobby\Change Book Screen.cs" />
     <Compile Include="Lobby\Choose Book Screen.cs" />
     <Compile Include="Lobby\Edit Book Screen.cs" />
     <Compile Include="Lobby\Sorcerer Street Create Room Screen.cs" />
@@ -399,6 +413,7 @@
     <Compile Include="Terrain\Linked Transport Terrain.cs" />
     <Compile Include="Terrain\Shrine\Shrine Event Draw.cs" />
     <Compile Include="Terrain\Shrine\Shrine Event.cs" />
+    <Compile Include="Terrain\Shrine\Shrine Event Outcome.cs" />
     <Compile Include="Terrain\Shrine\Shrine Type.cs" />
     <Compile Include="Acion Panels\Territory\Shrine Event Menu.cs" />
     <Compile Include="Acion Panels\Territory\Shrine Event Animation.cs" />

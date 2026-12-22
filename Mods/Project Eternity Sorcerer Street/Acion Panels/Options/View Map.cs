@@ -11,11 +11,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ActionPanelViewMap : ActionPanelSorcererStreet
     {
+        private const float CursorPixelsPerSecond = 480;
+        private const float PanUnitsPerSecond = 124;
+        private const float PanUnitsPerSecondAtCursorLimit = 207;
+        private const float MouseEdgePanPerUpdate = 3.45f;
+        private const float CursorLimitLeft = 190;
+        private const float CursorLimitRight = 1220;
+        private const float CursorLimitTop = 30;
+        private const float CursorLimitBottom = 620;
+
         protected Vector3 CursorPosition;
         protected Vector3 CameraTarget;
         private Camera3D PreviousCamera;
         protected Camera3D Camera;
         protected TerrainSorcererStreet ActiveTerrain;
+        private bool CursorFollowsMouse;
 
         public ActionPanelViewMap(SorcererStreetMap Map)
             : base("View Map", Map, true)
@@ -67,14 +77,68 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 return;
             }
-            if (MouseHelper.MouseMoved())
+
+            Vector2 HeldDirection = GetHeldDirection();
+            if (HeldDirection != Vector2.Zero)
             {
-                CursorPosition.X = MathHelper.Clamp(CursorPosition.X + MouseHelper.MouseStateCurrent.X - MouseHelper.MouseStateLast.X, 0, Constants.Width);
-                CursorPosition.Y = MathHelper.Clamp(CursorPosition.Y + MouseHelper.MouseStateCurrent.Y - MouseHelper.MouseStateLast.Y, 0, Constants.Height);
+                CursorFollowsMouse = false;
+                MoveCursor(gameTime, HeldDirection);
             }
-            UpdateCamera();
-            SetTarget();
+            else if (MouseHelper.MouseMoved())
+            {
+                CursorFollowsMouse = true;
+                CursorPosition.X = MathHelper.Clamp(MouseHelper.MouseStateCurrent.X, 0, Constants.Width);
+                CursorPosition.Y = MathHelper.Clamp(MouseHelper.MouseStateCurrent.Y, 0, Constants.Height);
+            }
+
+            if (CursorFollowsMouse)
+            {
+                PanAtScreenEdges();
+            }
+
             UpdateActiveTerrain();
+        }
+
+        private Vector2 GetHeldDirection()
+        {
+            Vector2 HeldDirection = Vector2.Zero;
+            if (ActiveInputManager.InputLeftHold())
+            {
+                HeldDirection.X -= 1;
+            }
+            if (ActiveInputManager.InputRightHold())
+            {
+                HeldDirection.X += 1;
+            }
+            if (ActiveInputManager.InputUpHold())
+            {
+                HeldDirection.Y -= 1;
+            }
+            if (ActiveInputManager.InputDownHold())
+            {
+                HeldDirection.Y += 1;
+            }
+
+            return HeldDirection;
+        }
+
+        private void MoveCursor(GameTime gameTime, Vector2 Direction)
+        {
+            float Ratio = Constants.Height / 720f;
+            float ElapsedSeconds = (float)gameTime.ElapsedGameTime.TotalSeconds;
+            float NextX = CursorPosition.X + Direction.X * CursorPixelsPerSecond * Ratio * ElapsedSeconds;
+            float NextY = CursorPosition.Y + Direction.Y * CursorPixelsPerSecond * Ratio * ElapsedSeconds;
+            CursorPosition.X = MathHelper.Clamp(NextX, CursorLimitLeft * Ratio, CursorLimitRight * Ratio);
+            CursorPosition.Y = MathHelper.Clamp(NextY, CursorLimitTop * Ratio, CursorLimitBottom * Ratio);
+
+            float PanSpeed = PanUnitsPerSecond;
+            if (CursorPosition.X != NextX || CursorPosition.Y != NextY)
+            {
+                PanSpeed = PanUnitsPerSecondAtCursorLimit;
+            }
+
+            // A straight direction crosses the board tiles in diagonal and pans on both board axes, a diagonal one follows a single axis.
+            PanCamera(Direction * PanSpeed * ElapsedSeconds / Direction.LengthSquared());
         }
 
         private Viewport GetSelectionViewport()
@@ -117,56 +181,80 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected void PlaceCursorOnTerrain(TerrainSorcererStreet Terrain)
         {
-            Vector3 Center = new Vector3(Terrain.WorldPosition.X + Map.TileSize.X / 2f, Terrain.WorldPosition.Z, Terrain.WorldPosition.Y + Map.TileSize.Y / 2f);
-            CursorPosition = GetSelectionViewport().Project(Center, Camera.Projection, Camera.View, Matrix.Identity);
+            CursorPosition = GetTerrainScreenPosition(Terrain);
             ActiveTerrain = Terrain;
+        }
+
+        private Vector3 GetTerrainScreenPosition(TerrainSorcererStreet Terrain)
+        {
+            Vector3 Center = new Vector3(Terrain.WorldPosition.X + Map.TileSize.X / 2f, Terrain.WorldPosition.Z, Terrain.WorldPosition.Y + Map.TileSize.Y / 2f);
+            return GetSelectionViewport().Project(Center, Camera.Projection, Camera.View, Matrix.Identity);
         }
 
         protected bool MoveCursorToTerrain(GameTime gameTime, TerrainSorcererStreet Terrain)
         {
-            Vector3 Center = new Vector3(Terrain.WorldPosition.X + Map.TileSize.X / 2f, Terrain.WorldPosition.Z, Terrain.WorldPosition.Y + Map.TileSize.Y / 2f);
-            Vector3 ScreenCenter = GetSelectionViewport().Project(Center, Camera.Projection, Camera.View, Matrix.Identity);
-            Vector2 Difference = new Vector2(ScreenCenter.X - CursorPosition.X, ScreenCenter.Y - CursorPosition.Y);
-            float CursorStep = Convert.ToSingle(0.3 * gameTime.ElapsedGameTime.TotalMilliseconds);
-            if (Difference.LengthSquared() > CursorStep * CursorStep)
+            Vector3 Difference = GetTerrainScreenPosition(Terrain) - CursorPosition;
+            float CursorStep = CursorPixelsPerSecond * Constants.Height / 720f * (float)gameTime.ElapsedGameTime.TotalSeconds;
+            Vector2 Direction = Vector2.Zero;
+            if (Math.Abs(Difference.X) > CursorStep)
             {
-                Difference.Normalize();
-                CursorPosition.X = MathHelper.Clamp(CursorPosition.X + Difference.X * CursorStep, 0, Constants.Width);
-                CursorPosition.Y = MathHelper.Clamp(CursorPosition.Y + Difference.Y * CursorStep, 0, Constants.Height);
-                ActiveTerrain = null;
-                return false;
+                Direction.X = Math.Sign(Difference.X);
             }
-            CursorPosition = ScreenCenter;
-            ActiveTerrain = Terrain;
-            return true;
+            if (Math.Abs(Difference.Y) > CursorStep)
+            {
+                Direction.Y = Math.Sign(Difference.Y);
+            }
+            if (Direction == Vector2.Zero)
+            {
+                PlaceCursorOnTerrain(Terrain);
+                return true;
+            }
+
+            MoveCursor(gameTime, Direction);
+            ActiveTerrain = null;
+
+            // The camera moves toward the terrain as well, so the cursor can pass over it within one update.
+            Vector3 ScreenPosition = GetTerrainScreenPosition(Terrain);
+            if ((ScreenPosition.X - CursorPosition.X) * Difference.X < 0)
+            {
+                CursorPosition.X = ScreenPosition.X;
+            }
+            if ((ScreenPosition.Y - CursorPosition.Y) * Difference.Y < 0)
+            {
+                CursorPosition.Y = ScreenPosition.Y;
+            }
+            return false;
         }
 
-        public void UpdateCamera()
+        private void PanAtScreenEdges()
         {
-            float MaxCursorSpeed = 5;
             int BorderWidth = Constants.Width / 10;
             int BorderHeight = Constants.Height / 10;
             Vector2 Pan = Vector2.Zero;
             if (CursorPosition.X < BorderWidth)
             {
-                Pan.X = -MathHelper.Clamp((BorderWidth - CursorPosition.X) / BorderWidth, 0, 1) * MaxCursorSpeed;
+                Pan.X = -MathHelper.Clamp((BorderWidth - CursorPosition.X) / BorderWidth, 0, 1) * MouseEdgePanPerUpdate;
             }
             else if (CursorPosition.X > Constants.Width - BorderWidth)
             {
-                Pan.X = MathHelper.Clamp((CursorPosition.X - Constants.Width + BorderWidth) / BorderWidth, 0, 1) * MaxCursorSpeed;
+                Pan.X = MathHelper.Clamp((CursorPosition.X - Constants.Width + BorderWidth) / BorderWidth, 0, 1) * MouseEdgePanPerUpdate;
             }
             if (CursorPosition.Y < BorderHeight)
             {
-                Pan.Y = -MathHelper.Clamp((BorderHeight - CursorPosition.Y) / BorderHeight, 0, 1) * MaxCursorSpeed;
+                Pan.Y = -MathHelper.Clamp((BorderHeight - CursorPosition.Y) / BorderHeight, 0, 1) * MouseEdgePanPerUpdate;
             }
             else if (CursorPosition.Y > Constants.Height - BorderHeight)
             {
-                Pan.Y = MathHelper.Clamp((CursorPosition.Y - Constants.Height + BorderHeight) / BorderHeight, 0, 1) * MaxCursorSpeed;
+                Pan.Y = MathHelper.Clamp((CursorPosition.Y - Constants.Height + BorderHeight) / BorderHeight, 0, 1) * MouseEdgePanPerUpdate;
             }
-            if (Pan == Vector2.Zero)
+            if (Pan != Vector2.Zero)
             {
-                return;
+                PanCamera(Pan);
             }
+        }
+
+        private void PanCamera(Vector2 Pan)
+        {
             Matrix CameraWorld = Matrix.Invert(Camera.View);
             Vector3 PanRight = new Vector3(CameraWorld.Right.X, 0, CameraWorld.Right.Z);
             Vector3 PanDown = new Vector3(-CameraWorld.Up.X, 0, -CameraWorld.Up.Z);
@@ -183,6 +271,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CameraTarget += PanRight * Pan.X + PanDown * Pan.Y;
             CameraTarget.X = MathHelper.Clamp(CameraTarget.X, 0, Map.MapSize.X * Map.TileSize.X);
             CameraTarget.Z = MathHelper.Clamp(CameraTarget.Z, 0, Map.MapSize.Y * Map.TileSize.Y);
+            SetTarget();
         }
 
         public void SetTarget()
@@ -227,11 +316,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            MenuHelper.DrawFingerIcon(g, new Vector2(CursorPosition.X - 84, CursorPosition.Y  - 18));
+            float Ratio = Constants.Height / 720f;
+            MenuHelper.DrawFingerIcon(g, new Vector2(CursorPosition.X - 84 * Ratio, CursorPosition.Y - 18 * Ratio), Ratio);
 
             if (ActiveTerrain != null)
             {
-                float Ratio = Constants.Height / 720f;
                 float LandInformationX = 96 * Ratio;
                 float CreatureInformationX = 698 * Ratio;
                 if (CursorPosition.X >= Constants.Width / 2f)

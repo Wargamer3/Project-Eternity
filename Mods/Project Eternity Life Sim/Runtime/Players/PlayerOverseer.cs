@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private KnowledgeContainer Knowledge;
         public Camera3D Camera;
         FightCamera FightView;
+        bool WheelUsedByMenu;
         // A right press that moves less than this before release is a click that cancels; more is a drag that turns the camera.
         const float RightClickDragLimit = 6f;
         // The band along the pane's edges where the mouse pans the fight view.
@@ -408,6 +409,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EndKeys(Microsoft.Xna.Framework.Input.Keyboard.GetState());
         }
 
+        public bool IsMouseInPane()
+        {
+            return Pane.Contains(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y);
+        }
+
+        public bool IsPaneClicked()
+        {
+            return IsMouseInPane() && MouseHelper.InputLeftButtonPressed();
+        }
+
+        // The mouse wheel is over a menu this frame: it does not zoom the fight view.
+        public void EndWheel()
+        {
+            WheelUsedByMenu = true;
+        }
+
         public void EndKeys(KeyboardState Now)
         {
             if (OwnsKeyboard)
@@ -733,6 +750,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             UpdateFightCamera(gameTime);
         }
 
+        // The wheel zooms the view of the pane under the mouse, unless a menu of the player used it this frame.
+        int GetFightZoom()
+        {
+            bool WheelUsed = WheelUsedByMenu;
+            WheelUsedByMenu = false;
+            if (WheelUsed || !IsMouseInPane())
+            {
+                return 0;
+            }
+
+            return MouseHelper.InputMouseWheelValue();
+        }
+
         // The middle button grabs the ground and drags the fight view.
         Vector2 GetFightDrag()
         {
@@ -809,16 +839,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RightDragPixels += Math.Abs(MouseHelper.MouseStateCurrent.X - MouseHelper.MouseStateLast.X) + Math.Abs(MouseHelper.MouseStateCurrent.Y - MouseHelper.MouseStateLast.Y);
             }
 
-            if (MouseHelper.InputRightButtonReleased() && RightDragPixels < RightClickDragLimit)
+            if (MouseHelper.InputRightButtonReleased() && RightDragPixels < RightClickDragLimit && IsMouseInPane())
             {
                 RightClicked = true;
             }
         }
 
-        // Escape, a pad's cancel, or a right click; a right drag only turns the camera.
+        // Escape or the cancel key for the player at the keyboard, a pad's cancel, or a right click in the pane. A right drag only turns the camera.
         public bool CancelPressed()
         {
-            if (KeyPressed(Keys.Escape) || KeyboardHelper.InputCancelPressed())
+            if (OwnsKeyboard && (KeyPressed(Keys.Escape) || KeyboardHelper.InputCancelPressed()))
             {
                 return true;
             }
@@ -859,7 +889,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 WatchedFighter = Encounter.Fight.Acting;
             }
-            FightView.Update(WatchedFighter, (float)gameTime.ElapsedGameTime.TotalSeconds, GetFightPan(), GetFightDrag(), Pane.Height);
+            FightView.Update(WatchedFighter, (float)gameTime.ElapsedGameTime.TotalSeconds, GetFightPan(), GetFightDrag(), GetFightZoom(), Pane.Height);
         }
 
         internal string UpdateCharacterSave(bool SaveDue, bool ManualSave)

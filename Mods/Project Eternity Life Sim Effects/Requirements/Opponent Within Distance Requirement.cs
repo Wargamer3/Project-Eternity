@@ -32,6 +32,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
+            // A cast is prepared without a target to know what it needs, before its user chooses one.
+            if (Params.BattleContext.Opponent == null)
+            {
+                return false;
+            }
+
             PlayerCharacter Self = Params.BattleContext.Self;
             PlayerCharacter Opponent = Params.BattleContext.Opponent;
             return CombatFrame.Distance(Self, Opponent) <= OverworldEncounter.GetReachUnits(Self, Opponent, _DistanceFeet);

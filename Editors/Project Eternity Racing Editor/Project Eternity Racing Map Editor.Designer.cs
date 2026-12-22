@@ -39,6 +39,11 @@
             this.lsTrackLinks = new System.Windows.Forms.ListBox();
             this.btnLinkTrackObject = new System.Windows.Forms.Button();
             this.btnRemoveTrackLink = new System.Windows.Forms.Button();
+            this.pnlTrackChoices = new System.Windows.Forms.Panel();
+            this.lsTrackChoices = new System.Windows.Forms.ListBox();
+            this.btnAddTrackChoice = new System.Windows.Forms.Button();
+            this.btnRedirectTrackChoice = new System.Windows.Forms.Button();
+            this.btnRemoveTrackChoice = new System.Windows.Forms.Button();
             this.pnlTrackObjects = new System.Windows.Forms.Panel();
             this.cboTrackObjectType = new System.Windows.Forms.ComboBox();
             this.btnAddTrackObject = new System.Windows.Forms.Button();
@@ -70,6 +75,7 @@
             this.tabTrack.SuspendLayout();
             this.tabTrackLayout.SuspendLayout();
             this.pnlTrackLinks.SuspendLayout();
+            this.pnlTrackChoices.SuspendLayout();
             this.pnlTrackObjects.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.splitContainer1)).BeginInit();
             this.splitContainer1.Panel1.SuspendLayout();
@@ -139,10 +145,12 @@
             this.pgTrackLayout.Name = "pgTrackLayout";
             this.pgTrackLayout.Size = new System.Drawing.Size(240, 274);
             this.pgTrackLayout.TabIndex = 2;
+            this.pgTrackLayout.PropertyValueChanged += new System.Windows.Forms.PropertyValueChangedEventHandler(this.pgMapObject_PropertyValueChanged);
             // 
             // tabTrackLayout
             // 
             this.tabTrackLayout.Controls.Add(this.pgTrackObject);
+            this.tabTrackLayout.Controls.Add(this.pnlTrackChoices);
             this.tabTrackLayout.Controls.Add(this.pnlTrackLinks);
             this.tabTrackLayout.Controls.Add(this.pnlTrackObjects);
             this.tabTrackLayout.Location = new System.Drawing.Point(4, 22);
@@ -255,14 +263,64 @@
             this.btnRemoveTrackLink.UseVisualStyleBackColor = true;
             this.btnRemoveTrackLink.Click += new System.EventHandler(this.btnRemoveTrackLink_Click);
             // 
+            // pnlTrackChoices
+            // 
+            this.pnlTrackChoices.Controls.Add(this.lsTrackChoices);
+            this.pnlTrackChoices.Controls.Add(this.btnAddTrackChoice);
+            this.pnlTrackChoices.Controls.Add(this.btnRedirectTrackChoice);
+            this.pnlTrackChoices.Controls.Add(this.btnRemoveTrackChoice);
+            this.pnlTrackChoices.Dock = System.Windows.Forms.DockStyle.Top;
+            this.pnlTrackChoices.Location = new System.Drawing.Point(0, 310);
+            this.pnlTrackChoices.Name = "pnlTrackChoices";
+            this.pnlTrackChoices.Size = new System.Drawing.Size(240, 97);
+            this.pnlTrackChoices.TabIndex = 2;
+            // 
+            // lsTrackChoices
+            // 
+            this.lsTrackChoices.Location = new System.Drawing.Point(3, 3);
+            this.lsTrackChoices.Name = "lsTrackChoices";
+            this.lsTrackChoices.Size = new System.Drawing.Size(234, 56);
+            this.lsTrackChoices.TabIndex = 0;
+            this.lsTrackChoices.SelectedIndexChanged += new System.EventHandler(this.lsTrackChoices_SelectedIndexChanged);
+            // 
+            // btnAddTrackChoice
+            // 
+            this.btnAddTrackChoice.Location = new System.Drawing.Point(3, 69);
+            this.btnAddTrackChoice.Name = "btnAddTrackChoice";
+            this.btnAddTrackChoice.Size = new System.Drawing.Size(76, 23);
+            this.btnAddTrackChoice.TabIndex = 1;
+            this.btnAddTrackChoice.Text = "Add Choice";
+            this.btnAddTrackChoice.UseVisualStyleBackColor = true;
+            this.btnAddTrackChoice.Click += new System.EventHandler(this.btnAddTrackChoice_Click);
+            // 
+            // btnRedirectTrackChoice
+            // 
+            this.btnRedirectTrackChoice.Location = new System.Drawing.Point(82, 69);
+            this.btnRedirectTrackChoice.Name = "btnRedirectTrackChoice";
+            this.btnRedirectTrackChoice.Size = new System.Drawing.Size(76, 23);
+            this.btnRedirectTrackChoice.TabIndex = 2;
+            this.btnRedirectTrackChoice.Text = "To Link";
+            this.btnRedirectTrackChoice.UseVisualStyleBackColor = true;
+            this.btnRedirectTrackChoice.Click += new System.EventHandler(this.btnRedirectTrackChoice_Click);
+            // 
+            // btnRemoveTrackChoice
+            // 
+            this.btnRemoveTrackChoice.Location = new System.Drawing.Point(161, 69);
+            this.btnRemoveTrackChoice.Name = "btnRemoveTrackChoice";
+            this.btnRemoveTrackChoice.Size = new System.Drawing.Size(76, 23);
+            this.btnRemoveTrackChoice.TabIndex = 3;
+            this.btnRemoveTrackChoice.Text = "Remove";
+            this.btnRemoveTrackChoice.UseVisualStyleBackColor = true;
+            this.btnRemoveTrackChoice.Click += new System.EventHandler(this.btnRemoveTrackChoice_Click);
+            // 
             // pgTrackObject
             // 
             this.pgTrackObject.Dock = System.Windows.Forms.DockStyle.Fill;
             this.pgTrackObject.LineColor = System.Drawing.SystemColors.ControlDark;
-            this.pgTrackObject.Location = new System.Drawing.Point(0, 310);
+            this.pgTrackObject.Location = new System.Drawing.Point(0, 407);
             this.pgTrackObject.Name = "pgTrackObject";
-            this.pgTrackObject.Size = new System.Drawing.Size(240, 187);
-            this.pgTrackObject.TabIndex = 2;
+            this.pgTrackObject.Size = new System.Drawing.Size(240, 217);
+            this.pgTrackObject.TabIndex = 3;
             this.pgTrackObject.PropertyValueChanged += new System.Windows.Forms.PropertyValueChangedEventHandler(this.pgTrackObject_PropertyValueChanged);
             // 
             // btnSelectScenery
@@ -294,14 +352,14 @@
             // splitContainer1.Panel1
             // 
             this.splitContainer1.Panel1.Controls.Add(this.RacingMapViewer);
-            this.splitContainer1.Panel1MinSize = 664;
+            this.splitContainer1.Panel1MinSize = 622;
             // 
             // splitContainer1.Panel2
             // 
             this.splitContainer1.Panel2.Controls.Add(this.tabToolBox);
-            this.splitContainer1.Panel2MinSize = 252;
+            this.splitContainer1.Panel2MinSize = 294;
             this.splitContainer1.Size = new System.Drawing.Size(928, 527);
-            this.splitContainer1.SplitterDistance = 672;
+            this.splitContainer1.SplitterDistance = 630;
             this.splitContainer1.TabIndex = 10;
             // 
             // RacingMapViewer
@@ -355,6 +413,7 @@
             this.pgCollisionBox.Name = "pgCollisionBox";
             this.pgCollisionBox.Size = new System.Drawing.Size(231, 216);
             this.pgCollisionBox.TabIndex = 1;
+            this.pgCollisionBox.PropertyValueChanged += new System.Windows.Forms.PropertyValueChangedEventHandler(this.pgMapObject_PropertyValueChanged);
             // 
             // gbCollisionBoxes
             // 
@@ -427,6 +486,7 @@
             this.pgTrackMine.Name = "pgTrackMine";
             this.pgTrackMine.Size = new System.Drawing.Size(231, 216);
             this.pgTrackMine.TabIndex = 1;
+            this.pgTrackMine.PropertyValueChanged += new System.Windows.Forms.PropertyValueChangedEventHandler(this.pgMapObject_PropertyValueChanged);
             // 
             // gbTrackMines
             // 
@@ -475,7 +535,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(928, 573);
+            this.ClientSize = new System.Drawing.Size(928, 700);
             this.Controls.Add(this.splitContainer1);
             this.Controls.Add(this.statusStrip1);
             this.Controls.Add(this.mnuToolBar);
@@ -486,6 +546,7 @@
             this.tabTrack.ResumeLayout(false);
             this.tabTrackLayout.ResumeLayout(false);
             this.pnlTrackLinks.ResumeLayout(false);
+            this.pnlTrackChoices.ResumeLayout(false);
             this.pnlTrackObjects.ResumeLayout(false);
             this.splitContainer1.Panel1.ResumeLayout(false);
             this.splitContainer1.Panel2.ResumeLayout(false);
@@ -528,6 +589,11 @@
         private System.Windows.Forms.ListBox lsTrackLinks;
         private System.Windows.Forms.Button btnLinkTrackObject;
         private System.Windows.Forms.Button btnRemoveTrackLink;
+        private System.Windows.Forms.Panel pnlTrackChoices;
+        private System.Windows.Forms.ListBox lsTrackChoices;
+        private System.Windows.Forms.Button btnAddTrackChoice;
+        private System.Windows.Forms.Button btnRedirectTrackChoice;
+        private System.Windows.Forms.Button btnRemoveTrackChoice;
         private System.Windows.Forms.PropertyGrid pgTrackObject;
         private System.Windows.Forms.Button btnSelectScenery;
         private System.Windows.Forms.GroupBox gbCollisionBoxProperties;

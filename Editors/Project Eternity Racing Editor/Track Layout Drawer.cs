@@ -7,7 +7,7 @@ namespace ProjectEternity.Editors.RacingMapEditor
 {
     /// <summary>
     /// Draws a track's links as lines: each link's center line with an arrow toward its end, and the trapezoid its four widths make.
-    /// Jump links are drawn in red and the selected link in yellow.
+    /// The links the bots' choices name are drawn in green, jumps in red and the selected link in yellow.
     /// </summary>
     public class TrackLayoutDrawer
     {
@@ -61,10 +61,17 @@ namespace ProjectEternity.Editors.RacingMapEditor
 
             foreach (RaceTrackChoice ActiveChoice in ActiveLink.StartObject.ListChoice)
             {
-                if (ActiveChoice.IsJump && ActiveChoice.Destination == ActiveLink.EndObject)
+                if (ActiveChoice.Destination != ActiveLink.EndObject)
+                {
+                    continue;
+                }
+
+                if (ActiveChoice.IsJump)
                 {
                     return Color.Red;
                 }
+
+                return Color.LightGreen;
             }
 
             return Color.White;

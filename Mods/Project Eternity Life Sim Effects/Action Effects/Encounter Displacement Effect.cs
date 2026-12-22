@@ -100,24 +100,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
+                ApplyGrantedCheck(Fight, Character, Target, Natural, 0);
+            }
+
+            // The maneuver made as an attack, with its multiple attack penalty, and the bonus something grants it, as a Shove an ally's cry grants after a critical hit.
+            public void ApplyGrantedCheck(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural, int ExtraBonus)
+            {
                 Weapon ManeuverWeapon = GetManeuverWeapon(Character, Target);
                 int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, ManeuverWeapon);
                 Character.Combat.StrikesThisTurn++;
-                ApplyAthleticsCheck(Fight, Character, Target, ManeuverWeapon, Natural, Penalty);
+                ApplyAthleticsCheck(Fight, Character, Target, ManeuverWeapon, Natural, Penalty, ExtraBonus);
+            }
+
+            // A maneuver granted with the hands full, against a creature just struck in reach: only the size limit counts.
+            public bool CanTargetWithHandsFull(PlayerCharacter Character, PlayerCharacter Target)
+            {
+                return AthleticsManeuverRules.IsWithinSizeLimit(Character, Target);
             }
 
             internal void ApplySubordinateCheck(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural, int Penalty)
             {
-                ApplyAthleticsCheck(Fight, Character, Target, GetManeuverWeapon(Character, Target), Natural, Penalty);
+                ApplyAthleticsCheck(Fight, Character, Target, GetManeuverWeapon(Character, Target), Natural, Penalty, 0);
             }
 
-            private void ApplyAthleticsCheck(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, int Natural, int Penalty)
+            private void ApplyAthleticsCheck(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, int Natural, int Penalty, int ExtraBonus)
             {
-                int StatusPenalty = Math.Max(Target.Combat.StatusPenalty("Fortitude"), Target.Combat.StatusPenalty("Save"));
-                int CircumstancePenalty = Math.Max(Target.Combat.CircumstancePenalty("Fortitude"), Target.Combat.CircumstancePenalty("Save"));
-                int DC = Target.Combat.GetForcedMovementDefenseDC(10 + Target.Combat.Fortitude - StatusPenalty - CircumstancePenalty);
-                int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon);
-                StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus, Penalty, DC);
+                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude"));
+                int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon) + ExtraBonus;
+                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", Natural, Bonus, Penalty, DC);
 
                 string ManeuverName = "Reposition";
                 if (PushAway)

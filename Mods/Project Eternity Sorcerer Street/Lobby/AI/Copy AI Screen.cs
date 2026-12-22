@@ -89,7 +89,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             switch (CopyStep)
             {
                 case CopySteps.ChoosingDestination:
-                    UpdateDestinationChoice();
+                    UpdateDestinationChoice(gameTime);
                     break;
 
                 case CopySteps.Naming:
@@ -102,9 +102,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private void UpdateDestinationChoice()
+        private void UpdateDestinationChoice(GameTime gameTime)
         {
-            DestinationList.Update();
+            DestinationList.Update(gameTime);
 
             if (InputHelper.InputConfirmPressed())
             {

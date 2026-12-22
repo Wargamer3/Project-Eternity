@@ -78,6 +78,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// CColPrimMan::IsReversVec: the first other hit the player's blow meets is sent back, which its shot's script reads.
+        /// </summary>
+        public void SendBack(ActionCollisionPrimitive Blow)
+        {
+            for (int P = 0; P < PrimitiveCount; ++P)
+            {
+                if (ArrayPrimitive[P] != null && ArrayPrimitive[P] != Blow && ArrayPrimitive[P].IsMetBy(Blow))
+                {
+                    ArrayPrimitive[P].SendBack();
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
         /// CColPrimMan::CheckHit: the first hit, in slot order, that touches one of the character's hit spheres, or null.
         /// </summary>
         public ActionCollisionPrimitive CheckHit(int CharacterId, List<Vector3> ListSpherePosition, List<float> ListSphereSize)

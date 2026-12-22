@@ -36,13 +36,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base(PanelName, Map, false)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
-            this.AllTerritory = AllTerritory;
             this.ImmediateTerritory = ImmediateTerritory;
             ChoiceHelpWrap = new TextWrapCache();
 
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
+            this.AllTerritory = AllTerritory || ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands;
             PlayerAIParameter = ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter;
             ActiveTerrain = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+        }
+
+        public static void OpenForAllTerritories(SorcererStreetMap Map, int ActivePlayerIndex)
+        {
+            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
+            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, ActivePlayerIndex, "All lands may be selected for territory commands.", null));
         }
 
         public override void OnSelect()
@@ -253,7 +259,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            TerrainSorcererStreet AbilitySource = ActionPanelUseTerritoryAbility.GetTerritoryAbilityForAI(Decision, out TerrainSorcererStreet AbilityTarget);
+            TerrainSorcererStreet AbilitySource = ActionPanelUseTerritoryAbility.GetTerritoryAbilityForAI(Decision, out SpellActivationContext AISelectedSpellContext);
             if (AbilitySource == null)
             {
                 return false;
@@ -261,11 +267,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Choose != null)
             {
-                Choose.SetAITerritoryAbility(AbilitySource, AbilityTarget);
+                Choose.SetAITerritoryAbility(AbilitySource, AISelectedSpellContext);
             }
             else
             {
-                ImmediateActions.SetAITerritoryAbility(AbilityTarget);
+                ImmediateActions.SetAITerritoryAbility(AISelectedSpellContext);
             }
 
             return true;
@@ -309,27 +315,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SorcererStreetAudio.PlayMenuConfirm(Map);
                 RemoveFromPanelList(this);
 
-                switch (Map.TerrainHolder.ListTerrainType[ActiveTerrain.TerrainTypeIndex])
+                if (ActionPanelEndPlayerPhase.OwesToll(ActivePlayer, ActiveTerrain))
                 {
-                    case TerrainSorcererStreet.Temple:
-                    case TerrainSorcererStreet.Castle:
-                    case TerrainSorcererStreet.NorthTower:
-                    case TerrainSorcererStreet.SouthTower:
-                    case TerrainSorcererStreet.EastTower:
-                    case TerrainSorcererStreet.WestTower:
-                        AddToPanelListAndSelect(new ActionPanelLandInfoPhase(Map, ActivePlayerIndex));
-                        break;
-
-                    default:
-                        if (ActionPanelEndPlayerPhase.OwesToll(ActivePlayer, ActiveTerrain))
-                        {
-                            AddToPanelListAndSelect(new ActionPanelPayTollPhase(Map, ActivePlayerIndex, ActiveTerrain));
-                        }
-                        else
-                        {
-                            AddToPanelListAndSelect(new ActionPanelCreatureCardSelectionPhase(Map, ActivePlayerIndex));
-                        }
-                        break;
+                    AddToPanelListAndSelect(new ActionPanelPayTollPhase(Map, ActivePlayerIndex, ActiveTerrain));
+                }
+                else if (ActionPanelCreatureCardSelectionPhase.AllowsSummoning(Map, ActiveTerrain))
+                {
+                    AddToPanelListAndSelect(new ActionPanelCreatureCardSelectionPhase(Map, ActivePlayerIndex));
+                }
+                else
+                {
+                    AddToPanelListAndSelect(new ActionPanelLandInfoPhase(Map, ActivePlayerIndex, AllTerritory));
                 }
             }
             else if (InputHelper.InputConfirmPressed())

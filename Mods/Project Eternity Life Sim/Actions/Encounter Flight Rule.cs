@@ -92,8 +92,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int Penalty = Math.Max(Character.Combat.StatusPenalty(HoldSkill), Character.Combat.StatusPenalty("DEX")) + Character.Combat.CircumstancePenalty(HoldSkill);
-            int Natural = RandomHelper.Next(20) + 1;
+            int Natural = FightRoll.RollCheckNatural(Character, HoldSkill, RandomHelper.Next(20) + 1);
             StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus, Penalty, HoldDifficulty);
+            FightRoll.OfferCheckResult(new CheckEvent(Character, CheckEvent.CheckKinds.Skill, HoldSkill, Degree));
             bool Holds = Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;
             Result = Character.Name + " attempts " + HoldSkill + " (" + (Natural + Bonus - Penalty) + " vs DC " + HoldDifficulty + "). " + Degree + ".";
             if (!Holds)

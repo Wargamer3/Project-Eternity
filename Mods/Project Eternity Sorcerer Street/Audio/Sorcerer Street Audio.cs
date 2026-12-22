@@ -14,15 +14,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private bool CreatureBattleMusicActive;
 
         private FMOD.FMODSound SpecialTerrainBookDrawTheme;
-        private FMOD.FMODSound CreatureDepartureSound;
-        private FMOD.FMODSound CreaturePlacementSound;
-        private FMOD.FMODSound CreatureLandingSound;
-        private FMOD.FMODSound CreatureRelocationLandChangeSound;
-        private FMOD.FMODSound MenuCursorSound;
-        private FMOD.FMODSound MenuConfirmSound;
-        private FMOD.FMODSound MenuCancelSound;
-        private FMOD.FMODSound ShrineOpeningSound;
-        private FMOD.FMODSound ShrineOminousOpeningSound;
+        private readonly FMOD.FMODSound CreatureDepartureSound;
+        private readonly FMOD.FMODSound CreaturePlacementSound;
+        private readonly FMOD.FMODSound CreatureLandingSound;
+        private readonly FMOD.FMODSound CreatureRelocationLandChangeSound;
+        private readonly FMOD.FMODSound MenuCursorSound;
+        private readonly FMOD.FMODSound MenuConfirmSound;
+        private readonly FMOD.FMODSound MenuCancelSound;
+        private readonly FMOD.FMODSound ShrineOpeningSound;
+        private readonly FMOD.FMODSound ShrineOminousOpeningSound;
         private readonly Dictionary<string, FMOD.FMODSound> DicBoardRotationSoundByPath;
 
         private SorcererStreetAudio(SorcererStreetMap Map)
@@ -30,6 +30,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Voice = new Narrator();
             this.Map = Map;
             DicBoardRotationSoundByPath = new Dictionary<string, FMOD.FMODSound>();
+            CreatureDepartureSound = LoadSound("Content/SFX/Sorcerer Street/Spells/Card Movement.wav");
+            CreaturePlacementSound = LoadSound("Content/SFX/Sorcerer Street/Battle/Creature Relocation.wav");
+            CreatureLandingSound = LoadSound("Content/SFX/Sorcerer Street/Battle/Creature Relocation Landing.wav");
+            CreatureRelocationLandChangeSound = LoadSound("Content/SFX/Sorcerer Street/Battle/Creature Relocation Land Change.wav");
+            MenuCursorSound = LoadSound("Content/SFX/Sorcerer Street/Menu/Menu Cursor.wav");
+            MenuConfirmSound = LoadSound("Content/SFX/Sorcerer Street/Menu/Menu Confirm.wav");
+            MenuCancelSound = LoadSound("Content/SFX/Sorcerer Street/Menu/Menu Cancel.wav");
+            ShrineOpeningSound = LoadSound("Content/SFX/Sorcerer Street/Shrines/Shrine Opening.wav");
+            ShrineOminousOpeningSound = LoadSound("Content/SFX/Sorcerer Street/Shrines/Shrine Ominous Opening.wav");
         }
 
         public static void Load(SorcererStreetMap Map)
@@ -37,8 +46,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (Audio != null)
             {
                 Audio.ReleaseSpecialTerrainBookDrawTheme();
-                Audio.ReleaseArrivalSounds();
-                Audio.ReleaseMenuSounds();
+                Audio.ReleaseSounds();
                 Audio.ReleaseBoardRotationSounds();
                 Audio.Voice.Stop();
             }
@@ -53,8 +61,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
             Audio.ReleaseSpecialTerrainBookDrawTheme();
-            Audio.ReleaseArrivalSounds();
-            Audio.ReleaseMenuSounds();
+            Audio.ReleaseSounds();
             Audio.ReleaseBoardRotationSounds();
             Audio.Voice.Stop();
             Audio = null;
@@ -100,24 +107,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Current.PlayDiscard();
         }
 
-        public static void PlaySummon(SorcererStreetMap Map, Card Card)
+        public static void PlayCardName(SorcererStreetMap Map, Card Card)
         {
             SorcererStreetAudio Current = For(Map);
             if (Current == null)
             {
                 return;
             }
-            Current.PlaySummon(Card);
+            Current.PlayCardName(Card);
         }
 
-        public static void PlayBattleIntroduction(SorcererStreetMap Map, Card LeftCard, Card RightCard)
+        public static void PlayVersus(SorcererStreetMap Map)
         {
             SorcererStreetAudio Current = For(Map);
             if (Current == null)
             {
                 return;
             }
-            Current.PlayBattleIntroduction(LeftCard, RightCard);
+            Current.PlayVersus();
+        }
+
+        public static void PlayPrepareForBattle(SorcererStreetMap Map)
+        {
+            SorcererStreetAudio Current = For(Map);
+            if (Current == null)
+            {
+                return;
+            }
+            Current.PlayPrepareForBattle();
         }
 
         public static void PlayBattleResult(SorcererStreetMap Map, bool InvaderStanding, bool DefenderStanding)
@@ -277,11 +294,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (Ominous)
             {
-                Current.PlayMenuSound(ref Current.ShrineOminousOpeningSound, "Content/SFX/Sorcerer Street/Shrines/Shrine Ominous Opening.wav");
+                Play(Current.ShrineOminousOpeningSound);
             }
             else
             {
-                Current.PlayMenuSound(ref Current.ShrineOpeningSound, "Content/SFX/Sorcerer Street/Shrines/Shrine Opening.wav");
+                Play(Current.ShrineOpeningSound);
             }
         }
 
@@ -353,7 +370,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            Current.SpecialTerrainBookDrawTheme = Current.LoadBoardMusic(MusicPath);
+            Current.SpecialTerrainBookDrawTheme = Current.LoadBoardMusic(MusicPath, FMOD.FMODSound.LoadingModes.Stream);
             PlayLoadedTheme(Current.SpecialTerrainBookDrawTheme, MusicPath);
         }
 
@@ -473,14 +490,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Voice.Play(Narrator.Single(Narrator.DiscardPath));
         }
 
-        public void PlaySummon(Card Card)
+        public void PlayCardName(Card Card)
         {
-            Voice.Play(Narrator.Summon(Card));
+            Voice.Play(Narrator.CardName(Card));
         }
 
-        public void PlayBattleIntroduction(Card LeftCard, Card RightCard)
+        public void PlayVersus()
         {
-            Voice.Play(Narrator.BattleIntroduction(LeftCard, RightCard));
+            Voice.Play(Narrator.Single(Narrator.VersusPath));
+        }
+
+        public void PlayPrepareForBattle()
+        {
+            Voice.Play(Narrator.Single(Narrator.PrepareForBattlePath));
         }
 
         public void PlayBattleResult(bool InvaderStanding, bool DefenderStanding)
@@ -564,12 +586,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void PlayMenuCursor()
         {
-            PlayMenuSound(ref MenuCursorSound, "Content/SFX/Sorcerer Street/Menu/Menu Cursor.wav");
+            Play(MenuCursorSound);
         }
 
         public void PlayMenuConfirm()
         {
-            PlayMenuSound(ref MenuConfirmSound, "Content/SFX/Sorcerer Street/Menu/Menu Confirm.wav");
+            Play(MenuConfirmSound);
         }
 
         public void PlayMenuDeny()
@@ -579,7 +601,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void PlayMenuCancel()
         {
-            PlayMenuSound(ref MenuCancelSound, "Content/SFX/Sorcerer Street/Menu/Menu Cancel.wav");
+            Play(MenuCancelSound);
         }
 
         public void PlayBoardMusic()
@@ -639,67 +661,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Map.sndBattleTheme == null)
             {
-                Map.sndBattleTheme = LoadBoardMusic(Map.sndBattleThemePath);
+                Map.sndBattleTheme = LoadBoardMusic(Map.sndBattleThemePath, FMOD.FMODSound.LoadingModes.BackgroundStream);
             }
 
-            Map.sndSecondBoardTheme = LoadBoardMusic(Map.sndSecondBoardThemePath);
-            Map.sndCreatureBattleTheme = LoadBoardMusic(Map.sndCreatureBattleThemePath);
+            Map.sndSecondBoardTheme = LoadBoardMusic(Map.sndSecondBoardThemePath, FMOD.FMODSound.LoadingModes.BackgroundStream);
+            Map.sndCreatureBattleTheme = LoadBoardMusic(Map.sndCreatureBattleThemePath, FMOD.FMODSound.LoadingModes.BackgroundStream);
         }
 
         public void PlayCreatureDeparture()
         {
-            if (Map.IsServer || Map.Content == null || GameScreen.FMODSystem == null || !FMOD.SoundSystem.AudioFound)
-            {
-                return;
-            }
-
-            if (CreatureDepartureSound == null)
-            {
-                CreatureDepartureSound = new FMOD.FMODSound(GameScreen.FMODSystem, "Content/SFX/Sorcerer Street/Spells/Card Movement.wav");
-            }
-            CreatureDepartureSound.Play();
+            Play(CreatureDepartureSound);
         }
 
         public void PlayCreaturePlacement()
         {
-            if (Map.IsServer || Map.Content == null || GameScreen.FMODSystem == null || !FMOD.SoundSystem.AudioFound)
-            {
-                return;
-            }
-
-            if (CreaturePlacementSound == null)
-            {
-                CreaturePlacementSound = new FMOD.FMODSound(GameScreen.FMODSystem, "Content/SFX/Sorcerer Street/Battle/Creature Relocation.wav");
-            }
-            CreaturePlacementSound.Play();
+            Play(CreaturePlacementSound);
         }
 
         public void PlayCreatureLanding()
         {
-            if (Map.IsServer || Map.Content == null || GameScreen.FMODSystem == null || !FMOD.SoundSystem.AudioFound)
-            {
-                return;
-            }
-
-            if (CreatureLandingSound == null)
-            {
-                CreatureLandingSound = new FMOD.FMODSound(GameScreen.FMODSystem, "Content/SFX/Sorcerer Street/Battle/Creature Relocation Landing.wav");
-            }
-            CreatureLandingSound.Play();
+            Play(CreatureLandingSound);
         }
 
         public void PlayRelocationLandChange()
         {
-            if (Map.IsServer || Map.Content == null || GameScreen.FMODSystem == null || !FMOD.SoundSystem.AudioFound)
-            {
-                return;
-            }
-
-            if (CreatureRelocationLandChangeSound == null)
-            {
-                CreatureRelocationLandChangeSound = new FMOD.FMODSound(GameScreen.FMODSystem, Path.Combine(Map.Content.RootDirectory, "SFX/Sorcerer Street/Battle/Creature Relocation Land Change.wav"));
-            }
-            CreatureRelocationLandChangeSound.Play(0.75f);
+            Play(CreatureRelocationLandChangeSound, 0.75f);
         }
 
         public void PlayBoardRotation(string RotationSoundPath)
@@ -727,47 +713,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicBoardRotationSoundByPath.Clear();
         }
 
-        public void ReleaseArrivalSounds()
+        private FMOD.FMODSound LoadSound(string SoundPath)
+        {
+            if (Map.IsServer || GameScreen.FMODSystem == null)
+            {
+                return null;
+            }
+
+            return new FMOD.FMODSound(GameScreen.FMODSystem, SoundPath, FMOD.FMODSound.LoadingModes.Background);
+        }
+
+        public void ReleaseSounds()
         {
             Release(CreatureDepartureSound);
             Release(CreaturePlacementSound);
             Release(CreatureLandingSound);
             Release(CreatureRelocationLandChangeSound);
-            CreatureDepartureSound = null;
-            CreaturePlacementSound = null;
-            CreatureLandingSound = null;
-            CreatureRelocationLandChangeSound = null;
-        }
-
-        public void ReleaseMenuSounds()
-        {
             Release(MenuCursorSound);
             Release(MenuConfirmSound);
             Release(MenuCancelSound);
-            MenuCursorSound = null;
-            MenuConfirmSound = null;
-            MenuCancelSound = null;
             Release(ShrineOpeningSound);
             Release(ShrineOminousOpeningSound);
-            ShrineOpeningSound = null;
-            ShrineOminousOpeningSound = null;
-        }
-
-        private void PlayMenuSound(ref FMOD.FMODSound Sound, string SoundPath)
-        {
-            if (Map.IsServer || GameScreen.FMODSystem == null || !FMOD.SoundSystem.AudioFound)
-            {
-                return;
-            }
-            if (!File.Exists(ContentPaths.GetReadPath(SoundPath)))
-            {
-                return;
-            }
-            if (Sound == null)
-            {
-                Sound = new FMOD.FMODSound(GameScreen.FMODSystem, SoundPath);
-            }
-            Sound.Play();
         }
 
         private string LandPath(Player Visitor, TerrainSorcererStreet Land)
@@ -799,15 +765,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        private static void Play(FMOD.FMODSound Sound)
+        private static void Play(FMOD.FMODSound Sound, float Volume = 1f)
         {
             if (Sound != null)
             {
-                Sound.Play();
+                Sound.Play(Volume);
             }
         }
 
-        private FMOD.FMODSound LoadBoardMusic(string MusicPath)
+        private FMOD.FMODSound LoadBoardMusic(string MusicPath, FMOD.FMODSound.LoadingModes LoadingMode)
         {
             if (string.IsNullOrEmpty(MusicPath) || GameScreen.FMODSystem == null)
             {
@@ -815,9 +781,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             string FullPath = "Content/Assets/BGM/" + MusicPath;
-            FMOD.FMODSound Theme = new FMOD.FMODSound(GameScreen.FMODSystem, FullPath, true);
-            Theme.SetLoop(true);
-            return Theme;
+            return new FMOD.FMODSound(GameScreen.FMODSystem, FullPath, LoadingMode);
         }
 
         private static void PlayLoadedTheme(FMOD.FMODSound Theme, string ThemePath)

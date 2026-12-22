@@ -10,8 +10,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
     /// and the one-shot sequences some entries play (.mid). Each entry of the table that sounds is written as a WAV file at its default volume:
     /// a KeyOn entry as the sample of its program and key at full velocity, a sequence entry (sndCSeSeq) rendered with the bank.
     /// LoadSeInfoTxt fills one entry for each line that starts with a digit, in order, and reads the trigger (column 4): "KeyOn" or anything
-    /// without a dot plays the program (column 5) and key (column 6), the name of a .mid of the bank plays that sequence, any other file name
-    /// plays nothing. LoadVolInfoTxt gives entries their default volume, 64 for the ones it does not list.
+    /// without a dot plays the program (column 5) and key (column 6), the name of a .mid or a .sq (the music's and the ambience's, SQ_Play) of
+    /// the bank plays that sequence, a .sq with the reverb the bank's .vol sets (its REVERB line), any other file name plays nothing. LoadVolInfoTxt gives entries their default volume, 64 for the ones it does not list.
     /// A KeyOn entry whose sample loops is never keyed off: its envelope (ADSR) decides whether it dies away, so it is played through the synth
     /// and kept as that render when it falls silent, or kept as its looping sample when it holds (a loop the game stops itself).
     /// </summary>
@@ -24,6 +24,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const int KeyColumn = 6;
         private const int DefaultVolume = 64;
         private const int FullVolume = 127;
+        private const string ReverbLine = "REVERB";
+        private const string MusicSequenceExtension = ".sq";
         private const int ProgramMask = 0x7F;
 
         /// <summary>
@@ -62,6 +64,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private readonly string BankName;
         private readonly DarkCloudSoundBank Bank;
         private readonly Dictionary<string, byte[]> DicSequenceByName;
+        private DarkCloudReverb MusicReverb;
 
         public DarkCloud2SoundBank(byte[] ArrayPack, string BankName)
         {
@@ -69,6 +72,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.BankName = BankName;
             DicSequenceByName = new Dictionary<string, byte[]>();
             Bank = null;
+            MusicReverb = null;
 
             byte[] ArrayHeader = DarkCloudPack.GetMember(ArrayPack, BankName + ".hd");
             byte[] ArraySampleData = DarkCloudPack.GetMember(ArrayPack, BankName + ".bd");
@@ -79,7 +83,9 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
             foreach (string MemberName in DarkCloudPack.GetMemberNames(ArrayPack))
             {
-                if (MemberName.EndsWith(".mid", StringComparison.OrdinalIgnoreCase) && !DicSequenceByName.ContainsKey(MemberName.ToLowerInvariant()))
+                bool IsSequence = MemberName.EndsWith(".mid", StringComparison.OrdinalIgnoreCase)
+                    || MemberName.EndsWith(MusicSequenceExtension, StringComparison.OrdinalIgnoreCase);
+                if (IsSequence && !DicSequenceByName.ContainsKey(MemberName.ToLowerInvariant()))
                 {
                     DicSequenceByName.Add(MemberName.ToLowerInvariant(), DarkCloudPack.GetMember(ArrayPack, MemberName));
                 }
@@ -154,7 +160,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
             return ListEntry;
         }
 
-        private static void ReadVolumes(string Volumes, Dictionary<int, int> DicVolumeByEntry)
+        /// <summary>
+        /// LoadVolInfoTxt: each entry's default volume, and the reverb of the port the bank's sequences play on (REVERB, its mode and depth).
+        /// </summary>
+        private void ReadVolumes(string Volumes, Dictionary<int, int> DicVolumeByEntry)
         {
             foreach (string Line in Volumes.Split(new char[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
             {
@@ -166,7 +175,14 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
                 int Entry;
                 int Volume;
-                if (ArrayColumn.Length >= 2 && int.TryParse(ArrayColumn[0], out Entry) && int.TryParse(ArrayColumn[1], out Volume))
+                int ReverbMode;
+                int ReverbDepth;
+                if (ArrayColumn[0] == ReverbLine && ArrayColumn.Length >= 3 && int.TryParse(ArrayColumn[1], out ReverbMode)
+                    && int.TryParse(ArrayColumn[2], out ReverbDepth))
+                {
+                    MusicReverb = DarkCloudReverb.Create(ReverbMode, ReverbDepth);
+                }
+                else if (ArrayColumn.Length >= 2 && int.TryParse(ArrayColumn[0], out Entry) && int.TryParse(ArrayColumn[1], out Volume))
                 {
                     DicVolumeByEntry[Entry] = Volume;
                 }
@@ -182,6 +198,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
             if (ArrayColumn.Length > TriggerColumn)
             {
                 Trigger = ArrayColumn[TriggerColumn];
+            }
+
+            if (Trigger.EndsWith(MusicSequenceExtension, StringComparison.OrdinalIgnoreCase) && DicSequenceByName.ContainsKey(Trigger.ToLowerInvariant()))
+            {
+                return GetMusicWave(DicSequenceByName[Trigger.ToLowerInvariant()], Volume);
             }
 
             if (Trigger != KeyOnTrigger && DicSequenceByName.ContainsKey(Trigger.ToLowerInvariant()))
@@ -246,6 +267,28 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             return DarkCloudSoundBank.GetWave(ArraySample, StereoChannels, DarkCloudSequenceRenderer.OutputRate, 1f, -1);
+        }
+
+        /// <summary>
+        /// A .sq of the bank (SQ_Play) at its own tempo, with the bank's reverb.
+        /// </summary>
+        private byte[] GetMusicWave(byte[] ArraySequence, int Volume)
+        {
+            List<DarkCloudSequence> ListSequence = DarkCloudSequence.ReadSequences(ArraySequence);
+            if (ListSequence.Count == 0)
+            {
+                return null;
+            }
+
+            int LoopStart;
+            DarkCloudSequenceRenderer Renderer = new DarkCloudSequenceRenderer(Bank, ListSequence[0], MusicReverb);
+            short[] ArraySample = Renderer.Render(Volume / (float)FullVolume, out LoopStart);
+            if (ArraySample.Length == 0)
+            {
+                return null;
+            }
+
+            return DarkCloudSoundBank.GetWave(ArraySample, StereoChannels, DarkCloudSequenceRenderer.OutputRate, 1f, LoopStart);
         }
 
         private byte[] GetSequenceWave(byte[] ArrayMidi, int Volume)

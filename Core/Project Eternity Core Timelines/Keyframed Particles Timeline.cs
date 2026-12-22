@@ -485,6 +485,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private int SampledFrame;
         private float _CanvasScale = 1;
         private bool _MirrorDepth;
+        private float _CameraDistance;
         private List<ParticleMotion> _ListMotion;
 
         public KeyframedParticlesTimeline()
@@ -504,6 +505,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             ArrayVertex = new VertexPositionColorTexture[6];
             _CanvasScale = BR.ReadSingle();
             _MirrorDepth = BR.ReadBoolean();
+            _CameraDistance = BR.ReadSingle();
             int MotionCount = BR.ReadInt32();
             _ListMotion = new List<ParticleMotion>(MotionCount);
             for (int M = 0; M < MotionCount; M++)
@@ -529,6 +531,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             BW.Write(_CanvasScale);
             BW.Write(_MirrorDepth);
+            BW.Write(_CameraDistance);
             BW.Write(_ListMotion.Count);
             foreach (ParticleMotion Motion in _ListMotion)
             {
@@ -616,6 +619,12 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         public override void Draw3D(CustomSpriteBatch Batch, bool IsInEditMode, Matrix Transform, Matrix WorldViewProjection)
         {
             GraphicsDevice Graphics = Batch.GraphicsDevice;
+            if (_CameraDistance > 0)
+            {
+                DrawParticles(Graphics, Matrix.Identity, CanvasCamera.GetView(_CameraDistance), CanvasCamera.GetProjection(_CanvasScale, _CameraDistance, Position, Transform, Graphics.Viewport));
+                return;
+            }
+
             Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Graphics.Viewport.Width, Graphics.Viewport.Height, 0, -10000, 10000);
             Matrix World = Matrix.CreateScale(_CanvasScale, -_CanvasScale, _CanvasScale) * Matrix.CreateTranslation(Position.X, Position.Y, 0) * Transform;
             DrawParticles(Graphics, World, Matrix.Identity, Projection);
@@ -812,6 +821,21 @@ namespace ProjectEternity.GameScreens.AnimationScreen
             set
             {
                 _CanvasScale = value;
+            }
+        }
+
+        [Category("Keyframed Particles")]
+        [Description("Distance between the camera and the scene origin on an animation canvas; zero draws the particles without perspective.")]
+        [DefaultValue(0f)]
+        public float CameraDistance
+        {
+            get
+            {
+                return _CameraDistance;
+            }
+            set
+            {
+                _CameraDistance = value;
             }
         }
 

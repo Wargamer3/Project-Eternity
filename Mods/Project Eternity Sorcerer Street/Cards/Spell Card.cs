@@ -156,11 +156,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public bool TargetsAllPlayers()
         {
-            return ListSpell[0].Target.TargetType == "Sorcerer Street All Player";
+            return ListSpell.Count > 0 && ListSpell[0].Target.TargetType == "Sorcerer Street All Player";
         }
 
         public bool CanActivateOnMap(SorcererStreetMap Map, Player SpellUser)
         {
+            if (ListSpell.Count == 0)
+            {
+                return false;
+            }
+
             ManualSkill Spell = ListSpell[0];
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
             SpellActivationContext UntargetedSpellContext = new SpellActivationContext(SpellUser, this);

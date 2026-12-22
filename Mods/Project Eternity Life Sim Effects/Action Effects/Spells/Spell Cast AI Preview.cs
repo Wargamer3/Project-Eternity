@@ -16,16 +16,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static bool PreviewSpellCastAI(LifeSimCharacterParams Params, CastableSpell SpellToCast, CastSpellManeuver Maneuver, int ActionCost)
         {
             PlayerCharacter SpellUser = Params.Owner;
-            PlayerCharacter AimTarget = Params.ActivationContext.Target;
+            PlayerCharacter AimTarget = SpellAimAI.GetTargetAI(Params, SpellToCast, ActionCost);
             OverworldEncounter Encounter = SpellUser.Combat.CombatEncounter;
             if (!Maneuver.CanUse(SpellUser) || (Maneuver.NeedsTarget && !Encounter.IsManeuverTarget(SpellUser, AimTarget, Maneuver)))
             {
                 return true;
             }
 
+            if (SpellToCast.Placement != null)
+            {
+                PreviewBarrierAI(Params, Encounter, SpellUser, SpellToCast, ActionCost);
+                return true;
+            }
+
+            if (SpellToCast.SectionTarget != null)
+            {
+                PreviewSectionAI(Params, Encounter, SpellUser, SpellToCast, ActionCost);
+                return true;
+            }
+
             // The targets first: checking each one prepares the cast again.
             List<PlayerCharacter> ListAITarget = Maneuver.GetAITargets(Encounter.Fight, SpellUser, AimTarget);
             LifeSimSpellCastContext SpellCastContext = SpellToCast.Prepare(SpellToCast.GetCastRank(), ActionCost, AimTarget);
+            if (SpellCastContext.Shield.IsRequested)
+            {
+                Params.AIActionPreview.GivesShield = true;
+                Params.AIActionPreview.RaisesShield = SpellCastContext.Shield.RaisedOnCast;
+                return true;
+            }
+
+            if (SpellCastContext.LastingSpell.SustainRules.MovesOnCast)
+            {
+                PreviewMovedZoneAI(Params, Encounter, SpellToCast, SpellCastContext);
+                return true;
+            }
+
             int AverageHealing = CastableSpell.GetAverageHealing(SpellCastContext);
             int AverageDamage = CastableSpell.GetAverageDamage(SpellCastContext);
             bool GivesConditions = SpellCastContext.ListCondition.Count > 0;
@@ -92,6 +117,75 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.AIActionPreview.ExpectedHostileTargetCount = ListAffected.Count;
             Params.AIActionPreview.ExpectedDamage = ExpectedDamage;
             return true;
+        }
+
+        // A spell whose zone moves as it is cast acts on the hostiles the best move reaches, and is worth nothing when it reaches as many creatures the AI spares.
+        private static void PreviewMovedZoneAI(LifeSimCharacterParams Params, OverworldEncounter Encounter, CastableSpell SpellToCast, LifeSimSpellCastContext SpellCastContext)
+        {
+            ActiveSpell PreviewSpell = SpellCastContext.LastingSpell;
+            PreviewSpell.RangeFeet = SpellCastContext.RangeFeet;
+            if (PreviewSpell.ListZone.Count == 0)
+            {
+                return;
+            }
+
+            int HostileCount = Math.Max(0, MovingZoneRules.GetAIMoveValue(Encounter.Fight, PreviewSpell));
+            int AverageDamage = CastableSpell.GetAverageDamage(SpellToCast.PrepareMoment(PreviewSpell, null, LifeSimRequirement.SpellZoneMovedRequirementName));
+            Params.AIActionPreview.ExpectedHostileTargetCount = HostileCount;
+            Params.AIActionPreview.ExpectedDamage = HostileCount * AverageDamage;
+        }
+
+        // A spell cast at a section of a barrier deals it its average damage through the section's immunities, weakness and Hardness, when the section is in its reach.
+        private static void PreviewSectionAI(LifeSimCharacterParams Params, OverworldEncounter Encounter, PlayerCharacter SpellUser, CastableSpell SpellToCast, int ActionCost)
+        {
+            LifeSimSpellCastContext SpellCastContext = SpellToCast.Prepare(SpellToCast.GetCastRank(), ActionCost, null);
+            BarrierSectionTarget Section = SpellToCast.SectionTarget;
+            if (BarrierSpellCast.GetReachError(Encounter.Fight, SpellUser, Section, SpellCastContext.RangeFeet).Length > 0)
+            {
+                return;
+            }
+
+            Dictionary<string, int> DicAverageByType = new Dictionary<string, int>();
+            foreach (DamagePacket ActivePacket in SpellCastContext.ListDamage)
+            {
+                int KnownDamage;
+                DicAverageByType.TryGetValue(ActivePacket.Type, out KnownDamage);
+                DicAverageByType[ActivePacket.Type] = KnownDamage + ActivePacket.Count * (ActivePacket.Faces + 1) / 2 + ActivePacket.Flat;
+            }
+
+            bool LeavesNothing;
+            Params.AIActionPreview.ExpectedDamage = Section.Barrier.GetDamageTaken(Section.Section, DicAverageByType, SpellCastContext.Outcome.IgnoredHardness, out LeavesNothing);
+        }
+
+        // A barrier keeps the damage of the hostiles it stops from the spell user this round. One whose zone hurts the creatures standing on it, as a wall of fire,
+        // deals its damage to each of them, and is worth nothing when one isn't hostile.
+        private static void PreviewBarrierAI(LifeSimCharacterParams Params, OverworldEncounter Encounter, PlayerCharacter SpellUser, CastableSpell SpellToCast, int ActionCost)
+        {
+            LifeSimSpellCastContext BarrierContext = SpellToCast.Prepare(SpellToCast.GetCastRank(), ActionCost, null);
+            SpellBarrierForm Form = BarrierContext.Barrier.Copy();
+            ActiveSpell PreparedSpell = BarrierContext.LastingSpell;
+            Params.AIActionPreview.ExpectedDamageAvoided = BarrierPlacementAI.GetAIDamageAvoided(Encounter, SpellUser, Form, SpellToCast.Placement);
+            if (!BarrierPlacementAI.HasStandingZone(PreparedSpell))
+            {
+                return;
+            }
+
+            BarrierPlacementAI.PlaceOnPreparedSpellAI(PreparedSpell, Form, SpellToCast.Placement);
+            int ExpectedDamage = 0;
+            int HostileCount = 0;
+            foreach (PlayerCharacter CreatureOnBarrier in BarrierPlacementAI.GetCreaturesOnBarrierAI(Encounter.Fight, Form, SpellToCast.Placement))
+            {
+                if (!Encounter.Fight.Relations.IsHostile(SpellUser, CreatureOnBarrier))
+                {
+                    return;
+                }
+
+                ExpectedDamage += BarrierPlacementAI.GetAIZoneDamage(SpellToCast, PreparedSpell, CreatureOnBarrier);
+                HostileCount++;
+            }
+
+            Params.AIActionPreview.ExpectedHostileTargetCount = HostileCount;
+            Params.AIActionPreview.ExpectedDamage = ExpectedDamage;
         }
 
         // True when the cast gives its targets the invisible condition, or keeps them invisible until they move, as embrace nothingness.

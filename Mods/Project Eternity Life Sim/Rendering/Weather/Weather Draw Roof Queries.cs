@@ -74,7 +74,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The pieces the light baker counts as cover: floors, roofs and flimsy floors above the given floor.
-        static bool IsCover(BuildingItem Piece, int Floor)
+        public static bool IsCover(BuildingItem Piece, int Floor)
         {
             if (Piece == null || Piece.Floor <= Floor)
             {

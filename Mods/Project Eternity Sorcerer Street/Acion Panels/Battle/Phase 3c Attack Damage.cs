@@ -180,39 +180,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Attacker.DamageWasCritical = false;
             }
 
-            if (!AttackerAbilities.ScrollAttack && Defender.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).NeutralizeValue != null)
+            if (!IsScrollAttack)
             {
-                bool CanNeutralize = false;
-
-                foreach (AttackTypes ActiveType in Defender.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).ListNeutralizeType)
+                foreach (DamageNeutralization ActiveNeutralization in DefenderAbilities.ListNeutralization)
                 {
-                    if (ActiveType == AttackTypes.All || (ActiveType == AttackTypes.Air && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Air) >= 0)
-                        || (ActiveType == AttackTypes.Fire && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Fire) >= 0) || (ActiveType == AttackTypes.Earth
-                        && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Earth) >= 0) || (ActiveType == AttackTypes.Water
-                        && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Water) >= 0) || (ActiveType == AttackTypes.Neutral
-                        && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, CreatureCard.ElementalAffinity.Neutral) >= 0))
+                    if (ActiveNeutralization.AppliesTo(AttackerAbilities))
                     {
-                        CanNeutralize = true;
-                        break;
-                    }
-                    else if (ActiveType == AttackTypes.NonScrolls && !AttackerAbilities.ScrollAttack)
-                    {
-                        CanNeutralize = true;
-                        break;
+                        NeutralizedDamage = Math.Max(NeutralizedDamage, ActiveNeutralization.GetNeutralizedDamage(FinalDamage));
                     }
                 }
 
-                if (CanNeutralize)
-                {
-                    double Value = double.Parse(DefenderAbilities.NeutralizeValue, CultureInfo.InvariantCulture);
-                    if (DefenderAbilities.NeutralizeSignOperator == Core.Operators.NumberTypes.Relative)
-                    {
-                        Value = FinalDamage * Value / 100d;
-                    }
-                    int Reduction = Convert.ToInt32(Math.Truncate(Value));
-                    NeutralizedDamage = Math.Max(0, Math.Min(FinalDamage, Reduction));
-                    FinalDamage -= NeutralizedDamage;
-                }
+                FinalDamage -= NeutralizedDamage;
             }
 
             if (!IsScrollAttack && AttackerAbilities.ArrayPenetrateAffinity != null)
@@ -229,8 +207,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             Attacker.DamageWasPenetrating = !IsScrollAttack && IsPenetratingAttack && FinalDamage + NeutralizedDamage > 0;
 
-            if ((IsScrollAttack && Defender.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).ListNeutralizeType.Contains(AttackTypes.Scrolls)) || IsPenetratingAttack
-                && Defender.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).ListNeutralizeType.Contains(AttackTypes.Penetrate))
+            if ((IsScrollAttack && DefenderAbilities.NeutralizesAttackType(AttackTypes.Scrolls)) || (IsPenetratingAttack && DefenderAbilities.NeutralizesAttackType(AttackTypes.Penetrate)))
             {
                 Attacker.DamageReceived = 0;
                 Attacker.DamageNeutralizedByOpponent = FinalDamage;
@@ -244,6 +221,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Defender.DamageReceived = FinalDamage;
             Defender.DamageReceivedIgnoreLandBonus = IsScrollAttack || (IsPenetratingAttack && FinalDamage > 0);
+        }
+
+        public static bool IsAttackOfType(AttackTypes AttackType, CardAbilities AttackerAbilities)
+        {
+            switch (AttackType)
+            {
+                case AttackTypes.Scrolls:
+                    return AttackerAbilities.ScrollAttack;
+
+                case AttackTypes.All:
+                case AttackTypes.NonScrolls:
+                    return !AttackerAbilities.ScrollAttack;
+
+                case AttackTypes.Neutral:
+                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Neutral);
+
+                case AttackTypes.Fire:
+                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Fire);
+
+                case AttackTypes.Water:
+                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Water);
+
+                case AttackTypes.Earth:
+                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Earth);
+
+                case AttackTypes.Air:
+                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Air);
+
+                default:
+                    return false;
+            }
+        }
+
+        private static bool HasNonScrollAffinity(CardAbilities AttackerAbilities, CreatureCard.ElementalAffinity Affinity)
+        {
+            return !AttackerAbilities.ScrollAttack && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, Affinity) >= 0;
         }
 
         public static void ComputeReflectedDamage(BattleCreatureInfo Attacker, BattleCreatureInfo Defender)

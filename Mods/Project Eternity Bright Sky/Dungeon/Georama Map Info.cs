@@ -78,6 +78,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<int> ListPeople;
 
         /// <summary>
+        /// The TIME_TABLE rows of TIME_TABLE_NO 0: who may be out in each part of the day, in order. PEOPLE_LIST's shuffle replaces them; Brownboo,
+        /// Yellow Drops and the Moon Factory have only these.
+        /// </summary>
+        public const int PeriodCount = 4;
+        public readonly List<int>[] ArrayTimeTable;
+
+        /// <summary>
         /// The EDITAREA_RECT boxes the building cursor is kept in (up to 8, min and max sorted), as Matataki's three that join its grids.
         /// </summary>
         public readonly List<BoundingBox> ListCursorRect;
@@ -124,6 +131,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListBuildMapJump = new List<List<DungeonMapJump>>();
             ListVillager = new List<GeoramaVillagerInfo>();
             ListPeople = new List<int>();
+            ArrayTimeTable = new List<int>[PeriodCount];
+            for (int P = 0; P < PeriodCount; ++P)
+            {
+                ArrayTimeTable[P] = new List<int>();
+            }
+
             ListCursorRect = new List<BoundingBox>();
         }
 

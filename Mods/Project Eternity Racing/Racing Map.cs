@@ -62,6 +62,14 @@ namespace ProjectEternity.GameScreens.RacingScreen
         public readonly List<RaceView> ListView;
         public RacingTrackInfo TrackInfo;
         /// <summary>
+        /// Whether the editor shows the map, which then loads without its race.
+        /// </summary>
+        public bool IsEditor;
+        /// <summary>
+        /// Whether the race was started from the map editor, which leaves the player's records as they are.
+        /// </summary>
+        public bool IsTestRace;
+        /// <summary>
         /// The roster's pilots that take part in the race, as the mode picks them.
         /// </summary>
         private List<RacingBotRosterPilot> ListRaceBot;
@@ -298,7 +306,9 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 ListRestartedPlayer.Add(new RaceLocalPlayer(LocalPlayer.Craft, LocalPlayer.PilotName, LocalPlayer.Input));
             }
 
-            return new RacingMap(MapPath, ListRestartedPlayer, Difficulty, RaceMode, MenuSounds, MenuArt);
+            RacingMap RestartedRace = new RacingMap(MapPath, ListRestartedPlayer, Difficulty, RaceMode, MenuSounds, MenuArt);
+            RestartedRace.IsTestRace = IsTestRace;
+            return RestartedRace;
         }
 
         /// <summary>
@@ -367,26 +377,17 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
                 BR.BaseStream.Seek(0, SeekOrigin.Begin);
 
-                int ListCollisionBoxCount = BR.ReadInt32();
-                for (int T = 0; T < ListCollisionBoxCount; ++T)
-                {
-                    CollisionBox LoadedBox = CollisionBox.Load(BR, GraphicsDevice, ListView[0].Camera.Projection);
-                    ListCollisionBox.Add(LoadedBox);
-                    World.AddTrack(LoadedBox);
-                }
-
-                TrackInfo = new RacingTrackInfo(BR);
-
-                int ListTrackMineCount = BR.ReadInt32();
-                for (int M = 0; M < ListTrackMineCount; ++M)
-                {
-                    ListTrackMine.Add(new TrackMine(BR, GraphicsDevice, ListView[0].Camera.Projection));
-                }
+                ReadMap(BR);
 
                 BR.Close();
                 FS.Close();
 
                 LoadScenery();
+            }
+
+            if (IsEditor)
+            {
+                return;
             }
 
             AddRaceBots();
@@ -751,6 +752,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         private RacingBotRosterPilot GetQualifierPilot(RacingBotRoster RaceRoster)
         {
+            if (ListLocalPlayer.Count == 0)
+            {
+                return RaceRoster.ListPilot[0];
+            }
+
             foreach (RacingBotRosterPilot RosterPilot in RaceRoster.ListPilot)
             {
                 RacingCraft PilotCraft = new RacingCraft(RacingCraft.GetContentCraftFilePath(RosterPilot.CraftPath));
@@ -961,6 +967,20 @@ namespace ProjectEternity.GameScreens.RacingScreen
             FileStream FS = new FileStream("Content/Racing/Maps/" + MapPath + ".pem", FileMode.Create);
             BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
 
+            WriteMap(BW);
+
+            BW.Flush();
+            BW.Close();
+            FS.Close();
+
+            if (TrackScenery != null)
+            {
+                TrackScenery.Save();
+            }
+        }
+
+        private void WriteMap(BinaryWriter BW)
+        {
             BW.Write(ListCollisionBox.Count);
             for (int C = 0; C < ListCollisionBox.Count; ++C)
             {
@@ -974,15 +994,64 @@ namespace ProjectEternity.GameScreens.RacingScreen
             {
                 SavedTrackMine.SaveMine(BW);
             }
+        }
 
-            BW.Flush();
-            BW.Close();
-            FS.Close();
+        /// <summary>
+        /// Reads the collision boxes, the settings and the mines WriteMap wrote, in place of the map's.
+        /// </summary>
+        private void ReadMap(BinaryReader BR)
+        {
+            ListCollisionBox.Clear();
+            ListTrackMine.Clear();
 
+            int ListCollisionBoxCount = BR.ReadInt32();
+            for (int C = 0; C < ListCollisionBoxCount; ++C)
+            {
+                ListCollisionBox.Add(CollisionBox.Load(BR, GraphicsDevice, ListView[0].Camera.Projection));
+            }
+
+            PlaceCollisionBoxes(null);
+            TrackInfo = new RacingTrackInfo(BR);
+
+            int ListTrackMineCount = BR.ReadInt32();
+            for (int M = 0; M < ListTrackMineCount; ++M)
+            {
+                ListTrackMine.Add(new TrackMine(BR, GraphicsDevice, ListView[0].Camera.Projection));
+            }
+        }
+
+        /// <summary>
+        /// Everything the editor changes in the map as bytes, for its undo: what the map's file holds, and the scenery's tracks.
+        /// </summary>
+        public byte[] CreateSnapshot()
+        {
+            MemoryStream SnapshotStream = new MemoryStream();
+            BinaryWriter BW = new BinaryWriter(SnapshotStream, Encoding.UTF8);
+            WriteMap(BW);
             if (TrackScenery != null)
             {
-                TrackScenery.Save();
+                BW.Write(TrackScenery.GetTracksText());
             }
+
+            BW.Close();
+
+            return SnapshotStream.ToArray();
+        }
+
+        /// <summary>
+        /// Puts the map back as it was when CreateSnapshot gave the snapshot, on the scenery it has kept since.
+        /// </summary>
+        public void RestoreSnapshot(byte[] ArraySnapshotByte)
+        {
+            BinaryReader BR = new BinaryReader(new MemoryStream(ArraySnapshotByte), Encoding.UTF8);
+            ReadMap(BR);
+            if (TrackScenery != null)
+            {
+                TrackScenery.RestoreTracks(BR.ReadString());
+            }
+
+            BR.Close();
+            LoadTrack();
         }
         
         public static VertexPositionNormalTexture[] CreateCube()
@@ -1130,10 +1199,6 @@ namespace ProjectEternity.GameScreens.RacingScreen
         {
             CollisionBox NewCollisionBox = new CollisionBox(GraphicsDevice, ListView[0].Camera.Projection);
             ListCollisionBox.Add(NewCollisionBox);
-            if (World != null)
-            {
-                World.AddTrack(NewCollisionBox);
-            }
 
             return NewCollisionBox;
         }
@@ -1141,6 +1206,51 @@ namespace ProjectEternity.GameScreens.RacingScreen
         public void RemoveCollisionBox(int Index)
         {
             ListCollisionBox.RemoveAt(Index);
+        }
+
+        /// <summary>
+        /// Puts the collision boxes back in the world where the editor left them, except the moving object when it is one of them, so that it does not stand on itself.
+        /// </summary>
+        public void PlaceCollisionBoxes(Object3D MovingObject)
+        {
+            World.RemoveTrackBoxes();
+            foreach (Object3D PlacedBox in ListCollisionBox)
+            {
+                if (PlacedBox != MovingObject)
+                {
+                    World.AddTrack(PlacedBox);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether the ray, whose direction is normalized, meets the ground the map's objects stand on within the distance, and where. All are in the world's axes and units.
+        /// </summary>
+        public bool CastGroundRay(Vector3 Origin, Vector3 Direction, float MaximumDistance, out Vector3 GroundPosition)
+        {
+            System.Numerics.Vector3 HitPosition;
+            System.Numerics.Vector3 RayOrigin = new System.Numerics.Vector3(Origin.X, Origin.Y, Origin.Z);
+            System.Numerics.Vector3 RayDirection = new System.Numerics.Vector3(Direction.X, Direction.Y, Direction.Z);
+            bool HasHit = World.CastMapGroundRay(RayOrigin, RayDirection, MaximumDistance, out HitPosition);
+            GroundPosition = ToXna(HitPosition);
+
+            return HasHit;
+        }
+
+        /// <summary>
+        /// Gives the collision boxes and the mines the projection of the editor's camera.
+        /// </summary>
+        public void SetProjection(Matrix Projection)
+        {
+            foreach (Object3D ActiveCollisionBox in ListCollisionBox)
+            {
+                ActiveCollisionBox.SetProjection(Projection);
+            }
+
+            foreach (TrackMine PlacedMine in ListTrackMine)
+            {
+                PlacedMine.SetProjection(Projection);
+            }
         }
 
         public int GetTrackMineCount()
@@ -1570,6 +1680,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         private void KeepPlayerRecords(RaceProgress PlayerProgress)
         {
+            if (IsTestRace)
+            {
+                return;
+            }
+
             IsNewBestRaceTime = PlayerRaceRecord.IsNewBestRaceTime(PlayerProgress);
             IsNewBestCombatPoints = PlayerRaceRecord.IsNewBestCombatPoints(PlayerProgress);
             if (PlayerRaceRecord.RecordFinishedRace(PlayerProgress))

@@ -33,6 +33,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string SystemEffectPicture2 = "effect01";
 
         /// <summary>
+        /// CHealingEffectMan::Draw: a small glow in a wide halo to each light, both on effect01.
+        /// </summary>
+        private const float SpringGlowSize = 3f;
+        private const float SpringHaloSize = 30f;
+        private static readonly Vector3 SpringGlowColor = new Vector3(0x5A, 0x80, 0x40);
+        private static readonly Vector3 SpringHaloColor = new Vector3(0x5A, 0x80, 0x5A);
+
+        /// <summary>
         /// CHitEffectImage::DrawSpark's lengths and colours (tail at the spark, tip along its move).
         /// </summary>
         private const float SparkShortLength = 3f;
@@ -131,9 +139,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// The effects' sprites, the battle effects, then the trails of the guns' shots. LitColor is what a lit effect's sprites take
-        /// (_SET_LIGHT_FLAG: 0.3 of the first light's colour and the ambient, 128 full).
+        /// (_SET_LIGHT_FLAG: 0.3 of the first light's colour and the ambient, 128 full). HealingSpring is null on a floor without one.
         /// </summary>
-        public void Draw(Matrix View, Matrix Projection, List<ActionEffect> ListEffect, ActionBattleEffects BattleEffects, ActionGunShots GunShots, Vector3 LitColor)
+        public void Draw(Matrix View, Matrix Projection, List<ActionEffect> ListEffect, ActionBattleEffects BattleEffects, ActionGunShots GunShots, Vector3 LitColor,
+            ActionHealingSpring HealingSpring)
         {
             Matrix CameraWorld = Matrix.Invert(View);
             CameraRight = CameraWorld.Right;
@@ -150,6 +159,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Device.DepthStencilState = DepthStencilState.DepthRead;
             Device.RasterizerState = RasterizerState.CullNone;
             Device.SamplerStates[0] = SamplerState.LinearClamp;
+
+            if (HealingSpring != null)
+            {
+                DrawHealingSpring(HealingSpring, CameraWorld.Translation);
+            }
 
             foreach (ActionEffect ActiveEffect in ListEffect)
             {
@@ -265,6 +279,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Flush(Picture, BlendMode);
+        }
+
+        /// <summary>
+        /// CHealingEffectMan::Draw: the spring's lights.
+        /// </summary>
+        private void DrawHealingSpring(ActionHealingSpring HealingSpring, Vector3 CameraPosition)
+        {
+            float GlowAlpha;
+            float HaloAlpha;
+            HealingSpring.GetAlpha(CameraPosition, out GlowAlpha, out HaloAlpha);
+            Texture2D Picture = GetTexture(BrightSky2Content.SystemTextureFolder, SystemEffectPicture1);
+            if (GlowAlpha <= 0f || Picture == null)
+            {
+                return;
+            }
+
+            float GlowSize = SpringGlowSize * HealingSpring.Brightness;
+            float HaloSize = SpringHaloSize * HealingSpring.Brightness;
+            foreach (ActionHealingLight ActiveLight in HealingSpring.ListLight)
+            {
+                Vector3 LightPosition = ActiveLight.GetPosition(HealingSpring.Position);
+                AddQuad(LightPosition, GlowSize, GlowSize, 0f, Picture, 0, 0x20, 0x1F, 0x3F, new Vector4(SpringGlowColor, GlowAlpha), ActionSprite.BlendAdd);
+                AddQuad(LightPosition, HaloSize, HaloSize, 0f, Picture, 0x40, 0x40, 0x7F, 0x7F, new Vector4(SpringHaloColor, HaloAlpha), ActionSprite.BlendAdd);
+            }
+
+            Flush(Picture, ActionSprite.BlendAdd);
         }
 
         /// <summary>

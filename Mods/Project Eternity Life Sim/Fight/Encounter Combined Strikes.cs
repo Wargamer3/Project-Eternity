@@ -30,7 +30,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The reactions to the damage of the Strikes that hit, combined, and the offer that asks about it.
         private readonly DamageReactions CombinedDamageReactions;
         private EncounterDamageReactionOffer CombinedDamageOffer;
+        private Dictionary<string, int> DicCombinedDamageByType;
         private bool CombinedDamageApplied;
+        // What follows the combined damage: the reactions to the damage taken (EncounterAfterDamage), then what the reactions to the damage do.
+        private readonly List<EncounterSequence> ListFollowUpSequence;
         private int NextFollowUpIndex;
         private int TotalDamage;
 
@@ -49,6 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListRoll = new List<StrikeRoll>();
             ListRolledStrike = new List<StrikeContext>();
             CombinedDamageReactions = new DamageReactions();
+            ListFollowUpSequence = new List<EncounterSequence>();
             Stage = Stages.PrepareStrike;
         }
 
@@ -90,8 +94,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
                 ListTarget.Add(Target);
-                CombinedDamageOffer = new EncounterDamageReactionOffer(Fight, Attacker, ListTarget, Fight.Strikes.GetCombinedDamageByType(Target, ListRolledStrike), null, Attack.Name,
+                DicCombinedDamageByType = Fight.Strikes.GetCombinedDamageByType(Target, ListRolledStrike);
+                DamageEvent WouldTakeDamage = new DamageEvent(Attacker, ListTarget, LifeSimDamageContext.DamageKinds.Strike, DicCombinedDamageByType, null, Attack.Name,
                     CombinedDamageReactions);
+                CombinedDamageOffer = new EncounterDamageReactionOffer(Fight, EncounterDamageReactionOffer.DamageMoments.WouldTakeDamage, WouldTakeDamage);
             }
 
             if (!CombinedDamageApplied)
@@ -106,9 +112,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CombinedDamageApplied = true;
             }
 
-            while (NextFollowUpIndex < CombinedDamageReactions.ListFollowUpSequence.Count)
+            if (!CombinedDamageReactions.AreHurtsTaken())
             {
-                EncounterSequence FollowUpSequence = CombinedDamageReactions.ListFollowUpSequence[NextFollowUpIndex];
+                return;
+            }
+
+            while (NextFollowUpIndex < ListFollowUpSequence.Count)
+            {
+                EncounterSequence FollowUpSequence = ListFollowUpSequence[NextFollowUpIndex];
                 FollowUpSequence.PlayStages();
                 if (!FollowUpSequence.IsComplete)
                 {
@@ -175,15 +186,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void ApplyCombinedDamage()
         {
             Attacker.Combat.StrikesThisTurn += CountForAttackPenalty;
-            TotalDamage += Fight.Strikes.ApplyCombinedDamage(Target, ListRolledStrike, CombinedDamageReactions);
+            int CombinedDamage = Fight.Strikes.ApplyCombinedDamage(Target, ListRolledStrike, CombinedDamageReactions);
+            TotalDamage += CombinedDamage;
             bool Hit = false;
+            List<string> ListInflictedPersistentType = new List<string>();
             foreach (StrikeContext AppliedStrike in ListRolledStrike)
             {
                 if (AppliedStrike != null && AppliedStrike.Roll.Hit)
                 {
                     Hit = true;
+                    ListInflictedPersistentType.AddRange(FightRoll.GetStrikePersistentTypes(AppliedStrike.Roll));
                 }
             }
+
+            if (CombinedDamage > 0)
+            {
+                ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, new DamageEvent(Attacker, Target, LifeSimDamageContext.DamageKinds.Strike, DicCombinedDamageByType, null,
+                    Attack.Name, CombinedDamageReactions, CombinedDamageReactions.GetDamageTakenByType(Target), CombinedDamage, ListInflictedPersistentType)));
+            }
+
+            ListFollowUpSequence.AddRange(CombinedDamageReactions.ListFollowUpSequence);
 
             if (Hit)
             {

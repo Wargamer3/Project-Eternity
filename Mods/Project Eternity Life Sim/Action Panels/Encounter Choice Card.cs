@@ -11,9 +11,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The title is read from the choice's own menu line when drawn, so a toggle shows its current state.
     public sealed class EncounterChoiceCard
     {
-        public enum Costs { Free, Actions }
+        // None is for a line that opens a list: it costs nothing by itself, so its card says nothing about a cost.
+        public enum Costs { None, Free, Actions }
 
         const int MaxCardWidth = 600;
+        const int MinimumCardWidth = 220;
+        const int SideMargin = 20;
         const int Padding = 10;
         // The card sits above the resource bar.
         const int BottomMargin = EncounterResourceBar.BarHeight + 20;
@@ -72,53 +75,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return string.Join(", ", ListTraitName);
         }
 
-        public void Draw(CustomSpriteBatch g, string Title)
+        // Where the card goes in a pane: above the resource bar, in the middle of the pane, or to the right of FreeLeft when the menu reaches the middle.
+        public Rectangle GetBounds(string Title, int FreeLeft, int PaneWidth, int PaneHeight)
         {
-            SpriteFont Font = TextHelper.fntShadowFont;
-            int LineHeight = Font.LineSpacing;
-            int CardWidth = Math.Min(MaxCardWidth, Constants.Width - 40);
-            List<string> ListDescriptionLine = new List<string>();
-            if (!string.IsNullOrEmpty(Description))
+            int CardWidth = Math.Min(MaxCardWidth, Math.Max(MinimumCardWidth, PaneWidth - SideMargin - FreeLeft));
+            int Left = Math.Min(PaneWidth - SideMargin - CardWidth, Math.Max(FreeLeft, (PaneWidth - CardWidth) / 2));
+            int TextWidth = CardWidth - Padding * 2;
+            int LineCount = GetLines(Title, TextWidth).Count + GetLines(GetDetails(), TextWidth).Count + GetLines(Traits, TextWidth).Count + GetLines(Description, TextWidth).Count;
+            int Height = Padding * 2 + LineCount * TextHelper.fntShadowFont.LineSpacing;
+            return new Rectangle(Left, PaneHeight - BottomMargin - Height, CardWidth, Height);
+        }
+
+        private static List<string> GetLines(string Text, int TextWidth)
+        {
+            if (string.IsNullOrEmpty(Text))
             {
-                ListDescriptionLine = TextHelper.FitToWidth(Font, Description, CardWidth - Padding * 2);
+                return new List<string>();
             }
 
-            string Details = GetDetails();
-            int LineCount = 2 + ListDescriptionLine.Count;
-            if (!string.IsNullOrEmpty(Traits))
+            return TextHelper.FitToWidth(TextHelper.fntShadowFont, Text, TextWidth);
+        }
+
+        public void Draw(CustomSpriteBatch g, string Title, Rectangle Bounds)
+        {
+            g.Draw(GameScreen.sprPixel, Bounds, new Color(18, 16, 14, 225));
+            g.Draw(GameScreen.sprPixel, new Rectangle(Bounds.X, Bounds.Y, Bounds.Width, 2), new Color(200, 160, 90, 255));
+            g.Draw(GameScreen.sprPixel, new Rectangle(Bounds.X, Bounds.Bottom - 2, Bounds.Width, 2), new Color(200, 160, 90, 255));
+
+            int Y = DrawLines(g, Title, Bounds, Bounds.Y + Padding, Color.White);
+            Y = DrawLines(g, GetDetails(), Bounds, Y, Color.LightGray);
+            Y = DrawLines(g, Traits, Bounds, Y, new Color(150, 150, 150));
+            DrawLines(g, Description, Bounds, Y, new Color(220, 190, 130));
+        }
+
+        // Returns where the next line starts.
+        private static int DrawLines(CustomSpriteBatch g, string Text, Rectangle Bounds, int Top, Color TextColor)
+        {
+            int Y = Top;
+            foreach (string TextLine in GetLines(Text, Bounds.Width - Padding * 2))
             {
-                LineCount++;
+                TextHelper.DrawTextMiddleAligned(g, TextLine, new Vector2(Bounds.Center.X, Y), TextColor);
+                Y += TextHelper.fntShadowFont.LineSpacing;
             }
 
-            int Height = Padding * 2 + LineCount * LineHeight;
-            int Left = (Constants.Width - CardWidth) / 2;
-            int Top = Constants.Height - BottomMargin - Height;
-            int CenterX = Constants.Width / 2;
-            g.Draw(GameScreen.sprPixel, new Rectangle(Left, Top, CardWidth, Height), new Color(18, 16, 14, 225));
-            g.Draw(GameScreen.sprPixel, new Rectangle(Left, Top, CardWidth, 2), new Color(200, 160, 90, 255));
-            g.Draw(GameScreen.sprPixel, new Rectangle(Left, Top + Height - 2, CardWidth, 2), new Color(200, 160, 90, 255));
-
-            int Y = Top + Padding;
-            TextHelper.DrawTextMiddleAligned(g, Title, new Vector2(CenterX, Y), Color.White);
-            Y += LineHeight;
-            TextHelper.DrawTextMiddleAligned(g, Details, new Vector2(CenterX, Y), Color.LightGray);
-            Y += LineHeight;
-            if (!string.IsNullOrEmpty(Traits))
-            {
-                TextHelper.DrawTextMiddleAligned(g, Traits, new Vector2(CenterX, Y), new Color(150, 150, 150));
-                Y += LineHeight;
-            }
-
-            foreach (string DescriptionLine in ListDescriptionLine)
-            {
-                TextHelper.DrawTextMiddleAligned(g, DescriptionLine, new Vector2(CenterX, Y), new Color(220, 190, 130));
-                Y += LineHeight;
-            }
+            return Y;
         }
 
         // The cost, then the damage and reach when the choice has them.
         string GetDetails()
         {
+            if (Cost == Costs.None)
+            {
+                return string.Empty;
+            }
+
             string Details = "Cost: Free";
             if (Cost == Costs.Actions && ActionCount == 1)
             {

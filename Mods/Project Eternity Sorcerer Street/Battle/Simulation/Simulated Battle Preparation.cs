@@ -158,6 +158,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case PreparationSteps.ItemModifier:
                     StartStepAbilities(ActionPanelBattleItemModifierPhase.RequirementName);
+                    Battle.Items.AddCreatureStats(Battle.SelfCreature);
                     return;
 
                 case PreparationSteps.LandBonus:

@@ -47,6 +47,8 @@
     <Compile Include="Scene 3D Viewer.cs" />
     <Compile Include="Skill Chain Editor.cs" />
     <Compile Include="Skill Chain Editor.Designer.cs" DependentUpon="Skill Chain Editor.cs" />
+    <Compile Include="Snapshot History.cs" />
+    <Compile Include="Snapshot History Step.cs" />
   </ItemGroup>
 
   <ItemGroup>

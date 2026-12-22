@@ -79,8 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 UnlockConditions.IsUnlocked = true;
             }
 
-            ConditionsOwner.UnlockInventory.RootCharacterContainer.ListLockedCharacter.Remove(this);
-            ConditionsOwner.UnlockInventory.RootCharacterContainer.ListUnlockedCharacter.Add(this);
+            ConditionsOwner.UnlockInventory.RootCharacterContainer.AddToUnlockedInAllFolders(this);
             CharacterToBuy = new PlayerCharacter(Path, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
 
             if (UnlockQuantity > 0)

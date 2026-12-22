@@ -86,7 +86,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int NameStep = 0x14;
         private const int NameLettersPerRow = 10;
         private const int NameShadow = 10;
-        private const string NameLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
         private const int AilmentWidth = 0x44;
         private const int AilmentHeight = 0x24;
         private const int AilmentScreenHeight = 0x23;
@@ -194,7 +193,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             PlayerCharacter FrontCharacter = ArrayMember[FrontMember].Character;
-            return "\"" + FrontCharacter.Name + "\"\n" + FrontCharacter.Description;
+            return "\"" + ArrayMember[FrontMember].Name + "\"\n" + FrontCharacter.Description;
         }
 
         public bool IsHelpShown
@@ -592,7 +591,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DrawMenuNumber(g, Interface.CharacterStatusSheet, Status.Defense, PanelX + 0x5E, PanelY + 0x72, NumberU, NumberV, NumberWidth, NumberHeight, PanelColor);
 
             DrawCommonStatus(g, (int)(X - 132f), (int)(Y + 10f), Status, Alpha);
-            DrawName(g, (int)(X - 110f), (int)(Top - 18f), Member.Character.Name, Alpha);
+            DrawName(g, (int)(X - 110f), (int)(Top - 18f), Member.Name, Alpha);
 
             int WeaponX = (int)(X - 130f);
             int WeaponY = (int)(Y + 70f);
@@ -725,7 +724,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Color LetterColor = BrightSkyInterface.GetAlpha(Alpha);
             for (int L = LetterCount - 1; L >= 0; --L)
             {
-                int Cell = NameLetters.IndexOf(Name[L]);
+                int Cell = CharacterNameLetters.Letters.IndexOf(Name[L]);
                 if (Cell >= 0)
                 {
                     int U = (Cell % NameLettersPerRow) * NameCell;

@@ -14,6 +14,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private float WetAmount;
         // The share of the model drawn, in a screen pattern: 1 draws all of it.
         private float BodyOpacity = 1f;
+        // The lighting span and effect that last took the frame lighting: the model's other parts in that span keep it.
+        private int AppliedLightingSpan;
+        private Effect AppliedLightingEffect;
 
         public LifeSimModel(GraphicsDevice Device, Microsoft.Xna.Framework.Content.ContentManager Content, string FilePath, bool ReflectZ)
             : this(Device, Content, FilePath, new GltfModelImportOptions { ReflectZ = ReflectZ, UseRigidLighting = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset })
@@ -152,17 +155,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override void ApplyMaterialParameters(Effect MaterialEffect)
         {
-            RenderResources.Shadows.Apply(MaterialEffect);
-            LampGlow.Apply(MaterialEffect);
-            DungeonGlow.Apply(MaterialEffect, !RenderResources.DungeonLight.HasBakedLight());
-            if (RenderResources.DungeonLight.IsShown())
+            int LightingSpan = RenderResources.GetSharedLightingSpan();
+            if (LightingSpan == 0 || LightingSpan != AppliedLightingSpan || MaterialEffect != AppliedLightingEffect)
             {
-                RenderResources.DungeonLight.Apply(MaterialEffect);
+                AppliedLightingSpan = LightingSpan;
+                AppliedLightingEffect = MaterialEffect;
+                RenderResources.Shadows.Apply(MaterialEffect);
+                LampGlow.Apply(MaterialEffect);
+                DungeonGlow.Apply(MaterialEffect, !RenderResources.DungeonLight.HasBakedLight());
+                if (RenderResources.DungeonLight.IsShown())
+                {
+                    RenderResources.DungeonLight.Apply(MaterialEffect);
+                }
+                else
+                {
+                    RenderResources.HouseLight.Apply(MaterialEffect);
+                }
             }
             else
             {
-                RenderResources.HouseLight.Apply(MaterialEffect);
+                RenderResources.Shadows.ApplySamplers(MaterialEffect.GraphicsDevice);
             }
+
             MaterialEffect.Parameters["WetLine"].SetValue(WetLine);
             MaterialEffect.Parameters["WetAmount"].SetValue(WetAmount);
             MaterialEffect.Parameters["BodyOpacity"].SetValue(BodyOpacity);

@@ -12,13 +12,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // The log parser wraps entries at 300 pixels; the column leaves a margin around them.
         const int ColumnWidth = 320;
+        const int RightMargin = 24;
         const int EntrySpacing = 6;
         // How far an outcome lies right of the action that brought it about.
         const int IndentWidth = 20;
 
+        // Where the column starts in a pane.
+        public static int GetLeft(int PaneWidth)
+        {
+            return PaneWidth - ColumnWidth - RightMargin;
+        }
+
         public static void Draw(CustomSpriteBatch g, Skirmish Fight, int Top, int MaxHeight)
         {
-            int Left = Constants.Width - ColumnWidth - 24;
+            int Left = GetLeft(g.GraphicsDevice.Viewport.Width);
             int FirstShownEntry = Fight.ResultLog.ListLog.Count;
             int UsedHeight = 0;
             for (int L = Fight.ResultLog.ListLog.Count - 1; L >= 0; L--)
@@ -53,7 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void DrawHeader(CustomSpriteBatch g, string Text, int Top)
         {
-            TextHelper.DrawText(g, Text, new Vector2(Constants.Width - ColumnWidth - 24, Top), Color.LightGray);
+            TextHelper.DrawText(g, Text, new Vector2(GetLeft(g.GraphicsDevice.Viewport.Width), Top), Color.LightGray);
         }
 
         static int GetEntryHeight(ActionLogHolder.ActionLog ShownLog)

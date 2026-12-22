@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -82,6 +83,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MaximumHP = StartingHP;
             ABS = 0f;
             MaximumABS = StartingABS;
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(IsEnabled);
+            BW.Write(Level);
+            BW.Write(ClassLevel);
+            BW.Write(Progress);
+            BW.Write(MonsterNumber);
+            BW.Write(HP);
+            BW.Write(MaximumHP);
+            BW.Write(ABS);
+            BW.Write(MaximumABS);
+        }
+
+        public void Load(BinaryReader BR)
+        {
+            IsEnabled = BR.ReadBoolean();
+            Level = BR.ReadInt32();
+            ClassLevel = BR.ReadInt32();
+            Progress = BR.ReadInt32();
+            MonsterNumber = BR.ReadInt32();
+            HP = BR.ReadSingle();
+            MaximumHP = BR.ReadSingle();
+            ABS = BR.ReadSingle();
+            MaximumABS = BR.ReadSingle();
         }
 
         /// <summary>

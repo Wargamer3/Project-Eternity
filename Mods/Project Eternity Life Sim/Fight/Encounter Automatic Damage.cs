@@ -4,7 +4,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// The damage a spell deals without an attack roll or a save, such as Force Barrage: the creatures of the fight are asked about it, then it is applied against
-    /// the target's defenses and their reactions, and what the reactions do afterwards follows.
+    /// the target's defenses and their reactions, the creatures are asked about the damage it took (EncounterAfterDamage), and what the reactions do afterwards follows.
     /// </summary>
     public sealed class EncounterAutomaticDamage : EncounterSequence
     {
@@ -17,6 +17,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool Nonlethal;
         private readonly DamageReactions Reactions;
         private readonly EncounterDamageReactionOffer DamageReactionOffer;
+        private readonly PlayerCharacter SpellUser;
+        private readonly string SpellName;
+        private readonly List<EncounterSequence> ListFollowUpSequence;
         private Stages Stage;
         private int NextFollowUpIndex;
 
@@ -24,14 +27,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Dictionary<string, int> DicDamageByType, bool Nonlethal)
         {
             this.Fight = Fight;
+            this.SpellUser = SpellUser;
+            this.SpellName = SpellName;
             this.Target = Target;
             this.OpeningLine = OpeningLine;
             this.DicDamageByType = DicDamageByType;
             this.Nonlethal = Nonlethal;
             Reactions = new DamageReactions();
+            ListFollowUpSequence = new List<EncounterSequence>();
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Target);
-            DamageReactionOffer = new EncounterDamageReactionOffer(Fight, SpellUser, ListTarget, DicDamageByType, null, SpellName, Reactions);
+            DamageEvent WouldTakeDamage = new DamageEvent(SpellUser, ListTarget, LifeSimDamageContext.DamageKinds.Spell, DicDamageByType, null, SpellName, Reactions);
+            DamageReactionOffer = new EncounterDamageReactionOffer(Fight, EncounterDamageReactionOffer.DamageMoments.WouldTakeDamage, WouldTakeDamage);
             Stage = Stages.OfferDamageReactions;
         }
 
@@ -45,13 +52,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                Fight.Spells.ApplyAutomaticDamage(Target, OpeningLine, DicDamageByType, Nonlethal, Reactions);
+                int DamageTaken = Fight.Spells.ApplyAutomaticDamage(Target, OpeningLine, DicDamageByType, Nonlethal, Reactions);
+                ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, new DamageEvent(SpellUser, Target, LifeSimDamageContext.DamageKinds.Spell, DicDamageByType, null, SpellName, Reactions,
+                    Reactions.GetDamageTakenByType(Target), DamageTaken, new List<string>())));
+                ListFollowUpSequence.AddRange(Reactions.ListFollowUpSequence);
                 Stage = Stages.PlayFollowUps;
             }
 
-            while (NextFollowUpIndex < Reactions.ListFollowUpSequence.Count)
+            if (!Reactions.AreHurtsTaken())
             {
-                EncounterSequence FollowUpSequence = Reactions.ListFollowUpSequence[NextFollowUpIndex];
+                return;
+            }
+
+            while (NextFollowUpIndex < ListFollowUpSequence.Count)
+            {
+                EncounterSequence FollowUpSequence = ListFollowUpSequence[NextFollowUpIndex];
                 FollowUpSequence.PlayStages();
                 if (!FollowUpSequence.IsComplete)
                 {

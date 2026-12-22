@@ -247,10 +247,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The floor start's stones: a flat place (SearchMapFlatPosition) taken when no stone stands within 40 of it and it is more than 320
-        /// from the way in, until the twelve stand (or the places run out).
+        /// The floor start's stones: a flat place (SearchMapFlatPosition) taken when no stone, treasure box, circle or geostone stands within 40 of it and it
+        /// is more than 320 from the way in, until the twelve stand (or the places run out).
         /// </summary>
-        public void Place(ActionMonsters Monsters, GridFloor Floor, Vector3 WayInPosition)
+        public void Place(ActionMonsters Monsters, GridFloor Floor, Vector3 WayInPosition, ActionTreasureBoxes TreasureBoxes, ActionRandomCircles RandomCircles,
+            ActionGeoStone GeoStone)
         {
             int StoneNumber = 0;
             for (int T = 0; T < PlaceTries && StoneNumber < StoneCount; ++T)
@@ -261,7 +262,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
                 }
 
-                if (Search(PlacePosition, PutAreaRadius) != null || Vector3.Distance(WayInPosition, PlacePosition) <= WayInDistance)
+                if (Search(PlacePosition, PutAreaRadius) != null || Vector3.Distance(WayInPosition, PlacePosition) <= WayInDistance
+                    || !TreasureBoxes.CheckArea(PlacePosition, PutAreaRadius) || !RandomCircles.CheckArea(PlacePosition, PutAreaRadius)
+                    || !GeoStone.CheckArea(PlacePosition, PutAreaRadius))
                 {
                     continue;
                 }

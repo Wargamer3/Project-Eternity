@@ -76,7 +76,8 @@ namespace ProjectEternity.Core.Graphics
         }
     }
 
-    internal sealed class GltfPreparedImage
+    // A picture decoded away from the GPU, so any thread can prepare it.
+    public sealed class GltfPreparedImage
     {
         internal readonly string Key;
         public readonly string Name;
@@ -88,7 +89,7 @@ namespace ProjectEternity.Core.Graphics
         // The mip levels under ArrayPixels, built while the model prepares.
         internal readonly List<byte[]> ListMipPixels;
 
-        internal GltfPreparedImage(string Key, string Name, ReadOnlyMemory<byte> Source, GltfImage.ColorProcessings ColorProcessing, float AlphaCoverageReference, bool Resident)
+        public GltfPreparedImage(string Key, string Name, ReadOnlyMemory<byte> Source, GltfImage.ColorProcessings ColorProcessing, float AlphaCoverageReference, bool Resident)
         {
             this.Key = Key;
             this.Name = Name;
@@ -262,7 +263,7 @@ namespace ProjectEternity.Core.Graphics
             IsBlack = Source.Black;
         }
 
-        internal GltfImage(GraphicsDevice Device, GltfPreparedImage Source, string ImageName)
+        public GltfImage(GraphicsDevice Device, GltfPreparedImage Source, string ImageName)
         {
             Texture = new Texture2D(Device, Source.Width, Source.Height, true, SurfaceFormat.Color);
             Texture.SetData(Source.ArrayPixels);

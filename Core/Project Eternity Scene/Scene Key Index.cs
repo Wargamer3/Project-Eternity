@@ -9,9 +9,13 @@ namespace ProjectEternity.Core.Scene
     /// </summary>
     public sealed class SceneKeyIndex
     {
+        public enum VectorTracks { CameraPosition, CameraTarget, Position, Scale }
+        public enum CameraValues { FieldOfView, Roll }
+
         private readonly Dictionary<string, SceneVectorTrack> DicCameraPositionTrackByCamera;
         private readonly Dictionary<string, SceneVectorTrack> DicCameraTargetTrackByCamera;
-        private readonly Dictionary<string, SceneLensTrack> DicLensTrackByCamera;
+        private readonly Dictionary<string, SceneCameraValueTrack> DicFieldOfViewTrackByCamera;
+        private readonly Dictionary<string, SceneCameraValueTrack> DicRollTrackByCamera;
         private readonly Dictionary<string, SceneVectorTrack> DicPositionTrackByObject;
         private readonly Dictionary<string, SceneVectorTrack> DicScaleTrackByObject;
         private readonly Dictionary<string, SceneRotationTrack> DicRotationTrackByObject;
@@ -23,24 +27,8 @@ namespace ProjectEternity.Core.Scene
             DicPositionTrackByObject = CreateVectorTracks(Scene.ListPosition);
             DicScaleTrackByObject = CreateVectorTracks(Scene.ListScale);
 
-            Dictionary<string, List<SceneCameraLens>> DicLensKeyByCamera = new Dictionary<string, List<SceneCameraLens>>();
-            foreach (SceneCameraLens LensKey in Scene.ListCameraLens)
-            {
-                List<SceneCameraLens> ListCameraKey;
-                if (!DicLensKeyByCamera.TryGetValue(LensKey.CameraName, out ListCameraKey))
-                {
-                    ListCameraKey = new List<SceneCameraLens>();
-                    DicLensKeyByCamera.Add(LensKey.CameraName, ListCameraKey);
-                }
-
-                ListCameraKey.Add(LensKey);
-            }
-
-            DicLensTrackByCamera = new Dictionary<string, SceneLensTrack>();
-            foreach (KeyValuePair<string, List<SceneCameraLens>> CameraKeys in DicLensKeyByCamera)
-            {
-                DicLensTrackByCamera.Add(CameraKeys.Key, new SceneLensTrack(CameraKeys.Value));
-            }
+            DicFieldOfViewTrackByCamera = CreateCameraValueTracks(new List<SceneCameraValueKey>(Scene.ListCameraLens));
+            DicRollTrackByCamera = CreateCameraValueTracks(new List<SceneCameraValueKey>(Scene.ListCameraRoll));
 
             Dictionary<string, List<SceneRotation>> DicRotationKeyByObject = new Dictionary<string, List<SceneRotation>>();
             foreach (SceneRotation RotationKey in Scene.ListRotation)
@@ -62,46 +50,54 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
-        public Vector3 GetCameraPosition(string CameraName, float Frame)
+        /// <summary>
+        /// The keys of one object or camera; null when it has none.
+        /// </summary>
+        public SceneVectorTrack GetVectorTrack(VectorTracks Track, string ObjectName)
         {
-            return SampleVector(DicCameraPositionTrackByCamera, CameraName, CinematicScene.DefaultCameraPosition, Frame);
-        }
-
-        public Vector3 GetCameraTarget(string CameraName, float Frame)
-        {
-            return SampleVector(DicCameraTargetTrackByCamera, CameraName, CinematicScene.DefaultCameraTarget, Frame);
-        }
-
-        public float GetCameraFieldOfView(string CameraName, float Frame)
-        {
-            SceneLensTrack CameraTrack;
-            if (!DicLensTrackByCamera.TryGetValue(CameraName, out CameraTrack))
+            Dictionary<string, SceneVectorTrack> DicTrackByObject;
+            switch (Track)
             {
-                return CinematicScene.DefaultFieldOfView;
+                case VectorTracks.CameraPosition:
+                    DicTrackByObject = DicCameraPositionTrackByCamera;
+                    break;
+
+                case VectorTracks.CameraTarget:
+                    DicTrackByObject = DicCameraTargetTrackByCamera;
+                    break;
+
+                case VectorTracks.Position:
+                    DicTrackByObject = DicPositionTrackByObject;
+                    break;
+
+                default:
+                    DicTrackByObject = DicScaleTrackByObject;
+                    break;
             }
 
-            return CameraTrack.Sample(Frame);
+            SceneVectorTrack ObjectTrack;
+            DicTrackByObject.TryGetValue(ObjectName, out ObjectTrack);
+            return ObjectTrack;
         }
 
-        public Vector3 GetObjectPosition(string ObjectName, Vector3 InitialPosition, float Frame)
-        {
-            return SampleVector(DicPositionTrackByObject, ObjectName, InitialPosition, Frame);
-        }
-
-        public Vector3 GetObjectScale(string ObjectName, Vector3 InitialScale, float Frame)
-        {
-            return SampleVector(DicScaleTrackByObject, ObjectName, InitialScale, Frame);
-        }
-
-        public Quaternion GetObjectRotation(string ObjectName, Quaternion InitialRotation, float Frame)
+        public SceneRotationTrack GetRotationTrack(string ObjectName)
         {
             SceneRotationTrack ObjectTrack;
-            if (!DicRotationTrackByObject.TryGetValue(ObjectName, out ObjectTrack))
+            DicRotationTrackByObject.TryGetValue(ObjectName, out ObjectTrack);
+            return ObjectTrack;
+        }
+
+        public SceneCameraValueTrack GetCameraValueTrack(CameraValues Value, string CameraName)
+        {
+            Dictionary<string, SceneCameraValueTrack> DicTrackByCamera = DicFieldOfViewTrackByCamera;
+            if (Value == CameraValues.Roll)
             {
-                return InitialRotation;
+                DicTrackByCamera = DicRollTrackByCamera;
             }
 
-            return ObjectTrack.Sample(InitialRotation, Frame);
+            SceneCameraValueTrack CameraTrack;
+            DicTrackByCamera.TryGetValue(CameraName, out CameraTrack);
+            return CameraTrack;
         }
 
         /// <summary>
@@ -137,6 +133,44 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
+        /// <summary>
+        /// The last key on the frame before that of a key; -1 when there is none.
+        /// </summary>
+        public static int FindKeyBefore(int[] ArrayFrame, int KeyIndex)
+        {
+            int PreviousIndex = KeyIndex - 1;
+            while (PreviousIndex >= 0 && ArrayFrame[PreviousIndex] == ArrayFrame[KeyIndex])
+            {
+                PreviousIndex--;
+            }
+
+            return PreviousIndex;
+        }
+
+        private static Dictionary<string, SceneCameraValueTrack> CreateCameraValueTracks(List<SceneCameraValueKey> ListKey)
+        {
+            Dictionary<string, List<SceneCameraValueKey>> DicKeyByCamera = new Dictionary<string, List<SceneCameraValueKey>>();
+            foreach (SceneCameraValueKey ValueKey in ListKey)
+            {
+                List<SceneCameraValueKey> ListCameraKey;
+                if (!DicKeyByCamera.TryGetValue(ValueKey.CameraName, out ListCameraKey))
+                {
+                    ListCameraKey = new List<SceneCameraValueKey>();
+                    DicKeyByCamera.Add(ValueKey.CameraName, ListCameraKey);
+                }
+
+                ListCameraKey.Add(ValueKey);
+            }
+
+            Dictionary<string, SceneCameraValueTrack> DicTrackByCamera = new Dictionary<string, SceneCameraValueTrack>();
+            foreach (KeyValuePair<string, List<SceneCameraValueKey>> CameraKeys in DicKeyByCamera)
+            {
+                DicTrackByCamera.Add(CameraKeys.Key, new SceneCameraValueTrack(CameraKeys.Value));
+            }
+
+            return DicTrackByCamera;
+        }
+
         private static Dictionary<string, SceneVectorTrack> CreateVectorTracks(List<SceneVectorKey> ListKey)
         {
             Dictionary<string, List<SceneVectorKey>> DicKeyByObject = new Dictionary<string, List<SceneVectorKey>>();
@@ -159,17 +193,6 @@ namespace ProjectEternity.Core.Scene
             }
 
             return DicTrackByObject;
-        }
-
-        private static Vector3 SampleVector(Dictionary<string, SceneVectorTrack> DicTrackByObject, string ObjectName, Vector3 InitialCoordinates, float Frame)
-        {
-            SceneVectorTrack ObjectTrack;
-            if (!DicTrackByObject.TryGetValue(ObjectName, out ObjectTrack))
-            {
-                return InitialCoordinates;
-            }
-
-            return ObjectTrack.Sample(InitialCoordinates, Frame);
         }
     }
 }

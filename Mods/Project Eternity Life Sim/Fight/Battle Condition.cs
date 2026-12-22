@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -56,9 +57,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The actions the extra action of a quickened condition can be used for, separated by |: Strike, Stride, or the path of a capability such as
         // Encounter Actions/Step. Empty for a condition that gives no extra action.
         public string QuickenedActions = "";
+        // The rolls the bearer makes twice, keeping the worse, separated by commas: Attack, Perception, or a skill such as Athletics. Only its next such roll: the
+        // condition ends once it is used (FightRoll.RollCheckNatural). Empty for none.
+        public string Misfortune = "";
+        // The misfortune applies to each of those rolls while the condition lasts. Not saved: such a condition lasts no longer than the encounter.
+        public bool MisfortuneLasts;
         // What the attack that triggered the reaction giving the condition is made with, which a status penalty to the Same Attack counts for. Not saved:
         // it lasts no longer than the encounter. Empty for a condition given otherwise.
         public string AttackSource = "";
+        // Where its bearer stood when it got a condition that lasts until it moves, and the map that point is in. Not saved: such a condition ends once loaded.
+        public Vector3 StartPosition;
+        public MapInfo StartFrame;
         public PlayerCharacter Source;
         // The spell the condition belongs to: under the Spell clock the condition ends with it, and its floor lasts while it lasts. Null for another condition.
         public ActiveSpell SourceSpell;
@@ -121,6 +130,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Loaded.InteractionCheck = BR.ReadString();
             Loaded.QuickenedActions = BR.ReadString();
             Loaded.Independent = BR.ReadBoolean();
+            Loaded.Misfortune = BR.ReadString();
             Condition SavedAsset;
             if (LifeSimCharacterParams.DicConditionByName.TryGetValue(Loaded.Name, out SavedAsset))
             {
@@ -169,7 +179,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FloorNeedsSourceSight = Incoming.FloorNeedsSourceSight;
             InteractionCheck = Incoming.InteractionCheck;
             QuickenedActions = Incoming.QuickenedActions;
+            Misfortune = Incoming.Misfortune;
+            MisfortuneLasts = Incoming.MisfortuneLasts;
             AttackSource = Incoming.AttackSource;
+            StartPosition = Incoming.StartPosition;
+            StartFrame = Incoming.StartFrame;
             if (Incoming.Clock == "Source" || BattleCondition.IsTimedBySource(Incoming.Clock))
             {
                 this.Source = Source;
@@ -225,6 +239,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(InteractionCheck);
             BW.Write(QuickenedActions);
             BW.Write(Independent);
+            BW.Write(Misfortune);
         }
 
         // The size of the status penalty the condition gives.
@@ -258,7 +273,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A condition under the Spell clock has no rounds: it ends with its spell.
         public static bool TicksAtTurnEnd(string Clock)
         {
-            return !IsTimedBySource(Clock) && Clock != "Start";
+            return !IsTimedBySource(Clock) && Clock != "Start" && Clock != ConditionRules.MoveClock;
         }
 
         // At the start of the bearer's turn, the conditions that last until then lose a round.

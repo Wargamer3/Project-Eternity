@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using Microsoft.Xna.Framework;
@@ -181,7 +182,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public int CalculateToll(int ChainLevel, int Level, CreatureCard Defender)
         {
-            return (int)(BaseValue / 5 * Math.Pow(2, Level - 1) * GetChainMultiplier(ChainLevel) * TollMultiplier * Defender.TollMultiplier) + ValueModifier;
+            return (int)(BaseValue / 5 * Math.Pow(2, Level - 1) * GetChainMultiplierInTenths(ChainLevel) / 10 * TollMultiplier * Defender.TollMultiplier) + ValueModifier;
         }
 
         public int CalculateValue(int ChainLevel)
@@ -191,56 +192,40 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public int CalculateValue(int ChainLevel, int Level)
         {
-            int ChainMultiplier = 10;
-            switch (ChainLevel)
-            {
-                case 2:
-                    ChainMultiplier = 15;
-                    break;
-
-                case 3:
-                    ChainMultiplier = 18;
-                    break;
-
-                case 4:
-                    ChainMultiplier = 20;
-                    break;
-            }
-
-            if (ChainLevel >= 5)
-            {
-                ChainMultiplier = 22;
-            }
-
-            return (int)(BaseValue * Math.Pow(2, Math.Max(1, Level) - 1) * ChainMultiplier / 10);
+            return (int)(BaseValue * Math.Pow(2, Math.Max(1, Level) - 1) * GetChainMultiplierInTenths(ChainLevel) / 10);
         }
 
-        private float GetChainMultiplier(int ChainLevel)
+        private static int GetChainMultiplierInTenths(int ChainLevel)
         {
             if (ChainLevel >= 5)
             {
-                return 2.2f;
-            }
-            else if (ChainLevel == 4)
-            {
-                return 2f;
-            }
-            else if (ChainLevel == 3)
-            {
-                return 1.8f;
-            }
-            else if (ChainLevel == 2)
-            {
-                return 1.5f;
+                return 22;
             }
 
-            return 1;
+            switch (ChainLevel)
+            {
+                case 4:
+                    return 20;
+
+                case 3:
+                    return 18;
+
+                case 2:
+                    return 15;
+
+                default:
+                    return 10;
+            }
         }
 
         public virtual TerrainSorcererStreet GetTransportDestination(SorcererStreetMap Map, int MovementRemaining, out float Direction)
         {
             Direction = ProjectEternity.Core.Units.UnitMapComponent.DirectionNone;
             return null;
+        }
+
+        public virtual void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        {
         }
 
         public virtual void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)

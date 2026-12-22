@@ -172,9 +172,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             RunFunctionDescription(Script.GetCalledFunction(CodeFunctionOffset), Owner, Context);
         }
 
+        /// <summary>
+        /// The same for a function that takes one integer, such as the cave's F_39e98, which program 100 gives cur_floor.
+        /// </summary>
+        public void RunFunction(int CodeFunctionOffset, int Argument, IScriptFunctionHost Owner, MonsterScriptContext Context)
+        {
+            ArrayStack[Script.GlobalCount] = new MonsterScriptValue(MonsterScriptValue.ValueKinds.Integer, Argument);
+            StartCalledFunction(Script.GetCalledFunction(CodeFunctionOffset), Script.GlobalCount + 1, Owner, Context);
+        }
+
         private void RunFunctionDescription(int StartFunction, IScriptFunctionHost Owner, MonsterScriptContext Context)
         {
-            StackPointer = Script.GlobalCount;
+            StartCalledFunction(StartFunction, Script.GlobalCount, Owner, Context);
+        }
+
+        /// <summary>
+        /// Runs a function whose arguments end below ArgumentEnd on the stack.
+        /// </summary>
+        private void StartCalledFunction(int StartFunction, int ArgumentEnd, IScriptFunctionHost Owner, MonsterScriptContext Context)
+        {
+            StackPointer = ArgumentEnd;
             CallPointer = 0;
             Function = StartFunction;
 
@@ -200,6 +217,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Execute(ProgramCounter, Owner, Context);
             }
+        }
+
+        /// <summary>
+        /// CRunScript::skip: runs on without waiting, jumping nor calling anything, up to the end of what a scene lets the player skip.
+        /// </summary>
+        public void Skip(IScriptFunctionHost Owner, MonsterScriptContext Context)
+        {
+            IsSkippingWaits = true;
+            Resume(Owner, Context);
         }
 
         /// <summary>

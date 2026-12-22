@@ -16,15 +16,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly CharacterCapability Capability;
         private readonly EncounterManeuver Maneuver;
         private readonly int ActionCost;
+        // The panel that aims the maneuver at a point of the ground instead of a creature, the last line of the list. Null when only creatures can be chosen.
+        private readonly ActionPanel PointPanel;
         private List<PlayerCharacter> ListTarget;
 
         public ActionPanelOverworldEncounterManeuver(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter,
             PlayerCharacter Character, CharacterCapability Capability, EncounterManeuver Maneuver, int ActionCost)
+            : this(Owner, MapManager, Panels, Encounter, Character, Capability, Maneuver, ActionCost, null)
+        {
+        }
+
+        public ActionPanelOverworldEncounterManeuver(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter,
+            PlayerCharacter Character, CharacterCapability Capability, EncounterManeuver Maneuver, int ActionCost, ActionPanel PointPanel)
             : base("OverworldEncounterManeuver", Owner, MapManager, Panels, Encounter, Character)
         {
             this.Capability = Capability;
             this.Maneuver = Maneuver;
             this.ActionCost = ActionCost;
+            this.PointPanel = PointPanel;
             ListTarget = new List<PlayerCharacter>();
         }
 
@@ -39,6 +48,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListTarget = Encounter.GetManeuverTargets(Character, Capability, Maneuver, ActionCost);
             ActionMenuCursor = 0;
+        }
+
+        private int GetLineCount()
+        {
+            if (PointPanel != null)
+            {
+                return ListTarget.Count + 1;
+            }
+
+            return ListTarget.Count;
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -56,14 +75,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActionMenuCursor--;
                 MapManager.sndSelection.Play();
             }
-            else if (ActiveInputManager.InputDownPressed() && ActionMenuCursor + 1 < ListTarget.Count)
+            else if (ActiveInputManager.InputDownPressed() && ActionMenuCursor + 1 < GetLineCount())
             {
                 ActionMenuCursor++;
                 MapManager.sndSelection.Play();
             }
-            else if (ListTarget.Count > 0 && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed()))
+            else if (GetLineCount() > 0 && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed()))
             {
-                UseOnTarget(ListTarget[ActionMenuCursor]);
+                if (ActionMenuCursor < ListTarget.Count)
+                {
+                    UseOnTarget(ListTarget[ActionMenuCursor]);
+                }
+                else
+                {
+                    AddToPanelListAndSelect(PointPanel);
+                }
             }
 
             Owner.EndKeys();
@@ -113,7 +139,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             string Prompt = "Choose a target";
-            if (ListTarget.Count == 0)
+            if (GetLineCount() == 0)
             {
                 Prompt = "No available targets for this action";
             }
@@ -128,6 +154,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 TextHelper.DrawText(g, GetTargetLabel(ListTarget[T]), new Vector2(40, 78 + T * 24), TextColor);
+            }
+
+            if (PointPanel != null)
+            {
+                Color PointColor = Color.LightGray;
+                if (ActionMenuCursor == ListTarget.Count)
+                {
+                    PointColor = Color.Yellow;
+                }
+
+                TextHelper.DrawText(g, "A point on the ground", new Vector2(40, 78 + ListTarget.Count * 24), PointColor);
             }
         }
 
@@ -158,7 +195,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelOverworldEncounterManeuver(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Capability, Maneuver, ActionCost);
+            return new ActionPanelOverworldEncounterManeuver(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Capability, Maneuver, ActionCost, PointPanel);
         }
     }
 }

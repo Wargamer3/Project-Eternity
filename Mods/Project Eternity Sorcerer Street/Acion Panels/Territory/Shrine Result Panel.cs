@@ -1,22 +1,24 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
+using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ShrineResultPanel : ActionPanelSpellChoice
     {
+        // Long enough for the other players to read the result of a computer player's event.
+        private const double AIReadingSeconds = 2;
+
         private readonly int ActivePlayerIndex;
         private readonly List<ShrineResult> ListResult;
         private readonly int ResultIndex;
         private readonly int RecipientController;
-        private readonly string Message;
-        private readonly ActionPanelSorcererStreet NextPanel;
         private int RumbleStep = BoardRumble.EndStep;
         private double RumbleSeconds;
 
         public ShrineResultPanel(SorcererStreetMap Map, int ActivePlayerIndex, List<ShrineResult> ListResult, int ResultIndex)
-            : base(Map, Map.ListPlayer[ActivePlayerIndex], ListResult[ResultIndex].Message, 1, false)
+            : base(Map, Map.ListPlayer[ActivePlayerIndex], string.Empty, 1, false, AIReadingSeconds)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
             this.ListResult = ListResult;
@@ -25,22 +27,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _ActiveInputManager = Map.ListPlayer[ActivePlayerIndex].InputManager;
         }
 
-        public ShrineResultPanel(SorcererStreetMap Map, int ActivePlayerIndex, string Message, ActionPanelSorcererStreet NextPanel)
-            : base(Map, Map.ListPlayer[ActivePlayerIndex], Message, 1, false)
-        {
-            this.ActivePlayerIndex = ActivePlayerIndex;
-            this.Message = Message;
-            this.NextPanel = NextPanel;
-            _ActiveInputManager = Map.ListPlayer[ActivePlayerIndex].InputManager;
-        }
-
         public override void OnSelect()
         {
-            if (NextPanel != null)
-            {
-                return;
-            }
-
             if (RecipientController >= 0)
             {
                 RumbleStep = 0;
@@ -79,12 +67,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 BoardRumble.SetController(RecipientController, BoardRumble.EndStep);
             }
 
-            if (NextPanel != null)
-            {
-                AddToPanelListAndSelect(NextPanel);
-                return;
-            }
-
             int NextResultIndex = ResultIndex + 1;
             if (NextResultIndex < ListResult.Count)
             {
@@ -102,13 +84,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public override void Draw(CustomSpriteBatch g)
+        {
+            ListResult[ResultIndex].Message.Draw(g, Map.fntMenuText);
+        }
+
         protected override ActionPanel Copy()
         {
-            if (NextPanel != null)
-            {
-                return new ShrineResultPanel(Map, ActivePlayerIndex, Message, NextPanel);
-            }
-
             return new ShrineResultPanel(Map, ActivePlayerIndex, ListResult, ResultIndex);
         }
     }

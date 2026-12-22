@@ -24,6 +24,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int FirstHelpMessage = 0x15E;
         public const int NoHelp = -1;
 
+        private const int PlateX = 0x50;
+        private const int PlateY = 0x28;
+        private const int PlateWidth = 0xAA;
+        private const int PlateHeight = 0x28;
+        private const int PlateU = 0xB3;
+        private const int PlateV = 0x118;
+        private const int HelpWindowX = 318;
+        private const int HelpWindowY = 320;
+        private const float HelpWindowColumns = 15.6f;
+        private const float HelpWindowRows = 2.7f;
+        private const int HelpTextX = 20;
+        private const int HelpTextY = 12;
+        private const int HelpRows = 4;
+
         private const int FadeInTicks = 12;
         private const int FadeOutTicks = 24;
         private const int FadeStep = 7;
@@ -464,6 +478,47 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int HandY = (int)(CursorY + 5 * Math.Sin(HandRateY * HandTicks));
             Interface.DrawSprite(g, Sheet, HandX + 5, HandY + 3, 210, 248, 32, 32, BrightSkyInterface.GetColor(0, 0, 0, (Alpha * 100) >> 7));
             Interface.DrawSprite(g, Sheet, HandX, HandY, 210, 248, 32, 32, SpriteColor);
+        }
+
+        /// <summary>
+        /// OPTION_OPEN_TITLE: opened from the title, the screen has its own name plate and the help window the menus' bar shows elsewhere.
+        /// </summary>
+        public void DrawTitleHelp(CustomSpriteBatch g, byte[] ArrayMenuMessage)
+        {
+            if (State == MenuStates.Closed || Sheet == null)
+            {
+                return;
+            }
+
+            int Alpha = GetAlpha();
+            Interface.DrawStretchedSprite(g, Sheet, new Rectangle(PlateX, PlateY, PlateWidth, PlateHeight), PlateU, PlateV, PlateWidth, PlateHeight,
+                BrightSkyInterface.GetAlpha(Alpha));
+            Interface.DrawHelpWindow(g, HelpWindowX, HelpWindowY, HelpWindowColumns, HelpWindowRows, Alpha);
+            if (ArrayMenuMessage == null || HelpMessage == NoHelp)
+            {
+                return;
+            }
+
+            short[] ArrayCode = MonsterScript.ReadMessageCodes(ArrayMenuMessage, 0, HelpMessage);
+            if (ArrayCode == null)
+            {
+                return;
+            }
+
+            DungeonEventMessage RowMessage = new DungeonEventMessage(ArrayCode);
+            if (RowMessage.ListPage.Count == 0)
+            {
+                return;
+            }
+
+            List<DungeonEventLine> ListLine = RowMessage.ListPage[0];
+            int LineCount = Math.Min(ListLine.Count, HelpRows);
+            int CentreY = GaijiFont.MenuStyle.CharHeight * (HelpRows - LineCount) / 2;
+            for (int L = 0; L < LineCount; ++L)
+            {
+                Interface.DrawText(g, ListLine[L].Text, HelpWindowX + HelpTextX, HelpWindowY + HelpTextY + CentreY + L * GaijiFont.MenuStyle.CharHeight,
+                    GaijiFont.MenuStyle, Alpha);
+            }
         }
 
         /// <summary>

@@ -56,12 +56,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterSequence ReactionSequence;
     }
 
-    // The damage an effect would deal to a creature, rolled with its save known and before resistances, and the reactions used against that effect.
-    public class LifeSimIncomingDamageContext
+    // The damage of one effect to a creature, at the moments of the reactions to it: rolled with its save known and before resistances when the creature would take it,
+    // then what each type left after its resistances and the Hit Points it lost once it took it. The reactions used against that effect.
+    public class LifeSimDamageContext
     {
+        public enum DamageKinds { Strike, SpellAttack, Spell, Persistent }
+
         public PlayerCharacter Source;
+        public DamageKinds Kind;
         public Dictionary<string, int> DicDamageByType;
+        // Empty while the creature would take the damage.
+        public Dictionary<string, int> DicDamageTakenByType;
+        public int DamageTaken;
+        // The types of persistent damage the effect inflicts on the creature, as bleeding from a wound.
+        public List<string> ListInflictedPersistentType;
         public DamageReactions Reactions;
+    }
+
+    // The saving throw the character reacts to, its own or another creature's, before it is rolled or once its result is known, and the reaction it uses.
+    public class LifeSimSaveContext
+    {
+        public DefensiveSave Save;
+        // The degree of the save's result, at the Save Result moment.
+        public StrikeDegree Degree;
+        // The reaction used, which its effects fill. Null while the reaction's requirements are checked.
+        public SaveReaction UsedReaction;
     }
 
     // The move of another creature the character reacts to, an enemy or an ally.
@@ -148,26 +167,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Spell.Defenses Defense;
         // Null for a spell without a target, such as an emanation, and while the cast is checked before its target is chosen.
         public PlayerCharacter Target;
-        // What triggered a reaction spell: the creature whose action did, and for an attack the creature it targets. Null for a spell cast with actions.
+        // What triggered a reaction spell: the creature whose action did, and the creatures its attack or effect threatens. Null for a spell cast with actions.
         public ReactionTrigger Trigger;
+        // The spell of the spell user that grants this one while it lasts, as a bottled storm grants its discharge. Null for a spell cast otherwise.
+        public ActiveSpell GrantingSpell;
+        // At the Spell User Casts Spell moment of a lasting spell, the context of the spell its user is casting, which the moment can add damage to. Null otherwise.
+        public LifeSimSpellCastContext CastingSpellContext;
         // Starts at the range of the spell. An effect sets it for a spell whose range depends on the actions spent.
         public int RangeFeet;
         // Start at the area of the spell and 1 target. An effect sets them for a spell whose area or targets depend on the actions spent or the rank.
         public Spell.Areas Area;
         public int AreaFeet;
         public int MaxTargets;
+        // How many cubes side by side a cube area is made of, the others behind the first as the spell user sees it, as two contiguous cubes of rubble.
+        public int AreaCubes;
         // Set by an effect at the Spell Cast Check moment. A spell with skills for that moment is cast only once one of them allows it.
         public bool CastAllowed;
         // Set by an effect at the Spell Target Check moment, run for each creature the spell could affect. A spell with skills for that moment affects a creature only once one of them allows it.
         public bool TargetAllowed;
         // Set with TargetAllowed by an effect that also lets a spell for willing creatures or allies affect a hostile one, such as a heal on an undead foe.
         public bool HostileTargetAllowed;
+        // The target check is for a creature the spell user chooses as the target, not for one a zone of the spell acts on.
+        public bool ChoosesTarget;
         // Set by an effect for a spell whose damage is nonlethal, such as one with the nonlethal trait: every damage packet of the moment is nonlethal.
         public bool DealsNonlethalDamage;
         // What the spell deals, gives and restores, added by the effects of the Spell Cast moment.
         public readonly List<DamagePacket> ListDamage;
         public readonly List<RollCondition> ListCondition;
         public readonly List<DamageExpression> ListHealing;
+        // The temporary Hit Points the moment gives each creature it acts on. The lasting spell gives those of the cast (ActiveSpell.TemporaryHitPoints).
+        public int TemporaryHitPoints;
         // What a spell delivered by a Strike adds to each Strike: a status bonus to the attack and extra dice of one of the damage types, chosen for each Strike.
         public int StrikeStatusBonus;
         public int StrikeDiceCount;
@@ -177,9 +206,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SpellHealingHarm HealingHarm;
         // The traits the version cast with the actions spent adds to the spell's, such as concentrate for the two-action Heal.
         public readonly List<string> ListActionTraitPath;
+        // The traits the option or the moment gives what the spell does, besides those of the spell.
+        public readonly List<string> ListEffectTraitPath;
+        // The spell is cast at most once each round.
+        public bool CastsOncePerRound;
         // The option chosen for the cast, and the options an effect of the Spell Cast moment offers. An effect without its own damage type uses the chosen one.
         public string Choice;
         public readonly List<string> ListCastChoice;
+        // The option the spell user Sustains the spell with, at its Spell Sustain moment, and the last one it used at the others.
+        public string SustainChoice;
         // The cast spends a Focus Point for the spell's amp. PsiCantrip is true when the spell user knows the spell as a psi cantrip.
         public bool Amped;
         public bool PsiCantrip;
@@ -187,10 +222,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasAmp;
         // What lasts on the spell user after the cast, added by the effects of the Spell Cast moment. The spell keeps it only when one of them adds something.
         public ActiveSpell LastingSpell;
+        // The spell is cast at a corpse up to this size, as a ghost raised from a fallen foe.
+        public bool TargetsCorpse;
+        public CharacterAncestry.CharacterSizes LargestCorpseSize;
         // What the spell attempts to counteract on its target. Nothing when no effect asks for it.
         public readonly SpellCounteract Counteract;
         // What the spell teleports in an encounter, and how far it travels outside one.
         public readonly SpellTeleport Teleport;
+        // The barrier the spell raises where its user places it. Nothing when no effect asks for it.
+        public readonly SpellBarrierForm Barrier;
+        // The spell can be cast at a section of a spell's barrier instead of a creature, as one that disintegrates a wall of force (BarrierSpellCast).
+        public bool CanTargetBarrierSection;
+        // The only look of the barriers it can be cast at, as Stone, empty for any, and the Hardness it takes from the section.
+        public string SectionLook;
+        public int SectionHardnessReduction;
+        // The shield the spell gives the creatures it affects, as a shield of force. Nothing when no effect asks for it.
+        public readonly SpellShield Shield;
         public readonly SpellTravel Travel;
         public readonly SpellSummon Summon;
         // What the spell detects around its user. Nothing when no effect asks for it.
@@ -204,6 +251,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Counteract = new SpellCounteract();
             Teleport = new SpellTeleport();
+            Barrier = new SpellBarrierForm();
+            Shield = new SpellShield();
             Travel = new SpellTravel();
             Summon = new SpellSummon();
             Detection = new SpellDetection();
@@ -211,12 +260,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ItemLight = new SpellItemLight();
             Outcome = new SpellOutcomeRules();
             SourceName = string.Empty;
+            SectionLook = string.Empty;
             ListDamage = new List<DamagePacket>();
             ListCondition = new List<RollCondition>();
             ListHealing = new List<DamageExpression>();
             ListStrikeDamageType = new List<string>();
             ListActionTraitPath = new List<string>();
+            ListEffectTraitPath = new List<string>();
             Choice = string.Empty;
+            SustainChoice = string.Empty;
             ListCastChoice = new List<string>();
         }
     }
@@ -238,14 +290,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListCastContext[ListCastContext.Count - 1];
         }
 
-        public void BeginReactionCast()
+        // A cast that starts while another one resolves, as a reaction spell or the moment of a lasting spell that acts on its user's cast, uses a context of its own.
+        public void BeginNestedCast()
         {
             ListCastContext.Add(new LifeSimSpellCastContext());
         }
 
-        public void EndReactionCast()
+        public void EndNestedCast()
         {
             ListCastContext.RemoveAt(ListCastContext.Count - 1);
+        }
+
+        // A cast that waited, as for an answer to the reactions to it, goes on with its own context (EncounterSpellCast). EndNestedCast ends it again.
+        public void ResumeCast(LifeSimSpellCastContext CastContext)
+        {
+            ListCastContext.Add(CastContext);
         }
     }
 
@@ -262,6 +321,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The resource node the capability is used on.
         public GatherNode TargetGatherNode;
+
+        // The section of a spell's barrier the capability is used on instead of a creature, as a wall the AI casts a spell at to break it. Null for none.
+        public BarrierSectionTarget TargetSection;
 
         // The play session of the player who activates the capability from a menu. Null when the AI activates it.
         public PlaySession Session;
@@ -282,6 +344,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TargetObject = Clone.TargetObject;
             TargetUsePosition = Clone.TargetUsePosition;
             TargetGatherNode = Clone.TargetGatherNode;
+            TargetSection = Clone.TargetSection;
             Session = Clone.Session;
             ListPlannedStep = Clone.ListPlannedStep;
         }
@@ -295,13 +358,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ExpectedHostileTargetCount;
         public int ExpectedStrikeCount;
         public Weapon ExpectedThrownWeapon;
-        // Average damage a spell or other capability deals to the target, and average Hit Points it restores to it.
+        // Average damage a spell or other capability deals to the target, or to the section of a barrier it is used on, and average Hit Points it restores to it.
         public int ExpectedDamage;
         public int ExpectedHealing;
         // Average damage the hostiles are expected not to deal to the target this round, as when a spell makes it invisible.
         public int ExpectedDamageAvoided;
         // What the capability gives the target ends once the target uses a hostile action, as invisibility.
         public bool EndsOnTargetHostileAction;
+        // The capability gives the target a shield to raise, as a shield of force, raised already when it is cast.
+        public bool GivesShield;
+        public bool RaisesShield;
+        // The capability has its user stand up from prone.
+        public bool StandsUp;
     }
 
     public class LifeSimCharacterParams
@@ -316,7 +384,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly LifeSimTurnEndContext TurnEndContext;
         public readonly LifeSimArenaContext ArenaContext;
         public readonly LifeSimAreaDamageContext AreaDamageContext;
-        public readonly LifeSimIncomingDamageContext IncomingDamageContext;
+        public readonly LifeSimDamageContext DamageContext;
+        public readonly LifeSimSaveContext SaveContext;
         public readonly LifeSimShovePushContext ShovePushContext;
         public readonly LifeSimMovementContestContext MovementContestContext;
         public readonly LifeSimWeaponPropertiesContext WeaponPropertiesContext;
@@ -444,7 +513,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TurnEndContext = new LifeSimTurnEndContext();
             ArenaContext = new LifeSimArenaContext();
             AreaDamageContext = new LifeSimAreaDamageContext();
-            IncomingDamageContext = new LifeSimIncomingDamageContext();
+            DamageContext = new LifeSimDamageContext();
+            SaveContext = new LifeSimSaveContext();
             ShovePushContext = new LifeSimShovePushContext();
             MovementContestContext = new LifeSimMovementContestContext();
             WeaponPropertiesContext = new LifeSimWeaponPropertiesContext();
@@ -466,7 +536,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TurnEndContext = Clone.TurnEndContext;
             ArenaContext = Clone.ArenaContext;
             AreaDamageContext = Clone.AreaDamageContext;
-            IncomingDamageContext = Clone.IncomingDamageContext;
+            DamageContext = Clone.DamageContext;
+            SaveContext = Clone.SaveContext;
             ShovePushContext = Clone.ShovePushContext;
             MovementContestContext = Clone.MovementContestContext;
             WeaponPropertiesContext = Clone.WeaponPropertiesContext;

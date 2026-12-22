@@ -19,6 +19,11 @@ namespace ProjectEternity.Core.Editor
         protected delegate void UpdateDelegate(GameTime gameTime);
         protected delegate void DrawDelegate(CustomSpriteBatch g);
 
+        /// <summary>
+        /// Scale of the arrows and rings per world unit between the camera and the selected object.
+        /// </summary>
+        private const float HelperScalePerDistance = 0.015f;
+
         public GetObjectUnderMouseDelegate GetObjectUnderMouse;
         public OnObjectSelectedDelegate OnObjectSelected;
         protected UpdateDelegate DoUpdate;
@@ -29,7 +34,18 @@ namespace ProjectEternity.Core.Editor
         private CustomSpriteBatch g;
         private Texture2D sprPixel;
 
-        private Object3D SelectedObject;
+        /// <summary>
+        /// The whole control, which mouse positions are in. Between two draws, the device's own viewport is not this control's.
+        /// </summary>
+        public Viewport ControlViewport
+        {
+            get
+            {
+                return new Viewport(0, 0, ClientSize.Width, ClientSize.Height);
+            }
+        }
+
+        protected Object3D SelectedObject;
         private SelectionTypes SelectionType;
         public Lines3D BackgroundGrid;
         public CrossArrow3D MoveHelper;
@@ -59,6 +75,27 @@ namespace ProjectEternity.Core.Editor
             OnCreateControl();
         }
 
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+
+            if (ActiveCamera != null && ClientSize.Width > 0 && ClientSize.Height > 0)
+            {
+                UpdateProjection();
+            }
+        }
+
+        /// <summary>
+        /// Gives the camera the control's proportions, and what is drawn over the scene the camera's projection.
+        /// </summary>
+        public virtual void UpdateProjection()
+        {
+            ActiveCamera.SetAspectRatio(ClientSize.Width / (float)ClientSize.Height);
+            BackgroundGrid.SetProjection(ActiveCamera.Projection);
+            MoveHelper.SetProjection(ActiveCamera.Projection);
+            RotationHelper.SetProjection(ActiveCamera.Projection);
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
@@ -66,47 +103,31 @@ namespace ProjectEternity.Core.Editor
             switch (SelectionType)
             {
                 case SelectionTypes.MoveX:
-                    SelectedObject.MoveWithMouseX(e.X, e.Y, MousePosOld.X, MousePosOld.Y, GraphicsDevice.Viewport,
-                                                                                                ActiveCamera.View,
-                                                                                                ActiveCamera.Projection,
-                                                                                                Matrix.Identity);
-                    MoveHelper.Position = SelectedObject.Position;
+                    MoveSelectedObject(e, Vector3.Forward);
                     break;
 
                 case SelectionTypes.MoveY:
-                    SelectedObject.MoveWithMouseY(e.X, e.Y, MousePosOld.X, MousePosOld.Y, GraphicsDevice.Viewport,
-                                                                                                ActiveCamera.View,
-                                                                                                ActiveCamera.Projection,
-                                                                                                Matrix.Identity);
-                    MoveHelper.Position = SelectedObject.Position;
+                    MoveSelectedObject(e, Vector3.Up);
                     break;
 
                 case SelectionTypes.MoveZ:
-                    SelectedObject.MoveWithMouseZ(e.X, e.Y, MousePosOld.X, MousePosOld.Y, GraphicsDevice.Viewport,
-                                                                                                ActiveCamera.View,
-                                                                                                ActiveCamera.Projection,
-                                                                                                Matrix.Identity);
-                    MoveHelper.Position = SelectedObject.Position;
+                    MoveSelectedObject(e, Vector3.Right);
                     break;
 
                 case SelectionTypes.RotateX:
-                    SelectedObject.RotateWithMouseX(e.X, e.Y, GraphicsDevice.Viewport,
-                                                                                                ActiveCamera.View,
-                                                                                                ActiveCamera.Projection,
-                                                                                                Matrix.Identity);
-                    RotationHelper.Position = SelectedObject.Position;
-                    break;
-
                 case SelectionTypes.RotateY:
-                    SelectedObject.RotateWithMouseY(e.X, e.Y, GraphicsDevice.Viewport,
-                                                                                                ActiveCamera.View,
-                                                                                                ActiveCamera.Projection,
-                                                                                                Matrix.Identity);
-                    RotationHelper.Position = SelectedObject.Position;
+                case SelectionTypes.RotateZ:
+                    float TurnedAngle = RotationHelper.TurnSelectedRing(e.X, e.Y, MousePosOld.X, MousePosOld.Y, ControlViewport, ActiveCamera.View, ActiveCamera.Projection);
+                    SelectedObject.RotateAroundAxis(RotationHelper.GetSelectedAxis(), TurnedAngle);
                     break;
             }
 
             MousePosOld = e.Location;
+        }
+
+        private void MoveSelectedObject(MouseEventArgs e, Vector3 Axis)
+        {
+            SelectedObject.MoveAlongAxisWithMouse(Axis, e.X, e.Y, MousePosOld.X, MousePosOld.Y, ControlViewport, ActiveCamera.View, ActiveCamera.Projection);
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
@@ -166,8 +187,7 @@ namespace ProjectEternity.Core.Editor
             {
                 SelectedObject = ActiveObject3D;
                 SelectionType = SelectionTypes.Selected;
-                MoveHelper.Position = ActiveObject3D.Position;
-                RotationHelper.Position = ActiveObject3D.Position;
+                PlaceHelpers();
             }
             else
             {
@@ -178,23 +198,33 @@ namespace ProjectEternity.Core.Editor
             }
         }
 
+        /// <summary>
+        /// The arrows and rings stay on the selected object, as large on the screen however far it is.
+        /// </summary>
+        private void PlaceHelpers()
+        {
+            float HelperScale = Vector3.Distance(ActiveCamera.CameraPosition3D, SelectedObject.Position) * HelperScalePerDistance;
+            MoveHelper.Place(SelectedObject.Position, HelperScale);
+            RotationHelper.Place(SelectedObject.Position, HelperScale);
+        }
+
         private void HandleMouseMove(MouseEventArgs e)
         {
-            if (MoveHelper.ArrowXCollideWithMouse(e.X, e.Y, GraphicsDevice.Viewport,
+            if (MoveHelper.ArrowXCollideWithMouse(e.X, e.Y, ControlViewport,
                 ActiveCamera.View,
                 ActiveCamera.Projection))
             {
                 SelectionType = SelectionTypes.MoveX;
                 MoveHelper.SelectArrowX();
             }
-            else if (MoveHelper.ArrowYCollideWithMouse(e.X, e.Y, GraphicsDevice.Viewport,
+            else if (MoveHelper.ArrowYCollideWithMouse(e.X, e.Y, ControlViewport,
                 ActiveCamera.View,
                 ActiveCamera.Projection))
             {
                 SelectionType = SelectionTypes.MoveY;
                 MoveHelper.SelectArrowY();
             }
-            else if (MoveHelper.ArrowZCollideWithMouse(e.X, e.Y, GraphicsDevice.Viewport,
+            else if (MoveHelper.ArrowZCollideWithMouse(e.X, e.Y, ControlViewport,
                 ActiveCamera.View,
                 ActiveCamera.Projection))
             {
@@ -205,21 +235,21 @@ namespace ProjectEternity.Core.Editor
 
         private void HandleMouseRotation(MouseEventArgs e)
         {
-            if (RotationHelper.RingXCollideWithMouse(e.X, e.Y, GraphicsDevice.Viewport,
+            if (RotationHelper.RingXCollideWithMouse(e.X, e.Y, ControlViewport,
                 ActiveCamera.View,
                 ActiveCamera.Projection))
             {
                 SelectionType = SelectionTypes.RotateX;
                 RotationHelper.SelectRingX();
             }
-            else if (RotationHelper.RingYCollideWithMouse(e.X, e.Y, GraphicsDevice.Viewport,
+            else if (RotationHelper.RingYCollideWithMouse(e.X, e.Y, ControlViewport,
                 ActiveCamera.View,
                 ActiveCamera.Projection))
             {
                 SelectionType = SelectionTypes.RotateY;
                 RotationHelper.SelectRingY();
             }
-            else if (RotationHelper.RingZCollideWithMouse(e.X, e.Y, GraphicsDevice.Viewport,
+            else if (RotationHelper.RingZCollideWithMouse(e.X, e.Y, ControlViewport,
                 ActiveCamera.View,
                 ActiveCamera.Projection))
             {
@@ -246,6 +276,7 @@ namespace ProjectEternity.Core.Editor
             g.GraphicsDevice.RasterizerState = RasterizerState.CullNone;
             if (SelectedObject != null)
             {
+                PlaceHelpers();
                 if (SelectionType != SelectionTypes.None)
                 {
                     if (SelectionMode == SelectionModes.Move)

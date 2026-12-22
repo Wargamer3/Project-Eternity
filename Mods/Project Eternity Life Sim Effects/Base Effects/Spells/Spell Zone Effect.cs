@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool _CoversTargetSpace = false;
         private int _AroundTargetFeet = 0;
         private bool _Conceals = false;
+        private SpellZone.EntryLimits _EntryLimit = SpellZone.EntryLimits.OncePerRound;
+        private bool _ActsOncePerTurn = false;
 
         public SpellZoneEffect()
             : base(Name, false)
@@ -46,6 +48,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _CoversTargetSpace = BR.ReadBoolean();
             _AroundTargetFeet = BR.ReadInt32();
             _Conceals = BR.ReadBoolean();
+            _EntryLimit = (SpellZone.EntryLimits)BR.ReadByte();
+            _ActsOncePerTurn = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -61,6 +65,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_CoversTargetSpace);
             BW.Write(_AroundTargetFeet);
             BW.Write(_Conceals);
+            BW.Write((byte)_EntryLimit);
+            BW.Write(_ActsOncePerTurn);
         }
 
         public override bool CanActivate()
@@ -72,6 +78,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
             ActiveSpell LastingSpell = SpellCastContext.LastingSpell;
+            SpellZoneRules Rules = new SpellZoneRules(_DifficultTerrain, _AffectsCreaturesInside, _Conceals, _EntryLimit, _ActsOncePerTurn);
             if (_FollowsSpellUser)
             {
                 int ZoneRadiusFeet = _RadiusFeet;
@@ -80,14 +87,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ZoneRadiusFeet = SpellCastContext.AreaFeet;
                 }
 
-                LastingSpell.ListZone.Add(new SpellZone(LastingSpell, ZoneRadiusFeet, _SustainedRadiusFeet, _RadiusIncreasePerSustainFeet, _MaxRadiusFeet, _DifficultTerrain, _AffectsCreaturesInside,
-                    _Conceals));
+                LastingSpell.ListZone.Add(new SpellZone(LastingSpell, ZoneRadiusFeet, _SustainedRadiusFeet, _RadiusIncreasePerSustainFeet, _MaxRadiusFeet, Rules));
                 return "Emanation " + ZoneRadiusFeet + " feet";
             }
 
             // The cast is checked before its target is chosen, such as to list its options: the area has no place yet.
             PlayerCharacter ZoneTarget = SpellCastContext.Target;
-            if (ZoneTarget == null)
+            if (SpellCastContext.Area == Spell.Areas.Emanation)
+            {
+                // An emanation is placed around its user, which leaves it behind as it moves.
+                ZoneTarget = LastingSpell.SpellUser;
+            }
+
+            // An area aimed at a point of the ground has no creature either.
+            bool IsAimedAtPoint = LastingSpell.SourceCastableSpell.AimPoint != null && !_CoversTargetSpace;
+            if (ZoneTarget == null && !IsAimedAtPoint)
             {
                 return "Zone";
             }
@@ -98,7 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlacedArea = new SpellDamageArea(CombatFrame.FrameOf(ZoneTarget), ZoneTarget.Position, ZoneTarget.CreatureSize.GetSpaceRadiusUnits() + PracticeMath.ToUnits(_AroundTargetFeet));
             }
 
-            SpellZone PlacedZone = new SpellZone(LastingSpell, PlacedArea, _DifficultTerrain, _AffectsCreaturesInside, _Conceals);
+            SpellZone PlacedZone = new SpellZone(LastingSpell, PlacedArea, SpellCastContext.AreaFeet, _RadiusIncreasePerSustainFeet, _MaxRadiusFeet, Rules);
             if (_When.Length > 0)
             {
                 // The zone waits for the result of the attack or the save against the target, such as acid that splashes only on a hit.
@@ -125,6 +139,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._CoversTargetSpace = _CoversTargetSpace;
             NewEffect._AroundTargetFeet = _AroundTargetFeet;
             NewEffect._Conceals = _Conceals;
+            NewEffect._EntryLimit = _EntryLimit;
+            NewEffect._ActsOncePerTurn = _ActsOncePerTurn;
             return NewEffect;
         }
 
@@ -142,6 +158,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _CoversTargetSpace = CopyEffect._CoversTargetSpace;
             _AroundTargetFeet = CopyEffect._AroundTargetFeet;
             _Conceals = CopyEffect._Conceals;
+            _EntryLimit = CopyEffect._EntryLimit;
+            _ActsOncePerTurn = CopyEffect._ActsOncePerTurn;
         }
 
         #region Properties
@@ -308,6 +326,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _Conceals = value;
+            }
+        }
+
+        [Category("Zone")]
+        [Description("How often entering the zone affects a creature: once per round, once per move action, or each time.")]
+        [DefaultValue(SpellZone.EntryLimits.OncePerRound)]
+        public SpellZone.EntryLimits EntryLimit
+        {
+            get
+            {
+                return _EntryLimit;
+            }
+            set
+            {
+                _EntryLimit = value;
+            }
+        }
+
+        [Category("Zone")]
+        [Description("True when the zone acts on a creature once per turn, whether it enters it, starts its turn or ends its turn there.")]
+        [DefaultValue(false)]
+        public bool ActsOncePerTurn
+        {
+            get
+            {
+                return _ActsOncePerTurn;
+            }
+            set
+            {
+                _ActsOncePerTurn = value;
             }
         }
 

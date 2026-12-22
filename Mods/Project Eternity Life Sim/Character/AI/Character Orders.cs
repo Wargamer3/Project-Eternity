@@ -902,6 +902,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void EnterIncapacitated()
         {
             Character.Combat.EndStance();
+            Character.ActiveSpells.EndSpellsOnUnconscious();
             AIObjective Top = TopObjective();
             if (Character.Movement.CurrentPose == Pose.Incapacitated && Top != null && Top.GoalName == "Incapacitated")
             {

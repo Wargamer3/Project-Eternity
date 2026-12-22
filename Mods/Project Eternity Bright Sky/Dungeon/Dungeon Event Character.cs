@@ -16,9 +16,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class DungeonEventCharacter
     {
         /// <summary>
-        /// How much of a new motion each frame of a blend adds (CommandMOTION_END sets 0.1 for every cfg character).
+        /// How much of a new motion each frame of a blend adds unless BlendStep is set (CommandMOTION_END sets 0.1 for every cfg character).
         /// </summary>
-        private const float BlendStep = 0.1f;
+        private const float DefaultBlendStep = 0.1f;
 
         /// <summary>
         /// Motions 1 and 2 are blended into at the frame as far through them as the motion left was (NextMotionTime_GET_EX), two frames on.
@@ -55,6 +55,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _SET_NPC_SCALE.
         /// </summary>
         public Vector3 Scale;
+
+        /// <summary>
+        /// What its place, turn and size count from without a Parent: a frame of a camera's pack (SetReference) or the matrix given to its first
+        /// frame (SetTransMatrix), as the attract movie hangs its characters. The shadow does not follow it.
+        /// </summary>
+        public Matrix BaseWorld;
         public bool IsDrawn;
 
         /// <summary>
@@ -96,6 +102,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public float MotionSpeed;
 
         /// <summary>
+        /// motion_type.state.blend_step: how much of a new motion each frame of a blend adds.
+        /// </summary>
+        public float BlendStep;
+
+        /// <summary>
         /// ambient_offset: added to the light's ambient colour, on the 0 to 255 scale, and the alpha (128 opaque) when not negative.
         /// </summary>
         public Vector3 AmbientOffset;
@@ -107,11 +118,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<int> ListTextureAnimation;
 
         /// <summary>
-        /// The main character's own motions under those of the cfg loaded onto it, and the model that plays them (null when it has none).
+        /// The point lights a script gave it (point_light); the first in range takes the scene's free fourth light while it is drawn.
         /// </summary>
-        private DungeonEventModel BaseDefinition;
-        private CharacterModel BaseModel;
-        private bool IsBaseMotion;
+        public readonly List<DungeonPointLight> ListPointLight;
+
+        /// <summary>
+        /// CCharacter's motion sets, each with the model that plays it: its own cfg's first, then those loaded onto it before, the last being
+        /// the main character's own on a town map. ActiveSet is the one playing.
+        /// </summary>
+        private readonly List<DungeonEventModel> ListSetDefinition;
+        private readonly List<CharacterModel> ListSetModel;
+        private int ActiveSet;
+
+        /// <summary>
+        /// Whether its cloths stop at the height it stands at (_NPC_CLOTH_FLOOR), and the model whose cloths stepped last.
+        /// </summary>
+        public bool HasClothFloor;
+        private CharacterModel ClothModel;
 
         private int Motion;
         private float Frame;
@@ -144,13 +167,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListHiddenNode = new List<string>();
             DicNodeTurn = new Dictionary<string, Vector3>();
             ListTextureAnimation = new List<int>();
+            ListPointLight = new List<DungeonPointLight>();
             Scale = Vector3.One;
+            BaseWorld = Matrix.Identity;
             Parent = null;
             ParentNode = string.Empty;
-            BaseDefinition = null;
-            BaseModel = null;
-            IsBaseMotion = false;
+            ListSetDefinition = new List<DungeonEventModel>();
+            ListSetModel = new List<CharacterModel>();
+            ListSetDefinition.Add(Definition);
+            ListSetModel.Add(Model);
+            ActiveSet = 0;
+            HasClothFloor = true;
+            ClothModel = null;
             MotionSpeed = NoMotionSpeed;
+            BlendStep = DefaultBlendStep;
             AmbientOffset = Vector3.Zero;
             AmbientAlpha = NoAmbientAlpha;
             Motion = 0;
@@ -173,12 +203,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
-                if (IsBaseMotion)
-                {
-                    return BaseDefinition;
-                }
-
-                return Definition;
+                return ListSetDefinition[ActiveSet];
             }
         }
 
@@ -189,12 +214,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
-                if (IsBaseMotion)
-                {
-                    return BaseModel;
-                }
-
-                return Model;
+                return ListSetModel[ActiveSet];
             }
         }
 
@@ -217,7 +237,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     * Matrix.CreateTranslation(Position);
                 if (Parent == null || Parent.ActiveModel == null)
                 {
-                    return Local;
+                    return Local * BaseWorld;
                 }
 
                 Parent.Pose();
@@ -231,20 +251,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetMotion(int NewMotion, bool NewPlaysOnce, bool Restarts)
         {
-            bool NewIsBaseMotion = BaseDefinition != null && NewMotion < Definition.FirstMotion;
-            if (NewIsBaseMotion)
-            {
-                NewMotion -= BaseDefinition.FirstMotion;
-            }
-            else
-            {
-                NewMotion -= Definition.FirstMotion;
-            }
+            int NewSet = FindMotionSet(NewMotion);
+            NewMotion -= ListSetDefinition[NewSet].FirstMotion;
 
-            if (NewIsBaseMotion != IsBaseMotion)
+            if (NewSet != ActiveSet)
             {
                 //The other model starts the motion at its first key: the two models do not blend.
-                IsBaseMotion = NewIsBaseMotion;
+                ActiveSet = NewSet;
                 Motion = NewMotion;
                 PlayingMotion = NewMotion;
                 IsBlending = false;
@@ -286,6 +299,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 return Frame;
             }
+        }
+
+        /// <summary>
+        /// SetNowTime: the motion goes on from a frame of its choice.
+        /// </summary>
+        public void SetFrame(float NewFrame)
+        {
+            Frame = NewFrame;
+            NextFrame = NewFrame;
         }
 
         /// <summary>
@@ -408,6 +430,61 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// ClothStep(0), after the character's motion and place of the tick: nothing while its motion holds. Wind is null without wind.
+        /// </summary>
+        public void StepCloths(DungeonWind Wind)
+        {
+            if (IsStopped || !TakeClothModel())
+            {
+                return;
+            }
+
+            Matrix CharacterWorld = World;
+            Pose();
+            ActiveModel.StepCloths(CharacterWorld, Wind, HasClothFloor, CharacterWorld.Translation.Y);
+        }
+
+        /// <summary>
+        /// ClothStep(-1): the cloths at rest on the character.
+        /// </summary>
+        public void ClearCloths()
+        {
+            if (!TakeClothModel())
+            {
+                return;
+            }
+
+            Matrix CharacterWorld = World;
+            Pose();
+            ActiveModel.ClearCloths(CharacterWorld);
+        }
+
+        /// <summary>
+        /// The game's character has one set of cloths whatever its motion: a model that comes in goes on from the one that leaves. The first
+        /// starts over from rest, its model possibly left by another character. False when the character wears none.
+        /// </summary>
+        private bool TakeClothModel()
+        {
+            CharacterModel PosedModel = ActiveModel;
+            if (PosedModel == null || !PosedModel.HasCloths)
+            {
+                return false;
+            }
+
+            if (ClothModel == null)
+            {
+                PosedModel.ForgetCloths();
+            }
+            else if (ClothModel != PosedModel)
+            {
+                PosedModel.TakeCloths(ClothModel);
+            }
+
+            ClothModel = PosedModel;
+            return true;
+        }
+
+        /// <summary>
         /// CCharacter::DrawShadow: the shadow frame stands at the character's own place, turn and scale (not those of a frame it hangs from),
         /// its plane 12.8 below.
         /// </summary>
@@ -449,8 +526,69 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            BaseDefinition = NewBaseDefinition;
-            BaseModel = NewBaseModel;
+            ListSetDefinition.Add(NewBaseDefinition);
+            ListSetModel.Add(NewBaseModel);
+        }
+
+        /// <summary>
+        /// The sets a character already had under a cfg of motions loaded onto it (LoadPackData2 on the same CCharacter), as the moon ship's
+        /// chamber loads motions 200 up, then its duel's 100 up onto Toan. One starting at the same number is replaced.
+        /// </summary>
+        public void KeepMotionSets(DungeonEventCharacter PreviousCharacter)
+        {
+            for (int S = 0; S < PreviousCharacter.ListSetDefinition.Count; ++S)
+            {
+                bool IsReplaced = false;
+                foreach (DungeonEventModel ActiveDefinition in ListSetDefinition)
+                {
+                    if (ActiveDefinition.FirstMotion == PreviousCharacter.ListSetDefinition[S].FirstMotion)
+                    {
+                        IsReplaced = true;
+                    }
+                }
+
+                if (!IsReplaced)
+                {
+                    SetBaseMotions(PreviousCharacter.ListSetDefinition[S], PreviousCharacter.ListSetModel[S]);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The keys of a motion by its number in any of its sets, or null.
+        /// </summary>
+        public MonsterMotion FindMotion(int MotionNumber)
+        {
+            DungeonEventModel SetDefinition = ListSetDefinition[FindMotionSet(MotionNumber)];
+            int MotionIndex = MotionNumber - SetDefinition.FirstMotion;
+            if (MotionIndex < 0 || MotionIndex >= SetDefinition.ListMotion.Count)
+            {
+                return null;
+            }
+
+            return SetDefinition.ListMotion[MotionIndex];
+        }
+
+        /// <summary>
+        /// GetMotionParam: the set whose numbers cover the motion. For one none has, the last under its cfg's first number, else its own.
+        /// </summary>
+        private int FindMotionSet(int MotionNumber)
+        {
+            for (int S = 0; S < ListSetDefinition.Count; ++S)
+            {
+                int MotionIndex = MotionNumber - ListSetDefinition[S].FirstMotion;
+                if (MotionIndex >= 0 && MotionIndex < ListSetDefinition[S].ListMotion.Count)
+                {
+                    return S;
+                }
+            }
+
+            if (MotionNumber < Definition.FirstMotion)
+            {
+                return ListSetDefinition.Count - 1;
+            }
+
+            return 0;
         }
 
         /// <summary>
@@ -544,8 +682,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Pose();
+            // Before the pose, which shrinks a hidden node that shares its material.
             DrawnModel.SetHiddenNodes(ListHiddenNode);
+            Pose();
+            Lighting = GetPointLighting(Lighting);
             DrawnModel.SetLighting(Lighting, Lighting.Ambient + AmbientOffset, CharacterWorld);
             DrawnModel.Draw(g, gameTime, ModelEffect, View, Projection, CharacterWorld, Alpha);
             DrawnModel.SetUnlit();
@@ -554,6 +694,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 DrawnModel.ClearNodeTurn(TurnedNode);
             }
+        }
+
+        /// <summary>
+        /// CCharacter::Draw's lights: the scene's, with its first point light in range in the fourth when the scene leaves that one free.
+        /// </summary>
+        public DungeonLighting GetPointLighting(DungeonLighting Lighting)
+        {
+            if (ListPointLight.Count == 0 || Lighting.ArrayLightDirection[DungeonPointLight.LightSlot] != Vector3.Zero)
+            {
+                return Lighting;
+            }
+
+            foreach (DungeonPointLight ActiveLight in ListPointLight)
+            {
+                Vector3 Direction = ActiveLight.Position - Position;
+                if (Direction.Length() > ActiveLight.OuterRange || Direction == Vector3.Zero)
+                {
+                    continue;
+                }
+
+                DungeonLighting PointLighting = new DungeonLighting();
+                PointLighting.CopyFrom(Lighting);
+                PointLighting.SetLight(DungeonPointLight.LightSlot + 1, Direction, ActiveLight.Color * ActiveLight.GetLevel(Position));
+                return PointLighting;
+            }
+
+            return Lighting;
         }
 
         /// <summary>

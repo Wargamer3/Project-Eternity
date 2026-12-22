@@ -103,6 +103,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Stage == Stages.RollDamage)
             {
                 Fight.Strikes.RollStrikeDamage(Context);
+                // The creatures are asked about the attack roll once its degree is final, after the target's reroll and the reactions to its hit.
+                FightRoll.OfferCheckResult(new CheckEvent(Context.Attacker, CheckEvent.CheckKinds.Attack, "", Context.Degree));
                 // A reaction can make the attacker pay for a Strike that ends badly, as force that lashes out once it critically fails.
                 Context.Reactions.ApplyBacklash(Fight, Context.Attacker, Context.Degree);
                 StartAfterRollReactions();

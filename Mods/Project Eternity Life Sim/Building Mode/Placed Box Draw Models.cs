@@ -473,6 +473,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Draws a box in render space that changes neither colour nor depth, for an occlusion query to count the pixels of it that pass
+        // the depth test. The caller puts the device's states back.
+        public static void DrawQueryBox(GraphicsDevice GraphicsDevice, BoundingBox Bounds, Matrix View, Matrix Projection)
+        {
+            Ensure(GraphicsDevice);
+            Device.BlendState = NoColorBlend;
+            Device.DepthStencilState = DepthStencilState.DepthRead;
+            Device.RasterizerState = RasterizerState.CullNone;
+            Vector3 Size = Bounds.Max - Bounds.Min;
+            Solid((Bounds.Min + Bounds.Max) * 0.5f, Size.X, Size.Y, Size.Z, Vector3.One, 0f, 1f, View, Projection);
+        }
+
         static Vector3 Tint(BuildingItem Box)
         {
             if (Box.Swatch.LengthSquared() > 0.01f)

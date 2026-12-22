@@ -206,6 +206,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public List<GameRuleError> Validate(RoomInformations Room)
         {
+            for (int P = 0; P < Room.ListRoomPlayer.Count; ++P)
+            {
+                if (Room.ListRoomPlayer[P] != null && Room.ListRoomPlayer[P].OnlinePlayerType == OnlinePlayerBase.PlayerTypeBot)
+                {
+                    Room.ListRoomPlayer[P] = null;
+                }
+            }
+
             Room.ListRoomBot.Clear();
 
             while (Room.ListRoomPlayer.Count <= Room.MaxNumberOfPlayer)

@@ -64,9 +64,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool ScrollCriticalHit;
         public byte ScrollValue;
 
-        public List<AttackTypes> ListNeutralizeType;
-        public NumberTypes NeutralizeSignOperator;
-        public string NeutralizeValue;
+        public List<DamageNeutralization> ListNeutralization;
 
         public List<DamageReflection> ListReflection;
 
@@ -115,9 +113,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ScrollCriticalHit = false;
             ScrollValue = 0;
 
-            ListNeutralizeType = new List<AttackTypes>();
-            NeutralizeSignOperator = NumberTypes.Absolute;
-            NeutralizeValue = string.Empty;
+            ListNeutralization = new List<DamageNeutralization>();
 
             ListReflection = new List<DamageReflection>();
         }
@@ -174,15 +170,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ScrollCriticalHit = Other.ScrollCriticalHit;
             ScrollValue = Other.ScrollValue;
 
-            ListNeutralizeType = new List<AttackTypes>(Other.ListNeutralizeType.Count);
-            foreach (AttackTypes ActiveType in Other.ListNeutralizeType)
-            {
-                ListNeutralizeType.Add(ActiveType);
-            }
-            NeutralizeSignOperator = Other.NeutralizeSignOperator;
-            NeutralizeValue = Other.NeutralizeValue;
+            ListNeutralization = new List<DamageNeutralization>(Other.ListNeutralization);
 
             ListReflection = new List<DamageReflection>(Other.ListReflection);
+        }
+
+        public bool NeutralizesAttackType(AttackTypes AttackType)
+        {
+            foreach (DamageNeutralization ActiveNeutralization in ListNeutralization)
+            {
+                if (Array.IndexOf(ActiveNeutralization.ArrayNeutralizeType, AttackType) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public void AddReflection(DamageReflection NewReflection)
@@ -232,7 +235,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public Texture2D sprCreature;
 
+        public readonly Dictionary<string, Texture2D> DicIconByName;
+
         public static CardSymbols Symbols;
+
+        public CardSymbols()
+        {
+            DicIconByName = new Dictionary<string, Texture2D>();
+        }
 
         public static void Load(ContentManager Content)
         {
@@ -268,6 +278,37 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Symbols.sprEnchantMultiple = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Enchant Multiple");
 
             Symbols.sprCreature = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Icons/Creature");
+
+            Symbols.DicIconByName.Add("rarityE", Symbols.sprRarityE);
+            Symbols.DicIconByName.Add("rarityN", Symbols.sprRarityN);
+            Symbols.DicIconByName.Add("rarityR", Symbols.sprRarityR);
+            Symbols.DicIconByName.Add("rarityS", Symbols.sprRarityS);
+
+            Symbols.DicIconByName.Add("MenuG", Symbols.sprMenuG);
+            Symbols.DicIconByName.Add("MenuTG", Symbols.sprMenuTG);
+            Symbols.DicIconByName.Add("MenuST", Symbols.sprMenuST);
+            Symbols.DicIconByName.Add("MenuHP", Symbols.sprMenuHP);
+            Symbols.DicIconByName.Add("MenuMHP", Symbols.sprMenuMHP);
+
+            Symbols.DicIconByName.Add("water", Symbols.sprElementWater);
+            Symbols.DicIconByName.Add("fire", Symbols.sprElementFire);
+            Symbols.DicIconByName.Add("earth", Symbols.sprElementEarth);
+            Symbols.DicIconByName.Add("air", Symbols.sprElementAir);
+            Symbols.DicIconByName.Add("neutral", Symbols.sprElementNeutral);
+            Symbols.DicIconByName.Add("multi", Symbols.sprElementMulti);
+
+            Symbols.DicIconByName.Add("weapon", Symbols.sprItemsWeapon);
+            Symbols.DicIconByName.Add("armor", Symbols.sprItemsArmor);
+            Symbols.DicIconByName.Add("tool", Symbols.sprItemsTool);
+            Symbols.DicIconByName.Add("scroll", Symbols.sprItemsScroll);
+
+            Symbols.DicIconByName.Add("spellsingle", Symbols.sprSpellsSingle);
+            Symbols.DicIconByName.Add("spellmultiple", Symbols.sprSpellsMultiple);
+
+            Symbols.DicIconByName.Add("enchantsingle", Symbols.sprEnchantSingle);
+            Symbols.DicIconByName.Add("enchantmultiple", Symbols.sprEnchantMultiple);
+
+            Symbols.DicIconByName.Add("creature", Symbols.sprCreature);
         }
     }
 
@@ -319,6 +360,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card = LoadedCard;
             CardSkin = LoadedCard;
             SelectedSkinIndex = -1;
+        }
+
+        public bool HasSkins()
+        {
+            return ListOwnedCardSkin.Count > 0 || ListOwnedCardAlt.Count > 0;
+        }
+
+        public void ChangeSkin(int Offset)
+        {
+            int SkinCount = ListOwnedCardSkin.Count + ListOwnedCardAlt.Count;
+            SelectedSkinIndex += Offset;
+            if (SelectedSkinIndex >= SkinCount)
+            {
+                SelectedSkinIndex = -1;
+            }
+            else if (SelectedSkinIndex < -1)
+            {
+                SelectedSkinIndex = SkinCount - 1;
+            }
+
+            if (SelectedSkinIndex < 0)
+            {
+                CardSkin = Card;
+            }
+            else if (SelectedSkinIndex < ListOwnedCardSkin.Count)
+            {
+                CardSkin = ListOwnedCardSkin[SelectedSkinIndex].CardSkin;
+            }
+            else
+            {
+                CardSkin = ListOwnedCardAlt[SelectedSkinIndex - ListOwnedCardSkin.Count].CardSkin;
+            }
         }
 
         public void Save(BinaryWriter BW)
@@ -434,6 +507,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListSpell = new List<ManualSkill>();
             ListSpellName = new List<string>();
             ListSpellActivationAnimationPath = new List<string>();
+
+            if (TextParser != null)
+            {
+                DescriptionText = TextParser.Copy();
+            }
         }
 
         public static void Init()
@@ -520,36 +598,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void PreloadIcons(IconProcessor IconParser, CardSymbols Symbols)
         {
-            IconParser.PreloadImage("rarityE", Symbols.sprRarityE);
-            IconParser.PreloadImage("rarityN", Symbols.sprRarityN);
-            IconParser.PreloadImage("rarityR", Symbols.sprRarityR);
-            IconParser.PreloadImage("rarityS", Symbols.sprRarityS);
-
-            IconParser.PreloadImage("MenuG", Symbols.sprMenuG);
-            IconParser.PreloadImage("MenuTG", Symbols.sprMenuTG);
-            IconParser.PreloadImage("MenuST", Symbols.sprMenuST);
-            IconParser.PreloadImage("MenuHP", Symbols.sprMenuHP);
-            IconParser.PreloadImage("MenuMHP", Symbols.sprMenuMHP);
-
-            IconParser.PreloadImage("water", Symbols.sprElementWater);
-            IconParser.PreloadImage("fire", Symbols.sprElementFire);
-            IconParser.PreloadImage("earth", Symbols.sprElementEarth);
-            IconParser.PreloadImage("air", Symbols.sprElementAir);
-            IconParser.PreloadImage("neutral", Symbols.sprElementNeutral);
-            IconParser.PreloadImage("multi", Symbols.sprElementMulti);
-
-            IconParser.PreloadImage("weapon", Symbols.sprItemsWeapon);
-            IconParser.PreloadImage("armor", Symbols.sprItemsArmor);
-            IconParser.PreloadImage("tool", Symbols.sprItemsTool);
-            IconParser.PreloadImage("scroll", Symbols.sprItemsScroll);
-
-            IconParser.PreloadImage("spellsingle", Symbols.sprSpellsSingle);
-            IconParser.PreloadImage("spellmultiple", Symbols.sprSpellsMultiple);
-
-            IconParser.PreloadImage("enchantsingle", Symbols.sprEnchantSingle);
-            IconParser.PreloadImage("enchantmultiple", Symbols.sprEnchantMultiple);
-
-            IconParser.PreloadImage("creature", Symbols.sprCreature);
+            foreach (KeyValuePair<string, Texture2D> NamedIcon in Symbols.DicIconByName)
+            {
+                IconParser.PreloadImage(NamedIcon.Key, NamedIcon.Value);
+            }
         }
 
         public Card Copy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string, AutomaticSkillTargetType> DicAutomaticSkillTarget,
@@ -560,11 +612,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewCopy.Description = Description;
             NewCopy.Rarity = Rarity;
             NewCopy.MagicCost = MagicCost;
-
-            if (TextParser != null)
-            {
-                NewCopy.DescriptionText = TextParser.Copy();
-            }
 
             return NewCopy;
         }
@@ -718,7 +765,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public virtual bool IsEquipmentRestricted(CreatureCard Creature)
         {
-            return false;
+            return true;
+        }
+
+        public virtual bool KeepsAbilitiesWhenEquipped()
+        {
+            return true;
         }
 
         public virtual ActionPanelSorcererStreet ActivateInBattle(SorcererStreetMap Map, int ActivePlayerIndex)

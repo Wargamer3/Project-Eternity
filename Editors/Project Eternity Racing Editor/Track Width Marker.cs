@@ -34,11 +34,12 @@ namespace ProjectEternity.Editors.RacingMapEditor
         }
 
         /// <summary>
-        /// Puts the marker on its corner of the link.
+        /// Puts the marker on its corner of the link, unturned since a width has no direction.
         /// </summary>
         public void PlaceOnLink()
         {
             System.Numerics.Vector3 Corner = GetLinkEndLocation() + GetSideDirection() * GetWidth();
+            SetRotation(Matrix.Identity);
             Teleport(TrackEditorSpace.ToWorldUnits(Corner));
             PlacedPosition = Position;
         }

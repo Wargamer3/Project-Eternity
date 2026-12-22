@@ -17,6 +17,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The chunk whose frame HeldPosition is in.
         private MapInfo HeldFrame;
         internal bool UsedFlyAction;
+        // An effect brought the creature down: it doesn't hold its place in the air at the end of its turn while it falls. It ends once the creature Flies again.
+        private bool WasGrounded;
         internal bool Holding { get; private set; }
 
         public EncounterFlight(EncounterFlightRule Rule, int SpellRank, ActiveSpell FlightSpell)
@@ -36,6 +38,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             bool Flew = UsedFlyAction;
             UsedFlyAction = false;
+            if (WasGrounded)
+            {
+                return string.Empty;
+            }
+
             if (Character.CurrentHP <= 0 || !Character.Movement.PhysicsDriven)
             {
                 Release(Character);
@@ -73,6 +80,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void SetPosition(PlayerCharacter Character, bool Moving)
         {
+            if (Moving)
+            {
+                WasGrounded = false;
+            }
+
             HeldPosition = Character.Position;
             HeldFrame = CombatFrame.FrameOf(Character);
             Holding = Moving || !IsOnSolidGround(Character);
@@ -112,7 +124,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell of the flight ended while the creature flies: it falls, or with a flight that lands gently, it reaches the ground without damage from the fall.
         internal void EndWithSpell(PlayerCharacter Character)
         {
-            if (Holding && Rule.LandsGentlyAtEnd)
+            Ground(Character, Rule.LandsGentlyAtEnd);
+        }
+
+        // The creature stops flying where it is: it falls, or reaches the ground without damage from the fall when it lands gently.
+        public void Ground(PlayerCharacter Character, bool LandsGently)
+        {
+            WasGrounded = true;
+            if (Holding && LandsGently)
             {
                 Holding = false;
                 Character.Combat.Fall.Reset(Character, Character.Position.Z);

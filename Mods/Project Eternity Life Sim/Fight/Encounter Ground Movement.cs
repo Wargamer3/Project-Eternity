@@ -1,0 +1,197 @@
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// The path of a move action on the ground. What happens to its mover on the way can end it early: one that can't walk anymore, as stuck in a web or knocked prone,
+    /// stops where it is, one whose Speed drops goes only as far as a move at that Speed would, and one whose way is blocked, as by a wall raised in front of it, stops
+    /// there. A jump or a climb goes on to its end first.
+    /// </summary>
+    public sealed class EncounterGroundMovement : FollowPath
+    {
+        // A walker that hasn't moved this far in this time has its way blocked.
+        private const float HeadwayUnits = 1f;
+        private const float BlockedSeconds = 1f;
+
+        private readonly Skirmish Fight;
+        // The path as it was planned, in the frame of the chunk the move started in: what is left of it is measured again when the Speed drops.
+        private readonly MapInfo PlannedFrame;
+        private List<PathSegment> ListPlannedSegment;
+        // The distance the path was measured with, and the Speed of the mover then. A distance of 0 doesn't depend on the Speed, as the 5 feet of a Step.
+        private float SpeedDistance;
+        private float PlannedSpeed;
+        // Where the walker last made headway, and the time since.
+        private Vector3 HeadwayPosition;
+        private float SecondsWithoutHeadway;
+
+        public EncounterGroundMovement(Skirmish Fight, PlayerCharacter Owner, List<PathSegment> Segments, MapInfo Frame, float SpeedDistance)
+            : base(Owner, Segments, Frame, true)
+        {
+            this.Fight = Fight;
+            this.SpeedDistance = SpeedDistance;
+            PlannedFrame = Frame;
+            PlannedSpeed = PracticeMath.StrideUnits(Owner);
+            ListPlannedSegment = new List<PathSegment>();
+            foreach (PathSegment PlannedSegment in Segments)
+            {
+                ListPlannedSegment.Add(CopySegment(PlannedSegment));
+            }
+        }
+
+        private static PathSegment CopySegment(PathSegment SourceSegment)
+        {
+            PathSegment CopiedSegment = new PathSegment();
+            CopiedSegment.Kind = SourceSegment.Kind;
+            CopiedSegment.RequiredPose = SourceSegment.RequiredPose;
+            CopiedSegment.Surface = SourceSegment.Surface;
+            CopiedSegment.Polyline.AddRange(SourceSegment.Polyline);
+            return CopiedSegment;
+        }
+
+        public override bool Update(GameTime gameTime)
+        {
+            if (SegmentIndex < Segments.Count)
+            {
+                KeepFrame();
+                if (Owner.CurrentHP <= 0 || Owner.Combat.Prone || Owner.Combat.Immobilized)
+                {
+                    StopWalking();
+                }
+                else
+                {
+                    FollowSpeed();
+                    StopWhenBlocked(gameTime);
+                }
+            }
+
+            return base.Update(gameTime);
+        }
+
+        // Ends the walk of a creature that pushes against something the path didn't know of, as a wall raised on the way, or a house a broken bridge passed over.
+        private void StopWhenBlocked(GameTime gameTime)
+        {
+            bool IsGettingUp = Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active;
+            if (SegmentIndex >= Segments.Count || !IsWalking() || IsGettingUp || Vector3.Distance(Owner.Position, HeadwayPosition) >= HeadwayUnits)
+            {
+                HeadwayPosition = Owner.Position;
+                SecondsWithoutHeadway = 0f;
+                return;
+            }
+
+            SecondsWithoutHeadway += (float)gameTime.ElapsedGameTime.TotalSeconds;
+            if (SecondsWithoutHeadway >= BlockedSeconds)
+            {
+                Fight.LastResult = "Something blocks the way of " + Owner.Name + ".";
+                StopWalking();
+            }
+        }
+
+        private bool IsWalking()
+        {
+            return Segments[SegmentIndex].Kind == Traversal.Walk || Segments[SegmentIndex].Kind == Traversal.Run;
+        }
+
+        // Drops the path ahead: all of it for a mover that walks, or what follows the jump or the climb it is in.
+        private void StopWalking()
+        {
+            int FirstDroppedSegment = SegmentIndex + 1;
+            if (IsWalking())
+            {
+                FirstDroppedSegment = SegmentIndex;
+                OnCancel();
+            }
+
+            Segments.RemoveRange(FirstDroppedSegment, Segments.Count - FirstDroppedSegment);
+        }
+
+        // Only a Speed lower than the lowest one so far changes the path: the move never gets longer.
+        private void FollowSpeed()
+        {
+            float CurrentSpeed = PracticeMath.StrideUnits(Owner);
+            if (SpeedDistance <= 0f || CurrentSpeed >= PlannedSpeed - .01f)
+            {
+                return;
+            }
+
+            SpeedDistance *= CurrentSpeed / PlannedSpeed;
+            PlannedSpeed = CurrentSpeed;
+            StrideBudget Budget = new StrideBudget(Owner, PlannedFrame, Fight.GetSpellZones(), SpeedDistance, ListPlannedSegment[0].Polyline[0]);
+            ListPlannedSegment = Budget.GetCoveredSegments(ListPlannedSegment);
+            if (ListPlannedSegment.Count <= SegmentIndex)
+            {
+                StopWalking();
+                return;
+            }
+
+            FollowPlannedSegments();
+        }
+
+        // Replaces the path ahead with the part of the planned one the mover hasn't walked yet.
+        private void FollowPlannedSegments()
+        {
+            int FirstReplacedSegment = SegmentIndex + 1;
+            if (IsWalking())
+            {
+                FirstReplacedSegment = SegmentIndex;
+                OnCancel();
+            }
+
+            Segments.RemoveRange(FirstReplacedSegment, Segments.Count - FirstReplacedSegment);
+            for (int S = FirstReplacedSegment; S < ListPlannedSegment.Count; S++)
+            {
+                PathSegment SegmentAhead = CopySegment(ListPlannedSegment[S]);
+                for (int P = 0; P < SegmentAhead.Polyline.Count; P++)
+                {
+                    SegmentAhead.Polyline[P] = ChunkOrigin.Rebase(SegmentAhead.Polyline[P], PlannedFrame, Frame);
+                }
+
+                if (S == SegmentIndex)
+                {
+                    DropWalkedPoints(SegmentAhead.Polyline);
+                }
+
+                Segments.Add(SegmentAhead);
+            }
+        }
+
+        // Keeps the points after the place on the line nearest to the mover, which it goes on from.
+        private void DropWalkedPoints(List<Vector3> ListPoint)
+        {
+            int NearestPoint = 1;
+            bool IsAtEnd = false;
+            float NearestDistance = float.MaxValue;
+            for (int P = 1; P < ListPoint.Count; P++)
+            {
+                Vector3 Way = ListPoint[P] - ListPoint[P - 1];
+                float Progress = 0f;
+                if (Way.LengthSquared() > .0001f)
+                {
+                    Progress = MathHelper.Clamp(Vector3.Dot(Owner.Position - ListPoint[P - 1], Way) / Way.LengthSquared(), 0f, 1f);
+                }
+
+                float Distance = Vector3.Distance(Owner.Position, ListPoint[P - 1] + Way * Progress);
+                if (Distance < NearestDistance)
+                {
+                    NearestDistance = Distance;
+                    NearestPoint = P;
+                    IsAtEnd = P == ListPoint.Count - 1 && Progress >= 1f;
+                }
+            }
+
+            ListPoint.RemoveRange(0, NearestPoint);
+            if (IsAtEnd)
+            {
+                ListPoint.Clear();
+            }
+
+            ListPoint.Insert(0, Owner.Position);
+        }
+
+        protected override AutomatedAction Copy()
+        {
+            return new EncounterGroundMovement(Fight, Owner, Segments, Frame, SpeedDistance);
+        }
+    }
+}

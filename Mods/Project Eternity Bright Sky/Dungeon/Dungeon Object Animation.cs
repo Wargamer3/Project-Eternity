@@ -73,6 +73,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// InitObjAnime on a map part's record: the property and the mode in its position, then either the ticks from one end to the other, with
+        /// the value it starts at in its parameters, or no ticks and the step there; its two ends in its rotation and its values. Turns are in
+        /// degrees in the record.
+        /// </summary>
+        public void Start(DungeonSceneFunction Function)
+        {
+            Vector3 Parameter = new Vector3(Function.Parameters.X, Function.Parameters.Y, Function.Parameters.Z);
+            Vector3 End = new Vector3(Function.Values.X, Function.Values.Y, Function.Values.Z);
+            Vector3 Start = Function.Rotation;
+            Properties NewProperty = (Properties)(int)Function.Position.X;
+            if (NewProperty == Properties.Rotation)
+            {
+                float Degree = MathHelper.Pi / 180f;
+                Parameter *= Degree;
+                End *= Degree;
+                Start *= Degree;
+            }
+
+            int Ticks = (int)Function.Position.Z;
+            Vector3 NewStep = Parameter;
+            if (Ticks > 0)
+            {
+                NewStep = (End - Start) / Ticks;
+            }
+
+            this.Start(0, NewProperty, (Modes)(int)Function.Position.Y, NewStep, Start, End);
+            if (Ticks > 0)
+            {
+                Current = Parameter;
+            }
+        }
+
+        /// <summary>
         /// ObjAnimePlay after the value was set: the next value. The random modes draw from AnimationRandom.
         /// </summary>
         public void Advance(Random AnimationRandom)

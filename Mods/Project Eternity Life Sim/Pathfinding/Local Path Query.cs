@@ -25,6 +25,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float? Preference;
         public List<NavCut> Cuts;
         public List<NavOffMeshLink> Links;
+        // Walkable surfaces added for this route, as a bridge a spell laid down.
+        public List<NavTriangle> Surfaces;
         public bool Holding;
         public Vector3 HoldAt;
 
@@ -214,7 +216,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public static List<PathSegment> Find(LifeSimMap Chunk, Vector3 Start, Vector3 Goal, TraversalCapabilities Body, RouteStyle Style, bool PreferOptionalLinks = false, IList<NavCut> Cuts = null,
-            IList<NavOffMeshLink> ExtraLinks = null, IList<FurnitureItem> Furniture = null, IList<BuildingItem> Buildings = null, PlacedPiece Ignore = null, float RoadPreference = 0f, FurnitureItem OpeningDoor = null)
+            IList<NavOffMeshLink> ExtraLinks = null, IList<FurnitureItem> Furniture = null, IList<BuildingItem> Buildings = null, PlacedPiece Ignore = null, float RoadPreference = 0f, FurnitureItem OpeningDoor = null,
+            IList<NavTriangle> ExtraSurfaces = null)
         {
             FurnitureItem OmittedObstacle = null;
             if (Body != null)
@@ -294,7 +297,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SelectedRoadPreference = (float? )null;
             }
 
-            NavSourceGeometry SelectedNavSourceGeometryBeforeSelection = WithLocalChanges(Open, Cuts, ExtraLinks);
+            NavSourceGeometry SelectedNavSourceGeometryBeforeSelection = WithLocalChanges(Open, Cuts, ExtraLinks, ExtraSurfaces);
 
             float? SelectedRoadPreferenceBeforeSelection = SelectedRoadPreference;
 
@@ -314,11 +317,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static List<PathSegment> Find(MapInfo Chunk, Vector3 Start, Vector3 Goal, TraversalCapabilities Body, RouteStyle Style, bool PreferOptionalLinks = false, IList<NavCut> Cuts = null,
             IList<NavOffMeshLink> ExtraLinks = null, IList<FurnitureItem> Furniture = null, IList<BuildingItem> Buildings = null, PlacedPiece Ignore = null, IList<MapInfo> RouteChunks = null,
-            float RoadPreference = 0f, FurnitureItem OpeningDoor = null)
+            float RoadPreference = 0f, FurnitureItem OpeningDoor = null, IList<NavTriangle> ExtraSurfaces = null)
         {
             if (Chunk != null && Chunk.Kind == GroundKind.Grid && Chunk.MapMapContainer != null && Chunk.MapMapContainer.ActiveMap is LifeSimMap Grid)
             {
-                return Find(Grid, Start, Goal, Body, Style, PreferOptionalLinks, Cuts, ExtraLinks, Furniture, Buildings, Ignore, RoadPreference, OpeningDoor);
+                return Find(Grid, Start, Goal, Body, Style, PreferOptionalLinks, Cuts, ExtraLinks, Furniture, Buildings, Ignore, RoadPreference, OpeningDoor, ExtraSurfaces);
             }
         
         
@@ -423,7 +426,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
         
-            NavSourceGeometry Ground = WithLocalChanges(Open, Cuts, ExtraLinks);
+            NavSourceGeometry Ground = WithLocalChanges(Open, Cuts, ExtraLinks, ExtraSurfaces);
             float? RoadsPreferred;
             if (NearRoad)
             {
@@ -448,7 +451,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListRouteChunksOrDefault2 = ChunkCross.Maps;
                 }
 
-                return FindWide(Chunk, ListRouteChunksOrDefault2, Ground, Start, Goal, Body, Style, PreferOptionalLinks, RoadsPreferred, ListRoads, Cuts, ExtraLinks);
+                return FindWide(Chunk, ListRouteChunksOrDefault2, Ground, Start, Goal, Body, Style, PreferOptionalLinks, RoadsPreferred, ListRoads, Cuts, ExtraLinks, ExtraSurfaces);
             }
         
         
@@ -477,7 +480,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         static List<PathSegment> FindWide(MapInfo Chunk, IList<MapInfo> Chunks, NavSourceGeometry Ground, Vector3 Start, Vector3 Goal, TraversalCapabilities Body, RouteStyle Style,
-            bool PreferOptionalLinks, float? RoadPreference, List<RoadTravel.RoadPatch> Roads, IList<NavCut> Cuts, IList<NavOffMeshLink> ExtraLinks)
+            bool PreferOptionalLinks, float? RoadPreference, List<RoadTravel.RoadPatch> Roads, IList<NavCut> Cuts, IList<NavOffMeshLink> ExtraLinks, IList<NavTriangle> ExtraSurfaces)
         {
             List<RoadTravel.RoadPatch> ListJourney = null;
             if (RoadPreference.HasValue && RoadPreference.Value != 0f)
@@ -504,7 +507,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     PreferOptionalLinks = PreferOptionalLinks,
                     Preference = RoadPreference,
                     Cuts = CopyCuts(Cuts),
-                    Links = CopyLinks(ExtraLinks)
+                    Links = CopyLinks(ExtraLinks),
+                    Surfaces = CopySurfaces(ExtraSurfaces)
                 };
             }
             else
@@ -565,7 +569,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Target = Aim;
             }
-            NavSourceGeometry Ground = WindowGround(Chunk, Here, Target, Trail.Cuts, Trail.Links, ListChunks);
+            NavSourceGeometry Ground = WindowGround(Chunk, Here, Target, Trail.Cuts, Trail.Links, Trail.Surfaces, ListChunks);
             List<RoadTravel.RoadPatch> ListRoads = null;
             if (Trail.Preference.HasValue && Trail.Preference.Value != 0f)
             {
@@ -666,10 +670,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                ListCopy.Add(new NavCut { Center = Cut.Center, Radius = Cut.Radius });
+                ListCopy.Add(new NavCut { Center = Cut.Center, Radius = Cut.Radius, IsUnderCeiling = Cut.IsUnderCeiling, Ceiling = Cut.Ceiling });
             }
 
             return ListCopy;
+        }
+
+        static List<NavTriangle> CopySurfaces(IList<NavTriangle> Surfaces)
+        {
+            if (Surfaces == null || Surfaces.Count == 0)
+            {
+                return null;
+            }
+
+            return new List<NavTriangle>(Surfaces);
         }
 
         static List<NavOffMeshLink> CopyLinks(IList<NavOffMeshLink> Links)
@@ -778,7 +792,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        static NavSourceGeometry WindowGround(MapInfo Chunk, Vector3 Start, Vector3 Aim, IList<NavCut> Cuts, IList<NavOffMeshLink> Links, IList<MapInfo> Chunks)
+        static NavSourceGeometry WindowGround(MapInfo Chunk, Vector3 Start, Vector3 Aim, IList<NavCut> Cuts, IList<NavOffMeshLink> Links, IList<NavTriangle> Surfaces,
+            IList<MapInfo> Chunks)
         {
             NavSourceGeometry Source = FromHeights(Chunk);
             if (Source.Triangles.Count == 0)
@@ -799,7 +814,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StructureWorld.SolidsWithin(Chunk, MinX - Pad, MinY - Pad, MaxX + Pad, MaxY + Pad, Open.Blockers);
             ForestScatter.Collect(Chunk, Open.Blockers, Open.Trunks);
             AddNeighbours(Chunk, MinX - Pad, MinY - Pad, MaxX + Pad, MaxY + Pad, Open, Chunks, null);
-            return WithLocalChanges(Open, Cuts, Links);
+            return WithLocalChanges(Open, Cuts, Links, Surfaces);
         }
 
         static List<RoadTravel.RoadPatch> WindowRoads(MapInfo Chunk, Vector3 Start, Vector3 Aim, IList<MapInfo> Chunks)
@@ -1784,11 +1799,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        static NavSourceGeometry WithLocalChanges(NavSourceGeometry Source, IList<NavCut> Cuts, IList<NavOffMeshLink> ExtraLinks)
+        // The source with the changes of one route: the cut triangles removed, the extra links and the extra walkable surfaces added, as a bridge a spell laid down.
+        static NavSourceGeometry WithLocalChanges(NavSourceGeometry Source, IList<NavCut> Cuts, IList<NavOffMeshLink> ExtraLinks, IList<NavTriangle> ExtraSurfaces)
         {
             bool HasCuts = Cuts != null && Cuts.Count > 0;
             bool HasLinks = ExtraLinks != null && ExtraLinks.Count > 0;
-            if (Source == null || (!HasCuts && !HasLinks))
+            bool HasSurfaces = ExtraSurfaces != null && ExtraSurfaces.Count > 0;
+            if (Source == null || (!HasCuts && !HasLinks && !HasSurfaces))
             {
                 return Source;
             }
@@ -1805,6 +1822,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Copy.Triangles.Add(Triangle);
             }
 
+            if (HasSurfaces)
+            {
+                Copy.Triangles.AddRange(ExtraSurfaces);
+            }
+
             Copy.Links.AddRange(Source.Links);
             Copy.Blockers.AddRange(Source.Blockers);
             Copy.Trunks.AddRange(Source.Trunks);
@@ -1818,22 +1840,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static bool Covered(NavTriangle Triangle, IList<NavCut> Cuts)
         {
-            Vector3 Center = (Triangle.A + Triangle.B + Triangle.C) / 3f;
             for (int C = 0; C < Cuts.Count; C++)
             {
-                NavCut Cut = Cuts[C];
-                float Radius;
-                if (Cut.Radius > 0f)
-                {
-                    Radius = Cut.Radius;
-                }
-                else
-                {
-                    Radius = NavCut.DefaultRadius;
-                }
-                float DX = Center.X - Cut.Center.X;
-                float DY = Center.Y - Cut.Center.Y;
-                if (DX * DX + DY * DY <= Radius * Radius)
+                if (Cuts[C].Removes(Triangle))
                 {
                     return true;
                 }

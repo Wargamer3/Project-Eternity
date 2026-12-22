@@ -56,7 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ManeuverUser.Combat.ActivityAttackCount = ActivityAttackCount;
-            if (Target != null && Target != ManeuverUser && Encounter.Fight.Relations.IsHostile(ManeuverUser, Target))
+            if (Target != null && Target != ManeuverUser && !Maneuver.TargetsCorpse && Encounter.Fight.Relations.IsHostile(ManeuverUser, Target))
             {
                 ConditionRules.EndOnHostileAction(Target);
                 ManeuverUser.ActiveSpells.NoteHostileAction();

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace FMOD
 {
@@ -126,6 +127,17 @@ namespace FMOD
 
     public sealed class FMODSound
     {
+        public enum LoadingModes
+        {
+            Memory,
+            // The file is read while it plays instead of being decoded first: long music opens without a pause.
+            Stream,
+            // The file is read and decoded on FMOD's own thread. The sound can play once IsLoading returns false.
+            Background,
+            // A stream that FMOD's own thread opens, and rewinds each time it plays again. It can play once IsLoading returns false.
+            BackgroundStream,
+        }
+
         internal Channel ActiveChannel;
         private readonly SoundSystem SourceSystem;
         private Sound NativeSound;
@@ -151,27 +163,34 @@ namespace FMOD
         }
 
         public FMODSound(SoundSystem SourceSystem, string SoundPath)
-            : this(SourceSystem, SoundPath, false)
+            : this(SourceSystem, SoundPath, LoadingModes.Memory)
         {
         }
 
-        // A streamed sound reads its file while it plays instead of decoding all of it first: long music opens without a pause.
-        public FMODSound(SoundSystem SourceSystem, string SoundPath, bool IsStream)
+        public FMODSound(SoundSystem SourceSystem, string SoundPath, LoadingModes LoadingMode)
         {
             this.SourceSystem = SourceSystem;
             ActiveChannel = new Channel();
             NativeSound = new Sound();
             IsSoundOwner = true;
             OperationResult = RESULT.ERR_UNINITIALIZED;
-            MODE StreamMode = MODE.DEFAULT;
-            if (IsStream)
+            MODE CreationMode = MODE.DEFAULT;
+            if (LoadingMode == LoadingModes.Stream)
             {
-                StreamMode = MODE.CREATESTREAM;
+                CreationMode = MODE.CREATESTREAM;
+            }
+            else if (LoadingMode == LoadingModes.Background)
+            {
+                CreationMode = MODE.NONBLOCKING;
+            }
+            else if (LoadingMode == LoadingModes.BackgroundStream)
+            {
+                CreationMode = MODE.CREATESTREAM | MODE.NONBLOCKING;
             }
 
             if (SoundSystem.AudioFound)
             {
-                OperationResult = SourceSystem.System.createSound(SourceSystem.GetSoundPath(SoundPath), StreamMode, out NativeSound);
+                OperationResult = SourceSystem.System.createSound(SourceSystem.GetSoundPath(SoundPath), CreationMode, out NativeSound);
                 Ready = SourceSystem.GetOperationSucceeded(OperationResult, "Load sound " + SoundPath);
             }
         }
@@ -187,6 +206,21 @@ namespace FMOD
             IsSoundOwner = false;
             Ready = SourceSound.Ready;
             OperationResult = SourceSound.OperationResult;
+        }
+
+        public bool IsLoading()
+        {
+            if (!Ready)
+            {
+                return false;
+            }
+
+            OPENSTATE OpenState;
+            uint PercentBuffered;
+            bool IsStarving;
+            bool IsDiskBusy;
+            NativeSound.getOpenState(out OpenState, out PercentBuffered, out IsStarving, out IsDiskBusy);
+            return OpenState == OPENSTATE.LOADING;
         }
 
         public void Play(float Volume = 1f)
@@ -289,6 +323,63 @@ namespace FMOD
             }
 
             return Length;
+        }
+
+        /// <summary>
+        /// How loud a sound loaded in memory is during each frame, from 0 to 1. Empty for a sound whose samples can't be read.
+        /// </summary>
+        public float[] GetLoudness(int FramesPerSecond)
+        {
+            if (!Ready)
+            {
+                return new float[0];
+            }
+
+            SOUND_TYPE FileType;
+            SOUND_FORMAT SampleFormat;
+            int ChannelCount;
+            int SampleBits;
+            float SampleRate;
+            int Priority;
+            uint ByteCount;
+            NativeSound.getFormat(out FileType, out SampleFormat, out ChannelCount, out SampleBits);
+            NativeSound.getDefaults(out SampleRate, out Priority);
+            NativeSound.getLength(out ByteCount, TIMEUNIT.PCMBYTES);
+            if (SampleFormat != SOUND_FORMAT.PCM16)
+            {
+                return new float[0];
+            }
+
+            IntPtr Samples;
+            IntPtr WrappedSamples;
+            uint SampleByteCount;
+            uint WrappedByteCount;
+            OperationResult = NativeSound.@lock(0, ByteCount, out Samples, out WrappedSamples, out SampleByteCount, out WrappedByteCount);
+            if (!SourceSystem.GetOperationSucceeded(OperationResult, "Read sound samples"))
+            {
+                return new float[0];
+            }
+
+            short[] ArraySample = new short[SampleByteCount / sizeof(short)];
+            Marshal.Copy(Samples, ArraySample, 0, ArraySample.Length);
+            NativeSound.unlock(Samples, WrappedSamples, SampleByteCount, WrappedByteCount);
+            double FrameSampleCount = SampleRate * ChannelCount / FramesPerSecond;
+            float[] ArrayLoudness = new float[Convert.ToInt32(Math.Ceiling(ArraySample.Length / FrameSampleCount))];
+            for (int F = 0; F < ArrayLoudness.Length; F++)
+            {
+                int FirstSample = Convert.ToInt32(Math.Floor(F * FrameSampleCount));
+                int LastSample = Math.Min(ArraySample.Length, Convert.ToInt32(Math.Floor((F + 1) * FrameSampleCount)));
+                double Energy = 0;
+                for (int S = FirstSample; S < LastSample; S++)
+                {
+                    double Sample = ArraySample[S] / 32768d;
+                    Energy += Sample * Sample;
+                }
+
+                ArrayLoudness[F] = Convert.ToSingle(Math.Sqrt(Energy / Math.Max(1, LastSample - FirstSample)));
+            }
+
+            return ArrayLoudness;
         }
 
         // Without loop points in the file, the loop covers the whole sound.

@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Scripts;
 
@@ -6,7 +7,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 {
     public sealed class CounterTrigger : BattleTrigger
     {
-        public int Value;
         private int _StartingValue;
         private int _MaximumValue;
 
@@ -40,7 +40,9 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             {//Increment.
                 case 0:
                     //Counter maxed.
-                    if (Value++ >= MaximumValue)
+                    int PreviousValue = GetValue();
+                    SetValue(PreviousValue + 1);
+                    if (PreviousValue >= MaximumValue)
                         Map.ExecuteFollowingScripts(this, 2);
                     else
                         Map.ExecuteFollowingScripts(this, 0);
@@ -48,14 +50,35 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 //Reset.
                 case 1:
-                    if (Value > StartingValue)
+                    if (GetValue() > StartingValue)
                     {
-                        Value = StartingValue;
+                        SetValue(StartingValue);
                         Map.ExecuteFollowingScripts(this, 0);
                         Map.ExecuteFollowingScripts(this, 1);
                     }
                     break;
             }
+        }
+
+        private string GetVariableName()
+        {
+            return "Counter " + Map.ListMapScript.IndexOf(this);
+        }
+
+        private int GetValue()
+        {
+            double Value;
+            if (Map.DicMapVariables.TryGetValue(GetVariableName(), out Value))
+            {
+                return Convert.ToInt32(Value);
+            }
+
+            return 0;
+        }
+
+        private void SetValue(int NewValue)
+        {
+            Map.DicMapVariables[GetVariableName()] = NewValue;
         }
 
         public override MapScript CopyScript()

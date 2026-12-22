@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // A spell being cast, as the reactions to it see it and change it: its user, the spell, its traits, the rank it is cast at and its own lowest rank, the DC a counteract
+    // check against it is rolled against, the tradition it is cast in, the actions spent and the creatures it targets. A reaction can counteract it, lower its rank,
+    // give its targets a status bonus to their defenses against it, or turn it back on its user. A spell whose save or attack starts without a cast, as the moment of
+    // a lasting spell, has no spell, tradition or targets.
+    public sealed class TriggeringSpell
+    {
+        public readonly PlayerCharacter SpellUser;
+        // The spell cast. Null for a spell whose save or attack starts without a cast.
+        public readonly Spell CastSpell;
+        public readonly string SpellName;
+        public readonly IReadOnlyList<string> ListTraitPath;
+        public readonly int MinimumRank;
+        public readonly int DifficultyClass;
+        // The tradition of the source it is cast from, as Arcane. Empty when not cast from a tradition.
+        public readonly string Tradition;
+        public readonly int ActionsSpent;
+        public readonly bool HasArea;
+        // The creatures it targets. Empty for a spell with an area or without a target.
+        public readonly List<PlayerCharacter> ListTarget;
+        public int CastRank;
+        public bool Counteracted;
+        // A status bonus its targets have to their saves and Armor Class against it, as a countermeasure gives. 0 for none.
+        public int DefenseStatusBonus;
+        // The target it is turned back from: it goes on with its user as the target instead. Null while it isn't.
+        public PlayerCharacter TurnedBackFrom;
+
+        public TriggeringSpell(PlayerCharacter SpellUser, Spell CastSpell, int CastRank, int DifficultyClass, string Tradition, int ActionsSpent, bool HasArea,
+            List<PlayerCharacter> ListTarget)
+        {
+            this.SpellUser = SpellUser;
+            this.CastSpell = CastSpell;
+            SpellName = CastSpell.Name;
+            ListTraitPath = CastSpell.ListTraitsRelativePath;
+            MinimumRank = CastSpell.Rank;
+            this.CastRank = CastRank;
+            this.DifficultyClass = DifficultyClass;
+            this.Tradition = Tradition;
+            this.ActionsSpent = ActionsSpent;
+            this.HasArea = HasArea;
+            this.ListTarget = ListTarget;
+        }
+
+        // A spell whose save or attack starts without a cast, as the moment of a lasting spell.
+        public TriggeringSpell(PlayerCharacter SpellUser, string SpellName, IReadOnlyList<string> ListTraitPath, int CastRank, int DifficultyClass)
+        {
+            this.SpellUser = SpellUser;
+            this.SpellName = SpellName;
+            this.ListTraitPath = ListTraitPath;
+            this.CastRank = CastRank;
+            MinimumRank = CastRank;
+            this.DifficultyClass = DifficultyClass;
+            Tradition = "";
+            ListTarget = new List<PlayerCharacter>();
+        }
+
+        // True when the spell has the trait, compared by name, as Fire.
+        public bool HasTrait(string TraitPath)
+        {
+            return SaveEffect.HasTraitName(ListTraitPath, TraitPath);
+        }
+
+        // Lowers the rank it is cast at, never below its own rank.
+        public void LowerRank(int Ranks)
+        {
+            CastRank = Math.Max(MinimumRank, CastRank - Ranks);
+        }
+    }
+}

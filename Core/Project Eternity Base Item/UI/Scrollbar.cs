@@ -10,6 +10,9 @@ namespace ProjectEternity.Core.Item
     {
         public delegate void OnScrollbarChangeDelegate(float ScrollbarValue);
 
+        private const float WheelValuePerNotch = 120f;
+
+        private Texture2D sprScrollbarBackground;
         private Texture2D sprScrollbar;
 
         private OnScrollbarChangeDelegate OnScrollbarChange;
@@ -23,8 +26,8 @@ namespace ProjectEternity.Core.Item
         private bool HasArrows;
 
         private float ScrollbarBarPositionY;
+        private float ScrollbarValue;
         private float ScrollbarValueMax;
-        private float ScrollbarIncrementValue;
         private int MouseClickOffsetY;
 
         public Scrollbar(Texture2D sprScrollbar, Vector2 Position, int Height, float ScrollbarValueMax, OnScrollbarChangeDelegate OnScrollbarChange)
@@ -47,8 +50,9 @@ namespace ProjectEternity.Core.Item
             ScrollbarBarUsableHeight = Height - ScrollbarBarHeight - SectionSize - SectionSize;
         }
 
-        public Scrollbar(Texture2D sprScrollbar, Vector2 Position, float Ratio, int Height, float ScrollbarValueMax, OnScrollbarChangeDelegate OnScrollbarChange)
+        public Scrollbar(Texture2D sprScrollbarBackground, Texture2D sprScrollbar, Vector2 Position, float Ratio, int Height, float ScrollbarValueMax, OnScrollbarChangeDelegate OnScrollbarChange)
         {
+            this.sprScrollbarBackground = sprScrollbarBackground;
             this.sprScrollbar = sprScrollbar;
             this.Position = Position;
             this.Height = Height;
@@ -60,7 +64,7 @@ namespace ProjectEternity.Core.Item
 
             Width = (int)(sprScrollbar.Width * Ratio);
             SectionSize = 0;
-            ScrollbarBarHeight = (int)(sprScrollbar.Height * Ratio);
+            ScrollbarBarHeight = Math.Min((int)(sprScrollbar.Height * Ratio), Height / 2);
             ScrollbarBarPositionY = Position.Y;
 
             ScrollbarBarUsableHeight = Height - ScrollbarBarHeight - SectionSize - SectionSize;
@@ -70,70 +74,91 @@ namespace ProjectEternity.Core.Item
         {
             if (MouseClickOffsetY >= 0)
             {
-                if (MouseHelper.MouseMoved() && MouseHelper.InputLeftButtonHold())
+                if (!MouseHelper.InputLeftButtonHold())
                 {
-                    float NewScrollbarValue = GetScrollbarValue(MouseHelper.MouseStateCurrent.Y - MouseClickOffsetY);
-                    if (NewScrollbarValue >= 0)
-                    {
-                        OnScrollbarChange(NewScrollbarValue);
-                        ScrollbarBarPositionY = Math.Min(Position.Y + SectionSize + ScrollbarBarUsableHeight, MouseHelper.MouseStateCurrent.Y - MouseClickOffsetY);
-                    }
+                    MouseClickOffsetY = -1;
+                }
+                else if (MouseHelper.MouseMoved())
+                {
+                    DragBar();
                 }
             }
-            else if (MouseHelper.MouseStateCurrent.X >= Position.X && MouseHelper.MouseStateCurrent.Y >= Position.Y && MouseHelper.MouseStateCurrent.X <= Position.X + Width
-                && MouseHelper.MouseStateCurrent.Y <= Position.Y + Height)
+            else if (ScrollbarValueMax > 0 && MouseHelper.InputLeftButtonPressed() && IsInsideTrack(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y))
             {
+                if (MouseHelper.MouseStateCurrent.Y >= ScrollbarBarPositionY && MouseHelper.MouseStateCurrent.Y < ScrollbarBarPositionY + ScrollbarBarHeight)
                 {
-                    if (MouseHelper.InputLeftButtonPressed() && IsInsideScrollbarBar(new Vector2(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y)))
-                    {
-                        MouseClickOffsetY = MouseHelper.MouseStateCurrent.Y - (int)Position.Y - SectionSize;
-                    }
+                    MouseClickOffsetY = MouseHelper.MouseStateCurrent.Y - (int)ScrollbarBarPositionY;
                 }
-            }
+                else
+                {
+                    MouseClickOffsetY = ScrollbarBarHeight / 2;
+                    DragBar();
+                }
 
-            if (MouseHelper.InputLeftButtonReleased())
+                //The press belongs to the scrollbar, the list behind it does not receive it.
+                InputHelper.ResetState();
+            }
+        }
+
+        /// <summary>
+        /// Scroll with the mouse wheel when the mouse is over the list that this scrollbar moves.
+        /// </summary>
+        /// <param name="ListArea">Where the list is drawn.</param>
+        /// <param name="WheelNotchValue">How far one notch of the wheel scrolls.</param>
+        public void UpdateMouseWheel(Rectangle ListArea, float WheelNotchValue)
+        {
+            int WheelValue = MouseHelper.InputMouseWheelValue();
+            int MouseX = MouseHelper.MouseStateCurrent.X;
+            int MouseY = MouseHelper.MouseStateCurrent.Y;
+            if (WheelValue != 0 && (ListArea.Contains(MouseX, MouseY) || IsInsideTrack(MouseX, MouseY)))
             {
-                MouseClickOffsetY = -1;
+                ScrollTo(ScrollbarValue - WheelValue / WheelValuePerNotch * WheelNotchValue);
             }
         }
 
         public void ChangeMaxValue(float NewMaxValue)
         {
-            ScrollbarValueMax = NewMaxValue;
-        }
+            ScrollbarValueMax = Math.Max(0, NewMaxValue);
 
-        private bool IsInsideTopArrow(Vector2 PositionToCheck)
-        {
-            return PositionToCheck.X >= Position.X && PositionToCheck.Y >= Position.Y && PositionToCheck.X <= Position.X + Width && PositionToCheck.Y <= Position.Y + SectionSize;
-        }
-
-        private bool IsInsideBottomArrow(Vector2 PositionToCheck)
-        {
-            return PositionToCheck.X >= Position.X && PositionToCheck.Y >= Position.Y + Height - SectionSize && PositionToCheck.X <= Position.X + Width && PositionToCheck.Y <= Position.Y + Height;
-        }
-
-        private bool IsInsideScrollbarBar(Vector2 PositionToCheck)
-        {
-            if (PositionToCheck.X >= Position.X && PositionToCheck.Y >= Position.Y + SectionSize && PositionToCheck.X <= Position.X + Width && PositionToCheck.Y <= Position.Y + Height - SectionSize)
+            if (ScrollbarValue > ScrollbarValueMax)
             {
-                if (PositionToCheck.Y > ScrollbarBarPositionY && PositionToCheck.Y <= ScrollbarBarPositionY + ScrollbarBarHeight)
-                {
-                    return true;
-                }
+                ScrollTo(ScrollbarValueMax);
             }
-
-            return false;
+            else
+            {
+                SetValue(ScrollbarValue);
+            }
         }
 
-        private float GetScrollbarValue(float PositionToCheck)
+        /// <summary>
+        /// Move the bar to a value that the owner already uses, without calling the change delegate.
+        /// </summary>
+        public void SetValue(float NewValue)
         {
-            if (PositionToCheck >= Position.Y && PositionToCheck <= Position.Y + Height)
-            {
-                float PositionValue = (PositionToCheck - Position.Y - SectionSize) / ScrollbarBarUsableHeight;
-                return Math.Min(PositionValue * ScrollbarValueMax, ScrollbarValueMax);
-            }
+            ScrollbarValue = MathHelper.Clamp(NewValue, 0, ScrollbarValueMax);
+            ScrollbarBarPositionY = Position.Y + SectionSize;
 
-            return -1;
+            if (ScrollbarValueMax > 0)
+            {
+                ScrollbarBarPositionY += ScrollbarValue / ScrollbarValueMax * ScrollbarBarUsableHeight;
+            }
+        }
+
+        private void ScrollTo(float NewValue)
+        {
+            SetValue(NewValue);
+            OnScrollbarChange(ScrollbarValue);
+        }
+
+        private void DragBar()
+        {
+            float NewBarPositionY = MouseHelper.MouseStateCurrent.Y - MouseClickOffsetY;
+            ScrollTo((NewBarPositionY - Position.Y - SectionSize) / ScrollbarBarUsableHeight * ScrollbarValueMax);
+        }
+
+        private bool IsInsideTrack(int X, int Y)
+        {
+            return X >= Position.X && X <= Position.X + Width && Y >= Position.Y + SectionSize && Y <= Position.Y + Height - SectionSize;
         }
 
         public void Select()
@@ -161,8 +186,9 @@ namespace ProjectEternity.Core.Item
                 DrawScrollbarBackground(g);
                 DrawScrollbarBar(g);
             }
-            else
+            else if (ScrollbarValueMax > 0)
             {
+                g.Draw(sprScrollbarBackground, new Rectangle((int)Position.X, (int)Position.Y, Width, Height), null, Color.White);
                 g.Draw(sprScrollbar, new Rectangle((int)Position.X, (int)ScrollbarBarPositionY, Width, ScrollbarBarHeight), null, Color.White);
             }
         }

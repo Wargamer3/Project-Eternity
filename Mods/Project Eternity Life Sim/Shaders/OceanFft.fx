@@ -9,8 +9,6 @@ float Len;
 float Inv = 1;
 float TargetRms;
 float Fold;
-float World;
-float FoamOn;
 
 texture Spec;
 sampler SpecSampler = sampler_state
@@ -253,37 +251,13 @@ float4 PSFinish(VSOut Input) : SV_Target0
 {
     int X = (int)Input.Clip.x;
     int Z = (int)Input.Clip.y;
-    int Xp = (X + 1) & (N - 1);
-    int Xm = (X - 1) & (N - 1);
-    int Zp = (Z + 1) & (N - 1);
-    int Zm = (Z - 1) & (N - 1);
     float2 Stats = At(ScaleSampler, 0, 0, 1).xy;
     float Scale = Stats.x;
     float Mean = Stats.y;
     float H = (At(S0, X, Z, N).x - Mean) * Scale;
-    float DxR = At(S1, Xp, Z, N).x;
-    float DxL = At(S1, Xm, Z, N).x;
-    float DxU = At(S1, X, Zp, N).x;
-    float DxD = At(S1, X, Zm, N).x;
-    float DzR = At(S2, Xp, Z, N).x;
-    float DzL = At(S2, Xm, Z, N).x;
-    float DzU = At(S2, X, Zp, N).x;
-    float DzD = At(S2, X, Zm, N).x;
     float Dx = At(S1, X, Z, N).x * Scale * Fold;
     float Dz = At(S2, X, Z, N).x * Scale * Fold;
-    float Half = 0.5 * World;
-    float Dxx = (DxR - DxL) * Scale * Fold * Half;
-    float Dxz = (DxU - DxD) * Scale * Fold * Half;
-    float Dzx = (DzR - DzL) * Scale * Fold * Half;
-    float Dzz = (DzU - DzD) * Scale * Fold * Half;
-    float Jacob = (1 + Dxx) * (1 + Dzz) - Dxz * Dzx;
-    float Foam = 0;
-    if (FoamOn > 0.5)
-    {
-        Foam = saturate((0.02 - Jacob) * 6);
-    }
-
-    return float4(Dx, H, Dz, Foam);
+    return float4(Dx, H, Dz, 0);
 }
 
 technique Evolve

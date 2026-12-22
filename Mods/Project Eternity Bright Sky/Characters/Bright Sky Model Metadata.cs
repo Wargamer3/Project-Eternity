@@ -18,6 +18,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string SourceFlagsName = "rsm";
         private const string RenderModeName = "renderMode";
         private const string SelfIlluminationName = "selfIllumination";
+        private const string DepthWriteName = "depthWrite";
 
         /// <summary>
         /// The export's additive mode and the engine's: both add the colour times its alpha.
@@ -102,6 +103,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The materials blended by their picture's alpha add their colour from now on.
+        /// </summary>
+        public static void AddBlendedMaterials(ModelRoot Model)
+        {
+            foreach (Material ActiveMaterial in Model.LogicalMaterials)
+            {
+                JsonObject SourceFlags = GetSourceFlags(ActiveMaterial);
+                if (ActiveMaterial.Alpha == AlphaMode.BLEND && SourceFlags != null && GetSourceMode(SourceFlags) != SubtractiveSourceMode)
+                {
+                    SourceFlags[RenderModeName] = AdditiveRenderMode;
+                }
+            }
+        }
+
+        /// <summary>
         /// Whether the game subtracts the material's colour from the screen (aNN).
         /// </summary>
         public static bool IsSubtractive(Material Material)
@@ -113,6 +129,46 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return GetSourceMode(SourceFlags) == SubtractiveSourceMode;
+        }
+
+        /// <summary>
+        /// Whether the material blends by its picture's alpha and still writes its depth, as the game does without the frame's z code: a hood
+        /// whose picture also holds cut-out leaves hides what is drawn behind it later. The engine's blended parts write none by themselves.
+        /// </summary>
+        public static bool IsBlendedWithDepth(Material Material)
+        {
+            if (Material.Alpha != AlphaMode.BLEND)
+            {
+                return false;
+            }
+
+            JsonObject SourceFlags = GetSourceFlags(Material);
+            if (SourceFlags == null)
+            {
+                return true;
+            }
+
+            if (GetTranslatedFlags(Material) != null)
+            {
+                return false;
+            }
+
+            JsonValue DepthWrite = SourceFlags[DepthWriteName] as JsonValue;
+            bool WritesDepth;
+            if (DepthWrite != null && DepthWrite.TryGetValue(out WritesDepth))
+            {
+                return WritesDepth;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the engine draws the material from its flags (additive, subtractive, or out of the lights) and not by its glTF mode.
+        /// </summary>
+        public static bool IsDrawnFromFlags(Material Material)
+        {
+            return GetTranslatedFlags(Material) != null;
         }
 
         /// <summary>

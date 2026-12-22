@@ -117,6 +117,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             StartStep(Steps.CameraFocus);
+            AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, ActivePlayerIndex, "Route Change", null));
         }
 
         private void PlayRotationSounds()
@@ -169,8 +170,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (MovementRemaining <= 0)
             {
                 Player ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-                bool AllTerritory = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands;
-                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, AllTerritory));
+                AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
             }
         }
 

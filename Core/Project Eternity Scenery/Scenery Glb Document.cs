@@ -31,7 +31,7 @@ namespace ProjectEternity.Core.Scenery
         /// <summary>
         /// Where the binary chunk's data starts in the file and how long it is; a length of -1 when the file has none.
         /// </summary>
-        private readonly long BinaryChunkStart;
+        private long BinaryChunkStart;
         private readonly int BinaryChunkLength;
 
         public SceneryGlbDocument(string FilePath)
@@ -249,7 +249,7 @@ namespace ProjectEternity.Core.Scenery
         /// Writes the JSON as it is now, padded with spaces, and the binary chunk as the file read held it. The chunk is read before the file
         /// is written, so the document may be saved over its own file.
         /// </summary>
-        public void Save(string SavePath)
+        public void Save()
         {
             byte[] ArrayBinary = new byte[0];
             if (BinaryChunkLength >= 0)
@@ -274,7 +274,7 @@ namespace ProjectEternity.Core.Scenery
                 FileLength += ChunkHeaderByteCount + ArrayBinary.Length;
             }
 
-            FileStream FS = new FileStream(SavePath, FileMode.Create, FileAccess.Write);
+            FileStream FS = new FileStream(FilePath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS);
             BW.Write(GlbMagic);
             BW.Write(GlbVersion);
@@ -292,6 +292,8 @@ namespace ProjectEternity.Core.Scenery
                 BW.Write(ArrayBinary.Length);
                 BW.Write(BinaryChunkType);
                 BW.Write(ArrayBinary);
+                // The edited JSON's length moved the data, which the next image read or Save looks for in the new file.
+                BinaryChunkStart = FileLength - ArrayBinary.Length;
             }
 
             BW.Close();

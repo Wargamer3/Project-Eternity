@@ -79,8 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 UnlockConditions.IsUnlocked = true;
             }
 
-            ConditionsOwner.UnlockInventory.RootCardContainer.ListLockedCard.Remove(this);
-            ConditionsOwner.UnlockInventory.RootCardContainer.ListUnlockedCard.Add(this);
+            ConditionsOwner.UnlockInventory.RootCardContainer.AddToUnlockedInAllFolders(this);
             CardToBuy = Card.LoadCard(Path, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
 
             if (UnlockQuantity > 0)

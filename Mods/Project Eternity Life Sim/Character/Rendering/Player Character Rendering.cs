@@ -43,6 +43,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Facing * Matrix.CreateTranslation(Place);
         }
 
+        // Where the body is drawn: raised to the seat while it rides its bike.
+        public Matrix GetDrawnWorld(Vector3 ChunkShift)
+        {
+            Matrix DrawnWorld = GetBodyWorld(ChunkShift);
+            if (Character.Movement.OnBike && !Character.Movement.DungeonPose)
+            {
+                DrawnWorld.Translation += new Vector3(0f, RideBike.Seat - 13, 0f);
+            }
+
+            return DrawnWorld;
+        }
+
         // How far the posed body is being held above the ground it is standing on.
         // A jump stays airborne: only the standing skin is removed, and never more than that skin.
         float GetGroundClearance()
@@ -96,14 +108,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RideBike.Draw(GraphicsDevice, Character, View, Projection, ChunkShift);
             }
 
-            Character.WorldMatrix = GetBodyWorld(ChunkShift);
-            if (Character.Movement.OnBike && !Character.Movement.DungeonPose)
-            {
-                Vector3 Seat = Character.WorldMatrix.Translation;
-                Seat.Y += RideBike.Seat - 13;
-                Character.WorldMatrix.Translation = Seat;
-            }
-
+            Character.WorldMatrix = GetDrawnWorld(ChunkShift);
             float WetWorld = Character.WorldMatrix.Translation.Y + Character.Movement.WetLine;
             if (Character.Animation.BodyModel != null)
             {

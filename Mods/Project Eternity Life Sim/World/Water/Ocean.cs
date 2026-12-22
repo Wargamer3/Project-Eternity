@@ -46,12 +46,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Ground.Sample(LocalX, LocalY, out Height, out SlopeX, out SlopeY) && Covers(Height);
         }
 
-        public static float HeightAt(float WorldX, float WorldZ)
+        // The height of the sea at a world point over ground lying at TerrainHeight, with its waves and those of passing hulls as the ocean
+        // draws them. The waves of TrailOwner itself are left out.
+        public static float GetSurface(float WorldX, float WorldZ, float TerrainHeight, object TrailOwner)
         {
-            return OceanField.HeightAt(WorldX, WorldZ);
+            float Limit = (Level - TerrainHeight) * MaximumWaveDepthFraction;
+            Vector2 RestPlace;
+            float Wave = OceanField.GetWave(WorldX, WorldZ, Limit, out RestPlace);
+            float WakeHeight = WaterTrails.GetHullWave(RestPlace, TrailOwner);
+            if (WakeHeight == 0f)
+            {
+                return Level + Wave;
+            }
+
+            return Level + Wave + WakeHeight * GetWakeShare(WakeHeight, Wave, Limit);
         }
 
-        public static WaterShift Drift(Vector3 Feet, Vector3 Shift, HeightField Ground, float Dt, float BodyHeight = WaterPlace.SwimBody, float Density = WaterPlace.CharacterDensity)
+        // The share of a hull's wave that stands on a wave of the given height, as WakeShare in Ocean.fx: together they stay within the depth's limit.
+        static float GetWakeShare(float WakeHeight, float Wave, float Limit)
+        {
+            float Risen = Wave / Limit;
+            float Room = Limit * Math.Max(0f, 1f - MathF.Sqrt(Risen * Risen + 0.04f));
+            return Room / MathF.Sqrt(Room * Room + WakeHeight * WakeHeight + 0.0001f);
+        }
+
+        public static WaterShift Drift(Vector3 Feet, Vector3 Shift, HeightField Ground, float Dt, object TrailOwner, float BodyHeight = WaterPlace.SwimBody, float Density = WaterPlace.CharacterDensity)
         {
             WaterShift Moved = new WaterShift();
             Moved.Position = Feet;
@@ -74,8 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return Moved;
             }
-            float Wave = HeightAt(Feet.X + Shift.X, Feet.Y + Shift.Z) - Level;
-            float Surface = Level + Math.Clamp(Wave, -Limit, Limit);
+            float Surface = GetSurface(Feet.X + Shift.X, Feet.Y + Shift.Z, Terrain, TrailOwner);
             if (Feet.Z >= Surface)
             {
                 return Moved;
@@ -181,6 +199,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
             Effect.Parameters["DepthBias"].SetValue(0f);
+            WakeMap.Apply(Effect, new Vector2((float)WorldAnchor.X, (float)WorldAnchor.Z));
+            bool HasSceneDepth = false;
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
             OceanReach.Update(Device, Terrain);
             foreach (MapInfo CoastalChunk in Terrain)
@@ -214,6 +234,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                // The copy is made only when some of the sea is in view.
+                if (!HasSceneDepth)
+                {
+                    BindSceneDepth(Device, View * Projection);
+                    HasSceneDepth = true;
+                }
+
                 HeightDraw.DrawOceanBed(Device, CoastalChunk, Effect, SeaIndices);
             }
         }
@@ -232,6 +259,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Effect.Parameters["CoastalMesh"].SetValue(0f);
+            // The horizon's own projection does not fit the scene's depth, and nothing swims past the loaded chunks, whose own sea covers this one.
+            Effect.Parameters["SceneDepthOn"].SetValue(0f);
+            WakeMap.Clear(Effect);
             Effect.CurrentTechnique = Effect.Techniques["Ocean"];
             BindColors(WorldStream.Slot.Sea);
             FarGround.BindSeaBed(Effect);
@@ -283,8 +313,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Gives the sea the depth of what is already drawn, for the froth around what stands in the water.
+        static void BindSceneDepth(GraphicsDevice Device, Matrix ViewProjection)
+        {
+            Texture2D SceneDepth = SceneShade.CopySurfaceDepth(Device);
+            Effect.Parameters["SceneDepthOn"].SetValue(Convert.ToSingle(SceneDepth != null));
+            Effect.Parameters["SceneDepth"].SetValue(SceneDepth);
+            Effect.Parameters["ScreenSize"].SetValue(new Vector2(Device.Viewport.Width, Device.Viewport.Height));
+            Effect.Parameters["InverseViewProjection"].SetValue(Matrix.Invert(ViewProjection));
+        }
+
         static void BindPhase()
         {
+            Effect.Parameters["WaveSpread"].SetValue(OceanField.GetWaveSpread());
+            Effect.Parameters["CrestFoam"].SetValue(OceanField.GetCrestFoam());
             SetPhase("Phase0", OceanField.Sizes.X);
             SetPhase("Phase1", OceanField.Sizes.Y);
             SetPhase("Phase2", OceanField.Sizes.Z);

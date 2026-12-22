@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
@@ -33,12 +34,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
+            ListNextChoice.Clear();
             AddChoiceToCurrentPanel(new ActionPanelViewMap(Map));
             AddChoiceToCurrentPanel(new ActionPanelInfo(Map, ActivePlayerIndex));
             AddChoiceToCurrentPanel(new ActionPanelOptions(Map));
             AddChoiceToCurrentPanel(new ActionPanelHelp(Map));
             AddChoiceToCurrentPanel(new ActionPanelSuspend(Map));
-            AddChoiceToCurrentPanel(new ActionPanelDrawAnyCardPhase(Map, ActivePlayerIndex));
+            if (Debugger.IsAttached)
+            {
+                AddChoiceToCurrentPanel(new ActionPanelDrawAnyCardPhase(Map, ActivePlayerIndex));
+            }
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -55,14 +60,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActionMenuCursor--;
                 if (ActionMenuCursor < 0)
                 {
-                    ActionMenuCursor = 5;
+                    ActionMenuCursor = ListNextChoice.Count - 1;
                 }
                 SorcererStreetAudio.PlayMenuCursor(Map);
             }
             else if (InputHelper.InputRightPressed())
             {
                 ActionMenuCursor++;
-                if (ActionMenuCursor > 5)
+                if (ActionMenuCursor >= ListNextChoice.Count)
                 {
                     ActionMenuCursor = 0;
                 }
@@ -125,7 +130,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DrawCardMiniature(g, Map.sprOptions, CardColor, ActionMenuCursor == 2, X += DistanceBetweenCard, Scale, (float)AnimationTime, 0.05f);
             DrawCardMiniature(g, Map.sprHelp, CardColor, ActionMenuCursor == 3, X += DistanceBetweenCard, Scale, (float)AnimationTime, 0.05f);
             DrawCardMiniature(g, Map.sprSuspend, CardColor, ActionMenuCursor == 4, X += DistanceBetweenCard, Scale, (float)AnimationTime, 0.05f);
-            DrawCardMiniature(g, Map.sprCheat, CardColor, ActionMenuCursor == 5, X += DistanceBetweenCard, Scale, (float)AnimationTime, 0.05f);
+            if (Debugger.IsAttached)
+            {
+                DrawCardMiniature(g, Map.sprCheat, CardColor, ActionMenuCursor == 5, X += DistanceBetweenCard, Scale, (float)AnimationTime, 0.05f);
+            }
 
             MenuHelper.DrawFingerIcon(g, new Vector2(DistanceBetweenCard / 2 + DistanceBetweenCard * ActionMenuCursor, Constants.Height - Constants.Height / 6));
 

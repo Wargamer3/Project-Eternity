@@ -5,7 +5,6 @@ using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Online;
-using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -47,7 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 RemoveFromPanelList(this);
             }
-            else if (HasDestination && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed() || MouseHelper.InputLeftButtonPressed()))
+            else if (HasDestination && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed() || Owner.IsPaneClicked()))
             {
                 Ally.Combat.Tactics.GiveOrder(new CombatOrder(CursorGround.From(Owner.Cursor.LocalPosition), Owner.Cursor.CurrentMapInfo));
                 MapManager.sndConfirm.Play();

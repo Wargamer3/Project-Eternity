@@ -131,10 +131,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            BattleAnimation = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(BattleAnimation);
         }
 
         public override bool CanActivate()

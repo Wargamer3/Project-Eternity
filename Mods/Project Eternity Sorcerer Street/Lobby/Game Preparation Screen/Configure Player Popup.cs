@@ -64,7 +64,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         if (I < FirstPlayerItemIndex)
                         {
-                            Owner.PushScreen(new SelectSeatAIScreen(Symbols, Icons, (Player)PlayerManager.ListLocalPlayer[0], (Player)Room.ListRoomPlayer[SelectedPlayerIndex]));
+                            Player AIOwner = (Player)PlayerManager.ListLocalPlayer[0];
+                            Player SeatBot = (Player)Room.ListRoomPlayer[SelectedPlayerIndex];
+                            if (I == 0)
+                            {
+                                Owner.PushScreen(new SelectSeatAIScreen(Symbols, Icons, AIOwner, SeatBot));
+                            }
+                            else
+                            {
+                                Owner.PushScreen(new SelectSeatStoryCharacterScreen(AIOwner, SeatBot));
+                            }
+
                             RemoveFromPanelList(this);
                         }
                         else if (I == FirstPlayerItemIndex)
@@ -91,7 +101,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (SelectedPlayerIndex < Room.ListRoomBot.Count && Room.ListRoomPlayer[SelectedPlayerIndex] == Room.ListRoomBot[SelectedPlayerIndex])
             {
-                return 1;
+                return 2;
             }
 
             return 0;
@@ -108,7 +118,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             int X = 5 + SelectedPlayerIndex * BoxWidth;
-            int NumberOfItems = 3;
+            int NumberOfItems = GetFirstPlayerItemIndex() + 2;
             int Y = DrawY + 265;
             g.Draw(GameScreen.sprPixel, new Rectangle(X + 15, Y, BoxWidth - 30, NumberOfItems * 25 + 10), Lobby.BackgroundColor);
             GameScreen.DrawEmptyBox(g, new Vector2(X + 15, Y), BoxWidth - 30, NumberOfItems * 25 + 10, 10, HoverProgression);
@@ -120,6 +130,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 g.DrawStringCentered(fntText, "Select AI", new Vector2(X + BoxWidth / 2, Y), Color.White);
                 Y += 25;
+                g.DrawStringCentered(fntText, "Story Character", new Vector2(X + BoxWidth / 2, Y), Color.White);
+                Y += 25;
             }
 
             g.DrawStringCentered(fntText, "Select Character", new Vector2(X + BoxWidth / 2, Y), Color.White);
@@ -129,7 +141,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override ActionPanel Copy()
         {
-            return new GamePreparationChangePlayerTypePopup(ListActionMenuChoice, fntText, Room, SelectedPlayerIndex);
+            return new GamePreparationConfigurePlayerPopup(ListActionMenuChoice, fntText, Room, SelectedPlayerIndex, Owner);
         }
 
         protected override void OnCancelPanel()

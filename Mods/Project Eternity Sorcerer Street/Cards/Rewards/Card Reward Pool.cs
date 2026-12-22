@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListRewardCard = new List<Card>();
             DicListRewardCardByCategory = new Dictionary<BoardCardReward.RewardCategories, List<Card>>();
 
-            foreach (CardInfo GlobalCard in CardBook.LoadAllCardsBook(null).ListCard)
+            foreach (CardInfo GlobalCard in CardBook.LoadAllCardsBook().ListCard)
             {
                 if (GlobalCard.Card.Rarity == Card.CardRarities.Extra)
                 {

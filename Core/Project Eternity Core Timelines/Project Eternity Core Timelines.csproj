@@ -21,6 +21,7 @@
     <ProjectReference Include="..\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\Project Eternity Graphics\Project Eternity Graphics.csproj" />
     <ProjectReference Include="..\Project Eternity Rendering\Project Eternity Rendering.csproj" />
+    <ProjectReference Include="..\Project Eternity Scene\Project Eternity Scene.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,12 +29,14 @@
     <Compile Include="Model Node Track.cs" />
     <Compile Include="Model Material Track.cs" />
     <Compile Include="Textured Plane Timeline.cs" />
+    <Compile Include="Canvas Camera.cs" />
     <Compile Include="Keyframed Particles Timeline.cs" />
     <Compile Include="World Billboard Timeline.cs" />
     <Compile Include="World Sprite Timeline.cs" />
     <Compile Include="World Sprite Batch.cs" />
     <Compile Include="World Particle Emitter Timeline.cs" />
     <Compile Include="Damage Timeline.cs" />
+    <Compile Include="Dialogue Text Speed Timeline.cs" />
     <Compile Include="Lightning Spawner Helper.cs" />
     <Compile Include="Lightning Spawner Helper.Designer.cs" DependentUpon="Lightning Spawner Helper.cs" />
     <Compile Include="Lightning Spawner Viewer.cs" />

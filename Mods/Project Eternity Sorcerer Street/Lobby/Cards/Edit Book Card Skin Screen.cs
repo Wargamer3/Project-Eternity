@@ -43,6 +43,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private IUIElement[] ArrayMenuButton;
 
+        private const int LastMenuIndex = 3;
+
         private int CursorIndex;
         private bool IsChangingName;
 
@@ -132,7 +134,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (InputHelper.InputConfirmReleased())
+            if (InputHelper.InputCancelPressed())
+            {
+                RemoveScreen(this);
+            }
+            else if (InputHelper.InputConfirmReleased())
             {
                 switch (CursorIndex)
                 {
@@ -166,54 +172,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (InputHelper.InputUpReleased())
             {
-                --CursorIndex;
+                if (--CursorIndex < 0)
+                {
+                    CursorIndex = LastMenuIndex;
+                }
             }
-            else if (InputHelper.InputDownReleased() && ActiveCard.QuantityOwned - 1 > 0)
+            else if (InputHelper.InputDownReleased())
             {
-                ++CursorIndex;
+                if (++CursorIndex > LastMenuIndex)
+                {
+                    CursorIndex = 0;
+                }
             }
             else if (KeyboardHelper.KeyReleased(Microsoft.Xna.Framework.Input.Keys.E))
             {
                 CreateNewSkin();
             }
-            else if (InputHelper.InputRightReleased() && (ActiveCard.ListOwnedCardSkin.Count > 0 || ActiveCard.ListOwnedCardAlt.Count > 0))
+            else if (InputHelper.InputRightReleased() && ActiveCard.HasSkins())
             {
-                ActiveCard.SelectedSkinIndex++;
-
-                if (ActiveCard.SelectedSkinIndex < ActiveCard.ListOwnedCardSkin.Count)
-                {
-                    ActiveCard.CardSkin = ActiveCard.ListOwnedCardSkin[ActiveCard.SelectedSkinIndex].CardSkin;
-                }
-                else if (ActiveCard.SelectedSkinIndex < ActiveCard.ListOwnedCardSkin.Count + ActiveCard.ListOwnedCardAlt.Count)
-                {
-                    ActiveCard.CardSkin = ActiveCard.ListOwnedCardAlt[ActiveCard.SelectedSkinIndex - ActiveCard.ListOwnedCardSkin.Count].CardSkin;
-                }
-                else
-                {
-                    ActiveCard.SelectedSkinIndex = -1;
-                    ActiveCard.CardSkin = ActiveCard.Card;
-                }
-
+                ActiveCard.ChangeSkin(1);
+                ReleasePreviewCreature();
                 ShowCreature((CreatureCard)ActiveCard.CardSkin);
             }
-            else if (InputHelper.InputLeftReleased() && (ActiveCard.ListOwnedCardSkin.Count > 0 || ActiveCard.ListOwnedCardAlt.Count > 0))
+            else if (InputHelper.InputLeftReleased() && ActiveCard.HasSkins())
             {
-                ActiveCard.SelectedSkinIndex--;
-
-                if (ActiveCard.SelectedSkinIndex < 0)
-                {
-                    ActiveCard.SelectedSkinIndex = ActiveCard.ListOwnedCardSkin.Count + ActiveCard.ListOwnedCardAlt.Count - 1;
-                    ActiveCard.CardSkin = ActiveCard.Card;
-                }
-                else if (ActiveCard.SelectedSkinIndex < ActiveCard.ListOwnedCardSkin.Count)
-                {
-                    ActiveCard.CardSkin = ActiveCard.ListOwnedCardSkin[ActiveCard.SelectedSkinIndex].CardSkin;
-                }
-                else if (ActiveCard.SelectedSkinIndex < ActiveCard.ListOwnedCardSkin.Count + ActiveCard.ListOwnedCardAlt.Count)
-                {
-                    ActiveCard.CardSkin = ActiveCard.ListOwnedCardAlt[ActiveCard.SelectedSkinIndex - ActiveCard.ListOwnedCardSkin.Count].CardSkin;
-                }
-
+                ActiveCard.ChangeSkin(-1);
+                ReleasePreviewCreature();
                 ShowCreature((CreatureCard)ActiveCard.CardSkin);
             }
         }

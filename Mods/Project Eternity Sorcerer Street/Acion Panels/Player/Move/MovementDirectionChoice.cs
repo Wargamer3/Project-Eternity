@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly int DiceValue;
 
         public MovementDirectionChoice(SorcererStreetMap Map, Player Player, int PlayerIndex, int DiceValue)
-            : base(Map, Player, "Choose movement direction", 2)
+            : base(Map, Player, "Choose movement direction", 2, false)
         {
             this.PlayerIndex = PlayerIndex;
             this.DiceValue = DiceValue;

@@ -64,7 +64,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return;
             }
-            TextHelper.DrawText(g, Choice.ReactionName + " · " + Choice.Impact.Damage + " incoming damage", new Vector2(40, 48), Color.LightGray);
+            TextHelper.DrawText(g, Choice.ReactionName + "    " + Choice.Impact.Damage + " incoming damage", new Vector2(40, 48), Color.LightGray);
             if (Choice.Stepping)
             {
                 TextHelper.DrawText(g, "Stepping...", new Vector2(40, 76), Color.LightGray);
@@ -84,7 +84,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Reach = "Outside the area";
                 }
-                TextHelper.DrawText(g, Reach + " · Resistance " + Choice.GetResistance(LeftArea), new Vector2(40, 104), Color.LightGray);
+                TextHelper.DrawText(g, Reach + "    Resistance " + Choice.GetResistance(LeftArea), new Vector2(40, 104), Color.LightGray);
             }
         }
 

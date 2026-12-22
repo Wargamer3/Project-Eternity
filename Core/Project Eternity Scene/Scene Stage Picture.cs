@@ -1,0 +1,112 @@
+﻿using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core.Graphics;
+
+namespace ProjectEternity.Core.Scene
+{
+    /// <summary>
+    /// The stage drawn as a picture of its own, to blur it or change its colors before it reaches the screen. Begin has the stage drawn into that picture;
+    /// End puts the previous targets back and lays the finished picture over the viewport. Nothing is made for a scene that doesn't use it.
+    /// </summary>
+    public sealed class SceneStagePicture : IDisposable
+    {
+        private readonly GraphicsDevice Device;
+        private readonly SceneFocusBlur FocusBlur;
+        private readonly SceneColorFilter ColorFilter;
+        private RenderTarget2D StageTarget;
+        private RenderTargetBinding[] ArrayPreviousTarget;
+        private Viewport PreviousViewport;
+
+        public SceneStagePicture(GraphicsDevice Device)
+        {
+            this.Device = Device;
+            FocusBlur = new SceneFocusBlur(Device);
+            ColorFilter = new SceneColorFilter(Device);
+        }
+
+        /// <summary>
+        /// Goes through an empty stage while the scene loads: the graphics driver takes several frames to get the shaders and the targets ready, which would show when a cue starts.
+        /// </summary>
+        public void Prepare(bool UsesFocus, bool UsesColors)
+        {
+            Begin();
+            RestoreTargets();
+            if (UsesFocus)
+            {
+                SceneFocus LoadingFocus = new SceneFocus();
+                LoadingFocus.Blur = 1;
+                FocusBlur.Blur(StageTarget, LoadingFocus, Matrix.CreatePerspectiveFieldOfView(1, 1, 1, 2));
+            }
+
+            if (UsesColors)
+            {
+                ColorFilter.Filter(StageTarget, new SceneColors());
+            }
+        }
+
+        /// <summary>
+        /// Has the stage drawn into the picture, as large as the current viewport.
+        /// </summary>
+        public void Begin()
+        {
+            ArrayPreviousTarget = Device.GetRenderTargets();
+            PreviousViewport = Device.Viewport;
+            if (StageTarget == null || StageTarget.Width != PreviousViewport.Width || StageTarget.Height != PreviousViewport.Height)
+            {
+                DisposeTarget();
+                // With the smooth edges of the screen, so they don't change when a cue starts.
+                StageTarget = RenderTarget2D.CreateReadableDepth(Device, PreviousViewport.Width, PreviousViewport.Height, SurfaceFormat.Color, DepthFormat.Depth24Stencil8,
+                    Device.PresentationParameters.MultiSampleCount, RenderTargetUsage.PreserveContents);
+            }
+
+            Device.SetRenderTarget(StageTarget);
+            Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, Color.Black, 1, 0);
+        }
+
+        /// <summary>
+        /// Ends the drawing of the stage and lays it over the previous target. The projection is the one the stage was drawn with.
+        /// </summary>
+        public void End(CustomSpriteBatch g, SceneFocus Focus, SceneColors Colors, Matrix Projection)
+        {
+            RestoreTargets();
+            RenderTarget2D Picture = StageTarget;
+            if (Focus.Blur > 0)
+            {
+                Picture = FocusBlur.Blur(Picture, Focus, Projection);
+            }
+
+            if (!Colors.ChangeNothing())
+            {
+                Picture = ColorFilter.Filter(Picture, Colors);
+            }
+
+            g.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+            g.Draw(Picture, new Rectangle(0, 0, PreviousViewport.Width, PreviousViewport.Height), Color.White);
+            g.End();
+        }
+
+        private void RestoreTargets()
+        {
+            Device.SetRenderTargets(ArrayPreviousTarget);
+            Device.Clear(Color.Black);
+            Device.Viewport = PreviousViewport;
+        }
+
+        private void DisposeTarget()
+        {
+            if (StageTarget != null)
+            {
+                StageTarget.Dispose();
+                StageTarget = null;
+            }
+        }
+
+        public void Dispose()
+        {
+            DisposeTarget();
+            FocusBlur.Dispose();
+            ColorFilter.Dispose();
+        }
+    }
+}

@@ -26,6 +26,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int PaddingHeight = 14;
         private const int CursorWidth = 40;
         private const int BottomMargin = 40;
+        private const int CornerMargin = 0x10;
         private const int WindowAlpha = 100;
         private const int HandU = 0x60;
         private const int HandV = 0x60;
@@ -41,6 +42,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public bool IsPageArrowShown;
 
+        /// <summary>
+        /// auto_pos 1, the top left corner, as the fish caught are told; the bottom centre otherwise.
+        /// </summary>
+        public bool IsAtTopLeft;
+
         private DungeonEventMessage Message;
         private int Page;
         private float ShownLetters;
@@ -52,6 +58,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public DungeonEventWindow()
         {
             IsPageArrowShown = true;
+            IsAtTopLeft = false;
             Blink = 0;
             Message = null;
             Page = 0;
@@ -313,6 +320,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int WindowHeight = ListLine.Count * LineHeight + PaddingHeight * 2;
             int WindowX = (BrightSkyInterface.ScreenWidth - WindowWidth) / 2;
             int WindowY = BrightSkyInterface.ScreenHeight - BottomMargin - WindowHeight;
+            if (IsAtTopLeft)
+            {
+                WindowX = CornerMargin;
+                WindowY = CornerMargin;
+            }
 
             Interface.DrawWindow(g, WindowX, WindowY, WindowWidth, WindowHeight, WindowAlpha);
 

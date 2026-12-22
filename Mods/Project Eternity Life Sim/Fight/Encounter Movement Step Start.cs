@@ -3,13 +3,14 @@ using System.Collections.Generic;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// The start of a move action made with a movement step: the combatants watching the mover react first, and the step starts unless one of them interrupts the move.
+    /// The start of a move action made with a movement step: the combatants watching the mover react first, then the zones of spells it begins the move in act on it,
+    /// and the step starts unless one of them interrupts the move.
     /// A Stride on the ground goes as the spells cast as it started leave it, as illusions that make every square difficult terrain, and a Stride or a Leap
     /// a spell propels carries on once it ends.
     /// </summary>
     public sealed class EncounterMovementStepStart : EncounterSequence
     {
-        public enum Stages { OfferReactions, StartStep }
+        public enum Stages { OfferReactions, LeaveZones, StartStep }
 
         private readonly OverworldEncounter Encounter;
         private readonly PlayerCharacter Mover;
@@ -21,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly FollowPath StridePath;
         private Stages Stage;
         private EncounterMovementReactions OpeningReactions;
+        // The zones of spells the mover begins the move in, as a web that can hold it there.
+        private readonly EncounterZoneMoveStart ZoneMoveStart;
 
         public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, AutomatedAction MovementStep, bool ProvokesReactions, bool IsStride)
         {
@@ -30,6 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListMovementStep.Add(MovementStep);
             this.ProvokesReactions = ProvokesReactions;
             this.IsStride = IsStride;
+            ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Mover);
             Stage = Stages.OfferReactions;
         }
 
@@ -43,6 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.StridePath = StridePath;
             ProvokesReactions = true;
             IsStride = true;
+            ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Mover);
             Stage = Stages.OfferReactions;
         }
 
@@ -55,6 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListMovementStep.Add(Leap);
             ProvokesReactions = true;
             IsLeap = true;
+            ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Mover);
             Stage = Stages.OfferReactions;
         }
 
@@ -65,6 +71,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Mover = Mover;
             this.ListMovementStep = ListMovementStep;
             this.ProvokesReactions = ProvokesReactions;
+            ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Mover);
             Stage = Stages.OfferReactions;
         }
 
@@ -73,7 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Stage == Stages.OfferReactions)
             {
                 Encounter.WatchMovement(Mover, ProvokesReactions, IsStride, IsLeap, out OpeningReactions);
-                Stage = Stages.StartStep;
+                Stage = Stages.LeaveZones;
             }
 
             if (OpeningReactions != null)
@@ -90,6 +97,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     IsComplete = true;
                     return;
                 }
+            }
+
+            if (Stage == Stages.LeaveZones)
+            {
+                ZoneMoveStart.PlayStages();
+                if (!ZoneMoveStart.IsComplete)
+                {
+                    return;
+                }
+
+                if (ZoneMoveStart.StopsMove)
+                {
+                    Encounter.StopWatchingMovement(Mover);
+                    IsComplete = true;
+                    return;
+                }
+
+                Stage = Stages.StartStep;
             }
 
             if (StridePath != null)

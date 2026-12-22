@@ -58,6 +58,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
+            bool IsInvading = DestinationTerritory.DefendingCreature != null && DestinationTerritory.PlayerOwner != SummoningPlayer;
+            if (IsInvading && SummonedCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).IsDefensive)
+            {
+                return false;
+            }
+
             GlobalCreatureAbilities GlobalAbilities = Map.GetGlobalCreatureAbilities();
             if (GlobalAbilities.PreventDuplicateSummoning)
             {
@@ -125,7 +131,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            SorcererStreetAudio.PlaySummon(Map, SelectedCard);
+            SorcererStreetAudio.PlayCardName(Map, SelectedCard);
         }
 
         public override void DoUpdate(GameTime gameTime)

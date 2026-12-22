@@ -112,7 +112,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX + 70 * Ratio - 90, WindowY + GetRowY(ActionMenuCursor) * Ratio));
+            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + GetRowY(ActionMenuCursor) * Ratio), Ratio);
         }
 
         private int GetRowY(int RowIndex)

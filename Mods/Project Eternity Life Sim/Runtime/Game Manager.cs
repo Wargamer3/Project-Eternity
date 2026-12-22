@@ -88,6 +88,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The paths the panels ask for this frame, drawn on the ground with the rings.
         readonly List<GroundPath> ListGroundPath;
         readonly List<VertexPositionColor> ListGroundPathVertex;
+        // The sections of the spells' barriers the fight asks for this frame, drawn as boxes in the scene.
+        readonly List<BarrierBox> ListBarrierBox;
         public bool ShowColliders;
         // The overlay of each render pass's GPU and CPU time, which F8 toggles.
         public bool ShowPassTimings;
@@ -189,6 +191,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListGroundRing = new List<GroundRing>();
             ListGroundPath = new List<GroundPath>();
             ListGroundPathVertex = new List<VertexPositionColor>();
+            ListBarrierBox = new List<BarrierBox>();
             ListCollider = new List<PhysicsManager.ColliderOutline>();
             ColliderLines = new VertexPositionColor[0];
             RenderCursors = new List<Map3DDrawable>();
@@ -447,9 +450,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.Players);
 
-            // The panels ask again for their rings and paths as they update.
+            // The panels ask again for their rings, paths and barrier boxes as they update.
             ListGroundRing.Clear();
             ListGroundPath.Clear();
+            ListBarrierBox.Clear();
+            Encounters.AddFieldOverlays(this);
             for (int P = 0; P < ListLocalPlayer.Count; P++)
             {
                 PlayerOverseer ActivePlayer = ListLocalPlayer[P];
@@ -712,6 +717,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             Physics.SyncStructures(Structures, SimChunks);
+            List<SpellBarrier> ListBarrier = new List<SpellBarrier>();
+            if (Encounters.Current != null)
+            {
+                ListBarrier = Encounters.Current.Fight.GetSpellBarriers();
+            }
+
+            Physics.SyncBarriers(ListBarrier);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -743,6 +755,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActivePlayer.SeatIndex = Seat;
                 ActivePlayer.Pane = ArrayPanes[Pane];
                 Pane++;
+                // What the camera shows and what the mouse points at in it have the proportions of the pane, not those of the window.
+                if (ActivePlayer.Camera != null)
+                {
+                    ActivePlayer.Camera.SetAspectRatio(Convert.ToSingle(ActivePlayer.Pane.Width) / ActivePlayer.Pane.Height);
+                }
+
                 // DirectX Clear ignores the viewport and would wipe every pane drawn so far.
                 g.GraphicsDevice.Viewport = new Viewport(ActivePlayer.Pane);
                 WorldAnchor.Push(ViewChunk(ActivePlayer));

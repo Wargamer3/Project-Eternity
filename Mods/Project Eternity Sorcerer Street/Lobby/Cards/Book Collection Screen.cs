@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (Filter == Filters.Catalog)
             {
-                foreach (CardInfo CatalogCard in CardBook.LoadAllCardsBook(null).ListCard)
+                foreach (CardInfo CatalogCard in CardBook.LoadAllCardsBook().ListCard)
                 {
                     ListShownCard.Add(CatalogCard.Card);
                 }
@@ -153,7 +153,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            CardGrid.Update();
+            CardGrid.Update(gameTime);
 
             if (InputHelper.InputConfirmPressed() && ListShownCard.Count > 0)
             {
@@ -236,7 +236,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            CardGrid.DrawCursorAndArrows(g);
+            CardGrid.DrawCursorAndScrollbar(g);
 
             if (ShowsInformation)
             {

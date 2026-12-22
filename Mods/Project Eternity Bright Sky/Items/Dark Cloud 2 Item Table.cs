@@ -17,7 +17,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The items the rules name (ITEM_ID).
         /// </summary>
+        public const int ItemMonsterNotes = 0xAC;
         public const int ItemSpectol = 0xB9;
+        public const int ItemFirstCore = 0xF6;
         public const int ItemDoublePudding = 0x10F;
         public const int ItemPlumRiceBall = 0x110;
         public const int ItemResurrectionPowder = 0x111;
@@ -27,16 +29,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int ItemLevelUpPowder = 0x127;
         public const int ItemFruitOfEden = 0x128;
         public const int ItemGunRepair = 0x12A;
+        public const int ItemLureRod = 0x12F;
         public const int ItemGiftCapsule = 0x130;
         public const int ItemMap = 0x131;
         public const int ItemMagicCrystal = 0x132;
         public const int ItemBadgeBox = 0x134;
+
+        /// <summary>
+        /// The Medal Holder, whose count is the number of medals.
+        /// </summary>
+        public const int ItemMedalHolder = 0x137;
         public const int ItemRope = 0x159;
+        public const int ItemWhiteWindVase = 0x15B;
+        public const int ItemTreasureChestKey = 0x129;
         public const int ItemMagicRepair = 0x160;
+        public const int ItemScoopMemo = 0x163;
+        public const int ItemCookingStove = 0x166;
+        public const int ItemStarglass = 0x173;
         public const int ItemRidepodFuel = 0x17D;
         public const int ItemMonsterDrop = 0x17F;
         public const int ItemPotatoPie = 0x184;
         public const int ItemWitchParfait = 0x185;
+        public const int ItemVoiceUnit = 0x1A6;
+        public const int ItemShieldKit = 0x1A7;
+        public const int ItemHimarraBadge = 0x1A8;
+        public const int ItemStrongerFormBadge = 0x1AB;
+        public const int ItemSlowerDrainBadge = 0x1AC;
         public const int ItemBoiledFish = 0x1AA;
 
         /// <summary>

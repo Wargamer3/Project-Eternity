@@ -23,7 +23,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private List<DialogPhasePage> ListPage;
         private bool ClosesOnComputerTurn;
         private int PageIndex;
-        private List<QuotePlayback> ListLoadedPortrait;
         private QuotePlayback PlayingQuote;
         private string ShownText;
         private double ElapsedSeconds;
@@ -36,7 +35,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ShownText = string.Empty;
             ListPage = new List<DialogPhasePage>();
-            ListLoadedPortrait = new List<QuotePlayback>();
         }
 
         private ActionPanelDialogPhase(SorcererStreetMap Map, Player Speaker, Player Opponent, CharacterQuote SelectedQuote)
@@ -152,28 +150,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 PlayingQuote.StopSounds();
             }
 
-            PlayingQuote = GetPagePortrait(ActivePage);
+            PlayingQuote = Map.QuotePortraits.StartPortrait(ActivePage);
             PlayingQuote.PlayVoice(ActivePage.VoicePath);
             ElapsedSeconds = 0;
             QuoteRevealed = false;
             RevealFrames = 0;
             ConfirmWaitFrames = 0;
-        }
-
-        private QuotePlayback GetPagePortrait(CharacterQuote ActivePage)
-        {
-            foreach (QuotePlayback LoadedPortrait in ListLoadedPortrait)
-            {
-                if (LoadedPortrait.SourcePortraitPath == ActivePage.PortraitPath && LoadedPortrait.SourceAnimationPath == ActivePage.AnimationPath)
-                {
-                    LoadedPortrait.Restart();
-                    return LoadedPortrait;
-                }
-            }
-
-            QuotePlayback NewPortrait = new QuotePlayback(Map.Content, ActivePage.PortraitPath, ActivePage.AnimationPath, Map.DicDialogueTimelineByType);
-            ListLoadedPortrait.Add(NewPortrait);
-            return NewPortrait;
         }
 
         private string GetShownText(string QuoteText)
@@ -280,12 +262,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            foreach (QuotePlayback LoadedPortrait in ListLoadedPortrait)
-            {
-                LoadedPortrait.Unload();
-            }
-
-            ListLoadedPortrait.Clear();
+            PlayingQuote.StopSounds();
             RemoveFromPanelList(this);
         }
 
@@ -368,19 +345,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             g.Begin();
 
-            Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 300, -300);
-            if (g.GraphicsDevice.UseHalfPixelOffset)
-            {
-                Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
-            }
-
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
             g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
             ProjectEternity.Core.Rendering.Animated3DModel ActiveGltf = Speaker.GamePiece.UnitGltfModel;
             if (ActiveGltf != null)
             {
-                SorcererStreetGltf.Draw(ActiveGltf, SorcererStreetGltf.Portrait(7f, 150, 2000), SorcererStreetGltf.PortraitProjection(-300, 300), Matrix.CreateScale(1f, 1f, -1f));
+                Matrix SpeakerView = SorcererStreetGltf.Portrait(7f * Scale.Y, 150f * Scale.Y, 1540f * Scale.Y);
+                Matrix SpeakerProjection = SorcererStreetGltf.PortraitProjection(-1000f * Scale.Y, 1000f * Scale.Y);
+                SorcererStreetGltf.Draw(ActiveGltf, SpeakerView, SpeakerProjection, Matrix.CreateScale(1f, 1f, -1f));
             }
             g.End();
             g.Begin();

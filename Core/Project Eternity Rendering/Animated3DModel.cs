@@ -15,6 +15,8 @@ namespace ProjectEternity.Core.Rendering
 {
     public partial class Animated3DModel : IDisposable
     {
+        public enum DrawStages { All, Solid, Blended }
+
         public readonly struct AnimationPoseSample
         {
             public readonly string Clip;
@@ -69,6 +71,9 @@ namespace ProjectEternity.Core.Rendering
         internal List<MeshPart> ListPart;
         private Vector3 Center;
         private float Radius = 1;
+        private ModelPreviewCamera _Camera;
+        // The file of an effect whose preview camera nobody asked for yet; null once it is framed.
+        private string UnframedEffectPath;
         internal readonly List<ModelTexture> ListTexture;
 
         internal readonly List<string> ListAnimationName;
@@ -94,6 +99,8 @@ namespace ProjectEternity.Core.Rendering
         private double AnimationTime;
         private List<AnimationPoseSample> ListAnimationPoseSample;
         private AffineTransform[] ArrayPreviousLocalPose;
+        // Played in order over the model's own animation; null when there is none.
+        private List<ModelAnimationLayer> ListAnimationLayer;
         private readonly List<GltfUvAnimation> ListGltfUvAnimation;
         private bool[] IsUVOnlyAnimation;
         private double UVAnimationTime;
@@ -154,7 +161,23 @@ namespace ProjectEternity.Core.Rendering
         public double AnimationSeconds => AnimationTime;
         public double TextureSeconds => UVAnimationTime;
         public bool IsEffectModel => IsEffectAsset;
-        public ModelPreviewCamera Camera { get; private set; }
+        /// <summary>
+        /// The camera framing the whole model. An effect is framed through its whole animation, which takes long to go through: only the first request pays for it.
+        /// </summary>
+        public ModelPreviewCamera Camera
+        {
+            get
+            {
+                if (UnframedEffectPath != null && !Disposed)
+                {
+                    using Animated3DModel FramedModel = new Animated3DModel(WhiteTexture.GraphicsDevice, Content, ModelRoot.Load(UnframedEffectPath), false, Metadata);
+                    UnframedEffectPath = null;
+                    _Camera = FramedModel.Camera;
+                }
+
+                return _Camera;
+            }
+        }
         private bool Disposed;
 
         public string ActiveAnimationName
@@ -206,7 +229,6 @@ namespace ProjectEternity.Core.Rendering
             public int Cluster;
             public float ViewDepth;
             // Back-to-front triangle order for translucent parts, rebuilt each frame from the view.
-            public int[] TriangleOrder;
             public long[] ArrayTriangleSortKey;
             public int[] SortedIndices;
             // Uniform texture lists use the UV timer; effect lists can carry baked scene-frame selections.
@@ -339,7 +361,25 @@ namespace ProjectEternity.Core.Rendering
             }
 
             GltfSceneData LoadedModel = new GltfSceneData(ModelPath, new GltfModelImportOptions());
-            Init(GraphicsDevice, LoadedModel);
+            Init(GraphicsDevice, LoadedModel, null, ModelPath);
+        }
+
+        /// <summary>
+        /// Makes a model from a file read in the background, waiting for it if needed.
+        /// </summary>
+        public Animated3DModel(GraphicsDevice GraphicsDevice, ContentManager Content, ModelFile File)
+            : this(GraphicsDevice, Content)
+        {
+            EnableGpu = true;
+            CurrentLighting = SceneLighting.Unlit;
+            if (File.WaitUntilRead())
+            {
+                Init(GraphicsDevice, File.Scene, File, File.FilePath);
+            }
+            else
+            {
+                Init(GraphicsDevice, new GltfSceneData(File.FilePath, new GltfModelImportOptions()), null, File.FilePath);
+            }
         }
 
         public Animated3DModel(GraphicsDevice GraphicsDevice, ContentManager Content, ModelRoot GLTFModel, IEffectGltfMetadata Metadata = null, SceneLighting Lighting = null)
@@ -361,19 +401,7 @@ namespace ProjectEternity.Core.Rendering
             {
                 CurrentLighting = SceneLighting.Unlit;
             }
-            Init(GraphicsDevice, new GltfSceneData(GLTFModel));
-        }
-
-        internal bool UsesStraightImages()
-        {
-            foreach (VisualEffectAnimation.EffectMaterial Material in Definition.Materials)
-            {
-                if (Material.AlphaMode != VisualEffectAnimation.MaterialAlphaModes.OpaqueAndBlend)
-                {
-                    return true;
-                }
-            }
-            return false;
+            Init(GraphicsDevice, new GltfSceneData(GLTFModel), null, null);
         }
 
         internal static Texture2D LoadImage(GraphicsDevice Device, byte[] ArrayImage, string Name, bool PremultiplyAlpha, out bool HasTransparency, out bool IsBlack)
@@ -445,7 +473,10 @@ namespace ProjectEternity.Core.Rendering
             return $"Texture {Texture.LogicalIndex}";
         }
 
-        private void Init(GraphicsDevice GraphicsDevice, GltfSceneData ModelData)
+        /// <summary>
+        /// Builds the model. File gives what was already prepared, or null; ModelPath is null for a model that doesn't come from a file.
+        /// </summary>
+        private void Init(GraphicsDevice GraphicsDevice, GltfSceneData ModelData, ModelFile File, string ModelPath)
         {
             ModelRoot GLTFModel = ModelData.Root;
             List<MeshPart> ListPartTemp = new List<MeshPart>();
@@ -456,12 +487,20 @@ namespace ProjectEternity.Core.Rendering
             {
                 WhiteTexture = new Texture2D(GraphicsDevice, 1, 1);
                 WhiteTexture.SetData(new[] { Color.White });
-                Definition = VisualEffectAnimation.FromModel(ModelData, Metadata);
+                if (File != null)
+                {
+                    Definition = File.Definition;
+                }
+                else
+                {
+                    Definition = VisualEffectAnimation.FromModel(ModelData, Metadata);
+                }
+
                 IsEffectAsset = Definition.IsEffect;
 
                 // Particle playlists store one image slot per frame per card. Living Scroll repeats
                 // ten pictures across 2257 slots; decoding every copy freezes the attack's first frame.
-                PremultipliedTextures = !UsesStraightImages();
+                PremultipliedTextures = !Definition.UsesStraightImages();
                 ImageTextures = new Texture2D[Definition.Images.Count];
                 Dictionary<int, LoadedImageTexture> DicSharedImages = new Dictionary<int, LoadedImageTexture>();
                 foreach (SharpGLTF.Schema2.Texture ActiveTexture in GLTFModel.LogicalTextures)
@@ -477,8 +516,22 @@ namespace ProjectEternity.Core.Rendering
                     int ImageIndex = Definition.TextureToImage[ActiveTexture.LogicalIndex];
                     if (!DicSharedImages.TryGetValue(ImageIndex, out LoadedImageTexture Shared))
                     {
-                        byte[] ArrayBytes = ActiveTexture.PrimaryImage.Content.Content.ToArray();
-                        Texture2D LoadedTexture = LoadImage(GraphicsDevice, ArrayBytes, Definition.Images[ImageIndex].Name, PremultipliedTextures, out bool HasTransparency, out bool IsBlack);
+                        Texture2D LoadedTexture;
+                        bool HasTransparency;
+                        bool IsBlack;
+                        if (File != null)
+                        {
+                            GltfImage PreparedTexture = new GltfImage(GraphicsDevice, File.ArrayImage[ImageIndex], Definition.Images[ImageIndex].Name);
+                            LoadedTexture = PreparedTexture.Texture;
+                            HasTransparency = PreparedTexture.HasTransparency;
+                            IsBlack = PreparedTexture.IsBlack;
+                        }
+                        else
+                        {
+                            byte[] ArrayBytes = ActiveTexture.PrimaryImage.Content.Content.ToArray();
+                            LoadedTexture = LoadImage(GraphicsDevice, ArrayBytes, Definition.Images[ImageIndex].Name, PremultipliedTextures, out HasTransparency, out IsBlack);
+                        }
+
                         Shared = new LoadedImageTexture(LoadedTexture, HasTransparency, IsBlack);
                         DicSharedImages.Add(ImageIndex, Shared);
                         ImageTextures[ImageIndex] = LoadedTexture;
@@ -494,7 +547,19 @@ namespace ProjectEternity.Core.Rendering
 
 
                 ListAnimationName.AddRange(ModelData.ListAnimationName);
-                AnimatedScene = ModelData.CreateScene(EnableGpu);
+                if (File != null)
+                {
+                    AnimatedScene = File.Template.CreateInstance();
+                    foreach (KeyValuePair<int, IMeshDecoder<Material>> FileMeshDecoder in File.DicMeshDecoder)
+                    {
+                        MeshDecoders.Add(FileMeshDecoder.Key, FileMeshDecoder.Value);
+                    }
+                }
+                else
+                {
+                    AnimatedScene = ModelData.CreateScene(EnableGpu);
+                }
+
                 BillboardNodes.Clear();
                 BillboardModes.Clear();
                 foreach (VisualEffectAnimation.EffectBillboard Billboard in Definition.Billboards)
@@ -552,7 +617,18 @@ namespace ProjectEternity.Core.Rendering
                 }
 
 
-                IncludeEffectAnimationBounds(GLTFModel, ref MinimumPosition, ref MaximumPosition);
+                if (HasEffectAnimationBounds(GLTFModel, out int EffectFrames, out float EffectRate))
+                {
+                    if (ModelPath == null)
+                    {
+                        IncludeEffectAnimationBounds(GLTFModel, EffectFrames, EffectRate, ref MinimumPosition, ref MaximumPosition);
+                    }
+                    else
+                    {
+                        UnframedEffectPath = ModelPath;
+                    }
+                }
+
                 foreach (MeshPart ActivePart in ListPart)
                 {
                     ActivePart.Dispose();
@@ -581,7 +657,7 @@ namespace ProjectEternity.Core.Rendering
             }
 
             this.Radius = Math.Max(Radius, 0.001f);
-            Camera = new ModelPreviewCamera(Center, this.Radius);
+            _Camera = new ModelPreviewCamera(Center, this.Radius);
             BuildGpuGeometry(Device);
             if (ListAnimationName.Count > 0)
             {
@@ -589,12 +665,14 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        private void IncludeEffectAnimationBounds(ModelRoot Model, ref Vector3 Minimum, ref Vector3 Maximum)
+        private bool HasEffectAnimationBounds(ModelRoot Model, out int Frames, out float Rate)
         {
+            Frames = 0;
+            Rate = 0;
             System.Text.Json.Nodes.JsonObject Scene = Metadata.Effect(Model);
             if (Scene == null || Scene["particleCount"] == null)
             {
-                return;
+                return false;
             }
 
             if (Scene["particleCount"] is not System.Text.Json.Nodes.JsonValue ParticleCount || !ParticleCount.TryGetValue<int>(out int Count) || Count < 0)
@@ -620,16 +698,20 @@ namespace ProjectEternity.Core.Rendering
             }
             if (Count == 0 && !HasVertexMotion)
             {
-                return;
+                return false;
             }
 
-            if (Scene["totalFrames"] is not System.Text.Json.Nodes.JsonValue FrameValue || !FrameValue.TryGetValue<int>(out int Frames) || Frames < 1
-                || Scene["framesPerSecond"] is not System.Text.Json.Nodes.JsonValue RateValue || !RateValue.TryGetValue<float>(out float Rate) || !FloatingPoint.IsFinite(Rate) || Rate <= 0)
+            if (Scene["totalFrames"] is not System.Text.Json.Nodes.JsonValue FrameValue || !FrameValue.TryGetValue<int>(out Frames) || Frames < 1
+                || Scene["framesPerSecond"] is not System.Text.Json.Nodes.JsonValue RateValue || !RateValue.TryGetValue<float>(out Rate) || !FloatingPoint.IsFinite(Rate) || Rate <= 0)
             {
                 throw new InvalidDataException("effect particle metadata requires a valid frame count and rate.");
             }
 
+            return true;
+        }
 
+        private void IncludeEffectAnimationBounds(ModelRoot Model, int Frames, float Rate, ref Vector3 Minimum, ref Vector3 Maximum)
+        {
             for (int F = 0; F < Frames; F++)
             {
                 AnimatedScene.Armature.SetAnimationFrame(DefaultAnimationIndex, F / Rate, false);
@@ -722,8 +804,6 @@ namespace ProjectEternity.Core.Rendering
             {
                 ApplyTextureFrames();
             }
-
-            ApplyAnimationFrame();
         }
 
         private void ApplyTextureFrames()
@@ -911,6 +991,132 @@ namespace ProjectEternity.Core.Rendering
             AppliedAnimationIndex = int.MinValue;
         }
 
+        /// <summary>
+        /// The nodes with those names and everything attached to them, or the whole model when no name is given. A name several nodes share stands for the first one,
+        /// and one the model doesn't have is left out.
+        /// </summary>
+        public List<int> GetAttachedNodes(List<string> ListNodeName)
+        {
+            IReadOnlyList<NodeInstance> ListNode = AnimatedScene.Armature.LogicalNodes;
+            List<int> ListAttachedNode = new List<int>();
+            HashSet<NodeInstance> SetAttachedNode = new HashSet<NodeInstance>();
+            HashSet<string> SetAwaitedName = new HashSet<string>(ListNodeName);
+            // A node always comes after the one it is attached to.
+            for (int N = 0; N < ListNode.Count; N++)
+            {
+                bool IsNamedNode = SetAwaitedName.Remove(ListNode[N].Name);
+                if (ListNodeName.Count == 0 || IsNamedNode || (ListNode[N].VisualParent != null && SetAttachedNode.Contains(ListNode[N].VisualParent)))
+                {
+                    SetAttachedNode.Add(ListNode[N]);
+                    ListAttachedNode.Add(N);
+                }
+            }
+
+            return ListAttachedNode;
+        }
+
+        /// <summary>
+        /// The names nodes can be asked by, each node followed by those attached to it. A name several nodes share stands for the first one.
+        /// </summary>
+        public List<string> GetNodeNames()
+        {
+            List<string> ListNodeName = new List<string>();
+            foreach (NodeInstance RootNode in AnimatedScene.Armature.LogicalNodes)
+            {
+                if (RootNode.VisualParent == null)
+                {
+                    AddNodeNames(ListNodeName, RootNode);
+                }
+            }
+
+            return ListNodeName;
+        }
+
+        private void AddNodeNames(List<string> ListNodeName, NodeInstance NamedNode)
+        {
+            if (!string.IsNullOrEmpty(NamedNode.Name) && !ListNodeName.Contains(NamedNode.Name))
+            {
+                ListNodeName.Add(NamedNode.Name);
+            }
+
+            foreach (NodeInstance AttachedNode in AnimatedScene.Armature.LogicalNodes)
+            {
+                if (AttachedNode.VisualParent == NamedNode)
+                {
+                    AddNodeNames(ListNodeName, AttachedNode);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The node another one is attached to; -1 for a node of its own.
+        /// </summary>
+        public int GetHoldingNode(int NodeIndex)
+        {
+            IReadOnlyList<NodeInstance> ListNode = AnimatedScene.Armature.LogicalNodes;
+            for (int N = 0; N < NodeIndex; N++)
+            {
+                if (ListNode[N] == ListNode[NodeIndex].VisualParent)
+                {
+                    return N;
+                }
+            }
+
+            return -1;
+        }
+
+        public ModelAnimationLayer CreateAnimationLayer(string AnimationName, List<int> ListNodeIndex)
+        {
+            return new ModelAnimationLayer(ListAnimationName.IndexOf(AnimationName), ListNodeIndex);
+        }
+
+        /// <summary>
+        /// Plays animations on parts of the model over the one it plays, in the order of the list; null removes them. The list is read at each pose:
+        /// give it again once a layer changed, so the pose is built again.
+        /// </summary>
+        public void SetAnimationLayers(List<ModelAnimationLayer> ListLayer)
+        {
+            ListAnimationLayer = ListLayer;
+            AppliedAnimationIndex = int.MinValue;
+        }
+
+        private void ApplyAnimationLayers()
+        {
+            IReadOnlyList<NodeInstance> ListNode = AnimatedScene.Armature.LogicalNodes;
+            foreach (ModelAnimationLayer Layer in ListAnimationLayer)
+            {
+                if (Layer.Weight <= 0)
+                {
+                    continue;
+                }
+
+                foreach (int NodeIndex in Layer.ListNodeIndex)
+                {
+                    NodeInstance LayerNode = ListNode[NodeIndex];
+                    if (Layer.Weight >= 1)
+                    {
+                        LayerNode.SetAnimationFrame(Layer.AnimationIndex, Convert.ToSingle(Layer.Seconds));
+                        continue;
+                    }
+
+                    AffineTransform PreviousPose = LayerNode.LocalTransform.GetDecomposed();
+                    SparseWeight8 PreviousMorph = LayerNode.MorphWeights;
+                    LayerNode.SetAnimationFrame(Layer.AnimationIndex, Convert.ToSingle(Layer.Seconds));
+                    SparseWeight8 LayerMorph = LayerNode.MorphWeights;
+                    LayerNode.LocalTransform = BlendPoses(PreviousPose, LayerNode.LocalTransform.GetDecomposed(), Layer.Weight);
+                    LayerNode.MorphWeights = SparseWeight8.InterpolateLinear(PreviousMorph, LayerMorph, Layer.Weight);
+                }
+            }
+        }
+
+        private static AffineTransform BlendPoses(AffineTransform PreviousPose, AffineTransform NextPose, float Weight)
+        {
+            return new AffineTransform(
+                System.Numerics.Vector3.Lerp(PreviousPose.Scale, NextPose.Scale, Weight),
+                System.Numerics.Quaternion.Slerp(PreviousPose.Rotation, NextPose.Rotation, Weight),
+                System.Numerics.Vector3.Lerp(PreviousPose.Translation, NextPose.Translation, Weight));
+        }
+
         public void SetAnimationPoseSequence(List<AnimationPoseSample> ListPoseSample)
         {
             AnimationPoseSample LastSample = ListPoseSample[ListPoseSample.Count - 1];
@@ -918,7 +1124,6 @@ namespace ProjectEternity.Core.Rendering
             AnimationTime = LastSample.Seconds;
             ListAnimationPoseSample = ListPoseSample;
             AppliedAnimationIndex = int.MinValue;
-            ApplyAnimationFrame();
         }
 
         private void ApplyAnimationPoseSequence()
@@ -945,12 +1150,7 @@ namespace ProjectEternity.Core.Rendering
                 {
                     for (int N = 0; N < ListNode.Count; N++)
                     {
-                        AffineTransform PreviousPose = ArrayPreviousLocalPose[N];
-                        AffineTransform ClipPose = ListNode[N].LocalTransform.GetDecomposed();
-                        ListNode[N].LocalTransform = new AffineTransform(
-                            System.Numerics.Vector3.Lerp(PreviousPose.Scale, ClipPose.Scale, PoseSample.Weight),
-                            System.Numerics.Quaternion.Slerp(PreviousPose.Rotation, ClipPose.Rotation, PoseSample.Weight),
-                            System.Numerics.Vector3.Lerp(PreviousPose.Translation, ClipPose.Translation, PoseSample.Weight));
+                        ListNode[N].LocalTransform = BlendPoses(ArrayPreviousLocalPose[N], ListNode[N].LocalTransform.GetDecomposed(), PoseSample.Weight);
                     }
                 }
             }
@@ -985,10 +1185,6 @@ namespace ProjectEternity.Core.Rendering
 
             if (SelectedAnimationIndex < 0)
             {
-                if (DicNodePose != null || DicMaterialSample != null)
-                {
-                    ApplyAnimationFrame();
-                }
                 return;
             }
 
@@ -1006,8 +1202,6 @@ namespace ProjectEternity.Core.Rendering
             {
                 ApplyTextureFrames();
             }
-
-            ApplyAnimationFrame();
         }
 
         public void PlayAnimation(string Name)
@@ -1048,9 +1242,6 @@ namespace ProjectEternity.Core.Rendering
             {
                 UVAnimationTime = 0;
             }
-
-
-            ApplyAnimationFrame();
         }
 
         public void StopAnimation()
@@ -1067,8 +1258,6 @@ namespace ProjectEternity.Core.Rendering
             {
                 ApplyTextureFrames();
             }
-
-            ApplyAnimationFrame();
         }
 
         public void RestartAnimation()
@@ -1078,7 +1267,6 @@ namespace ProjectEternity.Core.Rendering
                 AnimationTime = 0;
                 UVAnimationTime = 0;
                 ApplyTextureFrames();
-                ApplyAnimationFrame();
             }
         }
 
@@ -1486,6 +1674,11 @@ namespace ProjectEternity.Core.Rendering
                     AnimatedScene.Armature.SetAnimationFrame(SelectedAnimationIndex, Convert.ToSingle(AnimationTime), false);
                 }
 
+                if (ListAnimationLayer != null)
+                {
+                    ApplyAnimationLayers();
+                }
+
                 if (DicNodePose != null)
                 {
                     foreach (KeyValuePair<int, ModelNodePose> Entry in DicNodePose)
@@ -1535,6 +1728,9 @@ namespace ProjectEternity.Core.Rendering
             return Part.BillboardRoot != null;
         }
 
+        /// <summary>
+        /// Poses the model at its current time. Posing is slow, so only a draw or a pose read asks for it, not each time change.
+        /// </summary>
         private void ApplyAnimationFrame(Matrix? BillboardView = null)
         {
             bool TimeChanged = AppliedAnimationIndex != SelectedAnimationIndex || AppliedAnimationTime != AnimationTime;
@@ -2086,6 +2282,15 @@ namespace ProjectEternity.Core.Rendering
         // Draws into the bound target without clearing it. Life Sim weather reads that color and depth afterward.
         public void Draw(GraphicsDevice GraphicsDevice, GameTime GameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity = 1)
         {
+            DrawStage(GraphicsDevice, ModelEffect, View, Projection, World, Opacity, DrawStages.All);
+        }
+
+        /// <summary>
+        /// Draws a part of the model's passes, for a scene whose models are all solid before any of them blends: Solid does the first pass, Blended the ones after it.
+        /// Returns whether the model has parts that blend.
+        /// </summary>
+        public bool DrawStage(GraphicsDevice GraphicsDevice, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity, DrawStages Stage)
+        {
             if (!FloatingPoint.IsFinite(Opacity) || Opacity < 0 || Opacity > 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(Opacity));
@@ -2093,15 +2298,15 @@ namespace ProjectEternity.Core.Rendering
 
             if (Opacity == 0)
             {
-                return;
+                return false;
             }
 
             if (GraphicsDevice == null || ModelEffect == null || Disposed || ListPart.Count == 0)
             {
-                return;
+                return false;
             }
 
-
+            bool DrawsSolid = Stage != DrawStages.Blended;
             BlendState PreviousBlend = GraphicsDevice.BlendState;
             DepthStencilState PreviousDepth = GraphicsDevice.DepthStencilState;
             RasterizerState PreviousRaster = GraphicsDevice.RasterizerState;
@@ -2161,13 +2366,13 @@ namespace ProjectEternity.Core.Rendering
                     {
                         if (Binding.MaterialAlphaMode == VisualEffectAnimation.MaterialAlphaModes.Blend || PartOpacity < 1)
                         {
-                            if (WritesOpaqueDepth(Binding))
+                            if (DrawsSolid && WritesOpaqueDepth(Binding))
                             {
                                 DrawPart(GraphicsDevice, ModelEffect, Binding);
                             }
                             ListTranslucentPart.Add(Binding);
                         }
-                        else
+                        else if (DrawsSolid)
                         {
                             ModelEffect.AlphaFunction = CompareFunction.Always;
                             DrawPart(GraphicsDevice, ModelEffect, Binding);
@@ -2182,7 +2387,7 @@ namespace ProjectEternity.Core.Rendering
                         continue;
                     }
 
-                    if (PartOpacity == 1)
+                    if (DrawsSolid && PartOpacity == 1)
                     {
                         DrawPart(GraphicsDevice, ModelEffect, Binding);
                     }
@@ -2193,6 +2398,11 @@ namespace ProjectEternity.Core.Rendering
                     }
                 }
 
+                bool HasBlendedPart = ListTranslucentPart.Count > 0 || ListAdditivePart.Count > 0;
+                if (Stage == DrawStages.Solid)
+                {
+                    return HasBlendedPart;
+                }
 
                 GraphicsDevice.DepthStencilState = DepthStencilState.DepthRead;
                 if (ListTranslucentPart.Count > 0)
@@ -2235,7 +2445,7 @@ namespace ProjectEternity.Core.Rendering
 
                 if (ListAdditivePart.Count == 0)
                 {
-                    return;
+                    return HasBlendedPart;
                 }
 
                 GraphicsDevice.BlendState = GetAdditiveBlend(GraphicsDevice);
@@ -2245,6 +2455,8 @@ namespace ProjectEternity.Core.Rendering
                     ModelEffect.Alpha = GetPartOpacity(Binding, Opacity);
                     DrawPart(GraphicsDevice, ModelEffect, Binding);
                 }
+
+                return true;
             }
             finally
             {
@@ -2287,6 +2499,7 @@ namespace ProjectEternity.Core.Rendering
             {
                 PointLightWorld = World;
                 PointLightNormalTransform = Matrix.Transpose(Matrix.Invert(World));
+                GpuLightingVersion++;
                 if (!UsesGpuMesh)
                 {
                     UpdateCpuLighting();
@@ -2295,14 +2508,17 @@ namespace ProjectEternity.Core.Rendering
 
             if (UsesGpuMesh)
             {
-                GpuWorldViewProjection = ModelView * Projection;
-                GpuFogVector = GetFogVector(ModelEffect, ModelView);
+                UpdateGpuView(ModelView * Projection, GetFogVector(ModelEffect, ModelView));
                 UpdateGpuLighting();
             }
 
             if (HasCameraFacingParts())
             {
                 ApplyAnimationFrame(ModelView);
+            }
+            else
+            {
+                ApplyAnimationFrame();
             }
         }
 
@@ -2540,9 +2756,8 @@ namespace ProjectEternity.Core.Rendering
             }
 
 
-            if (Binding.TriangleOrder == null)
+            if (Binding.ArrayTriangleSortKey == null)
             {
-                Binding.TriangleOrder = new int[TriangleCount];
                 Binding.ArrayTriangleSortKey = new long[TriangleCount];
                 Binding.SortedIndices = new int[TriangleCount * 3];
             }
@@ -2551,9 +2766,11 @@ namespace ProjectEternity.Core.Rendering
             for (int T = 0; T < TriangleCount; T++)
             {
                 int First = T * 3;
-                Vector3 Center = ArrayVertices[First].Position + ArrayVertices[First + 1].Position + ArrayVertices[First + 2].Position;
-                Binding.TriangleOrder[T] = T;
-                float Depth = Center.X * View.M13 + Center.Y * View.M23 + Center.Z * View.M33;
+                Vector3 PositionA = ArrayVertices[First].Position;
+                Vector3 PositionB = ArrayVertices[First + 1].Position;
+                Vector3 PositionC = ArrayVertices[First + 2].Position;
+                float Depth = (PositionA.X + PositionB.X + PositionC.X) * View.M13 + (PositionA.Y + PositionB.Y + PositionC.Y) * View.M23
+                    + (PositionA.Z + PositionB.Z + PositionC.Z) * View.M33;
                 TriangleDepthBits DepthBits = new TriangleDepthBits();
                 DepthBits.Value = Depth;
                 int OrderedDepth = DepthBits.Bits;
@@ -2566,10 +2783,10 @@ namespace ProjectEternity.Core.Rendering
             }
 
             // View space looks down -Z, so the most negative depth is the farthest triangle.
-            Array.Sort(Binding.ArrayTriangleSortKey, Binding.TriangleOrder);
+            Array.Sort(Binding.ArrayTriangleSortKey);
             for (int T = 0; T < TriangleCount; T++)
             {
-                int First = Binding.TriangleOrder[T] * 3;
+                int First = Convert.ToInt32(Binding.ArrayTriangleSortKey[T] & uint.MaxValue) * 3;
                 Binding.SortedIndices[T * 3] = First;
                 Binding.SortedIndices[T * 3 + 1] = First + 1;
                 Binding.SortedIndices[T * 3 + 2] = First + 2;

@@ -24,16 +24,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private BattleContent BattleAssets;
 
         public ActionPanelBattleItemSelectionPhase(SorcererStreetMap Map)
-            : base(PanelName, Map, ItemCard.ItemCardType)
+            : base(PanelName, Map, null)
         {
             DrawDrawInfo = false;
         }
 
         public ActionPanelBattleItemSelectionPhase(SorcererStreetMap Map, int ActivePlayerIndex, BattleContent BattleAssets)
-            : base(PanelName, Map.ListActionMenuChoice, Map, ActivePlayerIndex, ItemCard.ItemCardType, "End")
+            : base(PanelName, Map.ListActionMenuChoice, Map, ActivePlayerIndex, null, "End")
         {
             DrawDrawInfo = false;
             this.BattleAssets = BattleAssets;
+        }
+
+        public override void OnSelect()
+        {
+            base.OnSelect();
+            if (ActivePlayerIndex == Map.GlobalSorcererStreetBattleContext.InvaderCreature.PlayerIndex)
+            {
+                SorcererStreetAudio.PlayPrepareForBattle(Map);
+            }
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -185,7 +194,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             };
             foreach (Card HandCard in Owner.ListCardInHand)
             {
-                if (HandCard.CardType == ItemCard.ItemCardType && Owner.CanEquipBattleItem(Creature, HandCard, Battle))
+                if (HandCard != Creature && Owner.CanEquipBattleItem(Creature, HandCard, Battle))
                 {
                     ListItem.Add(HandCard);
                 }
@@ -268,24 +277,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 int Y = Convert.ToInt32(Math.Truncate((165 * Ratio)));
                 int BoxX = Constants.Width / 16;
                 int BoxWidth = Constants.Width - Constants.Width / 8;
-                g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), 1f, SpriteEffects.None, 0f);
-                Y += 23;
+                g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), Ratio, SpriteEffects.None, 0f);
+                Y += Convert.ToInt32(Math.Truncate(23 * Ratio));
                 MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Convert.ToInt32(Math.Truncate((185 * Ratio))), 1);
                 Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
                 int IconX = BoxX + Convert.ToInt32(Math.Truncate((30 * Ratio)));
                 Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
                 foreach (Texture2D ActiveIcon in Battle.InvaderCreature.Creature.GetIcons(CardSymbols.Symbols))
                 {
-                    g.Draw(ActiveIcon, new Vector2(IconX, Y), Color.White);
-                    IconX += ActiveIcon.Width + 10;
+                    g.Draw(ActiveIcon, new Vector2(IconX, Y), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+                    IconX += Convert.ToInt32(Math.Truncate((ActiveIcon.Width + 10) * Ratio));
                 }
 
                 IconX = BoxX + BoxWidth - Convert.ToInt32(Math.Truncate((30 * Ratio)));
                 foreach (Texture2D ActiveIcon in Battle.DefenderCreature.Creature.GetIcons(CardSymbols.Symbols))
                 {
-                    IconX -= ActiveIcon.Width;
-                    g.Draw(ActiveIcon, new Vector2(IconX, Y), Color.White);
-                    IconX -= 10;
+                    IconX -= Convert.ToInt32(Math.Truncate(ActiveIcon.Width * Ratio));
+                    g.Draw(ActiveIcon, new Vector2(IconX, Y), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+                    IconX -= Convert.ToInt32(Math.Truncate(10 * Ratio));
                 }
 
                 g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);

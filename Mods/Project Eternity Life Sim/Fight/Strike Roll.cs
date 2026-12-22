@@ -41,13 +41,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public RollCondition LinkedCondition;
         // Persistent damage that ends once the creature no longer has a condition of this name, as pain that lasts while the creature stays sickened. Empty for none.
         public string LastsWithCondition = "";
+        // The only creatures the damage hurts: those with one of these traits, separated by |, as undead for a weapon infused with vitality. Empty for any creature.
+        public string AgainstTraitPaths = "";
         // A persistent damage deals its roll multiplied, then divided, each turn: a basic persistent damage is halved on a success and doubled on a critical failure.
         public int Multiplier = 1;
         public int Divisor = 1;
+        // The creature that inflicted a persistent damage, which deals it each turn. Null when no creature did, as an affliction's.
+        public PlayerCharacter Source;
     }
 
     public class RollCondition
     {
+        // The misfortune applies to every roll it lists while the condition lasts, instead of ending with the first.
+        public bool MisfortuneLasts;
+        // Where the creature stood when it got a condition that lasts until it moves, and the map that point is in.
+        public Vector3 StartPosition;
+        public MapInfo StartFrame;
         public string Name = "";
         public int Value = 1;
         public int Floor;
@@ -105,6 +114,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The actions the extra action of a quickened condition can be used for, separated by |: Strike, Stride, or the path of a capability such as
         // Encounter Actions/Step. Empty for a condition that gives no extra action.
         public string QuickenedActions = "";
+        // The rolls the bearer makes twice, keeping the worse, separated by commas: Attack, Perception, or a skill such as Athletics. Only its next such roll: the
+        // condition ends once it is used (FightRoll.RollCheckNatural). Empty for none.
+        public string Misfortune = "";
         // What the attack that triggered the reaction giving the condition is made with (ReactionTrigger.GetAttackSource): a status penalty to the Same Attack
         // counts only for the attacks with that source, as a recoil's. Empty for a condition given otherwise.
         public string AttackSource = "";
@@ -146,6 +158,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int FlatBonus;
         public int ExtraDamage;
         public int CircumstanceDamageBonus;
+        // The best status bonus to damage rolls the spells affecting the creature that deals the damage give it, as an anthem.
+        public int StatusDamageBonus;
         public int WeaponSpecializationDamage;
         public int ExtraDiceCount;
         public int ExtraFaces;

@@ -26,5 +26,10 @@ namespace ProjectEternity.Editors.RacingMapEditor
         {
             return ShipSimulationSpace.ToSimulationUnits(new System.Numerics.Vector3(WorldVector.X, WorldVector.Y, WorldVector.Z));
         }
+
+        public static System.Numerics.Vector3 ToSimulationAxes(Vector3 WorldVector)
+        {
+            return ShipSimulationSpace.ToSimulationAxes(new System.Numerics.Vector3(WorldVector.X, WorldVector.Y, WorldVector.Z));
+        }
     }
 }

@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
+using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
+using ProjectEternity.Core.Graphics;
 using ProjectEternity.GameScreens.BattleMapScreen;
 using ProjectEternity.GameScreens.SorcererStreetScreen.Online;
 using static ProjectEternity.GameScreens.BattleMapScreen.GameOptionsSelectMapScreen;
@@ -10,6 +13,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class SorcererStreetLobby : LobbyWhite
     {
+        private TextButton ResumeMatchButton;
+        private bool CanResumeMatch;
+
         public SorcererStreetLobby(bool UseOnline)
             : base(UseOnline)
         {
@@ -48,6 +54,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SorcererStreetPlayerUnlockInventory.EnsureUnlockFileReadingStarted();
+
+            float Ratio = Constants.Height / 2160f;
+            ResumeMatchButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Big}{Centered}{Color:65,70,65,255}Resume Match}}", "Deathmatch/Lobby Menu/Interactive/Button Big Color",
+                new Vector2(2084 * Ratio, 384 * Ratio), 4, 1, Ratio, OnButtonOver, ResumeMatch);
         }
 
         public override void Update(GameTime gameTime)
@@ -55,6 +65,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetPlayerUnlockInventory.LoadInventoryAssetsThisFrame();
 
             base.Update(gameTime);
+
+            CanResumeMatch = OnlineGameClient == null && SuspendedMatch.Exists();
+            if (CanResumeMatch)
+            {
+                ResumeMatchButton.Update(gameTime);
+            }
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            base.Draw(g);
+
+            if (CanResumeMatch)
+            {
+                ResumeMatchButton.Draw(g);
+            }
+        }
+
+        private void ResumeMatch()
+        {
+            sndButtonClick.Play();
+            sndBGM.Stop();
+            SuspendedMatch.Resume(ListGameScreen);
         }
 
         protected override void InitOfflinePlayer()

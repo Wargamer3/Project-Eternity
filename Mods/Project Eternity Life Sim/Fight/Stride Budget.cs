@@ -7,9 +7,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     internal sealed class StrideBudget
     {
         private readonly LifeSimMap Grid;
+        private readonly PlayerCharacter Mover;
         // The map the positions of the move are in, and the zones of spells whose ground can be difficult terrain.
         private readonly MapInfo Frame;
         private readonly List<SpellZone> ListZone;
+        // The zones entering or leaving which costs more movement, as a trench, and those of them the move is in.
+        private readonly List<SpellZone> ListEdgedZone;
+        private readonly List<SpellZone> ListEnteredZone;
         private readonly bool RequiresClearTerrain;
         private readonly Vector3 Start;
         private bool LeftStartingTile;
@@ -23,18 +27,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // A Stride shorter than the character's Speed, such as the half Speed of a Sneak.
         internal StrideBudget(PlayerCharacter Character, MapInfo Area, List<SpellZone> ListZone, float Distance)
-            : this(Area, Distance, false, Character.Position, ListZone)
+            : this(Character, Area, ListZone, Distance, Character.Position)
+        {
+        }
+
+        // A Stride measured from where it started, once the character is on its way.
+        internal StrideBudget(PlayerCharacter Character, MapInfo Area, List<SpellZone> ListZone, float Distance, Vector3 Start)
+            : this(Character, Area, Distance, false, Start, ListZone)
         {
             IgnoredTerrainRemaining = PracticeMath.ToUnits(Math.Max(0, Character.Combat.GetIgnoredStrideTerrainFeet()));
         }
 
-        internal StrideBudget(MapInfo Area, float Distance, bool RequiresClearTerrain, Vector3 Start, List<SpellZone> ListZone)
+        internal StrideBudget(PlayerCharacter Mover, MapInfo Area, float Distance, bool RequiresClearTerrain, Vector3 Start, List<SpellZone> ListZone)
         {
+            this.Mover = Mover;
             Frame = Area;
             this.ListZone = ListZone;
             Remaining = Distance;
             this.RequiresClearTerrain = RequiresClearTerrain;
             this.Start = Start;
+            ListEdgedZone = new List<SpellZone>();
+            ListEnteredZone = new List<SpellZone>();
+            foreach (SpellZone ActiveZone in ListZone)
+            {
+                if (ActiveZone.Edge != null)
+                {
+                    ListEdgedZone.Add(ActiveZone);
+                    if (ActiveZone.ContainsPoint(Start, Area))
+                    {
+                        ListEnteredZone.Add(ActiveZone);
+                    }
+                }
+            }
+
             if (Area != null && Area.Kind == GroundKind.Grid && Area.MapMapContainer != null)
             {
                 Grid = Area.MapMapContainer.ActiveMap;
@@ -84,6 +109,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     Surcharge = 0;
                 }
+
+                if (!CrossEdges(Center))
+                {
+                    break;
+                }
+
                 float Allowed = Spend(Distance, Surcharge);
                 Travel += Allowed;
                 if (Allowed < Distance)
@@ -104,10 +135,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Travel;
         }
 
-        // Off a grid, only the zones of spells make the ground difficult. The move is measured foot by foot while there are zones.
+        // Off a grid, only spells make the ground difficult. The move is measured foot by foot while there are zones, or while every ground is difficult for the mover.
         private float AdvanceOffGrid(Vector3 From, Vector3 Offset, float Length)
         {
-            if (ListZone.Count == 0)
+            if (ListZone.Count == 0 && !Mover.Combat.HasFlag(ConditionRules.DifficultGroundFlag))
             {
                 return Spend(Length, 0);
             }
@@ -128,6 +159,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     Surcharge = 0;
                 }
+
+                if (!CrossEdges(Center))
+                {
+                    break;
+                }
+
                 float Allowed = Spend(Distance, Surcharge);
                 Travel += Allowed;
                 if (Allowed < Distance)
@@ -145,21 +182,144 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return !RequiresClearTerrain || CanEnter(Point, GetExtraStrideCost(Point));
         }
 
-        // The extra cost of moving on the ground at the point: the difficult terrain of the grid and of the zones of spells, the worst of them.
+        // The extra cost of moving on the ground at the point: the difficult terrain of the grid, of the zones of spells and of the mover's own condition, the worst of them.
         private int GetExtraStrideCost(Vector3 Point)
         {
             int Surcharge = 0;
-            if (Grid != null)
+            if (Mover.Combat.HasFlag(ConditionRules.DifficultGroundFlag))
             {
-                Surcharge = GridNavGeometry.GetExtraStrideCost(Grid, Point);
+                Surcharge = 1;
+            }
+
+            List<SpellZoneLeveling> ListLeveling = GetLevelingAt(Point);
+            if (Grid != null && ListLeveling.Count == 0)
+            {
+                Surcharge = Math.Max(Surcharge, GridNavGeometry.GetExtraStrideCost(Grid, Point));
             }
 
             foreach (SpellZone ActiveZone in ListZone)
             {
-                Surcharge = Math.Max(Surcharge, ActiveZone.GetExtraStrideCost(Point, Frame));
+                if (ActiveZone.SlowsMovement() && !IsLeveled(ListLeveling, ActiveZone.SourceSpell))
+                {
+                    Surcharge = Math.Max(Surcharge, ActiveZone.GetExtraMoveCost(Mover, false, Point, Frame));
+                }
             }
 
             return Surcharge;
+        }
+
+        // What evens out the ground at the point.
+        private List<SpellZoneLeveling> GetLevelingAt(Vector3 Point)
+        {
+            List<SpellZoneLeveling> ListLeveling = new List<SpellZoneLeveling>();
+            foreach (SpellZone ActiveZone in ListZone)
+            {
+                if (ActiveZone.Leveling != null && ActiveZone.ContainsPoint(Point, Frame))
+                {
+                    ListLeveling.Add(ActiveZone.Leveling);
+                }
+            }
+
+            return ListLeveling;
+        }
+
+        private static bool IsLeveled(List<SpellZoneLeveling> ListLeveling, ActiveSpell TerrainSpell)
+        {
+            foreach (SpellZoneLeveling GroundLeveling in ListLeveling)
+            {
+                if (GroundLeveling.Levels(TerrainSpell))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Spends the movement that the edges of zones between the last point and this one cost, as climbing into a trench or out of it. False when too little is left.
+        private bool CrossEdges(Vector3 Point)
+        {
+            foreach (SpellZone EdgedZone in ListEdgedZone)
+            {
+                bool IsInside = EdgedZone.ContainsPoint(Point, Frame);
+                if (IsInside == ListEnteredZone.Contains(EdgedZone))
+                {
+                    continue;
+                }
+
+                float CrossingUnits = PracticeMath.ToUnits(EdgedZone.Edge.CrossingFeet);
+                if (CrossingUnits > Remaining)
+                {
+                    return false;
+                }
+
+                Remaining -= CrossingUnits;
+                if (IsInside)
+                {
+                    ListEnteredZone.Add(EdgedZone);
+                }
+                else
+                {
+                    ListEnteredZone.Remove(EdgedZone);
+                }
+            }
+
+            return true;
+        }
+
+        // The stretches of the path the move covers, the last one cut where its distance runs out.
+        public List<PathSegment> GetCoveredSegments(List<PathSegment> ListPlannedSegment)
+        {
+            List<PathSegment> ListSegment = new List<PathSegment>();
+            foreach (PathSegment PlannedSegment in ListPlannedSegment)
+            {
+                if (PlannedSegment.Polyline == null || PlannedSegment.Polyline.Count < 2)
+                {
+                    break;
+                }
+
+                bool Ground = PlannedSegment.Kind == Traversal.Walk || PlannedSegment.Kind == Traversal.Run;
+                PathSegment Clipped = new PathSegment();
+                Clipped.Kind = PlannedSegment.Kind;
+                Clipped.RequiredPose = PlannedSegment.RequiredPose;
+                Clipped.Surface = PlannedSegment.Surface;
+                Clipped.Polyline.Add(PlannedSegment.Polyline[0]);
+                for (int P = 1; P < PlannedSegment.Polyline.Count; P++)
+                {
+                    Vector3 From = PlannedSegment.Polyline[P - 1];
+                    Vector3 To = PlannedSegment.Polyline[P];
+                    float Length = Vector3.Distance(From, To);
+                    if (Length <= .001f)
+                    {
+                        continue;
+                    }
+
+                    float Allowed = Advance(From, To, Ground);
+                    if (Allowed < Length - .001f)
+                    {
+                        if (Allowed > .001f)
+                        {
+                            Clipped.Polyline.Add(Vector3.Lerp(From, To, Allowed / Length));
+                        }
+
+                        if (Clipped.Polyline.Count > 1)
+                        {
+                            ListSegment.Add(Clipped);
+                        }
+
+                        return ListSegment;
+                    }
+
+                    Clipped.Polyline.Add(To);
+                }
+
+                if (Clipped.Polyline.Count > 1)
+                {
+                    ListSegment.Add(Clipped);
+                }
+            }
+
+            return ListSegment;
         }
 
         private bool CanEnter(Vector3 Point, int Surcharge)

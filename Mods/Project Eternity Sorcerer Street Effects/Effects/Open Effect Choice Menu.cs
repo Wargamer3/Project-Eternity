@@ -221,12 +221,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private static List<BaseEffect> CopyEffects(List<BaseEffect> ListEffect)
+        private List<BaseEffect> CopyEffects(List<BaseEffect> ListEffect)
         {
             List<BaseEffect> ListCopiedEffect = new List<BaseEffect>(ListEffect.Count);
             foreach (BaseEffect SourceEffect in ListEffect)
             {
-                ListCopiedEffect.Add(SourceEffect.Copy());
+                BaseEffect CopiedEffect = Params.DicEffect[SourceEffect.EffectTypeName].Copy();
+                CopiedEffect.CopyMembers(SourceEffect);
+                ListCopiedEffect.Add(CopiedEffect);
             }
             return ListCopiedEffect;
         }

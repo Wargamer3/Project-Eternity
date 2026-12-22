@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool _ConcealedWhileMoving = false;
         private bool _ConcealedOutsideBrightLight = false;
         private bool _LeavesLocationObvious = false;
+        private bool _Conceals = false;
 
         public SpellVisibilityEffect()
             : base(Name, false)
@@ -30,6 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ConcealedWhileMoving = BR.ReadBoolean();
             _ConcealedOutsideBrightLight = BR.ReadBoolean();
             _LeavesLocationObvious = BR.ReadBoolean();
+            _Conceals = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -38,6 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_ConcealedWhileMoving);
             BW.Write(_ConcealedOutsideBrightLight);
             BW.Write(_LeavesLocationObvious);
+            BW.Write(_Conceals);
         }
 
         public override bool CanActivate()
@@ -52,6 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LastingSpell.ConcealedWhileMoving |= _ConcealedWhileMoving;
             LastingSpell.ConcealedOutsideBrightLight |= _ConcealedOutsideBrightLight;
             LastingSpell.LeavesLocationObvious |= _LeavesLocationObvious;
+            LastingSpell.Conceals |= _Conceals;
             return "Visibility";
         }
 
@@ -62,6 +66,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._ConcealedWhileMoving = _ConcealedWhileMoving;
             NewEffect._ConcealedOutsideBrightLight = _ConcealedOutsideBrightLight;
             NewEffect._LeavesLocationObvious = _LeavesLocationObvious;
+            NewEffect._Conceals = _Conceals;
             return NewEffect;
         }
 
@@ -72,6 +77,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ConcealedWhileMoving = CopyEffect._ConcealedWhileMoving;
             _ConcealedOutsideBrightLight = CopyEffect._ConcealedOutsideBrightLight;
             _LeavesLocationObvious = CopyEffect._LeavesLocationObvious;
+            _Conceals = CopyEffect._Conceals;
         }
 
         #region Properties
@@ -133,6 +139,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _LeavesLocationObvious = value;
+            }
+        }
+
+        [Category("Visibility")]
+        [Description("True when the creatures the spell affects are concealed while it lasts, as a blur.")]
+        [DefaultValue(false)]
+        public bool Conceals
+        {
+            get
+            {
+                return _Conceals;
+            }
+            set
+            {
+                _Conceals = value;
             }
         }
 

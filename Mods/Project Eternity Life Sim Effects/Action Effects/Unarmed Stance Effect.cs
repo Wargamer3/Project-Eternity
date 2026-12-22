@@ -77,6 +77,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Params.Owner.Combat.AddKnownStance(Params.ActivationContext.ActivatedAction, Stance);
+            if (LoadedSpell != null)
+            {
+                Params.Owner.Combat.AddSpellCapability(Params.ActivationContext.ActivatedAction);
+            }
         }
 
         public override void DoWrite(BinaryWriter BW)

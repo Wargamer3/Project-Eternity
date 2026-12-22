@@ -83,6 +83,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The story's progress (the game int flag 0) as RequestCheck last read it: Norune's Dran windmill wish waits for 100.
         /// </summary>
         public int StoryProgress;
+
+        /// <summary>
+        /// The name given to Suzy's shop (the game int flag GeoramaTown.QueensShopNameFlag) as it is while building; 0 for none.
+        /// </summary>
+        public int QueensShopName;
         private const int NoruneWindmillStory = 100;
         private const int NoruneHouseLimit = 7;
 
@@ -100,6 +105,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Vector3 ClipPoint;
         public float ClipDistance;
         public const float NoClip = -1f;
+
+        /// <summary>
+        /// area_visible: which of the town's grids show their parts, as EditAreaClip last left them.
+        /// </summary>
+        private readonly bool[] ArrayAreaShown;
+
+        /// <summary>
+        /// EditAreaClip's box around a grid: from 2 altitude steps under it to 32 above.
+        /// </summary>
+        private const float AreaBoxDepth = 2f;
+        private const float AreaBoxHeight = 32f;
+
+        /// <summary>
+        /// How far ahead of an eye standing over no grid the grids' distances are taken from.
+        /// </summary>
+        private const float ClipLookDistance = 500f;
+
+        /// <summary>
+        /// Matataki's two banks, never shown together, and how far from the eye its parts are drawn.
+        /// </summary>
+        private const int MatatakiFirstBank = 0;
+        private const int MatatakiSecondBank = 2;
+        private const float MatatakiClipDistance = 1200f;
+
+        /// <summary>
+        /// How near one of Queens' grids other than the nearest must be to show.
+        /// </summary>
+        private const float QueensClipDistance = 600f;
 
         /// <summary>
         /// Each villager's talk counter (SV_GRD_NPC.talk_message: 0 never met, 1 met once, then the chat it is at) and flags (2: asked what its
@@ -134,6 +167,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Revision = 0;
             ClipPoint = Vector3.Zero;
             ClipDistance = NoClip;
+            ArrayAreaShown = new bool[GeoramaMapInfo.AreaCount];
+            ShowAllAreas();
             ArrayVillagerTalk = new int[VillagerSaveCount];
             ArrayVillagerFlags = new int[VillagerSaveCount];
             ArrayChip = new int[ChipCount];
@@ -291,6 +326,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool HasPlot(int Plot)
         {
             return Plot >= 0 && Plot < GeoramaMapInfo.PlotCount && ArrayPlotShape[Plot] != null;
+        }
+
+        /// <summary>
+        /// GetAtraMsgNo: the message of a plot's name among its town's; Suzy's shop takes the one of the name it was given.
+        /// </summary>
+        public int GetPlotMessage(int Plot)
+        {
+            int Message = Town.ArrayPartData[Plot].MessageNumber;
+            if (Town.TownNumber == GeoramaTown.QueensTown && Plot == GeoramaTown.QueensShopNamePlot && QueensShopName > 0)
+            {
+                Message += QueensShopName + GeoramaTown.QueensShopNameMessageOffset;
+            }
+
+            return Message;
         }
 
         public GeoramaShape GetPlotShape(int Plot)
@@ -688,6 +737,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// CheckDelete: whether a part stands on the point's cell and may leave it. A fixed river end stays (a bridge on it may go).
+        /// </summary>
+        public bool CanDelete(Vector3 Position)
+        {
+            GeoramaPlacedPart Part = GetPartAt(Position);
+            if (Part == null)
+            {
+                return false;
+            }
+
+            return Part.Subtype == GeoramaMapInfo.PartSubtypes.Bridge || !ListArea[GetAreaIndex(Position)].IsFixedRiverEnd(Position);
+        }
+
+        /// <summary>
         /// CEditGround::DeleteMapParts: the part on the point's cell leaves the grid and goes back to the stock, the roads around it re-tile.
         /// Returns its index, -1 when no part stands there. Plot and Turn are the part's, for picking it up.
         /// </summary>
@@ -703,17 +766,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             GeoramaArea Area = ListArea[AreaIndex];
             int Index = Area.GetPlacedIndex(Position);
-            if (Index < 0 || ArrayPlaced[Index] == null)
+            if (!CanDelete(Position))
             {
                 return NoPlacement;
             }
 
             GeoramaPlacedPart DeletedPart = ArrayPlaced[Index];
-            // CheckDelete: a fixed river end stays (a bridge on it may go).
-            if (DeletedPart.Subtype != GeoramaMapInfo.PartSubtypes.Bridge && Area.IsFixedRiverEnd(Position))
-            {
-                return NoPlacement;
-            }
 
             GeoramaPartState State = ArrayPartState[DeletedPart.Plot];
             State.Placed = Math.Max(State.Placed - 1, 0);
@@ -765,6 +823,108 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Turn = DeletedPart.Turn;
             ++Revision;
             return Index;
+        }
+
+        /// <summary>
+        /// Whether the parts standing on the grid show; those on none always do.
+        /// </summary>
+        public bool IsAreaShown(int AreaIndex)
+        {
+            return AreaIndex < 0 || AreaIndex >= ArrayAreaShown.Length || ArrayAreaShown[AreaIndex];
+        }
+
+        /// <summary>
+        /// EditAreaClip while building (its range below 0): every grid shows and nothing is clipped.
+        /// </summary>
+        public void ClearAreaClip()
+        {
+            ShowAllAreas();
+            ClipDistance = NoClip;
+        }
+
+        private void ShowAllAreas()
+        {
+            for (int A = 0; A < ArrayAreaShown.Length; ++A)
+            {
+                ArrayAreaShown[A] = true;
+            }
+        }
+
+        /// <summary>
+        /// EditAreaClip while walking, talking or in an event: Matataki shows only the nearer of its two banks and, unless a script clips
+        /// closer, the parts within 1200 of the eye; Queens shows the grid nearest to what the camera looks at and those within 600 of it. The
+        /// other towns show them all, the grids out of the picture being nothing to draw anyway.
+        /// </summary>
+        public void ClipAreas(Vector3 Eye, Vector3 Target, BoundingFrustum ViewFrustum)
+        {
+            ShowAllAreas();
+            if (Town.TownNumber != GeoramaTown.MatatakiTown && Town.TownNumber != GeoramaTown.QueensTown)
+            {
+                return;
+            }
+
+            if (GetAreaIndex(Eye) < 0)
+            {
+                Vector3 Forward = Target - Eye;
+                Forward.Y = 0f;
+                if (Forward.LengthSquared() > 0f)
+                {
+                    Forward.Normalize();
+                }
+
+                Target = Eye + Forward * ClipLookDistance;
+            }
+
+            int NearestArea = -1;
+            bool[] ArrayInView = new bool[ArrayAreaShown.Length];
+            float[] ArrayDistance = new float[ArrayAreaShown.Length];
+            for (int A = 0; A < ListArea.Count && A < ArrayAreaShown.Length; ++A)
+            {
+                GeoramaArea Area = ListArea[A];
+                Vector3 Minimum = Area.Origin - new Vector3(0f, AreaBoxDepth * Area.UnitAltitude, 0f);
+                Vector3 Maximum = Minimum + new Vector3(Area.UnitSize * Area.Columns, AreaBoxHeight * Area.UnitAltitude, Area.UnitSize * Area.Rows);
+                ArrayInView[A] = ViewFrustum.Intersects(new BoundingBox(Minimum, Maximum));
+                ArrayDistance[A] = -1f;
+                if (!ArrayInView[A])
+                {
+                    continue;
+                }
+
+                Vector2 Nearest = new Vector2(MathHelper.Clamp(Target.X, Minimum.X, Maximum.X), MathHelper.Clamp(Target.Z, Minimum.Z, Maximum.Z));
+                ArrayDistance[A] = Vector2.Distance(Nearest, new Vector2(Target.X, Target.Z));
+                if (NearestArea < 0 || ArrayDistance[A] < ArrayDistance[NearestArea])
+                {
+                    NearestArea = A;
+                }
+            }
+
+            if (Town.TownNumber == GeoramaTown.QueensTown)
+            {
+                for (int A = 0; A < ListArea.Count && A < ArrayAreaShown.Length; ++A)
+                {
+                    ArrayAreaShown[A] = A == NearestArea || (ArrayDistance[A] > 0f && ArrayDistance[A] < QueensClipDistance);
+                }
+
+                return;
+            }
+
+            if (ListArea.Count > MatatakiSecondBank)
+            {
+                if (ArrayDistance[MatatakiFirstBank] > ArrayDistance[MatatakiSecondBank])
+                {
+                    ArrayAreaShown[MatatakiFirstBank] = !ArrayInView[MatatakiSecondBank];
+                }
+                else
+                {
+                    ArrayAreaShown[MatatakiSecondBank] = !ArrayInView[MatatakiFirstBank];
+                }
+            }
+
+            if (ClipDistance < 0f || ClipDistance >= MatatakiClipDistance)
+            {
+                ClipPoint = Eye;
+                ClipDistance = MatatakiClipDistance;
+            }
         }
 
         /// <summary>

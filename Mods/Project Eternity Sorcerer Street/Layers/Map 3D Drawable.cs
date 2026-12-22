@@ -20,6 +20,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         const float CameraDistance = 500;
         const float TileModelSize = 39.3701f;
         const float CreatureOffsetInNativeUnits = 8;
+        const float CreatureVisibleRadiusInTiles = 3;
 
         private SorcererStreetMap Map;
 
@@ -37,10 +38,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Dictionary<Vector4, List<Tile3D>> DicDrawablePointPerColor;
         private List<Tile3D> ListPathArrow;
         private Dictionary<string, Vector3> DicDamageNumberByPosition;
-        private Dictionary<string, Animated3DModel> DicTileModelByPath;
+        private Dictionary<string, SceneryModel> DicTileModelByPath;
         private Dictionary<string, Animated3DModel> DicCreatureModelByPath;
         private List<PlacedTileModel> ListPlacedTileModel;
-        private AnimatedModelDrawBatch TileModelBatch;
+        private SceneryModelDrawBatch TileModelBatch;
         private AlphaTestEffect TileModelEffect;
         private bool IsBoardRebuildPending;
 
@@ -56,7 +57,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Map3DDrawable(SorcererStreetMap Map, LayerHolderSorcererStreet LayerManager, GraphicsDevice g)
         {
             ListIgnoredTerrain = new List<DrawableTile>();
-            DicTileModelByPath = new Dictionary<string, Animated3DModel>();
+            DicTileModelByPath = new Dictionary<string, SceneryModel>();
             DicCreatureModelByPath = new Dictionary<string, Animated3DModel>();
             ListPlacedTileModel = new List<PlacedTileModel>();
             DicTileBorder = new Dictionary<Texture2D, Tile3DHolder>();
@@ -78,7 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ColorEffect.Parameters["t0"].SetValue(GameScreen.sprPixel);
 
                 PolygonEffect = new BasicEffect(g);
-                TileModelBatch = new AnimatedModelDrawBatch(g);
+                TileModelBatch = new SceneryModelDrawBatch(g);
                 TileModelEffect = new AlphaTestEffect(g);
 
                 PolygonEffect.TextureEnabled = true;
@@ -174,34 +175,48 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private Animated3DModel GetTileModel(SorcererStreetMap Map, string TileModelPath)
+        private SceneryModel GetTileModel(SorcererStreetMap Map, string TileModelPath)
         {
-            Animated3DModel TileModel;
+            SceneryModel TileModel;
             if (DicTileModelByPath.TryGetValue(TileModelPath, out TileModel))
             {
                 return TileModel;
             }
 
-            TileModel = new Animated3DModel(GameScreen.GraphicsDevice, Map.Content, ContentPaths.GetReadPath("Content/" + TileModelPath), null, Map.GetModelLighting());
-            TileModel.IsLooping = true;
-            if (TileModel.AnimationNames.Count > 0)
-            {
-                TileModel.PlayAnimation(0);
-            }
-
+            TileModel = new SceneryModel(GameScreen.GraphicsDevice, ContentPaths.GetReadPath("Content/" + TileModelPath), Map.GetModelLighting());
             DicTileModelByPath.Add(TileModelPath, TileModel);
             return TileModel;
         }
 
-        public void PreloadCreatureModels(Player BookOwner)
+        public void PreloadCreatureModels()
         {
-            for (int C = 0; C < BookOwner.ListCardInDeck.Count; C++)
+            List<SorcererStreetUnit> ListCreaturePiece = new List<SorcererStreetUnit>();
+            foreach (Player BookOwner in Map.ListPlayer)
             {
-                CreatureCard BookCreature = BookOwner.GetCreatureInDeck(C);
-                if (BookCreature != null)
+                for (int C = 0; C < BookOwner.ListCardInDeck.Count; C++)
                 {
-                    BindCreatureModel(BookCreature.GamePiece);
+                    CreatureCard BookCreature = BookOwner.GetCreatureInDeck(C);
+                    if (BookCreature != null)
+                    {
+                        ListCreaturePiece.Add(BookCreature.GamePiece);
+                    }
                 }
+            }
+
+            // Every file starts being read before the first model is made, so the processors decode them side by side.
+            ModelLibrary CreatureLibrary = new ModelLibrary();
+            foreach (SorcererStreetUnit CreaturePiece in ListCreaturePiece)
+            {
+                CreatureLibrary.Read(CreaturePiece.GltfPath);
+            }
+
+            foreach (SorcererStreetUnit CreaturePiece in ListCreaturePiece)
+            {
+                if (!DicCreatureModelByPath.ContainsKey(CreaturePiece.GltfPath))
+                {
+                    DicCreatureModelByPath.Add(CreaturePiece.GltfPath, SorcererStreetGltf.LoadBoardModel(Map.Content, CreatureLibrary.Read(CreaturePiece.GltfPath)));
+                }
+                BindCreatureModel(CreaturePiece);
             }
         }
 
@@ -435,7 +450,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            foreach (Animated3DModel ActiveTileModel in DicTileModelByPath.Values)
+            foreach (SceneryModel ActiveTileModel in DicTileModelByPath.Values)
             {
                 ActiveTileModel.Update(gameTime);
             }
@@ -706,6 +721,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             IsBoardRebuildPending = true;
         }
 
+        public void UpdateTileLighting()
+        {
+            foreach (SceneryModel ActiveTileModel in DicTileModelByPath.Values)
+            {
+                ActiveTileModel.UpdateLighting();
+            }
+        }
+
         public void Unload()
         {
             if (!Map.IsServer)
@@ -719,7 +742,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     BorderHolder.Unload();
                 }
 
-                foreach (Animated3DModel TileModel in DicTileModelByPath.Values)
+                foreach (SceneryModel TileModel in DicTileModelByPath.Values)
                 {
                     TileModel.Dispose();
                 }
@@ -1012,7 +1035,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void DrawTileModels(Matrix View)
         {
-            TileModelBatch.Begin(View, PolygonEffect.Projection, ModelTransparencyModes.SeparatePasses);
+            TileModelBatch.Begin(View, PolygonEffect.Projection);
 
             foreach (PlacedTileModel ActivePlacedTileModel in ListPlacedTileModel)
             {
@@ -1222,6 +1245,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void DrawCreatures(CustomSpriteBatch g, Matrix View)
         {
+            BoundingFrustum CameraFrustum = new BoundingFrustum(View * PolygonEffect.Projection);
             foreach (TerrainSorcererStreet DefendingTerrain in Map.ListSummonedCreature)
             {
                 Vector3 SpellScale = Vector3.One;
@@ -1233,6 +1257,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SorcererStreetUnit Piece = DefendingTerrain.DefendingCreature.GamePiece;
                 Matrix World = Matrix.CreateScale(Map.CreatureActions.GetScale(DefendingTerrain.DefendingCreature) * SpellScale) * GetCreatureWorld(Map, DefendingTerrain.DefendingCreature, GetBoardModelScale(Map, DefendingTerrain.DefendingCreature.BoardScale));
                 BindCreatureModel(Piece);
+                if (!CameraFrustum.Intersects(new BoundingSphere(World.Translation, CreatureVisibleRadiusInTiles * Map.TileSize.X)))
+                {
+                    continue;
+                }
+
                 Piece.DrawBoardModel(View, PolygonEffect.Projection, SorcererStreetGltf.Board(World));
             }
 

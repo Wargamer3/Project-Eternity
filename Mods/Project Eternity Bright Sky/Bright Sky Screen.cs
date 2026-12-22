@@ -195,6 +195,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Program 100's fade in once the floor's start functions end (_FADE_IN(30)).
         /// </summary>
         private const int StartFadeInTicks = 30;
+        private const int WalkInFadeOutTicks = 10;
 
         /// <summary>
         /// A map character loads the info.cfg of its character file (SetNPC's LoadPackData2), and _SET_MOTION_OBJHDL's flags stop it (1), hold
@@ -242,6 +243,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _GET_OLD_MAPNO after the title's Continue: OldMapNo -1 at boot, plus 1.
         /// </summary>
         private const int TitleOldMapNumber = 0;
+
+        /// <summary>
+        /// _GET_OLD_MAPNO in Norune right after the opening: map 400, plus 1. The village's program 128 puts Toan where the party was.
+        /// </summary>
+        private const int OpeningOldMapNumber = 401;
+
+        /// <summary>
+        /// The new game's first map, Norune Village (MapJump(0, -1)), counted from 1, and the dungeon it belongs to.
+        /// </summary>
+        private const int FirstMapNumber = 1;
+        private const int FirstMapDungeon = 0;
 
         /// <summary>
         /// InitMenuMove's "demon shaft On": once the game is cleared, a world map opened after s30 was visited (40 from 0) marks s50 (60) visited.
@@ -324,6 +336,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const string VillagerMarkPackPath = "gedit/system/esys.pak";
         private const string TalkMarkModelName = "cursor01.mds";
+
+        /// <summary>
+        /// The town's treasure box (TreasureCursor) and the one that opens (TreasureCursorOpen), of the villager marks' pack.
+        /// </summary>
+        private const string TownBoxModelName = "ibox_0.mds";
+        private const string TownOpenBoxModelName = "ibox_1.mds";
+
+        /// <summary>
+        /// CSaveData's map flags (GetMapInitFlag and GetMapFlag), kept with the game's flags past all of the game's own: for each map, the
+        /// flags it knows, then the flags set.
+        /// </summary>
+        private const int FirstMapFlagNumber = 100000;
+        private const int MapFlagNumbersPerMap = 2000;
+        private const int SetMapFlagShift = 1000;
+
+        /// <summary>
+        /// The Treant's clearing before (gedit/s33) and after the flood (s13) shares its five boxes' flags (EdGetMapFlag).
+        /// </summary>
+        private const int TreantFloodedMap = 13;
+        private const int TreantDryMap = 33;
+        private const int TreantFirstBoxFlag = 360;
+        private const int TreantLastBoxFlag = 364;
+
+        /// <summary>
+        /// The dungeons whose floors the towns' boxes wait for.
+        /// </summary>
+        private const int TownBoxDungeonCount = 5;
         private const string FarMarkModelName = "cursor02.mds";
         private const float VillagerMarkLift = 2f;
         private const float FarMarkScale = 2.5f;
@@ -398,13 +437,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private DungeonEntranceMenu EntranceMenu;
         private DungeonFloorSetup FloorSetup;
         private int DungeonIndex;
-        private string FloorGateKeyName;
+        private int FloorGateKeyItem;
+
+        /// <summary>
+        /// SetGateKeyStack: the gate keys monsters of the floor dropped already; each falls once.
+        /// </summary>
+        private readonly List<string> ListDroppedGateKeyName;
         private readonly Random GameRandom;
 
         /// <summary>
         /// The draws' own randoms (a shaking shot's offset), apart from the game's so that drawing more or less often changes nothing it does.
         /// </summary>
         private readonly Random DrawRandom;
+
+        /// <summary>
+        /// EdWind: the wind outdoors, on the player's cloths and the events'.
+        /// </summary>
+        private readonly DungeonWind TownWind;
+
+        /// <summary>
+        /// The map the player's cloths last stepped on: they start over from rest on another.
+        /// </summary>
+        private DungeonFloor ClothFloor;
 
         /// <summary>
         /// EdThunderEffect on Dark Heaven Castle's maps.
@@ -455,6 +509,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly DungeonPellets Pellets;
         private readonly DungeonHealingWater HealingWater;
         private readonly DungeonRunDust RunDust;
+
+        /// <summary>
+        /// The pictures of the towns' chimney smoke and waterfall spray.
+        /// </summary>
+        private Texture2D SmokeSheet;
+        private Texture2D SpraySheet;
         private readonly DungeonFlameBar FlameBar;
 
         /// <summary>
@@ -484,12 +544,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private readonly DungeonDayBanner DayBanner;
         private Texture2D DayBannerSheet;
+        private Texture2D NamePlateSheet;
+        private Texture2D BuildCursorSheet;
         private int TownDay;
 
         /// <summary>
         /// CDngStatusData::party_size, which the scripts read and set (_SGET_PARTY_NUM, _SSET_PARTY_NUM).
         /// </summary>
         private int StoryPartyCount;
+
+        /// <summary>
+        /// Fishing in the towns, and what the save keeps of it.
+        /// </summary>
+        private FishingGame Fishing;
+        private FishingRecords FishingRecords;
         private const float NewDayClock = 8.5f;
         private const int DayLimit = 9998;
 
@@ -549,8 +617,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private GameTime LastGameTime;
         private double TickTimeLeft;
         private int FloorNumber;
-        private bool HasGateKey;
-        private bool IsGateMessageShown;
         private bool IsDungeonCleared;
         private DungeonLimitZone.LimitZones LimitZone;
         private DungeonFloorTitle FloorTitle;
@@ -562,6 +628,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float SpinTime;
         private DungeonBoxScene BoxScene;
         private DungeonAtlaScene AtlaScene;
+        private DungeonKeyScene KeyScene;
         private CharacterModel AtlaBallModel;
         private CharacterModel EventMarkerModel;
         private CharacterModel CursorModel;
@@ -637,6 +704,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Program 100 fades the floor in (_FADE_IN(30)) after its start functions, unless it runs a scene, which fades in itself.
         /// </summary>
         private bool IsStartFadeInPending;
+
+        /// <summary>
+        /// The scene the floor's start plays after its functions (DungeonStartScene), or null; and whether the floor's play still has to begin
+        /// after what the start runs (program 100's _GO_DUNGEON).
+        /// </summary>
+        private DungeonStartScene PendingStartScene;
+        private bool IsFloorPlayPending;
+
+        /// <summary>
+        /// Whether the floor's start walks in from the stairs (DungeonFloorSetup.HasStairWalkIn), and whether the fade out between it and a
+        /// start scene runs.
+        /// </summary>
+        private bool IsWalkInPlayed;
+        private bool IsWalkInFadingOut;
 
         /// <summary>
         /// The game's story flags the scripts set (_SSET_GAME_FLAG), such as 111 once the Killer Snake is beaten.
@@ -733,6 +814,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private byte[] ArraySystemMessage;
 
         /// <summary>
+        /// The town's own help messages (editsys.bin), the building mode's among them.
+        /// </summary>
+        private byte[] ArrayEditHelpMessage;
+
+        /// <summary>
         /// Each town's georama as the save keeps it between visits (EditSave / EditLoad), by its number, made at the first visit or the first Atla
         /// taken for it.
         /// </summary>
@@ -765,6 +851,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int ResumeMapNumber;
         private float ResumeClock;
         private CharacterModel TalkMarkModel;
+        private CharacterModel TownBoxModel;
+        private CharacterModel TownOpenBoxModel;
+        private readonly DungeonTownBoxOpening TownBoxOpening;
         private CharacterModel FarMarkModel;
         private float FarMarkBob;
         private byte[] ArrayNameMessage;
@@ -804,6 +893,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private const string EventItemBoardSheetName = "eventmnu";
 
+        /// <summary>
+        /// The storybook, the name board and the opening of a new game while they play, else null; and whether the screen starts with them.
+        /// </summary>
+        private NewGameStory Story;
+        private bool IsNewGameWanted;
+
+        /// <summary>
+        /// The game's title while it is shown, over the entrance board, else null.
+        /// </summary>
+        private TitleScreen Title;
+
+        /// <summary>
+        /// The movie the title shows when left alone, while it plays, else null.
+        /// </summary>
+        private AttractPlayer Attract;
+
+        /// <summary>
+        /// The name board _NAME_REGISTRY opens in a town as a character joins.
+        /// </summary>
+        private AllyNaming AllyNaming;
+
+        /// <summary>
+        /// Whether a game was started or loaded here: a new game then needs a screen of its own, with nothing of this one.
+        /// </summary>
+        private bool IsGameStarted;
+
         static BrightSkyScreen()
         {
             TrapBombOffset = new Vector3(0f, 16f, -3f);
@@ -832,13 +947,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DungeonEntryCount = 0;
             TownDay = 0;
             StoryPartyCount = 1;
+            FishingRecords = new FishingRecords();
             ResumeMapNumber = 0;
             ResumeClock = 0f;
             DungeonIndex = 0;
             FloorSetup = ListDungeonSetup[DungeonIndex];
-            FloorGateKeyName = string.Empty;
+            FloorGateKeyItem = 0;
+            ListDroppedGateKeyName = new List<string>();
             EntranceMenu = null;
             DrawRandom = new Random();
+            TownWind = new DungeonWind(DrawRandom);
+            ClothFloor = null;
             Thunder = new DungeonThunder();
             IsGameCleared = BrightSkySaveFile.ReadGameClear();
             IsEndingSave = false;
@@ -874,6 +993,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListPendingStartFunction = new List<int>();
             PendingStartProgram = DungeonInterludeFloor.NoProgram;
             IsStartFadeInPending = false;
+            PendingStartScene = null;
+            IsFloorPlayPending = false;
             RubyElement = 0;
             RubyElementConfigPath = string.Empty;
             ListBlast = new List<DungeonBlast>();
@@ -926,6 +1047,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayEditMenuMessage = null;
             ArrayAtlaMessage = null;
             ArraySystemMessage = null;
+            ArrayEditHelpMessage = null;
             TownStorage = null;
             ActiveShop = null;
             Storage = new ItemStorage();
@@ -934,6 +1056,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayShopMenuMessage = null;
             ArrayShopKeeperMessage = null;
             TalkMarkModel = null;
+            TownBoxModel = null;
+            TownOpenBoxModel = null;
+            TownBoxOpening = new DungeonTownBoxOpening();
             FarMarkModel = null;
             FarMarkBob = FarMarkBobStart;
             ArrayNameMessage = null;
@@ -944,6 +1069,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             LastGameTime = new GameTime();
             Message = string.Empty;
+            Story = null;
+            Title = null;
+            Attract = null;
+            IsNewGameWanted = false;
+            IsGameStarted = false;
+        }
+
+        /// <summary>
+        /// The screen that takes the place of one already played on: it opens on the storybook. The clear flag outlives the new game.
+        /// </summary>
+        private BrightSkyScreen(bool IsGameCleared)
+            : this()
+        {
+            this.IsGameCleared = IsGameCleared;
+            IsNewGameWanted = true;
         }
 
         public override void Load()
@@ -968,7 +1108,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            EventItemWindow = new EventItemWindow(Interface, Interface.GetCharacterSheet(GraphicsDevice, EventItemBoardSheetName, ListLoadError));
+            SmokeSheet = Interface.GetCharacterSheet(GraphicsDevice, DungeonTownPuffs.SmokeSheetName, ListLoadError);
+            SpraySheet = Interface.GetCharacterSheet(GraphicsDevice, DungeonTownPuffs.SpraySheetName, ListLoadError);
+            EventItemWindow = new EventItemWindow(Interface, Interface.GetCharacterSheet(GraphicsDevice, EventItemBoardSheetName, ListLoadError),
+                Interface.GetCharacterSheet(GraphicsDevice, FishingContent.BaitSheetName, ListLoadError), ReadDataFile(FishingContent.RefusalMessagePath));
             FloorTitle = new DungeonFloorTitle();
             FloorTitleSheet = null;
 
@@ -977,11 +1120,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LensFlare = new DungeonLensFlare(GraphicsDevice);
             LensFlareSheet = null;
             DayBannerSheet = null;
+            NamePlateSheet = null;
+            BuildCursorSheet = null;
             BeeSheet = null;
             IsLensFlareShown = false;
             Shadows = new DungeonShadows(GraphicsDevice);
             EventMarkerModel = GetCharacterModel(BrightSkyContent.GetPackedModelPath(DungeonBoxScene.EffectPackPath, EventMarkerModelName));
             TalkMarkModel = GetCharacterModel(BrightSkyContent.GetPackedModelPath(VillagerMarkPackPath, TalkMarkModelName));
+            TownBoxModel = GetCharacterModel(BrightSkyContent.GetPackedModelPath(VillagerMarkPackPath, TownBoxModelName));
+            TownOpenBoxModel = GetCharacterModel(BrightSkyContent.GetPackedModelPath(VillagerMarkPackPath, TownOpenBoxModelName));
             Talk.Bubble.LoadContent(GraphicsDevice);
             TownShop = new ItemShop(Interface, GameRandom);
             TownShop.Keeper.Bubble.LoadContent(GraphicsDevice);
@@ -992,6 +1139,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayEditMenuMessage = ReadDataFile(GeoramaMenuFiles.MenuMessagePath);
             ArrayAtlaMessage = ReadDataFile(GeoramaMenuFiles.BoardMessagePath);
             ArraySystemMessage = ReadDataFile(GeoramaMenuFiles.SystemMessagePath);
+            ArrayEditHelpMessage = ReadDataFile(FishingContent.HelpMessagePath);
             TownStorage.Keeper.Bubble.LoadContent(GraphicsDevice);
             ArrayShopMenuMessage = ReadDataFile(ItemShop.MenuMessagePath);
             ArrayShopKeeperMessage = ReadDataFile(ItemShop.KeeperMessagePath);
@@ -1006,6 +1154,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
             CursorModel = GetCharacterModel(BrightSkyContent.GetLooseModelPath(CursorModelPath));
             AtlaBallModel = GetCharacterModel(BrightSkyContent.GetLooseModelPath(DungeonAtlaBalls.BallModelPath));
+            KeyScene = new DungeonKeyScene();
             AtlaScene = new DungeonAtlaScene(GetCharacterModel(BrightSkyContent.GetCharacterModelPath(DungeonAtlaScene.EffectModelPath)));
             StolenItemModel = GetCharacterModel(BrightSkyContent.GetPackedModelPath(DungeonBoxScene.EffectPackPath, StolenItemModelName));
             EscapeModel = GetCharacterModel(BrightSkyContent.GetCharacterModelPath(EscapeModelPath));
@@ -1050,7 +1199,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MiniMapSheet = null;
             DungeonPartyMember StartingMember = ArrayMember[FirstMember];
             Menu = new ItemMenu(Interface, Pack, GetWeaponStock(StartingMember.StartingWeapon.Owner), StartingMember.StartingWeapon, GameRandom,
-                StartingMember.Character.Name);
+                StartingMember.Name);
             MenuBar = new DungeonMenu(Interface, Menu, new EscapeMenu(Interface, Pack, FindEscapePowder()), new AlliesMenu(Interface), OptionPage);
             MenuBar.ArrayMenuMessage = ArrayEditMenuMessage;
             MenuBar.ArrayBoardMessage = ArrayAtlaMessage;
@@ -1075,6 +1224,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             ExitWindow = new DungeonExitWindow(Interface, ArrayTownSheet);
+            AllyNaming = new AllyNaming();
             LoadBoard = new SaveBoardMenu(Interface);
             LoadBoard.LoadSheets(GraphicsDevice, ListLoadError);
             Options.Load();
@@ -1082,14 +1232,309 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EntranceMenu.ContinueSheet = LoadBoard.Sheet;
             EntranceMenu.HasContinue = BrightSkySaveFile.HasAnySave();
             EntranceMenu.IsDemonShaftShown = IsGameCleared;
+            EntranceMenu.HasNewGame = File.Exists(BrightSkyContent.DataPath + OpeningContent.StorybookMessagePath);
+            if (IsNewGameWanted)
+            {
+                IsNewGameWanted = false;
+                StartNewGame();
+                return;
+            }
+
             if (EntranceMenu.HasContinue)
             {
                 EntranceMenu.Open(DungeonEntranceMenu.ContinueRow);
+            }
+            else if (EntranceMenu.HasNewGame)
+            {
+                EntranceMenu.Open(DungeonEntranceMenu.NewGameRow);
             }
             else
             {
                 EntranceMenu.Open(DungeonIndex);
             }
+
+            OpenTitle();
+        }
+
+        /// <summary>
+        /// The sound system the story's own sounds play on, or null when there is none.
+        /// </summary>
+        private FMOD.SoundSystem GetStorySoundSystem()
+        {
+            if (FMODSystem != null && FMOD.SoundSystem.AudioFound)
+            {
+                return FMODSystem;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// GAME_MODE_TITLE: the title from its start, the entrance board waiting under it.
+        /// </summary>
+        private void OpenTitle()
+        {
+            CloseTitle();
+            Title = new TitleScreen(GraphicsDevice, Content, Interface, GetStorySoundSystem(), GameRandom, ListLoadError);
+        }
+
+        private void CloseTitle()
+        {
+            CloseAttract();
+            if (Title != null)
+            {
+                Title.Release();
+                Title = null;
+            }
+        }
+
+        private void CloseAttract()
+        {
+            if (Attract != null)
+            {
+                Attract.Release();
+                Attract = null;
+            }
+        }
+
+        /// <summary>
+        /// The movie the title shows by itself; the title starts again once it is over or left.
+        /// </summary>
+        private void UpdateAttract(GameTime gameTime)
+        {
+            int PressedPad = GetStoryPadBits(true);
+            Attract.Update(gameTime, (PressedPad & NameEntry.PadStart) != 0, (PressedPad & (NameEntry.PadCross | NameEntry.PadCircle)) != 0);
+            if (Attract.IsDone)
+            {
+                CloseAttract();
+                Title.Start();
+            }
+        }
+
+        /// <summary>
+        /// The title's frame: the save board or the options over it, else its own pads and what it asks for.
+        /// </summary>
+        private void UpdateTitle(GameTime gameTime)
+        {
+            if (Attract != null)
+            {
+                UpdateAttract(gameTime);
+                return;
+            }
+
+            if (LoadBoard.IsOpen || OptionPage.IsOpen)
+            {
+                Title.Update(gameTime, 0, 0);
+                if (LoadBoard.IsOpen)
+                {
+                    UpdateLoadBoard();
+                }
+                else
+                {
+                    UpdateTitleOptions();
+                }
+
+                return;
+            }
+
+            Title.Update(gameTime, GetStoryPadBits(false), GetStoryPadBits(true));
+            TitleScreen.Results TitleResult = Title.Result;
+            Title.Result = TitleScreen.Results.None;
+            switch (TitleResult)
+            {
+                case TitleScreen.Results.NewGame:
+                    CloseTitle();
+                    StartNewGame();
+                    break;
+
+                case TitleScreen.Results.Load:
+                    OpenLoadBoard();
+                    break;
+
+                case TitleScreen.Results.Options:
+                    OptionPage.Open();
+                    break;
+
+                case TitleScreen.Results.Attract:
+                    Attract = new AttractPlayer(GraphicsDevice, Content, Interface, new DungeonDefinition(ListDungeonSetup[FirstMapDungeon].DungeonPath),
+                        GetStorySoundSystem(), GameRandom, ListLoadError);
+                    break;
+
+                case TitleScreen.Results.Leave:
+                    CloseTitle();
+                    break;
+            }
+        }
+
+        private void UpdateTitleOptions()
+        {
+            OptionPage.Update(GetShopPadBits());
+            if (OptionPage.SoundToPlay != SaveBoardMenu.NoSound)
+            {
+                Player.Sounds.Play(OptionPage.SoundToPlay);
+                OptionPage.SoundToPlay = SaveBoardMenu.NoSound;
+            }
+
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.PlayRequests(Player.Sounds, Vector3.Zero, Vector3.UnitX);
+            }
+            else
+            {
+                Player.Sounds.ClearRequests();
+            }
+
+            if (!OptionPage.IsOpen)
+            {
+                WriteOptions();
+                Title.ReturnToMenu();
+            }
+        }
+
+        /// <summary>
+        /// The options the page left are saved and take effect.
+        /// </summary>
+        private void WriteOptions()
+        {
+            OptionPage.IsWritten = false;
+            Options.Save();
+            ApplyOptions();
+        }
+
+        /// <summary>
+        /// Continue: the board of the saved games, which may hold a cleared one.
+        /// </summary>
+        private void OpenLoadBoard()
+        {
+            IsGameCleared |= BrightSkySaveFile.ReadGameClear();
+            LoadBoard.Open(SaveBoardMenu.MenuModes.Load, BrightSkySaveFile.ReadAll(), BrightSkySaveFile.ReadLastSlot(), ArrayEditMenuMessage);
+        }
+
+        /// <summary>
+        /// StartNewGame: the storybook opens, over a game with nothing done yet.
+        /// </summary>
+        private void StartNewGame()
+        {
+            if (IsGameStarted)
+            {
+                PushScreen(new BrightSkyScreen(IsGameCleared));
+                RemoveScreen(this);
+                return;
+            }
+
+            Story = new NewGameStory(GraphicsDevice, Content, Interface, new DungeonDefinition(ListDungeonSetup[FirstMapDungeon].DungeonPath), GetStorySoundSystem(),
+                GetCharacterNames(), ArraySystemMessage, GameRandom, ListLoadError);
+        }
+
+        /// <summary>
+        /// The storybook, the name board or the opening, then Norune.
+        /// </summary>
+        private void UpdateStory(GameTime gameTime)
+        {
+            Story.Update(gameTime, GetStoryPadBits(false), GetStoryPadBits(true));
+            if (Story.Sound != NameEntry.NoSound)
+            {
+                Player.Sounds.Play(Story.Sound);
+            }
+
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.PlayRequests(Player.Sounds, Vector3.Zero, Vector3.UnitX);
+            }
+            else
+            {
+                Player.Sounds.ClearRequests();
+            }
+
+            if (Story.IsDone)
+            {
+                FinishStory();
+            }
+        }
+
+        /// <summary>
+        /// GAME_MODE_OPENING's end: MapJump(0, -1), the village after the Dark Genie, with Toan under the name given.
+        /// </summary>
+        private void FinishStory()
+        {
+            string GivenName = Story.GivenName;
+            Story.Release();
+            Story = null;
+            ArrayMember[FirstMember].Name = GivenName;
+            SetCurrentMember(FirstMember);
+            if (!LoadDungeon(FirstMapDungeon))
+            {
+                return;
+            }
+
+            IsGameStarted = true;
+            FloorNumber = 1;
+            OldMapNumber = OpeningOldMapNumber;
+            StartSceneMap(FloorSetup.GetSceneMap(FirstMapNumber), DungeonEventScript.NoMapEvent);
+        }
+
+        /// <summary>
+        /// The pads the story reads, those held or those just pressed.
+        /// </summary>
+        private static int GetStoryPadBits(bool IsPressed)
+        {
+            int PadBits = 0;
+            if ((IsPressed && InputHelper.InputUpPressed()) || (!IsPressed && InputHelper.InputUpHold()))
+            {
+                PadBits |= NameEntry.PadUp;
+            }
+
+            if ((IsPressed && InputHelper.InputDownPressed()) || (!IsPressed && InputHelper.InputDownHold()))
+            {
+                PadBits |= NameEntry.PadDown;
+            }
+
+            if ((IsPressed && InputHelper.InputLeftPressed()) || (!IsPressed && InputHelper.InputLeftHold()))
+            {
+                PadBits |= NameEntry.PadLeft;
+            }
+
+            if ((IsPressed && InputHelper.InputRightPressed()) || (!IsPressed && InputHelper.InputRightHold()))
+            {
+                PadBits |= NameEntry.PadRight;
+            }
+
+            if ((IsPressed && InputHelper.InputConfirmPressed()) || (!IsPressed && InputHelper.InputConfirmHold()))
+            {
+                PadBits |= NameEntry.PadCross;
+            }
+
+            if ((IsPressed && InputHelper.InputCancelPressed()) || (!IsPressed && InputHelper.InputCancelHold()))
+            {
+                PadBits |= NameEntry.PadCircle;
+            }
+
+            if ((IsPressed && InputHelper.InputLButtonPressed()) || (!IsPressed && InputHelper.InputLButtonHold()))
+            {
+                PadBits |= NameEntry.PadL1;
+            }
+
+            if ((IsPressed && InputHelper.InputRButtonPressed()) || (!IsPressed && InputHelper.InputRButtonHold()))
+            {
+                PadBits |= NameEntry.PadR1;
+            }
+
+            if ((IsPressed && InputHelper.InputCommand1Pressed()) || (!IsPressed && InputHelper.InputCommand1Hold()))
+            {
+                PadBits |= NameEntry.PadL2;
+            }
+
+            if ((IsPressed && InputHelper.InputCommand2Pressed()) || (!IsPressed && InputHelper.InputCommand2Hold()))
+            {
+                PadBits |= NameEntry.PadR2;
+            }
+
+            if ((IsPressed && InputHelper.InputSkipPressed()) || (!IsPressed && InputHelper.InputSkipHold()))
+            {
+                PadBits |= NameEntry.PadStart;
+            }
+
+            return PadBits;
         }
 
         /// <summary>
@@ -1098,6 +1543,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void EnterDungeon(int NewDungeonIndex, int NewFloorNumber)
         {
+            IsGameStarted = true;
+            CloseTitle();
             EntranceMenu.Close();
             if (!LoadDungeon(NewDungeonIndex))
             {
@@ -1137,6 +1584,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             EventScript = new DungeonEventScript(new MonsterScript(Dungeon.EventScriptPath), Dungeon, this, GameRandom);
+            Fishing = new FishingGame(GraphicsDevice, Interface, Dungeon, this, GameRandom, ReadDataFile(FishingContent.MenuMessagePath),
+                ReadDataFile(FishingContent.HelpMessagePath), ArraySystemMessage, ListLoadError);
             LoadTrapCircle();
             FloorTitleSheet = null;
             if (FloorSetup.TitleSheetName.Length > 0)
@@ -1195,7 +1644,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 RestartParty();
             }
 
-            LoseRoomKeys();
+            LoseFloorKeys();
             EntranceMenu.IsDemonShaftShown = IsGameCleared;
             EntranceMenu.Open(DungeonIndex);
         }
@@ -1227,24 +1676,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 RestartParty();
             }
 
-            LoseRoomKeys();
+            LoseFloorKeys();
             OldMapNumber = FloorSetup.MapNumber;
             StartSceneMap(LeaveMap, DungeonFloorSetup.LeaveMapProgram);
         }
 
         /// <summary>
-        /// LostGateKey for the room gates' keys, as each floor starts and as the party leaves: every key from 216 to 222 the dungeon's script
-        /// knows goes from the bag.
+        /// LostGateKey, as each floor starts and as the party leaves: every room gate's key from 216 to 222 and every dungeon's gate keys the
+        /// dungeon's script knows go from the bag.
         /// </summary>
-        private void LoseRoomKeys()
+        private void LoseFloorKeys()
         {
             for (int K = 0; K < RoomKeyCount; ++K)
             {
-                DungeonBoxItem RoomKey = Dungeon.GetScriptItem(DungeonFloorSetup.FirstRoomKeyItem + K);
-                while (RoomKey != null && HasItem(RoomKey))
-                {
-                    LoseItem(RoomKey);
-                }
+                LoseKeyItem(DungeonFloorSetup.FirstRoomKeyItem + K);
+            }
+
+            foreach (int GateKeyItem in DungeonFloorSetup.ArrayGateKeyItem)
+            {
+                LoseKeyItem(GateKeyItem);
+            }
+        }
+
+        private void LoseKeyItem(int ItemNumber)
+        {
+            DungeonBoxItem KeyItem = Dungeon.GetScriptItem(ItemNumber);
+            while (KeyItem != null && HasItem(KeyItem))
+            {
+                LoseItem(KeyItem);
             }
         }
 
@@ -1292,6 +1751,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (LoadBoard.IsReadRequested)
             {
+                IsGameStarted = true;
                 LoadBoard.FinishLoad(LoadGame(LoadBoard.FileCursor));
             }
 
@@ -1315,9 +1775,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else if (LoadBoard.Result == SaveBoardMenu.MenuResults.Closed)
             {
                 LoadBoard.Result = SaveBoardMenu.MenuResults.None;
-                IsEndingSave = false;
                 EntranceMenu.IsDemonShaftShown = IsGameCleared;
                 EntranceMenu.ResumeList();
+                if (Title != null)
+                {
+                    Title.ReturnToMenu();
+                }
+                else if (IsEndingSave)
+                {
+                    IsEndingSave = false;
+                    OpenTitle();
+                }
             }
         }
 
@@ -1327,6 +1795,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void ResumeSavedGame()
         {
+            CloseTitle();
             EntranceMenu.Close();
             if (!LoadDungeon(DungeonIndex))
             {
@@ -1387,7 +1856,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 BinaryWriter BW = new BinaryWriter(FS);
                 int PlayFrames = (int)Math.Min(PlaySeconds * 60.0, int.MaxValue);
                 int MapNumber = Math.Max(GetResumeMapNumber() - 1, 0);
-                new BrightSkySaveFile(Slot, true, PlayFrames, ArrayMember.Length, MapNumber, DungeonEntryCount).WriteHeader(BW);
+                new BrightSkySaveFile(Slot, true, ArrayMember[FirstMember].Name, PlayFrames, ArrayMember.Length, MapNumber, DungeonEntryCount).WriteHeader(BW);
                 WriteGame(BW);
                 BW.Close();
                 FS.Close();
@@ -1498,10 +1967,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 BW.Write(MemberPlayer.MaximumWater);
                 BW.Write(MemberPlayer.Money);
                 BW.Write(MemberPlayer.HasChargeSkill);
+                BW.Write(ActiveMember.Name);
             }
 
             BW.Write(TownDay);
             BW.Write(StoryPartyCount);
+            FishingRecords.Write(BW);
         }
 
         /// <summary>
@@ -1600,10 +2071,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 MemberPlayer.MaximumWater = BR.ReadSingle();
                 MemberPlayer.Money = BR.ReadInt32();
                 MemberPlayer.HasChargeSkill = BR.ReadBoolean();
+                ActiveMember.Name = BR.ReadString();
             }
 
             TownDay = BR.ReadInt32();
             StoryPartyCount = BR.ReadInt32();
+            FishingRecords.Read(BR);
 
             SetCurrentMember(Math.Max(0, Math.Min(ArrayMember.Length - 1, SavedMember)));
         }
@@ -1690,8 +2163,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
             else if (Result == DungeonEntranceMenu.MenuResults.Continue)
             {
-                IsGameCleared |= BrightSkySaveFile.ReadGameClear();
-                LoadBoard.Open(SaveBoardMenu.MenuModes.Load, BrightSkySaveFile.ReadAll(), BrightSkySaveFile.ReadLastSlot(), ArrayEditMenuMessage);
+                OpenLoadBoard();
+            }
+            else if (Result == DungeonEntranceMenu.MenuResults.NewGame)
+            {
+                StartNewGame();
             }
             else if (Result == DungeonEntranceMenu.MenuResults.Exit)
             {
@@ -1804,11 +2280,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (ActiveMember.Character.Number == Number)
                 {
-                    return ActiveMember.Character.Name;
+                    return ActiveMember.Name;
                 }
             }
 
             return "Character " + Number;
+        }
+
+        private string[] GetCharacterNames()
+        {
+            string[] ArrayCharacterName = new string[DungeonEventScript.CharacterCount];
+            for (int C = 0; C < ArrayCharacterName.Length; ++C)
+            {
+                ArrayCharacterName[C] = GetCharacterName(C);
+            }
+
+            return ArrayCharacterName;
         }
 
         /// <summary>
@@ -1837,13 +2324,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Player = NewMember.Player;
             Character = NewMember.Character;
             PlayerModel = NewMember.Model;
+            PlayerModel.ForgetCloths();
             PlayerHandModel = NewMember.HandModel;
             PlayerShadowModel = NewMember.ShadowModel;
             PlayerShadowMesh = NewMember.ShadowMesh;
             StartingWeapon = NewMember.StartingWeapon;
             BrokenWeapon = NewMember.BrokenWeapon;
             ListPlayerShotEffect = NewMember.ListShotEffect;
-            Menu.SetCharacter(GetWeaponStock(StartingWeapon.Owner), StartingWeapon, Character.Name);
+            Menu.SetCharacter(GetWeaponStock(StartingWeapon.Owner), StartingWeapon, NewMember.Name);
             if (SoundPlayer != null)
             {
                 SoundPlayer.VoiceSet = Character.VoiceSet;
@@ -1906,7 +2394,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 --FallenWaitTicks;
                 if (FallenWaitTicks == 0)
                 {
-                    ShowMessage(Character.Name + FallenMessageEnd, FallenMessageTicks);
+                    ShowMessage(ArrayMember[CurrentMember].Name + FallenMessageEnd, FallenMessageTicks);
                 }
             }
 
@@ -2306,7 +2794,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
-                return BoxScene.IsPlaying || AtlaScene.IsPlaying || EventScript.IsRunning || IsEscaping;
+                return BoxScene.IsPlaying || AtlaScene.IsPlaying || KeyScene.IsPlaying || EventScript.IsRunning || IsEscaping;
             }
         }
 
@@ -2326,8 +2814,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Shadows.Begin();
             Vector3 Direction = DungeonShadows.GetShadowDirection(Floor.PartSet.Lighting.ArrayLightDirection[0]);
-            bool IsPlayerStoodFor = (EventScript != null && EventScript.IsRunning && EventScript.MainCharacter != null) || IsSceneOnlyMap();
-            if (PlayerShadowModel != null && !Player.IsFirstPerson && !BoxScene.IsPlaying && !AtlaScene.IsPlaying && !IsPlayerStoodFor)
+            if (PlayerShadowModel != null && !Player.IsFirstPerson && !BoxScene.IsPlaying && !AtlaScene.IsPlaying && !IsPlayerStoodFor())
             {
                 Player.PoseShadowModel(PlayerShadowModel);
                 Shadows.AddCaster(PlayerShadowMesh, PlayerShadowModel, Player.World, Player.Position.Y - Character.ShadowDrop, Direction);
@@ -2357,7 +2844,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            if (Fishing.IsActive)
+            {
+                AddEventShadow(Fishing.Angler.Character, Direction);
+            }
+
             Shadows.Draw(Camera.View, Camera.Projection);
+        }
+
+        /// <summary>
+        /// The character with the rod in the player's place; a program that runs draws it itself, as the town's main character.
+        /// </summary>
+        private void DrawAngler()
+        {
+            if (Fishing.IsActive && !EventScript.IsRunning)
+            {
+                Fishing.Angler.Character.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+            }
         }
 
         private void AddEventShadow(DungeonEventCharacter ShadowCharacter, Vector3 Direction)
@@ -2439,7 +2942,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             TrapCircles.SetModel(null, null, new List<MonsterTextureGroup>());
+            if (Story != null)
+            {
+                Story.Release();
+                Story = null;
+            }
 
+            CloseTitle();
             foreach (CharacterModel LoadedModel in DicModelByPath.Values)
             {
                 if (LoadedModel != null)
@@ -2526,7 +3035,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (MapNumber == EndingSaveMap)
             {
                 // GameFollowMapJump's 1000 (SAVE_MENU_MODE_ENDING): InitMenuSave sets the clear word at once; the board's save writes it alone
-                // (MC_OPERATION_SAVE_CONFIG), no game file, and the player goes on from an earlier save. Then the dungeon list.
+                // (MC_OPERATION_SAVE_CONFIG), no game file, and the player goes on from an earlier save. Then the title.
                 IsGameCleared = true;
                 IsEndingSave = true;
                 LeaveSceneMap();
@@ -2604,14 +3113,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             ClearTown();
+            Fishing.End();
             if (SceneMap == null)
             {
                 DungeonScript = EventScript;
+                LoseFloorKeys();
             }
 
             SceneMap = NewSceneMap;
             SetVisitedMap.Add(NewSceneMap.MapNumber - 1);
+            Color LastFadeColor = EventScript.FadeColor;
             EventScript = new DungeonEventScript(new MonsterScript(NewSceneMap.EventScriptPath), Dungeon, this, GameRandom);
+            EventScript.SetArrivalFade(LastFadeColor);
             bool HasTalkMessages = File.Exists(BrightSkyContent.DataPath + NewSceneMap.TalkMessagePath);
             if (HasTalkMessages)
             {
@@ -2630,6 +3143,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HitMarker = null;
             DisposeFloorSky();
             Floor = new DungeonFloor(GraphicsDevice, Content, NewSceneMap, DicFloorModelByPath, MapTextures);
+            LoadMapFlags();
             Thunder.Reset();
             // SndSoundLoad: a town map's SOUND_SET, its placed sounds' set; without one the set loaded stays.
             if (Floor.PartSet.SoundSetNumber != DungeonPartSet.NoSoundSet)
@@ -2648,6 +3162,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 AddScriptWarning("No talk messages " + NewSceneMap.TalkMessagePath);
             }
 
+            LoadMotionParts();
             MiniMapSheet = null;
             Boxes.Clear();
             TrapCircles.Clear();
@@ -2657,6 +3172,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListPendingStartFunction.Clear();
             PendingStartProgram = DungeonInterludeFloor.NoProgram;
             IsStartFadeInPending = false;
+            PendingStartScene = null;
+            IsFloorPlayPending = false;
             EventBox = null;
             ListDrop.Clear();
             StolenItems.Clear();
@@ -2822,7 +3339,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            LoseRoomKeys();
+            LoseFloorKeys();
             WeaponTrail.Reset();
             Player.IsInTown = false;
             Player.Sounds.Reset();
@@ -2851,7 +3368,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 DungeonBossFloor BossFloor = FloorSetup.GetActiveBossFloor();
                 Floor = new DungeonFloor(GraphicsDevice, Content, BossFloor.PartPackPath, BossFloor.PartConfigPath, BossFloor.StartMarkerName,
-                    BossFloor.GetSwitchObjectNames(), DicFloorModelByPath, DicModelByPath, MapTextures);
+                    BossFloor.GetSwitchObjectNames(), DicFloorModelByPath, MapTextures);
                 foreach (string HiddenObjectName in BossFloor.ListHiddenObjectName)
                 {
                     Floor.SetObjectShown(HiddenObjectName, false);
@@ -2860,7 +3377,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else if (InterludeMap != null)
             {
                 Floor = new DungeonFloor(GraphicsDevice, Content, InterludeMap.PartPackPath, InterludeMap.PartConfigPath, InterludeMap.StartMarkerName,
-                    InterludeMap.ListSwitchObjectName, DicFloorModelByPath, DicModelByPath, MapTextures);
+                    InterludeMap.ListSwitchObjectName, DicFloorModelByPath, MapTextures);
                 foreach (KeyValuePair<string, Vector3> ActiveOffset in InterludeMap.DicStartOffsetByObject)
                 {
                     Floor.SetObjectOffset(ActiveOffset.Key, ActiveOffset.Value);
@@ -2956,16 +3473,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LoadMapNpcs();
             if (InterludeMap != null)
             {
-                // F_129a8: the world coord is the start frame (F_8ef8 on in_2), and the player stands at the arrival offset in it, facing its turn.
-                float StartTurn = Floor.GetStartTurn();
-                Player.Position = Floor.GetStartPosition() + Vector3.Transform(InterludeMap.ArrivalOffset, Matrix.CreateRotationY(StartTurn));
-                Player.Facing = StartTurn;
+                PlaceAtInterludeStart();
             }
             else if (IsBossFloor && FloorSetup.GetActiveBossFloor().HasArrivalOffset)
             {
-                float StartTurn = Floor.GetStartTurn();
-                Player.Position = Floor.GetStartPosition() + Vector3.Transform(FloorSetup.GetActiveBossFloor().ArrivalOffset, Matrix.CreateRotationY(StartTurn));
-                Player.Facing = StartTurn;
+                PlaceAtBossFloorStart(FloorSetup.GetActiveBossFloor());
             }
 
             Player.ResetMovePower();
@@ -2975,8 +3487,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EventBlockTicks = 0;
             HasTrapHit = false;
             HasMagicalCrystal = false;
-            HasGateKey = false;
-            IsGateMessageShown = false;
+            ListDroppedGateKeyName.Clear();
             IsDungeonCleared = false;
             RefusedDrop = null;
             ListDrop.Clear();
@@ -3015,16 +3526,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            FloorGateKeyName = FloorSetup.DrawGateKeyName(GameRandom);
+            FloorGateKeyItem = FloorSetup.DrawGateKeyItem(GameRandom);
+            if (FloorNumber == FloorSetup.KeylessFloor && GetGameIntFlag(StoryIntFlag) >= FloorSetup.KeylessFloorEndStory)
+            {
+                SetMarkerSwitch(FloorSetup.KeylessFloorProgram, false);
+            }
+
             ChooseKeyHolders();
-            if (HasGateKey)
-            {
-                ShowMessage("Floor " + FloorSetup.GetShownFloorNumber(FloorNumber) + ".");
-            }
-            else
-            {
-                ShowMessage("Floor " + FloorSetup.GetShownFloorNumber(FloorNumber) + ". Find " + FloorGateKeyName + " to open the gate.");
-            }
+            ShowMessage("Floor " + FloorSetup.GetShownFloorNumber(FloorNumber) + ".");
 
             ShowLimitZoneMessage();
         }
@@ -3166,27 +3675,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 LoadFloorMonsters(FloorSetup.GetMonsterPaths(FloorNumber));
                 PlaceMonsters(ListFloorMonster, FloorSetup.MonsterCount);
-                if (!HasGateKey && !IsGateKeyDropped())
-                {
-                    ChooseKeyHolders();
-                }
+                ChooseKeyHolders();
             }
 
             AppearMonsters();
             LoadMapNpcs();
-        }
-
-        private bool IsGateKeyDropped()
-        {
-            foreach (DungeonDrop ActiveDrop in ListDrop)
-            {
-                if (ActiveDrop.Kind == DungeonDrop.DropKinds.Key)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>
@@ -3231,6 +3724,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void StartBossFloorFlags(DungeonBossFloor BossFloor)
         {
+            foreach (KeyValuePair<string, Vector3> ActiveOffset in BossFloor.DicStartObjectOffset)
+            {
+                Floor.SetObjectOffset(ActiveOffset.Key, ActiveOffset.Value);
+            }
+
+            foreach (DungeonBossFlagState ActiveState in BossFloor.ListFlagState)
+            {
+                if (IsGameFlagSet(ActiveState.GameFlag))
+                {
+                    ApplyBossFlagState(ActiveState);
+                }
+            }
+
+            if (BossFloor.DefeatStory != DungeonBossFloor.NoStory && GetGameIntFlag(StoryIntFlag) >= BossFloor.DefeatStory)
+            {
+                foreach (KeyValuePair<string, Vector3> ActiveOffset in BossFloor.DicStartObjectOffset)
+                {
+                    Floor.SetObjectOffset(ActiveOffset.Key, ActiveOffset.Value);
+                }
+
+                foreach (int Program in BossFloor.ListDefeatFlagOffProgram)
+                {
+                    SetMarkerSwitch(Program, false);
+                }
+
+                return;
+            }
+
             if (BossFloor.DefeatFlag != DungeonBossFloor.NoFlag && IsGameFlagSet(BossFloor.DefeatFlag))
             {
                 foreach (string HiddenName in BossFloor.ListDefeatFlagHiddenObjectName)
@@ -3278,6 +3799,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             foreach (int Program in BossFloor.ListOpenOnProgram)
             {
                 SetMarkerSwitch(Program, true);
+            }
+        }
+
+        private void ApplyBossFlagState(DungeonBossFlagState ActiveState)
+        {
+            foreach (KeyValuePair<string, Vector3> ActiveOffset in ActiveState.DicObjectOffset)
+            {
+                Floor.SetObjectOffset(ActiveOffset.Key, ActiveOffset.Value);
+            }
+
+            foreach (string ShownName in ActiveState.ListShownObjectName)
+            {
+                Floor.SetObjectShown(ShownName, true);
+            }
+
+            foreach (string HiddenName in ActiveState.ListHiddenObjectName)
+            {
+                Floor.SetObjectShown(HiddenName, false);
+            }
+
+            foreach (int NpcIndex in ActiveState.ListShownMapNpc)
+            {
+                SetMapNpcVisible(NpcIndex, true);
+            }
+
+            foreach (int Program in ActiveState.ListOnProgram)
+            {
+                SetMarkerSwitch(Program, true);
+            }
+
+            foreach (int Program in ActiveState.ListOffProgram)
+            {
+                SetMarkerSwitch(Program, false);
             }
         }
 
@@ -3468,6 +4022,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListPendingStartFunction.Clear();
             PendingStartProgram = DungeonInterludeFloor.NoProgram;
             IsStartFadeInPending = false;
+            PendingStartScene = null;
             if (IsBossFloor)
             {
                 ListPendingStartFunction.AddRange(FloorSetup.GetActiveBossFloor().ListStartFunction);
@@ -3489,24 +4044,101 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else if (!Floor.IsBackFloor)
             {
                 ListPendingStartFunction.AddRange(FloorSetup.ListFloorStartFunction);
+                PendingStartScene = GetStartScene();
             }
 
-            IsStartFadeInPending = ListPendingStartFunction.Count > 0;
+            IsWalkInPlayed = FloorSetup.HasStairWalkIn && ListPendingStartFunction.Count > 0;
+            IsWalkInFadingOut = false;
+            IsStartFadeInPending = ListPendingStartFunction.Count > 0 && !IsWalkInPlayed;
+            IsFloorPlayPending = ListPendingStartFunction.Count > 0 || PendingStartScene != null || PendingStartProgram != DungeonInterludeFloor.NoProgram;
+        }
+
+        /// <summary>
+        /// F_129a8: the world coord is the start frame (F_8ef8 on in_2), and the player stands at the arrival offset in it, facing its turn.
+        /// </summary>
+        private void PlaceAtInterludeStart()
+        {
+            float StartTurn = Floor.GetStartTurn();
+            Player.Position = Floor.GetStartPosition() + Vector3.Transform(InterludeMap.ArrivalOffset, Matrix.CreateRotationY(StartTurn));
+            Player.Facing = StartTurn;
+        }
+
+        private void PlaceAtBossFloorStart(DungeonBossFloor BossFloor)
+        {
+            float StartTurn = Floor.GetStartTurn();
+            Player.Position = Floor.GetStartPosition() + Vector3.Transform(BossFloor.ArrivalOffset, Matrix.CreateRotationY(StartTurn));
+            Player.Facing = StartTurn;
+        }
+
+        /// <summary>
+        /// The floor's scene while its game flag is not set, or null.
+        /// </summary>
+        private DungeonStartScene GetStartScene()
+        {
+            foreach (DungeonStartScene ActiveScene in FloorSetup.ListStartScene)
+            {
+                if (ActiveScene.FloorNumber == FloorNumber && !IsGameFlagSet(ActiveScene.GameFlag))
+                {
+                    return ActiveScene;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Program 100's scene on the floor itself: its flag is set first, then its program runs, or its function in the stairs' world coord.
+        /// </summary>
+        private void PlayStartScene(DungeonStartScene StartScene)
+        {
+            SetGameFlag(StartScene.GameFlag, true);
+            if (StartScene.Program != DungeonStartScene.NoProgram)
+            {
+                StartProgramEvent(StartScene.Program, DungeonEventScript.BoxActionMode, false);
+                return;
+            }
+
+            PrepareScriptEvent();
+            Vector3 Origin = GetObjectPosition(FloorSetup.StartSceneFrameName);
+            float Turn = GetObjectTurn(FloorSetup.StartSceneFrameName);
+            if (!EventScript.StartSceneFunction(StartScene, Origin, Turn, Player.Sounds))
+            {
+                EndBoxEvent();
+            }
         }
 
         /// <summary>
         /// The next of the floor start's functions and program, while no script runs; one that ends at once lets the next start the same tick.
-        /// True while one runs.
+        /// Between the walk in and a scene that does not follow on from it, the screen fades out (_FADE_OUT(10)). True while one runs.
         /// </summary>
         private bool StartPendingFloorEvent()
         {
-            while (ListPendingStartFunction.Count > 0 || PendingStartProgram != DungeonInterludeFloor.NoProgram)
+            while (ListPendingStartFunction.Count > 0 || PendingStartScene != null || PendingStartProgram != DungeonInterludeFloor.NoProgram)
             {
                 if (ListPendingStartFunction.Count > 0)
                 {
                     int StartFunction = ListPendingStartFunction[0];
                     ListPendingStartFunction.RemoveAt(0);
                     StartFunctionEvent(StartFunction);
+                }
+                else if (PendingStartScene != null)
+                {
+                    if (!PendingStartScene.FollowsWalkIn && !IsWalkInFadingOut)
+                    {
+                        IsWalkInFadingOut = true;
+                        EventScript.FadeOut(WalkInFadeOutTicks);
+                    }
+
+                    if (IsWalkInFadingOut && !EventScript.IsFadeOver())
+                    {
+                        return true;
+                    }
+
+                    IsWalkInFadingOut = false;
+                    DungeonStartScene StartScene = PendingStartScene;
+                    PendingStartScene = null;
+                    IsStartFadeInPending = false;
+                    PlayStartScene(StartScene);
                 }
                 else
                 {
@@ -3531,6 +4163,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 IsStartFadeInPending = false;
                 EventScript.FadeIn(StartFadeInTicks);
+            }
+
+            if (IsWalkInPlayed)
+            {
+                // Program 100 after the walk in and the scene: _SET_NPC_POS(-1, 0, 0, 40) in the stairs' world coord, _RESET_CAMERA_ANGLE(3.14).
+                IsWalkInPlayed = false;
+                if (InterludeMap != null)
+                {
+                    PlaceAtInterludeStart();
+                    // Program 100 opens floor 9's exit door of the forest after the walk in put it back.
+                    foreach (KeyValuePair<string, Vector3> ActiveOffset in InterludeMap.DicStartOffsetByObject)
+                    {
+                        Floor.SetObjectOffset(ActiveOffset.Key, ActiveOffset.Value);
+                    }
+                }
+                else if (FloorNumber == FloorSetup.BossFloorNumber && FloorSetup.GetActiveBossFloor().HasArrivalOffset)
+                {
+                    PlaceAtBossFloorStart(FloorSetup.GetActiveBossFloor());
+                }
+                else
+                {
+                    Player.Position = Floor.GetStartPosition();
+                }
+
+                Camera.Reset(Player.Position, Player.Facing);
+            }
+
+            if (IsFloorPlayPending)
+            {
+                IsFloorPlayPending = false;
+                StartFloorPlay();
             }
 
             return false;
@@ -3642,7 +4305,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void ShowLimitZoneMessage()
         {
-            string FloorMessage = DungeonLimitZone.GetFloorMessage(LimitZone, Character.Name);
+            string FloorMessage = DungeonLimitZone.GetFloorMessage(LimitZone, ArrayMember[CurrentMember].Name);
             if (FloorMessage == null)
             {
                 return;
@@ -3817,6 +4480,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            if (EventScript.IsAskingName)
+            {
+                StartAllyNaming();
+                return;
+            }
+
+            if (EventScript.AskedFishingBoard != DungeonEventScript.FishingBoards.None)
+            {
+                UpdateFishingBoard();
+                return;
+            }
+
             int PadHeldBits = EventPadDownBits & DungeonEventScript.PadConfirm;
             if (InputHelper.InputConfirmHold())
             {
@@ -3847,14 +4522,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            EventPlayerSeconds += TickSeconds;
+            EventPlayerSeconds += TickSeconds * Player.GetSceneMotionRate(EventScript.PlayerMotion, EventScript.PlayerMotionSpeed);
             if (EventScript.PlayerMotionSerial != ShownPlayerMotionSerial)
             {
                 ShownPlayerMotionSerial = EventScript.PlayerMotionSerial;
                 EventPlayerSeconds = 0f;
             }
 
-            Player.PoseScene(EventScript.PlayerMotion, EventPlayerSeconds);
+            if (SceneMap == null && EventScript.IsPlayerFootSoundOn)
+            {
+                Player.StepScene(EventScript.PlayerMotion, EventPlayerSeconds, EventScript.PlayerFootSound);
+            }
+            else
+            {
+                Player.PoseScene(EventScript.PlayerMotion, EventPlayerSeconds);
+            }
+
             Camera.SetProjectionScale(EventScript.ProjectionScale);
             if (EventScript.HasCamera)
             {
@@ -3886,7 +4569,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (!EventItemWindow.IsOpen)
             {
-                EventItemWindow.Open(Pack);
+                DungeonEventScript BaitScript = null;
+                if (EventScript.IsAskingBait)
+                {
+                    BaitScript = EventScript;
+                }
+
+                EventItemWindow.Open(Pack, BaitScript);
             }
             else if (EventItemWindow.Update(GetEventItemPad(EventPadDownBits), Player.Sounds))
             {
@@ -3904,6 +4593,75 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// ED_MENU_FP_CHANGE and ED_MENU_FISH_RANKING: the script holds while the exchange or the records show; a prize taken goes into the bag.
+        /// </summary>
+        private void UpdateFishingBoard()
+        {
+            int PadBits = ShopPadBits;
+            ShopPadBits = 0;
+            FishingBoard Board = Fishing.RecordBoard;
+            if (EventScript.AskedFishingBoard == DungeonEventScript.FishingBoards.Exchange)
+            {
+                Board = Fishing.Exchange;
+            }
+
+            if (!Board.IsOpen)
+            {
+                if (Board == Fishing.Exchange)
+                {
+                    WeaponStock[] ArrayStock = new WeaponStock[ArrayMember.Length];
+                    for (int M = 0; M < ArrayStock.Length; ++M)
+                    {
+                        ArrayStock[M] = GetWeaponStock(M);
+                    }
+
+                    Fishing.Exchange.Open(FishingRecords, Pack, ArrayStock, GetPartyCount(),
+                        FishingRecords.GarayanCount > 0 && !IsGameFlagSet(FishingGame.MardanEinsFlag));
+                }
+                else
+                {
+                    Fishing.RecordBoard.Open(FishingRecords);
+                }
+            }
+            else if (Board.Update(PadBits))
+            {
+                EventScript.EndFishingBoard();
+            }
+
+            TakeFishingPrize();
+            int BoardSound = Board.TakeSound();
+            if (BoardSound >= 0)
+            {
+                Player.Sounds.Play(BoardSound);
+            }
+
+            EventPadDownBits = 0;
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// GiveItem of the prize taken. Mardan Eins is given once (flag 0xCA), and the count of Garayan caught starts again.
+        /// </summary>
+        private void TakeFishingPrize()
+        {
+            int TakenItem = Fishing.Exchange.TakenItem;
+            if (TakenItem == FishingExchange.NoPrize)
+            {
+                return;
+            }
+
+            Fishing.Exchange.TakenItem = FishingExchange.NoPrize;
+            GiveBoxItem(Dungeon.GetScriptItem(TakenItem));
+            if (Fishing.Exchange.IsMardanEinsTaken)
+            {
+                Fishing.Exchange.IsMardanEinsTaken = false;
+                SetGameFlag(FishingGame.MardanEinsFlag, true);
+                SetGameIntFlag(FishingGame.GarayanIntFlag, 0);
+            }
+        }
+
+        /// <summary>
         /// BT_GAME_MODE_ESCAPE_MSG: the world and the script hold while the exit window opens on the dungeon's town and is answered.
         /// </summary>
         private void UpdateExitWindow()
@@ -3918,6 +4676,55 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             EventPadDownBits = 0;
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// The ticks before the name board opens. Without the opening's pictures imported, the character keeps its name.
+        /// </summary>
+        private void StartAllyNaming()
+        {
+            PlayerCharacter NamedCharacter = FindCharacter(EventScript.NamedCharacter);
+            if (NamedCharacter == null || !File.Exists(BrightSkyContent.DataPath + OpeningContent.NameMessagePath))
+            {
+                EventScript.IsAskingName = false;
+            }
+            else if (AllyNaming.WaitStart())
+            {
+                AllyNaming.Open(GraphicsDevice, Interface, NamedCharacter.Number, NamedCharacter.Name, GetCharacterNames(), ArraySystemMessage, ListLoadError);
+            }
+
+            EventPadDownBits = 0;
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// ED_MENU_NAME_REGISTRY: the town, its fades and its script hold still behind the board (EdDrawOffAll) until the name is given.
+        /// </summary>
+        private void UpdateAllyNaming()
+        {
+            AllyNaming.Step();
+            if (AllyNaming.Sound != NameEntry.NoSound)
+            {
+                Player.Sounds.Play(AllyNaming.Sound);
+            }
+
+            if (AllyNaming.IsDone)
+            {
+                foreach (DungeonPartyMember ActiveMember in ArrayMember)
+                {
+                    if (ActiveMember.Character.Number == EventScript.NamedCharacter)
+                    {
+                        ActiveMember.Name = AllyNaming.Name;
+                    }
+                }
+
+                AllyNaming.Close();
+                EventScript.IsAskingName = false;
+            }
+
             Player.Sounds.Step();
             PlaySounds();
         }
@@ -3949,6 +4756,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void EndBoxEvent()
         {
             Player.EndScene(Player.Position, Player.Facing);
+            Floor.InteriorCamera.ResetDelay();
             Camera.SetProjectionScale(DungeonCamera.ProjectionScale);
             if (EventScript.ResetsCamera)
             {
@@ -4129,6 +4937,52 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return GetOptionalModel(BrightSkyContent.GetPackedModelPath(PackPath, ModelName));
         }
 
+        public void LoadFishingSpot(int Spot, float X1, float Z1, float X2, float Z2, float WaterLevel, float GroundLevel)
+        {
+            Fishing.LoadSpot((FishingSpot.Spots)Spot, X1, Z1, X2, Z2, WaterLevel, GroundLevel);
+        }
+
+        public void PlaceFish(float X1, float Z1, float X2, float Z2)
+        {
+            Fishing.PlaceFish(X1, Z1, X2, Z2);
+        }
+
+        public void SetFishingBait(int ItemNumber)
+        {
+            Fishing.SetBait(ItemNumber);
+        }
+
+        /// <summary>
+        /// ED_MODE_FISHING, with the voices of the fishing set.
+        /// </summary>
+        public void StartFishing(DungeonEventCharacter Character)
+        {
+            Fishing.Start(Character);
+            if (SoundPlayer != null && Fishing.IsActive)
+            {
+                SoundPlayer.VoiceSet = FishingGame.VoiceSet;
+            }
+        }
+
+        public void EndFishing()
+        {
+            Fishing.End();
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.VoiceSet = Character.VoiceSet;
+            }
+        }
+
+        public byte[] GetTalkMessages()
+        {
+            return EventScript.GetTalkMessages();
+        }
+
+        public bool IsEventRunning()
+        {
+            return EventScript.IsRunning;
+        }
+
         public void PlacePlayer(Vector3 Position)
         {
             Player.Position = Position;
@@ -4137,6 +4991,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void TurnPlayer(float Facing)
         {
             Player.Facing = Facing;
+        }
+
+        public void HangPlayer(Matrix PlayerWorld)
+        {
+            Player.Hang(PlayerWorld);
+        }
+
+        public void ReleasePlayer()
+        {
+            Player.Release();
         }
 
         public void SetTrapAilment(DungeonPlayer.Ailments Ailment)
@@ -4155,6 +5019,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             EventBlockTicks = TrapBombBlockTicks;
+        }
+
+        public int GetGateKeyItem()
+        {
+            return FloorGateKeyItem;
         }
 
         public int GetFloorNumber()
@@ -4223,6 +5092,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        public void SetGeoramaObjectRotation(int Plot, string FrameName, Vector3 Rotation)
+        {
+            if (TownFloor != null)
+            {
+                TownFloor.SetGeoramaObjectRotation(Plot, FrameName, Rotation);
+            }
+            else if (Floor != null)
+            {
+                Floor.SetGeoramaObjectRotation(Plot, FrameName, Rotation);
+            }
+        }
+
         public void SetObjectShown(string ObjectName, bool IsShown)
         {
             Floor.SetObjectShown(ObjectName, IsShown);
@@ -4267,6 +5148,72 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return Floor.PartSet.Lighting;
         }
 
+        public DungeonWind GetClothWind()
+        {
+            if (SceneMap == null || IsInInterior())
+            {
+                return null;
+            }
+
+            return TownWind;
+        }
+
+        /// <summary>
+        /// MainEditMode: the map's wind, or the event's, leans the way the stick is pushed.
+        /// </summary>
+        private void StepTownWind()
+        {
+            if (GetClothWind() == null)
+            {
+                return;
+            }
+
+            Vector3 Direction = Floor.PartSet.WindDirection;
+            float Velocity = Floor.PartSet.WindVelocity;
+            if (EventScript != null && EventScript.WindVelocity > 0f)
+            {
+                Direction = EventScript.WindDirection;
+                Velocity = EventScript.WindVelocity;
+            }
+
+            TownWind.Set(Direction + GetStickDirection(), Velocity);
+            TownWind.Step();
+        }
+
+        /// <summary>
+        /// Chara->ClothStep(0): the player's cloths, once a tick after its motion and place. They start over once another character stood for it.
+        /// </summary>
+        private void StepPlayerCloths()
+        {
+            if (!PlayerModel.HasCloths)
+            {
+                return;
+            }
+
+            if (IsPlayerStoodFor())
+            {
+                PlayerModel.ForgetCloths();
+                return;
+            }
+
+            if (ClothFloor != Floor)
+            {
+                ClothFloor = Floor;
+                PlayerModel.ForgetCloths();
+            }
+
+            Player.PoseModel(PlayerModel);
+            PlayerModel.StepCloths(Player.World, GetClothWind(), true, Player.World.Translation.Y);
+        }
+
+        /// <summary>
+        /// Whether the event's main character or the angler is drawn in the player's place, or nobody.
+        /// </summary>
+        private bool IsPlayerStoodFor()
+        {
+            return (EventScript != null && EventScript.IsRunning && EventScript.MainCharacter != null) || IsSceneOnlyMap() || Fishing.IsActive;
+        }
+
         public void SetClock(float Hour)
         {
             Floor.PartSet.SetClock(Hour);
@@ -4294,6 +5241,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Floor.StepWater(GameRandom);
             Floor.ApplyObjectTimers(Floor.PartSet.Clock);
             Floor.ApplyTownFires(Floor.PartSet.Clock);
+            Floor.StepSceneAnimations();
+            Floor.StepTownPuffs(Floor.PartSet.Clock, SceneMap.MapNumber == DungeonTownPuffs.SprayMap && !SceneMap.IsInterior);
             if (DungeonThunder.HasThunder(SceneMap.MapNumber))
             {
                 Thunder.Update(Floor, Player.Sounds, DrawRandom);
@@ -4423,6 +5372,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            TownBoxOpening.Step();
             IsTownMarkShown = false;
             FarMarkBob -= FarMarkBobStep;
             if (FarMarkBob < 0f)
@@ -4453,17 +5403,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            if ((PadBits & TownPadSelect) != 0 && Floor.Georama != null && Player.State == DungeonPlayer.PlayerStates.Free)
+            if ((PadBits & TownPadSelect) != 0 && Floor.Georama != null && Player.State == DungeonPlayer.PlayerStates.Free && !Fishing.IsActive)
             {
                 OpenGeorama();
                 return;
             }
 
             // EditLoop in ED_MODE_WALK: Triangle opens the town's menu (BattleMenuInit in town mode), Toan standing.
-            if ((PadBits & TownPadMenu) != 0 && Player.State == DungeonPlayer.PlayerStates.Free)
+            bool CanOpenMenu = !Fishing.IsActive || Fishing.Angler.CanWalk;
+            if ((PadBits & TownPadMenu) != 0 && Player.State == DungeonPlayer.PlayerStates.Free && CanOpenMenu)
             {
                 Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
                 PrepareWorldMap();
+                if (GetGeorama() != null)
+                {
+                    GetGeorama().QueensShopName = GetGameIntFlag(GeoramaTown.QueensShopNameFlag);
+                }
+
                 MenuBar.OpenTown(Player, ArrayMember, CurrentMember, IsInInterior(), GetGeorama(), GraphicsDevice);
                 return;
             }
@@ -4478,6 +5434,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Camera.Turn(-DungeonCamera.ButtonTurn);
             }
 
+            if (Fishing.IsActive)
+            {
+                UpdateFishing(PadBits);
+                return;
+            }
+
             Floor.Update();
             Player.IsGuardHeld = false;
             Player.IsAttackHeld = false;
@@ -4489,12 +5451,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             RunDust.Update();
             UpdateVillagers();
+            // A box's item message waits for OK, which does nothing else.
+            EventPadDownBits = 0;
+            if ((PadBits & TownPadConfirm) != 0 && MessageTicksLeft > 0 && IsMessageKeyed)
+            {
+                EventPadDownBits = DungeonEventScript.PadConfirm;
+                PadBits &= ~TownPadConfirm;
+            }
+
             if ((PadBits & TownPadConfirm) != 0 && Player.State == DungeonPlayer.PlayerStates.Free && OpenNearDoor(PadBits))
             {
                 UpdateMusic();
                 Player.Sounds.Step();
                 PlaySounds();
                 return;
+            }
+
+            if ((PadBits & TownPadConfirm) != 0 && Player.State == DungeonPlayer.PlayerStates.Free && OpenNearTownBox())
+            {
+                PadBits &= ~TownPadConfirm;
             }
 
             // EdLoop: a door to "dungeon" the player stands at runs program 130 (the way into the town's dungeon), no button needed.
@@ -4553,6 +5528,76 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (!EventScript.IsRunning && !Talk.IsOpen)
             {
                 UpdateWalkCamera();
+            }
+
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
+        /// A town tick in ED_MODE_FISHING: the town's clock and its people stand still while the angler walks along the water, or keeps his place
+        /// from the cast to the catch. OK casts and strikes, Cancel asks to stop and Delete to change the bait.
+        /// </summary>
+        private void UpdateFishing(int PadBits)
+        {
+            int PadDown = 0;
+            if ((PadBits & TownPadConfirm) != 0)
+            {
+                PadDown |= FishingAngler.PadCast;
+            }
+
+            if ((PadBits & TownPadCancel) != 0)
+            {
+                PadDown |= FishingAngler.PadQuit;
+            }
+
+            if ((PadBits & TownPadDelete) != 0)
+            {
+                PadDown |= FishingAngler.PadBait;
+            }
+
+            Floor.Update();
+            Player.IsGuardHeld = false;
+            Player.IsAttackHeld = false;
+            FishingAngler Angler = Fishing.Angler;
+            Vector3 StickDirection = Vector3.Zero;
+            if (Angler.CanWalk)
+            {
+                StickDirection = GetStickDirection();
+            }
+
+            Player.Update(StickDirection, false, Floor.Collision, PlayerModel, ViewLevel.ListAwakeMonster);
+            Player.Position = Fishing.KeepInBounds(Player.Position);
+            // The fixed beach has no georama ground: its line and its fish fall to the spot's own depth.
+            DungeonCollision WaterCollision = null;
+            if (Floor.Georama != null)
+            {
+                WaterCollision = Floor.Collision;
+            }
+
+            float Facing = Player.Facing;
+            Fishing.Step(PadDown, GetStickX(), StickDirection != Vector3.Zero, Player.Position, ref Facing, Player.Sounds, WaterCollision, FishingRecords);
+            Angler.Character.StepCloths(GetClothWind());
+            if (!Angler.CanWalk)
+            {
+                Player.Facing = Facing;
+            }
+
+            SetTownMusicVolume();
+            if (Angler.FrontCameraDistance != FishingAngler.NoFrontCamera)
+            {
+                Camera.ShowFront(Player.Position, Player.Facing, Angler.FrontCameraDistance, FishingAngler.FrontCameraHeight);
+            }
+            else
+            {
+                Camera.UpdateFishing(Player.Position, GetStickX(), FishingAngler.FishingCameraHeight, Angler.IsLineFollowed,
+                    (Angler.Line.FloatPosition + Player.Position) / 2f, Floor.CameraCollision);
+            }
+
+            if (Angler.EventProgram != FishingAngler.NoProgram && EventScript.HasProgram(Angler.EventProgram))
+            {
+                StartTownProgram(Angler.EventProgram, 0);
             }
 
             UpdateMusic();
@@ -4620,17 +5665,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// A building tick (MoveEditCursor): the pad steps the cursor a cell on a grid, or moves it off them; Z and X turn the chosen part; OK
-        /// places it, or picks up the part under the cursor with none chosen; Square takes that part away; Triangle chooses the next part and
-        /// Cancel lets the chosen one go. The wishes are read again every tick (RequestCheck). Select goes back to walking where the cursor
+        /// places it, or picks up the part under the cursor once the menu gave Move/Remove; Square then takes that part away; Triangle and
+        /// Cancel open the menu. The wishes are read again every tick (RequestCheck). Select goes back to walking where the cursor
         /// stands on a grid's ground or a road (CheckEditToWalk), then the town's reward runs once every wish is met (FadeOutToEvent(131)).
         /// </summary>
         private void UpdateGeoramaEdit(int PadBits)
         {
             GeoramaGround Ground = Floor.Georama;
+            Ground.QueensShopName = GetGameIntFlag(GeoramaTown.QueensShopNameFlag);
             if ((PadBits & TownPadSelect) != 0)
             {
                 Vector3 WalkPosition;
-                if (GeoramaEdit.Mode != GeoramaEditor.EditModes.Replace && GeoramaEdit.CanWalkHere(Ground, Floor.Collision, out WalkPosition))
+                if (GeoramaEdit.CanWalkHere(Ground, Floor.Collision, out WalkPosition))
                 {
                     GeoramaEdit.Close();
                     Player.Position = WalkPosition;
@@ -4728,8 +5774,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// While building (edit_mode_draw, the grids' ground being drawn with the floor in every mode): DrawPartsCursor: the pieces around the cells the chosen part would take, dim where
-        /// it cannot go, and the part itself floating above, turned as the cursor eases. With no part chosen the game draws no cursor; the
-        /// cells of the part under it, or the cell itself, are drawn here so the cursor can be seen.
+        /// it cannot go, and the part itself floating above, turned as the cursor eases. With no part chosen there are no
+        /// pieces: the cursor's picture (DrawGeoramaCursor) and the blue of the part under it (DungeonFloor.SetLighting) show where it is.
         /// </summary>
         private void DrawGeorama()
         {
@@ -4751,31 +5797,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             GeoramaArea Area = Ground.ListArea[AreaIndex];
             int Plot = GeoramaEdit.SelectedPlot;
             GeoramaShape Shape = Ground.GetPlotShape(Plot);
-            int Width = 1;
-            int Height = 1;
-            bool CanPlace = true;
-            if (Shape != null)
-            {
-                Width = Shape.Width;
-                Height = Shape.Height;
-                CanPlace = Ground.CanPlace(Plot, At, GeoramaEdit.SelectedTurn);
-            }
-            else
-            {
-                GeoramaPlacedPart FocusPart = Ground.GetPartAt(At);
-                if (FocusPart != null)
-                {
-                    Width = FocusPart.Width;
-                    Height = FocusPart.Height;
-                    At = FocusPart.Position;
-                }
-            }
-
-            if (Shape != null && !Area.ContainsRect(At, Width, Height))
+            if (Shape == null || !Area.ContainsRect(At, Shape.Width, Shape.Height))
             {
                 GeoramaPreviewPosition = At;
                 return;
             }
+
+            int Width = Shape.Width;
+            int Height = Shape.Height;
+            bool CanPlace = Ground.CanPlace(Plot, At, GeoramaEdit.SelectedTurn);
 
             Vector3 Cell = Area.GetCellCorner(At);
             Cell.Y = Area.GetAltitude(At) + CursorLift;
@@ -4813,8 +5843,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     PreviewTurn = GeoramaPlacedPart.GetTurnAngle(RiverUnder.Turn);
                 }
 
-                Floor.DrawScenePart(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, PreviewPart,
-                    Matrix.CreateRotationY(PreviewTurn) * Matrix.CreateTranslation(GeoramaPreviewPosition));
+                DungeonLighting PreviewLighting = GetDrawnLighting();
+                if (!CanPlace)
+                {
+                    PreviewLighting = new DungeonLighting();
+                    PreviewLighting.Ambient = new Vector3(BlockedCursorAmbient);
+                }
+
+                Floor.DrawScenePart(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, PreviewPart, Plot,
+                    Matrix.CreateRotationY(PreviewTurn) * Matrix.CreateTranslation(GeoramaPreviewPosition), PreviewLighting);
             }
         }
 
@@ -4902,11 +5939,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The lights the characters take: the running script's (_SET_LIGHT, _SET_AMBIENT) once it set them, the map's otherwise.
+        /// The lights the map and the characters take: the running script's (_SET_LIGHT, _SET_AMBIENT) once it set them, the map's otherwise.
+        /// A dungeon's floors only know their own: DngMainDraw has no lighting_override.
         /// </summary>
         private DungeonLighting GetDrawnLighting()
         {
-            if (EventScript.IsRunning && EventScript.HasLighting)
+            if (SceneMap != null && EventScript.IsRunning && EventScript.HasLighting)
             {
                 return EventScript.Lighting;
             }
@@ -4996,6 +6034,160 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Floor.SetMapFlag.Remove(Flag);
             }
+
+            int FlagNumber = GetMapFlagNumber(GetShownMapNumber() - 1, Flag);
+            SetGameFlag(FlagNumber, true);
+            SetGameFlag(FlagNumber + SetMapFlagShift, IsSet);
+            Floor.RefreshTownBoxes();
+        }
+
+        /// <summary>
+        /// Where the game's flags keep a map's flag, the map counted from 0.
+        /// </summary>
+        private static int GetMapFlagNumber(int Map, int Flag)
+        {
+            if (Map == TreantDryMap && Flag >= TreantFirstBoxFlag && Flag <= TreantLastBoxFlag)
+            {
+                Map = TreantFloodedMap;
+            }
+
+            return FirstMapFlagNumber + Map * MapFlagNumbersPerMap + Flag;
+        }
+
+        /// <summary>
+        /// LoadPTS and EdGetMapFlag as a town map or a house comes up: a flag its records name that the map does not know yet starts clear, or
+        /// set for a record that starts off; the map then shows its flags as the game kept them, and its boxes wait for their dungeon's floors.
+        /// </summary>
+        private void LoadMapFlags()
+        {
+            int Map = GetShownMapNumber() - 1;
+            Floor.SetMapFlag.Clear();
+            foreach (DungeonSceneFunction ActiveFunction in Floor.ListSceneFunction)
+            {
+                if (ActiveFunction.CompletionFlag <= 0)
+                {
+                    continue;
+                }
+
+                int FlagNumber = GetMapFlagNumber(Map, ActiveFunction.CompletionFlag);
+                if (!IsGameFlagSet(FlagNumber))
+                {
+                    SetGameFlag(FlagNumber, true);
+                    SetGameFlag(FlagNumber + SetMapFlagShift, !ActiveFunction.StartsShown);
+                }
+
+                if (IsGameFlagSet(FlagNumber + SetMapFlagShift))
+                {
+                    Floor.SetMapFlag.Add(ActiveFunction.CompletionFlag);
+                }
+            }
+
+            Floor.TownFloorReached = GetTownFloorReached(Map);
+            TownBoxOpening.Clear();
+            Floor.RefreshTownBoxes();
+        }
+
+        /// <summary>
+        /// CheckEventPoint's floor for a town map's boxes: the deepest floor, counted from 1, of the dungeon the map belongs to; a map past the
+        /// fifth dungeon's waits for none.
+        /// </summary>
+        private int GetTownFloorReached(int Map)
+        {
+            int Number = Map;
+            switch (Map)
+            {
+                case 11:
+                case TreantFloodedMap:
+                case TreantDryMap:
+                    Number = 1;
+                    break;
+
+                case 19:
+                    Number = 2;
+                    break;
+
+                case 42:
+                    Number = 3;
+                    break;
+
+                case 23:
+                    Number = 4;
+                    break;
+            }
+
+            if (Number < 0 || Number >= TownBoxDungeonCount)
+            {
+                return int.MaxValue;
+            }
+
+            int TownDungeon = FindDungeonIndex(Number);
+            if (TownDungeon < 0)
+            {
+                return 0;
+            }
+
+            return ListDungeonRecord[TownDungeon].FloorReached + 1;
+        }
+
+        /// <summary>
+        /// OK in front of a town's treasure box: a full bag refuses it, else its item is taken, its flag set and the box opens and fades.
+        /// </summary>
+        private bool OpenNearTownBox()
+        {
+            DungeonTownBox NearBox = DungeonTownBox.Find(Floor.ListTownBox, Player.Position);
+            if (NearBox == null)
+            {
+                return false;
+            }
+
+            DungeonBoxItem Content = Dungeon.GetScriptItem(NearBox.ItemNumber);
+            if (Content == null)
+            {
+                AddScriptWarning("No item " + NearBox.ItemNumber + " for a town's box");
+                return false;
+            }
+
+            Player.Sounds.Play(DungeonSoundNumbers.TownBoxOpen);
+            string Refusal = GetBoxRefusal(Content);
+            if (Refusal.Length > 0)
+            {
+                ShowMessage(Refusal);
+                return true;
+            }
+
+            for (int C = 0; C < NearBox.Count; ++C)
+            {
+                GiveBoxItem(Content);
+            }
+
+            ShowItemMessage(Content);
+            TownBoxOpening.Start(NearBox);
+            SetMapFlag(NearBox.Flag, true);
+            return true;
+        }
+
+        /// <summary>
+        /// EdEventPointDraw and EdDrawOpenItemBox: the town's boxes, then the one opening.
+        /// </summary>
+        private void DrawTownBoxes(DungeonLighting Lighting)
+        {
+            if (TownBoxModel != null)
+            {
+                foreach (DungeonTownBox ActiveBox in Floor.ListTownBox)
+                {
+                    DrawVillagerMark(TownBoxModel, Lighting, ActiveBox.GetWorld());
+                }
+            }
+
+            if (TownOpenBoxModel != null && TownBoxOpening.IsOpening)
+            {
+                Matrix OpenWorld = TownBoxOpening.GetWorld();
+                TownOpenBoxModel.Pose(0, 0f, false);
+                TownOpenBoxModel.SetNodeTurnX(DungeonTownBoxOpening.LidNodeName, TownBoxOpening.GetLidTurn());
+                TownOpenBoxModel.SetLighting(Lighting, Lighting.Ambient, OpenWorld);
+                TownOpenBoxModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, OpenWorld, TownBoxOpening.GetOpacity());
+                TownOpenBoxModel.SetUnlit();
+            }
         }
 
         public int AddMapVisit(int MapNumber, int Count)
@@ -5022,9 +6214,75 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return 0;
         }
 
-        public void SetGroundPartShown(int GroundPart, bool IsShown)
+        public void SetMapPartShown(int PartIndex, string FrameName, bool IsShown)
         {
-            Floor.SetGroundPartShown(GroundPart, IsShown);
+            DungeonMapPart ActivePart = Floor.GetMapPart(PartIndex);
+            if (ActivePart != null)
+            {
+                ActivePart.SetShown(FrameName, IsShown, Floor.Collision, Floor.CameraCollision);
+            }
+        }
+
+        public void SetMapPartPosition(int PartIndex, string FrameName, Vector3 Position)
+        {
+            DungeonMapPart ActivePart = Floor.GetMapPart(PartIndex);
+            if (ActivePart != null)
+            {
+                ActivePart.SetPosition(FrameName, Position, Floor.Collision, Floor.CameraCollision);
+            }
+        }
+
+        public void SetMapPartRotation(int PartIndex, string FrameName, Vector3 Rotation)
+        {
+            DungeonMapPart ActivePart = Floor.GetMapPart(PartIndex);
+            if (ActivePart != null)
+            {
+                ActivePart.SetRotation(FrameName, Rotation, Floor.Collision, Floor.CameraCollision);
+            }
+        }
+
+        public void SetMapPartScale(int PartIndex, string FrameName, Vector3 Scale)
+        {
+            DungeonMapPart ActivePart = Floor.GetMapPart(PartIndex);
+            if (ActivePart != null)
+            {
+                ActivePart.SetScale(FrameName, Scale, Floor.Collision, Floor.CameraCollision);
+            }
+        }
+
+        public Vector3 GetMapPartPosition(int PartIndex, string FrameName)
+        {
+            DungeonMapPart ActivePart = Floor.GetMapPart(PartIndex);
+            if (ActivePart == null)
+            {
+                return Vector3.Zero;
+            }
+
+            return ActivePart.GetPosition(FrameName);
+        }
+
+        public Vector3 GetMapPartRotation(int PartIndex, string FrameName)
+        {
+            DungeonMapPart ActivePart = Floor.GetMapPart(PartIndex);
+            if (ActivePart == null)
+            {
+                return Vector3.Zero;
+            }
+
+            return ActivePart.GetRotation(FrameName);
+        }
+
+        public Vector3 GetMapPartWorldPosition(int PartIndex, string FrameName)
+        {
+            DungeonMapPart ActivePart = Floor.GetMapPart(PartIndex);
+            Vector3 WorldPosition;
+            if (ActivePart == null || !ActivePart.GetWorldPosition(FrameName, out WorldPosition))
+            {
+                AddScriptWarning("_HOBJ_FIXPARTS: the map's part " + PartIndex + " has no frame " + FrameName);
+                return Vector3.Zero;
+            }
+
+            return WorldPosition;
         }
 
         public void SetThunder(bool IsOn)
@@ -5096,6 +6354,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void ShowFloorTitle()
         {
             FloorTitle.Start();
+        }
+
+        public void StartFloorPlay()
+        {
+            FloorTitle.Restart();
+            Hud.StartSlide();
         }
 
         public void HideFloorTitle()
@@ -5177,6 +6441,43 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The MOTION_PARTS of a town map or an interior (LoadPackData2 on info.cfg): each plays its motion 0 where its line stands it, without a
+        /// shadow.
+        /// </summary>
+        private void LoadMotionParts()
+        {
+            foreach (DungeonMotionPart ActivePart in Floor.PartSet.ListMotionPart)
+            {
+                string PackPath = ActivePart.CharacterFile;
+                if (!ActivePart.IsOwnPack)
+                {
+                    PackPath = BrightSkyContent.GetMapCharacterPackPath(SceneMap.Folder + "/" + DungeonSceneMap.PackedModelPackName, ActivePart.CharacterFile);
+                }
+
+                DungeonEventModel Definition = Dungeon.GetEventModel(PackPath, MapNpcConfigName);
+                if (Definition == null)
+                {
+                    AddScriptWarning("MOTION_PARTS: no " + PackPath + " " + MapNpcConfigName);
+                    continue;
+                }
+
+                string PartModelPath = BrightSkyContent.GetPackedModelPath(PackPath, Definition.ModelName);
+                if (!ActivePart.IsOwnPack)
+                {
+                    PartModelPath = BrightSkyContent.GetMapCharacterModelPath(SceneMap.Folder + "/" + DungeonSceneMap.PackedModelPackName,
+                        ActivePart.CharacterFile, Definition.ModelName);
+                }
+
+                DungeonEventCharacter NewCharacter = new DungeonEventCharacter(Definition, GetOptionalModel(PartModelPath));
+                NewCharacter.Position = ActivePart.Position;
+                NewCharacter.Rotation = ActivePart.Rotation;
+                NewCharacter.Scale = ActivePart.Scale;
+                NewCharacter.IsShadowDrawn = false;
+                ActivePart.Character = NewCharacter;
+            }
+        }
+
+        /// <summary>
         /// The texture animations of a map character's model, made the first time a place of it loads: its pictures the import wrote beside
         /// the model, its own copies of those it draws on. Null without groups, model or a picture its model wears.
         /// </summary>
@@ -5247,6 +6548,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            foreach (DungeonMotionPart ActivePart in Floor.PartSet.ListMotionPart)
+            {
+                if (ActivePart.Character != null)
+                {
+                    ActivePart.Character.Step();
+                }
+            }
+
             foreach (DungeonMapNpcTextures ActiveTextures in DicMapNpcTexturesByPath.Values)
             {
                 if (ActiveTextures == null)
@@ -5280,6 +6589,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private void DrawMapNpcs()
         {
+            if (!EventScript.IsRunning || !EventScript.IsBackgroundHidden)
+            {
+                foreach (DungeonMotionPart ActivePart in Floor.PartSet.ListMotionPart)
+                {
+                    if (ActivePart.Character != null)
+                    {
+                        ActivePart.Character.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+                    }
+                }
+            }
+
             foreach (DungeonMapNpc ActiveMapNpc in Floor.ListMapNpc)
             {
                 if (ActiveMapNpc.Character == null || !ActiveMapNpc.IsVisible)
@@ -5856,6 +7176,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ActiveCharacter.AmbientAlpha = ActiveSlot.Alpha;
                 ActiveCharacter.IsDrawn = ActiveSlot.IsDrawEnabled && ActiveSlot.IsDrawn;
                 ActiveCharacter.Step();
+                ActiveCharacter.StepCloths(null);
             }
         }
 
@@ -6094,12 +7415,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The walking camera: an interior's fixed camera (its CAMERA record) looks at 17 over the player through the cfg's PROJECTION, a town's
+        /// The walking camera: an interior's fixed camera for the player's place (its CAMERA records) looks at 17 over the player through the cfg's PROJECTION, a town's
         /// follows him.
         /// </summary>
         private void UpdateWalkCamera()
         {
-            if (Floor.HasFixedCamera)
+            if (Floor.InteriorCamera.HasCamera)
             {
                 float Projection = DungeonCamera.ProjectionScale;
                 if (Floor.PartSet.Projection != DungeonPartSet.NoProjection)
@@ -6107,7 +7428,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Projection = Floor.PartSet.Projection;
                 }
 
-                Camera.ShowScene(Floor.FixedCameraEye, Player.Position + new Vector3(0f, InteriorCameraLift, 0f), 0f, Projection);
+                if (Floor.InteriorCamera.Step(Player.Position))
+                {
+                    Camera.ShowScene(Floor.InteriorCamera.GetEye(), Player.Position + new Vector3(0f, InteriorCameraLift, 0f), 0f, Projection);
+                }
+
                 return;
             }
 
@@ -6152,7 +7477,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// EdGetEvent and SearchMapJump on OK: in town, the door the player faces within 10 of runs its program with its place, turn and camera
-        /// (_GET_V_ARG), or opens on its interior; in a house, the way out (link 0) opens on the town.
+        /// (_GET_V_ARG), or opens on its interior; in a house, any door opens on the town.
         /// </summary>
         private bool OpenNearDoor(int PadBits)
         {
@@ -6172,11 +7497,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 if (IsInside)
                 {
-                    if (NearDoor.LinkNumber != 0)
-                    {
-                        continue;
-                    }
-
                     StartDoorOut(NearDoor, DungeonEventScript.NoMapEvent);
                     return true;
                 }
@@ -6356,7 +7676,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Floor.SetObjectShown(HiddenName, false);
             }
 
+            LoadMapFlags();
             LoadMapNpcs();
+            LoadMotionParts();
             if (Floor.PartSet.MusicNumber != DungeonPartSet.NoMusic)
             {
                 PlayMusic(Floor.PartSet.MusicNumber);
@@ -6369,7 +7691,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             TalkSlot = GeoramaVillagers.NoSlot;
-            GeoramaDoor WayOut = GetInteriorWayOut();
+            // GetMapJumpPos: the door of the link walked through in town, as the upper rooms' (i01h011, link 1); a script comes by link 0.
+            int ArrivalLink = 0;
+            if (OpenedDoor != null)
+            {
+                ArrivalLink = OpenedDoor.LinkNumber;
+            }
+
+            GeoramaDoor WayOut = GetInteriorWayOut(ArrivalLink);
             Vector3 Arrival = Vector3.Zero;
             float ArrivalFacing = 0f;
             if (WayOut != null)
@@ -6402,13 +7731,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The house's door to the town (link 0), where the player arrives.
+        /// The house's door of that link to the town, where the player arrives.
         /// </summary>
-        private GeoramaDoor GetInteriorWayOut()
+        private GeoramaDoor GetInteriorWayOut(int LinkNumber)
         {
             foreach (GeoramaDoor ActiveDoor in Floor.ListDoor)
             {
-                if (ActiveDoor.LinkNumber == 0)
+                if (ActiveDoor.LinkNumber == LinkNumber)
                 {
                     return ActiveDoor;
                 }
@@ -6428,6 +7757,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DisposeFloorSky();
             Floor = TownFloor;
             SceneMap = TownSceneMap;
+            LoadMapFlags();
             EventScript = TownEventScript;
             TownFloor = null;
             TownSceneMap = null;
@@ -6900,7 +8230,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// An edit menu tick (EditMenuLoop); once it ends the placement editor takes the part chosen on the board (NowSelectParts), goes to
-        /// moving parts, or goes on as it was. The town stands still behind it.
+        /// moving parts, or only looks around. The town stands still behind it.
         /// </summary>
         private void UpdateEditMenu()
         {
@@ -6930,6 +8260,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     GeoramaEdit.SelectedPlot = GeoramaEditor.NoPlot;
                     GeoramaEdit.Mode = GeoramaEditor.EditModes.Move;
+                }
+                else
+                {
+                    // Left without a choice, the menu leaves the cursor empty and looking around (EDIT_MENU_MODE_CLOSED).
+                    GeoramaEdit.SelectedPlot = GeoramaEditor.NoPlot;
+                    GeoramaEdit.Mode = GeoramaEditor.EditModes.None;
                 }
 
                 if (Floor.Georama != null && Floor.Georama.Revision != ShownGeoramaRevision)
@@ -7294,6 +8630,49 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// BtGetGateKey_Init: the key goes into the bag, then the player lifts it over their head.
+        /// </summary>
+        private void StartKeyScene(DungeonBoxItem Key)
+        {
+            GiveBoxItem(Key);
+            LockOn.LockOff();
+            KeyScene.Start(GetItemModel(Key), GetAcquiredMessage(Key), Player.GetSceneMotionSeconds(DungeonKeyScene.LiftMotion, DungeonKeyScene.LiftEndKeys));
+            Player.StartScene(Player.Position, Player.Facing);
+            Player.PoseScene(KeyScene.GetPlayerMotion(), KeyScene.GetPlayerMotionSeconds());
+            Player.Sounds.Play(DungeonSoundNumbers.GateKeyGet);
+            MessageTicksLeft = 0;
+        }
+
+        /// <summary>
+        /// One tick of the key's scene: the world is held, and OK or cancel ends it once the message shows.
+        /// </summary>
+        private void UpdateKeyScene(bool IsKeyPressed)
+        {
+            if (KeyScene.Update())
+            {
+                ShowHeldMessage(KeyScene.Message);
+            }
+            else if (IsKeyPressed && KeyScene.State == DungeonKeyScene.SceneStates.Holding)
+            {
+                KeyScene.Finish();
+                MessageTicksLeft = 0;
+                Player.EndScene(Player.Position, Player.Facing);
+            }
+
+            if (KeyScene.IsPlaying)
+            {
+                Player.PoseScene(KeyScene.GetPlayerMotion(), KeyScene.GetPlayerMotionSeconds());
+                Camera.ShowScene(KeyScene.GetEye(Player.Position, Player.Forward), KeyScene.GetLookAt(Player.Position));
+            }
+
+            Hud.Update(Player);
+            DungeonAmbience.Update(Player.Sounds, Floor.ListFire, Floor.ListWaterPosition, Camera.Position, Player.Position, false);
+            UpdateMusic();
+            Player.Sounds.Step();
+            PlaySounds();
+        }
+
+        /// <summary>
         /// CheckItemGet and CheckWeaponRot: the message of a box Toan cannot take from, or an empty string. The Map and the Magical Crystal
         /// are always taken.
         /// </summary>
@@ -7492,10 +8871,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// CMonstorUnit::SetKey: monsters that drop items hold the dungeon's keys, one each, in the order the dungeon lists them (three in the
-        /// forest, one elsewhere). A floor with no monster to hold one leaves its gate open.
+        /// forest, one elsewhere), but the keys that fell already; with no monster to hold one, it lies where the player stands (the game always
+        /// has some). The keyless floor's door takes no gate key.
         /// </summary>
         private void ChooseKeyHolders()
         {
+            if (FloorNumber == FloorSetup.KeylessFloor)
+            {
+                return;
+            }
+
             List<DungeonMonster> ListKeyHolderChoice = new List<DungeonMonster>();
             foreach (DungeonMonster ActiveMonster in ListMonster)
             {
@@ -7505,14 +8890,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            if (ListKeyHolderChoice.Count == 0)
+            for (int K = 0; K < FloorSetup.ListGateKeyName.Count; ++K)
             {
-                HasGateKey = true;
-                return;
-            }
+                if (ListDroppedGateKeyName.Contains(FloorSetup.ListGateKeyName[K]))
+                {
+                    continue;
+                }
 
-            for (int K = 0; K < FloorSetup.ListGateKeyName.Count && ListKeyHolderChoice.Count > 0; ++K)
-            {
+                if (ListKeyHolderChoice.Count == 0)
+                {
+                    ListDroppedGateKeyName.Add(FloorSetup.ListGateKeyName[K]);
+                    ListDrop.Add(new DungeonDrop(DungeonDrop.DropKinds.Key, Player.Position, 0, FloorSetup.ListGateKeyName[K], null));
+                    continue;
+                }
+
                 DungeonMonster KeyHolder = ListKeyHolderChoice[GameRandom.Next(ListKeyHolderChoice.Count)];
                 KeyHolder.HeldKeyName = FloorSetup.ListGateKeyName[K];
                 ListKeyHolderChoice.Remove(KeyHolder);
@@ -7578,6 +8969,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             LastGameTime = gameTime;
 
+            if (ListLoadError.Count == 0 && Story != null)
+            {
+                UpdateStory(gameTime);
+                return;
+            }
+
+            if (ListLoadError.Count == 0 && Title != null)
+            {
+                UpdateTitle(gameTime);
+                return;
+            }
+
             if (ListLoadError.Count == 0 && EntranceMenu != null && EntranceMenu.IsOpen)
             {
                 if (LoadBoard.IsOpen)
@@ -7595,9 +8998,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             PlaySeconds += gameTime.ElapsedGameTime.TotalSeconds;
             if (OptionPage != null && OptionPage.IsWritten)
             {
-                OptionPage.IsWritten = false;
-                Options.Save();
-                ApplyOptions();
+                WriteOptions();
             }
 
             if (MenuBar != null && MenuBar.IsOpen)
@@ -7679,6 +9080,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            // Cancel erases a letter on the name board, however long it is held.
+            if (AllyNaming.IsOpen)
+            {
+                AllyNaming.AddPads(GetStoryPadBits(false), GetStoryPadBits(true));
+                CancelHeldSeconds = 0;
+                RunTicks(gameTime, false);
+                return;
+            }
+
             if (InputHelper.InputCancelHold())
             {
                 CancelHeldSeconds += gameTime.ElapsedGameTime.TotalSeconds;
@@ -7693,7 +9103,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 CancelHeldSeconds = 0;
             }
 
-            if (BoxScene.IsPlaying || AtlaScene.IsPlaying)
+            if (BoxScene.IsPlaying || AtlaScene.IsPlaying || KeyScene.IsPlaying)
             {
                 RunTicks(gameTime, InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed());
                 return;
@@ -7701,6 +9111,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (EventScript.IsRunning)
             {
+                if (EventScript.AskedFishingBoard != DungeonEventScript.FishingBoards.None)
+                {
+                    ShopPadBits |= GetShopPadBits();
+                }
+
                 EventPadDownBits |= GetEventPadDownBits();
                 RunTicks(gameTime, false);
                 return;
@@ -7827,8 +9242,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// A tick of the game, the wind before it and the player's cloths after.
+        /// </summary>
         private void UpdateTick(bool IsAttackPressed)
         {
+            StepTownWind();
+            StepGame(IsAttackPressed);
+            StepPlayerCloths();
+        }
+
+        private void StepGame(bool IsAttackPressed)
+        {
+            if (AllyNaming.IsOpen)
+            {
+                UpdateAllyNaming();
+                return;
+            }
+
             SpinTime += TickSeconds;
             EventMarkerPhase += EventMarkerPhaseStep;
             if (EventScript != null)
@@ -7870,6 +9301,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (AtlaScene.IsPlaying)
             {
                 UpdateAtlaScene(IsAttackPressed);
+                return;
+            }
+
+            if (KeyScene.IsPlaying)
+            {
+                UpdateKeyScene(IsAttackPressed);
                 return;
             }
 
@@ -8199,7 +9636,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 UpdateStolenItems();
             }
 
-            UpdateGate();
             Vector3 LockTargetPosition = Vector3.Zero;
             if (LockOn.IsLocked)
             {
@@ -8240,7 +9676,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void StartFloorMusic(bool IsBossFloor)
         {
             Music.StartFloor();
-            if (IsBossFloor)
+            if (IsBossFloor && !FloorSetup.GetActiveBossFloor().IsFightSoundLoadedByScript)
             {
                 Music.Play(FloorSetup.GetActiveBossFloor().MusicSet);
             }
@@ -8296,7 +9732,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (Level > 0f)
                 {
-                    Music.MusicVolume = Level;
+                    Music.MusicVolume = Level * Fishing.MusicLevel;
                 }
                 else
                 {
@@ -9629,6 +11065,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ListDungeonRecord[DungeonIndex].AddKill(FloorNumber);
             DungeonDrop.AddDrops(DefeatedMonster, Weapon, ListAttachment, OnlyUncreditedKillsDropAttachments, GameRandom, ListDrop);
+            if (DefeatedMonster.HeldKeyName.Length > 0)
+            {
+                ListDroppedGateKeyName.Add(DefeatedMonster.HeldKeyName);
+            }
         }
 
         /// <summary>
@@ -9753,13 +11193,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case DungeonDrop.DropKinds.Key:
-                    if (ActiveDrop.Name == FloorGateKeyName)
+                    // The key's scene takes the player over: it waits until they are free.
+                    if (Player.State != DungeonPlayer.PlayerStates.Free || EventScript.IsRunning)
                     {
-                        HasGateKey = true;
+                        return false;
                     }
 
-                    Player.Sounds.Play(DungeonSoundNumbers.GateKeyGet);
-                    ShowMessage("Got " + ActiveDrop.Name + ".");
+                    if (!Pack.CanTakeItem())
+                    {
+                        RefuseDrop(ActiveDrop, "The bag is full.");
+                        return false;
+                    }
+
+                    StartKeyScene(Dungeon.GetScriptItem(FloorSetup.GetGateKeyItem(ActiveDrop.Name)));
                     return true;
 
                 case DungeonDrop.DropKinds.Item:
@@ -9848,42 +11294,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Camera.Reset(Player.Position, Player.Facing);
         }
 
-        /// <summary>
-        /// With the key, stepping on the gate leads to a new floor. Without it, the gate only says it is locked.
-        /// </summary>
-        private void UpdateGate()
-        {
-            if (!Floor.HasGate)
-            {
-                return;
-            }
-
-            Vector3 GatePosition = Floor.GetGatePosition();
-            Vector2 Difference = new Vector2(GatePosition.X - Player.Position.X, GatePosition.Z - Player.Position.Z);
-
-            if (Difference.Length() > DungeonFloor.GateMarkerRadius)
-            {
-                IsGateMessageShown = false;
-                return;
-            }
-
-            if (HasGateKey)
-            {
-                ++FloorNumber;
-                StartFloor();
-            }
-            else if (!IsGateMessageShown)
-            {
-                IsGateMessageShown = true;
-                ShowMessage("The gate is locked. " + FloorGateKeyName + " opens it.");
-            }
-        }
-
         public override void Draw(CustomSpriteBatch g)
         {
             if (ListLoadError.Count > 0 || Player == null)
             {
                 DrawLoadErrors(g);
+                return;
+            }
+
+            if (Story != null)
+            {
+                g.End();
+                Story.Draw(g);
+                g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                return;
+            }
+
+            if (Title != null)
+            {
+                g.End();
+                if (Attract != null)
+                {
+                    Attract.Draw(g);
+                    g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                    return;
+                }
+
+                Title.Draw(g);
+                g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                LoadBoard.Draw(g);
+                OptionPage.Draw(g);
+                OptionPage.DrawTitleHelp(g, ArrayEditMenuMessage);
                 return;
             }
 
@@ -9918,13 +11359,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 BackgroundColor = EventScript.BackgroundColor;
             }
 
+            // ED_MODE_GEORAMA: the building mode has its own scenery, on black, with no sky nor sun and the fog ten times farther.
+            Floor.IsEditView = Floor.Georama != null && GeoramaEdit.IsOpen && !EventScript.IsRunning;
+            Floor.PartSet.FogDepthScale = 1f;
+            if (Floor.IsEditView)
+            {
+                BackgroundColor = Color.Black;
+                Floor.PartSet.FogDepthScale = DungeonPartSet.EditFogDepthScale;
+            }
+
             GraphicsDevice.Clear(BackgroundColor);
             GraphicsDevice.BlendState = BlendState.AlphaBlend;
             GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             GraphicsDevice.RasterizerState = RasterizerState.CullNone;
             GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
             // EdDrawSky: a town's sky around the camera, before the map.
-            if (Floor.Sky != null && !IsMapHidden)
+            if (Floor.Sky != null && !IsMapHidden && !Floor.IsEditView)
             {
                 Floor.Sky.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Matrix.Invert(Camera.View).Translation);
                 GraphicsDevice.RasterizerState = RasterizerState.CullNone;
@@ -9949,15 +11399,41 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 MapViewCenter = EventScript.CameraLookAt;
             }
 
-            // An event's end lets every georama part be drawn again (clip_plane[3] = -1).
-            if (Floor.Georama != null && !EventScript.IsRunning)
+            // An event's end lets every georama part be drawn again (clip_plane[3] = -1); then the town leaves out its far grids while it is
+            // walked (EditAreaClip), none while it is built.
+            if (Floor.Georama != null)
             {
-                Floor.Georama.ClipDistance = GeoramaGround.NoClip;
+                GeoramaPlacedPart FocusPart = null;
+                if (GeoramaEdit.IsOpen && (EditMenu == null || !EditMenu.IsOpen))
+                {
+                    FocusPart = GeoramaEdit.GetFocusPart(Floor.Georama);
+                }
+
+                Floor.SelectDetail(Camera.View);
+                Floor.SetLighting(GetDrawnLighting(), FocusPart);
+                if (GeoramaEdit.IsOpen)
+                {
+                    Floor.Georama.ClearAreaClip();
+                }
+                else
+                {
+                    if (!EventScript.IsRunning)
+                    {
+                        Floor.Georama.ClipDistance = GeoramaGround.NoClip;
+                    }
+
+                    Floor.Georama.ClipAreas(Matrix.Invert(Camera.View).Translation, MapViewCenter, new BoundingFrustum(Camera.View * Camera.Projection));
+                }
+            }
+            else
+            {
+                Floor.SetLighting(GetDrawnLighting(), null);
             }
 
             if (!IsMapHidden)
             {
                 Floor.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, MapViewCenter);
+                Fishing.DrawUnderWater(LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
                 Floor.DrawGeoramaWater(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, false);
                 // DrawWaterSurface: a town's water over its map and under its characters, showing the picture drawn so far.
                 if (Floor.ListWaterSurface.Count > 0)
@@ -9967,17 +11443,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 Floor.DrawGeoramaWater(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, true);
+                Fishing.DrawAboveWater(LastGameTime, ModelEffect, Billboard, Camera.View, Camera.Projection, GetDrawnLighting());
 
                 DrawGeorama();
             }
 
+            DrawBackSprites(g);
             if (BoxScene.HidesBoxes)
             {
                 BoxScene.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Floor.PartSet.Lighting);
             }
             else
             {
-                Boxes.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.Position);
+                Boxes.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Floor.PartSet.Lighting, Player.Position);
             }
 
             // While an Atla is taken only its effect is drawn (DrawAtraBoll waits for atraGetStatus to clear).
@@ -9993,6 +11471,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TrapCircles.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.Position);
 
             EventScript.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+            DrawAngler();
             DrawMapNpcs();
             DrawVillagers();
             DrawStandInWeapon();
@@ -10061,14 +11540,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Vector3 PlayerAmbient = Player.GetAmbient(FloorLighting.Ambient);
             PlayerModel.SetLighting(FloorLighting, PlayerAmbient, Player.World);
-            bool IsPlayerStoodFor = (EventScript != null && EventScript.IsRunning && EventScript.MainCharacter != null) || IsSceneOnlyMap();
-            if (!Player.IsFirstPerson && !IsPlayerStoodFor)
+            if (!Player.IsFirstPerson && !IsPlayerStoodFor())
             {
                 PlayerModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.World, PlayerOpacity);
             }
 
+            KeyScene.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, FloorLighting, PlayerModel, Player.World);
+
             CharacterModel WeaponModel = GetHeldWeaponModel();
-            if (WeaponModel != null && !Player.IsFirstPerson && !IsPlayerStoodFor && (!EventScript.IsRunning || EventScript.IsWeaponShown) && SceneMap == null)
+            if (WeaponModel != null && !Player.IsFirstPerson && !IsPlayerStoodFor() && (!EventScript.IsRunning || EventScript.IsWeaponShown) && SceneMap == null)
             {
                 WeaponModel.Pose(0, 0f, false);
                 Matrix WeaponWorld = GetHeldWeaponWorld();
@@ -10086,6 +11566,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DrawEventMarker(FloorLighting);
+            DrawTownBoxes(FloorLighting);
             DrawVillagerMarks(FloorLighting);
             if (!IsSceneHiding)
             {
@@ -10112,17 +11593,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Marker.Draw(GraphicsDevice, Camera.View, Camera.Projection, ActiveBlast.Position, ActiveBlast.Radius * 0.5f, SpinTime * 4f, Color.OrangeRed);
             }
 
-            if (Floor.HasGate)
-            {
-                Color GateColor = Color.DimGray;
-                if (HasGateKey)
-                {
-                    GateColor = Color.Gold;
-                }
-
-                Marker.Draw(GraphicsDevice, Camera.View, Camera.Projection, Floor.GetGatePosition() + new Vector3(0f, 12f, 0f), 6f, SpinTime, GateColor);
-            }
-
             // The game reads the heat above the fires before it draws them (DrawRaster, then DrawFire). A fixed map has no cells for it.
             if (Floor.Layout != null)
             {
@@ -10130,6 +11600,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             FireEffect.Draw(GraphicsDevice, Billboard, Camera.View, Camera.Projection, Floor.ListFire, Floor.Layout == null, Camera.Target);
+            if (!IsMapHidden)
+            {
+                Floor.TownPuffs.Draw(GraphicsDevice, Billboard, Camera.View, Camera.Projection, SmokeSheet, SpraySheet);
+            }
+
             DrawHitPointMarks();
             MeasureLensFlare(IsMapHidden);
             HeatShimmer.EndScene(GraphicsDevice);
@@ -10151,7 +11626,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             DrawLensFlare(g);
             DrawDayBanner(g);
-            if (!BoxScene.IsPlaying && !EventScript.IsRunning && !IsEscaping)
+            if (!BoxScene.IsPlaying && !KeyScene.IsPlaying && !EventScript.IsRunning && !IsEscaping)
             {
                 DrawLockOn(g);
             }
@@ -10159,7 +11634,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DrawVillagerName(g);
 
             DrawHitValues(g);
-            if (SceneMap == null)
+
+            // BtAllClear: no title, map nor HUD while a script runs.
+            if (SceneMap == null && !EventScript.IsRunning && !IsFloorPlayPending)
             {
                 int ShownFloorNumber = FloorSetup.GetShownFloorNumber(FloorNumber);
                 FloorTitle.Draw(g, Interface, FloorTitleSheet, FloorSetup.ListTitlePiece, FloorSetup.GetTitleDigitShift(ShownFloorNumber), ShownFloorNumber,
@@ -10181,6 +11658,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 EditMenu.Draw(g);
             }
+            else if (GeoramaEdit.IsOpen && Floor.Georama != null)
+            {
+                DrawGeoramaCursor(g);
+            }
+            else if (Floor.Georama != null && GeoramaHelpLine.IsWalkHelpShown(TownWalkTicks) && !Talk.IsOpen && !EventScript.IsRunning && !Fishing.IsActive
+                && (ActiveShop == null || !ActiveShop.IsOpen))
+            {
+                GeoramaHelpLine.DrawWalkHelp(g, Interface, ArrayEditHelpMessage);
+            }
 
             if (ActiveShop != null && ActiveShop.IsOpen)
             {
@@ -10191,8 +11677,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ActiveShop.DrawOver(g);
             }
             EventItemWindow.Draw(g);
+            Fishing.DrawWindows(g);
             ChangeRing.Draw(g);
             ExitWindow.Draw(g);
+            AllyNaming.Draw(g);
             if (AtlaScene.FadeLevel > 0f)
             {
                 Interface.FillBox(g, 0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight, BrightSkyInterface.GetColor(0, 0, 0, (int)AtlaScene.FadeLevel));
@@ -10205,7 +11693,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void MeasureLensFlare(bool IsMapHidden)
         {
             IsLensFlareShown = false;
-            if (Floor.Sky == null || IsMapHidden || !DungeonLensFlare.IsShownAt(Floor.Sky.GetDrawClock()))
+            if (Floor.Sky == null || IsMapHidden || Floor.IsEditView || !DungeonLensFlare.IsShownAt(Floor.Sky.GetDrawClock()))
             {
                 return;
             }
@@ -10249,6 +11737,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DayBanner.Draw(g, Interface, DayBannerSheet, TownDay, GetTimePeriod());
+        }
+
+        /// <summary>
+        /// ParamDraw while building: the cursor, the help and the name of the part under the cursor. Their pictures are loaded the first time.
+        /// </summary>
+        private void DrawGeoramaCursor(CustomSpriteBatch g)
+        {
+            if (NamePlateSheet == null)
+            {
+                List<string> ListSheetError = new List<string>();
+                BuildCursorSheet = Interface.GetCharacterSheet(GraphicsDevice, GeoramaNamePlate.CursorSheetName, ListSheetError);
+                NamePlateSheet = Interface.GetCharacterSheet(GraphicsDevice, GeoramaNamePlate.PlateSheetName, ListSheetError);
+                foreach (string SheetError in ListSheetError)
+                {
+                    AddScriptWarning(SheetError);
+                }
+            }
+
+            GeoramaNamePlate.DrawCursor(g, Interface, BuildCursorSheet, ProjectToScreen(GeoramaEdit.DrawnCursorPosition));
+            Vector3 WalkPosition;
+            bool CanWalk = GeoramaEdit.Mode == GeoramaEditor.EditModes.None && GeoramaEdit.CanWalkHere(Floor.Georama, Floor.Collision, out WalkPosition);
+            GeoramaHelpLine.Draw(g, Interface, ArrayEditHelpMessage, GeoramaEdit.Mode, CanWalk,
+                GeoramaNamePlate.GetPartName(Floor.Georama, GeoramaEdit.SelectedPlot, ArraySystemMessage));
+            GeoramaPlacedPart FocusPart = Floor.Georama.GetPartAt(GeoramaEdit.CursorPosition);
+            if (FocusPart == null || !GeoramaEdit.IsNameShown)
+            {
+                return;
+            }
+
+            GeoramaNamePlate.Draw(g, Interface, NamePlateSheet, GeoramaNamePlate.GetPartName(Floor.Georama, FocusPart.Plot, ArraySystemMessage));
         }
 
         private void DrawLensFlare(CustomSpriteBatch g)
@@ -10330,6 +11848,35 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// EdEventBackSpriteDraw: the pictures of _DRAW_BG_SPRITE over the map and behind the characters.
+        /// </summary>
+        private void DrawBackSprites(CustomSpriteBatch g)
+        {
+            if (!EventScript.IsRunning || EventScript.ListBackSprite.Count == 0)
+            {
+                return;
+            }
+
+            g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+            foreach (DungeonEventSprite ActiveSprite in EventScript.ListBackSprite)
+            {
+                Texture2D Sheet = GetEventSpriteSheet(ActiveSprite.SheetName);
+                if (Sheet != null)
+                {
+                    Interface.DrawStretchedSprite(g, Sheet, new Rectangle((int)ActiveSprite.X, (int)ActiveSprite.Y, ActiveSprite.GetDrawWidth(),
+                        ActiveSprite.GetDrawHeight()), ActiveSprite.SourceX, ActiveSprite.SourceY, ActiveSprite.SourceWidth, ActiveSprite.SourceHeight,
+                        BrightSkyInterface.GetColor(ActiveSprite.Red, ActiveSprite.Green, ActiveSprite.Blue, ActiveSprite.Alpha));
+                }
+            }
+
+            g.End();
+            GraphicsDevice.BlendState = BlendState.AlphaBlend;
+            GraphicsDevice.DepthStencilState = DepthStencilState.Default;
+            GraphicsDevice.RasterizerState = RasterizerState.CullNone;
+            GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
+        }
+
+        /// <summary>
         /// The sheet of an event sprite, loaded once; a missing sheet is a warning and its sprites are not drawn.
         /// </summary>
         private Texture2D GetEventSpriteSheet(string SheetName)
@@ -10357,7 +11904,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void DrawMiniMap(CustomSpriteBatch g)
         {
-            if (Floor.Layout == null || Hud.SlideY < DungeonHud.SlideRestY || BoxScene.IsPlaying || AtlaScene.IsPlaying || EventItemWindow.IsOpen)
+            if (Floor.Layout == null || Hud.SlideY < DungeonHud.SlideRestY || BoxScene.IsPlaying || AtlaScene.IsPlaying || KeyScene.IsPlaying
+                || EventItemWindow.IsOpen)
             {
                 return;
             }
@@ -10871,10 +12419,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     TextHelper.DrawTextRightAligned(g, "Dungeon cleared", new Vector2(ScreenWidth - 16, 70), Color.Gold);
                 }
             }
-            else if (HasGateKey)
-            {
-                TextHelper.DrawTextRightAligned(g, FloorGateKeyName, new Vector2(ScreenWidth - 16, 70), Color.Cyan);
-            }
 
             int WarningY = 100;
             foreach (string ScriptWarning in ListScriptWarning)
@@ -10891,7 +12435,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             string ShownMessage = string.Empty;
             if (Player.State == DungeonPlayer.PlayerStates.Dead && !CanAnotherMemberStandIn())
             {
-                ShownMessage = Character.Name + " has fallen. Confirm to start again, Cancel to leave.";
+                ShownMessage = ArrayMember[CurrentMember].Name + " has fallen. Confirm to start again, Cancel to leave.";
             }
             else if (MessageTicksLeft > 0)
             {

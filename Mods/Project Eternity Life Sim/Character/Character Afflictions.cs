@@ -80,7 +80,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // At the end of the creature's turn in an encounter, a round goes by.
         public void AdvanceRound(Skirmish Fight)
         {
-            Advance(HoursPerRound, Fight);
+            SaveWhileDue(Advance(HoursPerRound, Fight), Fight);
+        }
+
+        // A round goes by, as AdvanceRound, but the saves it brings are left to the caller, as a turn's end that rolls them with the reactions to them
+        // (EncounterTurnEndSaves, ApplyStageSave). Returns the afflictions whose stage ended.
+        public List<ActiveAffliction> AdvanceRoundToSaves(Skirmish Fight)
+        {
+            return Advance(HoursPerRound, Fight);
         }
 
         // Outside an encounter, the hours of the world go by. In one, the rounds count instead.
@@ -88,12 +95,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (ListAffliction.Count > 0 && !Owner.Combat.IsInCombat && !Owner.Combat.Dead)
             {
-                Advance(Hours, null);
+                SaveWhileDue(Advance(Hours, null), null);
             }
         }
 
-        private void Advance(double Hours, Skirmish Fight)
+        // Hours that cover several stages, such as a night of sleep, bring a save at the end of each.
+        private void SaveWhileDue(List<ActiveAffliction> ListDueAffliction, Skirmish Fight)
         {
+            foreach (ActiveAffliction DueAffliction in ListDueAffliction)
+            {
+                while (ListAffliction.Contains(DueAffliction) && DueAffliction.HoursUntilSave <= TimeOver)
+                {
+                    SaveAgainstStage(DueAffliction, Fight);
+                }
+            }
+        }
+
+        // The hours go by for each affliction: its onset or its maximum duration may end. Returns the afflictions whose stage ended, which bring a save.
+        private List<ActiveAffliction> Advance(double Hours, Skirmish Fight)
+        {
+            List<ActiveAffliction> ListDueAffliction = new List<ActiveAffliction>();
             for (int A = ListAffliction.Count - 1; A >= 0; A--)
             {
                 ActiveAffliction HeldAffliction = ListAffliction[A];
@@ -119,19 +140,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                // Hours that cover several stages, such as a night of sleep, bring a save at the end of each.
                 HeldAffliction.HoursUntilSave -= Hours;
-                while (ListAffliction.Contains(HeldAffliction) && HeldAffliction.HoursUntilSave <= TimeOver)
+                if (HeldAffliction.HoursUntilSave <= TimeOver)
                 {
-                    SaveAgainstStage(HeldAffliction, Fight);
+                    ListDueAffliction.Add(HeldAffliction);
                 }
             }
+
+            return ListDueAffliction;
         }
 
         private void SaveAgainstStage(ActiveAffliction HeldAffliction, Skirmish Fight)
         {
             Affliction Asset = HeldAffliction.Asset;
-            double HoursOver = HeldAffliction.HoursUntilSave;
             int Modifier = Owner.Combat.GetSaveModifier(Asset.Save, 0);
             StrikeDegree Degree = Owner.Combat.GetSaveResult(Asset.Save, RandomHelper.Next(20) + 1, Modifier, 0, HeldAffliction.DifficultyClass).Degree;
             if (HeldAffliction.IncapacitationRank > 0 && Owner.Level > HeldAffliction.IncapacitationRank * 2)
@@ -139,6 +160,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Degree = PracticeMath.Improve(Degree);
             }
 
+            ApplyStageSave(HeldAffliction, Degree, Fight);
+        }
+
+        // What the creature saves against at the end of the affliction's stage: the affliction, with its kind as its trait, as Poison, the conditions its stages give,
+        // and its incapacitation. Afflictions have a critical success and a critical failure outcome.
+        public SaveEffect CreateStageSaveEffect(ActiveAffliction HeldAffliction)
+        {
+            Affliction Asset = HeldAffliction.Asset;
+            List<string> ListTraitPath = new List<string>();
+            if (Asset.ImmunityType.Length > 0)
+            {
+                ListTraitPath.Add(Asset.ImmunityType);
+            }
+
+            List<string> ListConditionName = new List<string>();
+            foreach (AfflictionStage ActiveStage in Asset.Stages)
+            {
+                foreach (AfflictionCondition StageCondition in ActiveStage.Conditions)
+                {
+                    if (!ListConditionName.Contains(StageCondition.ConditionName))
+                    {
+                        ListConditionName.Add(StageCondition.ConditionName);
+                    }
+                }
+            }
+
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            ListTarget.Add(Owner);
+            return new SaveEffect(HeldAffliction.SourceCreature, Asset.Name, ListTraitPath, ListConditionName, true, false, ListTarget, HeldAffliction.IncapacitationRank, null, null,
+                false, null);
+        }
+
+        // The degree of the save at the end of the stage moves the affliction's stage, and the next stage starts.
+        public void ApplyStageSave(ActiveAffliction HeldAffliction, StrikeDegree Degree, Skirmish Fight)
+        {
+            Affliction Asset = HeldAffliction.Asset;
+            double HoursOver = HeldAffliction.HoursUntilSave;
             int StageChange = GetStageChange(HeldAffliction, Degree);
             int NextStage = Math.Min(Asset.Stages.Count, HeldAffliction.Stage + StageChange);
             Report(Fight, new CombatLogLine().AddCombatant(Owner).AddText(" rolled ").AddAction(Asset.Save).AddText(" against ").AddAction(Asset.Name).AddText(": ").AddDegree(Degree)
@@ -199,12 +257,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DamagePacket StagePacket = StageDamage.CreatePacket();
                 if (StagePacket.When == "Persistent")
                 {
-                    FightRoll.AddPersistentPacket(Owner, StagePacket, HeldAffliction.IsMagical);
+                    FightRoll.AddPersistentPacket(Owner, StagePacket, HeldAffliction.IsMagical, null);
                 }
                 else
                 {
                     int ResistedDamage = FightRoll.ApplyResistance(Owner, StagePacket.Type, FightRoll.PacketAmount(StagePacket, 0, false), null, 0, 0);
-                    Damage += FightRoll.ApplyHurt(Owner, ResistedDamage, false);
+                    Damage += FightRoll.Hurt(Owner, ResistedDamage, false, null);
                 }
             }
 

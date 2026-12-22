@@ -13,8 +13,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!Map.DicTeam.ContainsKey(StartingPlayer.TeamIndex))
             {
                 Map.DicTeam.Add(StartingPlayer.TeamIndex, new Team(StartingPlayer.TeamIndex));
-                Map.DicTeam[StartingPlayer.TeamIndex].TotalMagic = StartingPlayer.Gold = Map.MagicAtStart;
             }
+
+            StartingPlayer.Gold = Map.MagicAtStart;
+            Map.DicTeam[StartingPlayer.TeamIndex].TotalMagic += Map.MagicAtStart;
 
             List<Vector3> ListSpawnPosition = Map.GetMultiplayerSpawnLocations(StartingPlayer.TeamIndex);
             if (ListSpawnPosition.Count == 0)

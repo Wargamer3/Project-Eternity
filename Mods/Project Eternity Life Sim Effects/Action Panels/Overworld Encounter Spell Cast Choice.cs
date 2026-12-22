@@ -27,9 +27,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ActionCost = ActionCost;
         }
 
+        // The chosen cast goes on to its target, or to the place of its barrier.
         public override void OnSelect()
         {
             RemoveFromPanelList(this);
+            if (ChosenSpell.NeedsPlacement())
+            {
+                AddToPanelListAndSelect(new ActionPanelOverworldEncounterSpellBarrier(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Capability, ChosenSpell, ActionCost));
+                return;
+            }
+
             AddToPanelListAndSelect(ActionPanelOverworldEncounterSpellTargets.CreateTargetPanel(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Capability, ChosenSpell,
                 ActionsSpent, ActionCost));
         }

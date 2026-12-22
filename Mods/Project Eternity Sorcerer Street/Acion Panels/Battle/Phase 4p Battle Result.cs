@@ -245,7 +245,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void InvaderWinAndLeave(CustomSpriteBatch g)
         {
             //Spin card from the left
-            float MaxScale = 1f;
+            float MaxScale = CreatureCardAnimation.GetBattleCardScale();
             float AnimationProgress = Convert.ToSingle(AnimationTime) / 0.7f;
             float FinalX = Constants.Width + 200;
             float StartX = Constants.Width / 9;
@@ -253,7 +253,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AnimationProgress *= Convert.ToSingle(Math.Sin(AnimationProgress * MathHelper.PiOver4));
             float X = StartX + (AnimationProgress) * DistanceX;
             float Y = Constants.Height / 12 + AnimationProgress * 45;
-            MaxScale += AnimationProgress / 9;
+            MaxScale *= 1 + AnimationProgress / 9;
             Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation.Position = new Vector2(X, Y);
             Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation.Scale = new Vector2(MaxScale);
         }
@@ -261,7 +261,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void InvaderLoseAndLeave(CustomSpriteBatch g)
         {
             //Spin card from the left
-            float MaxScale = 1f;
+            float MaxScale = CreatureCardAnimation.GetBattleCardScale();
             float AnimationProgress = Convert.ToSingle(AnimationTime) / 0.7f;
             float FinalX = -200;
             float StartX = Constants.Width / 9;
@@ -269,7 +269,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AnimationProgress *= Convert.ToSingle(Math.Sin(AnimationProgress * MathHelper.PiOver4));
             float X = StartX + (AnimationProgress) * DistanceX;
             float Y = Constants.Height / 12 + AnimationProgress * 45;
-            MaxScale -= AnimationProgress / 9;
+            MaxScale *= 1 - AnimationProgress / 9;
             Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation.Position = new Vector2(X, Y);
             Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation.Scale = new Vector2(MaxScale);
         }
@@ -277,15 +277,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void DefenderReturnToTerrain(CustomSpriteBatch g)
         {
             //Spin card from the left
-            float MaxScale = 1f;
+            float MaxScale = CreatureCardAnimation.GetBattleCardScale();
             float AnimationProgress = Convert.ToSingle(AnimationTime) / 0.7f;
             float FinalX = Constants.Width + 200;
-            float StartX = Constants.Width - Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature.sprCard.Width - Constants.Width / 9;
+            float StartX = CreatureCardAnimation.GetBattleCardSlotPosition(Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature, true).X;
             float DistanceX = FinalX - StartX;
             AnimationProgress *= Convert.ToSingle(Math.Sin(AnimationProgress * MathHelper.PiOver4));
             float X = StartX + (AnimationProgress) * DistanceX;
             float Y = Constants.Height / 12 + AnimationProgress * 45;
-            MaxScale += AnimationProgress / 9;
+            MaxScale *= 1 + AnimationProgress / 9;
             Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation.Position = new Vector2(X, Y);
             Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation.Scale = new Vector2(MaxScale);
         }
@@ -296,8 +296,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int Y = Convert.ToInt32(Math.Truncate((165 * Ratio)));
             int BoxX = Constants.Width / 16;
             int BoxWidth = Constants.Width - Constants.Width / 8;
-            g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), 1f, SpriteEffects.None, 0f);
-            Y += 23;
+            g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), Ratio, SpriteEffects.None, 0f);
+            Y += Convert.ToInt32(Math.Truncate(23 * Ratio));
             MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Constants.Height / 5, 1);
             Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
             g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
@@ -307,7 +307,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Y = Convert.ToInt32(Math.Truncate((230 * Ratio)));
             g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
             g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-            Y += 43;
+            Y += Convert.ToInt32(Math.Truncate(36 * Ratio));
             if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature.CurrentHP > 0 && !Map.GlobalSorcererStreetBattleContext.DefenderCreature.DisplacedFromBattle)
             {
                 if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature.CurrentHP > 0)

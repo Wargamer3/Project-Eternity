@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterMovementReactions : EncounterSequence
     {
-        public enum Stages { BeginReactions, ChooseReactor, WaitForStrike, WaitForSpellAnswer }
+        public enum Stages { BeginReactions, ChooseReactor, WaitForStrike, WaitForSpellAnswer, WaitForSpellReaction }
 
         public bool MovementInterrupted;
         private readonly OverworldEncounter Encounter;
@@ -24,12 +24,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<PlayerCharacter> ListReactor;
         private readonly ReactionTrigger Trigger;
         private Stages Stage;
+        private EncounterReactionFollowUp ReactionFollowUp;
         private int NextReactorIndex;
         private PlayerCharacter ActiveReactor;
         private EncounterReactionStrike ActiveStrike;
         private CharacterReaction OfferedSpellReaction;
         private EncounterDecision SpellDecision;
-        private ReactionTargetChoice SpellTargetChoice;
+        private SpellTargetChoice SpellTargetChoice;
 
         /// <param name="Reacted">The combatants that already reacted to this move. Each one that reacts here is added to it.</param>
         /// <param name="StartsMoveAction">True for the reactions offered as a move action starts, before the mover has moved.</param>
@@ -81,6 +82,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         PlayerCharacter NextReactor = ListReactor[NextReactorIndex];
                         NextReactorIndex++;
                         OfferReactorReactions(NextReactor);
+                    }
+                }
+                else if (Stage == Stages.WaitForSpellReaction)
+                {
+                    ReactionFollowUp.PlayStages();
+                    if (!ReactionFollowUp.IsComplete)
+                    {
+                        return;
+                    }
+
+                    ReactionFollowUp = null;
+                    if (Mover.CurrentHP <= 0)
+                    {
+                        EndReactions(true);
+                    }
+                    else
+                    {
+                        Stage = Stages.ChooseReactor;
                     }
                 }
                 else if (Stage == Stages.WaitForStrike)
@@ -160,7 +179,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     List<PlayerCharacter> ListTargetChoice = ReactorReaction.GetTargetChoices(Encounter.Fight, Trigger);
                     if (ListTargetChoice.Count > 0)
                     {
-                        SpellTargetChoice = Encounter.Fight.AskReactionTarget(Reactor, TriggerText, ReactorReaction.ReactionSpell, ListTargetChoice);
+                        SpellTargetChoice = Encounter.Fight.AskSpellTarget(Reactor, TriggerText, ReactorReaction.ReactionSpell, ListTargetChoice,
+                            ReactorReaction.ReactionSpell.CastSpell.Defense != Spell.Defenses.None);
                     }
                     else
                     {
@@ -208,11 +228,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 && Encounter.Fight.SpendReaction(ActiveReactor, OfferedSpellReaction.ReactionName))
             {
                 Reacted.Add(ActiveReactor);
-                OfferedSpellReaction.Activate(Encounter.Fight, MomentRequirementName, Trigger, CastTarget);
-                if (Mover.CurrentHP <= 0)
-                {
-                    EndReactions(true);
-                }
+                EncounterSequence ReactionCast = OfferedSpellReaction.Activate(Encounter.Fight, MomentRequirementName, Trigger, CastTarget);
+                ReactionFollowUp = new EncounterReactionFollowUp(Encounter.Fight, OfferedSpellReaction, CastTarget, ReactionCast);
+                Stage = Stages.WaitForSpellReaction;
             }
 
             return true;

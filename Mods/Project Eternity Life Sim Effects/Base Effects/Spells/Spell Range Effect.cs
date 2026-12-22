@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Name = "Life Sim Spell Range";
 
         private int _RangeFeet = 30;
+        private bool _UsesMeleeReach = false;
 
         public SpellRangeEffect()
             : base(Name, false)
@@ -24,11 +25,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _RangeFeet = BR.ReadInt32();
+            _UsesMeleeReach = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_RangeFeet);
+            BW.Write(_UsesMeleeReach);
         }
 
         public override bool CanActivate()
@@ -39,6 +42,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             Params.SpellCastContext.RangeFeet = _RangeFeet;
+            if (_UsesMeleeReach)
+            {
+                Params.SpellCastContext.RangeFeet = System.Convert.ToInt32(MeleeReach.GetFeet(Params.SpellCastContext.LastingSpell.SpellUser));
+            }
+
             return Name;
         }
 
@@ -46,6 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SpellRangeEffect NewEffect = new SpellRangeEffect(Params);
             NewEffect._RangeFeet = _RangeFeet;
+            NewEffect._UsesMeleeReach = _UsesMeleeReach;
             return NewEffect;
         }
 
@@ -53,6 +62,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SpellRangeEffect CopyEffect = (SpellRangeEffect)Copy;
             _RangeFeet = CopyEffect._RangeFeet;
+            _UsesMeleeReach = CopyEffect._UsesMeleeReach;
         }
 
         #region Properties
@@ -69,6 +79,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _RangeFeet = value;
+            }
+        }
+
+        [Category("Range")]
+        [Description("True when the range is the melee reach of the spell user instead, as a spike of force shaped from its weapon.")]
+        [DefaultValue(false)]
+        public bool UsesMeleeReach
+        {
+            get
+            {
+                return _UsesMeleeReach;
+            }
+            set
+            {
+                _UsesMeleeReach = value;
             }
         }
 

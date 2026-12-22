@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             SetPaidTollEffect NewPaidTollEffect = new SetPaidTollEffect(Params, 1.3f);
-            NewPaidTollEffect.Lifetime[0].LifetimeType = ShrinePlayerEnchantment.NextMoveLifetime;
+            NewPaidTollEffect.Lifetime[0].LifetimeType = EnchantHelper.NextMoveLifetimeType;
             NewPaidTollEffect.Lifetime[0].LifetimeTypeValue = 1;
 
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new List<BaseEffect>() { NewPaidTollEffect }, IconHolder.Icons.sprPlayerToll);

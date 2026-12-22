@@ -18,6 +18,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int PackEntryNameSize = 0x10;
         private const int ArchiveInfoOffset = 4;
         private const int ArchiveModelOffset = 0x48;
+        private const int ArchiveModelSizeOffset = 0x58;
         private const int ArchiveCollisionOffset = 0x78;
         private const int ArchiveCameraOffset = 0xC0;
         private const int ArchiveExtraOffset = 0xD8;
@@ -49,15 +50,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public long ExtraOffset;
 
+        /// <summary>
+        /// Where each of the archive's levels of detail starts in scene.scn, NoExtra for one it lacks: the first is ModelOffset, the next two are
+        /// for the distance, and the last is what the building mode shows from above, with no walls inside.
+        /// </summary>
+        public readonly long[] ArrayDetailOffset;
+        public const int DetailCount = 4;
+
         public DungeonScenePart(string Name, long ModelOffset, int Kind, GeoramaShape Shape, byte[] ArrayCollisionMesh, byte[] ArrayCameraMesh)
         {
             ExtraOffset = NoExtra;
+            ArrayDetailOffset = new long[] { ModelOffset, NoExtra, NoExtra, NoExtra };
             this.Name = Name;
             this.ModelOffset = ModelOffset;
             this.Kind = Kind;
             this.Shape = Shape;
             this.ArrayCollisionMesh = ArrayCollisionMesh;
             this.ArrayCameraMesh = ArrayCameraMesh;
+        }
+
+        /// <summary>
+        /// The coarsest level of detail the archive has, which the edit cursor shows of a part not placed yet (CMapParts::preview_frame).
+        /// </summary>
+        public long GetCoarsestOffset()
+        {
+            for (int L = DetailCount - 1; L > 0; --L)
+            {
+                if (ArrayDetailOffset[L] != NoExtra)
+                {
+                    return ArrayDetailOffset[L];
+                }
+            }
+
+            return ModelOffset;
         }
 
         /// <summary>
@@ -114,6 +139,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (ArchiveOffset + ArchiveExtraOffset + 8 <= ArrayScene.Length && BitConverter.ToInt32(ArrayScene, ArchiveOffset + ArchiveExtraOffset + 4) > 0)
                 {
                     NewPart.ExtraOffset = ArchiveOffset + BitConverter.ToInt32(ArrayScene, ArchiveOffset + ArchiveExtraOffset);
+                }
+
+                for (int L = 1; L < DetailCount; ++L)
+                {
+                    if (BitConverter.ToInt32(ArrayScene, ArchiveOffset + ArchiveModelSizeOffset + L * 4) > 0)
+                    {
+                        NewPart.ArrayDetailOffset[L] = ArchiveOffset + BitConverter.ToInt32(ArrayScene, ArchiveOffset + ArchiveModelOffset + L * 4);
+                    }
                 }
 
                 ListPart.Add(NewPart);

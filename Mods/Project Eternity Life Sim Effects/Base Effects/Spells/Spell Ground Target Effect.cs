@@ -11,6 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Name = "Life Sim Spell Ground Target";
 
         private string _When = "Failure";
+        private bool _LandsGently = false;
 
         public SpellGroundTargetEffect()
             : base(Name, false)
@@ -25,11 +26,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _When = BR.ReadString();
+            _LandsGently = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_When);
+            BW.Write(_LandsGently);
         }
 
         public override bool CanActivate()
@@ -40,6 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             Params.SpellCastContext.Outcome.GroundsWhen = _When;
+            Params.SpellCastContext.Outcome.GroundsGently = _LandsGently;
             return "Grounds the target on " + _When;
         }
 
@@ -47,6 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SpellGroundTargetEffect NewEffect = new SpellGroundTargetEffect(Params);
             NewEffect._When = _When;
+            NewEffect._LandsGently = _LandsGently;
             return NewEffect;
         }
 
@@ -54,6 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SpellGroundTargetEffect CopyEffect = (SpellGroundTargetEffect)Copy;
             _When = CopyEffect._When;
+            _LandsGently = CopyEffect._LandsGently;
         }
 
         #region Properties
@@ -70,6 +76,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _When = value;
+            }
+        }
+
+        [Category("Fall")]
+        [Description("True when the target reaches the ground without damage from the fall.")]
+        [DefaultValue(false)]
+        public bool LandsGently
+        {
+            get
+            {
+                return _LandsGently;
+            }
+            set
+            {
+                _LandsGently = value;
             }
         }
 

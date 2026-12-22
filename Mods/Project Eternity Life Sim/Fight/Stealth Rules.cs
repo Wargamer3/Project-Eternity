@@ -34,6 +34,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PracticeMath.Degree(Natural, GetPerceptionModifier(Observer), 0, GetStealthDC(Creature));
         }
 
+        // A Perception check against a DC that isn't a creature's Stealth, as that of a spell hard to notice.
+        public static StrikeDegree RollPerceptionAgainst(PlayerCharacter Observer, int Natural, int DifficultyClass)
+        {
+            return PracticeMath.Degree(Natural, GetPerceptionModifier(Observer), 0, DifficultyClass);
+        }
+
         // The Stealth bonus the creature's cover gives against the observer: 4 for greater cover or no line of sight, 2 for standard cover, and 0 for less.
         public static int GetCoverBonus(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
         {

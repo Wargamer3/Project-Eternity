@@ -28,7 +28,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            CardBook AllCardsBook = CardBook.LoadAllCardsBook(Map.Content);
+            CardBook AllCardsBook = CardBook.LoadAllCardsBook();
             CardSelectionScreen = new EditBookCardListFilterScreen(AllCardsBook, EditBookCardListFilterScreen.Filters.Spell, null, false, Map.Params.DicUnitType, Map.Params.DicRequirement, Map.Params.DicEffect, Map.Params.DicAutomaticSkillTarget, Map.Params.DicManualSkillTarget);
             CardSelectionScreen.DicUnitType = SorcererStreetBattleParams.DicParams[string.Empty].DicUnitType;
             CardSelectionScreen.DicRequirement = SorcererStreetBattleParams.DicParams[string.Empty].DicRequirement;
@@ -50,6 +50,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 foreach (Card ActiveCard in CardSelectionScreen.ListSelectedCard)
                 {
+                    ActiveCard.LoadCardAssets(Map.Content);
                     ActivePlayer.ListCardInHand.Add(ActiveCard);
                 }
 

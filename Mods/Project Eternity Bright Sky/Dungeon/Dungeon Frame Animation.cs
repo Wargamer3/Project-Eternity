@@ -11,6 +11,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class DungeonFrameAnimation
     {
+        /// <summary>
+        /// The game's full colour: a frame colour of 128 shows the picture as it is.
+        /// </summary>
+        private const float FullColor = 128f;
+
         public readonly int PartNumber;
         public readonly string FrameName;
         public readonly DungeonObjectAnimation.Properties Property;
@@ -42,7 +47,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// ObjAnimePlay on the frame: the turn, or the scale; then the next value.
+        /// ObjAnimePlay on the frame: the turn, the place, the scale or the colour; then the next value.
         /// </summary>
         public static void Play(PlacedPartModel PlacedModel, string FrameName, DungeonObjectAnimation Player, Random AnimationRandom)
         {
@@ -53,6 +58,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else if (Player.Property == DungeonObjectAnimation.Properties.Scale)
             {
                 PlacedModel.SetObjectScale(FrameName, Player.Current);
+            }
+            else if (Player.Property == DungeonObjectAnimation.Properties.Position)
+            {
+                PlacedModel.SetObjectOffset(FrameName, Player.Current);
+            }
+            else if (Player.Property == DungeonObjectAnimation.Properties.Color)
+            {
+                PlacedModel.SetObjectColor(FrameName, Player.Current / FullColor);
             }
 
             Player.Advance(AnimationRandom);

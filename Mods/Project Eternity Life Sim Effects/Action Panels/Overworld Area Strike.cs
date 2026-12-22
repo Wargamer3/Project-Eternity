@@ -78,7 +78,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            TextHelper.DrawText(g, "Aim " + AreaStrike.GetReachFeet(Shape) + "-foot " + Shape.ToString().ToLowerInvariant() + " · Left/Right changes shape",
+            TextHelper.DrawText(g, "Aim " + AreaStrike.GetReachFeet(Shape) + "-foot " + Shape.ToString().ToLowerInvariant() + "    Left/Right changes shape",
                 new Vector2(40, 48), Color.LightGray);
             if (CanChooseLethal)
             {
@@ -87,7 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Mode = "Lethal";
                 }
-                TextHelper.DrawText(g, Mode + " · L changes damage mode", new Vector2(40, 72), Color.LightGray);
+                TextHelper.DrawText(g, Mode + "    L changes damage mode", new Vector2(40, 72), Color.LightGray);
             }
             for (int T = 0; T < Math.Min(ListTarget.Count, 6); T++)
             {

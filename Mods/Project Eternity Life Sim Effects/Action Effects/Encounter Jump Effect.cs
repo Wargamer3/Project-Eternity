@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PlayerCharacter Jumper = Params.Owner;
 
-            return Jumper.Combat.CombatEncounter != null && OverworldEncounter.CanPayForJump(Jumper, Capability) && !Jumper.Combat.Prone;
+            return Jumper.Combat.CombatEncounter != null && OverworldEncounter.CanStartJump(Jumper, Capability) && !Jumper.Combat.Prone;
         }
 
         public override void ActivateFromMenu(CharacterCapability Capability)

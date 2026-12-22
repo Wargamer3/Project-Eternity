@@ -48,7 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayer.Gold += CheckpointBonus;
             Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic += CheckpointBonus;
             Map.UpdatePlayersRank();
-            CheckpointIntro = new CheckpointAnimation(Map, "Fort Checkpoint");
+            CheckpointIntro = new CheckpointAnimation(Map, TowerTerrain.CheckpointAnimationName);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -72,7 +72,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 RemoveFromPanelList(this);
                 if (MovementRemaining <= 0)
                 {
-                    AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
+                    ActionPanelTerritoryMenuPhase.OpenForAllTerritories(Map, ActivePlayerIndex);
                 }
             }
         }
@@ -107,37 +107,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                int IconWidth = (int)(32 * 1.5);
-                int IconHeight = (int)(32 * 1.5);
-                int BoxWidth = 650;
-                int BoxHeight = 150;
-                int BoxX = (Constants.Width - BoxWidth) / 2;
-                int BoxY = Constants.Height / 2 - BoxHeight / 2;
-                MenuHelper.DrawBorderlessBox(g, new Vector2(BoxX, BoxY), BoxWidth, BoxHeight);
+                SystemMessageLine CheckpointLine = new SystemMessageLine();
+                CheckpointLine.AddPart(null, "Passed checkpoint ");
+                CheckpointLine.AddPart(GetCheckpointIcon(), ".");
+                SystemMessage CheckpointMessage = new SystemMessage();
+                CheckpointMessage.ListLine.Add(CheckpointLine);
+                CheckpointMessage.AddLine("Earned fort bonus of " + CheckpointBonus + "G.");
+                CheckpointMessage.Draw(g, Map.fntMenuText, new Vector2(Constants.Width * 639f / 1280, Constants.Height * 359f / 720));
+            }
+        }
 
-                g.DrawString(Map.fntMenuText, "Passed checkpoint", new Vector2(BoxX + 60, BoxY + 30), SorcererStreetMap.TextColor);
-                switch (Map.TerrainHolder.ListTerrainType[TerrainTypeIndex])
-                {
-                    case TerrainSorcererStreet.EastTower:
-                        g.Draw(Map.sprDirectionEastFilled, new Rectangle(BoxX + 380, BoxY + 28, IconWidth, IconHeight), Color.White);
-                        break;
+        private Texture2D GetCheckpointIcon()
+        {
+            switch (Map.TerrainHolder.ListTerrainType[TerrainTypeIndex])
+            {
+                case TerrainSorcererStreet.EastTower:
+                    return Map.sprDirectionEastFilled;
 
-                    case TerrainSorcererStreet.WestTower:
-                        g.Draw(Map.sprDirectionWestFilled, new Rectangle(BoxX + 380, BoxY + 28, IconWidth, IconHeight), Color.White);
-                        break;
+                case TerrainSorcererStreet.WestTower:
+                    return Map.sprDirectionWestFilled;
 
-                    case TerrainSorcererStreet.SouthTower:
-                        g.Draw(Map.sprDirectionSouthFilled, new Rectangle(BoxX + 380, BoxY + 28, IconWidth, IconHeight), Color.White);
-                        break;
+                case TerrainSorcererStreet.SouthTower:
+                    return Map.sprDirectionSouthFilled;
 
-                    case TerrainSorcererStreet.NorthTower:
-                        g.Draw(Map.sprDirectionNorthFilled, new Rectangle(BoxX + 380, BoxY + 28, IconWidth, IconHeight), Color.White);
-                        break;
-                }
-
-                g.DrawString(Map.fntMenuText, "Earned fort bonus of " + CheckpointBonus + "G", new Vector2(BoxX + 60, BoxY + Map.fntMenuText.LineSpacing + 40), SorcererStreetMap.TextColor);
-
-                MenuHelper.DrawConfirmIcon(g, new Vector2(BoxX + BoxWidth - 70, BoxY + BoxHeight - 80));
+                default:
+                    return Map.sprDirectionNorthFilled;
             }
         }
 

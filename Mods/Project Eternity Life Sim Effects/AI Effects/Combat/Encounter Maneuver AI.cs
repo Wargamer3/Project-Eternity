@@ -11,11 +11,19 @@
         /// </summary>
         public static void QueueAIManeuver(LifeSimCharacterParams Params, EncounterManeuver Maneuver, int ActionCost)
         {
+            QueueAIManeuverAt(Params, Maneuver, Params.ActivationContext.Target, ActionCost);
+        }
+
+        /// <summary>
+        /// Queues the maneuver on another creature than the target of the activation, as a corpse near it.
+        /// </summary>
+        public static void QueueAIManeuverAt(LifeSimCharacterParams Params, EncounterManeuver Maneuver, PlayerCharacter AimTarget, int ActionCost)
+        {
             PlayerCharacter ManeuverUser = Params.Owner;
             PlayerCharacter ManeuverTarget = null;
             if (Maneuver.NeedsTarget)
             {
-                ManeuverTarget = Params.ActivationContext.Target;
+                ManeuverTarget = AimTarget;
             }
 
             ManeuverUser.Orders.ListCurrentAIObjectiveStep.Add(new CombatManeuverStep(ManeuverUser, ManeuverUser.Combat.CombatEncounter, Params.ActivationContext.ActivatedAction,

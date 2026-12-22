@@ -4,7 +4,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // Seek: the seeker scans a cone from itself or a burst on a point it sees. One secret Perception check is compared to the Stealth DC of each creature in the area
     // that is hidden from it or undetected by it. An undetected creature becomes hidden on a success and observed on a critical success, and a hidden one becomes observed
-    // on a success. A creature the seeker can't see, such as an invisible one, stays hidden. Only the seeker's side reads what it finds.
+    // on a success. A creature the seeker can't see, such as an invisible one, stays hidden. The check also notices the hidden zones of spells in the area, against
+    // the DC of the spell. Only the seeker's side reads what it finds.
     public static class EncounterSeek
     {
         public enum Areas : byte { Cone, Burst }
@@ -45,6 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Fight.Report(new CombatLogLine().AddCombatant(Seeker).AddText(" used ").AddAction(Capability.Name).AddText("."));
             bool HasFound = false;
+            CheckAgainstEachDC PerceptionCheck = new CheckAgainstEachDC(Seeker, CheckEvent.CheckKinds.Perception, "", Natural);
             foreach (PlayerCharacter Creature in Fight.Bodies)
             {
                 if (Creature == Seeker || Creature.CurrentHP <= 0 || !ScannedArea.Contains(Creature))
@@ -58,7 +60,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                StrikeDegree Degree = StealthRules.RollPerception(Seeker, Natural, Creature);
+                StrikeDegree Degree = StealthRules.RollPerception(Seeker, PerceptionCheck.RollNatural(), Creature);
+                PerceptionCheck.NoteDegree(Degree);
                 if (Degree != StrikeDegree.Success && Degree != StrikeDegree.CriticalSuccess)
                 {
                     continue;
@@ -83,11 +86,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            foreach (SpellZone HiddenZone in Fight.GetSpellZones())
+            {
+                if (HiddenZone.Secrecy == null || HiddenZone.Secrecy.IsKnownTo(Fight, HiddenZone.SourceSpell.SpellUser, Seeker) || !HiddenZone.Overlaps(ScannedArea))
+                {
+                    continue;
+                }
+
+                StrikeDegree ZoneDegree = StealthRules.RollPerceptionAgainst(Seeker, PerceptionCheck.RollNatural(), HiddenZone.Secrecy.DifficultyClass);
+                PerceptionCheck.NoteDegree(ZoneDegree);
+                if (ZoneDegree == StrikeDegree.Success || ZoneDegree == StrikeDegree.CriticalSuccess)
+                {
+                    HiddenZone.Secrecy.NoteObserver(Seeker);
+                    HasFound = true;
+                    Fight.ReportLearned(Seeker, new CombatLogLine().AddCombatant(Seeker).AddText(" notices ").AddAction(HiddenZone.SourceSpell.CastSpell.Name).AddText("."));
+                }
+            }
+
             if (!HasFound)
             {
                 Fight.ReportLearned(Seeker, new CombatLogLine().AddCombatant(Seeker).AddText(" finds nothing."));
             }
 
+            PerceptionCheck.OfferResult();
             return true;
         }
     }

@@ -15,8 +15,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class GridFloorCamera
     {
-        public const float NearPlane = 1f;
+        /// <summary>
+        /// mgSetRenderInfo: nothing nearer is drawn on a floor (dng_main) or in a finished map of the town (editloop, 3). Some scenes put the eye behind
+        /// a wall as near as that. The town drops whole every triangle that goes out of the drawing space too (mgSetAllScissorFlag(0)), as the
+        /// shop's low wall 3.3 in front of the eye, hence a little more than 3.
+        /// </summary>
+        public const float NearPlane = 5f;
+        public const float TownNearPlane = 3.5f;
         public const float FarPlane = 5000f;
+
+        /// <summary>
+        /// The far plane of the maps in the open.
+        /// </summary>
+        public const float OpenFarPlane = 30000f;
 
         /// <summary>
         /// The right stick turns the camera by this much a tick at full tilt (MoveCamera, 0.05 * -stick); the shoulder buttons are cancelled.
@@ -31,7 +42,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The floor's projection: d01's program 1000 sets 524.9 (_SET_PROJECTION) for the PS2's 448 lines.
         /// </summary>
-        private const float ProjectionScale = 524.9f;
+        public const float ProjectionScale = 524.9f;
         private const float HalfFrameHeight = 224f;
 
         /// <summary>
@@ -40,15 +51,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float NearHeight = 18f;
         private const float FarHeight = 10f;
         private const float MaximumHeight = 40f;
-        private const float MinimumHeight = -15f;
+        private const float FirstMinimumHeight = -15f;
         private const float RestMaximumHeight = 20f;
-        private const float RestMinimumHeight = -15f;
         private const float GroundSpace = 25f;
+
+        /// <summary>
+        /// DNG_BATTLE_AREA::camera_mode (_SET_CAMERA_MODE): the usual camera, one that keeps the boss in the picture behind the player, and the usual one
+        /// let lower to look up at a tall boss.
+        /// </summary>
+        public const int ModeFollow = 0;
+        public const int ModeBoss = 1;
+        public const int ModeFollowLow = 4;
+        private const float LowMinimumHeight = -37f;
+
+        /// <summary>
+        /// The boss camera: the eye 140 from twice the player's height, away from the boss, whose height counts up to 160; under 20 on the ground from
+        /// it, the eye stays.
+        /// </summary>
+        private const float BossEyeDistance = 140f;
+        private const float BossMaximumHeight = 160f;
+        private const float BossNearDistance = 20f;
+        private const float BossFloorHeight = 1f;
+        private const float BossFloorRise = 10f;
 
         /// <summary>
         /// SetFollowOffset(0, 30, 0) and SetSpeed(6, -1), with mgCCamera's snap range.
         /// </summary>
-        private const float FollowOffsetHeight = 30f;
+        public const float FollowOffsetHeight = 30f;
         private const float MoveSpeed = 6f;
         private const float SnapRange = 0.1f;
 
@@ -84,6 +113,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float PolygonReach = 10f;
 
         /// <summary>
+        /// A camera that stays in its place (EditControlCamera): the picture jumps when the eye is further than this from it, and the point looked at
+        /// moves a fourth of the way to the character a tick.
+        /// </summary>
+        private const float FixedJumpDistance = 10f;
+        private const float FixedTargetSpeed = 4f;
+
+        /// <summary>
         /// CheckCollision ends its line this far past the eye and puts the eye this far in front of the wall it hits; CheckGround keeps the eye
         /// this far under a ceiling and looks this far above its greatest height.
         /// </summary>
@@ -114,6 +150,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public float MinimumDistance;
         public float MaximumDistance;
+
+        /// <summary>
+        /// The least height the player may lower the eye to, which is also the least it rests at.
+        /// </summary>
+        private float MinimumHeight;
 
         /// <summary>
         /// The eye's height over the point it looks at, which the controller raises and lowers (CameraCtrlParam's height).
@@ -148,9 +189,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsRotatingBack;
         public float RotBackAngle;
 
+        public float ActiveNearPlane;
+        public float ActiveFarPlane;
         public Matrix View;
         public Matrix Projection;
 
+        private readonly float AspectRatio;
         private readonly List<CollisionTriangle> ListNearTriangle;
         private readonly List<CollisionTriangle> ListHitTriangle;
         private readonly List<Vector3> ListHitPoint;
@@ -166,9 +210,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListHitDistance = new List<float>();
             this.MinimumDistance = MinimumDistance;
             this.MaximumDistance = MaximumDistance;
-            float FieldOfView = 2f * (float)Math.Atan(HalfFrameHeight / ProjectionScale);
-            Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, NearPlane, FarPlane);
+            this.AspectRatio = AspectRatio;
+            MinimumHeight = FirstMinimumHeight;
+            ActiveNearPlane = NearPlane;
+            ActiveFarPlane = FarPlane;
+            SetProjection(ProjectionScale);
             Reset(Vector3.Zero, 0f);
+        }
+
+        /// <summary>
+        /// _SET_PROJECTION: the distance of the PS2's picture, in its pixels.
+        /// </summary>
+        public void SetProjection(float Scale)
+        {
+            float FieldOfView = 2f * (float)Math.Atan(HalfFrameHeight / Scale);
+            Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, ActiveNearPlane, ActiveFarPlane);
+        }
+
+        /// <summary>
+        /// The picture of a story event's camera; where the dungeon's camera was heading is kept.
+        /// </summary>
+        public void ShowEvent(Vector3 EventPosition, Vector3 EventReference, float Scale)
+        {
+            Position = EventPosition;
+            Target = EventReference;
+            View = Matrix.CreateLookAt(EventPosition, EventReference, Vector3.Up);
+            SetProjection(Scale);
+        }
+
+        /// <summary>
+        /// _RESET_CAMERA: the camera follows the player at once from an angle, a height over the point it looks at and a distance.
+        /// </summary>
+        public void SetFollow(Vector3 PlayerPosition, float Angle, float FollowHeight, float Distance)
+        {
+            Reset(PlayerPosition, 0f);
+            NextPosition = NextTarget + new Vector3((float)Math.Sin(Angle) * Distance, FollowHeight, (float)Math.Cos(Angle) * Distance);
+            Position = NextPosition;
+            Height = MathHelper.Clamp(FollowHeight, MinimumHeight, MaximumHeight);
+            View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
         }
 
         /// <summary>
@@ -185,6 +264,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             NextPosition = NextTarget + new Vector3((float)Math.Sin(BehindAngle) * EntryDistance, EntryHeight, (float)Math.Cos(BehindAngle) * EntryDistance);
             Position = NextPosition;
             Target = NextTarget;
+            MinimumHeight = FirstMinimumHeight;
             Height = MathHelper.Clamp(NextPosition.Y - NextTarget.Y, MinimumHeight, MaximumHeight);
             IsRotatingBack = false;
             RotBackAngle = 0f;
@@ -206,11 +286,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void FollowEvent(Vector3 Point, float Distance, float Height, float Speed)
         {
-            float Angle = GetAngle();
+            FollowAt(Point, GetAngle(), Distance, Height, Speed);
+        }
+
+        /// <summary>
+        /// The same with the angle the eye goes to, as over the village the party builds.
+        /// </summary>
+        public void FollowAt(Vector3 Point, float Angle, float Distance, float Height, float Speed)
+        {
             NextTarget = Point;
             NextPosition = Point + new Vector3((float)Math.Sin(Angle) * Distance, Height, (float)Math.Cos(Angle) * Distance);
             Position += (NextPosition - Position) / Math.Max(1f, Speed);
             Target += (NextTarget - Target) / Math.Max(1f, Speed);
+            View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
+        }
+
+        /// <summary>
+        /// One tick of a camera that stays in its place and looks at the character.
+        /// </summary>
+        public void ShowFixed(Vector3 Eye, Vector3 PlayerPosition)
+        {
+            LastPlayerPosition = PlayerPosition;
+            NextPosition = Eye;
+            NextTarget = PlayerPosition + new Vector3(0f, FollowOffsetHeight, 0f);
+            if (Vector3.Distance(Position, Eye) > FixedJumpDistance)
+            {
+                Target = NextTarget;
+            }
+
+            Position = Eye;
+            Target += (NextTarget - Target) / FixedTargetSpeed;
+            Height = MathHelper.Clamp(Position.Y - Target.Y, MinimumHeight, MaximumHeight);
             View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
         }
 
@@ -234,6 +340,74 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             IsRotatingBack = true;
             RotBackAngle = MathHelper.WrapAngle(PlayerFacing - MathHelper.Pi);
+        }
+
+        /// <summary>
+        /// _CTRLC_ROT_BACK: swings the eye round to an angle from the point it looks at.
+        /// </summary>
+        public void RotateBack(float Angle)
+        {
+            IsRotatingBack = true;
+            RotBackAngle = MathHelper.WrapAngle(Angle);
+        }
+
+        /// <summary>
+        /// _CTRLC_MOVE_CAMERA and _CTRLC_STEP: one tick of the camera around a point an event gave it (_SET_FCAMERA_FOLLOW), or the player.
+        /// </summary>
+        public void StepEvent(Vector3 FollowPoint, DungeonCollision CameraCollision)
+        {
+            LastPlayerPosition = FollowPoint;
+            Update(FollowPoint, 0f, 0f, 0f, 0f, false, Vector3.Zero, CameraCollision);
+        }
+
+        /// <summary>
+        /// _RESET_CAMERA_CTRL_PARAM.
+        /// </summary>
+        public void ResetHeights()
+        {
+            MinimumHeight = FirstMinimumHeight;
+            Height = FirstMinimumHeight;
+        }
+
+        public void LowerHeights()
+        {
+            MinimumHeight = LowMinimumHeight;
+        }
+
+        /// <summary>
+        /// One tick of the boss camera, which goes at once where it stands and looks.
+        /// </summary>
+        public void WatchBoss(Vector3 PlayerPosition, float PlayerHeight, Vector3 BossPosition, float QuakeLift)
+        {
+            LastPlayerPosition = PlayerPosition;
+            Vector3 PlayerPoint = PlayerPosition + new Vector3(0f, 2f * PlayerHeight, 0f);
+            Target = new Vector3(BossPosition.X, Math.Min(BossPosition.Y, BossMaximumHeight), BossPosition.Z);
+            Vector3 Away = PlayerPoint - Target;
+            float FlatDistance = (float)Math.Sqrt(Away.X * Away.X + Away.Z * Away.Z);
+            if (FlatDistance >= BossNearDistance)
+            {
+                float LowestHeight = BossFloorHeight + BossFloorRise * (float)Math.Atan2(FlatDistance, Away.Y) / MathHelper.Pi / 2f;
+                Position = PlayerPoint + Vector3.Normalize(Away) * BossEyeDistance;
+                Position.Y = Math.Max(Position.Y, LowestHeight);
+            }
+
+            Position.Y += QuakeLift;
+            NextPosition = Position;
+            NextTarget = Target;
+            View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
+        }
+
+        /// <summary>
+        /// One tick led by a script (ControlOff and FollowOff): the eye and the point it looks at move toward where they are sent.
+        /// </summary>
+        public void StepLed(Vector3 LedPosition, Vector3 LedTarget, Vector3 PlayerPosition)
+        {
+            LastPlayerPosition = PlayerPosition;
+            NextPosition = LedPosition;
+            NextTarget = LedTarget;
+            Step();
+            Height = MathHelper.Clamp(Position.Y - Target.Y, MinimumHeight, MaximumHeight);
+            View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
         }
 
         /// <summary>
@@ -281,7 +455,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void TurnTowardLockTarget(Vector3 PlayerPosition, Vector3 LockTargetPosition)
         {
             Vector4 Clip = Vector4.Transform(new Vector4(LockTargetPosition, 1f), View * Projection);
-            bool IsSeen = Clip.W >= NearPlane && Clip.W <= FarPlane;
+            bool IsSeen = Clip.W >= ActiveNearPlane && Clip.W <= ActiveFarPlane;
             float ScreenX = 0f;
             if (IsSeen)
             {
@@ -398,9 +572,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Height = MathHelper.Clamp(Height + Rise, MinimumHeight, MaximumHeight);
             if (Rise == 0f)
             {
-                if (RestMinimumHeight > Height)
+                if (MinimumHeight > Height)
                 {
-                    Height += (RestMinimumHeight - Height) / 20f;
+                    Height += (MinimumHeight - Height) / 20f;
                 }
 
                 if (RestMaximumHeight < Height)

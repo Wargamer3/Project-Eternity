@@ -89,7 +89,11 @@ namespace ProjectEternity.Core.Graphics
     {
         private MouseState MouseStateCurrent;
         private MouseState MouseStateLast;
-        private float CameraSpeed = 100f;
+        private const float FastSpeedMultiplier = 5f;
+        /// <summary>
+        /// Distance the camera moves in a second, in world units.
+        /// </summary>
+        public float CameraSpeed = 100f;
 
         public FreeCamera(GraphicsDevice g)
             : base(g)
@@ -113,29 +117,35 @@ namespace ProjectEternity.Core.Graphics
                 RotateCameraYaw((MouseStateLast.X - MouseStateCurrent.X) / 100f);
             }
 
+            float MovedDistance = CameraSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds;
+            if (KeyboardHelper.KeyHold(Keys.LeftShift))
+            {
+                MovedDistance *= FastSpeedMultiplier;
+            }
+
             if (KeyboardHelper.KeyHold(Keys.W))
             {
-                MoveCameraFoward(CameraSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds);
+                MoveCameraFoward(MovedDistance);
             }
             if (KeyboardHelper.KeyHold(Keys.S))
             {
-                MoveCameraFoward(-CameraSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds);
+                MoveCameraFoward(-MovedDistance);
             }
             if (KeyboardHelper.KeyHold(Keys.A))
             {
-                MoveCameraStrafe(-CameraSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds);
+                MoveCameraStrafe(-MovedDistance);
             }
             if (KeyboardHelper.KeyHold(Keys.D))
             {
-                MoveCameraStrafe(CameraSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds);
+                MoveCameraStrafe(MovedDistance);
             }
             if (KeyboardHelper.KeyHold(Keys.E))
             {
-                MoveCameraUpward(CameraSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds);
+                MoveCameraUpward(MovedDistance);
             }
             if (KeyboardHelper.KeyHold(Keys.Q))
             {
-                MoveCameraUpward(-CameraSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds);
+                MoveCameraUpward(-MovedDistance);
             }
             MouseStateLast = MouseStateCurrent;
 

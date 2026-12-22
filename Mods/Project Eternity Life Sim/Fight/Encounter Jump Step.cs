@@ -250,12 +250,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // The jump's Athletics check. Its outcome is read again once a misfortune twists the roll: the outcome also previews the landing, so it rolls nothing itself.
+        private void RollJumpCheck(float RunUpFeet)
+        {
+            bool Vertical = Target.Z - Start.Z > 3f;
+            int Natural = RandomHelper.Next(20) + 1;
+            Outcome = Jump.GetOutcome(Owner, Vertical, RunUpFeet, Natural);
+            if (!Outcome.IsChecked)
+            {
+                return;
+            }
+
+            int KeptNatural = FightRoll.RollCheckNatural(Owner, "Athletics", Natural);
+            if (KeptNatural != Natural)
+            {
+                Outcome = Jump.GetOutcome(Owner, Vertical, RunUpFeet, KeptNatural);
+            }
+
+            FightRoll.OfferCheckResult(new CheckEvent(Owner, CheckEvent.CheckKinds.Skill, "Athletics", Outcome.CheckDegree));
+        }
+
         private void BeginJump(float Distance)
         {
             if (Jump.RequiresCheck)
             {
                 Start = CombatFrame.PositionIn(Owner, Frame);
-                Outcome = Jump.GetOutcome(Owner, Target.Z - Start.Z > 3f, Distance, RandomHelper.Next(20) + 1);
+                RollJumpCheck(Distance);
             }
             if (!FindLanding(Jump.RequiresCheck))
             {

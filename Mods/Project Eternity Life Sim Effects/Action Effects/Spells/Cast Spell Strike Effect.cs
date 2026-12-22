@@ -179,6 +179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnEquip()
         {
+            Params.Owner.Combat.AddSpellCapability(Params.ActivationContext.ActivatedAction);
         }
 
         public override void DoWrite(BinaryWriter BW)

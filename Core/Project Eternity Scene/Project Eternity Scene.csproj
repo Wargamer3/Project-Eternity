@@ -29,14 +29,67 @@
     <Compile Include="Cinematic Playback.cs" />
     <Compile Include="Cinematic Stage.cs" />
     <Compile Include="Scene Key Index.cs" />
-    <Compile Include="Scene Lens Track.cs" />
+    <Compile Include="Scene Camera Value Track.cs" />
     <Compile Include="Scene Rotation Track.cs" />
     <Compile Include="Scene Vector Track.cs" />
     <Compile Include="Cinematic Stage Model.cs" />
+    <Compile Include="Cinematic World.cs" />
+    <Compile Include="Cinematic World Character.cs" />
+    <Compile Include="Scene World Model.cs" />
+    <Compile Include="Scene Motion.cs" />
+    <Compile Include="Scene Motion Segment.cs" />
+    <Compile Include="Scene Dialogue Motion.cs" />
+    <Compile Include="Scene Moving Key.cs" />
+    <Compile Include="Scene Key Easing.cs" />
+    <Compile Include="Scene Key Setting.cs" />
+    <Compile Include="Scene Key Speed.cs" />
+    <Compile Include="Scene Key Movement.cs" />
+    <Compile Include="Scene Mouth Texture.cs" />
+    <Compile Include="Scene Mouth Key.cs" />
+    <Compile Include="Voice Mouth Movement.cs" />
+    <Compile Include="Scene Clip Timing.cs" />
+    <Compile Include="Scene Shadow.cs" />
+    <Compile Include="Scene Section.cs" />
+    <Compile Include="Scene Camera Roll.cs" />
+    <Compile Include="Scene Camera Follow.cs" />
+    <Compile Include="Scene Camera Focus.cs" />
+    <Compile Include="Scene Focus.cs" />
+    <Compile Include="Scene Focus Blur.cs" />
+    <Compile Include="Scene Color Filter.cs" />
+    <Compile Include="Scene Color Grade.cs" />
+    <Compile Include="Scene Gesture.cs" />
+    <Compile Include="Scene Colors.cs" />
+    <Compile Include="Scene Compute Pass.cs" />
+    <Compile Include="Scene Stage Picture.cs" />
+    <Compile Include="Scene Camera Pose.cs" />
     <Compile Include="Cinematic Audio.cs" />
     <Compile Include="Cinematic Scene Cues.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Selectors.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Shaders\Scene Focus Measure Blur.cso">
+      <LogicalName>Scene Focus Measure Blur.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Focus Measure Blur Samples.cso">
+      <LogicalName>Scene Focus Measure Blur Samples.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Focus Shrink Stage.cso">
+      <LogicalName>Scene Focus Shrink Stage.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Focus Measure Tiles.cso">
+      <LogicalName>Scene Focus Measure Tiles.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Focus Blur Stage.cso">
+      <LogicalName>Scene Focus Blur Stage.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Focus Combine Stage.cso">
+      <LogicalName>Scene Focus Combine Stage.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Colors.cso">
+      <LogicalName>Scene Colors.cso</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

@@ -80,6 +80,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly int ColumnCount;
         private readonly int RowCount;
 
+        /// <summary>
+        /// Dark Cloud 2's rays (mgIntersectionPoint_line_poly3) stop on both sides of a triangle: the floor of its church faces down.
+        /// </summary>
+        public bool IsGroundTwoSided;
+
         public DungeonCollision()
             : this(0f, 0f)
         {
@@ -199,10 +204,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             List<Vector3> ListPosition = Mesh.ListTrianglePosition;
 
+            // A mirrored mesh (a scale of -1) keeps the outer side of its triangles, which the mirror turns inside out.
+            int SecondCorner = 1;
+            if (World.Determinant() < 0f)
+            {
+                SecondCorner = 2;
+            }
+
             for (int T = 0; T < Mesh.ListTriangleIgnoreMask.Count; ++T)
             {
-                CollisionTriangle NewTriangle = new CollisionTriangle(Vector3.Transform(ListPosition[T * 3], World), Vector3.Transform(ListPosition[T * 3 + 1], World),
-                    Vector3.Transform(ListPosition[T * 3 + 2], World), PieceNumber, Mesh.ListTriangleIgnoreMask[T], Mesh.ListTriangleFootSound[T],
+                CollisionTriangle NewTriangle = new CollisionTriangle(Vector3.Transform(ListPosition[T * 3], World),
+                    Vector3.Transform(ListPosition[T * 3 + SecondCorner], World), Vector3.Transform(ListPosition[T * 3 + 3 - SecondCorner], World), PieceNumber, Mesh.ListTriangleIgnoreMask[T], Mesh.ListTriangleFootSound[T],
                     Mesh.ListTriangleGroundKind[T]);
 
                 if (NewTriangle.IsDegenerate)
@@ -318,7 +330,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     foreach (CollisionTriangle ActiveTriangle in ArrayListCellTriangle[C + R * ColumnCount])
                     {
                         float TriangleHeight;
-                        if (ActiveTriangle.IsGround && ActiveTriangle.Normal.Y > 0f && IsSolid(ActiveTriangle, Mode) && ActiveTriangle.GetHeightAt(Position.X, Position.Z, out TriangleHeight)
+                        if (ActiveTriangle.IsGround && (IsGroundTwoSided || ActiveTriangle.Normal.Y > 0f) && IsSolid(ActiveTriangle, Mode) && ActiveTriangle.GetHeightAt(Position.X, Position.Z, out TriangleHeight)
                             && TriangleHeight <= Position.Y + StepHeight && TriangleHeight > GroundHeight)
                         {
                             GroundHeight = TriangleHeight;

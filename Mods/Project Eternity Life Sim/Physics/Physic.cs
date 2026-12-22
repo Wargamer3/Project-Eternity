@@ -86,6 +86,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<Structure> ListNearStructure;
         private readonly List<Structure> ListFarStructure;
         private readonly HashSet<Structure> NearStructure;
+        // The solids of the spell barriers of the encounter, kept with the standing sections and the chunk shift they were added with.
+        private readonly Dictionary<SpellBarrier, BarrierSolids> DicSolidsByBarrier;
+        private readonly List<SpellBarrier> ListGoneBarrier;
 
         static PhysicsManager()
         {
@@ -119,6 +122,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListNearStructure = new List<Structure>();
             ListFarStructure = new List<Structure>();
             NearStructure = new HashSet<Structure>();
+            DicSolidsByBarrier = new Dictionary<SpellBarrier, BarrierSolids>();
+            ListGoneBarrier = new List<SpellBarrier>();
         }
 
 
@@ -155,6 +160,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ChunkSolidStamp.Clear();
             DicSolidHandleByStructure.Clear();
             StructureSolidStamp.Clear();
+            DicSolidsByBarrier.Clear();
             ChunkFrames.Clear();
             StructureFrames.Clear();
             BodyFrames.Clear();
@@ -1215,6 +1221,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NoteChunk(Chunk);
         }
 
+        private sealed class BarrierSolids
+        {
+            public readonly List<StaticHandle> ListHandle;
+            public readonly int BoxCount;
+            public readonly Microsoft.Xna.Framework.Vector3 Shift;
+            public readonly int MoveCount;
+
+            public BarrierSolids(List<StaticHandle> ListHandle, int BoxCount, Microsoft.Xna.Framework.Vector3 Shift, int MoveCount)
+            {
+                this.MoveCount = MoveCount;
+                this.ListHandle = ListHandle;
+                this.BoxCount = BoxCount;
+                this.Shift = Shift;
+            }
+        }
+
         private sealed class TrunkHull
         {
             public readonly ConvexHull Shape;
@@ -1265,6 +1287,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Structure ActiveStructure in ListFarStructure)
             {
                 ClearStructureSolids(ActiveStructure);
+            }
+        }
+
+        /// <summary>
+        /// Keeps the solids of the spell barriers standing in the encounter: a barrier raised since the last update gets them, one whose section fell or whose chunk
+        /// moved gets them again, and one gone loses them.
+        /// </summary>
+        public void SyncBarriers(List<SpellBarrier> ListBarrier)
+        {
+            ListGoneBarrier.Clear();
+            foreach (SpellBarrier KnownBarrier in DicSolidsByBarrier.Keys)
+            {
+                if (!ListBarrier.Contains(KnownBarrier))
+                {
+                    ListGoneBarrier.Add(KnownBarrier);
+                }
+            }
+
+            foreach (SpellBarrier GoneBarrier in ListGoneBarrier)
+            {
+                RemoveHandles(DicSolidsByBarrier[GoneBarrier].ListHandle);
+                DicSolidsByBarrier.Remove(GoneBarrier);
+            }
+
+            foreach (SpellBarrier StandingBarrier in ListBarrier)
+            {
+                List<BoxVolume> ListBox = StandingBarrier.GetSolidBoxes();
+                Microsoft.Xna.Framework.Vector3 Shift = SimOrigin.Shift(StandingBarrier.Frame);
+                BarrierSolids Known;
+                if (DicSolidsByBarrier.TryGetValue(StandingBarrier, out Known))
+                {
+                    if (Known.BoxCount == ListBox.Count && Known.Shift == Shift && Known.MoveCount == StandingBarrier.MoveCount)
+                    {
+                        continue;
+                    }
+
+                    RemoveHandles(Known.ListHandle);
+                }
+
+                DicSolidsByBarrier[StandingBarrier] = new BarrierSolids(AddSolids(ListBox, Shift), ListBox.Count, Shift, StandingBarrier.MoveCount);
             }
         }
 
@@ -1926,7 +1988,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WaterShift Moved;
                 if (Inland)
                 {
-                    Moved = WaterPlace.Move(Map.Water, Feet, WaterPlace.SwimBody, WaterPlace.CharacterDensity, Who.Movement.WasInWater, TimeStep, Map.Heights);
+                    Moved = WaterPlace.Move(Map.Water, Feet, WaterPlace.SwimBody, WaterPlace.CharacterDensity, Who.Movement.WasInWater, TimeStep, Map.Heights, Shift, Who);
                 }
                 else
                 {
@@ -1935,7 +1997,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 bool OceanWater = false;
                 if (!Moved.InWater && Sea)
                 {
-                    Moved = Ocean.Drift(Feet, Shift, Map.Heights, TimeStep);
+                    Moved = Ocean.Drift(Feet, Shift, Map.Heights, TimeStep, Who);
                     OceanWater = true;
                 }
                 if (Moved.InWater && Who.Combat.CombatEncounter != null)
@@ -2018,7 +2080,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Microsoft.Xna.Framework.Vector2 After = new Microsoft.Xna.Framework.Vector2(MovedX - NotedShift.X, MovedZ - NotedShift.Z);
                 if (Landed.Tracks != null)
                 {
-                    Landed.Tracks.Note(Who, After, Moved.InWater, false, TimeStep, NotedShift);
+                    Landed.Tracks.Note(Who, After, Moved.InWater, Moved.Surface, WaterPlace.SwimmerHalfWidth, WaterPlace.SwimmerHalfWidth, false, NotedShift);
                 }
         
         

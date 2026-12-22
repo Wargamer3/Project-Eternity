@@ -77,10 +77,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int SizeModifier = Math.Clamp(SizeDifference, -2, 2) * 2;
                 int Bonus = Character.Combat.GetAthleticsModifier() + Math.Max(0, -SizeModifier);
                 int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, null) + Math.Max(SizeModifier, Character.Combat.CircumstancePenalty("Athletics"));
-                int DefensePenalty = Math.Max(Target.Combat.StatusPenalty("Fortitude"), Target.Combat.StatusPenalty("Save"));
-                DefensePenalty += Math.Max(Target.Combat.CircumstancePenalty("Fortitude"), Target.Combat.CircumstancePenalty("Save"));
-                int DC = Target.Combat.GetForcedMovementDefenseDC(10 + Target.Combat.Fortitude - DefensePenalty);
-                StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus, Penalty, DC);
+                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude"));
+                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", Natural, Bonus, Penalty, DC);
                 Character.Combat.StrikesThisTurn++;
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Whirling Throw").AddText(" on ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
                 if (Degree == StrikeDegree.CriticalFailure)

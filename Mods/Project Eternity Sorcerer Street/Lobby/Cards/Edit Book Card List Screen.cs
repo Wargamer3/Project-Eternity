@@ -78,7 +78,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             switch (FinishStep)
             {
                 case FinishSteps.Editing:
-                    UpdateEditing();
+                    UpdateEditing(gameTime);
                     break;
 
                 case FinishSteps.AskingResult:
@@ -113,9 +113,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private void UpdateEditing()
+        private void UpdateEditing(GameTime gameTime)
         {
-            CardGrid.Update();
+            CardGrid.Update(gameTime);
 
             if (InputHelper.InputConfirmPressed())
             {
@@ -254,7 +254,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            CardGrid.DrawCursorAndArrows(g);
+            CardGrid.DrawCursorAndScrollbar(g);
 
             if (ShowsInformation)
             {

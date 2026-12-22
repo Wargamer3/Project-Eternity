@@ -15,6 +15,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFollowUpSequence = new List<EncounterSequence>();
         }
 
+        // The damage the reactions add to the attack's hit, each packet rolled already.
+        public List<DamagePacket> GetExtraDamage()
+        {
+            List<DamagePacket> ListExtraDamage = new List<DamagePacket>();
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                ListExtraDamage.AddRange(UsedReaction.ListExtraDamage);
+            }
+
+            return ListExtraDamage;
+        }
+
         // The spell that delays the hit's consequence until it ends. Null when none does.
         public ActiveSpell GetDelayingSpell()
         {
@@ -70,6 +82,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return null;
+        }
+
+        // The creature that takes the hit in the target's place, as a champion for an ally. Null when the target takes it.
+        public PlayerCharacter GetHitTaker()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.TakesHit)
+                {
+                    return UsedReaction.Reactor;
+                }
+            }
+
+            return null;
+        }
+
+        // How much less damage of the attack the target takes once its defenses applied, as a barrier of earth, joins the reactions to that damage.
+        // Reductions don't stack: the highest counts.
+        public void AddDamageReduction(DamageReactions DamageReactions, PlayerCharacter Target)
+        {
+            int DamageReduction = 0;
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.DamageReduction > DamageReduction)
+                {
+                    DamageReduction = UsedReaction.DamageReduction;
+                }
+            }
+
+            if (DamageReduction > 0)
+            {
+                DamageProtection Protection = new DamageProtection(Target, "All", 0);
+                Protection.DamageReduction = DamageReduction;
+                DamageReactions.ListProtection.Add(Protection);
+            }
         }
 
         // True when a reaction sends the attack back at its attacker once it missed, as a repelling field.

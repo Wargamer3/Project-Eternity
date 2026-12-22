@@ -180,9 +180,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case AbilitySources.Item:
                     Card EquippedItem = Context.SelfCreature.Item;
-                    if (BattleAbilitiesAllowed && EquippedItem != null)
+                    if (BattleAbilitiesAllowed && EquippedItem != null && EquippedItem.KeepsAbilitiesWhenEquipped())
                     {
+                        Card PreviousSkillSourceItem = Context.ActiveSkillItem;
+                        Context.ActiveSkillItem = EquippedItem;
                         AddSourceActivation(ListSkillActivation, EquippedItem.GetAvailableActivation(RequirementName), EquippedItem, true, RequirementName);
+                        Context.ActiveSkillItem = PreviousSkillSourceItem;
                     }
                     break;
             }

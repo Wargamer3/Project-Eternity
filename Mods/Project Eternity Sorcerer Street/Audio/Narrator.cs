@@ -52,6 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly List<string> ListPath;
         private int NextIndex;
         private FMOD.FMODSound CurrentSound;
+        private bool IsCurrentSoundStarted;
 
         public Narrator()
         {
@@ -61,6 +62,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Update()
         {
+            if (IsWaitingForCurrentSound())
+            {
+                StartCurrentSound();
+                return;
+            }
             if (NextIndex >= ListPath.Count)
             {
                 return;
@@ -127,22 +133,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListCue;
         }
 
-        public static List<string> Summon(Card Card)
+        public static List<string> CardName(Card Card)
         {
             List<string> ListCue = new List<string>();
             ListCue.Add(CardVoicePath(Card));
-            return ListCue;
-        }
-
-        public static List<string> BattleIntroduction(Card LeftCard, Card RightCard)
-        {
-            List<string> ListCue = new List<string>();
-            ListCue.Add(PrepareForBattlePath);
-            List<string> ListNames = BattleIntroductionPaths(CardVoicePath(LeftCard), VersusPath, CardVoicePath(RightCard));
-            for (int C = 0; C < ListNames.Count; C++)
-            {
-                ListCue.Add(ListNames[C]);
-            }
             return ListCue;
         }
 
@@ -202,15 +196,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             List<string> ListCue = new List<string>();
             ListCue.Add(CheckpointPath(CastleIsNext));
-            return ListCue;
-        }
-
-        public static List<string> BattleIntroductionPaths(string LeftVoice, string VersusVoice, string RightVoice)
-        {
-            List<string> ListCue = new List<string>();
-            ListCue.Add(LeftVoice);
-            ListCue.Add(VersusVoice);
-            ListCue.Add(RightVoice);
             return ListCue;
         }
 
@@ -302,7 +287,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public bool IsSpeaking()
         {
-            if (NextIndex < ListPath.Count)
+            if (NextIndex < ListPath.Count || IsWaitingForCurrentSound())
             {
                 return true;
             }
@@ -379,9 +364,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             string Path = ListPath[NextIndex];
             NextIndex++;
-            CurrentSound = new FMOD.FMODSound(GameScreen.FMODSystem, Path);
-            CurrentSound.SetLoop(false);
+            CurrentSound = new FMOD.FMODSound(GameScreen.FMODSystem, Path, FMOD.FMODSound.LoadingModes.Background);
+            IsCurrentSoundStarted = false;
+            StartCurrentSound();
+        }
+
+        private bool IsWaitingForCurrentSound()
+        {
+            return CurrentSound != null && !IsCurrentSoundStarted;
+        }
+
+        private void StartCurrentSound()
+        {
+            if (CurrentSound.IsLoading())
+            {
+                return;
+            }
+
             CurrentSound.Play();
+            IsCurrentSoundStarted = true;
         }
     }
 }

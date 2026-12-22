@@ -5,29 +5,42 @@ namespace ProjectEternity.Core.Graphics
 {
     public class CrossRing3D : IObject3D
     {
+        private const float RingRadius = 10f;
+        /// <summary>
+        /// Angle between the two points the ring's direction on the screen is measured from, in radians.
+        /// </summary>
+        private const float TurnMeasureAngle = 0.01f;
+        /// <summary>
+        /// Least pixels the mouse moves for a radian, where the ring's picked point moves toward the camera.
+        /// </summary>
+        private const float MinimumPixelsPerRadian = 30f;
+
         public Ring3D RingX;
         public Ring3D RingY;
         public Ring3D RingZ;
 
         private Ring3D SelectedRing;
-
-        private VertexPositionColor[] MouseObject;
+        private float PickedAngle;
 
         public CrossRing3D(GraphicsDevice g, Matrix Projection)
         {
             RingX = new Ring3D(g, Projection, Color.Blue);
-            RingX.Scale(new Vector3(10f, 10f, 10f));
-            RingX.SuperTransform();
+            RingX.Scale(new Vector3(RingRadius));
 
             RingY = new Ring3D(g, Projection, Color.Yellow);
-            RingY.Scale(new Vector3(10f, 10f, 10f));
+            RingY.Scale(new Vector3(RingRadius));
             RingY.Rotate(0f, 0f, MathHelper.ToRadians(90f));
-            RingY.SuperTransform();
 
             RingZ = new Ring3D(g, Projection, Color.Red);
-            RingZ.Scale(new Vector3(10f, 10f, 10f));
+            RingZ.Scale(new Vector3(RingRadius));
             RingZ.Rotate(MathHelper.ToRadians(90f), MathHelper.ToRadians(90f), 0f);
-            RingZ.SuperTransform();
+        }
+
+        public void SetProjection(Matrix Projection)
+        {
+            RingX.SetProjection(Projection);
+            RingY.SetProjection(Projection);
+            RingZ.SetProjection(Projection);
         }
 
         public void Rotate(float TotalYaw, float TotalPitch, float TotalRoll)
@@ -51,80 +64,13 @@ namespace ProjectEternity.Core.Graphics
             RingZ.Teleport(Destination);
         }
 
-        private void CreateMouseObject(int MouseX, int MouseY, Viewport ActiveViewport, Matrix View, Matrix Projection, Matrix World)
+        /// <summary>
+        /// Puts the rings around the position, at the given scale of their base size.
+        /// </summary>
+        public void Place(Vector3 Destination, float RingScale)
         {
-            Vector3 NearSource = new Vector3(MouseX, MouseY, 0f);
-            Vector3 FarSource = new Vector3(MouseX, MouseY, 1f);
-
-            Vector3 NearPoint = ActiveViewport.Unproject(NearSource, Projection, View, World);
-            Vector3 FarPoint = ActiveViewport.Unproject(FarSource, Projection, View, World);
-
-            // Create a ray from the near clip plane to the far clip plane.
-            Vector3 RayDirection = FarPoint - NearPoint;
-            RayDirection.Normalize();
-
-            Matrix RotationMatrix = Matrix.Identity;
-            RotationMatrix.Forward = RayDirection;
-            RotationMatrix.Right = Vector3.Normalize(Vector3.Cross(RotationMatrix.Forward, Vector3.Up));
-            RotationMatrix.Up = Vector3.Cross(RotationMatrix.Right, RotationMatrix.Forward);
-            Vector3 Forward = Vector3.Transform(Vector3.Forward, RotationMatrix);
-            Vector3 Right = Vector3.Transform(Vector3.Right, RotationMatrix);
-            Vector3 Up = Vector3.Transform(Vector3.Up, RotationMatrix);
-
-            MouseObject = new VertexPositionColor[24];
-
-            Vector3[] ArrayFace = new Vector3[8];
-
-            //FrontTopLeft
-            ArrayFace[0] = new Vector3(FarPoint.X, FarPoint.Y, FarPoint.Z) + Right * 0.1f + Up * 0.1f;
-            //FrontBottomLeft
-            ArrayFace[1] = new Vector3(FarPoint.X, FarPoint.Y, FarPoint.Z) - Right * 0.1f + Up * 0.1f;
-            //FrontTopRight
-            ArrayFace[2] = new Vector3(FarPoint.X, FarPoint.Y, FarPoint.Z) - Right * 0.1f - Up * 0.1f;
-            //FrontBottomRight
-            ArrayFace[3] = new Vector3(FarPoint.X, FarPoint.Y, FarPoint.Z) + Right * 0.1f - Up * 0.1f;
-
-            //BottomTopLeft
-            ArrayFace[4] = new Vector3(NearPoint.X, NearPoint.Y, NearPoint.Z) + Right * 0.1f + Up * 0.1f;
-            //BottomBottomLeft
-            ArrayFace[5] = new Vector3(NearPoint.X, NearPoint.Y, NearPoint.Z) - Right * 0.1f + Up * 0.1f;
-            //BottomTopRight
-            ArrayFace[6] = new Vector3(NearPoint.X, NearPoint.Y, NearPoint.Z) - Right * 0.1f - Up * 0.1f;
-            //BottomBottomRight
-            ArrayFace[7] = new Vector3(NearPoint.X, NearPoint.Y, NearPoint.Z) + Right * 0.1f - Up * 0.1f;
-
-            MouseObject[0] = new VertexPositionColor(ArrayFace[0], Color.Green);
-            MouseObject[1] = new VertexPositionColor(ArrayFace[1], Color.Green);
-            MouseObject[2] = new VertexPositionColor(ArrayFace[4], Color.Green);
-
-            MouseObject[3] = new VertexPositionColor(ArrayFace[4], Color.Green);
-            MouseObject[4] = new VertexPositionColor(ArrayFace[1], Color.Green);
-            MouseObject[5] = new VertexPositionColor(ArrayFace[5], Color.Green);
-
-            MouseObject[6] = new VertexPositionColor(ArrayFace[1], Color.Green);
-            MouseObject[7] = new VertexPositionColor(ArrayFace[2], Color.Green);
-            MouseObject[8] = new VertexPositionColor(ArrayFace[5], Color.Green);
-
-            MouseObject[9] = new VertexPositionColor(ArrayFace[5], Color.Green);
-            MouseObject[10] = new VertexPositionColor(ArrayFace[2], Color.Green);
-            MouseObject[11] = new VertexPositionColor(ArrayFace[6], Color.Green);
-
-            MouseObject[12] = new VertexPositionColor(ArrayFace[2], Color.Green);
-            MouseObject[13] = new VertexPositionColor(ArrayFace[3], Color.Green);
-            MouseObject[14] = new VertexPositionColor(ArrayFace[6], Color.Green);
-
-            MouseObject[15] = new VertexPositionColor(ArrayFace[6], Color.Green);
-            MouseObject[16] = new VertexPositionColor(ArrayFace[3], Color.Green);
-            MouseObject[17] = new VertexPositionColor(ArrayFace[7], Color.Green);
-
-            MouseObject[18] = new VertexPositionColor(ArrayFace[3], Color.Green);
-            MouseObject[19] = new VertexPositionColor(ArrayFace[0], Color.Green);
-            MouseObject[20] = new VertexPositionColor(ArrayFace[7], Color.Green);
-
-            MouseObject[21] = new VertexPositionColor(ArrayFace[7], Color.Green);
-            MouseObject[22] = new VertexPositionColor(ArrayFace[0], Color.Green);
-            MouseObject[23] = new VertexPositionColor(ArrayFace[4], Color.Green);
-
+            Position = Destination;
+            Size = new Vector3(RingRadius * RingScale);
         }
 
         public void Draw(CustomSpriteBatch g, Matrix View)
@@ -132,10 +78,6 @@ namespace ProjectEternity.Core.Graphics
             RingX.Draw(g, View);
             RingY.Draw(g, View);
             RingZ.Draw(g, View);
-            if (MouseObject != null)
-            {
-                g.GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleList, MouseObject, 0, MouseObject.Length / 3);
-            }
         }
 
         public Vector3 Position
@@ -187,11 +129,11 @@ namespace ProjectEternity.Core.Graphics
         {
             if (SelectedRing == RingX)
             {
-                RingX.ChangeColor(Color.IndianRed);
+                RingX.ChangeColor(Color.CornflowerBlue);
             }
             else
             {
-                RingX.ChangeColor(Color.Red);
+                RingX.ChangeColor(Color.Blue);
             }
 
             if (SelectedRing == RingY)
@@ -205,28 +147,27 @@ namespace ProjectEternity.Core.Graphics
 
             if (SelectedRing == RingZ)
             {
-                RingZ.ChangeColor(Color.CornflowerBlue);
+                RingZ.ChangeColor(Color.IndianRed);
             }
             else
             {
-                RingZ.ChangeColor(Color.Blue);
+                RingZ.ChangeColor(Color.Red);
             }
         }
 
         public bool RingXCollideWithMouse(int MouseX, int MouseY, Viewport ActiveViewport, Matrix View, Matrix Projection)
         {
-            CreateMouseObject(MouseX, MouseY, ActiveViewport, View, Projection, Matrix.Identity);
-            return RingX.CollideRingWithMouse(MouseX, MouseY, ActiveViewport, View, Projection, Matrix.Identity);
+            return RingX.CollideRingWithMouse(MouseX, MouseY, ActiveViewport, View, Projection, out PickedAngle);
         }
 
         public bool RingYCollideWithMouse(int MouseX, int MouseY, Viewport ActiveViewport, Matrix View, Matrix Projection)
         {
-            return RingY.CollideRingWithMouse(MouseX, MouseY, ActiveViewport, View, Projection, Matrix.Identity);
+            return RingY.CollideRingWithMouse(MouseX, MouseY, ActiveViewport, View, Projection, out PickedAngle);
         }
 
         public bool RingZCollideWithMouse(int MouseX, int MouseY, Viewport ActiveViewport, Matrix View, Matrix Projection)
         {
-            return RingZ.CollideRingWithMouse(MouseX, MouseY, ActiveViewport, View, Projection, Matrix.Identity);
+            return RingZ.CollideRingWithMouse(MouseX, MouseY, ActiveViewport, View, Projection, out PickedAngle);
         }
 
         public void SelectRingX()
@@ -245,6 +186,28 @@ namespace ProjectEternity.Core.Graphics
         {
             SelectedRing = RingZ;
             ResetRingsColors();
+        }
+
+        /// <summary>
+        /// Moves the selected ring's picked point along the ring as far as the mouse moved along it on the screen. Returns the angle it turned, in radians.
+        /// </summary>
+        public float TurnSelectedRing(int MouseX, int MouseY, int OldMouseX, int OldMouseY, Viewport ActiveViewport, Matrix View, Matrix Projection)
+        {
+            Vector3 PickedPoint = SelectedRing.GetScreenPoint(PickedAngle, ActiveViewport, View, Projection);
+            Vector3 NextPoint = SelectedRing.GetScreenPoint(PickedAngle + TurnMeasureAngle, ActiveViewport, View, Projection);
+            Vector2 PixelsPerRadian = new Vector2(NextPoint.X - PickedPoint.X, NextPoint.Y - PickedPoint.Y) / TurnMeasureAngle;
+            Vector2 MouseMovement = new Vector2(MouseX - OldMouseX, MouseY - OldMouseY);
+            float TurnedAngle = Vector2.Dot(MouseMovement, PixelsPerRadian)
+                / MathHelper.Max(PixelsPerRadian.LengthSquared(), MinimumPixelsPerRadian * MinimumPixelsPerRadian);
+
+            PickedAngle += TurnedAngle;
+
+            return TurnedAngle;
+        }
+
+        public Vector3 GetSelectedAxis()
+        {
+            return SelectedRing.Axis;
         }
 
         public void UnSelectRing()

@@ -5,7 +5,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// Sustains each spell the owner cast that would otherwise end with its turn, or whose effect happens again when Sustained, before the owner strikes.
-    /// A spell that can only change the size of its aura is left as it is. A spell whose Sustain chooses its target acts on the nearest hostile it can target.
+    /// A spell that can only change the size of its aura is left as it is. Its options and its target are those that do the most to the
+    /// hostiles (SustainOrderAI).
     /// </summary>
     public sealed class CombatSustainBehavior : CombatTurnBehavior
     {
@@ -38,70 +39,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                PlayerCharacter SustainTarget = null;
-                if (SustainableSpell.SustainChoosesTarget)
-                {
-                    SustainTarget = GetAISustainTarget(Encounter, Owner, SustainableSpell);
-                    if (SustainTarget == null)
-                    {
-                        continue;
-                    }
-                }
-
-                ListSteps.Add(new CombatSustainStep(Owner, Encounter, SustainableSpell, SustainTarget));
-                return ListSteps;
-            }
-
-            return ListSteps;
-        }
-        // The nearest hostile a spell whose Sustain chooses its target can act on. Null when none is in reach.
-        private static PlayerCharacter GetAISustainTarget(OverworldEncounter Encounter, PlayerCharacter Owner, ActiveSpell SustainedSpell)
-        {
-            PlayerCharacter NearestTarget = null;
-            foreach (PlayerCharacter SustainTarget in Encounter.GetSustainTargets(Owner, SustainedSpell))
-            {
-                if (!Encounter.Fight.Relations.IsHostile(Owner, SustainTarget))
+                SustainOrder Order = SustainOrderAI.ChooseOrderAI(Encounter, SustainableSpell);
+                if (Order == null)
                 {
                     continue;
                 }
 
-                if (NearestTarget == null || CombatFrame.Distance(Owner, SustainTarget) < CombatFrame.Distance(Owner, NearestTarget))
-                {
-                    NearestTarget = SustainTarget;
-                }
+                ListSteps.Add(new CombatSustainStep(Owner, Encounter, SustainableSpell, Order));
+                return ListSteps;
             }
 
-            return NearestTarget;
+            return ListSteps;
         }
     }
 
     public sealed class CombatSustainStep : CombatTurnStep
     {
         private readonly ActiveSpell SustainedSpell;
-        // The creature a spell whose Sustain chooses its target acts on. Null for another spell.
-        private readonly PlayerCharacter SustainTarget;
+        private readonly SustainOrder Order;
 
-        public CombatSustainStep(PlayerCharacter Owner, OverworldEncounter Encounter, ActiveSpell SustainedSpell, PlayerCharacter SustainTarget)
+        public CombatSustainStep(PlayerCharacter Owner, OverworldEncounter Encounter, ActiveSpell SustainedSpell, SustainOrder Order)
             : base("Sustain", Owner, Encounter)
         {
             this.SustainedSpell = SustainedSpell;
-            this.SustainTarget = SustainTarget;
+            this.Order = Order;
         }
 
         protected override bool UseTurnAction()
         {
-            if (!Encounter.CanSustainSpell(Owner, SustainedSpell))
-            {
-                return false;
-            }
-
-            Encounter.SustainSpell(Owner, SustainedSpell, SustainTarget);
-            return true;
+            return Encounter.SustainSpell(Owner, SustainedSpell, Order);
         }
 
         protected override AutomatedAction Copy()
         {
-            return new CombatSustainStep(Owner, Encounter, SustainedSpell, SustainTarget);
+            return new CombatSustainStep(Owner, Encounter, SustainedSpell, Order);
         }
     }
 }

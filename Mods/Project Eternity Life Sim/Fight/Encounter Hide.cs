@@ -36,6 +36,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" used ").AddAction(Capability.Name).AddText("."));
+            CheckAgainstEachDC StealthCheck = new CheckAgainstEachDC(Creature, CheckEvent.CheckKinds.Skill, "Stealth", Natural);
             foreach (PlayerCharacter Observer in Fight.Bodies)
             {
                 if (!CanHideFrom(Fight, Observer, Creature))
@@ -44,13 +45,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 int CoverBonus = StealthRules.GetCoverBonus(Fight, Observer, Creature);
-                StrikeDegree Degree = StealthRules.RollStealth(Creature, Natural, CoverBonus, Observer);
+                StrikeDegree Degree = StealthRules.RollStealth(Creature, StealthCheck.RollNatural(), CoverBonus, Observer);
+                StealthCheck.NoteDegree(Degree);
                 if (Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess)
                 {
                     Fight.Awareness.NoteStealth(Observer, Creature, EncounterAwareness.DetectionStates.Hidden);
                 }
             }
 
+            StealthCheck.OfferResult();
             return true;
         }
 

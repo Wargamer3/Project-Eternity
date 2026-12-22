@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -40,6 +41,45 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             base.LoadContent(Map);
             ExplosionSprite = Map.Content.Load<Texture2D>("Animations/Bitmap Animations/Explosion_strip12");
             BombModel = Map.Content.Load<Model>("Deathmatch/Attacks/Models/Bomb");
+        }
+
+        public override void Save(BinaryWriter BW)
+        {
+            List<ThrownBomb> ListPlacedBomb = new List<ThrownBomb>();
+            foreach (ThrownBomb PlacedBomb in ListBomb)
+            {
+                if (!PlacedBomb.HasExploded)
+                {
+                    ListPlacedBomb.Add(PlacedBomb);
+                }
+            }
+
+            BW.Write(ListPlacedBomb.Count);
+            foreach (ThrownBomb PlacedBomb in ListPlacedBomb)
+            {
+                PlacedBomb.Save(BW);
+            }
+
+            BW.Write(PlayersWhoThrew.Count);
+            foreach (int ThrowerIndex in PlayersWhoThrew)
+            {
+                BW.Write(ThrowerIndex);
+            }
+        }
+
+        public override void Load(BinaryReader BR)
+        {
+            int BombCount = BR.ReadInt32();
+            for (int B = 0; B < BombCount; ++B)
+            {
+                ListBomb.Add(new ThrownBomb(BR, Map));
+            }
+
+            int ThrowerCount = BR.ReadInt32();
+            for (int P = 0; P < ThrowerCount; ++P)
+            {
+                PlayersWhoThrew.Add(BR.ReadInt32());
+            }
         }
 
         public override bool CanUseCommand(int ActivePlayerIndex)

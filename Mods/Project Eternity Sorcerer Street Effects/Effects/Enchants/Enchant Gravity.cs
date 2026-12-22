@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public EnchantGravityEffect(SorcererStreetBattleParams Params)
-            : base(Name, "Gravity", Params, 1, 1, 1)
+            : base(Name, "Gravity", Params, 1, 1, EnchantHelper.NextMoveLifetimeType, 1)
         {
         }
 

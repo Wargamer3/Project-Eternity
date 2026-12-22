@@ -60,10 +60,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly List<DungeonTreasureBox> ListBox;
 
-        private Animated3DModel LargeBodyModel;
-        private Animated3DModel LargeLidModel;
-        private Animated3DModel SmallBodyModel;
-        private Animated3DModel SmallLidModel;
+        private PlacedPartModel LargeBodyModel;
+        private PlacedPartModel LargeLidModel;
+        private PlacedPartModel SmallBodyModel;
+        private PlacedPartModel SmallLidModel;
         private DungeonCollision FloorCollision;
         private string CollisionMeshPath;
 
@@ -92,10 +92,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 CollisionMeshPath = null;
             }
 
-            LargeBodyModel = Floor.GetPackedModel(g, Content, PackPath, LargeBodyModelName);
-            LargeLidModel = Floor.GetPackedModel(g, Content, PackPath, LargeLidModelName);
-            SmallBodyModel = Floor.GetPackedModel(g, Content, PackPath, SmallBodyModelName);
-            SmallLidModel = Floor.GetPackedModel(g, Content, PackPath, SmallLidModelName);
+            LargeBodyModel = LoadModel(Floor, g, Content, PackPath, LargeBodyModelName);
+            LargeLidModel = LoadModel(Floor, g, Content, PackPath, LargeLidModelName);
+            SmallBodyModel = LoadModel(Floor, g, Content, PackPath, SmallBodyModelName);
+            SmallLidModel = LoadModel(Floor, g, Content, PackPath, SmallLidModelName);
 
             if (LargeBodyModel == null || LargeLidModel == null || SmallBodyModel == null || SmallLidModel == null)
             {
@@ -105,10 +105,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return ListMissingModelName;
         }
 
+        private static PlacedPartModel LoadModel(DungeonFloor Floor, GraphicsDevice g, ContentManager Content, string PackPath, string ModelName)
+        {
+            Animated3DModel BoxModel = Floor.GetPackedModel(g, Content, PackPath, ModelName);
+            if (BoxModel == null)
+            {
+                return null;
+            }
+
+            return new PlacedPartModel(BoxModel, Matrix.Identity, Vector3.Zero);
+        }
+
         /// <summary>
-        /// DrawItemBox: each box in use near Toan, its lid turned by its angle. Nothing is drawn without the four models.
+        /// DrawItemBox: each box in use near Toan, its lid turned by its angle, under the floor's lights. Nothing is drawn without the four models.
         /// </summary>
-        public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Vector3 PlayerPosition)
+        public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, DungeonLighting Lighting,
+            Vector3 PlayerPosition)
         {
             if (LargeBodyModel == null || LargeLidModel == null || SmallBodyModel == null || SmallLidModel == null)
             {
@@ -122,8 +134,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                Animated3DModel BodyModel = SmallBodyModel;
-                Animated3DModel LidModel = SmallLidModel;
+                PlacedPartModel BodyModel = SmallBodyModel;
+                PlacedPartModel LidModel = SmallLidModel;
                 Vector3 LidOffset = SmallLidOffset;
                 if (ActiveBox.Kind == DungeonTreasureBox.BoxKinds.Large)
                 {
@@ -132,9 +144,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     LidOffset = LargeLidOffset;
                 }
 
-                Matrix LidWorld = Matrix.CreateRotationX(MathHelper.ToRadians(ActiveBox.LidAngle)) * Matrix.CreateTranslation(ActiveBox.Position + LidOffset);
-                BodyModel.Draw(g, gameTime, ModelEffect, View, Projection, Matrix.CreateTranslation(ActiveBox.Position));
-                LidModel.Draw(g, gameTime, ModelEffect, View, Projection, LidWorld);
+                BodyModel.World = Matrix.CreateTranslation(ActiveBox.Position);
+                LidModel.World = Matrix.CreateRotationX(MathHelper.ToRadians(ActiveBox.LidAngle)) * Matrix.CreateTranslation(ActiveBox.Position + LidOffset);
+                BodyModel.SetLighting(Lighting, Lighting.Ambient);
+                LidModel.SetLighting(Lighting, Lighting.Ambient);
+                BodyModel.Draw(g, gameTime, ModelEffect, View, Projection);
+                LidModel.Draw(g, gameTime, ModelEffect, View, Projection);
             }
         }
 

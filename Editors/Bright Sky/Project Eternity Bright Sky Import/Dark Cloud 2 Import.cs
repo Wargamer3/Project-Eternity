@@ -73,6 +73,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const string RidepodVoiceStart = "8520";
 
         /// <summary>
+        /// What Max and Monica say once a floor is cleared, in the order of their numbers.
+        /// </summary>
+        private static readonly string[] ArrayFloorClearVoice = { "8500160.wav", "8510170.wav" };
+
+        /// <summary>
         /// GetRoboSoundFileName: the arm's bank, CH_0 followed by its offset plus 0x27 (0x28 to 0x32).
         /// </summary>
         private const int RidepodSoundOffset = 0x27;
@@ -108,6 +113,15 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const string PartyWeaponFolder = "mainchr/";
 
         /// <summary>
+        /// The motion packs of the forest: the walk on its fallen tree and the cobweb of its locked doors.
+        /// </summary>
+        private const string MonicaModelStart = "c02";
+        private const string MaxEntryPackName = "mints_01in.chr";
+        private const string MonicaEntryPackName = "monica_01in.chr";
+        private const string MaxDoorPackName = "c01d02gkey.chr";
+        private const string MonicaDoorPackName = "c02d02gkey.chr";
+
+        /// <summary>
         /// The COM types of the party's weapons (ConvertUsedItemType): Max's wrenches (1) and guns (2), Monica's swords (3) and armlets (4).
         /// Their models start with wm, wg, ws and wr; the fishing rods (f_rod) are also of the wrench type and are left out, as is the plain
         /// Wrench (item 387) that reuses the Battle Wrench's model.
@@ -123,6 +137,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
         /// _SET_MOVE_SPEED's default, 3 a tick at 30 ticks a second.
         /// </summary>
         public const float DefaultMoveSpeed = 3f;
+
+        /// <summary>
+        /// DrawShadow (dng_main.cpp): the shadows drop to 20 under the ground a character stands on.
+        /// </summary>
+        private const float ShadowPlaneDrop = 20f;
 
         /// <summary>
         /// BODY_SIZE of Max's dungeon pack.
@@ -223,11 +242,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
         /// <summary>
         /// The item menu (MenuItemInit): its pack for the English text (menu/1/itemmn0.pac: item.cfg and item.img), the common menu pack
-        /// (menu/1/men0.pac: menu0.cfg and frametex.img) and the pack of the menu boards (menu/mb2.pac: edmenu.img).
+        /// (menu/1/men0.pac: menu0.cfg and frametex.img) and the pack of the menu boards (menu/1/mb2.pac: edmenu.img).
         /// </summary>
         public const string ItemMenuPackPath = "menu/1/itemmn0.pac";
         public const string CommonMenuPackPath = "menu/1/men0.pac";
-        public const string MenuBoardPackPath = "menu/mb2.pac";
+        public const string MenuBoardPackPath = "menu/1/mb2.pac";
 
         /// <summary>
         /// The partner menu's pack for the English text (menu/1/chrchg0.pac: chrchg.cfg and chr_bg.img), the quick change's strip
@@ -265,17 +284,148 @@ namespace ProjectEternity.Editors.BrightSkyImport
         /// <summary>
         /// The monster box (MenuMonsterBoxInit: menu/1/mosbox.pac with mosbox.cfg, menumos.mes and mosbox.img), its class change's effect
         /// (menu/eff/mos_chn.chr) and sound (snd2/sp/SP_045.snd), the sound of the random circle's coin (event 1120: snd2/sp/sp_011.snd),
-        /// the event system messages (meswin/usa/sysmes.mes: "Your party was defeated.") and the monsters' talk (dungeon/msg/mostalk0_1.txt).
+        /// the event system messages (meswin/sysmes_1.mes: "Your party was defeated.") and the monsters' talk (dungeon/msg/mostalk0_1.txt).
         /// </summary>
         public const string MonsterBoxPackPath = "menu/1/mosbox.pac";
+
+        /// <summary>
+        /// The village's building menu, and the pack of what the party builds with, whose cone the export numbers.
+        /// </summary>
+        public const string VillageMenuPackPath = "menu/1/georama0.pac";
+        public const string BuildPackPath = "etc/gsys.pak";
+        private const string BuildConeExport = "cone.mds__0";
+
+        /// <summary>
+        /// The save menu's pack for the English text, whose img.img is its picture, and the pictures of the title.
+        /// </summary>
+        private const string SaveMenuPackPath = "menu/1/save.pac";
+        private const string SaveMenuPictureMember = "img.img";
+
+        /// <summary>
+        /// The shops' menu: its forms, the shops' names and, in its img.img, its picture; the goods and prices of each chapter; the sound of a sale.
+        /// </summary>
+        private const string ShopMenuPackPath = "menu/1/shop.pac";
+        private const string ShopMenuPictureMember = "img.img";
+        private const string ShopListFolder = "menu/";
+        public const string ShopSoundBankPath = "snd2/sp/SP_042.snd";
+        private const string TitlePictureBankPath = "title/title1.img";
         public const string ClassChangeEffectPackPath = "menu/eff/mos_chn.chr";
         public const string ClassChangeSoundBankPath = "snd2/sp/sp_045.snd";
         public const string RandomCircleSoundBankPath = "snd2/sp/sp_011.snd";
-        public const string EventSystemMessagePath = "meswin/usa/sysmes.mes";
+        public const string EventSystemMessagePath = "meswin/sysmes_1.mes";
+
+        /// <summary>
+        /// The sounds of a treasure box's clown (func_16b8c loads snd2/sp/sp_010.snd).
+        /// </summary>
+        public const string ClownSoundBankPath = "snd2/sp/sp_010.snd";
+
+        /// <summary>
+        /// The dungeons' music and ambience (rows 1600 and 1603 of snd2/MAP_index.txt for the Underground Channel, 2600 and 2603 for Rainbow Butterfly
+        /// Wood): the floors' music and the calm floor's, the music once a floor is cleared and its jingle, the battle music, the ambiences, and the
+        /// things that sound on the map (OB_ banks: a drain, a torch, a small waterfall, a healing spring).
+        /// </summary>
+        private static readonly string[] ArrayFloorSoundBankPath = { "snd2/bgm/BG_015.snd", "snd2/bgm/BG_037.snd", "snd2/bgm/BG_193.snd",
+            "snd2/sp/SP_000.snd", "snd2/event/EV_200_000.snd", "snd2/env/SR_110.snd", "snd2/ob/OB_000.snd", "snd2/ob/OB_002.snd", "snd2/ob/OB_005.snd",
+            "snd2/bgm/BG_016.snd", "snd2/env/SR_120.snd", "snd2/ob/OB_006.snd", "snd2/bgm/BG_017.snd", "snd2/env/SR_130.snd", "snd2/env/SR_138.snd",
+            "snd2/ob/OB_008.snd", "snd2/bgm/BG_018.snd", "snd2/env/SR_140.snd" };
+
+        /// <summary>
+        /// The dungeons' maps, their floors and the floors' English titles.
+        /// </summary>
+        private const string FloorTaskFolder = "menu/dngmap/";
+        private const string FloorTitleFolder = "menu/1/";
         public const string MonsterSoundFolder = "snd2/mon/";
         private const int MonsterSoundOffset = 0x48;
 
         private static readonly string[] ArrayModelFolder;
+
+        /// <summary>
+        /// The story events' sounds: the lift's, the forest's way in, locked doors and gates (28, 31, 14 and 50), the scenes' own (GetDefEventSeFile of rows 1810 to 1831), the rooms' ambiences and things that
+        /// sound (rows 1683 and 1684), the scenes' music and the bosses' (107, 195, 193 and 105, 190, 30) and the defeat's (60). The town's scenes have
+        /// theirs (rows 1222 to 1246, 1804, 1807 and 1837), the station's and the reservoir's ambiences and things that sound, and their music. The
+        /// forest's fixed floors have their ambiences (SR_121 to SR_123), their music and their scenes' sounds (rows 2800 to 2841), and so have the canyon's
+        /// (SR_131 to SR_139, rows 3800 to 3850) with Balance Valley and its future (SR_230 to SR_235, rows 3200 to 3514), then the cave's (rows 4682 to
+        /// 4831) with Veniccio and its future (rows 4000 to 4520).
+        /// </summary>
+        private static readonly string[] ArrayStorySoundBankPath = { "snd2/sp/sp_030.snd", "snd2/sp/sp_040.snd", "snd2/sp/sp_012.snd",
+            "snd2/sp/sp_014.snd", "snd2/sp/sp_028.snd", "snd2/sp/sp_031.snd", "snd2/sp/sp_050.snd", "snd2/event/EV_100_120.snd",
+            "snd2/event/EV_100_125.snd", "snd2/event/EV_100_130.snd", "snd2/event/EV_100_135.snd", "snd2/event/EV_100_136.snd", "snd2/event/EV_100_137.snd",
+            "snd2/event/EV_100_140.snd", "snd2/event/EV_100_145.snd", "snd2/env/SR_111.snd", "snd2/env/SR_112.snd", "snd2/ob/OB_002.snd",
+            "snd2/ob/OB_010.snd", "snd2/bgm/BG_030.snd", "snd2/bgm/BG_060.snd", "snd2/bgm/BG_105.snd", "snd2/bgm/BG_107.snd", "snd2/bgm/BG_190.snd", "snd2/bgm/BG_195.snd",
+            "snd2/sp/sp_006.snd", "snd2/chara/CH_040.snd", "snd2/event/EV_000_135.snd", "snd2/event/EV_000_140.snd", "snd2/event/EV_000_145.snd",
+            "snd2/event/EV_000_150.snd", "snd2/event/EV_000_155.snd", "snd2/event/EV_000_160.snd", "snd2/event/EV_100_110.snd", "snd2/event/EV_100_115.snd",
+            "snd2/event/EV_100_155.snd", "snd2/env/SR_009.snd", "snd2/env/SR_113.snd", "snd2/ob/OB_015.snd", "snd2/ob/OB_020.snd", "snd2/bgm/BG_046.snd",
+            "snd2/bgm/BG_056.snd", "snd2/bgm/BG_058.snd", "snd2/bgm/BG_101.snd", "snd2/bgm/BG_111.snd",
+            "snd2/env/SR_121.snd", "snd2/env/SR_122.snd", "snd2/env/SR_123.snd", "snd2/bgm/BG_031.snd", "snd2/bgm/BG_053.snd", "snd2/bgm/BG_057.snd",
+            "snd2/bgm/BG_108.snd", "snd2/sp/sp_044.snd", "snd2/mon/EN_281.snd", "snd2/event/EV_110_100.snd", "snd2/event/EV_110_105.snd",
+            "snd2/event/EV_110_110.snd", "snd2/event/EV_110_115.snd", "snd2/event/EV_110_120.snd", "snd2/event/EV_110_125.snd", "snd2/event/EV_010_130.snd",
+            "snd2/event/EV_010_140.snd", "snd2/event/EV_110_130.snd", "snd2/event/EV_110_135.snd", "snd2/event/EV_110_140.snd", "snd2/event/EV_110_145.snd",
+            "snd2/event/EV_110_150.snd", "snd2/event/EV_110_160.snd", "snd2/event/EV_300_100.snd", "snd2/event/EV_010_100.snd", "snd2/event/EV_010_105.snd",
+            "snd2/event/EV_010_110.snd", "snd2/event/EV_010_115.snd", "snd2/event/EV_010_125.snd", "snd2/env/SR_300.snd", "snd2/env/SR_220.snd",
+            "snd2/env/SR_222.snd", "snd2/bgm/BG_055.snd", "snd2/bgm/BG_191.snd", "snd2/bgm/BG_059.snd", "snd2/bgm/BG_050.snd", "snd2/bgm/BG_001.snd",
+            "snd2/sp/sp_007.snd", "snd2/event/EV_010_120.snd", "snd2/event/EV_010_135.snd", "snd2/event/EV_010_141.snd", "snd2/event/EV_010_145.snd",
+            "snd2/event/EV_010_150.snd", "snd2/event/EV_010_155.snd", "snd2/event/EV_010_160.snd", "snd2/event/EV_010_165.snd", "snd2/event/EV_010_180.snd",
+            "snd2/env/SR_225.snd", "snd2/bgm/BG_022.snd", "snd2/bgm/BG_049.snd", "snd2/bgm/BG_112.snd", "snd2/bgm/BG_151.snd", "snd2/bgm/BG_192.snd",
+            "snd2/sp/sp_013.snd", "snd2/sp/sp_018.snd", "snd2/sp/sp_019.snd", "snd2/sp/sp_043.snd", "snd2/ob/OB_012.snd", "snd2/bgm/BG_054.snd",
+            "snd2/event/EV_015_100.snd", "snd2/event/EV_015_105.snd", "snd2/event/EV_015_110.snd", "snd2/event/EV_015_115.snd", "snd2/event/EV_015_130.snd",
+            "snd2/event/EV_015_135.snd", "snd2/event/EV_015_155.snd", "snd2/event/EV_015_140.snd", "snd2/event/EV_015_120.snd", "snd2/event/EV_015_125.snd",
+            "snd2/event/EV_015_145.snd", "snd2/event/EV_015_150.snd", "snd2/event/EV_015_160.snd", "snd2/event/EV_115_100.snd", "snd2/event/EV_115_105.snd",
+            "snd2/event/EV_115_110.snd", "snd2/event/EV_115_115.snd", "snd2/event/EV_115_120.snd", "snd2/event/EV_115_125.snd", "snd2/event/EV_115_130.snd",
+            "snd2/event/EV_115_135.snd", "snd2/event/EV_115_140.snd", "snd2/event/EV_115_145.snd", "snd2/event/EV_115_150.snd", "snd2/event/EV_115_155.snd",
+            "snd2/event/EV_115_156.snd", "snd2/event/EV_115_157.snd", "snd2/event/EV_115_158.snd", "snd2/event/EV_115_160.snd", "snd2/event/EV_115_165.snd",
+            "snd2/event/EV_120_100.snd", "snd2/event/EV_000_170.snd", "snd2/event/EV_000_175.snd", "snd2/event/EV_030_100.snd", "snd2/env/SR_131.snd",
+            "snd2/env/SR_132.snd", "snd2/env/SR_133.snd", "snd2/env/SR_135.snd", "snd2/env/SR_136.snd", "snd2/env/SR_139.snd", "snd2/env/SR_230.snd",
+            "snd2/env/SR_231.snd", "snd2/env/SR_235.snd", "snd2/env/SR_271.snd", "snd2/env/SR_000.snd", "snd2/ob/OB_007.snd", "snd2/ob/OB_009.snd",
+            "snd2/ob/OB_011.snd", "snd2/ob/OB_022.snd", "snd2/sp/SP_032.snd", "snd2/sp/SP_000.snd", "snd2/sp/SP_010.snd", "snd2/sp/SP_011.snd",
+            "snd2/mon/EN_283.snd", "snd2/mon/EN_900.snd", "snd2/bgm/BG_000.snd", "snd2/bgm/BG_002.snd", "snd2/bgm/BG_021.snd", "snd2/bgm/BG_032.snd",
+            "snd2/bgm/BG_033.snd", "snd2/bgm/BG_051.snd", "snd2/bgm/BG_052.snd", "snd2/bgm/BG_152.snd",
+            "snd2/env/SR_142.snd", "snd2/env/SR_144.snd", "snd2/env/SR_240.snd", "snd2/env/SR_241.snd", "snd2/env/SR_242.snd", "snd2/env/SR_245.snd",
+            "snd2/env/SR_246.snd", "snd2/env/SR_247.snd", "snd2/bgm/BG_003.snd", "snd2/bgm/BG_005.snd", "snd2/bgm/BG_034.snd", "snd2/bgm/BG_153.snd",
+            "snd2/bgm/BG_167.snd", "snd2/sp/sp_033.snd", "snd2/sp/sp_034.snd", "snd2/sp/sp_041.snd", "snd2/mon/EN_284.snd", "snd2/mon/EN_360.snd",
+            "snd2/event/EV_020_100.snd", "snd2/event/EV_020_105.snd", "snd2/event/EV_020_110.snd", "snd2/event/EV_020_115.snd",
+            "snd2/event/EV_020_120.snd", "snd2/event/EV_020_125.snd", "snd2/event/EV_020_130.snd", "snd2/event/EV_020_135.snd",
+            "snd2/event/EV_020_140.snd", "snd2/event/EV_020_145.snd", "snd2/event/EV_020_150.snd", "snd2/event/EV_020_155.snd",
+            "snd2/event/EV_120_100.snd", "snd2/event/EV_120_105.snd", "snd2/event/EV_120_110.snd", "snd2/event/EV_120_115.snd",
+            "snd2/event/EV_120_120.snd", "snd2/event/EV_120_125.snd", "snd2/event/EV_120_130.snd", "snd2/event/EV_120_135.snd",
+            "snd2/event/EV_120_140.snd", "snd2/event/EV_120_145.snd", "snd2/event/EV_120_150.snd", "snd2/event/EV_120_155.snd" };
+
+        /// <summary>
+        /// The scenes' lines in SOUND.DAT: 101xxxx to 111xxxx.wav, the reservoir's 202xxxx and the forest's.
+        /// </summary>
+        private static readonly string[] ArrayStoryVoiceStart = { "101", "102", "103", "104", "105", "106", "107", "108", "109", "110", "111", "202", "203", "204", "205", "206", "207", "209", "215",
+            "220", "230", "235", "240", "245", "247", "253", "255", "256", "257", "260", "290", "624", "208", "250", "254", "270", "272", "275", "277", "280",
+            "285", "300", "302", "304", "306", "307", "308", "312", "314", "315", "316", "317", "320", "324", "328", "330", "332", "336", "340", "344", "348", "352",
+            "356", "360", "364", "368", "372", "376", "424", "628", "800", "853",
+            "400", "402", "404", "406", "408", "410", "412", "414", "416", "420", "428", "432", "434", "436", "438", "440", "444", "448", "452",
+            "456", "460", "464", "468", "632", "850", "851", "861", "862" };
+
+        /// <summary>
+        /// The packs of the people who stand in the finished maps.
+        /// </summary>
+        private static readonly string[] ArrayPersonPackPath = { TownRoom.CedricPackPath, "chara/b04a.chr", "event/nanahige/p02_07a.chr", "chara/p00_31a.chr",
+            "chara/p01_06a.chr", "chara/p01_07a.chr", "effect/giostone.chr" };
+        private const string FirstModelEnd = "__0";
+        private const string TextureAnimationMember = "#texanime";
+        private const string PicturePackExtension = ".ipk";
+
+        /// <summary>
+        /// The screen captures the makers left in the event folders, which no script loads.
+        /// </summary>
+        private const string CapturePictureStart = "cap_";
+
+        /// <summary>
+        /// The drawings the Firbits' boss tells his story with.
+        /// </summary>
+        private const string FirbitsPicturePath = "event/e200/e209/cap_e209.img";
+
+        /// <summary>
+        /// The pictures that open the chapters from the second on, as the party arrives beside the Rainbow Butterfly Wood, leaves for the canyon and
+        /// sees the sea of Veniccio.
+        /// </summary>
+        private const string ChapterPictureStart = "menu/1/chap";
+        private const string ChapterPictureEnd = ".img";
+        private const int FirstPictureChapter = 1;
+        private const int LastPictureChapter = 3;
 
         private readonly string ExtractedFolder;
         private readonly string UnpackedFolder;
@@ -298,13 +448,32 @@ namespace ProjectEternity.Editors.BrightSkyImport
         static DarkCloud2Import()
         {
             ArrayModelFolder = new string[] { DungeonMapFolder, "dungeon/chara", "dungeon/monster", "dungeon/eff_script", "dungeon/articles", "mainchr",
-                "dungeon/robo", "menu/eff", "event/dng" };
+                "dungeon/robo", "menu/eff", "event/dng", "event/dng_inout", "event/tbox", "effect", "item", "event/e100/e103",
+                "event/e100/e104", "event/e100/e107", "event/e100/e108", "event/e100/e110", "event/e100/e111", "event/helpreceiver", "event/e100/e101",
+                "event/e100/e102", "event/e100/e105", "event/e100/e106", "event/e100/e109", "event/e200/e201", "event/e200/e202", "event/train/steam",
+                "event/itemget_ev", "event/basic_evmot", "event/e200/e215", "event/e200/e220", "event/e200/e230", "event/e200/e235",
+                "event/e200/e240", "event/e200/e245", "event/e200/e247", "event/e200/e253", "event/e200/e255", "event/e200/e256", "event/e200/e257",
+                "event/e200/e260", "event/e600/e624", "event/e200/e203", "event/e200/e204", "event/e200/e205", "event/e200/e206",
+                "event/e200/e207", "event/e200/e209", "event/e200/e212", "event/e500/e500", "event/e00/e80", "event/LM/e250r", "event/e200/e208",
+                "event/e200/e250", "event/e200/e254", "event/e200/e270", "event/e200/e272", "event/e200/e275", "event/e200/e277", "event/e200/e280",
+                "event/e200/e285", "event/e500/e522", "event/e500/e523", "event/time_gate/blue", "event/time_gate/red",
+                "event/e300/e300", "event/e300/e302", "event/e300/e304", "event/e300/e305", "event/e300/e306", "event/e300/e307", "event/e300/e308",
+                "event/e300/e312", "event/e300/e314", "event/e300/e315", "event/e300/e316", "event/e300/e317", "event/e300/e320", "event/e300/e324",
+                "event/e300/e328", "event/e300/e330", "event/e300/e332", "event/e300/e336", "event/e300/e340", "event/e300/e344", "event/e300/e348",
+                "event/e300/e352", "event/e300/e356", "event/e300/e360", "event/e300/e364", "event/e300/e368", "event/e300/e372", "event/e300/e376",
+                "event/e400/e424", "event/d03", "event/LM/mo_vs_gil2",
+                "event/e400/e400", "event/e400/e402", "event/e400/e404", "event/e400/e406", "event/e400/e408", "event/e400/e410", "event/e400/e412",
+                "event/e400/e414", "event/e400/e416", "event/e400/e420", "event/e400/e428", "event/e400/e432", "event/e400/e434", "event/e400/e436",
+                "event/e400/e438", "event/e400/e440", "event/e400/e444", "event/e400/e448", "event/e400/e452", "event/e400/e456", "event/e400/e460",
+                "event/e400/e464", "event/e400/e468", "event/e400/boss", "event/e400/d04b01", "event/e400/s27", "event/e600/e632", "event/e200/e283" };
             ArraySystemTextureName = new string[] { "effect00", "effect01", "effect02" };
             // Max: ShotNormalGun's bullet and flash, GuardEffectSet, the foot effects of CheckFootEffect, the grenade's burst and model, the
             // laser's flash, the hits of his guns (ShotNormalGun, the machine gun of _SET_SHOT, ShotGrenadGun, ShotLaserGun), and the glow of
-            // an item eaten or drunk (UsedItemAction's 通常回復), and a thrown item (EntryThrowItem's 手投げ爆弾).
+            // an item eaten or drunk (UsedItemAction's 通常回復), a thrown item (EntryThrowItem's 手投げ爆弾) and the effects the story scenes
+            // start (_ESM_LOAD_BASE).
             string[] ArrayMaxEffect = new string[] { "銃弾", "マズルフラッシュ", "ガードエフェクトＡ", "足砂煙", "足芝生", "足水パシャ", "ＹグレＨ", "ワイン樽弾",
-                "ＹビームＨ", "通常回復", "手投げ爆弾" };
+                "ＹビームＨ", "通常回復", "手投げ爆弾", "砂煙e107", "ロボ故障", "e110ポル回転キラ", "列車煙", "EVモニカ魔法－火", "EVモニカ魔法－火ヒット",
+                "モニカ魔法－溜め", "バギー砂煙", "e209魔法", "Ｅ３５６火の粉" };
             string[] ArrayMaxHit = new string[] { "ユリス銃攻撃", "Ｙマシンガン", "グレネードG", "レーザーG" };
 
             // Monica: GuardEffectSet, the foot effects, the magic of her armlet by its element (GetEffectReadType) and its hit (ShotMonicaMagic,
@@ -383,6 +552,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             {
                 string RelativeMapPath = GetRelativePath(MapPath);
                 CopyFile(MapPath, BrightSky2Content.DataPath + RelativeMapPath);
+                ImportMapTextures(RelativeMapPath);
                 ++MapCount;
 
                 string ModelPackPath = Path.ChangeExtension(MapPath, BrightSky2Content.ModelPackExtension);
@@ -394,6 +564,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
             ListReport.Add("Copied " + MapCount + " dungeon maps into " + BrightSky2Content.DataPath + DungeonMapFolder + ".");
             ListReport.Add("Copied the info.cfg of " + PackCount + " model packs and " + MeshCount + " collision and camera meshes beside them.");
+            ListReport.Add(ImportTreasureBoxes());
+            ListReport.Add(ImportStoryEvents());
 
             int RoomScriptCount = 0;
             string RoomScriptFolder = Path.Combine(UnpackedFolder, BrightSky2Content.RoomScriptFolder);
@@ -428,6 +600,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
             ListSoundBankPath.Add(GateSoundBankPath);
             ListSoundBankPath.Add(ClassChangeSoundBankPath);
             ListSoundBankPath.Add(RandomCircleSoundBankPath);
+            ListSoundBankPath.Add(ShopSoundBankPath);
+            ListSoundBankPath.Add(ClownSoundBankPath);
+            ListSoundBankPath.AddRange(ArrayFloorSoundBankPath);
+            ListSoundBankPath.AddRange(ArrayStorySoundBankPath);
             ReadEffectTable(ArrayExecutable);
 
             DicActionCodeByItem.Clear();
@@ -438,7 +614,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             ListReport.Add(ImportRidepod(ListDamageHit));
-            ListReport.Add(ImportRidepodVoices());
+            ListReport.Add(ImportVoices());
 
             ListReport.Add(ImportMonsters(ArrayExecutable, ListDamageHit));
             ListReport.Add(ImportMonsterForms(ArrayExecutable, ListDamageHit));
@@ -476,6 +652,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
                 WriteFile(BrightSky2Content.GetInnerPackMemberPath(RelativePackPath, InnerPackName, BrightSky2Content.PackInfoName), ArrayPackInfo);
                 ++PackCount;
+                CopyMovingPieceInfo(RelativePackPath, InnerPackName, ArrayInnerPack);
 
                 GridModelPack PackInfo = GridModelPack.Parse(Encoding.Latin1.GetString(ArrayPackInfo));
                 foreach (KeyValuePair<string, int> ActiveModel in PackInfo.DicTypeByModelName)
@@ -536,6 +713,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 {
                     ModelName = ActiveStatement.GetText(0);
                 }
+                else if (ActiveStatement.Tag == "SHADOW_MODEL")
+                {
+                    NewCharacter.ShadowModelName = ActiveStatement.GetText(0);
+                }
                 else if (ActiveStatement.Tag == "BODY_SIZE")
                 {
                     BodyHeight = ActiveStatement.GetNumber(0);
@@ -556,6 +737,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 }
             }
 
+            AddExtraMotions(ModelName, ListKeyName, NewCharacter);
+            NewCharacter.ShadowDrop = ShadowPlaneDrop;
             NewCharacter.Name = Member.Name;
             NewCharacter.SoundBank = Path.GetFileNameWithoutExtension(Member.SoundBankPath);
             if (!ListSoundBankPath.Contains(Member.SoundBankPath))
@@ -658,6 +841,70 @@ namespace ProjectEternity.Editors.BrightSkyImport
         }
 
         /// <summary>
+        /// The motions of the packs the dungeon scripts load onto the character (_LOAD_MOTION), after its own: the packs named after its model, the
+        /// one of the forest's way in and the one of its locked doors, in the order the Explorer's export gives their animations.
+        /// </summary>
+        private void AddExtraMotions(string ModelName, List<string> ListKeyName, PlayerCharacter NewCharacter)
+        {
+            string MotionFolder = Path.Combine(UnpackedFolder, BrightSky2Content.ExtraMotionFolder);
+            if (!Directory.Exists(MotionFolder))
+            {
+                return;
+            }
+
+            List<string> ListMotionPackPath = new List<string>(Directory.GetFiles(MotionFolder, Path.GetFileNameWithoutExtension(ModelName) + "_*.chr"));
+            ListMotionPackPath.Sort(StringComparer.OrdinalIgnoreCase);
+            string EntryPackName = MaxEntryPackName;
+            string DoorPackName = MaxDoorPackName;
+            if (ModelName.StartsWith(MonicaModelStart, StringComparison.OrdinalIgnoreCase))
+            {
+                EntryPackName = MonicaEntryPackName;
+                DoorPackName = MonicaDoorPackName;
+            }
+
+            ListMotionPackPath.Add(Path.Combine(MotionFolder, EntryPackName));
+            ListMotionPackPath.Add(Path.Combine(UnpackedFolder, BrightSky2Content.DoorMotionFolder, DoorPackName));
+            foreach (string MotionPackPath in ListMotionPackPath)
+            {
+                byte[] ArrayConfig = DarkCloudPack.GetMember(File.ReadAllBytes(MotionPackPath), BrightSky2Content.PackInfoName);
+                if (ArrayConfig == null)
+                {
+                    continue;
+                }
+
+                foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(ShiftJis.GetString(ArrayConfig)))
+                {
+                    if (ActiveStatement.Tag == "KEY")
+                    {
+                        ListKeyName.Add(ActiveStatement.GetText(0));
+                        NewCharacter.ListMotion.Add(new MonsterMotion(ActiveStatement.GetInteger(1), ActiveStatement.GetInteger(2),
+                            ActiveStatement.GetNumber(3) * TickRateRatio));
+                    }
+                    else if (ActiveStatement.Tag == "SE" || ActiveStatement.Tag == "SELP")
+                    {
+                        AddSoundCue(ActiveStatement, ListKeyName, NewCharacter.ListMotion, NewCharacter.ListSoundCue);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The model a pack's info.cfg casts its shadow with (SHADOW_MODEL), or empty.
+        /// </summary>
+        private string GetShadowModelName(byte[] ArrayConfig)
+        {
+            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(ShiftJis.GetString(ArrayConfig)))
+            {
+                if (ActiveStatement.Tag == "SHADOW_MODEL")
+                {
+                    return ActiveStatement.GetText(0);
+                }
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>
         /// The ridepod as Characters/Ridepod.bsc (SetupMainUnit's USER_CHARA_ROBO and SetupRobo): its legs are the character (their pack's
         /// motions, size, entry objects and sounds), and the arm, the body, the Max inside, the back pack and Max's cap are its parts, hung
         /// from frames of the chain (the arm from the legs' "body" frame of the arm's offset, the body from the arm's "spine", Max from the
@@ -732,6 +979,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
             string LegModelName = ReadPartConfig(ArrayLegConfig, ListKeyName, NewCharacter.ListMotion, NewCharacter.ListSoundCue, NewCharacter.ListEntryObject,
                 ref BodyHeight, ref BodyWidth);
 
+            NewCharacter.ShadowModelName = GetShadowModelName(ArrayLegConfig);
+            NewCharacter.ShadowDrop = ShadowPlaneDrop;
             NewCharacter.Name = RidepodCharacterName;
             NewCharacter.Number = RidepodNumber;
             NewCharacter.PartName = "leg";
@@ -963,16 +1212,17 @@ namespace ProjectEternity.Editors.BrightSkyImport
         }
 
         /// <summary>
-        /// CRoboVoiceSystem's lines from the streamed voices of SOUND.DAT (SOUND.HD3: 16-byte records of name offset, size, sector, sector
-        /// count, then the names): each 8520xxx.wav as Sounds/RoboVoice/se&lt;xxx&gt;.wav.
+        /// The streamed voices the dungeon plays, from SOUND.DAT (SOUND.HD3: 16-byte records of name offset, size, sector, sector count, then
+        /// the names): CRoboVoiceSystem's lines, each 8520xxx.wav as Sounds/RoboVoice/se&lt;xxx&gt;.wav, the cleared floor's and the story events'
+        /// (1030010.wav as Sounds/StoryVoice/se1030010.wav).
         /// </summary>
-        private string ImportRidepodVoices()
+        private string ImportVoices()
         {
             string IndexPath = Path.Combine(ExtractedFolder, "SOUND.HD3");
             string DataPath = Path.Combine(ExtractedFolder, "SOUND.DAT");
             if (!File.Exists(IndexPath) || !File.Exists(DataPath))
             {
-                return "Ridepod voices not imported: SOUND.HD3 or SOUND.DAT is missing.";
+                return "Voices not imported: SOUND.HD3 or SOUND.DAT is missing.";
             }
 
             byte[] ArrayIndex = File.ReadAllBytes(IndexPath);
@@ -986,16 +1236,27 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 int Size = BitConverter.ToInt32(ArrayIndex, R * 16 + 4);
                 long Sector = BitConverter.ToUInt32(ArrayIndex, R * 16 + 8);
                 string Name = ReadText(ArrayIndex, NameOffset, ArrayIndex.Length - NameOffset);
-                int VoiceNumber;
-                if (!Name.StartsWith(RidepodVoiceStart, StringComparison.Ordinal) || Name.Length != 11
-                    || !int.TryParse(Name.Substring(4, 3), out VoiceNumber))
+                string VoiceBank = BrightSky2Content.FloorClearVoiceBank;
+                int VoiceNumber = Array.IndexOf(ArrayFloorClearVoice, Name);
+                if (VoiceNumber < 0 && IsStoryVoice(Name))
                 {
-                    continue;
+                    VoiceBank = BrightSky2Content.StoryVoiceBank;
+                    VoiceNumber = int.Parse(Name.Substring(0, 7));
+                }
+
+                if (VoiceNumber < 0)
+                {
+                    VoiceBank = RidepodVoiceBank;
+                    if (!Name.StartsWith(RidepodVoiceStart, StringComparison.Ordinal) || Name.Length != 11
+                        || !int.TryParse(Name.Substring(4, 3), out VoiceNumber))
+                    {
+                        continue;
+                    }
                 }
 
                 DataStream.Seek(Sector * 2048, SeekOrigin.Begin);
                 byte[] ArrayVoice = DataReader.ReadBytes(Size);
-                string VoicePath = BrightSky2Content.SoundsPath + RidepodVoiceBank + "/se" + VoiceNumber + ".wav";
+                string VoicePath = BrightSky2Content.SoundsPath + VoiceBank + "/se" + VoiceNumber + ".wav";
                 Directory.CreateDirectory(Path.GetDirectoryName(VoicePath));
                 File.WriteAllBytes(VoicePath, ArrayVoice);
                 ++VoiceCount;
@@ -1003,7 +1264,14 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
             DataReader.Close();
             DataStream.Close();
-            return "Wrote " + VoiceCount + " ridepod voices to " + BrightSky2Content.SoundsPath + RidepodVoiceBank + ".";
+            return "Wrote " + VoiceCount + " voices to " + BrightSky2Content.SoundsPath + RidepodVoiceBank + ", " + BrightSky2Content.FloorClearVoiceBank + " and "
+                + BrightSky2Content.StoryVoiceBank + ".";
+        }
+
+        private static bool IsStoryVoice(string Name)
+        {
+            int VoiceNumber;
+            return Name.Length == 11 && Array.IndexOf(ArrayStoryVoiceStart, Name.Substring(0, 3)) >= 0 && int.TryParse(Name.Substring(0, 7), out VoiceNumber);
         }
 
         /// <summary>
@@ -1450,6 +1718,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 NewMonster.Defense = ArrayExecutable[Offset + 0x68];
                 NewMonster.StaggerLimit = (sbyte)ArrayExecutable[Offset + 0x69];
                 NewMonster.IsBoss = ArrayExecutable[Offset + 0x6A] != 0;
+                NewMonster.SwordEffectCount = ArrayExecutable[Offset + 0x6B];
+                NewMonster.Grade = BitConverter.ToInt16(ArrayExecutable, Offset + 0x02);
                 for (int E = 0; E < ActionHit.ElementCount; ++E)
                 {
                     NewMonster.ArrayElementResist[E] = BitConverter.ToInt16(ArrayExecutable, Offset + 0x6C + E * 2);
@@ -1469,7 +1739,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
                 NewMonster.BadgeNumber = (sbyte)ArrayExecutable[Offset + MonsterBadgeOffset];
                 NewMonster.GiftType = BitConverter.ToInt16(ArrayExecutable, Offset + MonsterGiftTypeOffset);
-
+                NewMonster.ShadowModelName = GetShadowModelName(ArrayConfig);
 
                 int SoundNumber = BitConverter.ToInt32(ArrayExecutable, Offset + MonsterSoundOffset);
                 string SoundBankPath = MonsterSoundFolder + "EN_" + SoundNumber.ToString("000") + ".snd";
@@ -1608,6 +1878,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 }
 
                 string FormPath = BrightSky2Content.GetMonsterFormPath(MonsterNumber);
+                NewCharacter.ShadowModelName = GetShadowModelName(ArrayConfig);
+                NewCharacter.ShadowDrop = ShadowPlaneDrop;
                 NewCharacter.Name = ReadText(ArrayExecutable, MonsterOffset + 0x04, 32);
                 NewCharacter.Number = MonsterFormNumber;
                 NewCharacter.PartName = "body";
@@ -1989,10 +2261,14 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.EventMessageName, File.ReadAllBytes(EventMessageFilePath));
             }
 
-            string MonsterTalkFilePath = Path.Combine(UnpackedFolder, BrightSky2Content.MonsterTalkPath);
-            if (File.Exists(MonsterTalkFilePath))
+            foreach (GridDungeon ActiveDungeon in GridDungeon.ArrayDungeon)
             {
-                WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MonsterTalkPath, File.ReadAllBytes(MonsterTalkFilePath));
+                string MonsterTalkPath = BrightSky2Content.GetMonsterTalkPath(ActiveDungeon.Number);
+                string MonsterTalkFilePath = Path.Combine(UnpackedFolder, MonsterTalkPath);
+                if (File.Exists(MonsterTalkFilePath))
+                {
+                    WriteFile(BrightSky2Content.DataPath + MonsterTalkPath, File.ReadAllBytes(MonsterTalkFilePath));
+                }
             }
 
             string ClassChangeFilePath = Path.Combine(UnpackedFolder, ClassChangeEffectPackPath);
@@ -2019,17 +2295,16 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 }
             }
 
-            foreach (string CircleModelPath in BrightSky2Content.ArrayRandomCirclePackPath)
+            CopyPackConfigs(BrightSky2Content.ArrayRandomCirclePackPath);
+            CopyPackConfigs(BrightSky2Content.ArrayTreasureEventPackPath);
+            CopyMenuFiles(FloorTaskFolder, BrightSky2Content.FloorTaskFileStart + "*.cfg");
+            CopyMenuFiles(FloorTaskFolder, GridDungeon.MapFileStart + "*.cfg");
+            CopyMenuFiles(FloorTitleFolder, BrightSky2Content.FloorTitleFileStart + "*.txt");
+
+            string FloorClearFilePath = Path.Combine(UnpackedFolder, BrightSky2Content.FloorClearBankPath);
+            if (File.Exists(FloorClearFilePath))
             {
-                string CircleFilePath = Path.Combine(UnpackedFolder, CircleModelPath);
-                if (File.Exists(CircleFilePath))
-                {
-                    byte[] ArrayCircleConfig = DarkCloudPack.GetMember(File.ReadAllBytes(CircleFilePath), "info.cfg");
-                    if (ArrayCircleConfig != null)
-                    {
-                        WriteFile(BrightSky2Content.DataPath + Path.ChangeExtension(CircleModelPath, ".cfg"), ArrayCircleConfig);
-                    }
-                }
+                PictureCount += SavePictures(File.ReadAllBytes(FloorClearFilePath), BrightSky2Content.EventTextureFolder);
             }
 
             string SystemMessageFilePath = Path.Combine(UnpackedFolder, SystemMessagePath);
@@ -2063,7 +2338,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
             int MenuPictureCount = 0;
             int MenuScriptCount = 0;
-            string[] ArrayMenuPack = { ItemMenuPackPath, CommonMenuPackPath, MenuBoardPackPath, PartnerMenuPackPath, MonsterBoxPackPath };
+            string[] ArrayMenuPack = { ItemMenuPackPath, CommonMenuPackPath, MenuBoardPackPath, PartnerMenuPackPath, MonsterBoxPackPath,
+                VillageMenuPackPath, SaveMenuPackPath };
             foreach (string MenuPackPath in ArrayMenuPack)
             {
                 string MenuPackFilePath = Path.Combine(UnpackedFolder, MenuPackPath);
@@ -2078,17 +2354,26 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     byte[] ArrayMember = DarkCloudPack.GetMember(ArrayMenuPackData, MemberName);
                     if (MemberName == BrightSky2Content.ItemMenuScriptName || MemberName == BrightSky2Content.CommonMenuScriptName
                         || MemberName == BrightSky2Content.PartnerMenuScriptName || MemberName == BrightSky2Content.MenuMessageName
-                        || MemberName == BrightSky2Content.MonsterBoxScriptName || MemberName == BrightSky2Content.MonsterBoxMessageName)
+                        || MemberName == BrightSky2Content.MonsterBoxScriptName || MemberName == BrightSky2Content.MonsterBoxMessageName
+                        || MemberName == BrightSky2Content.VillageMenuScriptName)
                     {
                         WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + MemberName, ArrayMember);
                         ++MenuScriptCount;
                     }
                     else if (MemberName == "item.img" || MemberName == "edmenu.img" || MemberName == "frametex.img" || MemberName == "chr_bg.img"
-                        || MemberName == "mosbox.img")
+                        || MemberName == "mosbox.img" || MemberName == "g.img" || MemberName == SaveMenuPictureMember)
                     {
                         MenuPictureCount += SavePictures(ArrayMember, BrightSky2Content.MenuTextureFolder);
                     }
                 }
+            }
+
+            ImportBuildPack();
+            MenuPictureCount += ImportShopMenu();
+            string TitlePictureFilePath = Path.Combine(UnpackedFolder, TitlePictureBankPath);
+            if (File.Exists(TitlePictureFilePath))
+            {
+                MenuPictureCount += SavePictures(File.ReadAllBytes(TitlePictureFilePath), BrightSky2Content.TitleTextureFolder);
             }
 
             string ChangeLogoFilePath = Path.Combine(UnpackedFolder, ChangeLogoBankPath);
@@ -2113,6 +2398,82 @@ namespace ProjectEternity.Editors.BrightSkyImport
             return "Saved " + MenuPictureCount + " menu pictures, " + MenuScriptCount + " menu scripts, " + PictureCount + " HUD pictures into "
                 + BrightSky2Content.TexturesPath + BrightSky2Content.InterfaceTextureFolder + " and "
                 + MiniMapCount + " mini map pictures into " + BrightSky2Content.TexturesPath + BrightSky2Content.MiniMapTextureFolder + ".";
+        }
+
+        /// <summary>
+        /// The tools of the village's building: each pack inside gsys.pak gives its info.cfg and its model, g_edit.img its pictures.
+        /// </summary>
+        private void ImportBuildPack()
+        {
+            string BuildFilePath = Path.Combine(UnpackedFolder, BuildPackPath);
+            if (!File.Exists(BuildFilePath))
+            {
+                return;
+            }
+
+            byte[] ArrayBuildPack = File.ReadAllBytes(BuildFilePath);
+            string[] ArrayToolPath = { BrightSky2Content.ShovelPackPath, BrightSky2Content.ArmPackPath, BrightSky2Content.BrushPackPath };
+            foreach (string ToolPath in ArrayToolPath)
+            {
+                string ToolName = Path.GetFileName(ToolPath);
+                string ModelName = Path.ChangeExtension(ToolName, ".mds") + BrightSky2Content.ModelExtension;
+                byte[] ArrayConfig = DarkCloudPack.GetMember(DarkCloudPack.GetMember(ArrayBuildPack, ToolName), BrightSky2Content.PackInfoName);
+                WriteFile(BrightSky2Content.DataPath + Path.ChangeExtension(ToolPath, BrightSky2Content.RoomEventExtension), ArrayConfig);
+                CopyFile(Path.Combine(GltfFolder, BuildPackPath + BrightSky2Content.PackSeparator + ToolName, ModelName),
+                    BrightSky2Content.ModelsPath + ToolPath + BrightSky2Content.PackSeparator + ModelName);
+            }
+
+            CopyFile(Path.Combine(GltfFolder, BuildPackPath + BrightSky2Content.PackSeparator + BuildConeExport + BrightSky2Content.ModelExtension),
+                BrightSky2Content.ModelsPath + BrightSky2Content.ConeModelPath + BrightSky2Content.ModelExtension);
+            SavePictures(DarkCloudPack.GetMember(ArrayBuildPack, "g_edit.img"), BrightSky2Content.MenuTextureFolder);
+        }
+
+        /// <summary>
+        /// The shops' menu: only the picture of its own is taken, the others are the item menu's.
+        /// </summary>
+        private int ImportShopMenu()
+        {
+            CopyMenuFiles(ShopListFolder, BrightSky2Content.ShopListFileStart + "*.cfg");
+            string ShopPackFilePath = Path.Combine(UnpackedFolder, ShopMenuPackPath);
+            if (!File.Exists(ShopPackFilePath))
+            {
+                return 0;
+            }
+
+            byte[] ArrayShopPack = File.ReadAllBytes(ShopPackFilePath);
+            WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.ShopMenuScriptName,
+                DarkCloudPack.GetMember(ArrayShopPack, BrightSky2Content.ShopMenuScriptName));
+            WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.ShopNameFile,
+                DarkCloudPack.GetMember(ArrayShopPack, BrightSky2Content.ShopNameFile));
+
+            int PictureCount = 0;
+            foreach (DarkCloudPicture ShopPicture in DarkCloudTextureBank.ReadBank(DarkCloudPack.GetMember(ArrayShopPack, ShopMenuPictureMember)))
+            {
+                if (ShopPicture.Name == BrightSky2Content.ShopMenuPictureName)
+                {
+                    ShopPicture.SavePng(BrightSky2Content.GetTexturePath(BrightSky2Content.MenuTextureFolder, ShopPicture.Name));
+                    ++PictureCount;
+                }
+            }
+
+            return PictureCount;
+        }
+
+        /// <summary>
+        /// The files of a menu folder a search finds, copied to Data/menu.
+        /// </summary>
+        private void CopyMenuFiles(string MenuFolder, string SearchPattern)
+        {
+            string MenuFolderPath = Path.Combine(UnpackedFolder, MenuFolder);
+            if (!Directory.Exists(MenuFolderPath))
+            {
+                return;
+            }
+
+            foreach (string MenuFilePath in Directory.GetFiles(MenuFolderPath, SearchPattern))
+            {
+                CopyFile(MenuFilePath, BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + Path.GetFileName(MenuFilePath));
+            }
         }
 
         private static Weapon.LaserLooks GetLaserLook(int ShotType, int Item)
@@ -2145,6 +2506,406 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             return PictureCount;
+        }
+
+        /// <summary>
+        /// The info.cfg of each model pack, or the settings under another name (star.cfg of key_star.chr), written to Data under the pack's own path as
+        /// a .cfg.
+        /// </summary>
+        private void CopyPackConfigs(string[] ArrayPackPath)
+        {
+            foreach (string PackPath in ArrayPackPath)
+            {
+                string PackFilePath = Path.Combine(UnpackedFolder, PackPath);
+                if (!File.Exists(PackFilePath))
+                {
+                    continue;
+                }
+
+                byte[] ArrayPack = File.ReadAllBytes(PackFilePath);
+                byte[] ArrayConfig = DarkCloudPack.GetMember(ArrayPack, BrightSky2Content.PackInfoName);
+                foreach (string MemberName in DarkCloudPack.GetMemberNames(ArrayPack))
+                {
+                    if (ArrayConfig == null && MemberName.EndsWith(BrightSky2Content.RoomEventExtension, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ArrayConfig = DarkCloudPack.GetMember(ArrayPack, MemberName);
+                    }
+                }
+
+                if (ArrayConfig != null)
+                {
+                    WriteFile(BrightSky2Content.DataPath + Path.ChangeExtension(PackPath, ".cfg"), ArrayConfig);
+                }
+            }
+        }
+
+        /// <summary>
+        /// What the story events read: the first dungeon's script, the boss rooms' maps, meshes and scripts, and each scene folder's English
+        /// subtitles, pictures and packs. A pack gives its info.cfg, the pictures its characters wear and the TEX_ANIME text of its banks.
+        /// </summary>
+        private string ImportStoryEvents()
+        {
+            int PackCount = 0;
+            int FileCount = 0;
+            List<string> ListFilePath = new List<string>();
+            foreach (GridDungeon ActiveDungeon in GridDungeon.ArrayDungeon)
+            {
+                ListFilePath.Add(ActiveDungeon.StoryScriptPath);
+                SavePictures(File.ReadAllBytes(Path.Combine(UnpackedFolder, BrightSky2Content.DungeonTitleFolder + BrightSky2Content.DungeonTitleStart
+                    + (ActiveDungeon.Number - GridDungeon.FirstDungeon).ToString("00") + ".img")), BrightSky2Content.EventTextureFolder);
+            }
+
+            ListFilePath.Add(BrightSky2Content.DefeatTextPath);
+            SavePictures(File.ReadAllBytes(Path.Combine(UnpackedFolder, FirbitsPicturePath)), BrightSky2Content.EventTextureFolder);
+            ListFilePath.Add(BrightSky2Content.SindainPartPath);
+            ListFilePath.Add(BrightSky2Content.BalanceValleyPartPath);
+            ListFilePath.Add(BrightSky2Content.VeniccioPartPath);
+            ListFilePath.Add(BrightSky2Content.VillageConditionPath);
+            for (int C = FirstPictureChapter; C <= LastPictureChapter; ++C)
+            {
+                SavePictures(File.ReadAllBytes(Path.Combine(UnpackedFolder, ChapterPictureStart + C + ChapterPictureEnd)),
+                    BrightSky2Content.EventTextureFolder + "/" + ChapterCard.PictureFolder + C);
+            }
+
+            foreach (FinishedRoom ActiveRoom in GetFinishedRooms())
+            {
+                if (!Directory.Exists(Path.Combine(UnpackedFolder, ActiveRoom.Folder)))
+                {
+                    return "Story events not imported: " + ActiveRoom.Folder + " is missing.";
+                }
+
+                AddFinishedMap(ActiveRoom.Folder, ActiveRoom.Name, ListFilePath, ref PackCount);
+                if (ActiveRoom.AddedMapName != string.Empty)
+                {
+                    AddFinishedMap(ActiveRoom.AddedMapFolder, ActiveRoom.AddedMapName, ListFilePath, ref PackCount);
+                }
+
+                if (ActiveRoom.HasEventFile)
+                {
+                    ListFilePath.Add(ActiveRoom.Folder + "/" + ActiveRoom.Name + BrightSky2Content.RoomEventExtension);
+                }
+
+                foreach (string ScriptName in ActiveRoom.ArrayScriptName)
+                {
+                    ListFilePath.Add(ActiveRoom.GetRoomScriptPath(ScriptName));
+                }
+            }
+
+            CopyPackConfigs(BrightSky2Content.ArrayStoryPackPath);
+            CopyPackConfigs(BrightSky2Content.ArrayResidentPackPath);
+            CopyPackConfigs(BrightSky2Content.ArrayFuturePackPath);
+            List<string> ListPackPath = new List<string>(BrightSky2Content.ArrayStoryPackPath);
+            ListPackPath.AddRange(BrightSky2Content.ArrayResidentPackPath);
+            ListPackPath.AddRange(BrightSky2Content.ArrayFuturePackPath);
+            foreach (string PackPath in ListPackPath)
+            {
+                ImportEventFaces(PackPath);
+            }
+
+            ImportEventFaces(BrightSky2Content.EventCostumePath);
+            ImportEventFaces(BrightSky2Content.MonicaCostumePath);
+            SavePictures(File.ReadAllBytes(Path.Combine(UnpackedFolder, BrightSky2Content.DefeatPicturePath)), BrightSky2Content.EventTextureFolder);
+            foreach (string EventFolder in BrightSky2Content.ArrayStoryEventFolder)
+            {
+                foreach (string EventFilePath in Directory.GetFiles(Path.Combine(UnpackedFolder, EventFolder)))
+                {
+                    string RelativePath = GetRelativePath(EventFilePath);
+                    if (RelativePath.EndsWith(BrightSky2Content.StoryTextEnd, StringComparison.Ordinal))
+                    {
+                        ListFilePath.Add(RelativePath);
+                    }
+                    else if (RelativePath.EndsWith(".img", StringComparison.Ordinal) && !Path.GetFileName(RelativePath).Contains(CapturePictureStart))
+                    {
+                        SavePictures(File.ReadAllBytes(EventFilePath), BrightSky2Content.EventTextureFolder);
+                    }
+                    else if (RelativePath.EndsWith(BrightSky2Content.CharacterPackExtension, StringComparison.Ordinal))
+                    {
+                        CopyPackConfigs(new string[] { RelativePath });
+                        ImportEventFaces(RelativePath);
+                        ++PackCount;
+                    }
+                }
+            }
+
+            foreach (string RelativePath in ListFilePath)
+            {
+                CopyFile(Path.Combine(UnpackedFolder, RelativePath), BrightSky2Content.DataPath + RelativePath);
+                ++FileCount;
+            }
+
+            return "Copied " + FileCount + " files and " + PackCount + " packs of the story events.";
+        }
+
+        /// <summary>
+        /// The finished maps of the story: the boss rooms of the dungeon and the maps of the town.
+        /// </summary>
+        private static List<FinishedRoom> GetFinishedRooms()
+        {
+            List<FinishedRoom> ListRoom = new List<FinishedRoom>();
+            ListRoom.AddRange(BossRoom.ArrayRoom);
+            ListRoom.AddRange(TownRoom.ArrayRoom);
+            return ListRoom;
+        }
+
+        /// <summary>
+        /// A finished map's .map, its meshes and the info.cfg of its pieces with motions of their own. Two rooms may share an added map.
+        /// </summary>
+        private void AddFinishedMap(string MapFolder, string MapName, List<string> ListFilePath, ref int PackCount)
+        {
+            string MapPath = MapFolder + "/" + MapName + BrightSky2Content.MapExtension;
+            if (ListFilePath.Contains(MapPath))
+            {
+                return;
+            }
+
+            ListFilePath.Add(MapPath);
+            ImportMapTextures(MapPath);
+            string ModelPackPath = Path.Combine(UnpackedFolder, MapFolder, MapName + BrightSky2Content.ModelPackExtension);
+            CopyModelPack(ModelPackPath, ref PackCount);
+        }
+
+        /// <summary>
+        /// The info.cfg of the pieces of a map's pack that have motions of their own, such as the star of a gate (star-m.chr).
+        /// </summary>
+        private void CopyMovingPieceInfo(string RelativePackPath, string InnerPackName, byte[] ArrayInnerPack)
+        {
+            foreach (string MemberName in DarkCloudPack.GetMemberNames(ArrayInnerPack))
+            {
+                if (!MemberName.EndsWith(BrightSky2Content.CharacterPackExtension, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                byte[] ArrayConfig = DarkCloudPack.GetMember(DarkCloudPack.GetMember(ArrayInnerPack, MemberName), BrightSky2Content.PackInfoName);
+                if (ArrayConfig != null)
+                {
+                    WriteFile(BrightSky2Content.GetInnerPackMemberPath(RelativePackPath, InnerPackName,
+                        Path.ChangeExtension(MemberName, BrightSky2Content.RoomEventExtension)), ArrayConfig);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The models of the finished maps, of the skies and of the townspeople who stand in the maps.
+        /// </summary>
+        private int CopyTownModels(List<string> ListMissingFolder)
+        {
+            int ModelCount = 0;
+            foreach (FinishedRoom ActiveRoom in GetFinishedRooms())
+            {
+                ModelCount += CopyMapModels(ActiveRoom.Folder, ActiveRoom.Name, ListMissingFolder);
+                if (ActiveRoom.AddedMapName != string.Empty)
+                {
+                    ModelCount += CopyMapModels(ActiveRoom.AddedMapFolder, ActiveRoom.AddedMapName, ListMissingFolder);
+                }
+            }
+
+            foreach (string SkyModelPath in BrightSky2Content.ArraySkyModelPath)
+            {
+                ModelCount += CopyModelFiles("map", Path.GetFileName(SkyModelPath), ListMissingFolder);
+            }
+
+            foreach (string SunModelPath in BrightSky2Content.ArraySunModelPath)
+            {
+                ModelCount += CopyModelFiles("map", Path.GetFileName(SunModelPath), ListMissingFolder);
+            }
+
+            ModelCount += CopyModelFiles("map", Path.GetFileName(TownTreasureBoxes.ModelPath), ListMissingFolder);
+            List<string> ListPersonPath = new List<string>(ArrayPersonPackPath);
+            ListPersonPath.AddRange(BrightSky2Content.ArrayResidentPackPath);
+            ListPersonPath.AddRange(BrightSky2Content.ArrayFuturePackPath);
+            foreach (string PersonPath in ListPersonPath)
+            {
+                ModelCount += CopyModelFiles(Path.GetDirectoryName(PersonPath), Path.GetFileName(PersonPath) + BrightSky2Content.PackSeparator + "*",
+                    ListMissingFolder);
+            }
+
+            return ModelCount;
+        }
+
+        private int CopyMapModels(string MapFolder, string MapName, List<string> ListMissingFolder)
+        {
+            int ModelCount = 0;
+            string[] ArrayPackFolder = Array.Empty<string>();
+            string SourceFolder = Path.Combine(GltfFolder, MapFolder);
+            if (Directory.Exists(SourceFolder))
+            {
+                ArrayPackFolder = Directory.GetDirectories(SourceFolder, MapName + BrightSky2Content.ModelPackExtension + BrightSky2Content.PackSeparator + "*");
+            }
+
+            if (ArrayPackFolder.Length == 0)
+            {
+                ListMissingFolder.Add(MapFolder);
+            }
+
+            foreach (string PackFolder in ArrayPackFolder)
+            {
+                ModelCount += CopyModelFolder(PackFolder);
+            }
+
+            return ModelCount;
+        }
+
+        /// <summary>
+        /// A pack may hold two models of one name, which the export numbers; the game finds the first.
+        /// </summary>
+        private int CopyModelFolder(string SourceFolder)
+        {
+            int ModelCount = 0;
+            foreach (string ModelPath in Directory.GetFiles(SourceFolder, "*" + BrightSky2Content.ModelExtension, SearchOption.AllDirectories))
+            {
+                string RelativePath = Path.GetRelativePath(GltfFolder, ModelPath).Replace('\\', '/');
+                CopyFile(ModelPath, BrightSky2Content.ModelsPath + RelativePath.Replace(FirstModelEnd, string.Empty));
+                ++ModelCount;
+            }
+
+            return ModelCount;
+        }
+
+        private int CopyModelFiles(string ModelFolder, string ModelName, List<string> ListMissingFolder)
+        {
+            string SourceFolder = Path.Combine(GltfFolder, ModelFolder);
+            if (!Directory.Exists(SourceFolder))
+            {
+                ListMissingFolder.Add(ModelFolder);
+                return 0;
+            }
+
+            int ModelCount = 0;
+            foreach (string ModelPath in Directory.GetFiles(SourceFolder, ModelName + BrightSky2Content.ModelExtension))
+            {
+                CopyFile(ModelPath, BrightSky2Content.ModelsPath + ModelFolder + "/" + Path.GetFileName(ModelPath));
+                ++ModelCount;
+            }
+
+            return ModelCount;
+        }
+
+        /// <summary>
+        /// The picture banks of an event character's pack: their pictures in Textures under the pack's name, and their #texanime text (the
+        /// TEX_ANIME groups the scenes turn on by name) one after the other.
+        /// </summary>
+        private void ImportEventFaces(string PackPath)
+        {
+            byte[] ArrayPack = File.ReadAllBytes(Path.Combine(UnpackedFolder, PackPath));
+            string PackName = PackPath.Substring(0, PackPath.Length - BrightSky2Content.CharacterPackExtension.Length);
+            StringBuilder AnimationText = new StringBuilder();
+            foreach (string MemberName in DarkCloudPack.GetMemberNames(ArrayPack))
+            {
+                if (!MemberName.EndsWith(".img", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                byte[] ArrayBank = DarkCloudPack.GetMember(ArrayPack, MemberName);
+                AnimationText.Append(ReadTextureAnimationText(ArrayBank));
+            }
+
+            if (AnimationText.Length == 0)
+            {
+                return;
+            }
+
+            WriteFile(BrightSky2Content.DataPath + PackName + BrightSky2Content.TextureAnimationEnd, ShiftJis.GetBytes(AnimationText.ToString()));
+            foreach (string MemberName in DarkCloudPack.GetMemberNames(ArrayPack))
+            {
+                if (MemberName.EndsWith(".img", StringComparison.OrdinalIgnoreCase))
+                {
+                    SavePictures(DarkCloudPack.GetMember(ArrayPack, MemberName), PackName);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The moving pictures of a map: the #texanime text of its picture banks (the .ipk beside it) one after the other, and the pictures it names.
+        /// </summary>
+        private void ImportMapTextures(string MapPath)
+        {
+            string MapFilePath = MapPath.Substring(0, MapPath.Length - BrightSky2Content.MapExtension.Length);
+            string PicturePackPath = Path.Combine(UnpackedFolder, MapFilePath + PicturePackExtension);
+            if (!File.Exists(PicturePackPath))
+            {
+                return;
+            }
+
+            byte[] ArrayPack = File.ReadAllBytes(PicturePackPath);
+            StringBuilder AnimationText = new StringBuilder();
+            foreach (string MemberName in DarkCloudPack.GetMemberNames(ArrayPack))
+            {
+                AnimationText.Append(ReadTextureAnimationText(DarkCloudPack.GetMember(ArrayPack, MemberName)));
+            }
+
+            if (AnimationText.Length == 0)
+            {
+                return;
+            }
+
+            WriteFile(BrightSky2Content.DataPath + MapFilePath + BrightSky2Content.TextureAnimationEnd, ShiftJis.GetBytes(AnimationText.ToString()));
+            List<string> ListPictureName = new List<string>();
+            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(AnimationText.ToString()))
+            {
+                if (ActiveStatement.Tag == "SRC_TEX" || ActiveStatement.Tag == "DEST_TEX")
+                {
+                    ListPictureName.Add(ActiveStatement.GetText(0).ToLowerInvariant());
+                }
+            }
+
+            foreach (string MemberName in DarkCloudPack.GetMemberNames(ArrayPack))
+            {
+                foreach (DarkCloudPicture ActivePicture in DarkCloudTextureBank.ReadBank(DarkCloudPack.GetMember(ArrayPack, MemberName)))
+                {
+                    if (ListPictureName.Contains(ActivePicture.Name.ToLowerInvariant()))
+                    {
+                        ActivePicture.SavePng(BrightSky2Content.GetTexturePath(MapFilePath, ActivePicture.Name));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The #texanime entry of an IM3 bank (entries of 64 bytes from 16: the name, the offset at 36, the size at 52), or empty.
+        /// </summary>
+        private string ReadTextureAnimationText(byte[] ArrayBank)
+        {
+            const int EntrySize = 64;
+            const int FirstEntry = 16;
+            if (ReadText(ArrayBank, 0, 4) != "IM3")
+            {
+                return string.Empty;
+            }
+
+            int EntryCount = BitConverter.ToInt32(ArrayBank, 8);
+            for (int E = 0; E < EntryCount; ++E)
+            {
+                int EntryOffset = FirstEntry + E * EntrySize;
+                if (ReadText(ArrayBank, EntryOffset, 32) == TextureAnimationMember)
+                {
+                    return ReadText(ArrayBank, BitConverter.ToInt32(ArrayBank, EntryOffset + 36), BitConverter.ToInt32(ArrayBank, EntryOffset + 52)) + "\r\n";
+                }
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// The collision mesh of each floor's treasure box (tbox_a.mds of its tbox0.chr), beside the floor's map in Data.
+        /// </summary>
+        private string ImportTreasureBoxes()
+        {
+            int BoxCount = 0;
+            foreach (string BoxPackPath in Directory.GetFiles(Path.Combine(UnpackedFolder, DungeonMapFolder), BrightSky2Content.TreasureBoxPackName,
+                SearchOption.AllDirectories))
+            {
+                byte[] ArrayMesh = DarkCloudPack.GetMember(File.ReadAllBytes(BoxPackPath), BrightSky2Content.TreasureBoxCollisionName);
+                if (ArrayMesh != null)
+                {
+                    string BoxFolder = Path.GetDirectoryName(GetRelativePath(BoxPackPath)).Replace('\\', '/');
+                    WriteFile(BrightSky2Content.DataPath + BoxFolder + "/" + BrightSky2Content.TreasureBoxCollisionName, ArrayMesh);
+                    ++BoxCount;
+                }
+            }
+
+            return "Copied the collision of " + BoxCount + " floors' treasure boxes.";
         }
 
         /// <summary>
@@ -2479,12 +3240,23 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     continue;
                 }
 
-                foreach (string ModelPath in Directory.GetFiles(SourceFolder, "*" + BrightSky2Content.ModelExtension, SearchOption.AllDirectories))
+                ModelCount += CopyModelFolder(SourceFolder);
+            }
+
+            ModelCount += CopyTownModels(ListMissingFolder);
+
+            string WeaponFolder = Path.Combine(GltfFolder, BrightSky2Content.WeaponItemModelFolder);
+            if (Directory.Exists(WeaponFolder))
+            {
+                foreach (string ModelPath in Directory.GetFiles(WeaponFolder, "*" + BrightSky2Content.WeaponItemSuffix + ".chr__*" + BrightSky2Content.ModelExtension))
                 {
-                    string RelativePath = Path.GetRelativePath(GltfFolder, ModelPath).Replace('\\', '/');
-                    CopyFile(ModelPath, BrightSky2Content.ModelsPath + RelativePath);
+                    CopyFile(ModelPath, BrightSky2Content.ModelsPath + BrightSky2Content.WeaponItemModelFolder + Path.GetFileName(ModelPath));
                     ++ModelCount;
                 }
+            }
+            else
+            {
+                ListMissingFolder.Add(BrightSky2Content.WeaponItemModelFolder);
             }
 
             string Report = "Copied " + ModelCount + " models into " + BrightSky2Content.ModelsPath + ".";

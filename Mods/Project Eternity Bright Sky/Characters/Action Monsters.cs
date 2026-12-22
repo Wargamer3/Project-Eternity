@@ -10,6 +10,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class ActionMonsters
     {
+        /// <summary>
+        /// How far the battle is without a monster (IsBattleStyleDist).
+        /// </summary>
+        private const float NoBattleDistance = 999999f;
+
         public const int MonsterCount = 24;
 
         /// <summary>
@@ -22,7 +27,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const int LockOnNearest = 0;
         public const int LockOnSelect = 2;
-        public const int PriorityLimit = 5;
+
+        /// <summary>
+        /// The priority_limit of each floor: how many monsters nearest their target are in sight.
+        /// </summary>
+        private const int FloorPriorityLimit = 5;
+
+        /// <summary>
+        /// The bits of the battle area's pause_flag that monsters' scripts set (DNG_PAUSE_PLAYER_STEP and DNG_PAUSE_PLAYER_CONTROL).
+        /// </summary>
+        private const int PausePlayer = 0x2 | 0x4;
+
         public const int SharedVariableCount = ActionMonster.SharedVariableEnd - ActionMonster.VariableCount;
 
         /// <summary>
@@ -122,6 +137,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private readonly ActionMonster[] ArrayMonster;
         public readonly int[] ArraySharedVariable;
+
+        /// <summary>
+        /// battle_area.timer: the ticks since the floor was entered or a monster's script put it back to 0.
+        /// </summary>
+        public int BattleTimer;
+
+        /// <summary>
+        /// The bit flags of the save the monsters' scripts set (SetBitFlag).
+        /// </summary>
+        public readonly List<int> ListBitFlag;
+
+        /// <summary>
+        /// nowMonster->event_no: the program of the floor's story script a monster asked for, or NoEvent.
+        /// </summary>
+        public const int NoEvent = -1;
+        public int RequestedEvent;
         public readonly ActionCollisionPrimitives Primitives;
         public readonly ActionRandomStones RandomStones;
         public readonly ActionPullItems PullItems;
@@ -173,6 +204,57 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public int LockOnMode;
 
+        /// <summary>
+        /// How the camera looks at the fight (_SET_CAMERA_MODE), GridFloorCamera.ModeFollow on each floor, and whether a script asked for the camera's
+        /// first numbers back (_RESET_CAMERA_CTRL_PARAM).
+        /// </summary>
+        public int CameraMode;
+        public bool IsCameraResetAsked;
+
+        /// <summary>
+        /// Whether a script leads the camera (_SET_CAMERA_NEXT_POS and _SET_CAMERA_NEXT_REF, until _SET_CAMERA_FOLLOW), and where to: where the
+        /// camera was going before the script took it.
+        /// </summary>
+        public bool IsCameraLed;
+        public Vector3 LedCameraPosition;
+        public Vector3 LedCameraTarget;
+
+        /// <summary>
+        /// How many monsters nearest their target are in sight (_SET_PRIORITY_LIMMIT) and the battle area's pause_flag (_SET_PAUSE).
+        /// </summary>
+        public int PriorityLimit;
+        private int PauseBits;
+
+        /// <summary>
+        /// The monsters read for the scripts to bring out.
+        /// </summary>
+        public readonly List<ActionMonsterBase> ListBase;
+
+        /// <summary>
+        /// The floor's task, set by the screen: the kind of each hit on a monster counts toward it.
+        /// </summary>
+        public ActionFloorTask FloorTask;
+
+        /// <summary>
+        /// GetMonsterNum(-1): the monsters on the floor, the ones still fading away among them.
+        /// </summary>
+        public int ActiveCount
+        {
+            get
+            {
+                int Count = 0;
+                for (int M = 0; M < MonsterCount; ++M)
+                {
+                    if (ArrayMonster[M] != null && ArrayMonster[M].State != ActionMonster.StateNone)
+                    {
+                        ++Count;
+                    }
+                }
+
+                return Count;
+            }
+        }
+
         public int LiveCount
         {
             get
@@ -195,6 +277,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.MonsterRandom = MonsterRandom;
             ArrayMonster = new ActionMonster[MonsterCount];
             ArraySharedVariable = new int[SharedVariableCount];
+            BattleTimer = 0;
+            ListBitFlag = new List<int>();
+            RequestedEvent = NoEvent;
             Primitives = new ActionCollisionPrimitives();
             RandomStones = new ActionRandomStones();
             PullItems = new ActionPullItems();
@@ -213,6 +298,45 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BaseSoundBank = string.Empty;
             CameraPosition = Vector3.Zero;
             LockOnMode = LockOnNearest;
+            CameraMode = GridFloorCamera.ModeFollow;
+            IsCameraResetAsked = false;
+            IsCameraLed = false;
+            LedCameraPosition = Vector3.Zero;
+            LedCameraTarget = Vector3.Zero;
+            PriorityLimit = FloorPriorityLimit;
+            PauseBits = 0;
+            ListBase = new List<ActionMonsterBase>();
+        }
+
+        /// <summary>
+        /// The player's character neither moves nor obeys while a script holds it.
+        /// </summary>
+        public bool IsPlayerPaused
+        {
+            get
+            {
+                return (PauseBits & PausePlayer) != 0;
+            }
+        }
+
+        public void SetPause(int Bits, bool IsPaused)
+        {
+            PauseBits &= ~Bits;
+            if (IsPaused)
+            {
+                PauseBits |= Bits;
+            }
+        }
+
+        public bool SetPriorityLimit(int NewLimit)
+        {
+            if (NewLimit < 0 || NewLimit >= MonsterCount)
+            {
+                return false;
+            }
+
+            PriorityLimit = NewLimit;
+            return true;
         }
 
         /// <summary>
@@ -248,6 +372,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// CMonsterMan::IsBattleStyleDist: how far the first monster of the priorities is, or for the monster form the nearest one drawn that is
+        /// not of its kind (user_mons_id FormKind); NoBattleDistance without one.
+        /// </summary>
+        public float GetBattleDistance(int FormKind)
+        {
+            if (FormKind == -1)
+            {
+                ActionMonster FirstMonster = GetMonster(GetPriorityLevelIndex(0));
+                if (FirstMonster != null)
+                {
+                    return FirstMonster.TargetDistance;
+                }
+
+                return NoBattleDistance;
+            }
+
+            float Nearest = NoBattleDistance;
+            for (int M = 0; M < MonsterCount; ++M)
+            {
+                ActionMonster ActiveMonster = ArrayMonster[M];
+                if (ActiveMonster != null && ActiveMonster.State != ActionMonster.StateNone && ActiveMonster.ViewState != ActionMonster.ViewOut
+                    && ActiveMonster.Definition.BadgeNumber != FormKind && Nearest > ActiveMonster.TargetDistance)
+                {
+                    Nearest = ActiveMonster.TargetDistance;
+                }
+            }
+
+            return Nearest;
+        }
+
+        /// <summary>
         /// Every monster on the floor, live or fading out.
         /// </summary>
         public List<ActionMonster> GetMonsters()
@@ -276,8 +431,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArraySharedVariable[V] = 0;
             }
 
+            BattleTimer = 0;
             Primitives.Clear();
             LockOnMode = LockOnNearest;
+            CameraMode = GridFloorCamera.ModeFollow;
+            IsCameraResetAsked = false;
+            IsCameraLed = false;
+            PriorityLimit = FloorPriorityLimit;
+            PauseBits = 0;
         }
 
         public void AddUnknownFunction(int Function)
@@ -306,6 +467,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// A monster read before comes out, or null when none has this number or 24 are out.
+        /// </summary>
+        public ActionMonster Create(int MonsterNumber, Vector3 Position, float Facing)
+        {
+            foreach (ActionMonsterBase ActiveBase in ListBase)
+            {
+                if (ActiveBase.Definition.Number == MonsterNumber)
+                {
+                    return Place(ActiveBase.Definition, ActiveBase.Script, ActiveBase.Model, Position, Facing);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// The monster of a character number (24 to 47), or null.
         /// </summary>
         public ActionMonster GetMonster(int CharacterId)
@@ -317,6 +494,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return ArrayMonster[Slot];
+        }
+
+        /// <summary>
+        /// The first monster of that number (monster_id), or null.
+        /// </summary>
+        public ActionMonster GetNumberedMonster(int MonsterNumber)
+        {
+            for (int M = 0; M < MonsterCount; ++M)
+            {
+                if (ArrayMonster[M] != null && ArrayMonster[M].Definition.Number == MonsterNumber)
+                {
+                    return ArrayMonster[M];
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -340,6 +533,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void ThinkHost(Vector3 CameraPosition)
         {
             this.CameraPosition = CameraPosition;
+            ++BattleTimer;
             for (int M = 0; M < MonsterCount; ++M)
             {
                 ActionMonster ActiveMonster = ArrayMonster[M];
@@ -837,7 +1031,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                ResolveHit(ActiveMonster, Hit);
+                FloorTask.AddHit(Hit.Hit.Kind);
+                TakeHit(ActiveMonster, Hit);
 
                 if ((ActiveMonster.RequestedProgram == ActionMonster.ProgramDamage || ActiveMonster.RequestedProgram == ActionMonster.ProgramKnock)
                     && (Hit.Hit.HitFlags & ActionHit.HitStun) != 0)
@@ -961,7 +1156,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        private void ResolveHit(ActionMonster ActiveMonster, ActionCollisionPrimitive Hit)
+        private void TakeHit(ActionMonster ActiveMonster, ActionCollisionPrimitive Hit)
         {
             Monster Definition = ActiveMonster.Definition;
             ActiveMonster.AttackType = Hit.Hit.Kind;

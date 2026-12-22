@@ -13,27 +13,66 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<PlayerCharacter> ListThreatenedCreature;
         // What the triggering attack is made with (GetAttackSource). Empty for a trigger other than an attack.
         public readonly string AttackSource;
+        // The weapon of the triggering Strike, as the one a Disarm knocks away. Null for a trigger other than a Strike.
+        public readonly Weapon StrikeWeapon;
+        // The spell whose save or spell attack triggered the reaction, as one a reaction counteracts. Null for a trigger other than a spell.
+        public readonly TriggeringSpell Spell;
+        // The hurt the triggering creature takes, as one a reaction keeps it at 1 Hit Point from. Null for a trigger other than a hurt.
+        public readonly HurtEvent Hurt;
+        // The death of the triggering creature, as one a reaction prevents. Null for a trigger other than a death.
+        public readonly CreatureDeath Death;
+        // The triggering creature's landing from a fall, as one a reaction slows. Null for a trigger other than a landing.
+        public readonly FallLanding Landing;
+        // The condition the triggering creature gained, as the frightened condition a reaction feeds on. Null for a trigger other than a condition.
+        public readonly ActiveCondition GainedCondition;
+        // The check the triggering creature rolled, as one a reaction mocks. Null for a trigger other than a check.
+        public readonly CheckEvent Check;
 
-        public ReactionTrigger(PlayerCharacter TriggeringCreature, List<PlayerCharacter> ListThreatenedCreature, string AttackSource)
+        public ReactionTrigger(PlayerCharacter TriggeringCreature, List<PlayerCharacter> ListThreatenedCreature, string AttackSource, Weapon StrikeWeapon, TriggeringSpell Spell,
+            HurtEvent Hurt, CreatureDeath Death, FallLanding Landing, ActiveCondition GainedCondition, CheckEvent Check)
         {
             this.TriggeringCreature = TriggeringCreature;
             this.ListThreatenedCreature = ListThreatenedCreature;
             this.AttackSource = AttackSource;
+            this.StrikeWeapon = StrikeWeapon;
+            this.Spell = Spell;
+            this.Hurt = Hurt;
+            this.Death = Death;
+            this.Landing = Landing;
+            this.GainedCondition = GainedCondition;
+            this.Check = Check;
             if (ListThreatenedCreature.Count > 0)
             {
                 ThreatenedCreature = ListThreatenedCreature[0];
             }
         }
 
+        public ReactionTrigger(PlayerCharacter TriggeringCreature, List<PlayerCharacter> ListThreatenedCreature, string AttackSource, Weapon StrikeWeapon, TriggeringSpell Spell)
+            : this(TriggeringCreature, ListThreatenedCreature, AttackSource, StrikeWeapon, Spell, null, null, null, null, null)
+        {
+        }
+
+        // What happens to a creature, which triggers the reaction and is the creature it threatens: its hurt, its death, its landing, a condition it gained or a check it
+        // rolled. The others are null.
+        public ReactionTrigger(PlayerCharacter Creature, HurtEvent Hurt, CreatureDeath Death, FallLanding Landing, ActiveCondition GainedCondition, CheckEvent Check)
+            : this(Creature, CreateList(Creature), "", null, null, Hurt, Death, Landing, GainedCondition, Check)
+        {
+        }
+
+        public ReactionTrigger(PlayerCharacter TriggeringCreature, List<PlayerCharacter> ListThreatenedCreature, string AttackSource, Weapon StrikeWeapon)
+            : this(TriggeringCreature, ListThreatenedCreature, AttackSource, StrikeWeapon, null)
+        {
+        }
+
         // An attack, or another effect that threatens one creature.
-        public ReactionTrigger(PlayerCharacter TriggeringCreature, PlayerCharacter ThreatenedCreature, string AttackSource)
-            : this(TriggeringCreature, CreateList(ThreatenedCreature), AttackSource)
+        public ReactionTrigger(PlayerCharacter TriggeringCreature, PlayerCharacter ThreatenedCreature, string AttackSource, Weapon StrikeWeapon)
+            : this(TriggeringCreature, CreateList(ThreatenedCreature), AttackSource, StrikeWeapon)
         {
         }
 
         // A move or another trigger that threatens no creature.
         public ReactionTrigger(PlayerCharacter TriggeringCreature)
-            : this(TriggeringCreature, new List<PlayerCharacter>(), "")
+            : this(TriggeringCreature, new List<PlayerCharacter>(), "", null)
         {
         }
 

@@ -35,7 +35,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTarget = new List<PlayerCharacter>();
         }
 
-        // The panel that chooses where the spell goes: this one for a spell that targets several creatures with these actions, the maneuver panel otherwise.
+        // The panel that chooses where the spell goes: this one for a spell that targets several creatures with these actions, the maneuver panel otherwise, which also
+        // offers a point of the ground for a spell with an area.
         public static ActionPanel CreateTargetPanel(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter,
             PlayerCharacter Character, CharacterCapability Capability, CastableSpell SpellToCast, int ActionsSpent, int ActionCost)
         {
@@ -44,7 +45,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return new ActionPanelOverworldEncounterSpellTargets(Owner, MapManager, Panels, Encounter, Character, Capability, SpellToCast, ActionsSpent, ActionCost);
             }
 
-            return new ActionPanelOverworldEncounterManeuver(Owner, MapManager, Panels, Encounter, Character, Capability, new CastSpellManeuver(SpellToCast, ActionsSpent), ActionCost);
+            CastSpellManeuver SpellManeuver = new CastSpellManeuver(SpellToCast, ActionsSpent);
+            if (SpellManeuver.NeedsTarget && SpellToCast.CanAimAtPoint(ActionsSpent))
+            {
+                return new ActionPanelOverworldEncounterManeuver(Owner, MapManager, Panels, Encounter, Character, Capability, SpellManeuver, ActionCost,
+                    new ActionPanelOverworldEncounterSpellPoint(Owner, MapManager, Panels, Encounter, Character, Capability, SpellToCast, ActionsSpent, ActionCost));
+            }
+
+            return new ActionPanelOverworldEncounterManeuver(Owner, MapManager, Panels, Encounter, Character, Capability, SpellManeuver, ActionCost, null);
         }
 
         public override void OnSelect()

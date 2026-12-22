@@ -24,19 +24,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SpriteFont fntOxanimumRegular;
         private SpriteFont fntOxanimumBoldTitle;
 
-        private Texture2D sprInfoBand;
         private Texture2D sprExtraFrame;
-        private Texture2D sprScrollbarBackground;
-        private Texture2D sprScrollbar;
 
         #endregion
-
-        private Scrollbar MissionScrollbar;
-
-        private const int CardSpacing = 7;
-        private const int CardWidth = 85;
-        private const int CardHeight = 110;
-        private int HeaderHeight = Constants.Height / 16;
 
         private readonly string ActivePlayerName;
         private readonly CardBook ActiveBook;
@@ -44,12 +34,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private string Category;
         private readonly List<CardInfo> ListAvailableCard;
         private readonly List<CardInfo> ListFilteredCard;
+        private readonly List<int> ListLoadedCell;
         public List<Card> ListSelectedCard;
 
-        private int CursorIndex;
-        private int ScrollbarIndex;
+        private readonly LobbyCardGrid CardGrid;
         private bool DrawBackground;
-        int CardsPerLine = 7;
 
         private CardSymbols Symbols;
         private IconHolder Icons;
@@ -72,23 +61,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayerName = string.Empty;
             ListAvailableCard = new List<CardInfo>();
             ListFilteredCard = new List<CardInfo>();
+            ListLoadedCell = new List<int>();
             ListSelectedCard = new List<Card>();
+            CardGrid = new LobbyCardGrid();
             SetAvailableCards();
             FillCardList(Filter, LastCard);
+            CardGrid.CellCount = ListFilteredCard.Count;
+            CardGrid.SelectCell(CardGrid.CursorIndex);
 
             Symbols = CardSymbols.Symbols;
             Icons = IconHolder.Icons;
-
-            int CursorY = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-
-            if (CursorY < ScrollbarIndex)
-            {
-                ScrollbarIndex = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-            }
-            else if (CursorY > ScrollbarIndex + (CardHeight + 20) * 2)
-            {
-                ScrollbarIndex = (CardHeight + 20) * ((CursorIndex / CardsPerLine) - 2);
-            }
 
             this.DicUnitType = DicUnitType;
             this.DicRequirement = DicRequirement;
@@ -131,7 +113,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                         if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                         {
-                            CursorIndex = ListFilteredCard.Count;
+                            CardGrid.CursorIndex = ListFilteredCard.Count;
                         }
 
                         ListFilteredCard.Add(ActiveCard);
@@ -148,7 +130,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                             {
-                                CursorIndex = ListFilteredCard.Count;
+                                CardGrid.CursorIndex = ListFilteredCard.Count;
                             }
 
                             ListFilteredCard.Add(ActiveCard);
@@ -167,7 +149,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
-                                    CursorIndex = ListFilteredCard.Count;
+                                    CardGrid.CursorIndex = ListFilteredCard.Count;
                                 }
 
                                 ListFilteredCard.Add(ActiveCard);
@@ -187,7 +169,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
-                                    CursorIndex = ListFilteredCard.Count;
+                                    CardGrid.CursorIndex = ListFilteredCard.Count;
                                 }
 
                                 ListFilteredCard.Add(ActiveCard);
@@ -207,7 +189,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
-                                    CursorIndex = ListFilteredCard.Count;
+                                    CardGrid.CursorIndex = ListFilteredCard.Count;
                                 }
 
                                 ListFilteredCard.Add(ActiveCard);
@@ -227,7 +209,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
-                                    CursorIndex = ListFilteredCard.Count;
+                                    CardGrid.CursorIndex = ListFilteredCard.Count;
                                 }
 
                                 ListFilteredCard.Add(ActiveCard);
@@ -247,7 +229,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
-                                    CursorIndex = ListFilteredCard.Count;
+                                    CardGrid.CursorIndex = ListFilteredCard.Count;
                                 }
 
                                 ListFilteredCard.Add(ActiveCard);
@@ -266,7 +248,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
-                                    CursorIndex = ListFilteredCard.Count;
+                                    CardGrid.CursorIndex = ListFilteredCard.Count;
                                 }
 
                                 ListFilteredCard.Add(ActiveCard);
@@ -283,7 +265,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                             {
-                                CursorIndex = ListFilteredCard.Count;
+                                CardGrid.CursorIndex = ListFilteredCard.Count;
                             }
 
                             ListFilteredCard.Add(ActiveCard);
@@ -301,7 +283,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                             {
-                                CursorIndex = ListFilteredCard.Count;
+                                CardGrid.CursorIndex = ListFilteredCard.Count;
                             }
 
                             ListFilteredCard.Add(ActiveCard);
@@ -319,7 +301,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
-                                    CursorIndex = ListFilteredCard.Count;
+                                    CardGrid.CursorIndex = ListFilteredCard.Count;
                                 }
 
                                 ListFilteredCard.Add(ActiveCard);
@@ -337,7 +319,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             {
                                 if (LastCard != null && ActiveCard.Card.Name == LastCard.Name)
                                 {
-                                    CursorIndex = ListFilteredCard.Count;
+                                    CardGrid.CursorIndex = ListFilteredCard.Count;
                                 }
 
                                 ListFilteredCard.Add(ActiveCard);
@@ -350,36 +332,63 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
-            float Ratio = Constants.Height / 2160f;
-            float MaxY = Constants.Height / 6 + 130 * 2 + (CardHeight + 20) * ((ActiveBook.ListCard.Count - 14) / 7);
-
-            sprExtraFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame 2");
-
-            sprScrollbarBackground = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Scrollbar Background");
-            sprScrollbar = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Scrollbar Bar");
-
-            MissionScrollbar = new Scrollbar(sprScrollbar, new Vector2(3780 * Ratio, 360 * Ratio), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnScrollbarChange);
-
             fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
-            sprInfoBand = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Info Band");
             sprExtraFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame 2");
         }
 
-        private void OnScrollbarChange(float ScrollbarValue)
+        public override void Unload()
         {
-            ScrollbarIndex = (int)ScrollbarValue;
+            foreach (int LoadedCell in ListLoadedCell)
+            {
+                ListFilteredCard[LoadedCell].Card.sprCard = null;
+            }
+
+            ListLoadedCell.Clear();
+        }
+
+        private void LoadNextVisibleIllustration()
+        {
+            for (int C = CardGrid.GetFirstVisibleCell(); C < CardGrid.GetLastVisibleCell(); ++C)
+            {
+                Card VisibleCard = ListFilteredCard[C].Card;
+                if (VisibleCard.sprCard == null)
+                {
+                    VisibleCard.LoadCardAssets(Content);
+                    ListLoadedCell.Add(C);
+                    return;
+                }
+            }
+        }
+
+        private void UnloadHiddenIllustrations()
+        {
+            for (int L = ListLoadedCell.Count - 1; L >= 0; --L)
+            {
+                int LoadedCell = ListLoadedCell[L];
+                if (LoadedCell >= CardGrid.GetFirstVisibleCell() && LoadedCell < CardGrid.GetLastVisibleCell())
+                {
+                    continue;
+                }
+
+                Card HiddenCard = ListFilteredCard[LoadedCell].Card;
+                Content.UnloadAsset(HiddenCard.sprCard.Name);
+                HiddenCard.sprCard = null;
+                ListLoadedCell.RemoveAt(L);
+            }
         }
 
         public override void Update(GameTime gameTime)
         {
-            MissionScrollbar.Update(gameTime);
+            CardGrid.Update(gameTime);
+            UnloadHiddenIllustrations();
+            LoadNextVisibleIllustration();
 
             if (InputHelper.InputConfirmPressed() && ListFilteredCard.Count > 0)
             {
-                Card SelectedCard = ListFilteredCard[CursorIndex].Card;
+                Card SelectedCard = ListFilteredCard[CardGrid.CursorIndex].Card;
                 Card CopyCard = ActiveBook.DicCardsByType[SelectedCard.CardType][SelectedCard.Path].Card.Copy(DicRequirement, DicEffect, DicAutomaticSkillTarget, DicManualSkillTarget);
                 ListSelectedCard.Add(CopyCard);
 
@@ -395,139 +404,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListSelectedCard = null;
                 RemoveScreen(this);
             }
-            else if (InputHelper.InputRightPressed())
-            {
-                CursorIndex += 1;
-                if (CursorIndex >= ListFilteredCard.Count)
-                {
-                    CursorIndex -= CursorIndex % CardsPerLine;
-                }
-            }
-            else if (InputHelper.InputLeftPressed())
-            {
-                CursorIndex -= 1;
-                if (CursorIndex < 0)
-                {
-                    CursorIndex = 6;
-                }
-                else if (CursorIndex % CardsPerLine == 6)
-                {
-                    if (CursorIndex + CardsPerLine >= ListFilteredCard.Count)
-                    {
-                        CursorIndex = ListFilteredCard.Count - 1;
-                    }
-                    else
-                    {
-                        CursorIndex += CardsPerLine;
-                    }
-                }
-            }
-            else if (InputHelper.InputDownPressed())
-            {
-                if (CursorIndex + CardsPerLine >= ListFilteredCard.Count)
-                {
-                    CursorIndex = CursorIndex % CardsPerLine;
-                }
-                else
-                {
-                    CursorIndex += CardsPerLine;
-
-                    if (CursorIndex > ListFilteredCard.Count)
-                    {
-                        CursorIndex -= CardsPerLine;
-                    }
-                }
-
-                int CursorY = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-
-                if (CursorY < ScrollbarIndex)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-                }
-                else if (CursorY > ScrollbarIndex + (CardHeight + 20) * 2)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * ((CursorIndex / CardsPerLine) - 2);
-                }
-            }
-            else if (InputHelper.InputUpPressed())
-            {
-                CursorIndex -= CardsPerLine;
-                if (CursorIndex < 0)
-                {
-                    if ((CursorIndex + CardsPerLine) % CardsPerLine >= ListFilteredCard.Count % CardsPerLine)
-                    {
-                        CursorIndex = (ListFilteredCard.Count / CardsPerLine - 1) * CardsPerLine + (CursorIndex + CardsPerLine) % CardsPerLine;
-                    }
-                    else
-                    {
-                        CursorIndex = (ListFilteredCard.Count / CardsPerLine) * CardsPerLine + (CursorIndex + CardsPerLine) % CardsPerLine;
-                    }
-                }
-
-                int CursorY = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-
-                if (CursorY < ScrollbarIndex)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-                }
-                else if (CursorY > ScrollbarIndex + (CardHeight + 20) * 2)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * ((CursorIndex / CardsPerLine) - 2);
-                }
-            }
-            else if (KeyboardHelper.KeyPressed(Microsoft.Xna.Framework.Input.Keys.E))
-            {
-                if (CursorIndex + CardsPerLine >= ListFilteredCard.Count)
-                {
-                    CursorIndex = CursorIndex % CardsPerLine;
-                }
-                else
-                {
-                    CursorIndex += CardsPerLine * 7;
-
-                    if (CursorIndex > ListFilteredCard.Count)
-                    {
-                        CursorIndex = ListFilteredCard.Count - 1;
-                    }
-                }
-
-                int CursorY = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-
-                if (CursorY < ScrollbarIndex)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-                }
-                else if (CursorY > ScrollbarIndex + (CardHeight + 20) * 2)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * ((CursorIndex / CardsPerLine) - 2);
-                }
-            }
-            else if (KeyboardHelper.KeyPressed(Microsoft.Xna.Framework.Input.Keys.Q))
-            {
-                CursorIndex -= CardsPerLine * 7;
-                if (CursorIndex < 0)
-                {
-                    if ((CursorIndex + CardsPerLine) % CardsPerLine >= ListFilteredCard.Count % CardsPerLine)
-                    {
-                        CursorIndex = (ListFilteredCard.Count / CardsPerLine - 1) * CardsPerLine + (CursorIndex + CardsPerLine) % CardsPerLine;
-                    }
-                    else
-                    {
-                        CursorIndex = (ListFilteredCard.Count / CardsPerLine) * CardsPerLine + (CursorIndex + CardsPerLine) % CardsPerLine;
-                    }
-                }
-
-                int CursorY = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-
-                if (CursorY < ScrollbarIndex)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * (CursorIndex / CardsPerLine);
-                }
-                else if (CursorY > ScrollbarIndex + (CardHeight + 20) * 2)
-                {
-                    ScrollbarIndex = (CardHeight + 20) * ((CursorIndex / CardsPerLine) - 2);
-                }
-            }
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -540,7 +416,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float Ratio = Constants.Height / 2160f;
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
 
-            DrawBookCards(g, Constants.Height / 6 - ScrollbarIndex);
+            for (int C = CardGrid.GetFirstVisibleCell(); C < CardGrid.GetLastVisibleCell(); ++C)
+            {
+                Texture2D sprIllustration = ListFilteredCard[C].Card.sprCard;
+                if (sprIllustration == null)
+                {
+                    sprIllustration = MenuHelper.sprCardBack;
+                }
+
+                Rectangle Cell = CardGrid.GetCellRectangle(C, Ratio);
+                g.Draw(sprIllustration, Cell, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
+                EditBookCardListScreen.DrawCardCount(g, fntMenuText, ListFilteredCard[C].QuantityOwned.ToString(), Cell, Ratio);
+            }
+
+            CardGrid.DrawCursorAndScrollbar(g);
 
             float DrawX = (int)(210 * Ratio);
             float DrawY = (int)(58 * Ratio);
@@ -548,33 +437,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             SorcererStreetInventoryScreen.DrawBookIsReady(g, fntMenuText, ActivePlayerName, ActiveBook);
 
-            int CursorX = (int)(1150 * Ratio) + (CardWidth + CardSpacing) * (CursorIndex % 7);
-            int CursorY = Constants.Height / 6 + CardHeight / 2 + (CardHeight + 20) * (CursorIndex / 7);
-            MenuHelper.DrawFingerIcon(g, new Vector2(CursorX, CursorY - ScrollbarIndex));
-
             SorcererStreetInventoryScreen.DrawBookInformationSmall(g, sprExtraFrame, fntMenuText, "Book Information", Symbols, Icons, GlobalBook);
 
             DrawX = (int)(212 * Ratio);
             DrawY = (int)(2008 * Ratio);
-            g.DrawString(fntOxanimumRegular, "Edit this Book's contents", new Vector2(DrawX, DrawY), ColorText);
-
-            MissionScrollbar.Draw(g);
-        }
-
-        private void DrawBookCards(CustomSpriteBatch g, int StartY)
-        {
-            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
-            int CardNumberBoxWidth = (int)(CardWidth / 3.2f);
-
-            for (int C = 0; C < ListFilteredCard.Count; ++C)
+            string HelpText = "Choose a card";
+            if (ListFilteredCard.Count > 0)
             {
-                int X = Constants.Width / 2 - CardWidth / 2 - (CardWidth + CardSpacing) * 3 + (CardWidth + CardSpacing) * (C % 7);
-                int Y = StartY + (CardHeight + 20) * (C / 7);
-
-                g.Draw(ListFilteredCard[C].Card.sprCard, new Rectangle((int)X, (int)Y, CardWidth, CardHeight), new Rectangle(0, 0, ListFilteredCard[C].Card.sprCard.Width, ListFilteredCard[C].Card.sprCard.Height), Color.White);
-                g.Draw(sprPixel, new Rectangle(X + CardWidth / 2 - CardNumberBoxWidth / 2, Y + CardHeight - CardNumberBoxWidth / 2, CardNumberBoxWidth, CardNumberBoxWidth), ColorBox);
-                TextHelper.DrawTextMiddleAligned(g, ListFilteredCard[C].QuantityOwned.ToString(), new Vector2(X + CardWidth / 2, Y + 3 + CardHeight - CardNumberBoxWidth / 2), Color.White);
+                HelpText = ListFilteredCard[CardGrid.CursorIndex].Card.Name;
             }
+
+            g.DrawString(fntOxanimumRegular, HelpText, new Vector2(DrawX, DrawY), ColorText);
+            SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntMenuText, "Select", "Return", ColorText);
         }
     }
 }

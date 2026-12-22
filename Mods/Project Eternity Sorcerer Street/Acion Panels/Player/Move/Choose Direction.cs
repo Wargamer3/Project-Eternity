@@ -27,10 +27,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             get
             {
                 if (ActivePlayer.GamePiece.Direction == DirectionNone)
-            {
-                return null;
-            }
-            return DicNextTerrain[ActivePlayer.GamePiece.Direction];
+                {
+                    return null;
+                }
+
+                return DicNextTerrain[ActivePlayer.GamePiece.Direction];
             }
         }
 
@@ -120,7 +121,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Map.OnlineClient.Host.Send(new UpdateMenuScriptClient(this));
                 }
             }
-            else if (ActiveInputManager.InputConfirmPressed() && ActivePlayer.GamePiece.Direction != DirectionNone)
+            else if (ActiveInputManager.InputConfirmPressed() && DicNextTerrain.ContainsKey(ActivePlayer.GamePiece.Direction))
             {
                 SorcererStreetAudio.PlayMenuConfirm(Map);
                 FinalizeChoice();

@@ -28,7 +28,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 else
                 {
-                    DicUnlockableCard[ItemPath].ReadHeaders(DicHeaderValues);
+                    DicUnlockableCard[ItemPath].Load(DicHeaderValues);
                 }
             }
 

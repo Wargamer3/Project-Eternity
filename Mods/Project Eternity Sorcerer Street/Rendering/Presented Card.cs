@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DestinationPosition = CreatureCardAnimation.GetBattleCardCenter(OpponentCreature, !SourceOnRight);
             }
 
-            float StandingCardScale = 1f;
+            float StandingCardScale = CreatureCardAnimation.GetBattleCardScale();
             if (SourceCreature.Animation != null)
             {
                 StandingCardScale = SourceCreature.Animation.Scale.X;
@@ -59,7 +59,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 CardMarker.Sprite = CardSprite;
                 foreach (VisibleAnimationObjectKeyFrame MarkerKeyFrame in CardMarker.DicAnimationKeyFrame.Values)
                 {
-                    MarkerKeyFrame.Position = SourcePosition + (DestinationPosition - SourcePosition) * (MarkerKeyFrame.Position.X / AuthoredTravelDistance) + new Vector2(0, MarkerKeyFrame.Position.Y);
+                    MarkerKeyFrame.Position = SourcePosition + (DestinationPosition - SourcePosition) * (MarkerKeyFrame.Position.X / AuthoredTravelDistance) + new Vector2(0, MarkerKeyFrame.Position.Y * CreatureCardAnimation.GetBattleCardScale());
                     MarkerKeyFrame.ScaleFactor *= CardScale;
                 }
             }

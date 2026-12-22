@@ -268,6 +268,79 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The mesh with the frames DicFrame names (by their names before "__") where a script put them, those under them with them, and
+        /// without the ones it hid. Only the first object of a name moves, as SearchFrame stops there.
+        /// </summary>
+        public DungeonCollisionMesh GetPosedMesh(Dictionary<string, DungeonMapPartFrame> DicFrame)
+        {
+            DungeonMapPartFrame[] ArrayFrame = new DungeonMapPartFrame[ListObjectName.Count];
+            bool HasFrame = false;
+            foreach (KeyValuePair<string, DungeonMapPartFrame> ActiveFrame in DicFrame)
+            {
+                int FoundObject = FindObject(ActiveFrame.Key);
+                if (FoundObject >= 0)
+                {
+                    ArrayFrame[FoundObject] = ActiveFrame.Value;
+                    HasFrame = true;
+                }
+            }
+
+            if (!HasFrame)
+            {
+                return this;
+            }
+
+            bool[] ArrayHidden = new bool[ListObjectName.Count];
+            Matrix[] ArrayWorld = new Matrix[ListObjectName.Count];
+            Matrix[] ArrayMove = new Matrix[ListObjectName.Count];
+            for (int O = 0; O < ListObjectName.Count; ++O)
+            {
+                int Parent = ListObjectParent[O];
+                Matrix Local = ListObjectWorld[O];
+                Matrix ParentWorld = Matrix.Identity;
+                if (Parent >= 0)
+                {
+                    Local = Local * Matrix.Invert(ListObjectWorld[Parent]);
+                    ParentWorld = ArrayWorld[Parent];
+                    ArrayHidden[O] = ArrayHidden[Parent];
+                }
+
+                if (ArrayFrame[O] != null)
+                {
+                    Local = ArrayFrame[O].GetLocal(Local);
+                    ArrayHidden[O] = ArrayHidden[O] || !ArrayFrame[O].IsShown;
+                }
+
+                ArrayWorld[O] = Local * ParentWorld;
+                ArrayMove[O] = Matrix.Invert(ListObjectWorld[O]) * ArrayWorld[O];
+            }
+
+            List<Vector3> ListPosition = new List<Vector3>();
+            List<int> ListIgnoreMask = new List<int>();
+            List<int> ListFootSound = new List<int>();
+            List<int> ListGroundKind = new List<int>();
+            for (int T = 0; T < TriangleCount; ++T)
+            {
+                int ObjectIndex = ListTriangleObject[T];
+                if (ArrayHidden[ObjectIndex])
+                {
+                    continue;
+                }
+
+                for (int V = 0; V < 3; ++V)
+                {
+                    ListPosition.Add(Vector3.Transform(ListTrianglePosition[T * 3 + V], ArrayMove[ObjectIndex]));
+                }
+
+                ListIgnoreMask.Add(ListTriangleIgnoreMask[T]);
+                ListFootSound.Add(ListTriangleFootSound[T]);
+                ListGroundKind.Add(ListTriangleGroundKind[T]);
+            }
+
+            return new DungeonCollisionMesh(ListPosition, ListIgnoreMask, ListFootSound, ListGroundKind);
+        }
+
+        /// <summary>
         /// Whether the codes after a node's "__" hold 'v', the frame starting hidden (draw_on 2 in the frame loader); 'a' takes two more
         /// characters (its blend or alpha code) and 'b' one (its billboard kind).
         /// </summary>

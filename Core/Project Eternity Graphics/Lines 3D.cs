@@ -56,6 +56,11 @@ namespace ProjectEternity.Core.Graphics
             this.ArrayIndices = ArrayIndices;
         }
 
+        public void SetProjection(Matrix Projection)
+        {
+            LinesEffect.Projection = Projection;
+        }
+
         public void Draw(CustomSpriteBatch g, Matrix View)
         {
             LinesEffect.View = View;

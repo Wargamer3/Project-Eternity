@@ -27,9 +27,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int LandSpeedFeet;
         public int FlySpeedFeet;
         public readonly List<BattleFormAttack> ListAttack;
+        // The other skills the form changes.
+        public readonly List<BattleFormSkill> ListSkill;
 
         public BattleForm()
         {
+            ListSkill = new List<BattleFormSkill>();
             SkillProficiency = string.Empty;
             ListBlockedTraitPath = new List<string>();
             ListAttack = new List<BattleFormAttack>();

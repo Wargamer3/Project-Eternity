@@ -173,9 +173,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // True when the creatures are enemies that can still fight each other: a creature at 0 Hit Points is no longer hostile.
         public bool IsHostile(PlayerCharacter First, PlayerCharacter Second)
         {
-            if (First == null || Second == null || First == Second || First.CurrentHP <= 0 || Second.CurrentHP <= 0)
+            if (First == null || Second == null || First.CurrentHP <= 0 || Second.CurrentHP <= 0)
+            {
+                return false;
+            }
+
+            return IsEnemy(First, Second);
+        }
+
+        // True when the creatures are on opposing sides, whatever their Hit Points, as a foe that just fell.
+        public bool IsEnemy(PlayerCharacter First, PlayerCharacter Second)
+        {
+            if (First == null || Second == null || First == Second)
             {
                 return false;
             }

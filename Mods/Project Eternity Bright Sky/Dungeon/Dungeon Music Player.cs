@@ -176,7 +176,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The start of the file, which holds its smpl chunk before its samples.
         /// </summary>
-        private static byte[] ReadWaveHeader(string StreamPath)
+        public static byte[] ReadWaveHeader(string StreamPath)
         {
             using (FileStream Stream = File.OpenRead(StreamPath))
             {

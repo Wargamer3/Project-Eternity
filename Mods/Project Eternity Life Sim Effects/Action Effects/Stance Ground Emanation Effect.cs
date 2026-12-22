@@ -180,7 +180,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     int Penalty = Math.Max(Combatant.Combat.StatusPenalty("Fortitude"), Combatant.Combat.StatusPenalty("Save"));
                     Penalty += Math.Max(Combatant.Combat.CircumstancePenalty("Fortitude"), Combatant.Combat.CircumstancePenalty("Save"));
                     SaveTarget = Combatant;
-                    FortitudeSave = Fight.RollDefensiveSave(EmanationUser, Combatant, "Fortitude", RandomHelper.Next(20) + 1, Combatant.Combat.Fortitude, Penalty, DC, 0);
+                    List<string> ListConditionName = new List<string>();
+                    ListConditionName.Add("Prone");
+                    SaveEffect EmanationEffect = new SaveEffect(EmanationUser, "shaking ground", new List<string>(), ListConditionName, false, Combatant);
+                    FortitudeSave = Fight.RollDefensiveSave(EmanationEffect, Combatant, "Fortitude", RandomHelper.Next(20) + 1, Combatant.Combat.Fortitude, Penalty, DC, 0);
                     Stage = Stages.WaitForSave;
                     return;
                 }

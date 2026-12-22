@@ -407,6 +407,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
 
             int BoardIndex = BoardDialog.GetSelectedBoardIndex();
             Importer.ImportBoard(BoardIndex, ActiveSorcererStreetMap);
+            ActiveSorcererStreetMap.LayerManager.UpdateTileLighting();
             ActiveSorcererStreetMap.Reset();
             BattleMapViewer.RefreshScrollbars();
 
@@ -441,6 +442,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             ActiveSorcererStreetMap.HighestDieRoll = (int)PropertiesEditor.txtHighestDieRoll.Value;
             ActiveSorcererStreetMap.Lighting = PropertiesEditor.Lighting;
             ActiveSorcererStreetMap.UpdateModelLighting();
+            ActiveSorcererStreetMap.LayerManager.UpdateTileLighting();
         }
     }
 }

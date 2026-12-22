@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -82,7 +83,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 int Penalty = Math.Max(Target.Combat.StatusPenalty("Fortitude"), Target.Combat.StatusPenalty("Save"));
                 Penalty += Math.Max(Target.Combat.CircumstancePenalty("Fortitude"), Target.Combat.CircumstancePenalty("Save"));
-                DefensiveSave FortitudeSave = Encounter.Fight.RollDefensiveSave(Character, Target, "Fortitude", Natural, Target.Combat.Fortitude, Penalty, DifficultyClass, 0);
+                SaveEffect PunchEffect = new SaveEffect(Character, "One-Millimeter Punch", new List<string>(), new List<string>(), true, Target);
+                DefensiveSave FortitudeSave = Encounter.Fight.RollDefensiveSave(PunchEffect, Target, "Fortitude", Natural, Target.Combat.Fortitude, Penalty, DifficultyClass, 0);
                 Encounter.Fight.StartSequence(new PunchPush(Encounter, Character, Target, FortitudeSave, PaidActions), Character);
             }
         }

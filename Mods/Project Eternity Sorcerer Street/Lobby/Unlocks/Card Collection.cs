@@ -39,7 +39,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             List<Card> ListRequiredCard = new List<Card>();
-            foreach (CardInfo CatalogCard in CardBook.LoadAllCardsBook(null).ListCard)
+            foreach (CardInfo CatalogCard in CardBook.LoadAllCardsBook().ListCard)
             {
                 if (CatalogCard.Card.Rarity == Card.CardRarities.Extra || !CatalogCard.Card.Path.StartsWith(CardSetPath, StringComparison.Ordinal))
                 {

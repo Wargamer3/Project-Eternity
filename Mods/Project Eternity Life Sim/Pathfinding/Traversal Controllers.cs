@@ -227,7 +227,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             return;
                         }
                     }
-                    else if (!IsAtGroundDestination(Owner.Position, Segment.Polyline[Waypoint], Reach))
+                    else if (!IsAtLastPoint(Reach))
                     {
                         return;
                     }
@@ -240,6 +240,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Waypoint++;
             }
+        }
+
+        // A walk that comes to rest is over once its walker stands at the last point, even when the ground there isn't at the height the path expected: the feet stand on a step
+        // above the slope the path follows, or the ground of the path is gone, as a bridge that broke on the way.
+        private bool IsAtLastPoint(float Reach)
+        {
+            Vector3 LastPoint = Segment.Polyline[Segment.Polyline.Count - 1];
+            if (IsAtGroundDestination(Owner.Position, LastPoint, Reach))
+            {
+                return true;
+            }
+
+            float FlatDistance = new Vector2(LastPoint.X - Owner.Position.X, LastPoint.Y - Owner.Position.Y).Length();
+            return StopsAtEnd && FlatDistance <= Reach && (Owner.Movement.Swimming.Active || Owner.Movement.IsGroundedForCombat());
         }
 
         private float StrengthFor(PathSegment Segment)

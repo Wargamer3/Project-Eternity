@@ -78,6 +78,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             do
             {
+                EnchantHelper.CountDownTurnLifetimes(Map, Map.ActivePlayerIndex);
                 Map.ActivePlayerIndex++;
 
                 if (Map.ActivePlayerIndex >= Map.ListPlayer.Count)
@@ -117,7 +118,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SorcererStreetBattleContext Context = Map.GlobalSorcererStreetBattleContext;
             string TurnLifetime = SkillEffect.LifetimeTypeTurns + Map.ActivePlayerIndex;
-            EnchantHelper.UpdateCreaturesLifetime(Map.ListSummonedCreature, TurnLifetime);
+            EnchantHelper.StartNextMoveLifetimes(Map.ListPlayer[Map.ActivePlayerIndex], Map.ActivePlayerIndex);
+            EnchantHelper.EndExpiredCreatureEnchants(Map.ListSummonedCreature, TurnLifetime);
             foreach (Player EnchantOwner in Map.ListPlayer)
             {
                 if (EnchantOwner.OnlinePlayerType == OnlinePlayerBase.PlayerTypeNA)
@@ -125,7 +127,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                EnchantHelper.UpdateLifetime(EnchantOwner, TurnLifetime);
+                EnchantHelper.EndExpiredPlayerEnchant(EnchantOwner, TurnLifetime);
                 EnchantOwner.ClearAbilities();
                 EnchantHelper.ReapplyPlayerEnchant(Map, EnchantOwner);
             }
@@ -547,6 +549,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float Ratio = Constants.Height / 720f;
             int IconWidth = (int)(32 * Ratio);
             int IconHeight = (int)(32 * Ratio);
+            string SpecialTerrainDescription = GetSpecialTerrainDescription(Map.TerrainHolder.ListTerrainType[HoverTerrain.TerrainTypeIndex]);
+
+            if (SpecialTerrainDescription.Length > 0)
+            {
+                MenuHelper.DrawBox(g, new Vector2(X, Y), (int)(470 * Ratio), (int)(185 * Ratio));
+                float LineY = Y + 24 * Ratio;
+                foreach (string DescriptionLine in SpecialTerrainDescription.Split('\n'))
+                {
+                    g.DrawString(Map.fntMenuText, DescriptionLine, new Vector2(X + 40 * Ratio, LineY), SorcererStreetMap.TextColor);
+                    LineY += 36 * Ratio;
+                }
+                return;
+            }
 
             MenuHelper.DrawNamedBox(g, "Land Information", new Vector2(X, Y), (int)(470 * Ratio), (int)(221 * Ratio));
 
@@ -588,6 +603,54 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case TerrainSorcererStreet.AirElement:
                     g.Draw(Map.Symbols.sprElementAir, new Rectangle((int)CurrentX, (int)CurrentY - 2, IconWidth, IconHeight), Color.White);
                     break;
+            }
+        }
+
+        private static string GetSpecialTerrainDescription(string TerrainType)
+        {
+            switch (TerrainType)
+            {
+                case TerrainSorcererStreet.Castle:
+                    return "Castle\nWhen you pass all forts\nand return here, you\nreceive a lap bonus.";
+
+                case TerrainSorcererStreet.EastTower:
+                case TerrainSorcererStreet.WestTower:
+                case TerrainSorcererStreet.SouthTower:
+                case TerrainSorcererStreet.NorthTower:
+                    return "Fort\nWhen you stop at or pass by\na fort, you obtain a fort\nbonus.";
+
+                case TerrainSorcererStreet.Shrine:
+                    return "Shrine\nWhen you stop here,\nvarious effects occur.";
+
+                case TerrainSorcererStreet.LightShrine:
+                    return "Light Shrine\nWhen you stop here,\nvarious effects occur.\nGood effects are common.";
+
+                case TerrainSorcererStreet.DarkShrine:
+                    return "Dark Shrine\nWhen you stop here,\nvarious effects occur.\nBad effects are common.";
+
+                case TerrainSorcererStreet.Temple:
+                    return "Temple\nWhen you stop or pass\nthrough here, you can buy and\nsell Symbols.";
+
+                case TerrainSorcererStreet.Fountain:
+                    return "Fountain\nWhen you stop here, you can\ndiscard your entire hand and\ndraw an equal number of cards.";
+
+                case TerrainSorcererStreet.FortuneTeller:
+                    return "Fortune-teller\nWhen you stop here, you can\ndraw a card from your book.";
+
+                case TerrainSorcererStreet.Bridge:
+                    return "Bridge\nWhen you stop at or pass by\na fort, you are moved to a\ndifferent bridge.";
+
+                case TerrainSorcererStreet.Warp:
+                    return "Warp Circle\nWhen you stop here, you are\nmoved to another warp circle.";
+
+                case TerrainSorcererStreet.ForcedWarpCircle:
+                    return "Forced Warp Circle\nWhen you step here, you are\nmoved to another warp circle.";
+
+                case TerrainSorcererStreet.MapChangeSwitch:
+                    return "Map Change Switch\nWhen you stop or try to pass\nthrough here, the shape of\nthe map changes.";
+
+                default:
+                    return string.Empty;
             }
         }
 

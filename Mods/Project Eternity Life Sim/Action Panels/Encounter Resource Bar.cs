@@ -14,28 +14,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int LabelGap = 8;
         const int GroupSpacing = 28;
         const int SideMargin = 14;
+        // The space between the hit point bar of the controlled character and this one, in a pane too narrow to center it.
+        const int BarGap = 10;
 
-        // Lays the bar out once to measure it, then again to draw it centered.
+        // Lays the bar out once to measure it, then again to draw it centered. In a pane too narrow for all of it, the name and the hit points are left out:
+        // the bar of the controlled character says them just beside.
         public static void Draw(CustomSpriteBatch g, PlayerCharacter Character)
         {
-            int Width = Lay(g, Character, 0, 0, false) + SideMargin * 2;
-            int Left = (Constants.Width - Width) / 2;
-            int Top = Constants.Height - BarHeight - 10;
+            Viewport Pane = g.GraphicsDevice.Viewport;
+            int FreeLeft = HealthBars.ControlledBarRight + BarGap;
+            bool ShowsHitPoints = true;
+            int Width = Lay(g, Character, 0, 0, ShowsHitPoints, false) + SideMargin * 2;
+            if (FreeLeft + Width > Pane.Width)
+            {
+                ShowsHitPoints = false;
+                Width = Lay(g, Character, 0, 0, ShowsHitPoints, false) + SideMargin * 2;
+            }
+
+            int Left = System.Math.Max(FreeLeft, (Pane.Width - Width) / 2);
+            int Top = Pane.Height - BarHeight - 10;
             g.Draw(GameScreen.sprPixel, new Rectangle(Left, Top, Width, BarHeight), new Color(18, 16, 14, 225));
             g.Draw(GameScreen.sprPixel, new Rectangle(Left, Top, Width, 2), new Color(200, 160, 90, 255));
-            Lay(g, Character, Left + SideMargin, Top, true);
+            Lay(g, Character, Left + SideMargin, Top, ShowsHitPoints, true);
         }
 
         // Each group in turn from Left; returns the width they take. Draws them only when Drawing.
-        static int Lay(CustomSpriteBatch g, PlayerCharacter Character, int Left, int Top, bool Drawing)
+        static int Lay(CustomSpriteBatch g, PlayerCharacter Character, int Left, int Top, bool ShowsHitPoints, bool Drawing)
         {
             SpriteFont Font = TextHelper.fntShadowFont;
             int TextY = Top + (BarHeight - Font.LineSpacing) / 2;
             int PipY = Top + (BarHeight - PipSize) / 2;
             int X = Left;
 
-            X = LayLabel(g, Font, Character.Name, X, TextY, new Color(230, 200, 140), Drawing) + GroupSpacing;
-            X = LayLabel(g, Font, "HP " + Character.CurrentHP + "/" + Character.MaxHP, X, TextY, Color.White, Drawing) + GroupSpacing;
+            if (ShowsHitPoints)
+            {
+                X = LayLabel(g, Font, Character.Name, X, TextY, new Color(230, 200, 140), Drawing) + GroupSpacing;
+                X = LayLabel(g, Font, "HP " + Character.CurrentHP + "/" + Character.MaxHP, X, TextY, Color.White, Drawing) + GroupSpacing;
+            }
 
             X = LayLabel(g, Font, "Actions", X, TextY, Color.LightGray, Drawing) + LabelGap;
             int ActionPips = System.Math.Max(3, Character.Combat.ActionsLeft);

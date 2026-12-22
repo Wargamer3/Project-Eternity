@@ -142,9 +142,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     TargetCreature = LocalContext.OpponentCreature;
                 }
 
-                if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle && TargetCreature.FinalHP <= 0)
+                if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
                 {
-                    return ReturnDefeatedCreature(TargetCreature);
+                    if (TargetCreature.FinalHP <= 0)
+                    {
+                        return ReturnDefeatedCreature(TargetCreature);
+                    }
+
+                    return ReturnSurvivingCreature(TargetCreature);
                 }
 
                 TargetTerrain = Params.Map.GetTerrain(TargetCreature.Creature.GamePiece.Position);
@@ -204,6 +209,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DefeatedCreature.DefeatReturnSucceeded = true;
             BattleDisplacementAnimationHelper.QueueCreatureDisplacementAnimation(Params.GlobalContext, DefeatedCreature, _LeftAnimation, _RightAnimation);
             return "Resurrection";
+        }
+
+        private string ReturnSurvivingCreature(BattleCreatureInfo SurvivingCreature)
+        {
+            if (_RequireHandSpace && SurvivingCreature.Owner.ListCardInHand.Count >= HandLimit)
+            {
+                return null;
+            }
+
+            SurvivingCreature.DisplacedFromBattle = true;
+            SurvivingCreature.ExitDestination = SorcererStreetBattleContext.BattleExitDestinations.Hand;
+            BattleDisplacementAnimationHelper.QueueCreatureDisplacementAnimation(Params.GlobalContext, SurvivingCreature, _LeftAnimation, _RightAnimation);
+            return "Return To Hand";
         }
 
         private CreatureCard CreateHandCard(CreatureCard ReturningCreature)

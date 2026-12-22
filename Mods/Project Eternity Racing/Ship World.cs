@@ -46,6 +46,8 @@ namespace ProjectEternity.GameScreens.RacingScreen
         private readonly Dictionary<StaticHandle, SceneryPhysicalMaterial> DicPhysicalMaterialByStatic;
         private readonly List<StaticHandle> ListSceneryStatic;
         private readonly List<TypedIndex> ListSceneryShape;
+        private readonly List<StaticHandle> ListTrackBoxStatic;
+        private readonly List<TypedIndex> ListTrackBoxShape;
         /// <summary>
         /// The convex shape of each volume piece tested so far, built at its first test and kept until the scenery or the track objects change,
         /// and the center Bepu moved the shape's points around, in world units.
@@ -80,6 +82,8 @@ namespace ProjectEternity.GameScreens.RacingScreen
             DicPhysicalMaterialByStatic = new Dictionary<StaticHandle, SceneryPhysicalMaterial>();
             ListSceneryStatic = new List<StaticHandle>();
             ListSceneryShape = new List<TypedIndex>();
+            ListTrackBoxStatic = new List<StaticHandle>();
+            ListTrackBoxShape = new List<TypedIndex>();
             DicConvexHullByTriggerHull = new Dictionary<TriggerHull, ConvexHull>();
             DicHullCenterByTriggerHull = new Dictionary<TriggerHull, Vector3>();
 
@@ -141,6 +145,27 @@ namespace ProjectEternity.GameScreens.RacingScreen
             RigidPose Pose = new RigidPose(ToNumerics(Center), ToQuaternion(YawPitchRoll));
             StaticHandle TrackBox = PhysicsSimulation.Statics.Add(new StaticDescription(Pose, ShapeIndex));
             DicFrictionByCollidable.Allocate(TrackBox) = TrackBoxFriction;
+            ListTrackBoxStatic.Add(TrackBox);
+            ListTrackBoxShape.Add(ShapeIndex);
+        }
+
+        /// <summary>
+        /// Takes the map's boxes out of the world, before the editor places them again.
+        /// </summary>
+        public void RemoveTrackBoxes()
+        {
+            foreach (StaticHandle TrackBox in ListTrackBoxStatic)
+            {
+                PhysicsSimulation.Statics.Remove(TrackBox);
+            }
+
+            foreach (TypedIndex TrackBoxShape in ListTrackBoxShape)
+            {
+                PhysicsSimulation.Shapes.RecursivelyRemoveAndDispose(TrackBoxShape, Pool);
+            }
+
+            ListTrackBoxStatic.Clear();
+            ListTrackBoxShape.Clear();
         }
 
         /// <summary>
@@ -317,6 +342,19 @@ namespace ProjectEternity.GameScreens.RacingScreen
             {
                 DicPhysicalMaterialByStatic.TryGetValue(RayHit.HitCollidable.StaticHandle, out HitMaterial);
             }
+
+            return RayHit.HasHit;
+        }
+
+        /// <summary>
+        /// Casts against the scenery and the map's boxes, through what the track objects block the ships with. Direction must be normalized; distances are in world units.
+        /// </summary>
+        public bool CastMapGroundRay(Vector3 Origin, Vector3 Direction, float MaximumDistance, out Vector3 HitPosition)
+        {
+            List<StaticHandle> ListTrackObjectStatic = ListSceneryStatic.GetRange(OwnSceneryStaticCount, ListSceneryStatic.Count - OwnSceneryStaticCount);
+            MapGroundRayHitHandler RayHit = new MapGroundRayHitHandler(ListTrackObjectStatic);
+            PhysicsSimulation.RayCast(Origin, Direction, MaximumDistance, ref RayHit);
+            HitPosition = Origin + Direction * RayHit.Distance;
 
             return RayHit.HasHit;
         }

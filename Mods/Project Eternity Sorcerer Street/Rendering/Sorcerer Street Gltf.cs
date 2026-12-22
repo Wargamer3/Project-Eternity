@@ -18,9 +18,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static Animated3DModel LoadBoardModel(ContentManager Content, string ModelPath)
         {
             Animated3DModel BoardModel = new Animated3DModel(GameScreen.GraphicsDevice, Content, ModelPath, null, SorcererStreetModelLighting.Default);
+            StartBoardModel(BoardModel);
+            return BoardModel;
+        }
+
+        public static Animated3DModel LoadBoardModel(ContentManager Content, ModelFile BoardModelFile)
+        {
+            Animated3DModel BoardModel = new Animated3DModel(GameScreen.GraphicsDevice, Content, BoardModelFile);
+            StartBoardModel(BoardModel);
+            return BoardModel;
+        }
+
+        private static void StartBoardModel(Animated3DModel BoardModel)
+        {
             BoardModel.Lighting = SorcererStreetModelLighting.CharacterSelection;
             PlayCreatureIdle(BoardModel);
-            return BoardModel;
         }
 
         public static void Draw(Animated3DModel Model, Matrix View, Matrix Projection, Matrix World)

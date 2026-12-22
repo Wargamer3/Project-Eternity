@@ -80,7 +80,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            MenuList.Update();
+            MenuList.Update(gameTime);
 
             if (InputHelper.InputConfirmPressed())
             {

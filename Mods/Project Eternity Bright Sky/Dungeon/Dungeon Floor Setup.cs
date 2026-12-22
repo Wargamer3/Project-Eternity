@@ -70,6 +70,41 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// key opens by sliding its two halves apart (F_36d44).
         /// </summary>
         private const int DivineBeastCaveSkeletonFloor = 4;
+
+        /// <summary>
+        /// The scenes program 100 of dun_script_d01 plays the first time a floor starts, by floor and game flag: the Fairy King's lessons on floors 1
+        /// (program 199), 3 (F_277f4), 5 (F_2a024) and 7 (F_2c830), and Toan's meeting with the cat on floors 2 and 6 (F_39e98).
+        /// </summary>
+        private static readonly DungeonStartScene[] ArrayDivineBeastCaveStartScene =
+        {
+            new DungeonStartScene(1, 103, 199, DungeonStartScene.NoFunction, false),
+            new DungeonStartScene(2, 100, DungeonStartScene.NoProgram, 0x39e98, true),
+            new DungeonStartScene(3, 106, DungeonStartScene.NoProgram, 0x277f4, false),
+            new DungeonStartScene(5, 104, DungeonStartScene.NoProgram, 0x2a024, false),
+            new DungeonStartScene(6, 101, DungeonStartScene.NoProgram, 0x39e98, true),
+            new DungeonStartScene(7, 105, DungeonStartScene.NoProgram, 0x2c830, false),
+        };
+
+        /// <summary>
+        /// The walk in every floor of the Divine Beast Cave starts with (F_34d24, before the lessons): the player comes down the stairs hanging
+        /// from the stair model's animation (dun/d01/stair_mos/in01.chr), then the door (in_door) closes behind and the player walks into the
+        /// room. On floor 4 it also opens the gate again once the skeletons' fight is over (game flag 102). Dran's floor has it too.
+        /// </summary>
+        private const int DivineBeastCaveWalkInFunction = 0x34d24;
+        private static readonly string[] ArrayDivineBeastCaveStairObjectName = { "in_2", "in_door" };
+
+        /// <summary>
+        /// Program 100 on Dran's floor: the door to the arena stands 56 down, closed, until the Horned Key (207) opened it (program 400, game
+        /// flag 24); then the fight's place (program 500) is on while the story number 0 is below 100, which Dran's defeat sets.
+        /// </summary>
+        private const int DranKeyProgram = 400;
+        private const int DranFightProgram = 500;
+        private const int DranDoorFlag = 24;
+        private const int DranDefeatStory = 100;
+        private static readonly Vector3 DranClosedDoorOffset = new Vector3(0f, -56f, 0f);
+        private static readonly string[] ArrayDranDoorObjectName = { "boss_door", "boss_door_a", "boss_door_v" };
+        private const string DranLandingObjectName = "odoriba";
+
         /// <summary>
         /// BuildCharaSpecialParts sets the roll for Xiao's passage to 0 on the first dungeon's floors 1 to 8.
         /// </summary>
@@ -122,6 +157,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int WiseOwlForestFirstGoroDoorFloor = 10;
         private static readonly string[] ArrayWiseOwlForestGoroDoorObjectName = { "cdoor", "cdoor2_a", "cdoor2_on", "cdoor2_off", "u03_top", "u03_a" };
         private static readonly string[] ArrayWiseOwlForestSnakeFloorObjectName = { "cdoor", "cdoor2_a", "cdoor2_on", "cdoor2_off", "u03_top", "u03_a", "out_door_a" };
+        private const string WiseOwlForestExitDoorObjectName = "out_door_a";
         private static readonly Vector3 WiseOwlForestExitDoorRaise = new Vector3(0f, 30f, 0f);
 
         /// <summary>
@@ -155,15 +191,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly Vector3 DivineBeastCaveArrivalOffset = new Vector3(0f, 0f, 40f);
 
         /// <summary>
-        /// The gate's marker (out_2) in each dungeon's stair-up part (d01o02_a and d02o02_a of their map packs).
-        /// </summary>
-        private static readonly Vector3 DivineBeastCaveGateOffset = new Vector3(0f, -2f, -13f);
-        private static readonly Vector3 WiseOwlForestGateOffset = new Vector3(0f, 4f, -20f);
-
-        /// <summary>
         /// Where the forest's fight starts: after the cutscene of event 500, Toan stands at (0, 60, -300) (_ASQ_SET_POS).
         /// </summary>
-        private static readonly Vector3 MasterutanStartPosition = new Vector3(0f, 60f, -300f);
 
         /// <summary>
         /// The monsters of each floor of the Divine Beast Cave, from the rows of BtEnemyLayout00 (monster numbers 52, 1, 3 and so on).
@@ -283,6 +312,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const int ShipwreckSecondMapFloor = 10;
         private const int ShipwreckThirdMapFloor = 17;
+
+        /// <summary>
+        /// The stair up of floor 17 has no pulley: its door takes the Music Box Key (gatekey_3, program 400) and leads through the Ice Queen's
+        /// scene, so no monster holds a Hook there (SetKey's floor index 16). Program 100 switches it off from story 300.
+        /// </summary>
+        private const int ShipwreckMusicBoxProgram = 400;
+        private const int ShipwreckMusicBoxStory = 300;
         private const int ShipwreckPirateFloor = 9;
         private static readonly int[] ArrayShipwreckInterludeFloor = { 9 };
 
@@ -509,8 +545,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int GoroHouseSceneMap = 12;
         private const int TreantSceneMap = 14;
         private const int DriedTreantSceneMap = 34;
+
+        /// <summary>
+        /// Brownboo, the Moon People's village the way out behind Masterutan leads to (program 520), and the sky the Mayor's tale goes up to on its
+        /// way to Dark Heaven Castle (s14).
+        /// </summary>
+        private const int BrownbooSceneMap = 15;
+        private const string BrownbooSceneFolder = "gedit/s04";
+        private const int MoonTaleSceneMap = 25;
+        private const string MoonTaleSceneFolder = "gedit/s14";
+
+        /// <summary>
+        /// What follows the King's Curse: the moon ship's chamber and its duel (s24), the ship rising over the desert (s12), then, after
+        /// Brownboo's event 307, its flight to Yellow Drops (s11).
+        /// </summary>
+        private const int MoonShipChamberSceneMap = 35;
+        private const string MoonShipChamberSceneFolder = "gedit/s24";
+        private const int MoonShipRiseSceneMap = 23;
+        private const string MoonShipRiseSceneFolder = "gedit/s12";
+        private const int MoonShipFlightSceneMap = 22;
+        private const string MoonShipFlightSceneFolder = "gedit/s11";
         private const int WiseOwlForestMasterutanFlag = 34;
         private const int WiseOwlForestMasterutanProgram = 500;
+        private const int WiseOwlForestWayOutProgram = 800;
+
+        /// <summary>
+        /// Program 400 on Masterutan's floor: the Moon Grass Seed grows into the Moon Grass (game flag 16, the figure me), then the potion brings
+        /// it out (flag 17, the figure mika and its collision), and the program goes off.
+        /// </summary>
+        private const int WiseOwlForestGrassProgram = 400;
+        private const int WiseOwlForestGrassFlag = 16;
+        private const int WiseOwlForestGrownFlag = 17;
+
+        /// <summary>
+        /// The walk in every floor of the Wise Owl Forest starts with (F_129a8): the player walks out of the owl's passage on the motion of
+        /// dun/d02/stair_mos (Toan's, Xiao's or Goro's own, or hanging from the camera path's model) and stands before it.
+        /// </summary>
+        private const int WiseOwlForestWalkInFunction = 0x129a8;
+        private static readonly string[] ArrayWiseOwlForestStairObjectName = { "in_2", "in_door" };
         private const string NoruneTownFolder = "gedit/e01";
 
         private const int MuskaRackaSceneMap = 43;
@@ -776,10 +848,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly string[] ArrayGalleryOfTimeStairObjectName = { "chousin", "tansin" };
         private static readonly Vector3 GalleryOfTimeArrivalOffset = new Vector3(0f, 0.2f, 40f);
 
-        /// <summary>
-        /// The clock's out_2 in d06o02_a, whose gate takes the Clock Hands.
-        /// </summary>
-        private static readonly Vector3 GalleryOfTimeGateOffset = new Vector3(0f, 8.28f, 10f);
         private static readonly string[] ArrayGalleryOfTimeRoomGateObjectName = { "ndoor_r", "ndoor_ar", "ndoor_l", "ndoor_al", "ndoor_on", "ndoor_off" };
 
         /// <summary>
@@ -1199,6 +1267,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<string> ListGateKeyName;
 
         /// <summary>
+        /// The game's item number of each gate key of ListGateKeyName, as the dungeon's script items number them.
+        /// </summary>
+        public readonly List<int> ListGateKeyItem;
+
+        /// <summary>
+        /// LostGateKey's keys, besides the room keys: every dungeon's gate keys, which the player loses on each floor and on the way out.
+        /// </summary>
+        public static readonly int[] ArrayGateKeyItem = { 195, 196, 198, 201, 202, 203, 204, 205, 206 };
+
+        /// <summary>
         /// The objects of the room gate part that the dungeon's program 250 moves and switches (its doors, their collision, its lamps).
         /// </summary>
         public readonly List<string> ListRoomGateObjectName;
@@ -1236,6 +1314,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int FireRubyElementFloor;
 
         /// <summary>
+        /// The random floor whose monsters hold no gate key (SetKey), counted from 1, and the program its map's own door runs until the
+        /// dungeon's story reaches KeylessFloorEndStory. 0 for none.
+        /// </summary>
+        public int KeylessFloor;
+        public int KeylessFloorProgram;
+        public int KeylessFloorEndStory;
+
+        /// <summary>
         /// The dungeon's sound set (sound/set/sndNNN.snd): the game loads set 100 plus the dungeon's map number.
         /// </summary>
         public readonly int SoundSet;
@@ -1254,11 +1340,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Where the player arrives, from the centre of the stair part, before its turn.
         /// </summary>
         public readonly Vector3 ArrivalOffset;
-
-        /// <summary>
-        /// Where the gate's marker (out_2) sits in the stair-up part, from its centre before its turn.
-        /// </summary>
-        public readonly Vector3 GateMarkerOffset;
 
         /// <summary>
         /// The map packs of the random floors, by the floor each starts on, in order.
@@ -1311,6 +1392,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<DungeonFloorScene> ListFloorScene;
 
         /// <summary>
+        /// The scenes played on the random floors themselves, and the frame of the stair-down part whose place and turn are their world coord.
+        /// </summary>
+        public readonly List<DungeonStartScene> ListStartScene;
+        public string StartSceneFrameName;
+
+        /// <summary>
+        /// Whether the floors' start function is the walk in from the stairs, which fades the floor in itself; the player then stands at
+        /// ArrivalOffset with the camera behind (program 100's _RESET_CAMERA_ANGLE(3.14)).
+        /// </summary>
+        public bool HasStairWalkIn;
+
+        /// <summary>
         /// The floor title's sheet (LoadStartLogo's floor0N, from dname0N.img), the pieces of the dungeon's name on it, and how far right of
         /// 0x15A the floor's number ends: TitleDigitShift from floor 10 on, TitleLowFloorDigitShift below.
         /// </summary>
@@ -1361,7 +1454,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         public DungeonFloorSetup(string DungeonPath, int Number, int MonsterCount, int SoundSet, int MusicSet, int[] ArrayAmbientSound, Vector3 ArrivalOffset,
-            Vector3 GateMarkerOffset, DungeonBossFloor BossFloor)
+            DungeonBossFloor BossFloor)
         {
             this.DungeonPath = DungeonPath;
             this.Number = Number;
@@ -1370,16 +1463,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.MusicSet = MusicSet;
             this.ArrayAmbientSound = ArrayAmbientSound;
             this.ArrivalOffset = ArrivalOffset;
-            this.GateMarkerOffset = GateMarkerOffset;
             this.BossFloor = BossFloor;
             BossStage = FirstBossStage;
             ListGateKeyName = new List<string>();
+            ListGateKeyItem = new List<int>();
             ListRoomGateObjectName = new List<string>();
             ListCharacterPartRule = new List<DungeonCharacterPartRule>();
             ListCharacterPartObjectName = new List<string>();
             ListFloorStartFunction = new List<int>();
             ListStairObjectName = new List<string>();
             FireRubyElementFloor = 0;
+            KeylessFloor = 0;
+            KeylessFloorProgram = 0;
+            KeylessFloorEndStory = 0;
             FirstXiaoPassageFloor = 1;
             HasDummyModels = false;
             HasCharacterParts = true;
@@ -1392,6 +1488,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListSceneMap = new List<DungeonSceneMap>();
             LeaveMapNumber = NoLeaveMap;
             ListFloorScene = new List<DungeonFloorScene>();
+            ListStartScene = new List<DungeonStartScene>();
+            StartSceneFrameName = string.Empty;
+            HasStairWalkIn = false;
             DicLimitZoneByFloor = new Dictionary<int, DungeonLimitZone.LimitZones>();
             DicRandomZoneByFloor = new Dictionary<int, DungeonLimitZone.LimitZones>();
             TitleSheetName = string.Empty;
@@ -1557,6 +1656,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (FloorNumber == BossFloorNumber)
             {
+                if (GetActiveBossFloor().IsFightSoundLoadedByScript)
+                {
+                    return SoundSet;
+                }
+
                 return GetActiveBossFloor().SoundSet;
             }
 
@@ -1621,17 +1725,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return TitleDigitShift;
         }
 
-        /// <summary>
-        /// The key the gate of a floor takes, drawn among the dungeon's keys (one for most dungeons, three in the forest).
-        /// </summary>
-        public string DrawGateKeyName(Random Generator)
+        private void AddGateKey(string KeyName, int ItemNumber)
         {
-            if (ListGateKeyName.Count == 1)
+            ListGateKeyName.Add(KeyName);
+            ListGateKeyItem.Add(ItemNumber);
+        }
+
+        /// <summary>
+        /// The item of the key the gate of a floor takes (_GET_GATEKEY_NO), drawn among the dungeon's keys (one for most dungeons, three in the
+        /// forest).
+        /// </summary>
+        public int DrawGateKeyItem(Random Generator)
+        {
+            if (ListGateKeyItem.Count == 1)
             {
-                return ListGateKeyName[0];
+                return ListGateKeyItem[0];
             }
 
-            return ListGateKeyName[Generator.Next(ListGateKeyName.Count)];
+            return ListGateKeyItem[Generator.Next(ListGateKeyItem.Count)];
+        }
+
+        /// <summary>
+        /// The item number of a gate key of the dungeon, or 0 for a name that is none.
+        /// </summary>
+        public int GetGateKeyItem(string KeyName)
+        {
+            int KeyIndex = ListGateKeyName.IndexOf(KeyName);
+            if (KeyIndex < 0)
+            {
+                return 0;
+            }
+
+            return ListGateKeyItem[KeyIndex];
         }
 
         /// <summary>
@@ -1689,14 +1814,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public static DungeonFloorSetup CreateDivineBeastCave()
         {
-            DungeonBossFloor DranFloor = new DungeonBossFloor("dun/mpd_pack/d01boss.mpd", "dun/d01boss.cfg", "event01", "Dran", 510, 200, 150, true);
+            DungeonBossFloor DranFloor = new DungeonBossFloor("dun/mpd_pack/d01boss.mpd", "dun/d01boss.cfg", "in_2", "Dran", 510, 200, 150, true);
+            DranFloor.IsPlacedByScript = true;
+            DranFloor.IsFightSoundLoadedByScript = true;
+            DranFloor.SetArrivalOffset(DivineBeastCaveArrivalOffset);
+            DranFloor.ListStartFunction.Add(DivineBeastCaveWalkInFunction);
+            DranFloor.ListTurnedObjectName.AddRange(ArrayDivineBeastCaveStairObjectName);
+            DranFloor.ListTurnedObjectName.AddRange(ArrayDranDoorObjectName);
+            DranFloor.ListTurnedObjectName.Add(DranLandingObjectName);
+            DungeonBossFlagState DranDoorState = new DungeonBossFlagState(DranDoorFlag);
+            foreach (string DoorName in ArrayDranDoorObjectName)
+            {
+                DranFloor.DicStartObjectOffset.Add(DoorName, DranClosedDoorOffset);
+                DranDoorState.DicObjectOffset.Add(DoorName, Vector3.Zero);
+            }
+
+            DranDoorState.ListOnProgram.Add(DranFightProgram);
+            DranDoorState.ListOffProgram.Add(DranKeyProgram);
+            DranFloor.ListFlagState.Add(DranDoorState);
+            DranFloor.DefeatStory = DranDefeatStory;
+            DranFloor.ListDefeatFlagOffProgram.Add(DranKeyProgram);
+            DranFloor.ListDefeatFlagOffProgram.Add(DranFightProgram);
             DranFloor.SetFallRule(-30f, 40, new Vector3(0f, 0f, -309f));
             // Program 510: game int flag 0 at 100, Dran's take-off, then Norune's program 300 (the World Map, the west gate open).
             DranFloor.IsDefeatProgramRun = true;
             DungeonFloorSetup Setup = new DungeonFloorSetup("Divine Beast Cave", DivineBeastCaveNumber, DefaultMonsterCount, 100, 100,
-                new int[] { DungeonSoundNumbers.AmbientWater, DungeonSoundNumbers.AmbientFire }, DivineBeastCaveArrivalOffset,
-                DivineBeastCaveGateOffset, DranFloor);
-            Setup.ListGateKeyName.Add("Dran's Crest");
+                new int[] { DungeonSoundNumbers.AmbientWater, DungeonSoundNumbers.AmbientFire }, DivineBeastCaveArrivalOffset, DranFloor);
+            Setup.AddGateKey("Dran's Crest", 195);
             Setup.ListSceneMap.Add(new DungeonSceneMap(NoruneTownMap, NoruneTownFolder, true, GeoramaTown.CreateNorune()));
             Setup.LeaveMapNumber = NoruneTownMap;
             Setup.ListRoomGateObjectName.AddRange(new string[] { "ndoor_r", "ndoor_ar", "ndoor_l", "ndoor_al", "ndoor_on", "ndoor_off" });
@@ -1704,13 +1848,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Setup.ListRandomMap.Add(new DungeonRandomMap(1, "dun/mpd_pack/d01main_a.mpd", "dun/d01main_a.cfg"));
             Setup.ListRandomMap.Add(new DungeonRandomMap(DivineBeastCaveSecondMapFloor, "dun/mpd_pack/d01main_b.mpd", "dun/d01main_b.cfg"));
             Setup.ListInterludeFloor.AddRange(ArrayDivineBeastCaveInterludeFloor);
+            Setup.ListStartScene.AddRange(ArrayDivineBeastCaveStartScene);
+            Setup.StartSceneFrameName = "in_2";
+            Setup.HasStairWalkIn = true;
+            Setup.ListFloorStartFunction.Add(DivineBeastCaveWalkInFunction);
+            Setup.ListStairObjectName.AddRange(ArrayDivineBeastCaveStairObjectName);
+            Setup.ListStairObjectName.AddRange(ArrayDivineBeastCaveExitObjectName);
             DungeonInterludeFloor SkeletonFloor = new DungeonInterludeFloor(DivineBeastCaveSkeletonFloor, "dun/mpd_pack/d01inter2.mpd", "dun/d01inter2.cfg",
                 "in_2", DivineBeastCaveArrivalOffset);
             SkeletonFloor.ListSwitchObjectName.AddRange(ArrayDivineBeastCaveExitObjectName);
+            SkeletonFloor.ListSwitchObjectName.AddRange(ArrayDivineBeastCaveStairObjectName);
+            SkeletonFloor.ListStartFunction.Add(DivineBeastCaveWalkInFunction);
             Setup.ListInterludeMap.Add(SkeletonFloor);
             DungeonInterludeFloor SedaFloor = new DungeonInterludeFloor(DivineBeastCaveSedaFloor, "dun/mpd_pack/d01inter.mpd", "dun/d01inter.cfg", "in_2",
                 DivineBeastCaveArrivalOffset);
             SedaFloor.ListSwitchObjectName.AddRange(ArrayDivineBeastCaveExitObjectName);
+            SedaFloor.ListSwitchObjectName.AddRange(ArrayDivineBeastCaveStairObjectName);
+            SedaFloor.ListStartFunction.Add(DivineBeastCaveWalkInFunction);
             SedaFloor.DicSwitchedOffProgramByGameFlag.Add(DivineBeastCaveSedaFlag, DivineBeastCaveSedaProgram);
             SedaFloor.ListStartBox.Add(new DungeonStartBox(DivineBeastCaveSedaFloorKeyPosition, DivineBeastCaveGateKeyItem));
             SedaFloor.ListStartAtla.Add(new DungeonStartAtla(DivineBeastCaveStrayCatPosition, DivineBeastCaveStrayCatAtla, DivineBeastCaveSedaFlag));
@@ -1740,10 +1894,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The Wise Owl Forest, built from the parts of d02main_a, then d02main_b.
         /// Its event script sets the d02boss map on floor 17; Masterutan stands there, and his defeat runs the script's program 510, which takes
-        /// away the rock (rock2, rock2_a) that closed the way on. The fight starts at the marker event11 (event 500), which also closes the way
-        /// back with rock1 and rock1_a; the player arrives where its cutscene leaves Toan, at (0, 60, -300). The map's other switchable objects
-        /// stay as the floor's start leaves them: the figures me and mika and the collisions mika_a and master_a switched off (the script's
-        /// before, after1 and after2 are not in this map).
+        /// away the rock (rock2, rock2_a) that closed the way on. The player walks in as on the other floors; the fight starts at the marker event11
+        /// (event 500), which also closes the way back with rock1 and rock1_a. The map's other switchable objects follow the Moon Grass grown at
+        /// the marker bosskey (program 400) and the fight won (the script's before, after1 and after2 are not in this map).
         /// It is map 1, so its sounds are set 101 and its music set 101; the fight loads sound set 201 and music set 151, and the defeat music
         /// set 101 again. Its floors start no looping sound.
         /// Three monsters of a floor hold its keys, Shiny Stone, Red Berry and Pointy Chestnut, and the gate takes one of the three.
@@ -1753,9 +1906,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public static DungeonFloorSetup CreateWiseOwlForest()
         {
-            DungeonBossFloor MasterutanFloor = new DungeonBossFloor("dun/mpd_pack/d02boss.mpd", "dun/d02boss.cfg", "event11", "Masterutan", 510, 201, 151, false);
-            MasterutanFloor.SetStartPosition(MasterutanStartPosition);
-            MasterutanFloor.ListHiddenObjectName.AddRange(new string[] { "me", "mika", "mika_a", "master_a" });
+            DungeonBossFloor MasterutanFloor = new DungeonBossFloor("dun/mpd_pack/d02boss.mpd", "dun/d02boss.cfg", "in_2", "Masterutan", 510, 201, 151, false);
+            MasterutanFloor.IsPlacedByScript = true;
+            MasterutanFloor.IsFightSoundLoadedByScript = true;
+            MasterutanFloor.SetArrivalOffset(WiseOwlForestArrivalOffset);
+            MasterutanFloor.ListStartFunction.Add(WiseOwlForestWalkInFunction);
+            MasterutanFloor.ListHiddenObjectName.AddRange(new string[] { "me", "mika", "mika_a", "master_a", "rock1", "rock1_a" });
+            MasterutanFloor.ListTurnedObjectName.AddRange(ArrayWiseOwlForestStairObjectName);
+            DungeonBossFlagState GrassState = new DungeonBossFlagState(WiseOwlForestGrassFlag);
+            GrassState.ListShownObjectName.Add("me");
+            MasterutanFloor.ListFlagState.Add(GrassState);
+            DungeonBossFlagState GrownState = new DungeonBossFlagState(WiseOwlForestGrownFlag);
+            GrownState.ListHiddenObjectName.Add("me");
+            GrownState.ListShownObjectName.Add("mika");
+            GrownState.ListShownObjectName.Add("mika_a");
+            GrownState.ListOffProgram.Add(WiseOwlForestGrassProgram);
+            MasterutanFloor.ListFlagState.Add(GrownState);
+            DungeonBossFlagState BeatenState = new DungeonBossFlagState(WiseOwlForestMasterutanFlag);
+            BeatenState.ListShownObjectName.Add("master_a");
+            BeatenState.ListShownMapNpc.Add(0);
+            BeatenState.ListOnProgram.Add(WiseOwlForestWayOutProgram);
+            MasterutanFloor.ListFlagState.Add(BeatenState);
             MasterutanFloor.ListDefeatHiddenObjectName.AddRange(new string[] { "rock2", "rock2_a" });
             // Program 510: game flag 34 and the four Masterutans' scene (gedit/s96/chara); program 100 later keeps the rocks away and the fight
             // (event 500) off once flag 34 is set.
@@ -1764,15 +1935,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MasterutanFloor.ListDefeatFlagHiddenObjectName.AddRange(new string[] { "rock2", "rock2_a" });
             MasterutanFloor.ListDefeatFlagOffProgram.Add(WiseOwlForestMasterutanProgram);
             DungeonFloorSetup Setup = new DungeonFloorSetup("Wise Owl Forest", WiseOwlForestNumber, DefaultMonsterCount, 101, 101, new int[0],
-                WiseOwlForestArrivalOffset, WiseOwlForestGateOffset, MasterutanFloor);
+                WiseOwlForestArrivalOffset, MasterutanFloor);
             Setup.ListSceneMap.Add(new DungeonSceneMap(MatatakiTownMap, MatatakiTownFolder, true, GeoramaTown.CreateMatataki()));
             Setup.ListSceneMap.Add(new DungeonSceneMap(GoroHouseSceneMap, "gedit/s01", true, null));
             Setup.ListSceneMap.Add(new DungeonSceneMap(TreantSceneMap, "gedit/s03", true, null));
             Setup.ListSceneMap.Add(new DungeonSceneMap(DriedTreantSceneMap, "gedit/s23", true, null));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(BrownbooSceneMap, BrownbooSceneFolder, true, null));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(MoonTaleSceneMap, MoonTaleSceneFolder));
             Setup.LeaveMapNumber = MatatakiTownMap;
-            Setup.ListGateKeyName.Add("Shiny Stone");
-            Setup.ListGateKeyName.Add("Red Berry");
-            Setup.ListGateKeyName.Add("Pointy Chestnut");
+            Setup.HasStairWalkIn = true;
+            Setup.ListFloorStartFunction.Add(WiseOwlForestWalkInFunction);
+            Setup.ListStairObjectName.AddRange(ArrayWiseOwlForestStairObjectName);
+            Setup.ListStairObjectName.Add(WiseOwlForestExitDoorObjectName);
+            Setup.AddGateKey("Shiny Stone", 196);
+            Setup.AddGateKey("Red Berry", 198);
+            Setup.AddGateKey("Pointy Chestnut", 205);
             Setup.ListRoomGateObjectName.AddRange(new string[] { "ndoor", "ndoor_a", "ndoor_on", "ndoor_off" });
             Setup.ListCharacterPartRule.Add(new DungeonCharacterPartRule(3, 11, 100, WiseOwlForestFirstGoroDoorFloor, DungeonFloorLayout.CharacterGoro));
             Setup.ListCharacterPartObjectName.AddRange(ArrayWiseOwlForestGoroDoorObjectName);
@@ -1782,7 +1959,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DungeonInterludeFloor SnakeFloor = new DungeonInterludeFloor(WiseOwlForestSnakeFloor, "dun/mpd_pack/d02inter.mpd", "dun/d02inter.cfg", "in_2",
                 WiseOwlForestArrivalOffset);
             SnakeFloor.ListSwitchObjectName.AddRange(ArrayWiseOwlForestSnakeFloorObjectName);
-            SnakeFloor.DicStartOffsetByObject.Add("out_door_a", WiseOwlForestExitDoorRaise);
+            SnakeFloor.ListSwitchObjectName.AddRange(ArrayWiseOwlForestStairObjectName);
+            SnakeFloor.ListStartFunction.Add(WiseOwlForestWalkInFunction);
+            SnakeFloor.DicStartOffsetByObject.Add(WiseOwlForestExitDoorObjectName, WiseOwlForestExitDoorRaise);
             SnakeFloor.DicSwitchedOffProgramByGameFlag.Add(WiseOwlForestFluteFlag, WiseOwlForestNestProgram);
             SnakeFloor.DicSwitchedOffProgramByGameFlag.Add(WiseOwlForestSnakeFlag, WiseOwlForestSnakeProgram);
             Setup.ListInterludeMap.Add(SnakeFloor);
@@ -1828,8 +2007,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IceQueenFloor.IsDefeatProgramRun = true;
             IceQueenFloor.ListTurnedObjectName.AddRange(ArrayIceQueenSceneObjectName);
             DungeonFloorSetup Setup = new DungeonFloorSetup("Shipwreck", ShipwreckNumber, DefaultMonsterCount, 102, 102,
-                new int[] { DungeonSoundNumbers.AmbientShipwreck }, ShipwreckArrivalOffset, Vector3.Zero, IceQueenFloor);
-            Setup.ListGateKeyName.Add("Hook");
+                new int[] { DungeonSoundNumbers.AmbientShipwreck }, ShipwreckArrivalOffset, IceQueenFloor);
+            Setup.AddGateKey("Hook", 201);
             DungeonSceneMap ChurchMap = new DungeonSceneMap(IceQueenSceneMap, IceQueenSceneFolder);
             ChurchMap.ListSwitchObjectName.AddRange(ArrayIceQueenSceneObjectName);
             Setup.ListSceneMap.Add(ChurchMap);
@@ -1850,6 +2029,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Setup.ListFloorStartFunction.Add(ShipwreckCraneRideFunction);
             Setup.ListStairObjectName.AddRange(ArrayShipwreckStairObjectName);
             Setup.FireRubyElementFloor = ShipwreckPirateFloor;
+            Setup.KeylessFloor = ShipwreckThirdMapFloor;
+            Setup.KeylessFloorProgram = ShipwreckMusicBoxProgram;
+            Setup.KeylessFloorEndStory = ShipwreckMusicBoxStory;
             Setup.ListRandomMap.Add(new DungeonRandomMap(1, "dun/mpd_pack/d03main_a.mpd", "dun/d03main_a.cfg"));
             Setup.ListRandomMap.Add(new DungeonRandomMap(ShipwreckSecondMapFloor, "dun/mpd_pack/d03main_b.mpd", "dun/d03main_b.cfg"));
             Setup.ListRandomMap.Add(new DungeonRandomMap(ShipwreckThirdMapFloor, "dun/mpd_pack/d03main_c.mpd", "dun/d03main_c.cfg"));
@@ -1910,10 +2092,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             KingsCurseFloor.ReturnProgram = KingsCurseReturnProgram;
             KingsCurseFloor.SwarmModelNumber = KingsCurseSpiritModel;
             DungeonFloorSetup Setup = new DungeonFloorSetup("Sun and Moon Temple", SunMoonTempleNumber, DefaultMonsterCount, 103, 103,
-                new int[] { DungeonSoundNumbers.AmbientDeepDungeon }, SunMoonTempleArrivalOffset, Vector3.Zero, KingsCurseFloor);
-            Setup.ListGateKeyName.Add("King's Slate");
+                new int[] { DungeonSoundNumbers.AmbientDeepDungeon }, SunMoonTempleArrivalOffset, KingsCurseFloor);
+            Setup.AddGateKey("King's Slate", 202);
             Setup.ListSceneMap.Add(new DungeonSceneMap(MuskaRackaSceneMap, MuskaRackaSceneFolder, true, null));
             Setup.ListSceneMap.Add(new DungeonSceneMap(MuskaRackaTownMap, MuskaRackaTownFolder, true, GeoramaTown.CreateMuskaRacka()));
+            // The chamber's ship is a BUILD line and its scripts count it with the GROUND ones (part 3), as a walkable map does.
+            Setup.ListSceneMap.Add(new DungeonSceneMap(MoonShipChamberSceneMap, MoonShipChamberSceneFolder, true, null));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(MoonShipRiseSceneMap, MoonShipRiseSceneFolder));
+            Setup.ListSceneMap.Add(new DungeonSceneMap(MoonShipFlightSceneMap, MoonShipFlightSceneFolder));
             Setup.LeaveMapNumber = MuskaRackaSceneMap;
             Setup.ListFloorScene.AddRange(ArraySunMoonTempleFloorScene);
             Setup.ListRoomGateObjectName.AddRange(new string[] { "ndoor_r", "ndoor_ar", "ndoor_l", "ndoor_al", "ndoor_on", "ndoor_off" });
@@ -2000,8 +2186,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             JoeFloor.ListOpenHeldProgram.Add(JoeGateProgram);
             JoeFloor.ListOpenOnProgram.Add(JoeFightProgram);
             DungeonFloorSetup Setup = new DungeonFloorSetup("Moon Sea", MoonSeaNumber, DefaultMonsterCount, 104, 104,
-                new int[] { DungeonSoundNumbers.AmbientDeepDungeon }, MoonSeaArrivalOffset, Vector3.Zero, JoeFloor);
-            Setup.ListGateKeyName.Add("Gun Powder");
+                new int[] { DungeonSoundNumbers.AmbientDeepDungeon }, MoonSeaArrivalOffset, JoeFloor);
+            Setup.AddGateKey("Gun Powder", 203);
             Setup.ListSceneMap.Add(new DungeonSceneMap(YellowDropsSceneMap, YellowDropsSceneFolder, true, null));
             Setup.ListSceneMap.Add(new DungeonSceneMap(RobotInsideSceneMap, RobotInsideSceneFolder));
             Setup.ListSceneMap.Add(new DungeonSceneMap(MoonSeaEntranceSceneMap, MoonSeaEntranceSceneFolder, true, null));
@@ -2083,8 +2269,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EndingFloor.StageStory = DarkGenieEndingStory;
             GenieFloor.ListNextStage.Add(EndingFloor);
             DungeonFloorSetup Setup = new DungeonFloorSetup("Gallery of Time", GalleryOfTimeNumber, DefaultMonsterCount, 105, 105,
-                new int[] { DungeonSoundNumbers.AmbientDeepDungeon }, GalleryOfTimeArrivalOffset, GalleryOfTimeGateOffset, GenieFloor);
-            Setup.ListGateKeyName.Add("Clock Hands");
+                new int[] { DungeonSoundNumbers.AmbientDeepDungeon }, GalleryOfTimeArrivalOffset, GenieFloor);
+            Setup.AddGateKey("Clock Hands", 204);
             Setup.ListRoomGateObjectName.AddRange(ArrayGalleryOfTimeRoomGateObjectName);
             Setup.ListCharacterPartRule.Add(new DungeonCharacterPartRule(3, 0, GalleryOfTimeGoroDoorMaximumRoll, 1, DungeonFloorLayout.CharacterGoro));
             Setup.ListCharacterPartRule.Add(new DungeonCharacterPartRule(4, 0, GalleryOfTimeRubyDoorMaximumRoll, 1, DungeonFloorLayout.CharacterRuby));
@@ -2160,8 +2346,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BlackKnightFloor.StartProgramStory = BlackKnightDefeatStory;
             BlackKnightFloor.SetStartPosition(BlackKnightEmptyFloorPosition, 0f);
             DungeonFloorSetup Setup = new DungeonFloorSetup("Demon Shaft", DemonShaftNumber, DefaultMonsterCount, ArrayDemonShaftSoundSet[0], DemonShaftMusicSet,
-                new int[] { DungeonSoundNumbers.AmbientWater, DungeonSoundNumbers.AmbientDeepDungeon }, Vector3.Zero, Vector3.Zero, BlackKnightFloor);
-            Setup.ListGateKeyName.Add("Black Knight Crest");
+                new int[] { DungeonSoundNumbers.AmbientWater, DungeonSoundNumbers.AmbientDeepDungeon }, Vector3.Zero, BlackKnightFloor);
+            Setup.AddGateKey("Black Knight Crest", 206);
             Setup.ListRoomGateObjectName.AddRange(ArrayDemonShaftRoomGateObjectName);
             Setup.HasCharacterParts = false;
             Setup.ListFloorStartFunction.Add(DemonShaftRoomGateResetFunction);

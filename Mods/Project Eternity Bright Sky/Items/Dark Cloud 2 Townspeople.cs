@@ -30,7 +30,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                DarkCloud2Townsperson NewTownsperson = new DarkCloud2Townsperson(ActiveStatement.GetInteger(0), ActiveStatement.GetText(1));
+                DarkCloud2Townsperson NewTownsperson = new DarkCloud2Townsperson(ActiveStatement.GetInteger(0), ActiveStatement.GetText(1),
+                    ActiveStatement.GetText(2));
+                NewTownsperson.ServiceCount = ActiveStatement.GetInteger(3);
                 NewTownsperson.AbilityNumber = ActiveStatement.GetInteger(4);
                 NewTownsperson.MaximumPoints = ActiveStatement.GetInteger(5);
                 for (int A = 0; A < DarkCloud2Townsperson.AbilityCount; ++A)

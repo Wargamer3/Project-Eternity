@@ -30,7 +30,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly MonsterEffect Definition;
         public readonly IEffectOwner OwnerDefinition;
-        public readonly int UserId;
+        public int UserId;
         public readonly int Slot;
         public readonly CharacterModel Model;
         public readonly ActionMotion Motion;
@@ -443,6 +443,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     SetVector(Machine, A, Rotation);
                     break;
 
+                case 251: // _GET_EOH_POS(handle, &x, &y, &z)
+                    Vector3 ObjectPosition;
+                    if (Manager.GetEventObjectPosition(Machine.GetInteger(A), out ObjectPosition))
+                    {
+                        SetVector(Machine, A + 1, ObjectPosition);
+                    }
+
+                    break;
+
                 case 106: // _CHR_SET_SCALE
                     Scale = GetVector(Machine, A);
                     break;
@@ -453,6 +462,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 108: // _CHR_SET_MOTION
                     SetMotion(Machine, A, ArgumentCount);
+                    break;
+
+                case 110: // _CHR_GET_DIR_VECTOR
+                    SetVector(Machine, A, GetFacingDirection());
                     break;
 
                 case 111: // _CHR_GET_REF_ROT
@@ -532,6 +545,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (Primitive != null)
                     {
                         Primitive.Damage = Machine.GetInteger(A);
+                    }
+
+                    break;
+
+                case 217: // _COLPRIM_GET_REVCNT(&sent back, &x, &y, &z)
+                    if (Primitive != null)
+                    {
+                        Machine.SetInteger(A, 0);
+                        if (Primitive.IsSentBack)
+                        {
+                            Machine.SetInteger(A, 1);
+                        }
+
+                        if (ArgumentCount == 4)
+                        {
+                            SetVector(Machine, A + 1, Primitive.SentBackVector);
+                        }
                     }
 
                     break;
@@ -1326,9 +1356,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Machine.SetInteger(Output, HitNumber);
         }
 
-        /// <summary>
-        /// _COLPRIM_CREATE(hit[, owner]): the effect's hit, in place of the one it had, owned by the effect's character unless another is given.
-        /// </summary>
         private void SetEffectValue(MonsterScriptMachine Machine, int A, int ArgumentCount)
         {
             int Slot = -1;
@@ -1354,6 +1381,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// _COLPRIM_CREATE(hit[, owner]): the effect's hit, in place of the one it had, owned by the effect's character unless another is given.
+        /// </summary>
         private void CreatePrimitive(MonsterScriptMachine Machine, int A, int ArgumentCount)
         {
             Manager.Primitives.Delete(Primitive);
@@ -1513,6 +1543,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static Vector3 GetReferencedVector(MonsterScriptMachine Machine, int A)
         {
             return new Vector3(Machine.GetReferencedFloat(A), Machine.GetReferencedFloat(A + 1), Machine.GetReferencedFloat(A + 2));
+        }
+
+        /// <summary>
+        /// Straight ahead, turned by the effect's own turn about X, then Y; its turn about Z does not count.
+        /// </summary>
+        private Vector3 GetFacingDirection()
+        {
+            return Vector3.TransformNormal(Vector3.UnitZ, Matrix.CreateRotationX(Rotation.X) * Matrix.CreateRotationY(Rotation.Y));
         }
 
         private static void SetVector(MonsterScriptMachine Machine, int A, Vector3 Value)

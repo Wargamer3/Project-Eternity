@@ -78,10 +78,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).ListNeutralizeType.AddRange(ArrayNeutralizeType);
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).NeutralizeSignOperator = _SignOperator;
             string NeutralizedPercent = Params.ActiveParser.Evaluate(_Value);
-            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).NeutralizeValue = NeutralizedPercent;
+            CardAbilities Abilities = LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
+            Abilities.ListNeutralization.Add(new DamageNeutralization(ArrayNeutralizeType, _SignOperator, NeutralizedPercent));
 
             return GetNeutralizationLabel(NeutralizedPercent);
         }

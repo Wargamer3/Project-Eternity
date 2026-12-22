@@ -980,5 +980,32 @@ namespace ProjectEternity.GUI
 
             System.Diagnostics.Process.Start("explorer.exe", Path.GetDirectoryName(Path.GetFullPath(NewItemPath)));
         }
+
+        /// <summary>
+        /// Closes the open editors first, as they would otherwise go away without asking to save. One that stays open keeps this window open.
+        /// </summary>
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+
+            List<Form> ListOpenForm = new List<Form>();
+            foreach (Form OpenForm in Application.OpenForms)
+            {
+                if (OpenForm != this)
+                {
+                    ListOpenForm.Add(OpenForm);
+                }
+            }
+
+            foreach (Form ClosingForm in ListOpenForm)
+            {
+                ClosingForm.Close();
+                if (ClosingForm.Visible)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+            }
+        }
     }
 }

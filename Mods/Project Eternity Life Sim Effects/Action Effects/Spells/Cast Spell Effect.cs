@@ -21,8 +21,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        // A spell another spell of the owner grants while it lasts, as a breath of smoke after eating fire, is cast through that spell.
         private CastableSpell CreateCastableSpell()
         {
+            ActiveSpell GrantingSpell = Params.Owner.ActiveSpells.GetGrantingSpell(LoadedSpell.RelativePath);
+            if (GrantingSpell != null)
+            {
+                return new CastableSpell(Params.Owner, LoadedSpell, GrantingSpell);
+            }
+
             return new CastableSpell(Params.Owner, LoadedSpell);
         }
 
@@ -32,6 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The spell with the option the AI casts it with: the first one the spell offers. It amps a psi cantrip while it has a Focus Point, as it spends the most actions.
+        // Used on a section of a barrier, a spell that can target one is cast at it.
         private CastableSpell CreateAICastableSpell()
         {
             CastableSpell SpellToCast = CreateCastableSpell();
@@ -43,10 +51,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListCastChoice = SpellToCast.GetCastChoices();
             if (ListCastChoice.Count > 0)
             {
-                return SpellToCast.CreateWithChoice(ListCastChoice[0]);
+                SpellToCast = SpellToCast.CreateWithChoice(ListCastChoice[0]);
             }
 
-            return SpellToCast;
+            return SpellAimAI.CreateAimedAI(Params, SpellToCast);
         }
 
         // In an encounter, the spell needs its actions, and a spell cast in minutes cannot be cast, nor a reaction spell, cast when its trigger happens
@@ -109,10 +117,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            // A barrier with options, as the metal of a wall, is placed once its option is chosen (ActionPanelOverworldEncounterSpellCastChoice).
+            if (SpellToCast.NeedsPlacement() && SpellToCast.GetCastChoices().Count == 0)
+            {
+                Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterSpellBarrier(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
+                    Encounter, SpellUser, Capability, SpellToCast, ActionCost));
+                return;
+            }
+
             List<string> ListCastChoice = SpellToCast.GetCastChoices();
             List<int> ListActionsSpent = GetActionsSpentChoices(Capability, SpellToCast);
             bool CanAmp = SpellToCast.CanAmp();
-            if (ListCastChoice.Count == 0 && ListActionsSpent.Count == 1 && !CanAmp && !SpellToCast.CanCastAtGuessedSpace(ListActionsSpent[0]))
+            if (ListCastChoice.Count == 0 && ListActionsSpent.Count == 1 && !CanAmp && !SpellToCast.CanCastAtGuessedSpace(ListActionsSpent[0])
+                && !CanCastAtSection(Encounter, SpellToCast, ListActionsSpent[0]))
             {
                 Params.User.ActionHolder.AddToPanelListAndSelect(ActionPanelOverworldEncounterSpellTargets.CreateTargetPanel(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
                     Encounter, SpellUser, Capability, SpellToCast, ListActionsSpent[0], ActionCost));
@@ -143,6 +160,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AddGuessedSpaceChoices(ListChoicePanel, Encounter, Capability, SpellToCast, ListActionsSpent, ListCastChoice, Discount);
+            AddSectionChoices(ListChoicePanel, Encounter, Capability, SpellToCast, ListActionsSpent, ListCastChoice, Discount);
 
             // The amp may offer its own options, such as the size of an amped cone.
             if (CanAmp)
@@ -188,6 +206,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // A spell that can target an object can be cast at a section of a spell's barrier in its reach, as a wall of force to disintegrate.
+        private void AddSectionChoices(List<ActionPanel> ListChoicePanel, OverworldEncounter Encounter, CharacterCapability Capability, CastableSpell SpellToCast,
+            List<int> ListActionsSpent, List<string> ListCastChoice, int Discount)
+        {
+            foreach (int ActionsSpent in ListActionsSpent)
+            {
+                foreach (string CastChoice in ListCastChoice)
+                {
+                    CastableSpell ChosenSpell = SpellToCast.CreateWithChoice(CastChoice);
+                    if (CanCastAtSection(Encounter, ChosenSpell, ActionsSpent))
+                    {
+                        ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellSection(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, Params.Owner,
+                            Capability, ChosenSpell, ActionsSpent, ActionsSpent - Discount));
+                    }
+                }
+            }
+        }
+
+        private bool CanCastAtSection(OverworldEncounter Encounter, CastableSpell SpellToCast, int ActionsSpent)
+        {
+            return SpellToCast.CanTargetBarrierSection(ActionsSpent) && BarrierSpellCast.GetTargets(Encounter.Fight, SpellToCast, ActionsSpent).Count > 0;
+        }
+
         // The numbers of actions the spell can be cast with: those of the spell its skills do something with and its user has left to pay, from the capability's.
         private List<int> GetActionsSpentChoices(CharacterCapability Capability, CastableSpell SpellToCast)
         {
@@ -227,19 +268,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListTownPanel));
         }
 
-        // The AI does not cast a spell that needs a destination it would choose.
+        // The AI does not cast a spell that needs a destination it would choose, nor one whose barrier it found no place for.
         public override void ActivateAutomatedAction()
         {
             CharacterCapability Capability = Params.ActivationContext.ActivatedAction;
             CastableSpell SpellToCast = CreateAICastableSpell();
-            if (SpellToCast.NeedsDestination())
+            if (SpellToCast.NeedsDestination() || (SpellToCast.Placement == null && SpellToCast.NeedsPlacement()))
             {
                 return;
             }
 
             int ActionsSpent = GetAIActionsSpent(Capability, SpellToCast);
             int ActionCost = ActionsSpent - Capability.ActionCost + Params.Owner.Combat.GetDiscountedActionCost(Capability);
-            EncounterManeuverAI.QueueAIManeuver(Params, new CastSpellManeuver(SpellToCast, ActionsSpent), ActionCost);
+            EncounterManeuverAI.QueueAIManeuverAt(Params, new CastSpellManeuver(SpellToCast, ActionsSpent), SpellAimAI.GetTargetAI(Params, SpellToCast, ActionsSpent), ActionCost);
         }
 
         /// <summary>
@@ -249,12 +290,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             CharacterCapability Capability = Params.ActivationContext.ActivatedAction;
             CastableSpell SpellToCast = CreateAICastableSpell();
+            if (SpellToCast.Placement == null && SpellToCast.NeedsPlacement())
+            {
+                return true;
+            }
+
             int ActionsSpent = GetAIActionsSpent(Capability, SpellToCast);
             return SpellCastAIPreview.PreviewSpellCastAI(Params, SpellToCast, new CastSpellManeuver(SpellToCast, ActionsSpent), ActionsSpent);
         }
 
         public override void OnEquip()
         {
+            Params.Owner.Combat.AddSpellCapability(Params.ActivationContext.ActivatedAction);
         }
 
         public override void DoWrite(BinaryWriter BW)

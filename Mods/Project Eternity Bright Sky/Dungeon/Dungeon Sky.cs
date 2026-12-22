@@ -16,7 +16,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class DungeonSky
     {
         private const float FramesPerSecond = 60f;
-        private const string PackSuffix = ".pak";
+        private const string PackName = "/mds.pak";
         private const float SunHeight = 2100f;
         private const float SunRootTurn = 0.5f;
         private const float SunTurnLimit = 1.57f;
@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly string[] ArraySunNodeName;
         private float Frames;
 
-        public DungeonSky(GraphicsDevice g, ContentManager Content, DungeonPartSet PartSet, List<string> ListMissingModelPath)
+        public DungeonSky(GraphicsDevice g, ContentManager Content, DungeonPartSet PartSet, string MapFolder, List<string> ListMissingModelPath)
         {
             this.PartSet = PartSet;
             ArraySkyModel = new CharacterModel[DungeonPartSet.SkyCount - 1];
@@ -61,7 +61,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ArraySkyModel[S] = null;
                 ArraySkyTexture[S] = null;
-                string ModelPath = GetModelPath(PartSet.ArraySkyPath[S]);
+                string ModelPath = GetModelPath(MapFolder, PartSet.ArraySkyPath[S]);
                 if (ModelPath.Length == 0)
                 {
                     continue;
@@ -94,7 +94,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ArraySunModel[S] = null;
                 ArraySunNodeName[S] = string.Empty;
-                string SunPath = GetModelPath(PartSet.ArraySunPath[S]);
+                string SunPath = GetModelPath(MapFolder, PartSet.ArraySunPath[S]);
                 if (SunPath.Length == 0)
                 {
                     continue;
@@ -120,7 +120,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             SkyBack = null;
-            string BackPath = GetModelPath(PartSet.ArraySkyPath[DungeonPartSet.SkyBackIndex]);
+            string BackPath = GetModelPath(MapFolder, PartSet.ArraySkyPath[DungeonPartSet.SkyBackIndex]);
             if (BackPath.Length > 0)
             {
                 if (File.Exists(BackPath))
@@ -151,10 +151,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// A SKY line's model in the game's data (gedit/s09/mds/e03s01_0.mds) as the import writes it: a member of the folder's pack
-        /// (gedit/s09/mds.pak__e03s01_0.mds.glb). Empty for an empty path.
+        /// A SKY line's model as the import writes it: the member of that name in the map's own pack (gedit/s09/mds.pak__e03s01_0.mds.glb), the
+        /// only one LoadGroundData reads whatever folder the line gives (Goro's house gives gedit/test). Empty for an empty path.
         /// </summary>
-        public static string GetModelPath(string GamePath)
+        public static string GetModelPath(string MapFolder, string GamePath)
         {
             if (GamePath.Length == 0)
             {
@@ -167,7 +167,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return string.Empty;
             }
 
-            return BrightSkyContent.GetPackedModelPath(GamePath.Substring(0, SlashIndex) + PackSuffix, GamePath.Substring(SlashIndex + 1));
+            return BrightSkyContent.GetPackedModelPath(MapFolder + PackName, GamePath.Substring(SlashIndex + 1));
         }
 
         /// <summary>

@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<PlayerCharacter> ListChosenTarget;
 
         public CastSpellManeuver(CastableSpell SpellToCast, int ActionsSpent)
-            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), false, SpellToCast.CanTargetSelf())
+            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), false, SpellToCast.CanTargetSelf(), SpellToCast.TargetsCorpse(ActionsSpent))
         {
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;
@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public CastSpellManeuver(CastableSpell SpellToCast, int ActionsSpent, List<PlayerCharacter> ListChosenTarget)
-            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), false, SpellToCast.CanTargetSelf())
+            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), false, SpellToCast.CanTargetSelf(), SpellToCast.TargetsCorpse(ActionsSpent))
         {
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;

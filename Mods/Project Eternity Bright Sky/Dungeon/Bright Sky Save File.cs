@@ -6,15 +6,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// One of the twelve save files (darkcloud0 to darkcloud11 on the memory card) as its board shows it (SAVEDATA_INFO, GetSaveFileInfoFromMc):
-    /// whether it holds a save, the play time in frames, the party's size, the map the game resumes on (the game's map_no, from 0) and the
-    /// times the dungeons were entered. The files live in User data/Saves/Bright Sky; the header comes first, then the game (BrightSkySaveData),
+    /// whether it holds a save, the leader's name, the play time in frames, the party's size, the map the game resumes on (the game's map_no,
+    /// from 0) and the times the dungeons were entered. The files live in User data/Saves/Bright Sky; the header comes first, then the game (BrightSkySaveData),
     /// and the number of the file last saved or loaded (config[17]) is kept beside them.
     /// </summary>
     public class BrightSkySaveFile
     {
         public const string DirectoryPath = "User data/Saves/Bright Sky";
         public const string Signature = "Bright Sky Save";
-        public const int Format = 4;
+        public const int Format = 6;
         public const int FileCount = 12;
 
         /// <summary>
@@ -36,6 +36,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly int Slot;
         public readonly bool IsPresent;
+        public readonly string LeaderName;
         public readonly int PlayFrames;
         public readonly int PartySize;
         public readonly int MapNumber;
@@ -47,14 +48,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         public BrightSkySaveFile(int Slot)
-            : this(Slot, false, 0, 0, 0, 0)
+            : this(Slot, false, string.Empty, 0, 0, 0, 0)
         {
         }
 
-        public BrightSkySaveFile(int Slot, bool IsPresent, int PlayFrames, int PartySize, int MapNumber, int DungeonCount)
+        public BrightSkySaveFile(int Slot, bool IsPresent, string LeaderName, int PlayFrames, int PartySize, int MapNumber, int DungeonCount)
         {
             this.Slot = Slot;
             this.IsPresent = IsPresent;
+            this.LeaderName = LeaderName;
             this.PlayFrames = PlayFrames;
             this.PartySize = PartySize;
             this.MapNumber = MapNumber;
@@ -78,6 +80,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             BW.Write(Signature);
             BW.Write(Format);
+            BW.Write(LeaderName);
             BW.Write(PlayFrames);
             BW.Write(PartySize);
             BW.Write(MapNumber);
@@ -94,11 +97,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return new BrightSkySaveFile(Slot);
             }
 
+            string LeaderName = BR.ReadString();
             int PlayFrames = BR.ReadInt32();
             int PartySize = BR.ReadInt32();
             int MapNumber = BR.ReadInt32();
             int DungeonCount = BR.ReadInt32();
-            return new BrightSkySaveFile(Slot, true, PlayFrames, PartySize, MapNumber, DungeonCount);
+            return new BrightSkySaveFile(Slot, true, LeaderName, PlayFrames, PartySize, MapNumber, DungeonCount);
         }
 
         /// <summary>

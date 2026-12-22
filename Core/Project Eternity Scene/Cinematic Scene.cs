@@ -23,16 +23,23 @@ namespace ProjectEternity.Core.Scene
         public SceneFog Fog;
         public readonly List<SceneAudio> ListAudio;
         public readonly List<SceneModel> ListModel;
+        public readonly List<SceneWorldModel> ListWorldModel;
         public readonly List<SceneCameraCut> ListCameraCut;
         public readonly List<SceneVectorKey> ListCameraPosition;
         public readonly List<SceneVectorKey> ListCameraTarget;
         public readonly List<SceneCameraLens> ListCameraLens;
+        public readonly List<SceneCameraRoll> ListCameraRoll;
+        public readonly List<SceneCameraFollow> ListCameraFollow;
+        public readonly List<SceneCameraFocus> ListCameraFocus;
         public readonly List<SceneVectorKey> ListPosition;
         public readonly List<SceneVectorKey> ListScale;
         public readonly List<SceneModelClip> ListModelClip;
+        public readonly List<SceneGesture> ListGesture;
         public readonly List<SceneRotation> ListRotation;
         public readonly List<SceneAnimation> ListAnimation;
         public readonly List<SceneTexture> ListTexture;
+        public readonly List<SceneMouthTexture> ListMouthTexture;
+        public readonly List<SceneMouthKey> ListMouthKey;
         public readonly List<SceneMaterialUvKey> ListMaterialUv;
         public readonly List<SceneOverlay> ListOverlay;
         public readonly List<SceneVideo> ListVideo;
@@ -40,28 +47,40 @@ namespace ProjectEternity.Core.Scene
         public readonly List<SceneLight> ListLight;
         public readonly List<ScenePointLight> ListPointLight;
         public readonly List<SceneObjectFog> ListObjectFog;
+        public readonly List<SceneShadow> ListShadow;
         public readonly List<SceneTransparency> ListTransparency;
         public readonly List<SceneFade> ListFade;
+        public readonly List<SceneColorGrade> ListColorGrade;
         public readonly List<SceneShake> ListShake;
         public readonly List<SceneLightingTransition> ListLightingTransition;
         public readonly List<SceneSignalWait> ListSignalWait;
         public readonly List<SceneDialogue> ListDialogue;
+        public readonly List<SceneSection> ListSection;
         public readonly List<SceneEvent> ListCustomEvent;
+        // Settings read before the scene is complete, until GiveKeySettings.
+        private readonly List<SceneKeySetting> ListReadKeySetting;
 
         public CinematicScene()
         {
             NextScene = new SceneNextScene();
             ListModel = new List<SceneModel>();
+            ListWorldModel = new List<SceneWorldModel>();
             ListCameraCut = new List<SceneCameraCut>();
             ListCameraPosition = new List<SceneVectorKey>();
             ListCameraTarget = new List<SceneVectorKey>();
             ListCameraLens = new List<SceneCameraLens>();
+            ListCameraRoll = new List<SceneCameraRoll>();
+            ListCameraFollow = new List<SceneCameraFollow>();
+            ListCameraFocus = new List<SceneCameraFocus>();
             ListPosition = new List<SceneVectorKey>();
             ListScale = new List<SceneVectorKey>();
             ListModelClip = new List<SceneModelClip>();
+            ListGesture = new List<SceneGesture>();
             ListRotation = new List<SceneRotation>();
             ListAnimation = new List<SceneAnimation>();
             ListTexture = new List<SceneTexture>();
+            ListMouthTexture = new List<SceneMouthTexture>();
+            ListMouthKey = new List<SceneMouthKey>();
             ListMaterialUv = new List<SceneMaterialUvKey>();
             ListOverlay = new List<SceneOverlay>();
             ListVideo = new List<SceneVideo>();
@@ -70,14 +89,18 @@ namespace ProjectEternity.Core.Scene
             ListPointLight = new List<ScenePointLight>();
             Fog = new SceneFog();
             ListObjectFog = new List<SceneObjectFog>();
+            ListShadow = new List<SceneShadow>();
             ListTransparency = new List<SceneTransparency>();
             ListFade = new List<SceneFade>();
+            ListColorGrade = new List<SceneColorGrade>();
             ListShake = new List<SceneShake>();
             ListLightingTransition = new List<SceneLightingTransition>();
             ListSignalWait = new List<SceneSignalWait>();
             ListDialogue = new List<SceneDialogue>();
+            ListSection = new List<SceneSection>();
             ListAudio = new List<SceneAudio>();
             ListCustomEvent = new List<SceneEvent>();
+            ListReadKeySetting = new List<SceneKeySetting>();
         }
 
         public static Dictionary<string, SceneEvent> LoadAllSceneEvents()
@@ -113,6 +136,8 @@ namespace ProjectEternity.Core.Scene
                     LoadedEvent.AddToScene(this);
                 }
             }
+
+            GiveKeySettings();
         }
 
         public List<SceneEvent> GetSceneEvents()
@@ -120,16 +145,23 @@ namespace ProjectEternity.Core.Scene
             List<SceneEvent> ListSceneEvent = new List<SceneEvent>();
             ListSceneEvent.Add(Fog);
             ListSceneEvent.AddRange(ListModel);
+            ListSceneEvent.AddRange(ListWorldModel);
             ListSceneEvent.AddRange(ListCameraCut);
             ListSceneEvent.AddRange(ListCameraPosition);
             ListSceneEvent.AddRange(ListCameraTarget);
             ListSceneEvent.AddRange(ListCameraLens);
+            ListSceneEvent.AddRange(ListCameraRoll);
+            ListSceneEvent.AddRange(ListCameraFollow);
+            ListSceneEvent.AddRange(ListCameraFocus);
             ListSceneEvent.AddRange(ListPosition);
             ListSceneEvent.AddRange(ListScale);
             ListSceneEvent.AddRange(ListModelClip);
+            ListSceneEvent.AddRange(ListGesture);
             ListSceneEvent.AddRange(ListRotation);
             ListSceneEvent.AddRange(ListAnimation);
             ListSceneEvent.AddRange(ListTexture);
+            ListSceneEvent.AddRange(ListMouthTexture);
+            ListSceneEvent.AddRange(ListMouthKey);
             ListSceneEvent.AddRange(ListMaterialUv);
             ListSceneEvent.AddRange(ListOverlay);
             ListSceneEvent.AddRange(ListVideo);
@@ -137,8 +169,10 @@ namespace ProjectEternity.Core.Scene
             ListSceneEvent.AddRange(ListLight);
             ListSceneEvent.AddRange(ListPointLight);
             ListSceneEvent.AddRange(ListObjectFog);
+            ListSceneEvent.AddRange(ListShadow);
             ListSceneEvent.AddRange(ListTransparency);
             ListSceneEvent.AddRange(ListFade);
+            ListSceneEvent.AddRange(ListColorGrade);
             ListSceneEvent.AddRange(ListShake);
             ListSceneEvent.AddRange(ListLightingTransition);
             ListSceneEvent.AddRange(ListSignalWait);
@@ -149,8 +183,304 @@ namespace ProjectEternity.Core.Scene
 
             ListSceneEvent.AddRange(ListAudio);
             ListSceneEvent.AddRange(ListDialogue);
+            ListSceneEvent.AddRange(GetKeySettings());
+            ListSceneEvent.AddRange(GetClipTimings());
+            AddDialogueMotions(ListSceneEvent);
+            ListSceneEvent.AddRange(ListSection);
             ListSceneEvent.AddRange(ListCustomEvent);
             return ListSceneEvent;
+        }
+
+        private void AddDialogueMotions(List<SceneEvent> ListSceneEvent)
+        {
+            Dictionary<int, int> DicDialogueCountByFrame = new Dictionary<int, int>();
+            foreach (SceneDialogue Dialogue in ListDialogue)
+            {
+                int DialogueIndex;
+                DicDialogueCountByFrame.TryGetValue(Dialogue.Frame, out DialogueIndex);
+                DicDialogueCountByFrame[Dialogue.Frame] = DialogueIndex + 1;
+                for (int P = 0; P < Dialogue.ListPage.Count; P++)
+                {
+                    if (Dialogue.ListPage[P].HasMotion())
+                    {
+                        ListSceneEvent.Add(new SceneDialogueMotion(Dialogue.Frame, DialogueIndex, P, Dialogue.ListPage[P].Motion));
+                    }
+                }
+            }
+        }
+
+        private List<SceneMovingKey> GetMovingKeys()
+        {
+            List<SceneMovingKey> ListMovingKey = new List<SceneMovingKey>();
+            ListMovingKey.AddRange(ListCameraPosition);
+            ListMovingKey.AddRange(ListCameraTarget);
+            ListMovingKey.AddRange(ListCameraLens);
+            ListMovingKey.AddRange(ListCameraRoll);
+            ListMovingKey.AddRange(ListPosition);
+            ListMovingKey.AddRange(ListScale);
+            ListMovingKey.AddRange(ListRotation);
+            return ListMovingKey;
+        }
+
+        public void AddKeySetting(SceneKeySetting KeySetting)
+        {
+            ListReadKeySetting.Add(KeySetting);
+        }
+
+        /// <summary>
+        /// Gives the settings read from a file to their keys, once every event is read.
+        /// </summary>
+        public void GiveKeySettings()
+        {
+            if (ListReadKeySetting.Count == 0)
+            {
+                return;
+            }
+
+            Dictionary<string, List<SceneMovingKey>> DicFrameKeyByPlace = new Dictionary<string, List<SceneMovingKey>>();
+            foreach (SceneMovingKey MovingKey in GetMovingKeys())
+            {
+                string KeyPlace = MovingKey.SceneEventType + " " + MovingKey.Frame;
+                List<SceneMovingKey> ListFrameKey;
+                if (!DicFrameKeyByPlace.TryGetValue(KeyPlace, out ListFrameKey))
+                {
+                    ListFrameKey = new List<SceneMovingKey>();
+                    DicFrameKeyByPlace.Add(KeyPlace, ListFrameKey);
+                }
+
+                ListFrameKey.Add(MovingKey);
+            }
+
+            foreach (SceneKeySetting KeySetting in ListReadKeySetting)
+            {
+                KeySetting.GiveToKey(DicFrameKeyByPlace[KeySetting.KeyType + " " + KeySetting.Frame][KeySetting.KeyIndex]);
+            }
+
+            ListReadKeySetting.Clear();
+        }
+
+        /// <summary>
+        /// The easings and speeds a file stores beside the keys, for the keys that have one.
+        /// </summary>
+        public List<SceneEvent> GetKeySettings()
+        {
+            List<SceneEvent> ListKeySetting = new List<SceneEvent>();
+            Dictionary<string, Dictionary<int, int>> DicKeyCountByFrameByType = new Dictionary<string, Dictionary<int, int>>();
+            foreach (SceneMovingKey MovingKey in GetMovingKeys())
+            {
+                Dictionary<int, int> DicKeyCountByFrame;
+                if (!DicKeyCountByFrameByType.TryGetValue(MovingKey.SceneEventType, out DicKeyCountByFrame))
+                {
+                    DicKeyCountByFrame = new Dictionary<int, int>();
+                    DicKeyCountByFrameByType.Add(MovingKey.SceneEventType, DicKeyCountByFrame);
+                }
+
+                int KeyIndex;
+                DicKeyCountByFrame.TryGetValue(MovingKey.Frame, out KeyIndex);
+                DicKeyCountByFrame[MovingKey.Frame] = KeyIndex + 1;
+                if (MovingKey.Easing != SceneKeyEasing.Easings.Linear)
+                {
+                    ListKeySetting.Add(new SceneKeyEasing(MovingKey.Frame, MovingKey.SceneEventType, KeyIndex, MovingKey.Easing));
+                }
+
+                if (MovingKey.ArrivalSpeed.Length > 0 || MovingKey.DepartureSpeed.Length > 0)
+                {
+                    ListKeySetting.Add(new SceneKeySpeed(MovingKey.Frame, MovingKey.SceneEventType, KeyIndex, MovingKey.ArrivalSpeed, MovingKey.DepartureSpeed));
+                }
+            }
+
+            return ListKeySetting;
+        }
+
+        /// <summary>
+        /// The timings a file stores beside the model clips, for the clips that have one.
+        /// </summary>
+        public List<SceneClipTiming> GetClipTimings()
+        {
+            List<SceneClipTiming> ListClipTiming = new List<SceneClipTiming>();
+            Dictionary<int, int> DicClipCountByFrame = new Dictionary<int, int>();
+            foreach (SceneModelClip ModelClip in ListModelClip)
+            {
+                int ClipIndex;
+                DicClipCountByFrame.TryGetValue(ModelClip.Frame, out ClipIndex);
+                DicClipCountByFrame[ModelClip.Frame] = ClipIndex + 1;
+                if (ModelClip.HasTiming())
+                {
+                    ListClipTiming.Add(new SceneClipTiming(ModelClip.Frame, ClipIndex, ModelClip.Speed, ModelClip.ClipStartFrame, ModelClip.HoldDuringBlend));
+                }
+            }
+
+            return ListClipTiming;
+        }
+
+        public SceneModelClip GetModelClipOnFrame(int Frame, int ClipIndex)
+        {
+            List<SceneModelClip> ListFrameClip = new List<SceneModelClip>();
+            foreach (SceneModelClip ModelClip in ListModelClip)
+            {
+                if (ModelClip.Frame == Frame)
+                {
+                    ListFrameClip.Add(ModelClip);
+                }
+            }
+
+            return ListFrameClip[ClipIndex];
+        }
+
+        /// <summary>
+        /// The key that opens or closes the mouth of a model on that frame; null before its first one.
+        /// </summary>
+        public SceneMouthKey GetMouthKey(string ModelName, double Frame)
+        {
+            SceneMouthKey ActiveKey = null;
+            foreach (SceneMouthKey MouthKey in ListMouthKey)
+            {
+                if (MouthKey.ModelName == ModelName && MouthKey.Frame <= Frame && (ActiveKey == null || MouthKey.Frame >= ActiveKey.Frame))
+                {
+                    ActiveKey = MouthKey;
+                }
+            }
+
+            return ActiveKey;
+        }
+
+        public bool HasMouthKeyAfter(string ModelName, double Frame)
+        {
+            foreach (SceneMouthKey MouthKey in ListMouthKey)
+            {
+                if (MouthKey.ModelName == ModelName && MouthKey.Frame > Frame)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Whether a model with mouth textures says a dialogue page.
+        /// </summary>
+        public bool ModelSaysPage(string ModelName, SceneDialoguePage Page)
+        {
+            if (Page.SpeakerSource == SceneDialoguePage.SpeakerSources.StoryPlayer)
+            {
+                foreach (SceneModel ModelPlacement in ListModel)
+                {
+                    if (ModelPlacement.Name == ModelName)
+                    {
+                        return ModelPlacement.UseStoryPlayerModel;
+                    }
+                }
+
+                return false;
+            }
+
+            string SpeakerName = ModelName;
+            foreach (SceneMouthTexture MouthTexture in ListMouthTexture)
+            {
+                if (MouthTexture.ModelName == ModelName && MouthTexture.Speaker.Length > 0)
+                {
+                    SpeakerName = MouthTexture.Speaker;
+                }
+            }
+
+            return Page.Speaker == SpeakerName;
+        }
+
+        public SceneDialogue GetDialogueOnFrame(int Frame, int DialogueIndex)
+        {
+            List<SceneDialogue> ListFrameDialogue = new List<SceneDialogue>();
+            foreach (SceneDialogue Dialogue in ListDialogue)
+            {
+                if (Dialogue.Frame == Frame)
+                {
+                    ListFrameDialogue.Add(Dialogue);
+                }
+            }
+
+            return ListFrameDialogue[DialogueIndex];
+        }
+
+        /// <summary>
+        /// The events a dialogue page's timeline can hold: those moving the cameras and the objects of the stage, the sounds, and the faces.
+        /// </summary>
+        public List<SceneEvent> GetMotionEvents()
+        {
+            List<SceneEvent> ListMotionEvent = new List<SceneEvent>();
+            ListMotionEvent.AddRange(ListCameraCut);
+            ListMotionEvent.AddRange(ListCameraPosition);
+            ListMotionEvent.AddRange(ListCameraTarget);
+            ListMotionEvent.AddRange(ListCameraLens);
+            ListMotionEvent.AddRange(ListCameraRoll);
+            ListMotionEvent.AddRange(ListCameraFollow);
+            ListMotionEvent.AddRange(ListCameraFocus);
+            ListMotionEvent.AddRange(ListColorGrade);
+            ListMotionEvent.AddRange(ListPosition);
+            ListMotionEvent.AddRange(ListScale);
+            ListMotionEvent.AddRange(ListRotation);
+            ListMotionEvent.AddRange(ListModelClip);
+            ListMotionEvent.AddRange(ListGesture);
+            ListMotionEvent.AddRange(ListAudio);
+            ListMotionEvent.AddRange(ListTexture);
+            ListMotionEvent.AddRange(ListMouthKey);
+            return ListMotionEvent;
+        }
+
+        /// <summary>
+        /// The frame of the last motion event, or the last clip end or camera transition end after it.
+        /// </summary>
+        public int GetMotionLength()
+        {
+            int MotionLength = 0;
+            foreach (SceneEvent MotionEvent in GetMotionEvents())
+            {
+                MotionLength = Math.Max(MotionLength, MotionEvent.Frame);
+            }
+
+            foreach (SceneModelClip ModelClip in ListModelClip)
+            {
+                MotionLength = Math.Max(MotionLength, ModelClip.EndFrame);
+            }
+
+            foreach (SceneGesture Gesture in ListGesture)
+            {
+                MotionLength = Math.Max(MotionLength, Gesture.Frame + Gesture.Duration);
+            }
+
+            foreach (SceneCameraFollow FollowCue in ListCameraFollow)
+            {
+                MotionLength = Math.Max(MotionLength, FollowCue.Frame + FollowCue.BlendFrames);
+            }
+
+            foreach (SceneCameraFocus FocusCue in ListCameraFocus)
+            {
+                MotionLength = Math.Max(MotionLength, FocusCue.Frame + FocusCue.BlendFrames);
+            }
+
+            foreach (SceneColorGrade ColorCue in ListColorGrade)
+            {
+                MotionLength = Math.Max(MotionLength, ColorCue.Frame + ColorCue.BlendFrames);
+            }
+
+            return MotionLength;
+        }
+
+        /// <summary>
+        /// A scene with only the motion events that come after that frame.
+        /// </summary>
+        public CinematicScene CreateMotionAfter(int Frame)
+        {
+            CinematicScene LaterMotion = new CinematicScene();
+            LaterMotion.FrameCount = FrameCount;
+            foreach (SceneEvent MotionEvent in GetMotionEvents())
+            {
+                if (MotionEvent.Frame > Frame)
+                {
+                    MotionEvent.AddToScene(LaterMotion);
+                }
+            }
+
+            return LaterMotion;
         }
 
         public void Save(string ScenePath)
@@ -208,6 +538,30 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
+            foreach (SceneCameraRoll RollKey in ListCameraRoll)
+            {
+                if (!CueFitsLength(RollKey.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneCameraFollow FollowCue in ListCameraFollow)
+            {
+                if (!CueFitsLength(FollowCue.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneCameraFocus FocusCue in ListCameraFocus)
+            {
+                if (!CueFitsLength(FocusCue.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
             if (!TransformKeysFitLength(ListCameraPosition) || !TransformKeysFitLength(ListCameraTarget) || !TransformKeysFitLength(ListPosition) || !TransformKeysFitLength(ListScale))
             {
                 return false;
@@ -240,6 +594,22 @@ namespace ProjectEternity.Core.Scene
             foreach (SceneTexture TextureCue in ListTexture)
             {
                 if (TextureCue.Frame < 0 || TextureCue.Frame >= FrameCount)
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneMouthTexture MouthTexture in ListMouthTexture)
+            {
+                if (!CueFitsLength(MouthTexture.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneMouthKey MouthKey in ListMouthKey)
+            {
+                if (!CueFitsLength(MouthKey.Frame, -1))
                 {
                     return false;
                 }
@@ -301,9 +671,33 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
+            foreach (SceneShadow ShadowCue in ListShadow)
+            {
+                if (ShadowCue.Frame < 0 || ShadowCue.Frame >= FrameCount)
+                {
+                    return false;
+                }
+            }
+
             foreach (SceneTransparency TransparencyCue in ListTransparency)
             {
                 if (TransparencyCue.Frame < 0 || TransparencyCue.Frame >= FrameCount)
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneGesture Gesture in ListGesture)
+            {
+                if (!CueFitsLength(Gesture.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneColorGrade ColorCue in ListColorGrade)
+            {
+                if (!CueFitsLength(ColorCue.Frame, -1))
                 {
                     return false;
                 }
@@ -349,11 +743,27 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
+            foreach (SceneSection Section in ListSection)
+            {
+                if (!CueFitsLength(Section.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
             foreach (SceneDialogue DialogueCue in ListDialogue)
             {
                 if (DialogueCue.Frame < 0 || DialogueCue.Frame >= FrameCount)
                 {
                     return false;
+                }
+
+                foreach (SceneDialoguePage Page in DialogueCue.ListPage)
+                {
+                    if (Page.HasMotion() && !Page.Motion.CuesFitLength())
+                    {
+                        return false;
+                    }
                 }
             }
 
@@ -545,7 +955,7 @@ namespace ProjectEternity.Core.Scene
             Vector3 PreviousCoordinates = ReadVector(PreviousKey.Coordinates, InitialCoordinates);
             if (NextKey != null && !NextKey.Cut)
             {
-                float Progress = (Frame - PreviousKey.Frame) / (NextKey.Frame - PreviousKey.Frame);
+                float Progress = SceneKeyEasing.GetProgress(NextKey.Easing, (Frame - PreviousKey.Frame) / (NextKey.Frame - PreviousKey.Frame));
                 return Vector3.Lerp(PreviousCoordinates, ReadVector(NextKey.Coordinates, InitialCoordinates), Progress);
             }
 
@@ -602,7 +1012,7 @@ namespace ProjectEternity.Core.Scene
             Quaternion Facing = PreviousKey.GetOrientation();
             if (NextKey != null && !NextKey.Cut)
             {
-                float Progress = (Frame - PreviousKey.Frame) / (NextKey.Frame - PreviousKey.Frame);
+                float Progress = SceneKeyEasing.GetProgress(NextKey.Easing, (Frame - PreviousKey.Frame) / (NextKey.Frame - PreviousKey.Frame));
                 return Quaternion.Slerp(Facing, NextKey.GetOrientation(), Progress);
             }
 
@@ -657,23 +1067,23 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            return InterpolateFieldOfView(PreviousKey, NextKey, Frame);
+            return InterpolateCameraValue(PreviousKey, NextKey, DefaultFieldOfView, Frame);
         }
 
-        public static float InterpolateFieldOfView(SceneCameraLens PreviousKey, SceneCameraLens NextKey, float Frame)
+        public static float InterpolateCameraValue(SceneCameraValueKey PreviousKey, SceneCameraValueKey NextKey, float InitialValue, float Frame)
         {
             if (PreviousKey == null)
             {
-                return DefaultFieldOfView;
+                return InitialValue;
             }
 
             if (NextKey != null && !NextKey.Cut)
             {
-                float Progress = (Frame - PreviousKey.Frame) / (NextKey.Frame - PreviousKey.Frame);
-                return MathHelper.Lerp(PreviousKey.FieldOfView, NextKey.FieldOfView, Progress);
+                float Progress = SceneKeyEasing.GetProgress(NextKey.Easing, (Frame - PreviousKey.Frame) / (NextKey.Frame - PreviousKey.Frame));
+                return MathHelper.Lerp(PreviousKey.GetValue(), NextKey.GetValue(), Progress);
             }
 
-            return PreviousKey.FieldOfView;
+            return PreviousKey.GetValue();
         }
     }
 
@@ -1014,7 +1424,7 @@ namespace ProjectEternity.Core.Scene
         #endregion
     }
 
-    public sealed class SceneCameraLens : SceneEvent
+    public sealed class SceneCameraLens : SceneCameraValueKey
     {
         private int _Frame;
         private string _CameraName = "Camera 1";
@@ -1024,6 +1434,11 @@ namespace ProjectEternity.Core.Scene
         public SceneCameraLens()
             : base("CameraLens")
         {
+        }
+
+        public override float GetValue()
+        {
+            return _FieldOfView;
         }
 
         public override void Load(BinaryReader BR)
@@ -1070,7 +1485,7 @@ namespace ProjectEternity.Core.Scene
         [Category("Scene")]
         [Description("Name of the camera whose lens this key controls.")]
         [DefaultValue("Camera 1")]
-        public string CameraName
+        public override string CameraName
         {
             get
             {
@@ -1104,7 +1519,7 @@ namespace ProjectEternity.Core.Scene
         [Category("Scene")]
         [Description("Set the field of view immediately instead of interpolating from the previous key.")]
         [DefaultValue(false)]
-        public bool Cut
+        public override bool Cut
         {
             get
             {
@@ -1119,7 +1534,7 @@ namespace ProjectEternity.Core.Scene
         #endregion
     }
 
-    public abstract class SceneVectorKey : SceneEvent
+    public abstract class SceneVectorKey : SceneMovingKey
     {
         private int _Frame;
         private string _ObjectName = "";
@@ -1203,7 +1618,7 @@ namespace ProjectEternity.Core.Scene
         [Category("Scene")]
         [Description("Apply this key immediately instead of interpolating from the previous key.")]
         [DefaultValue(false)]
-        public bool Cut
+        public override bool Cut
         {
             get
             {
@@ -1299,10 +1714,35 @@ namespace ProjectEternity.Core.Scene
 
         private int _BlendFrames = 0;
         private bool _Loop = true;
+        private float _Speed = 1;
+        private float _ClipStartFrame = 0;
+        private bool _HoldDuringBlend = false;
 
         public SceneModelClip()
             : base("ModelClip")
         {
+        }
+
+        /// <summary>
+        /// Whether the clip plays another way than from its start at its normal speed.
+        /// </summary>
+        public bool HasTiming()
+        {
+            return Speed != 1 || ClipStartFrame != 0 || HoldDuringBlend;
+        }
+
+        /// <summary>
+        /// The frame of the clip, at its normal speed, shown once that many frames have passed since the cue.
+        /// </summary>
+        public float GetClipFrame(float ElapsedFrames)
+        {
+            float PlayedFrames = ElapsedFrames;
+            if (HoldDuringBlend)
+            {
+                PlayedFrames = Math.Max(0, ElapsedFrames - BlendFrames);
+            }
+
+            return ClipStartFrame + PlayedFrames * Speed;
         }
 
         public override void Load(BinaryReader BR)
@@ -1433,10 +1873,55 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
+        [Category("Scene")]
+        [Description("How fast the clip plays. 1 is its normal speed, 0.5 plays it at half speed and 0 holds its first pose.")]
+        [DefaultValue(1f)]
+        public float Speed
+        {
+            get
+            {
+                return _Speed;
+            }
+            set
+            {
+                _Speed = Math.Max(0, value);
+            }
+        }
+
+        [Category("Scene")]
+        [Description("Frame of the clip to start from, counted at its normal speed. 0 plays it from its start.")]
+        [DefaultValue(0f)]
+        public float ClipStartFrame
+        {
+            get
+            {
+                return _ClipStartFrame;
+            }
+            set
+            {
+                _ClipStartFrame = Math.Max(0, value);
+            }
+        }
+
+        [Category("Scene")]
+        [Description("Keep the clip on its first pose while blending into it. It starts moving once the blend ends.")]
+        [DefaultValue(false)]
+        public bool HoldDuringBlend
+        {
+            get
+            {
+                return _HoldDuringBlend;
+            }
+            set
+            {
+                _HoldDuringBlend = value;
+            }
+        }
+
         #endregion
     }
 
-    public sealed class SceneRotation : SceneEvent
+    public sealed class SceneRotation : SceneMovingKey
     {
         private int _Frame;
         private string _ObjectName = "";
@@ -1567,7 +2052,7 @@ namespace ProjectEternity.Core.Scene
         [Category("Scene")]
         [Description("Switch to this orientation immediately instead of turning from the previous key.")]
         [DefaultValue(false)]
-        public bool Cut
+        public override bool Cut
         {
             get
             {
@@ -1772,6 +2257,19 @@ namespace ProjectEternity.Core.Scene
         public override void AddToScene(CinematicScene Scene)
         {
             Scene.ListTexture.Add(this);
+        }
+
+        /// <summary>
+        /// The same cue on another frame.
+        /// </summary>
+        public SceneTexture CopyTo(int CopyFrame)
+        {
+            SceneTexture CopiedTexture = new SceneTexture();
+            CopiedTexture.Frame = CopyFrame;
+            CopiedTexture.ModelName = ModelName;
+            CopiedTexture.Material = Material;
+            CopiedTexture.TexturePath = TexturePath;
+            return CopiedTexture;
         }
 
         #region Properties
@@ -2230,7 +2728,7 @@ namespace ProjectEternity.Core.Scene
         }
 
         [Category("Scene")]
-        [Description("Frames each character of a page takes to appear.")]
+        [Description("Frames each character of a page takes to appear. A Dialogue Text Speed track on the box replaces it.")]
         [DefaultValue(2)]
         public int RevealFramesPerCharacter
         {
@@ -2273,6 +2771,13 @@ namespace ProjectEternity.Core.Scene
         private string _PortraitAnimationPath = "";
         private int _VoiceDelay;
         private float _VoiceVolume = 1f;
+        // The camera and object keys played while this page is shown, counted from the moment it appears; null when the page has no timeline.
+        public CinematicScene Motion;
+
+        public bool HasMotion()
+        {
+            return Motion != null && Motion.GetMotionEvents().Count > 0;
+        }
 
         public string GetSpeakerName(string StoryPlayerName)
         {

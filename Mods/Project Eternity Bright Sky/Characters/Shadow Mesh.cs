@@ -147,6 +147,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArrayNodeWorld[N] = PosedModel.GetNodeMatrix(N) * World;
             }
 
+            AddTriangles(ArrayNodeWorld, ListCorner);
+        }
+
+        /// <summary>
+        /// Adds the mesh's triangles, three corners each, with each node of its file where ArrayNodeWorld puts it.
+        /// </summary>
+        public void AddTriangles(Matrix[] ArrayNodeWorld, List<Vector3> ListCorner)
+        {
             foreach (ShadowMeshPart ActivePart in ListPart)
             {
                 PosePart(ActivePart, ArrayNodeWorld);
@@ -198,7 +206,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        private static Matrix ToXna(System.Numerics.Matrix4x4 Source)
+        public static Matrix ToXna(System.Numerics.Matrix4x4 Source)
         {
             return new Matrix(Source.M11, Source.M12, Source.M13, Source.M14, Source.M21, Source.M22, Source.M23, Source.M24,
                 Source.M31, Source.M32, Source.M33, Source.M34, Source.M41, Source.M42, Source.M43, Source.M44);

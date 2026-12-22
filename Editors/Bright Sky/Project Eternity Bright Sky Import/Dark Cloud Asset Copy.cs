@@ -18,6 +18,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const string MapPackFolder = "dun/mpd_pack/";
         private const string CollisionMeshSuffix = "_a.mds";
         private const string CameraMeshSuffix = "_v.mds";
+        /// <summary>
+        /// How the explorer ends the name of the first of two members of a pack with the same name (e301p73a.mds in e301.chr).
+        /// </summary>
+        private const string FirstDuplicateSuffix = "__0" + BrightSkyContent.ModelExtension;
         private const string InteriorSceneExtension = ".scn";
         private const string InteriorConfigExtension = ".cfg";
         private const string InteriorMessageExtension = ".mes";
@@ -40,7 +44,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 WorldMapModelFolder, "dun/d05", "gedit/s90/chara", "gedit/s91/chara", "gedit/e05", "gedit/s13", "gedit/s31", "gedit/s27",
                 "gedit/s38", "dun/d06", "gedit/s88/chara", "gedit/s77/chara", "gedit/s28", "gedit/s30", "gedit/s37", "gedit/s40", "gedit/s15", "gedit/s16",
                 "gedit/s39", "gedit/s41", "gedit/s50", "gedit/s51", "gedit/s78/chara", "gedit/e01", "gedit/s98/chara", "gedit/e02", "gedit/s01", "gedit/s03", "gedit/s23",
-                "gedit/s96/chara", "gedit/e03", "gedit/s25", "gedit/s29", "gedit/s33", "gedit/s36" };
+                "gedit/s96/chara", "gedit/e03", "gedit/s25", "gedit/s29", "gedit/s33", "gedit/s36", "gedit/s04", "gedit/s14", "gedit/s24", "gedit/s12",
+                "gedit/s11", "opdat", "titledat", "rmdat" };
         }
 
         /// <summary>
@@ -222,13 +227,27 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 foreach (string ModelPath in Directory.GetFiles(SourceFolder, "*" + BrightSkyContent.ModelExtension, SearchOption.AllDirectories))
                 {
                     string RelativePath = Path.GetRelativePath(GltfFolder, ModelPath).Replace('\\', '/');
-                    CopyFile(ModelPath, BrightSkyContent.ModelsPath + RelativePath);
+                    CopyFile(ModelPath, BrightSkyContent.ModelsPath + GetGameModelPath(RelativePath));
                     ++ModelCount;
                 }
             }
 
+            DarkCloudMeadowSky.Recolor(BrightSkyContent.ModelsPath + DarkCloudMeadowSky.ModelPath);
             ListReport.Add("Copied " + ModelCount + " models into " + BrightSkyContent.ModelsPath + ".");
             return ListReport;
+        }
+
+        /// <summary>
+        /// The path the game's data names a model by: the first of two members with the same name is the one the game finds.
+        /// </summary>
+        public static string GetGameModelPath(string RelativePath)
+        {
+            if (RelativePath.EndsWith(FirstDuplicateSuffix))
+            {
+                return RelativePath.Substring(0, RelativePath.Length - FirstDuplicateSuffix.Length) + BrightSkyContent.ModelExtension;
+            }
+
+            return RelativePath;
         }
 
         /// <summary>

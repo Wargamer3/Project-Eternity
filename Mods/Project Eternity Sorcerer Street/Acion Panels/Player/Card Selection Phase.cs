@@ -240,30 +240,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 return CanSelectCard(HandCard, out InsufficientGold);
             }
-            else if (CardType == "Support Creature")
-            {
-                if (HandCard.CardType != CreatureCard.CreatureCardType && HandCard.CardType != ItemCard.ItemCardType)
-                {
-                    return false;
-                }
 
-                bool CanUseSupportCreature;
-                if (ActivePlayerIndex == Map.ActivePlayerIndex)
-                {
-                    CanUseSupportCreature = Map.GlobalSorcererStreetBattleContext.SelfCreature.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).SupportCreature;
-                }
-                else
-                {
-                    CanUseSupportCreature = Map.GlobalSorcererStreetBattleContext.OpponentCreature.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).SupportCreature;
-                }
-
-                CreatureCard HandCreature = ActivePlayer.GetCreatureInHand(CardIndex);
-                if (HandCreature != null && !CanUseSupportCreature && !HandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).ItemCreature)
-                {
-                    return false;
-                }
-                return CanSelectCard(HandCard, out InsufficientGold);
-            }
             return false;
         }
 
@@ -314,13 +291,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void ResumeAfterCast()
         {
-            ActionMenuCursor = Math.Min(ActionMenuCursor, ActivePlayer.ListCardInHand.Count);
-            CardSelected = false;
+            ActionMenuCursor = Math.Min(ActionMenuCursor, ActivePlayer.ListCardInHand.Count - 1);
+            PlayerAICardToUseIndex = 0;
             RefreshAvailableSpells();
-            if (!ActivePlayer.IsPlayerControlled)
-            {
-                ChooseCardForAI();
-            }
         }
 
         protected override void OnCancelPanel()
@@ -381,22 +354,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private bool IsCardDimmed(Card HandCard, bool DuringTransition)
+        private bool IsCardDimmed(Card HandCard)
         {
-            if (CardType == null)
-            {
-                return false;
-            }
             if (CardType == SpellCard.SpellCardType)
             {
                 return !ListAvailableSpell.Contains(HandCard);
             }
-            if (HandCard.CardType != CardType)
+            if (CardType != null && HandCard.CardType != CardType)
             {
                 return true;
             }
 
-            return CanSelectCard(HandCard, out _) == DuringTransition;
+            return !CanSelectCard(HandCard, out _);
         }
 
         public static Vector2 GetHandCardCenter(int CardIndex)
@@ -409,7 +378,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
             {
                 Color CardColor = Color.White;
-                if (IsCardDimmed(ActivePlayer.ListCardInHand[C], true))
+                if (IsCardDimmed(ActivePlayer.ListCardInHand[C]))
                 {
                     CardColor = Color.FromNonPremultiplied(100, 100, 100, 255);
                 }
@@ -428,7 +397,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
             {
                 Color CardColor = Color.White;
-                if (IsCardDimmed(ActivePlayer.ListCardInHand[C], true))
+                if (IsCardDimmed(ActivePlayer.ListCardInHand[C]))
                 {
                     CardColor = Color.FromNonPremultiplied(100, 100, 100, 255);
                 }
@@ -458,7 +427,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 for (int C = 0; C < ActivePlayer.ListCardInHand.Count; C++)
                 {
                     Color CardColor = Color.White;
-                    if (IsCardDimmed(ActivePlayer.ListCardInHand[C], false))
+                    if (IsCardDimmed(ActivePlayer.ListCardInHand[C]))
                     {
                         CardColor = Color.FromNonPremultiplied(100, 100, 100, 255);
                     }

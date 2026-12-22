@@ -65,12 +65,24 @@ namespace ProjectEternity.Editors.SceneEditor
                 ListEntry = new List<object>();
                 foreach (object SceneEntry in ListSceneEntry)
                 {
-                    if (Equals(GroupNameProperty.GetValue(SceneEntry), GroupName))
+                    if (GetObjectName(SceneEntry) == GroupName)
                     {
                         ListEntry.Add(SceneEntry);
                     }
                 }
             }
+        }
+
+        // Captured scenes have hundreds of thousands of moving keys, too many to read them through their property's description.
+        private string GetObjectName(object SceneEntry)
+        {
+            SceneMovingKey MovingKey = SceneEntry as SceneMovingKey;
+            if (MovingKey != null)
+            {
+                return SceneMovement.GetObjectName(MovingKey);
+            }
+
+            return Convert.ToString(GroupNameProperty.GetValue(SceneEntry));
         }
 
         public string GetDisplayName()
@@ -142,7 +154,21 @@ namespace ProjectEternity.Editors.SceneEditor
             return Math.Max(1, Length);
         }
 
-        public void MoveTo(object Entry, int Frame, int SceneLength)
+        /// <summary>
+        /// The last frame an entry can start on. One that has an end frame keeps its whole length in the scene.
+        /// </summary>
+        public int GetLastStart(object Entry, int SceneLength)
+        {
+            int KeptLength = 1;
+            if (HasEndFrame)
+            {
+                KeptLength = GetDuration(Entry);
+            }
+
+            return Math.Max(0, SceneLength - KeptLength);
+        }
+
+        public void MoveTo(object Entry, int Frame)
         {
             int PreviousFrame = GetFrame(Entry);
             if (HasEndFrame)
@@ -150,13 +176,64 @@ namespace ProjectEternity.Editors.SceneEditor
                 int EndFrame = Convert.ToInt32(LengthProperty.GetValue(Entry));
                 if (EndFrame > PreviousFrame)
                 {
-                    int Duration = EndFrame - PreviousFrame;
-                    Frame = Math.Min(Frame, Math.Max(0, SceneLength - Duration));
-                    LengthProperty.SetValue(Entry, Frame + Duration);
+                    LengthProperty.SetValue(Entry, Frame + EndFrame - PreviousFrame);
                 }
             }
 
             FrameProperty.SetValue(Entry, Frame);
+        }
+
+        public bool HoldsKeysOf(Type KeyType, string ObjectName)
+        {
+            return EntryType == KeyType && GroupName == ObjectName;
+        }
+
+        /// <summary>
+        /// Whether another track shows the same kind of entry for the same object or camera, in another state of the scene.
+        /// </summary>
+        public bool IsSameTrack(SceneWorkbenchTrack OtherTrack)
+        {
+            return Name == OtherTrack.Name && Group == OtherTrack.Group && GroupName == OtherTrack.GroupName && IsGroupHeading == OtherTrack.IsGroupHeading;
+        }
+
+        /// <summary>
+        /// Whether objects or cameras move between the entries of this track.
+        /// </summary>
+        public bool HoldsMovingKeys()
+        {
+            return typeof(SceneMovingKey).IsAssignableFrom(EntryType);
+        }
+
+        public bool MovesSmoothly()
+        {
+            foreach (SceneMovingKey MovingKey in ListEntry)
+            {
+                if (MovingKey.Easing != SceneKeyEasing.Easings.Smooth)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public void SetEasing(SceneKeyEasing.Easings Easing)
+        {
+            foreach (SceneMovingKey MovingKey in ListEntry)
+            {
+                MovingKey.Easing = Easing;
+            }
+        }
+
+        /// <summary>
+        /// Gives an entry of this track's kind to the object or camera of this track.
+        /// </summary>
+        public void TakeEntry(object Entry)
+        {
+            if (GroupNameProperty != null && Entry.GetType() == EntryType)
+            {
+                GroupNameProperty.SetValue(Entry, GroupName);
+            }
         }
 
         public object AddEntry(int Frame)
@@ -173,22 +250,57 @@ namespace ProjectEternity.Editors.SceneEditor
             return Entry;
         }
 
-        public void DeleteEntry(object Entry)
+        public void DeleteEntries(HashSet<object> SetDeletedEntry)
         {
             if (GroupNameProperty != null)
             {
-                ListEntry.Remove(Entry);
+                DeleteEntries(ListEntry, SetDeletedEntry);
             }
 
-            ListSceneEntry.Remove(Entry);
+            DeleteEntries(ListSceneEntry, SetDeletedEntry);
+        }
+
+        // Moves the entries that stay together instead of closing one gap at a time: captured scenes have very long lists.
+        private static void DeleteEntries(IList ListKeptEntry, HashSet<object> SetDeletedEntry)
+        {
+            int KeptCount = 0;
+            for (int E = 0; E < ListKeptEntry.Count; E++)
+            {
+                object Entry = ListKeptEntry[E];
+                if (!SetDeletedEntry.Contains(Entry))
+                {
+                    ListKeptEntry[KeptCount] = Entry;
+                    KeptCount++;
+                }
+            }
+
+            while (ListKeptEntry.Count > KeptCount)
+            {
+                ListKeptEntry.RemoveAt(ListKeptEntry.Count - 1);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Scrolls through the tracks of a timeline. Clicking the timeline doesn't scroll back to its top.
+    /// </summary>
+    public sealed class SceneWorkbenchTimelinePanel : Panel
+    {
+        protected override Point ScrollToControl(Control ActiveControl)
+        {
+            return DisplayRectangle.Location;
         }
     }
 
     public sealed class SceneWorkbenchTimeline : Control
     {
+        private enum PressedActions { Scrub, None, DragSelection, DrawArea }
+
         private const int LabelWidth = 124;
         private const int RulerHeight = 26;
         private const int LaneHeight = 25;
+        private const int ShortestView = 20;
+        private const double ZoomStep = 1.5;
         private readonly List<SceneWorkbenchTrack> ListTrack;
         private readonly List<SceneWorkbenchTrack> ListVisibleTrack;
         private readonly HashSet<string> SetExpandedCamera;
@@ -197,16 +309,33 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Panel ScrollPanel;
         private readonly ContextMenuStrip TrackMenu;
         private readonly ToolStripMenuItem AddEntryMenuItem;
+        private readonly ToolStripMenuItem SmoothMenuItem;
         private SceneWorkbenchTrack MenuTrack;
         private int MenuFrame;
         private int SceneLength;
+        private PressedActions PressedAction;
+        private bool KeepsSelection;
+        private SceneTimelineSelection DraggedSelection;
         private int DragStartX;
         private int DragStartFrame;
         private int DragFrame;
-        private bool Dragging;
-        private SceneWorkbenchTrack _SelectedTrack;
-        private object _SelectedEntry;
+        private int FirstDragFrame;
+        private int LastDragFrame;
+        private bool DragStarted;
+        // The rectangle drawn to select what it touches, between the point where the mouse was pressed and where it is.
+        private Point AreaStart;
+        private Point AreaEnd;
+        public readonly SceneTimelineSelection Selection;
         private int _Frame;
+        // The part of the scene shown: its whole length at zoom 1, starting from FirstFrame.
+        private double Zoom;
+        private double FirstFrame;
+        // The frames the timeline covers: the whole scene, or those of one box.
+        private int RangeStart;
+        private int RangeLength;
+        private bool ShowsBox;
+        // Moves the shown part; only visible while zoomed.
+        public readonly HScrollBar FrameScroll;
 
         public event EventHandler SelectionChanged;
         public event EventHandler FrameChanged;
@@ -217,7 +346,7 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             get
             {
-                return _SelectedTrack;
+                return Selection.MainTrack;
             }
         }
 
@@ -225,7 +354,7 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             get
             {
-                return _SelectedEntry;
+                return Selection.MainEntry;
             }
         }
 
@@ -241,26 +370,148 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             this.ListTrack = ListTrack;
             this.SceneLength = SceneLength;
+            RangeLength = SceneLength;
             this.VisibleEntry = VisibleEntry;
             this.ScrollPanel = ScrollPanel;
             ListVisibleTrack = new List<SceneWorkbenchTrack>();
+            Selection = new SceneTimelineSelection();
             SetExpandedCamera = new HashSet<string>(StringComparer.Ordinal);
             SetExpandedStageObject = new HashSet<string>(StringComparer.Ordinal);
             TrackMenu = new ContextMenuStrip();
             TrackMenu.ItemClicked += SelectTrackMenuItem;
             AddEntryMenuItem = new ToolStripMenuItem();
+            SmoothMenuItem = new ToolStripMenuItem();
             Dock = DockStyle.Top;
             DoubleBuffered = true;
             ForeColor = Color.FromArgb(226, 233, 237);
             BackColor = Color.FromArgb(25, 33, 39);
+            Zoom = 1;
+            FrameScroll = new HScrollBar();
+            FrameScroll.Dock = DockStyle.Bottom;
+            FrameScroll.Visible = false;
+            FrameScroll.Scroll += ScrollFrames;
             UpdateVisibleTracks();
         }
 
         public void ShowFrame(int Frame, int SceneLength)
         {
+            bool FrameMoved = _Frame != Frame;
             _Frame = Frame;
             this.SceneLength = SceneLength;
+            if (!ShowsBox)
+            {
+                RangeLength = SceneLength;
+            }
+
+            double NextFirstFrame = FirstFrame;
+            if (FrameMoved && (Frame < FirstFrame || Frame >= FirstFrame + VisibleLength()))
+            {
+                NextFirstFrame = Frame;
+            }
+
+            ShowFrames(Math.Min(Zoom, GetLargestZoom()), NextFirstFrame);
+        }
+
+        /// <summary>
+        /// Keeps the timeline on the frames of one box.
+        /// </summary>
+        public void ShowBox(SceneBox Box)
+        {
+            bool BoxMoved = RangeStart != Box.FirstFrame;
+            ShowsBox = true;
+            RangeStart = Box.FirstFrame;
+            RangeLength = Math.Max(1, Box.GetLastFrame() - Box.FirstFrame + 1);
+            double NextFirstFrame = FirstFrame;
+            if (BoxMoved)
+            {
+                NextFirstFrame = RangeStart;
+            }
+
+            ShowFrames(Math.Min(Zoom, GetLargestZoom()), NextFirstFrame);
+        }
+
+        private bool IsInRange(int TimelineFrame)
+        {
+            return TimelineFrame >= RangeStart && TimelineFrame < RangeStart + RangeLength;
+        }
+
+        public void ZoomIn()
+        {
+            ZoomAround(GetX(_Frame), ZoomStep);
+        }
+
+        public void ZoomOut()
+        {
+            ZoomAround(GetX(_Frame), 1 / ZoomStep);
+        }
+
+        public void ShowWholeScene()
+        {
+            ShowFrames(1, RangeStart);
+        }
+
+        private double GetLargestZoom()
+        {
+            return Math.Max(1, RangeLength / Convert.ToDouble(ShortestView));
+        }
+
+        private double VisibleLength()
+        {
+            return RangeLength / Zoom;
+        }
+
+        /// <summary>
+        /// Zooms while keeping the frame at that position in place.
+        /// </summary>
+        private void ZoomAround(int X, double Factor)
+        {
+            double Part = Math.Clamp((X - LabelWidth) / Convert.ToDouble(TimeWidth()), 0, 1);
+            double KeptFrame = FirstFrame + Part * VisibleLength();
+            double NextZoom = Math.Clamp(Zoom * Factor, 1, GetLargestZoom());
+            ShowFrames(NextZoom, KeptFrame - Part * RangeLength / NextZoom);
+        }
+
+        private void ShowFrames(double NextZoom, double NextFirstFrame)
+        {
+            Zoom = NextZoom;
+            FirstFrame = Math.Clamp(NextFirstFrame, RangeStart, RangeStart + RangeLength - VisibleLength());
+            FrameScroll.Visible = Zoom > 1;
+            FrameScroll.Minimum = 0;
+            FrameScroll.Maximum = Math.Max(0, RangeStart + RangeLength - 1);
+            FrameScroll.Minimum = RangeStart;
+            FrameScroll.LargeChange = Math.Max(1, Convert.ToInt32(Math.Floor(VisibleLength())));
+            FrameScroll.SmallChange = Math.Max(1, FrameScroll.LargeChange / 10);
+            FrameScroll.Value = Convert.ToInt32(Math.Floor(FirstFrame));
             Invalidate();
+        }
+
+        private void ScrollFrames(object sender, ScrollEventArgs e)
+        {
+            FirstFrame = Math.Clamp(e.NewValue, RangeStart, RangeStart + RangeLength - VisibleLength());
+            Invalidate();
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            if (ModifierKeys == Keys.Control)
+            {
+                double Factor = ZoomStep;
+                if (e.Delta < 0)
+                {
+                    Factor = 1 / ZoomStep;
+                }
+
+                ZoomAround(e.X, Factor);
+                return;
+            }
+
+            if (ModifierKeys == Keys.Shift)
+            {
+                ShowFrames(Zoom, FirstFrame - Math.Sign(e.Delta) * VisibleLength() / 10);
+                return;
+            }
+
+            base.OnMouseWheel(e);
         }
 
         public void ReplaceTracks(List<SceneWorkbenchTrack> ListSceneTrack)
@@ -268,23 +519,27 @@ namespace ProjectEternity.Editors.SceneEditor
             ListTrack.Clear();
             ListTrack.AddRange(ListSceneTrack);
             UpdateVisibleTracks();
-            if (_SelectedEntry != null)
+            if (Selection.Count > 0)
             {
-                foreach (SceneWorkbenchTrack SceneTrack in ListTrack)
-                {
-                    if (SceneTrack.ListEntry.Contains(_SelectedEntry))
-                    {
-                        SelectEntry(SceneTrack, _SelectedEntry);
-                        return;
-                    }
-                }
-
-                SelectEntry(null, null);
+                Selection.ChangeTracks(ListTrack);
+                NotifySelection();
                 return;
             }
 
-            _SelectedTrack = null;
+            Selection.Select(null, null);
             Invalidate();
+        }
+
+        public void SelectEntry(object Entry)
+        {
+            foreach (SceneWorkbenchTrack SceneTrack in ListTrack)
+            {
+                if (SceneTrack.ListEntry.Contains(Entry))
+                {
+                    SelectEntry(SceneTrack, Entry);
+                    return;
+                }
+            }
         }
 
         private HashSet<string> GetExpandedGroups(SceneWorkbenchTrack.TrackGroups Group)
@@ -323,8 +578,21 @@ namespace ProjectEternity.Editors.SceneEditor
 
         public void SelectEntry(SceneWorkbenchTrack EntryTrack, object Entry)
         {
-            _SelectedTrack = EntryTrack;
-            _SelectedEntry = Entry;
+            Selection.Select(EntryTrack, Entry);
+            NotifySelection();
+        }
+
+        /// <summary>
+        /// Selects several entries of this timeline, one of them as the main one.
+        /// </summary>
+        public void SelectEntries(HashSet<object> SetEntry, object MainEntry)
+        {
+            Selection.SelectAll(ListTrack, SetEntry, MainEntry);
+            NotifySelection();
+        }
+
+        private void NotifySelection()
+        {
             Invalidate();
             if (SelectionChanged != null)
             {
@@ -334,10 +602,10 @@ namespace ProjectEternity.Editors.SceneEditor
 
         public void DeleteSelection()
         {
-            if (_SelectedEntry != null)
+            if (Selection.Count > 0)
             {
-                _SelectedTrack.DeleteEntry(_SelectedEntry);
-                SelectEntry(_SelectedTrack, null);
+                Selection.Delete();
+                NotifySelection();
                 NotifyEdit();
             }
         }
@@ -349,7 +617,7 @@ namespace ProjectEternity.Editors.SceneEditor
             Canvas.FillRectangle(Brushes.DarkSlateGray, LabelWidth, 0, Math.Max(1, Width - LabelWidth), RulerHeight);
             for (int T = 0; T <= 5; T++)
             {
-                int TickFrame = T * SceneLength / 5;
+                int TickFrame = Convert.ToInt32(Math.Floor(FirstFrame + T * VisibleLength() / 5));
                 int X = GetX(TickFrame);
                 Canvas.DrawLine(Pens.LightSlateGray, X, RulerHeight - 6, X, RulerHeight);
                 TextRenderer.DrawText(Canvas, TickFrame.ToString(), Font, new Point(Math.Min(X + 3, Width - 36), 4), ForeColor);
@@ -373,8 +641,14 @@ namespace ProjectEternity.Editors.SceneEditor
                         Arrow = "▾";
                     }
 
-                    TextRenderer.DrawText(Canvas, Arrow, Font, new Point(8, Y + 4), ForeColor);
-                    TextRenderer.DrawText(Canvas, VisibleTrack.Name, Font, new Point(26, Y + 4), ForeColor);
+                    Color GroupColor = ForeColor;
+                    if (ShowsBox && !HoldsEntriesInRange(VisibleTrack))
+                    {
+                        GroupColor = Color.SlateGray;
+                    }
+
+                    TextRenderer.DrawText(Canvas, Arrow, Font, new Point(8, Y + 4), GroupColor);
+                    TextRenderer.DrawText(Canvas, VisibleTrack.Name, Font, new Point(26, Y + 4), GroupColor);
                     continue;
                 }
 
@@ -393,9 +667,15 @@ namespace ProjectEternity.Editors.SceneEditor
                 TextRenderer.DrawText(Canvas, TrackLabel, Font, new Point(LabelX, Y + 4), ForeColor);
                 Canvas.FillRectangle(Brushes.DarkSlateGray, LabelWidth, Y + 2, Math.Max(1, Width - LabelWidth), LaneHeight - 4);
                 SolidBrush EntryBrush = new SolidBrush(VisibleTrack.Color);
+                Canvas.SetClip(new Rectangle(LabelWidth, Y, Math.Max(1, Width - LabelWidth), LaneHeight));
+                if (ShowsBox && VisibleTrack.HoldsMovingKeys())
+                {
+                    DrawMovements(Canvas, VisibleTrack, Y);
+                }
+
                 foreach (object Entry in VisibleTrack.ListEntry)
                 {
-                    if (VisibleEntry != null && VisibleEntry != Entry)
+                    if (!IsShown(VisibleTrack, Entry))
                     {
                         continue;
                     }
@@ -412,22 +692,99 @@ namespace ProjectEternity.Editors.SceneEditor
                         }
                     }
 
-                    if (Entry == _SelectedEntry)
+                    if (IsMarked(VisibleTrack, Entry, Y))
                     {
                         Canvas.DrawRectangle(Pens.White, Bounds.X, Bounds.Y, Bounds.Width - 1, Bounds.Height - 1);
                     }
                 }
 
+                Canvas.ResetClip();
                 EntryBrush.Dispose();
             }
 
+            if (PressedAction == PressedActions.DrawArea)
+            {
+                Rectangle Area = GetArea();
+                Canvas.SetClip(new Rectangle(LabelWidth, RulerHeight, Math.Max(1, Width - LabelWidth), Height));
+                SolidBrush AreaBrush = new SolidBrush(Color.FromArgb(50, Color.White));
+                Canvas.FillRectangle(AreaBrush, Area);
+                AreaBrush.Dispose();
+                Canvas.DrawRectangle(Pens.White, Area.X, Area.Y, Area.Width - 1, Area.Height - 1);
+                Canvas.ResetClip();
+            }
+
             int PlayheadX = GetX(_Frame);
-            Canvas.DrawLine(Pens.White, PlayheadX, 0, PlayheadX, Height);
+            if (PlayheadX >= LabelWidth)
+            {
+                Canvas.DrawLine(Pens.White, PlayheadX, 0, PlayheadX, Height);
+            }
+        }
+
+        /// <summary>
+        /// Draws a line between the keys an object or a camera moves between. Its arrow shows a movement that comes from the box before or goes on in the next one.
+        /// </summary>
+        private void DrawMovements(Graphics Canvas, SceneWorkbenchTrack MovingTrack, int LaneY)
+        {
+            List<SceneMovingKey> ListKey = new List<SceneMovingKey>();
+            foreach (SceneMovingKey MovingKey in MovingTrack.ListEntry)
+            {
+                ListKey.Add(MovingKey);
+            }
+
+            ListKey.Sort(SceneMovement.CompareFrames);
+            int RangeEnd = RangeStart + RangeLength;
+            int LineY = LaneY + LaneHeight / 2;
+            Pen MovementPen = new Pen(MovingTrack.Color, 2);
+            for (int K = 1; K < ListKey.Count; K++)
+            {
+                int StartFrame = ListKey[K - 1].Frame;
+                int EndFrame = ListKey[K].Frame;
+                if (StartFrame >= RangeEnd - 1 || EndFrame <= RangeStart || !SceneMovement.Moves(ListKey[K - 1], ListKey[K]))
+                {
+                    continue;
+                }
+
+                int StartX = Math.Max(LabelWidth, GetX(StartFrame));
+                int EndX = Math.Min(Width, GetX(EndFrame));
+                Canvas.DrawLine(MovementPen, StartX, LineY, EndX, LineY);
+                if (StartFrame < RangeStart)
+                {
+                    TextRenderer.DrawText(Canvas, "◂", Font, new Point(LabelWidth, LaneY + 4), Color.Gold);
+                }
+
+                if (EndFrame >= RangeEnd)
+                {
+                    TextRenderer.DrawText(Canvas, "▸", Font, new Point(Width - 16, LaneY + 4), Color.Gold);
+                }
+            }
+
+            MovementPen.Dispose();
+        }
+
+        private bool HoldsEntriesInRange(SceneWorkbenchTrack GroupHeading)
+        {
+            foreach (SceneWorkbenchTrack SceneTrack in ListTrack)
+            {
+                if (SceneTrack.Group == GroupHeading.Group && SceneTrack.GroupName == GroupHeading.GroupName)
+                {
+                    foreach (object Entry in SceneTrack.ListEntry)
+                    {
+                        if (IsInRange(SceneTrack.GetFrame(Entry)))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            Focus();
+            PressedAction = PressedActions.Scrub;
             int FrameAtMouse = GetFrameAt(e.X);
             if (e.Y < RulerHeight)
             {
@@ -489,7 +846,7 @@ namespace ProjectEternity.Editors.SceneEditor
             int NearestStart = int.MaxValue;
             foreach (object Entry in ClickedTrack.ListEntry)
             {
-                if ((VisibleEntry == null || Entry == VisibleEntry) && GetEntryBounds(ClickedTrack, Entry, LaneY).Contains(e.Location))
+                if (IsShown(ClickedTrack, Entry) && GetEntryBounds(ClickedTrack, Entry, LaneY).Contains(e.Location))
                 {
                     int Distance = Math.Abs(GetX(ClickedTrack.GetFrame(Entry)) - e.X);
                     if (Distance < NearestStart)
@@ -500,19 +857,111 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
-            SelectEntry(ClickedTrack, ClickedEntry);
+            KeepsSelection = (ModifierKeys & Keys.Control) == Keys.Control;
+            bool DrawsArea = (ModifierKeys & Keys.Shift) == Keys.Shift;
+            if (DrawsArea || (KeepsSelection && ClickedEntry == null))
+            {
+                PressedAction = PressedActions.DrawArea;
+                AreaStart = e.Location;
+                AreaEnd = e.Location;
+                Capture = true;
+                Invalidate();
+                return;
+            }
+
+            if (KeepsSelection && Selection.Contains(ClickedEntry))
+            {
+                PressedAction = PressedActions.None;
+                Selection.Remove(ClickedEntry);
+                NotifySelection();
+                return;
+            }
+
+            if (KeepsSelection || (ClickedEntry != null && Selection.Contains(ClickedEntry)))
+            {
+                // The others stay selected: they can be dragged together from any of them.
+                Selection.Add(ClickedTrack, ClickedEntry);
+                NotifySelection();
+            }
+            else
+            {
+                SelectEntry(ClickedTrack, ClickedEntry);
+            }
+
             if (ClickedEntry == null)
             {
                 Scrub(FrameAtMouse);
                 return;
             }
 
+            if (!IsInRange(ClickedTrack.GetFrame(ClickedEntry)))
+            {
+                // It started in an earlier box: only its settings can change here.
+                return;
+            }
+
             DragStartX = e.X;
             DragStartFrame = ClickedTrack.GetFrame(ClickedEntry);
             DragFrame = DragStartFrame;
-            Dragging = true;
+            // What started in an earlier box stays there.
+            int RangeEnd = RangeStart + RangeLength;
+            DraggedSelection = Selection.GetPart(RangeStart, RangeEnd);
+            FirstDragFrame = DragStartFrame + RangeStart - DraggedSelection.GetFirstFrame();
+            LastDragFrame = DragStartFrame + Math.Max(0, Math.Min(RangeEnd - 1 - DraggedSelection.GetLastFrame(), DraggedSelection.GetLargestMove(SceneLength)));
+            // Clicking entries one by one to select them must not move them.
+            DragStarted = Selection.Count == 1;
+            PressedAction = PressedActions.DragSelection;
             Capture = true;
             Scrub(DragStartFrame);
+        }
+
+        private Rectangle GetArea()
+        {
+            int X = Math.Min(AreaStart.X, AreaEnd.X);
+            int Y = Math.Min(AreaStart.Y, AreaEnd.Y);
+            return new Rectangle(X, Y, Math.Abs(AreaEnd.X - AreaStart.X) + 1, Math.Abs(AreaEnd.Y - AreaStart.Y) + 1);
+        }
+
+        private bool IsInArea(SceneWorkbenchTrack EntryTrack, object Entry, int LaneY)
+        {
+            return IsShown(EntryTrack, Entry) && IsInRange(EntryTrack.GetFrame(Entry)) && GetEntryBounds(EntryTrack, Entry, LaneY).IntersectsWith(GetArea());
+        }
+
+        /// <summary>
+        /// Whether an entry is selected, or will be when the mouse is released.
+        /// </summary>
+        private bool IsMarked(SceneWorkbenchTrack EntryTrack, object Entry, int LaneY)
+        {
+            if (PressedAction != PressedActions.DrawArea)
+            {
+                return Selection.Contains(Entry);
+            }
+
+            return (KeepsSelection && Selection.Contains(Entry)) || IsInArea(EntryTrack, Entry, LaneY);
+        }
+
+        private void SelectArea()
+        {
+            HashSet<object> SetMarkedEntry = new HashSet<object>();
+            object MainEntry = null;
+            if (KeepsSelection)
+            {
+                SetMarkedEntry = Selection.GetEntries();
+                MainEntry = Selection.MainEntry;
+            }
+
+            for (int T = 0; T < ListVisibleTrack.Count; T++)
+            {
+                foreach (object Entry in ListVisibleTrack[T].ListEntry)
+                {
+                    if (IsInArea(ListVisibleTrack[T], Entry, RulerHeight + T * LaneHeight))
+                    {
+                        SetMarkedEntry.Add(Entry);
+                    }
+                }
+            }
+
+            SelectEntries(SetMarkedEntry, MainEntry);
         }
 
         private void ShowTrackMenu(SceneWorkbenchTrack ClickedTrack, int FrameAtMouse, int LaneY, Point MouseLocation)
@@ -526,9 +975,20 @@ namespace ProjectEternity.Editors.SceneEditor
                 TrackMenu.Items.Add(AddEntryMenuItem);
             }
 
+            if (ClickedTrack.HoldsMovingKeys() && ClickedTrack.ListEntry.Count > 1)
+            {
+                SmoothMenuItem.Text = "Make every movement smooth";
+                if (ClickedTrack.MovesSmoothly())
+                {
+                    SmoothMenuItem.Text = "Make every movement straight";
+                }
+
+                TrackMenu.Items.Add(SmoothMenuItem);
+            }
+
             foreach (object Entry in ClickedTrack.ListEntry)
             {
-                if ((VisibleEntry == null || Entry == VisibleEntry) && GetEntryBounds(ClickedTrack, Entry, LaneY).Contains(MouseLocation))
+                if (IsShown(ClickedTrack, Entry) && GetEntryBounds(ClickedTrack, Entry, LaneY).Contains(MouseLocation))
                 {
                     string EntryLabel = ClickedTrack.GetDisplayName();
                     if (ClickedTrack.UsesNumberedMarkers)
@@ -556,6 +1016,18 @@ namespace ProjectEternity.Editors.SceneEditor
                 NotifyEdit();
                 Scrub(MenuFrame);
             }
+            else if (e.ClickedItem == SmoothMenuItem)
+            {
+                SceneKeyEasing.Easings Easing = SceneKeyEasing.Easings.Smooth;
+                if (MenuTrack.MovesSmoothly())
+                {
+                    Easing = SceneKeyEasing.Easings.Linear;
+                }
+
+                MenuTrack.SetEasing(Easing);
+                NotifyEdit();
+                Scrub(_Frame);
+            }
             else
             {
                 SelectEntry(MenuTrack, e.ClickedItem.Tag);
@@ -566,13 +1038,24 @@ namespace ProjectEternity.Editors.SceneEditor
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (Dragging)
+            if (PressedAction == PressedActions.DragSelection)
             {
-                int Delta = Convert.ToInt32((e.X - DragStartX) * Convert.ToDouble(SceneLength) / TimeWidth());
-                DragFrame = Math.Clamp(DragStartFrame + Delta, 0, SceneLength - 1);
+                if (!DragStarted && Math.Abs(e.X - DragStartX) < SystemInformation.DragSize.Width)
+                {
+                    return;
+                }
+
+                DragStarted = true;
+                int Delta = Convert.ToInt32((e.X - DragStartX) * VisibleLength() / TimeWidth());
+                DragFrame = Math.Clamp(DragStartFrame + Delta, FirstDragFrame, LastDragFrame);
                 Scrub(DragFrame);
             }
-            else if (e.Button == MouseButtons.Left && e.X >= LabelWidth)
+            else if (PressedAction == PressedActions.DrawArea)
+            {
+                AreaEnd = e.Location;
+                Invalidate();
+            }
+            else if (PressedAction == PressedActions.Scrub && e.Button == MouseButtons.Left && e.X >= LabelWidth)
             {
                 Scrub(GetFrameAt(e.X));
             }
@@ -581,51 +1064,106 @@ namespace ProjectEternity.Editors.SceneEditor
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (Dragging && e.Button == MouseButtons.Left)
+            if (e.Button != MouseButtons.Left)
             {
-                Dragging = false;
+                return;
+            }
+
+            if (PressedAction == PressedActions.DragSelection)
+            {
+                PressedAction = PressedActions.None;
                 Capture = false;
                 if (DragFrame != DragStartFrame)
                 {
-                    _SelectedTrack.MoveTo(_SelectedEntry, DragFrame, SceneLength);
+                    DraggedSelection.Move(DragFrame - DragStartFrame);
                     NotifyEdit();
-                    Scrub(_SelectedTrack.GetFrame(_SelectedEntry));
+                    Scrub(DragFrame);
                 }
+                else if (!KeepsSelection && !DragStarted)
+                {
+                    SelectEntry(Selection.MainTrack, Selection.MainEntry);
+                }
+            }
+            else if (PressedAction == PressedActions.DrawArea)
+            {
+                AreaEnd = e.Location;
+                SelectArea();
+                PressedAction = PressedActions.None;
+                Capture = false;
             }
         }
 
         protected override void OnMouseCaptureChanged(EventArgs e)
         {
             base.OnMouseCaptureChanged(e);
-            if (!Capture && Dragging)
+            if (!Capture && (PressedAction == PressedActions.DragSelection || PressedAction == PressedActions.DrawArea))
             {
-                Dragging = false;
+                PressedAction = PressedActions.None;
                 Invalidate();
             }
         }
 
-        private Rectangle GetEntryBounds(SceneWorkbenchTrack EntryTrack, object Entry, int LaneY)
+        /// <summary>
+        /// Whether an entry has a place on this timeline. A box shows what starts in it and what is still playing when it starts.
+        /// </summary>
+        private bool IsShown(SceneWorkbenchTrack EntryTrack, object Entry)
         {
-            int Start = EntryTrack.GetFrame(Entry);
-            if (Dragging && Entry == _SelectedEntry)
+            if (VisibleEntry != null)
             {
-                Start = DragFrame;
+                return Entry == VisibleEntry;
             }
 
+            if (!ShowsBox)
+            {
+                return true;
+            }
+
+            int EntryFrame = EntryTrack.GetFrame(Entry);
+            if (EntryFrame >= RangeStart)
+            {
+                return EntryFrame < RangeStart + RangeLength;
+            }
+
+            return !EntryTrack.UsesNumberedMarkers && EntryFrame + EntryTrack.GetDuration(Entry) > RangeStart;
+        }
+
+        /// <summary>
+        /// The frame an entry is drawn on: where it would go while it is dragged.
+        /// </summary>
+        private int GetShownFrame(SceneWorkbenchTrack EntryTrack, object Entry)
+        {
+            int EntryFrame = EntryTrack.GetFrame(Entry);
+            if (PressedAction == PressedActions.DragSelection && DraggedSelection.Contains(Entry))
+            {
+                EntryFrame += DragFrame - DragStartFrame;
+            }
+
+            return EntryFrame;
+        }
+
+        private Rectangle GetEntryBounds(SceneWorkbenchTrack EntryTrack, object Entry, int LaneY)
+        {
+            int Start = GetShownFrame(EntryTrack, Entry);
             int X = GetX(Start);
             if (EntryTrack.UsesNumberedMarkers)
             {
                 int MarkerWidth = 24;
                 foreach (object Dialogue in EntryTrack.ListEntry)
                 {
-                    if (Dialogue != Entry)
+                    if (Dialogue != Entry && IsShown(EntryTrack, Dialogue))
                     {
-                        int Distance = GetX(EntryTrack.GetFrame(Dialogue)) - X;
+                        int Distance = GetX(GetShownFrame(EntryTrack, Dialogue)) - X;
                         if (Distance > 0)
                         {
                             MarkerWidth = Math.Min(MarkerWidth, Math.Max(1, Distance - 2));
                         }
                     }
+                }
+
+                if (ShowsBox)
+                {
+                    // The dialogue that ends the box is on its last frame.
+                    X = Math.Min(X, GetX(RangeStart + RangeLength) - MarkerWidth);
                 }
 
                 return new Rectangle(X, LaneY + 4, MarkerWidth, LaneHeight - 8);
@@ -641,7 +1179,8 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private int GetX(int TimelineFrame)
         {
-            return LabelWidth + Math.Clamp(TimelineFrame, 0, SceneLength) * TimeWidth() / SceneLength;
+            double ShownFrame = Math.Clamp(TimelineFrame, 0, SceneLength) - FirstFrame;
+            return LabelWidth + Convert.ToInt32(Math.Floor(ShownFrame * TimeWidth() * Zoom / RangeLength));
         }
 
         public int GetCameraMenuFrame(int X)
@@ -674,7 +1213,8 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private int GetFrameAt(int X)
         {
-            return Math.Clamp((X - LabelWidth) * SceneLength / TimeWidth(), 0, SceneLength - 1);
+            double ClickedFrame = FirstFrame + (X - LabelWidth) * Convert.ToDouble(RangeLength) / (TimeWidth() * Zoom);
+            return Math.Clamp(Convert.ToInt32(Math.Floor(ClickedFrame)), RangeStart, RangeStart + RangeLength - 1);
         }
 
         private void Scrub(int TimelineFrame)
@@ -700,7 +1240,9 @@ namespace ProjectEternity.Editors.SceneEditor
             if (Disposing)
             {
                 AddEntryMenuItem.Dispose();
+                SmoothMenuItem.Dispose();
                 TrackMenu.Dispose();
+                FrameScroll.Dispose();
             }
 
             base.Dispose(Disposing);

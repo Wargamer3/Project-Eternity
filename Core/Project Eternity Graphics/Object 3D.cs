@@ -36,6 +36,15 @@ namespace ProjectEternity.Core.Graphics
 
     public abstract class Object3D : IObject3D
     {
+        /// <summary>
+        /// Squared sine of the angle between the mouse's ray and an axis under which the mouse no longer moves the object along the axis.
+        /// </summary>
+        private const float MinimumAxisSquaredSine = 0.0001f;
+        /// <summary>
+        /// Sine of the pitch over which yaw and roll turn the object around the same axis.
+        /// </summary>
+        private const float VerticalSinPitch = 0.99999f;
+
         protected readonly BasicEffect ObjectEffect;
         private PolygonMesh _CollisionBox;
         public PolygonMesh CollisionBox
@@ -114,6 +123,11 @@ namespace ProjectEternity.Core.Graphics
             Position = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
             Rotate(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
             Scale(new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle()));
+        }
+
+        public void SetProjection(Matrix Projection)
+        {
+            ObjectEffect.Projection = Projection;
         }
 
         public void Save(BinaryWriter BW)
@@ -250,90 +264,70 @@ namespace ProjectEternity.Core.Graphics
             Position += Right * (MouseUpOld - MouseUp);
         }
 
-        public void MoveWithMouseX(int MouseX, int MouseY, int OldMouseX, int OldMouseY, Viewport ActiveViewport, Matrix View, Matrix Projection, Matrix World)
+        /// <summary>
+        /// Moves the object along the axis, a normalized world direction, so that its place on it stays under the mouse.
+        /// It does not move when the mouse points along the axis or away from it.
+        /// </summary>
+        public void MoveAlongAxisWithMouse(Vector3 Axis, int MouseX, int MouseY, int OldMouseX, int OldMouseY, Viewport ActiveViewport, Matrix View, Matrix Projection)
         {
-            Vector3 NearSource = new Vector3(MouseX, MouseY, 0f);
-            Vector3 NearSourceOld = new Vector3(OldMouseX, OldMouseY, 0f);
+            float MouseOffset;
+            float MouseOffsetOld;
 
-            Vector3 NearPoint = ActiveViewport.Unproject(NearSource, Projection, View, World);
-            Vector3 NearPointOld = ActiveViewport.Unproject(NearSourceOld, Projection, View, World);
-
-            Vector3 MovementDirection = Vector3.Forward;
-
-            float MouseValue = Vector3.Dot(MovementDirection, NearPoint);
-            float MouseValueOld = Vector3.Dot(MovementDirection, NearPointOld);
-
-            Position += MovementDirection * (MouseValue - MouseValueOld) * 500;
+            if (IsMouseOnAxis(Axis, MouseX, MouseY, ActiveViewport, View, Projection, out MouseOffset)
+                && IsMouseOnAxis(Axis, OldMouseX, OldMouseY, ActiveViewport, View, Projection, out MouseOffsetOld))
+            {
+                Position += Axis * (MouseOffset - MouseOffsetOld);
+            }
         }
 
-        public void MoveWithMouseY(int MouseX, int MouseY, int OldMouseX, int OldMouseY, Viewport ActiveViewport, Matrix View, Matrix Projection, Matrix World)
+        /// <summary>
+        /// Whether the mouse points at the axis through the object, and how far from the object along it the point closest to the mouse's ray is.
+        /// </summary>
+        private bool IsMouseOnAxis(Vector3 Axis, int MouseX, int MouseY, Viewport ActiveViewport, Matrix View, Matrix Projection, out float AxisOffset)
         {
-            Vector3 NearSource = new Vector3(MouseX, MouseY, 0f);
-            Vector3 NearSourceOld = new Vector3(OldMouseX, OldMouseY, 0f);
+            Vector3 NearPoint = ActiveViewport.Unproject(new Vector3(MouseX, MouseY, 0f), Projection, View, Matrix.Identity);
+            Vector3 FarPoint = ActiveViewport.Unproject(new Vector3(MouseX, MouseY, 1f), Projection, View, Matrix.Identity);
+            Vector3 RayDirection = Vector3.Normalize(FarPoint - NearPoint);
+            Vector3 NearToObject = Position - NearPoint;
+            float AxisAlongRay = Vector3.Dot(Axis, RayDirection);
+            float SquaredSine = 1f - AxisAlongRay * AxisAlongRay;
 
-            Vector3 NearPoint = ActiveViewport.Unproject(NearSource, Projection, View, World);
-            Vector3 NearPointOld = ActiveViewport.Unproject(NearSourceOld, Projection, View, World);
+            AxisOffset = 0f;
+            if (SquaredSine < MinimumAxisSquaredSine)
+            {
+                return false;
+            }
 
-            Vector3 MovementDirection = Vector3.Up;
+            AxisOffset = (AxisAlongRay * Vector3.Dot(RayDirection, NearToObject) - Vector3.Dot(Axis, NearToObject)) / SquaredSine;
+            float RayDistance = AxisAlongRay * AxisOffset + Vector3.Dot(RayDirection, NearToObject);
 
-            float MouseValue = Vector3.Dot(MovementDirection, NearPoint);
-            float MouseValueOld = Vector3.Dot(MovementDirection, NearPointOld);
-
-            Position += MovementDirection * (MouseValue - MouseValueOld) * 500;
+            return RayDistance > 0f;
         }
 
-        public void MoveWithMouseZ(int MouseX, int MouseY, int OldMouseX, int OldMouseY, Viewport ActiveViewport, Matrix View, Matrix Projection, Matrix World)
+        /// <summary>
+        /// Turns the object in place around a normalized world direction, by an angle in radians.
+        /// </summary>
+        public void RotateAroundAxis(Vector3 Axis, float Angle)
         {
-            Vector3 NearSource = new Vector3(MouseX, MouseY, 0f);
-            Vector3 NearSourceOld = new Vector3(OldMouseX, OldMouseY, 0f);
-
-            Vector3 NearPoint = ActiveViewport.Unproject(NearSource, Projection, View, World);
-            Vector3 NearPointOld = ActiveViewport.Unproject(NearSourceOld, Projection, View, World);
-
-            Vector3 MovementDirection = Vector3.Right;
-
-            float MouseValue= Vector3.Dot(MovementDirection, NearPoint);
-            float MouseValueOld = Vector3.Dot(MovementDirection, NearPointOld);
-
-            Position += MovementDirection * (MouseValue - MouseValueOld) * 500;
+            SetRotation(RotationMatrix * Matrix.CreateFromAxisAngle(Axis, Angle));
         }
 
-        public void RotateWithMouseX(int MouseX, int MouseY, Viewport ActiveViewport, Matrix View, Matrix Projection, Matrix World)
+        /// <summary>
+        /// Gives the object the yaw, pitch and roll of a rotation matrix. Pitched straight up or down, it has no roll.
+        /// </summary>
+        public void SetRotation(Matrix NewRotation)
         {
-            Vector3 NearSource = new Vector3(MouseX, MouseY, 0f);
+            float SinPitch = MathHelper.Clamp(-NewRotation.M32, -1f, 1f);
+            float NewPitch = (float)Math.Asin(SinPitch);
 
-            Vector3 NearPoint = ActiveViewport.Unproject(NearSource, Projection, View, World);
-            Vector3 ProjectedPoint = ProjectPointOnPlane(Vector3.Right, Position, NearPoint);
-            Vector3 NewAngle = Vector3.Normalize(ProjectedPoint - Position);
-
-            float FinalAngle = (float)Math.Acos(Vector3.Dot(NewAngle, Vector3.Up));
-
-            Rotate(Vector3.Dot(NewAngle, Vector3.Up), TotalPitch, TotalRoll);
-        }
-
-        public void RotateWithMouseY(int MouseX, int MouseY, Viewport ActiveViewport, Matrix View, Matrix Projection, Matrix World)
-        {
-            Vector3 NearSource = new Vector3(MouseX, MouseY, 0f);
-            Vector3 FarSource = new Vector3(MouseX, MouseY, 1f);
-            Vector3 NearPoint = ActiveViewport.Unproject(NearSource, Projection, View, World);
-            Vector3 FarPoint = ActiveViewport.Unproject(FarSource, Projection, View, World);
-
-            Vector3 direction = FarPoint - NearPoint;
-
-            float zFactor = -NearPoint.Y / direction.Y;
-            Vector3 zeroWorldPoint = NearPoint + direction * zFactor;
-
-            Vector3 ProjectedPoint = ProjectPointOnPlane(Vector3.Up, Position, zeroWorldPoint);
-
-            float FinalAngle = (float)Math.Atan2(Position.X - ProjectedPoint.X, Position.Z - ProjectedPoint.Z);
-
-            Rotate(FinalAngle, TotalPitch, TotalRoll);
-        }
-
-        public Vector3 ProjectPointOnPlane(Vector3 planeNormal, Vector3 planePoint, Vector3 point)
-        {
-            float distance = -Vector3.Dot(planeNormal, (point - planePoint));
-            return point + planeNormal * distance;
+            if (Math.Abs(SinPitch) > VerticalSinPitch)
+            {
+                Rotate((float)Math.Atan2(-NewRotation.M13, NewRotation.M11), NewPitch, 0f);
+            }
+            else
+            {
+                Rotate((float)Math.Atan2(NewRotation.M31, NewRotation.M33), NewPitch, (float)Math.Atan2(NewRotation.M12, NewRotation.M22));
+            }
         }
 
         private void ReCreateCollisionBox()

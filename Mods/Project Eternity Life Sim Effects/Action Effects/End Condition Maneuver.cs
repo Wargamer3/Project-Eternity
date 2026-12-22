@@ -24,7 +24,7 @@
             if (EndedCondition.InteractionCheck.Length > 0)
             {
                 int Modifier = ConditionRules.GetInteractionCheckModifier(Character, EndedCondition.InteractionCheck);
-                StrikeDegree Degree = PracticeMath.Degree(Natural, Modifier, 0, EndedCondition.SourceDifficulty);
+                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, EndedCondition.InteractionCheck, Natural, Modifier, 0, EndedCondition.SourceDifficulty);
                 if (Degree != StrikeDegree.Success && Degree != StrikeDegree.CriticalSuccess)
                 {
                     Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" fails the ").AddAction(EndedCondition.InteractionCheck).AddText(" check to end ")

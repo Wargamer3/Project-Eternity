@@ -36,10 +36,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Difficulty = 30 - Modifiers.DifficultyReduction;
             }
 
-            int Athletics = Character.Combat.GetAthleticsModifier() - Character.Combat.CircumstancePenalty("Athletics");
+            // A status penalty to jumps alone, as on churning sand, doesn't add up with the status penalty already counted in the Athletics modifier.
+            int JumpStatusPenalty = Math.Max(0, Character.Combat.StatusPenalty("Jump") - Character.Combat.StatusPenalty("STR"));
+            int Athletics = Character.Combat.GetAthleticsModifier() - Character.Combat.CircumstancePenalty("Athletics") - JumpStatusPenalty;
             int Total = Natural + Athletics;
             StrikeDegree Degree = PracticeMath.Degree(Natural, Athletics, 0, Difficulty);
             string Result = "rolls " + Total + " against DC " + Difficulty + " (" + Degree + ").";
+            return new JumpOutcome(GetCheckedOutcome(Character, Speed, High, Modifiers, Total, Degree, Result), Degree);
+        }
+
+        // Where the jump lands once its Athletics check has the degree.
+        private static JumpOutcome GetCheckedOutcome(PlayerCharacter Character, int Speed, bool High, JumpModifiers Modifiers, int Total, StrikeDegree Degree, string Result)
+        {
             if (High)
             {
                 switch (Degree)

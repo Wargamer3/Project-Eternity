@@ -168,7 +168,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The modifier of the skill: the form's, unless the creature's own is higher.
         public int GetSkillModifier(string SkillProficiency, int OwnModifier)
         {
-            if (FormSpell == null || FormSpell.Form.SkillProficiency != SkillProficiency)
+            if (FormSpell == null)
+            {
+                return OwnModifier;
+            }
+
+            foreach (BattleFormSkill FormSkill in FormSpell.Form.ListSkill)
+            {
+                if (FormSkill.SkillName == SkillProficiency && FormSkill.KeepsHigherModifier)
+                {
+                    return Math.Max(OwnModifier, FormSkill.Modifier);
+                }
+
+                if (FormSkill.SkillName == SkillProficiency)
+                {
+                    return FormSkill.Modifier;
+                }
+            }
+
+            if (FormSpell.Form.SkillProficiency != SkillProficiency)
             {
                 return OwnModifier;
             }

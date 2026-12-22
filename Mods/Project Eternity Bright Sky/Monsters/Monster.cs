@@ -93,6 +93,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int[] _ArrayDropItem;
         private int _BadgeNumber;
         private int _GiftType;
+        private int _Grade;
+        private int _SwordEffectCount;
         private int[] _ArrayElementResist;
         private int[] _ArrayAttackKindRate;
         private List<MonsterEffect> _ListEffect;
@@ -295,6 +297,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 _ListTextureGroup.Add(new MonsterTextureGroup(BR));
             }
+
+            _Grade = BR.ReadInt32();
+            _SwordEffectCount = BR.ReadInt32();
         }
 
         public void Save(BinaryWriter BW)
@@ -420,6 +425,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ActiveGroup.Save(BW);
             }
+
+            BW.Write(_Grade);
+            BW.Write(_SwordEffectCount);
         }
 
         /// <summary>
@@ -1336,6 +1344,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             set
             {
                 _GiftType = value;
+            }
+        }
+
+        [Category("Action script"),
+        Description("The monster's grade (base_monster_define's second number), which action scripts read (_GET_MONS_GRADE) to pick their attacks."),
+        DefaultValue(0)]
+        public int Grade
+        {
+            get
+            {
+                return _Grade;
+            }
+            set
+            {
+                _Grade = value;
+            }
+        }
+
+        [DisplayName("Weapon trails"),
+        Category("Action script"),
+        Description("sw_effect_num: how many weapon trails the monster may draw at once; its action script starts them on its motions (_SW_EFFECT)."),
+        DefaultValue(0)]
+        public int SwordEffectCount
+        {
+            get
+            {
+                return _SwordEffectCount;
+            }
+            set
+            {
+                _SwordEffectCount = value;
             }
         }
 

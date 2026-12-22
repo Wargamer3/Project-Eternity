@@ -114,7 +114,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Preview.ListTargetSpellContext = new List<SpellActivationContext>();
             foreach (TerrainSorcererStreet SourceTerritory in ListMovableTerritory)
             {
-                foreach (TerrainSorcererStreet DestinationTerritory in GetDestinationTerritories(Spell, SourceTerritory, SpellContext.SpellUser, SpellContext.SpellType))
+                foreach (TerrainSorcererStreet DestinationTerritory in GetDestinationTerritories(Spell, SourceTerritory, SpellContext.SpellType))
                 {
                     SpellActivationContext MoveSpellContext = new SpellActivationContext(SpellContext);
                     MoveSpellContext.Target = SpellContext.SpellUser;
@@ -168,14 +168,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            return GetDestinationTerritories(Spell, SourceTerritory, SpellUser, TargetSpellContext.SpellType).Count > 0;
+            return GetDestinationTerritories(Spell, SourceTerritory, TargetSpellContext.SpellType).Count > 0;
         }
 
-        public List<TerrainSorcererStreet> GetDestinationTerritories(ManualSkill Spell, TerrainSorcererStreet SourceTerritory, Player SpellUser, SpellCard.SpellTypes SpellType)
+        public List<TerrainSorcererStreet> GetDestinationTerritories(ManualSkill Spell, TerrainSorcererStreet SourceTerritory, SpellCard.SpellTypes SpellType)
         {
             SorcererStreetMap Map = Params.Map;
             Player CreatureOwner = SourceTerritory.PlayerOwner;
-            bool CanInvade = !SpellUser.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).InvasionLimit;
             List<TerrainSorcererStreet> ListDestinationTerritory = new List<TerrainSorcererStreet>();
 
             foreach (TerrainSorcererStreet DestinationTerritory in Map.GetTerritoriesWithinCreatureMovementRange(SourceTerritory, _MinimumDistance, _MaximumDistance))
@@ -190,18 +189,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                CreatureCard Defender = DestinationTerritory.DefendingCreature;
-                if (Defender != null)
+                if (DestinationTerritory.DefendingCreature != null && !DestinationTerritory.CanBeInvadedBy(CreatureOwner))
                 {
-                    if (!CanInvade || DestinationTerritory.PlayerOwner.TeamIndex == CreatureOwner.TeamIndex)
-                    {
-                        continue;
-                    }
-
-                    if (Defender.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).InvasionProtection)
-                    {
-                        continue;
-                    }
+                    continue;
                 }
 
                 if (MapSpellCast.AllowsTerrainSpell(Spell, DestinationTerritory, SpellType, true))
@@ -270,7 +260,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            return GetDestinationTerritories(Spell, TargetSpellContext.Terrain, TargetSpellContext.SpellUser, TargetSpellContext.SpellType).Contains(TargetSpellContext.SecondaryTerrain);
+            return GetDestinationTerritories(Spell, TargetSpellContext.Terrain, TargetSpellContext.SpellType).Contains(TargetSpellContext.SecondaryTerrain);
         }
 
         #region Properties

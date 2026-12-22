@@ -13,11 +13,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The flags of conditions that change how the creature can arrest a fall: against the DC of the effect that gave the condition, not at all, or with doubled damage.
         public const string FallArrestAgainstSourceFlag = "FallArrestAgainstSource";
         public const string NoFallArrestFlag = "NoFallArrest";
+        // The flag of a condition that keeps the creature on the ground: it can't Fly nor Leap.
+        public const string CannotLeaveGroundFlag = "CannotLeaveGround";
+        // The flag of a condition that makes every ground difficult terrain for the creature, as perpetually poor footing.
+        public const string DifficultGroundFlag = "DifficultGround";
+        // The clock of a condition that lasts until its bearer moves from where it stood when it got it, as feet bound in stone.
+        public const string MoveClock = "Move";
         public const string DoubledFallDamageFlag = "DoubledFallDamage";
         // An action spent at recovering from the condition succeeds without a roll, as stuffed sickness that goes away when the creature tries.
         public const string AutomaticActionRecoveryFlag = "AutomaticActionRecovery";
         // The creature becomes sickened, at the condition's value, each time it damages the creature that gave the condition, as a patron's warning.
         public const string SickenedOnDamagingSourceFlag = "SickenedOnDamagingSource";
+        // A creature dispersed into air: it can't be attacked or targeted, it doesn't take up space, and its auras and emanations are suppressed.
+        public const string UntargetableFlag = "Untargetable";
+        public const string TakesNoSpaceFlag = "TakesNoSpace";
+        public const string SuppressesEmanationsFlag = "SuppressesEmanations";
+        // The creature isn't off-guard to the condition's source, as eyes that steal an attacker's power.
+        public const string NotOffGuardToSourceFlag = "NotOffGuardToSource";
 
         private static readonly PlayerCharacter.CharacterStats[] ArrayAttribute = { PlayerCharacter.CharacterStats.STR, PlayerCharacter.CharacterStats.DEX, PlayerCharacter.CharacterStats.CON,
             PlayerCharacter.CharacterStats.INT, PlayerCharacter.CharacterStats.WIS, PlayerCharacter.CharacterStats.CHA };
@@ -395,6 +407,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Degree = PracticeMath.Improve(Degree);
             }
 
+            return ApplyRecoverySave(Creature, HeldCondition, Degree, Fight);
+        }
+
+        // The conditions whose save the creature attempts at the end of its turn in the fight, as one rolled with the reactions to it (EncounterTurnEndSaves).
+        public static List<ActiveCondition> GetTurnEndRecoveryConditions(PlayerCharacter Creature, Skirmish Fight)
+        {
+            List<ActiveCondition> ListRecoveryCondition = new List<ActiveCondition>();
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.RecoverySave.Length > 0 && !(HeldCondition.RecoveryAtSourceTurnStart && IsInFight(Fight, HeldCondition.OriginCreature)))
+                {
+                    ListRecoveryCondition.Add(HeldCondition);
+                }
+            }
+
+            return ListRecoveryCondition;
+        }
+
+        // What the creature saves against to end the condition: the effect that imposed it, with its incapacitation and the traits of its spell.
+        public static SaveEffect CreateRecoverySaveEffect(PlayerCharacter Creature, ActiveCondition HeldCondition)
+        {
+            IReadOnlyList<string> ListTraitPath = new List<string>();
+            if (HeldCondition.OriginSpell != null)
+            {
+                ListTraitPath = HeldCondition.OriginSpell.CastSpell.ListTraitsRelativePath;
+            }
+
+            List<string> ListConditionName = new List<string>();
+            ListConditionName.Add(HeldCondition.Name);
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            ListTarget.Add(Creature);
+            return new SaveEffect(HeldCondition.OriginCreature, HeldCondition.Name, ListTraitPath, ListConditionName, false, false, ListTarget, HeldCondition.RecoveryIncapacitationRank,
+                null, null, false, null);
+        }
+
+        // A condition the creature saved against ends.
+        public static void EndRecoveredCondition(PlayerCharacter Creature, ActiveCondition HeldCondition)
+        {
+            Creature.Combat.Conditions.Remove(HeldCondition);
+            if (HeldCondition.Speed > 0)
+            {
+                Creature.Combat.RefreshSpeed();
+            }
+        }
+
+        // The degree of the save against the condition takes effect and is reported. True when the condition ends.
+        public static bool ApplyRecoverySave(PlayerCharacter Creature, ActiveCondition HeldCondition, StrikeDegree Degree, Skirmish Fight)
+        {
             bool Ends = Degree == StrikeDegree.CriticalSuccess || (Degree == StrikeDegree.Success && (!HeldCondition.RecoveryReducesRounds || HeldCondition.Rounds <= 1));
             CombatLogLine SaveLine = new CombatLogLine().AddCombatant(Creature).AddText(" rolled ").AddAction(HeldCondition.RecoverySave).AddText(" against ")
                 .AddCondition(HeldCondition.Name).AddText(": ").AddDegree(Degree);
@@ -487,13 +547,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
             {
-                if (HeldCondition.OriginSpell == OriginSpell && string.Equals(HeldCondition.Name, OriginSpell.AnchorCondition, StringComparison.OrdinalIgnoreCase))
+                if (HeldCondition.OriginSpell != OriginSpell)
                 {
-                    return HeldCondition;
+                    continue;
+                }
+
+                // The anchor can be one of several conditions, separated by commas, as immobilized or restrained.
+                foreach (string AnchorName in OriginSpell.AnchorCondition.Split(','))
+                {
+                    if (string.Equals(AnchorName.Trim(), HeldCondition.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return HeldCondition;
+                    }
                 }
             }
 
             return null;
+        }
+
+        // The conditions that last until their bearer moves end once it stands somewhere else, by a move of its own, a push or a teleportation.
+        public static void EndConditionsOnMove(List<PlayerCharacter> ListCombatant)
+        {
+            foreach (PlayerCharacter Bearer in ListCombatant)
+            {
+                bool SpeedChanged = false;
+                for (int C = Bearer.Combat.Conditions.Count - 1; C >= 0; C--)
+                {
+                    ActiveCondition HeldCondition = Bearer.Combat.Conditions[C];
+                    if (HeldCondition.Clock != MoveClock)
+                    {
+                        continue;
+                    }
+
+                    Vector3 Moved = CombatFrame.PositionIn(Bearer, HeldCondition.StartFrame) - HeldCondition.StartPosition;
+                    if (Moved.Length() > PracticeMath.ToUnits(2.5f))
+                    {
+                        SpeedChanged |= HeldCondition.Speed > 0;
+                        Bearer.Combat.Conditions.RemoveAt(C);
+                    }
+                }
+
+                if (SpeedChanged)
+                {
+                    Bearer.Combat.RefreshSpeed();
+                }
+            }
         }
 
         // How the creature can arrest a fall it takes now: DC 15, unless one of its conditions sets the DC to that of its effect, forbids the arrest or doubles the damage.
@@ -772,7 +870,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Creature.MaxHP -= Change;
             if (Change > 0)
             {
-                FightRoll.ApplyHurt(Creature, Change, false);
+                FightRoll.Hurt(Creature, Change, false, null);
             }
         }
 

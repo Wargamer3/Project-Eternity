@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelHelp : ActionPanelSorcererStreet
     {
         public ActionPanelHelp(SorcererStreetMap Map)
-            : base("Help", Map, false)
+            : base("Help", Map, true)
         {
         }
 
@@ -17,10 +17,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public override void DoUpdate(GameTime gameTime)
-        {
-        }
-
-        protected override void OnCancelPanel()
         {
         }
 
@@ -39,6 +35,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
+            MenuHelper.DrawUnavailableMenu(g, Map.fntMenuText, "Help");
         }
 
         public override string ToString()

@@ -8,9 +8,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The spells that last during an encounter: those the character cast, and those that affect it with what they give it.
     public sealed class CharacterActiveSpells
     {
+        // The roll a spell modifier names to add to the Hit Points its creature regains from healing.
+        public const string HealingReceivedRoll = "Healing Received";
+        public const string HardnessRoll = "Hardness";
+
         private readonly PlayerCharacter Character;
         // The spells the character cast that still last. Their rounds pass on its turns.
         private readonly List<ActiveSpell> ListCastSpell;
+        // The resistances spells give the character for a turn, each ending at the start or end of a creature's turn. Not saved: they last no longer than an encounter.
+        private readonly List<TimedResistance> ListTimedResistance;
         // The spells whose effects the character gets, cast by itself or by another creature.
         private readonly List<ActiveSpell> ListAffectingSpell;
         // The spell that summoned the character, which ends when it is reduced to 0 Hit Points. Null for a creature that was not summoned.
@@ -20,6 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             this.Character = Character;
             ListCastSpell = new List<ActiveSpell>();
+            ListTimedResistance = new List<TimedResistance>();
             ListAffectingSpell = new List<ActiveSpell>();
         }
 
@@ -49,6 +56,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 StartAffecting(AddedSpell, AffectedCreature);
             }
+
+            // A spell that grants an action gives its user the capability that casts it while it lasts (PlayerCharacter.GetEncounterCapabilities).
+            if (AddedSpell.GrantedCapabilityPath.Length > 0)
+            {
+                AddedSpell.GrantedCapability = new CharacterCapability(AddedSpell.GrantedCapabilityPath, null);
+                Character.EquipCapability(AddedSpell.GrantedCapability);
+            }
         }
 
         // Gives a spell the character cast to a creature that comes to be affected by it, such as an ally that enters its emanation.
@@ -58,11 +72,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StartAffecting(OwnSpell, AffectedCreature);
         }
 
+        // A spell the character cast gives what lasts to a creature whose result says so. With a zone that affects the creatures inside, the creature gets it while it
+        // stands there.
+        public void GiveLastingEffect(ActiveSpell OwnSpell, PlayerCharacter EffectBearer, Skirmish Fight)
+        {
+            if (!OwnSpell.ListEffectBearer.Contains(EffectBearer))
+            {
+                OwnSpell.ListEffectBearer.Add(EffectBearer);
+            }
+
+            if (OwnSpell.ListAffected.Contains(EffectBearer))
+            {
+                return;
+            }
+
+            bool HasAffectingZone = false;
+            foreach (SpellZone OwnZone in OwnSpell.ListZone)
+            {
+                if (OwnZone.AffectsCreaturesInside)
+                {
+                    HasAffectingZone = true;
+                    if (OwnZone.Contains(Fight, EffectBearer))
+                    {
+                        AddAffectedCreature(OwnSpell, EffectBearer);
+                        return;
+                    }
+                }
+            }
+
+            if (!HasAffectingZone)
+            {
+                AddAffectedCreature(OwnSpell, EffectBearer);
+            }
+        }
+
         // Takes a spell the character cast from a creature it affects, such as an ally that leaves its emanation. The spell lasts for the others.
         public void RemoveAffectedCreature(ActiveSpell OwnSpell, PlayerCharacter AffectedCreature)
         {
             OwnSpell.ListAffected.Remove(AffectedCreature);
             StopAffecting(OwnSpell, AffectedCreature);
+        }
+
+        // The creature loses what a spell the character cast gives it for now, as the penalty of churning sand it keeps its balance on, but keeps the conditions the
+        // spell put on it. It gets the rest back with AddAffectedCreature.
+        public void SpareAffectedCreature(ActiveSpell OwnSpell, PlayerCharacter SparedCreature)
+        {
+            OwnSpell.ListAffected.Remove(SparedCreature);
+            SparedCreature.ActiveSpells.ListAffectingSpell.Remove(OwnSpell);
         }
 
         // The skills of the spell act on the creature as the spell ends for it, in an encounter.
@@ -95,12 +151,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new List<ActiveSpell>(ListAffectingSpell);
         }
 
-        // A counteracted spell the character cast stops affecting the creature. It ends when it affects no creature and leaves no area.
+        // A counteracted spell the character cast stops affecting the creature, and the cage it holds the creature in falls. It ends when it affects no creature
+        // and leaves no area nor barrier.
         public void EndForCreature(ActiveSpell OwnSpell, PlayerCharacter AffectedCreature)
         {
             ApplyEndMoment(OwnSpell, AffectedCreature);
             RemoveAffectedCreature(OwnSpell, AffectedCreature);
-            if (OwnSpell.ListAffected.Count == 0 && OwnSpell.ListZone.Count == 0)
+            for (int B = OwnSpell.ListBarrier.Count - 1; B >= 0; B--)
+            {
+                if (OwnSpell.ListBarrier[B].CagedCreature == AffectedCreature)
+                {
+                    OwnSpell.ListBarrier.RemoveAt(B);
+                }
+            }
+
+            if (OwnSpell.ListAffected.Count == 0 && OwnSpell.ListZone.Count == 0 && OwnSpell.ListBarrier.Count == 0)
             {
                 End(OwnSpell);
             }
@@ -118,6 +183,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 AffectedCreature.Combat.SetTemporaryHitPoints(AffectingSpell.TemporaryHitPoints, false);
             }
+        }
+
+        // The spell whose shield the character can raise, as a shield of fire, while it isn't destroyed. Null when no spell gives it one.
+        public ActiveSpell GetSpellShieldSpell()
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.Shield != null && !AffectingSpell.Shield.IsDestroyed)
+                {
+                    return AffectingSpell;
+                }
+            }
+
+            return null;
+        }
+
+        // The armor with the highest item bonus the spells affecting the character put on it. Null when none does.
+        public SpellArmor GetSpellArmor()
+        {
+            SpellArmor BestArmor = null;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.Armor != null && (BestArmor == null || AffectingSpell.Armor.ItemBonus > BestArmor.ItemBonus))
+                {
+                    BestArmor = AffectingSpell.Armor;
+                }
+            }
+
+            return BestArmor;
         }
 
         // Ends the spells the character cast and those that affect it.
@@ -158,6 +252,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StopAffecting(EndedSpell, AffectedCreature);
             }
 
+            foreach (PlayerCharacter ConditionBearer in EndedSpell.ListConditionBearer)
+            {
+                ReleaseSpellConditions(ConditionBearer, EndedSpell);
+                GrantEndImmunity(EndedSpell, ConditionBearer);
+            }
+
             foreach (PlayerCharacter SummonedCreature in EndedSpell.ListSummoned)
             {
                 if (SummonedCreature.Combat.CombatEncounter != null)
@@ -167,12 +267,220 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             EndedSpell.ListSummoned.Clear();
+            ReleaseHeldBack(EndedSpell);
+        }
+
+        // What the spell held back until it ended comes now: the consequence of a delayed attack plays, and a weapon kept aside falls at the spell user's feet.
+        private void ReleaseHeldBack(ActiveSpell EndedSpell)
+        {
+            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            if (EndedSpell.DelayedConsequence != null && Encounter != null && !Encounter.HasEnded)
+            {
+                EncounterSequence Consequence = EndedSpell.DelayedConsequence;
+                EndedSpell.DelayedConsequence = null;
+                Encounter.Fight.StartSequence(Consequence, Character);
+            }
+
+            if (EndedSpell.StoredWeapon != null)
+            {
+                CombatFrame.FrameOf(Character).AddDroppedWeapon(EndedSpell.StoredWeapon, Character.Position);
+                EndedSpell.StoredWeapon = null;
+            }
+        }
+
+        public void AddTimedResistance(TimedResistance AddedResistance)
+        {
+            ListTimedResistance.Add(AddedResistance);
+        }
+
+        // The highest resistance the timed resistances give the character against the damage type, which a Strike of an excepted material ignores.
+        public int GetTimedResistance(string DamageType, List<string> ListStrikeMaterial)
+        {
+            int Amount = 0;
+            foreach (TimedResistance ActiveResistance in ListTimedResistance)
+            {
+                Amount = Math.Max(Amount, ActiveResistance.GetResistance(DamageType, ListStrikeMaterial));
+            }
+
+            return Amount;
+        }
+
+        // At the start or the end of a creature's turn, the timed resistances that last until then end.
+        public void EndTimedResistances(PlayerCharacter TurnCreature, bool AtTurnStart)
+        {
+            for (int R = ListTimedResistance.Count - 1; R >= 0; R--)
+            {
+                if (ListTimedResistance[R].EndTurnCreature == TurnCreature && ListTimedResistance[R].EndsAtTurnStart == AtTurnStart)
+                {
+                    ListTimedResistance.RemoveAt(R);
+                }
+            }
+        }
+
+        // The spell of the character that grants the spell at the path, as its breath of smoke. Null when none does.
+        public ActiveSpell GetGrantingSpell(string SpellPath)
+        {
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.GrantedSpellPath == SpellPath)
+                {
+                    return OwnSpell;
+                }
+            }
+
+            return null;
+        }
+
+        // The capabilities that cast the spells the character's spells grant while they last, as a breath of smoke after eating fire.
+        public List<CharacterCapability> GetGrantedCapabilities()
+        {
+            List<CharacterCapability> ListGrantedCapability = new List<CharacterCapability>();
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.GrantedCapability != null)
+                {
+                    ListGrantedCapability.Add(OwnSpell.GrantedCapability);
+                }
+            }
+
+            return ListGrantedCapability;
+        }
+
+        // True when a spell on the character makes it seem dead to its enemies.
+        public bool FeignsDeath()
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.FeignsDeath)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The lasting spells that act when the character deals damage: those on it, as a curse that blinds it to the creature it damages, then those it cast,
+        // as a wheel that gains thermal energy when its user deals cold damage.
+        public List<ActiveSpell> GetSpellsActingOnDealtDamage()
+        {
+            List<ActiveSpell> ListMomentSpell = new List<ActiveSpell>();
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.ActsOnDamageDealtByTarget)
+                {
+                    ListMomentSpell.Add(AffectingSpell);
+                }
+            }
+
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.ActsOnDamageDealtByUser)
+                {
+                    ListMomentSpell.Add(OwnSpell);
+                }
+            }
+
+            return ListMomentSpell;
+        }
+
+        // The spells given, taken before the damage was dealt, act on it while they last: a spell cast as a reaction to that damage doesn't act on it.
+        // The damaged creature is the threatened creature of their moments.
+        public void PlayDealtDamageMoments(Skirmish Fight, DamageEvent Damage, List<ActiveSpell> ListMomentSpell)
+        {
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            Damage.WriteContext(Params.DamageContext);
+            foreach (ActiveSpell MomentSpell in ListMomentSpell)
+            {
+                if (MomentSpell.ActsOnDamageDealtByTarget && ListAffectingSpell.Contains(MomentSpell))
+                {
+                    PlayNestedMoment(Fight, MomentSpell, Damage.Target, LifeSimRequirement.SpellTargetDealtDamageRequirementName, null);
+                }
+
+                if (MomentSpell.ActsOnDamageDealtByUser && ListCastSpell.Contains(MomentSpell))
+                {
+                    PlayNestedMoment(Fight, MomentSpell, Damage.Target, LifeSimRequirement.SpellUserDealtDamageRequirementName, null);
+                }
+            }
+        }
+
+        // The spells the character cast act on a spell it casts now, once it passed its checks, as a wheel of thermal energy that adds cold damage to a fire spell.
+        public void PlayUserCastMoments(Skirmish Fight, LifeSimSpellCastContext CastingSpellContext)
+        {
+            foreach (ActiveSpell OwnSpell in new List<ActiveSpell>(ListCastSpell))
+            {
+                if (OwnSpell.ActsOnUserCast)
+                {
+                    PlayNestedMoment(Fight, OwnSpell, CastingSpellContext.Target, LifeSimRequirement.SpellUserCastsSpellRequirementName, CastingSpellContext);
+                }
+            }
+        }
+
+        // A moment of a lasting spell played while something else resolves, with a spell context of its own: the character is the creature it acts on, and the
+        // other creature, as the one damaged, the threatened creature of its requirements.
+        private void PlayNestedMoment(Skirmish Fight, ActiveSpell LastingSpell, PlayerCharacter OtherCreature, string MomentRequirementName, LifeSimSpellCastContext CastingSpellContext)
+        {
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentThreatened = BattleContext.ThreatenedCreature;
+            Skirmish MomentFight = BattleContext.Fight;
+            BattleContext.ThreatenedCreature = OtherCreature;
+            BattleContext.Fight = Fight;
+            Params.SpellCasts.BeginNestedCast();
+            LastingSpell.SourceCastableSpell.PrepareMoment(LastingSpell, Character, MomentRequirementName, CastingSpellContext);
+            Params.SpellCasts.EndNestedCast();
+            BattleContext.ThreatenedCreature = MomentThreatened;
+            BattleContext.Fight = MomentFight;
+        }
+
+        // The spells the character cast that end at the end of the turn in progress, as a dispersal into air.
+        public List<ActiveSpell> GetSpellsEndingWithTurnInProgress()
+        {
+            List<ActiveSpell> ListEndingSpell = new List<ActiveSpell>();
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.EndsWithTurnInProgress)
+                {
+                    ListEndingSpell.Add(OwnSpell);
+                }
+            }
+
+            return ListEndingSpell;
+        }
+
+        // Ends the spells the character cast that end once it falls unconscious, as fire it ate.
+        public void EndSpellsOnUnconscious()
+        {
+            for (int S = ListCastSpell.Count - 1; S >= 0; S--)
+            {
+                if (ListCastSpell[S].EndsWhenUserUnconscious)
+                {
+                    End(ListCastSpell[S]);
+                }
+            }
+        }
+
+        // A new cast of a spell that grants an action ends the earlier one of the same spell, as a second bottled storm lets the first charge dissipate.
+        public void EndEarlierCast(ActiveSpell NewSpell)
+        {
+            for (int S = ListCastSpell.Count - 1; S >= 0; S--)
+            {
+                if (ListCastSpell[S] != NewSpell && ListCastSpell[S].CastSpell.RelativePath == NewSpell.CastSpell.RelativePath)
+                {
+                    End(ListCastSpell[S]);
+                }
+            }
         }
 
         // The creature loses what the spell gives: the Temporary Hit Points the spell gave it, when it has not gained more since, and the conditions the spell holds.
         private static void StopAffecting(ActiveSpell AffectingSpell, PlayerCharacter AffectedCreature)
         {
             AffectedCreature.ActiveSpells.ListAffectingSpell.Remove(AffectingSpell);
+            if (AffectedCreature.Combat.RaisedShieldSpell == AffectingSpell)
+            {
+                ShieldBlock.Lower(AffectedCreature);
+            }
+
             AffectedCreature.BattleForm.End(AffectingSpell);
             if (AffectingSpell.TemporaryHitPoints > 0 && AffectedCreature.Combat.TempHP <= AffectingSpell.TemporaryHitPoints)
             {
@@ -184,9 +492,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ReleaseSpellConditions(AffectedCreature, AffectingSpell);
             }
 
-            if (AffectingSpell.EndImmunityKey.Length > 0)
+            GrantEndImmunity(AffectingSpell, AffectedCreature);
+        }
+
+        // The immunity a creature the spell affected has to it once it ends.
+        private static void GrantEndImmunity(ActiveSpell EndedSpell, PlayerCharacter AffectedCreature)
+        {
+            if (EndedSpell.EndImmunityKey.Length > 0)
             {
-                SpellOutcomeRules.GrantTemporaryImmunity(AffectedCreature, AffectingSpell.EndImmunityKey, AffectingSpell.EndImmunityRounds, AffectingSpell.EndImmunityHours);
+                SpellOutcomeRules.GrantTemporaryImmunity(AffectedCreature, EndedSpell.EndImmunityKey, EndedSpell.EndImmunityRounds, EndedSpell.EndImmunityHours);
             }
         }
 
@@ -239,6 +553,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListDismissibleSpell;
         }
 
+        // True while a spell the character cast lasts.
+        public bool IsLasting(ActiveSpell OwnSpell)
+        {
+            return ListCastSpell.Contains(OwnSpell);
+        }
+
         // Ends a spell the character cast, such as one it Dismisses or one whose summoned creature fell.
         public void EndSpell(ActiveSpell OwnSpell)
         {
@@ -286,7 +606,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     End(OwnSpell);
                 }
+                else
+                {
+                    OwnSpell.AdvanceBarrierRounds();
+                }
             }
+        }
+
+        // The Hit Points the spells affecting the character add to the healing it receives: the best Status, Circumstance and Untyped bonuses to Healing Received.
+        public int GetHealingReceivedBonus()
+        {
+            return GetBonus("Status", HealingReceivedRoll) + GetBonus("Circumstance", HealingReceivedRoll) + GetBonus("Untyped", HealingReceivedRoll);
         }
 
         // The best bonus of the kind, such as Status, that the spells affecting the character give to the roll. 0 when none does.
@@ -448,18 +778,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Bonus;
         }
 
-        // The damage an active spell adds to each Strike of the character. Null when no spell adds any.
-        public DamagePacket GetStrikeDamage()
+        // The damage the spells affecting the character add to a Strike with the source (ReactionTrigger.GetAttackSource): that of the spells for every Strike,
+        // and that of a spell for the one attack with that source. Damage that hurts only some creatures needs a target with their traits; Target is null for a barrier.
+        public List<DamagePacket> GetStrikeDamage(string AttackSource, PlayerCharacter Target)
         {
+            List<DamagePacket> ListAddedDamage = new List<DamagePacket>();
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
-                if (AffectingSpell.ListStrikeDamage.Count > 0)
+                if (AffectingSpell.AttackSource.Length > 0 && AffectingSpell.AttackSource != AttackSource)
                 {
-                    return AffectingSpell.ListStrikeDamage[0];
+                    continue;
+                }
+
+                foreach (DamagePacket AddedDamage in AffectingSpell.ListStrikeDamage)
+                {
+                    if (AddedDamage.AgainstTraitPaths.Length == 0 || HasOneTrait(Target, AddedDamage.AgainstTraitPaths))
+                    {
+                        ListAddedDamage.Add(AddedDamage);
+                    }
                 }
             }
 
-            return null;
+            return ListAddedDamage;
+        }
+
+        private static bool HasOneTrait(PlayerCharacter Target, string TraitPaths)
+        {
+            if (Target == null)
+            {
+                return false;
+            }
+
+            foreach (string TraitPath in TraitPaths.Split('|'))
+            {
+                if (Target.HasCreatureTrait(TraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when a spell lets the character use the skill as if trained while it isn't, adding its level to its checks.
+        public bool UsesSkillUntrained(string SkillName)
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.ListUntrainedSkill.Contains(SkillName))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public bool ForcesLethalStrikes()
@@ -498,7 +870,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                if (!IgnoreConcealment && (AffectingSpell.ConcealedWhileMoving && Moving || AffectingSpell.ConcealedOutsideBrightLight && !InBrightLight))
+                bool IsConcealed = AffectingSpell.Conceals || AffectingSpell.ConcealedWhileMoving && Moving || AffectingSpell.ConcealedOutsideBrightLight && !InBrightLight;
+                if (!IgnoreConcealment && IsConcealed)
                 {
                     Difficulty = Math.Max(Difficulty, EncounterSight.ConcealedDifficulty);
                 }
@@ -653,11 +1026,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        public void AddZonesTo(List<SpellZone> ListZone)
+        // The barriers of the character's spells that stay once the encounter is over, as a wall of stone, become part of the world.
+        public void LeavePermanentBarriers()
         {
             foreach (ActiveSpell OwnSpell in ListCastSpell)
             {
-                ListZone.AddRange(OwnSpell.ListZone);
+                foreach (SpellBarrier OwnBarrier in OwnSpell.ListBarrier)
+                {
+                    if (OwnBarrier.Form.IsPermanent)
+                    {
+                        OwnBarrier.LeaveInWorld();
+                    }
+                }
+            }
+        }
+
+        // The spells the character cast that still last.
+        public List<ActiveSpell> GetCastSpells()
+        {
+            return new List<ActiveSpell>(ListCastSpell);
+        }
+
+        // The barriers the character's spells raised that still stand.
+        public void AddBarriersTo(List<SpellBarrier> ListBarrier)
+        {
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                ListBarrier.AddRange(OwnSpell.ListBarrier);
+            }
+        }
+
+        // The zones of the character's spells. Its emanations are suppressed while a condition says so, as while it is dispersed into air.
+        public void AddZonesTo(List<SpellZone> ListZone)
+        {
+            bool SuppressesEmanations = Character.Combat.HasFlag(ConditionRules.SuppressesEmanationsFlag);
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                foreach (SpellZone OwnZone in OwnSpell.ListZone)
+                {
+                    if (!SuppressesEmanations || !OwnZone.FollowsSpellUser())
+                    {
+                        ListZone.Add(OwnZone);
+                    }
+                }
             }
         }
     }

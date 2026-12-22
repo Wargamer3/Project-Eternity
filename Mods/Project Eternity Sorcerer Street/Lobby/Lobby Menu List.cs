@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
+using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.ControlHelper;
 
@@ -19,10 +20,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int CursorX = 40;
         private const int CursorOffsetY = 0;
         private const int VisibleRowCount = 9;
+        private const int ScrollbarMargin = 70;
+        private const int RowsPerWheelNotch = 1;
 
         private readonly Texture2D sprFrameTop;
         private readonly SpriteFont fntRow;
 
+        private readonly Scrollbar RowScrollbar;
+        private readonly Rectangle RowListArea;
         public readonly List<string> ListRow;
         public int CursorIndex;
         private int FirstVisibleRowIndex;
@@ -33,20 +38,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.fntRow = fntRow;
 
             ListRow = new List<string>();
+
+            float Ratio = Constants.Height / 2160f;
+            float ScrollbarX = FrameX + sprFrameTop.Width - ScrollbarMargin;
+            RowListArea = new Rectangle((int)(FrameX * Ratio), (int)(FirstRowY * Ratio), (int)((ScrollbarX - FrameX) * Ratio), (int)(VisibleRowCount * RowHeight * Ratio));
+            RowScrollbar = new Scrollbar(MenuHelper.sprScrollbarBackground, MenuHelper.sprScrollbar, new Vector2(ScrollbarX * Ratio, RowListArea.Y), Ratio, RowListArea.Height, 0, OnRowScrollbarChange);
         }
 
-        public void Update()
+        private void OnRowScrollbarChange(float ScrollbarValue)
         {
-            float Ratio = Constants.Height / 2160f;
-            float FrameLeft = FrameX * Ratio;
-            float FrameRight = FrameLeft + sprFrameTop.Width * Ratio;
+            FirstVisibleRowIndex = (int)Math.Round(ScrollbarValue);
+            CursorIndex = MathHelper.Clamp(CursorIndex, FirstVisibleRowIndex, FirstVisibleRowIndex + VisibleRowCount - 1);
+        }
 
-            if (MouseHelper.MouseMoved() && MouseHelper.MouseStateCurrent.X >= FrameLeft && MouseHelper.MouseStateCurrent.X < FrameRight)
+        public void Update(GameTime gameTime)
+        {
+            int PreviousFirstVisibleRowIndex = FirstVisibleRowIndex;
+            RowScrollbar.Update(gameTime);
+            RowScrollbar.UpdateMouseWheel(RowListArea, RowsPerWheelNotch);
+
+            bool RowUnderMouseChanged = MouseHelper.MouseMoved() || FirstVisibleRowIndex != PreviousFirstVisibleRowIndex;
+            if (RowUnderMouseChanged && RowListArea.Contains(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y))
             {
-                int MouseRow = (int)Math.Floor((MouseHelper.MouseStateCurrent.Y - FirstRowY * Ratio) / (RowHeight * Ratio));
-                if (MouseRow >= 0 && MouseRow < VisibleRowCount && FirstVisibleRowIndex + MouseRow < ListRow.Count)
+                int MouseRowIndex = FirstVisibleRowIndex + (MouseHelper.MouseStateCurrent.Y - RowListArea.Y) * VisibleRowCount / RowListArea.Height;
+                if (MouseRowIndex < ListRow.Count)
                 {
-                    CursorIndex = FirstVisibleRowIndex + MouseRow;
+                    CursorIndex = MouseRowIndex;
                 }
             }
 
@@ -83,13 +100,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 CursorIndex = ListRow.Count - 1;
             }
 
+            RowScrollbar.ChangeMaxValue(ListRow.Count - VisibleRowCount);
+
             if (CursorIndex < FirstVisibleRowIndex)
             {
                 FirstVisibleRowIndex = CursorIndex;
+                RowScrollbar.SetValue(FirstVisibleRowIndex);
             }
             else if (CursorIndex >= FirstVisibleRowIndex + VisibleRowCount)
             {
                 FirstVisibleRowIndex = CursorIndex - VisibleRowCount + 1;
+                RowScrollbar.SetValue(FirstVisibleRowIndex);
             }
         }
 
@@ -114,17 +135,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawString(fntRow, ListRow[R], new Vector2(RowTextX * Ratio, RowY + RowHeight * Ratio / 2 - fntRow.LineSpacing / 2), ColorText);
             }
 
-            Vector2 ArrowOrigin = new Vector2(MenuHelper.sprArrowUp.Width / 2, MenuHelper.sprArrowUp.Height / 2);
-            float ArrowX = DrawX + sprFrameTop.Width * Ratio / 2;
-            if (FirstVisibleRowIndex > 0)
-            {
-                g.Draw(MenuHelper.sprArrowUp, new Vector2(ArrowX, (FirstRowY - RowHeight / 4) * Ratio), null, Color.White, 0f, ArrowOrigin, Ratio * 2, SpriteEffects.None, 0f);
-            }
-
-            if (LastVisibleRowIndex < ListRow.Count)
-            {
-                g.Draw(MenuHelper.sprArrowUp, new Vector2(ArrowX, (FirstRowY + VisibleRowCount * RowHeight + RowHeight / 4) * Ratio), null, Color.White, 0f, ArrowOrigin, Ratio * 2, SpriteEffects.FlipVertically, 0f);
-            }
+            RowScrollbar.Draw(g);
 
             MenuHelper.DrawFingerIcon(g, new Vector2(CursorX * Ratio, (FirstRowY + CursorOffsetY + (CursorIndex - FirstVisibleRowIndex) * RowHeight) * Ratio));
         }

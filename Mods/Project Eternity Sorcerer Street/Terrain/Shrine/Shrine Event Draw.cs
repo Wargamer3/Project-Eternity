@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections.Generic;
 using ProjectEternity.Core;
 
@@ -24,6 +25,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(DicUsedEventByShrineName.Count);
+            foreach (KeyValuePair<string, List<bool>> ShrineUsedEvent in DicUsedEventByShrineName)
+            {
+                BW.Write(ShrineUsedEvent.Key);
+                foreach (bool IsEventUsed in ShrineUsedEvent.Value)
+                {
+                    BW.Write(IsEventUsed);
+                }
+            }
+        }
+
+        public void Load(BinaryReader BR)
+        {
+            int ShrineCount = BR.ReadInt32();
+            for (int S = 0; S < ShrineCount; S++)
+            {
+                string ShrineName = BR.ReadString();
+                GetShrineType(ShrineName);
+                List<bool> ListUsedEvent = DicUsedEventByShrineName[ShrineName];
+                for (int E = 0; E < ListUsedEvent.Count; E++)
+                {
+                    ListUsedEvent[E] = BR.ReadBoolean();
+                }
+            }
+        }
+
         public ShrineEvent DrawEvent(SorcererStreetMap Map, int ActivePlayerIndex, string ShrineName)
         {
             ShrineType VisitedShrineType = GetShrineType(ShrineName);
@@ -44,6 +73,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ListUsedEvent[EventIndex] = true;
             return GetEvent(Map, VisitedShrineType.ListEventPath[EventIndex]);
+        }
+
+        public void PreloadEvents(SorcererStreetMap Map, string ShrineName, List<string> ListAnimationPath)
+        {
+            foreach (string EventPath in GetShrineType(ShrineName).ListEventPath)
+            {
+                ShrineEvent PreloadedEvent = GetEvent(Map, EventPath);
+                Map.SpellVisuals.PreloadSkills(PreloadedEvent.ListActiveSkill);
+                ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(PreloadedEvent.OracleAnimationPath));
+            }
         }
 
         public ShrineEvent GetEvent(SorcererStreetMap Map, string EventPath)

@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using ProjectEternity.Core.Item;
-using ProjectEternity.Core.Effects;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -35,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             ChoseMovementDirectionEffect Direction = new ChoseMovementDirectionEffect(Params);
-            Direction.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
+            Direction.Lifetime[0].LifetimeType = EnchantHelper.NextMoveLifetimeType;
             Direction.Lifetime[0].LifetimeTypeValue = 1;
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, Direction, IconHolder.Icons.sprPlayerMovement);
             return "Choose Movement Direction";

@@ -90,6 +90,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FloorRandom = new DungeonRandom(Seed);
             WayInCell = -1;
             LockedRoom = -1;
+            ArrayCell = new GridFloorCell[0];
         }
 
         public GridFloorCell GetCell(int Column, int Row)
@@ -289,7 +290,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Picks a layout at random, rejecting fixed ones and keeping one with its ROOM_RATE chance, then a position where it and the cells beside
         /// its edges (not its corners) are empty and inside the grid.
         /// </summary>
-        private bool PlaceRandomRoom(int RoomNumber, int TryCount)
+        private bool PlaceRandomRoom(int RoomNumber, int AttemptCount)
         {
             bool HasRandomLayout = false;
             foreach (GridRoomLayout ActiveLayout in RoomScript.ListLayout)
@@ -315,7 +316,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            for (int T = 0; T < TryCount; ++T)
+            for (int T = 0; T < AttemptCount; ++T)
             {
                 int ColumnRange = GridWidth - ChosenLayout.Width - 1;
                 int RowRange = GridHeight - ChosenLayout.Height - 1;

@@ -115,6 +115,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
+            if (Params.Map.GetGlobalCreatureAbilities().ProtectTerritoryElement)
+            {
+                return true;
+            }
+
             if (_TerrainChoice == TerrainChoices.OwnerMostNumerous)
             {
                 ExpectedCreatureState.ListPossibleLandElement = GetMostNumerousTerrainTypes(Params.Map, ExpectedCreatureState.Territory);
@@ -129,6 +134,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
+            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Enchant && Params.GlobalContext.GetGlobalAbilities().ProtectTerritoryElement)
+            {
+                return "Land element change prevented";
+            }
+
             TerrainSorcererStreet TargetTerritory = LocalContext.ActiveTerrain;
             string NewTerrainType = _TerrainType;
             if (_TerrainChoice == TerrainChoices.OwnerMostNumerous)
@@ -140,7 +150,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            ActionPanelTerrainChange.ChangeTerrainElement(Params.Map, TargetTerritory, NewTerrainType);
+            if (Params.Map != null)
+            {
+                ActionPanelTerrainChange.ChangeTerrainElement(Params.Map, TargetTerritory, NewTerrainType);
+            }
+
             return "Terrain element changed to " + NewTerrainType;
         }
 

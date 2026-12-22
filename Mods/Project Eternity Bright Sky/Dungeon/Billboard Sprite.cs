@@ -64,10 +64,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void DrawSubtracted(GraphicsDevice g, Matrix View, Matrix Projection, Vector3 Position, float Size, Texture2D Sheet, Rectangle Source)
         {
+            DrawSubtracted(g, View, Projection, Position, Size, Size, Sheet, Source, 1f);
+        }
+
+        /// <summary>
+        /// The same Width wide and Height high, taking Brightness of its colour away.
+        /// </summary>
+        public void DrawSubtracted(GraphicsDevice g, Matrix View, Matrix Projection, Vector3 Position, float Width, float Height, Texture2D Sheet, Rectangle Source,
+            float Brightness)
+        {
             Matrix CameraWorld = Matrix.Invert(View);
             SamplerState OldSampler = g.SamplerStates[0];
             g.SamplerStates[0] = SamplerState.LinearWrap;
-            DrawQuad(g, View, Projection, Position, CameraWorld.Right * (Size / 2f), CameraWorld.Up * (Size / 2f), Sheet, Source, Subtractive, 1f);
+            DrawQuad(g, View, Projection, Position, CameraWorld.Right * (Width / 2f), CameraWorld.Up * (Height / 2f), Sheet, Source, Subtractive, Brightness);
             g.SamplerStates[0] = OldSampler;
         }
 
@@ -80,6 +89,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Matrix CameraWorld = Matrix.Invert(View);
             DrawQuad(g, View, Projection, Position, CameraWorld.Right * (Width / 2f), CameraWorld.Up * (Height / 2f), Sheet, Source, GetBlend(IsPremultiplied),
                 Brightness);
+        }
+
+        /// <summary>
+        /// The sprite Width wide and Height high, facing the camera, added in SpriteColor by the picture's own alpha.
+        /// </summary>
+        public void DrawColored(GraphicsDevice g, Matrix View, Matrix Projection, Vector3 Position, float Width, float Height, Texture2D Sheet, Rectangle Source,
+            Vector3 SpriteColor)
+        {
+            Matrix CameraWorld = Matrix.Invert(View);
+            DrawQuad(g, View, Projection, Position, CameraWorld.Right * (Width / 2f), CameraWorld.Up * (Height / 2f), Sheet, Source, BlendState.Additive,
+                SpriteColor);
         }
 
         /// <summary>
@@ -105,6 +125,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void DrawQuad(GraphicsDevice g, Matrix View, Matrix Projection, Vector3 Position, Vector3 Right, Vector3 Up, Texture2D Sheet, Rectangle Source,
             BlendState Blend, float Brightness)
         {
+            DrawQuad(g, View, Projection, Position, Right, Up, Sheet, Source, Blend, new Vector3(Brightness, Brightness, Brightness));
+        }
+
+        private void DrawQuad(GraphicsDevice g, Matrix View, Matrix Projection, Vector3 Position, Vector3 Right, Vector3 Up, Texture2D Sheet, Rectangle Source,
+            BlendState Blend, Vector3 SpriteColor)
+        {
             float Left = Source.Left / (float)Sheet.Width;
             float RightU = Source.Right / (float)Sheet.Width;
             float Top = Source.Top / (float)Sheet.Height;
@@ -124,7 +150,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SpriteEffect.View = View;
             SpriteEffect.Projection = Projection;
             SpriteEffect.Texture = Sheet;
-            SpriteEffect.DiffuseColor = new Vector3(Brightness, Brightness, Brightness);
+            SpriteEffect.DiffuseColor = SpriteColor;
 
             BlendState OldBlend = g.BlendState;
             DepthStencilState OldDepth = g.DepthStencilState;

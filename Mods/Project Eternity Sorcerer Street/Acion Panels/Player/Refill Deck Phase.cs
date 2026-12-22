@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void FinishPhase()
         {
             RemoveFromPanelList(this);
-            //AddToPanelListAndSelect(new ActionPanelSpellCardSelectionPhase(Map, ActivePlayerIndex));
+            AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, ActivePlayerIndex, "Book reset", null));
         }
 
         protected override void OnCancelPanel()

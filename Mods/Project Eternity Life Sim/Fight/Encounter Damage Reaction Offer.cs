@@ -3,20 +3,19 @@ using System.Collections.Generic;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// Asks the creatures of the fight about their reactions to the damage an effect would deal to a creature, once it is rolled and its save is known and before
-    /// the creature's resistances: the creature first, then the others in the fight's order, each about its reactions in turn until it uses one or declines them all.
-    /// The creature that deals the damage isn't asked. What the reactions do joins the effect's damage reactions (DamageReactions).
+    /// Asks the creatures of the fight about their reactions to the damage of an effect to a creature, at one of its moments: once it is rolled and its save known,
+    /// before the creature's resistances, every creature but the source, the creature first; once the creature took it, every creature, the creature first and the
+    /// source last; then the source alone about the damage it dealt. Each creature is asked about its reactions in turn until it uses one or declines them all.
+    /// What the reactions do joins the effect's damage reactions (DamageReactions).
     /// </summary>
     public sealed class EncounterDamageReactionOffer : EncounterSequence
     {
+        public enum DamageMoments { WouldTakeDamage, TookDamage, DealtDamage }
+
         private readonly Skirmish Fight;
-        private readonly PlayerCharacter Source;
-        private readonly PlayerCharacter Target;
-        private readonly Dictionary<string, int> DicDamageByType;
-        // The roll of the effect, which the requirements on a Strike's weapon read. Null for an effect without one.
-        private readonly StrikeRoll Roll;
-        private readonly string EffectName;
-        private readonly DamageReactions Reactions;
+        private readonly DamageMoments Moment;
+        private readonly string MomentRequirementName;
+        private readonly DamageEvent Damage;
         private readonly ReactionTrigger Trigger;
         private readonly List<PlayerCharacter> ListReactor;
         private readonly List<CharacterReaction> ListReactorReaction;
@@ -25,45 +24,66 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private PlayerCharacter ActiveReactor;
         private CharacterReaction OfferedReaction;
         private EncounterDecision ReactionDecision;
-        private ReactionTargetChoice ReactionTargetChoice;
+        private SpellTargetChoice ReactionTargetChoice;
+        private SpaceChoice ReactionDestinationChoice;
+        private PlayerCharacter ChosenCastTarget;
+        private EncounterReactionFollowUp ReactionFollowUp;
 
-        /// <param name="ListThreatenedCreature">The creatures the effect damages, the target first, as all the creatures in an area.</param>
-        public EncounterDamageReactionOffer(Skirmish Fight, PlayerCharacter Source, List<PlayerCharacter> ListThreatenedCreature, Dictionary<string, int> DicDamageByType, StrikeRoll Roll,
-            string EffectName, DamageReactions Reactions)
+        public EncounterDamageReactionOffer(Skirmish Fight, DamageMoments Moment, DamageEvent Damage)
         {
             this.Fight = Fight;
-            this.Source = Source;
-            Target = ListThreatenedCreature[0];
-            this.DicDamageByType = DicDamageByType;
-            this.Roll = Roll;
-            this.EffectName = EffectName;
-            this.Reactions = Reactions;
-            Trigger = new ReactionTrigger(Source, ListThreatenedCreature, "");
+            this.Moment = Moment;
+            this.Damage = Damage;
+            MomentRequirementName = GetMomentRequirementName(Moment);
+            Trigger = new ReactionTrigger(Damage.Source, Damage.ListThreatenedCreature, "", null);
             ListReactor = new List<PlayerCharacter>();
             ListReactorReaction = new List<CharacterReaction>();
-            if (Target != Source)
+            PlayerCharacter Source = Damage.Source;
+            PlayerCharacter Target = Damage.Target;
+            if (Moment == DamageMoments.DealtDamage)
             {
-                ListReactor.Add(Target);
+                ListReactor.Add(Source);
             }
-
-            foreach (PlayerCharacter Body in Fight.Bodies)
+            else
             {
-                if (Body != Source && Body != Target)
+                if (Target != Source)
                 {
-                    ListReactor.Add(Body);
+                    ListReactor.Add(Target);
+                }
+
+                foreach (PlayerCharacter Body in Fight.Bodies)
+                {
+                    if (Body != Source && Body != Target)
+                    {
+                        ListReactor.Add(Body);
+                    }
+                }
+
+                if (Moment == DamageMoments.TookDamage && Fight.Bodies.Contains(Source))
+                {
+                    ListReactor.Add(Source);
                 }
             }
 
-            int TotalDamage = 0;
-            foreach (int TypeDamage in DicDamageByType.Values)
-            {
-                TotalDamage += TypeDamage;
-            }
-
-            // Damage that wouldn't be dealt asks nothing.
-            if (TotalDamage <= 0)
+            // Damage that wouldn't be dealt, or that was all prevented, asks nothing.
+            if ((Moment == DamageMoments.WouldTakeDamage && Damage.GetRolledDamage() <= 0) || (Moment != DamageMoments.WouldTakeDamage && Damage.DamageTaken <= 0))
             {
                 ListReactor.Clear();
+            }
+        }
+
+        private static string GetMomentRequirementName(DamageMoments Moment)
+        {
+            switch (Moment)
+            {
+                case DamageMoments.WouldTakeDamage:
+                    return LifeSimRequirement.WouldTakeDamageRequirementName;
+
+                case DamageMoments.TookDamage:
+                    return LifeSimRequirement.TookDamageRequirementName;
+
+                default:
+                    return LifeSimRequirement.DealtDamageRequirementName;
             }
         }
 
@@ -71,7 +91,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             while (!IsComplete)
             {
-                if (ReactionTargetChoice != null)
+                if (ReactionFollowUp != null)
+                {
+                    ReactionFollowUp.PlayStages();
+                    if (!ReactionFollowUp.IsComplete)
+                    {
+                        return;
+                    }
+
+                    ReactionFollowUp = null;
+                }
+                else if (ReactionDestinationChoice != null)
+                {
+                    if (!ReactionDestinationChoice.Answered)
+                    {
+                        return;
+                    }
+
+                    SpaceChoice AnsweredChoice = ReactionDestinationChoice;
+                    ReactionDestinationChoice = null;
+                    if (AnsweredChoice.HasDestination)
+                    {
+                        UseOfferedReaction(ChosenCastTarget, AnsweredChoice);
+                    }
+                }
+                else if (ReactionTargetChoice != null)
                 {
                     if (!ReactionTargetChoice.Answered)
                     {
@@ -82,7 +126,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ReactionTargetChoice = null;
                     if (ChosenTarget != null)
                     {
-                        UseOfferedReaction(ChosenTarget);
+                        AskDestinationOrUse(ChosenTarget);
                     }
                 }
                 else if (ReactionDecision != null)
@@ -96,7 +140,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ReactionDecision = null;
                     if (Accepted)
                     {
-                        UseOfferedReaction(OfferedReaction.GetCastTarget(Fight, Trigger));
+                        AskDestinationOrUse(OfferedReaction.GetCastTarget(Fight, Trigger));
                     }
                 }
                 else if (NextReactionIndex < ListReactorReaction.Count)
@@ -128,28 +172,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void OfferReaction()
         {
             if (!Fight.HasReaction(ActiveReactor, OfferedReaction.ReactionName) || !CanUseOfferedReaction()
-                || (OverworldEncounter.GetManualUser(ActiveReactor) == null && !OfferedReaction.IsWorthAI(Fight, LifeSimRequirement.WouldTakeDamageRequirementName, Trigger)))
+                || (OverworldEncounter.GetManualUser(ActiveReactor) == null && !OfferedReaction.IsWorthAI(Fight, MomentRequirementName, Trigger)))
             {
                 return;
             }
 
-            string TriggerText = Source.Name + "'s " + EffectName + " would damage " + Target.Name + ".";
+            string TriggerText = GetTriggerText();
             List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
             if (ListTargetChoice.Count > 0)
             {
-                ReactionTargetChoice = Fight.AskReactionTarget(ActiveReactor, TriggerText, OfferedReaction.ReactionSpell, ListTargetChoice);
+                ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, TriggerText, OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.CastSpell.Defense != Spell.Defenses.None);
                 return;
             }
 
             ReactionDecision = Fight.AskCombatDecision(ActiveReactor, TriggerText, "Use " + OfferedReaction.ReactionName, "Decline");
         }
 
+        private string GetTriggerText()
+        {
+            switch (Moment)
+            {
+                case DamageMoments.WouldTakeDamage:
+                    return Damage.Source.Name + "'s " + Damage.EffectName + " would damage " + Damage.Target.Name + ".";
+
+                default:
+                    return Damage.Source.Name + "'s " + Damage.EffectName + " dealt " + Damage.DamageTaken + " damage to " + Damage.Target.Name + ".";
+            }
+        }
+
+        // A reaction spell that teleports its user asks where to, before it is cast (SpaceChoice).
+        private void AskDestinationOrUse(PlayerCharacter CastTarget)
+        {
+            if (OfferedReaction.ReactionSpell != null && OfferedReaction.ReactionSpell.GetReactionTeleportRangeFeet(Trigger) > 0)
+            {
+                ChosenCastTarget = CastTarget;
+                ReactionDestinationChoice = Fight.AskReactionDestination(ActiveReactor, OfferedReaction.ReactionSpell, Trigger, GetTriggerText());
+                return;
+            }
+
+            UseOfferedReaction(CastTarget, null);
+        }
+
         // The answer can come later: the reactor must still have the reaction and be able to use it. Once it used one, it is asked about no other.
-        private void UseOfferedReaction(PlayerCharacter CastTarget)
+        private void UseOfferedReaction(PlayerCharacter CastTarget, SpaceChoice DestinationChoice)
         {
             if (OfferedReaction.IsKept() && CanUseOfferedReaction() && Fight.SpendReaction(ActiveReactor, OfferedReaction.ReactionName))
             {
-                OfferedReaction.Activate(Fight, LifeSimRequirement.WouldTakeDamageRequirementName, Trigger, CastTarget);
+                EncounterSequence ReactionCast = OfferedReaction.Activate(Fight, MomentRequirementName, Trigger, CastTarget, DestinationChoice);
+                ReactionFollowUp = new EncounterReactionFollowUp(Fight, OfferedReaction, CastTarget, ReactionCast);
                 NextReactionIndex = ListReactorReaction.Count;
             }
         }
@@ -158,16 +228,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
             BattleContext.Self = ActiveReactor;
-            BattleContext.Opponent = Source;
-            BattleContext.Roll = Roll;
+            BattleContext.Opponent = Damage.Source;
+            BattleContext.Roll = Damage.Roll;
             BattleContext.Fight = Fight;
-            BattleContext.ThreatenedCreature = Target;
-            LifeSimIncomingDamageContext IncomingDamageContext = LifeSimCharacterParams.GlobalParams.IncomingDamageContext;
-            IncomingDamageContext.Source = Source;
-            IncomingDamageContext.DicDamageByType = DicDamageByType;
-            IncomingDamageContext.Reactions = Reactions;
+            BattleContext.ThreatenedCreature = Damage.Target;
+            Damage.WriteContext(LifeSimCharacterParams.GlobalParams.DamageContext);
+            if (Moment == DamageMoments.DealtDamage)
+            {
+                // The source reacts to the creature it damaged.
+                BattleContext.Opponent = Damage.Target;
+            }
 
-            return OfferedReaction.CanUse(Fight, LifeSimRequirement.WouldTakeDamageRequirementName, Trigger);
+            return OfferedReaction.CanUse(Fight, MomentRequirementName, Trigger);
         }
     }
 }

@@ -148,7 +148,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Type = "Void",
                     LinkedCondition = new RollCondition { Name = "Enfeebled" },
                 };
-                if (LifeSimCombatOperations.AddPersistentDamage(Target, PersistentDamage))
+                if (LifeSimCombatOperations.AddPersistentDamage(Target, PersistentDamage, Character))
                 {
                     Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" takes ").AddNumber(DiceCount + "d6").AddText(" persistent void damage and is ").AddCondition("enfeebled 1").AddText(" while it lasts."));
                 }

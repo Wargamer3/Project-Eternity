@@ -65,6 +65,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static Texture2D sprArrowUp;
 
+        public static Texture2D sprScrollbarBackground;
+        public static Texture2D sprScrollbar;
+
         public static Texture2D sprCardBack;
 
         private static float AnimationTimer;
@@ -123,6 +126,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprDice9 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Dice/Dice 9");
 
             sprArrowUp = Content.Load<Texture2D>("Sorcerer Street/Ressources/Arrow Up");
+
+            sprScrollbarBackground = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Scrollbar Background");
+            sprScrollbar = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Scrollbar Bar");
 
             sprCardBack = Content.Load<Texture2D>("Sorcerer Street/Ressources/Card Back");
         }
@@ -408,7 +414,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawStringMiddleAligned(Font, Prompt, new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 16 * Ratio)), Color.White);
             g.DrawStringMiddleAligned(Font, "Yes", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 54 * Ratio)), Color.White);
             g.DrawStringMiddleAligned(Font, "No", new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 90 * Ratio)), Color.White);
-            DrawFingerIcon(g, new Vector2(Constants.Width / 2 - 150, (int)(BoxY + 54 * Ratio + CursorIndex * 36 * Ratio)));
+            DrawFingerIcon(g, new Vector2(Constants.Width / 2 - 150 * Ratio, (int)(BoxY + 54 * Ratio + CursorIndex * 36 * Ratio)), Ratio);
+        }
+
+        public static void DrawUnavailableMenu(CustomSpriteBatch g, SpriteFont Font, string MenuName)
+        {
+            DrawMenuNotice(g, Font, MenuName + " is not available yet.", ButtonHints.Cancel, "Return");
+        }
+
+        public static void DrawMenuNotice(CustomSpriteBatch g, SpriteFont Font, string Notice, ButtonHints ButtonHint, string ButtonText)
+        {
+            float Ratio = Constants.Height / 720f;
+            int BoxWidth = (int)(480 * Ratio);
+            int BoxHeight = (int)(110 * Ratio);
+            int BoxX = (Constants.Width - BoxWidth) / 2;
+            int BoxY = (Constants.Height - BoxHeight) / 2;
+            DrawNamedBox(g, "Menu", new Vector2(BoxX, BoxY), BoxWidth, BoxHeight);
+
+            g.DrawStringMiddleAligned(Font, Notice, new Vector2(BoxX + BoxWidth / 2, (int)(BoxY + 16 * Ratio)), Color.White);
+            DrawButtonHintRightAligned(g, Font, ButtonHint, ButtonText, BoxX + BoxWidth - 30 * Ratio, (int)(BoxY + 62 * Ratio));
         }
 
         public static void DrawConfirmIcon(CustomSpriteBatch g, Vector2 Position)
@@ -418,7 +442,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void DrawFingerIcon(CustomSpriteBatch g, Vector2 Position)
         {
-            g.Draw(sprFinger1, Position, Color.White);
+            DrawFingerIcon(g, Position, 1f);
+        }
+
+        public static void DrawFingerIcon(CustomSpriteBatch g, Vector2 Position, float Scale)
+        {
+            g.Draw(sprFinger1, Position, null, Color.White, 0f, Vector2.Zero, Scale, SpriteEffects.None, 0f);
         }
     }
 }

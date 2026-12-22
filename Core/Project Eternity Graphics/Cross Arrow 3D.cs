@@ -28,6 +28,24 @@ namespace ProjectEternity.Core.Graphics
             ArrowZ.Position = new Vector3(-5.5f, 0f, 0f);
         }
 
+        /// <summary>
+        /// Puts the arrows around the position, at the given scale of their base size.
+        /// </summary>
+        public void Place(Vector3 Destination, float ArrowScale)
+        {
+            Size = new Vector3(1f, 1f, 5f) * ArrowScale;
+            ArrowX.Position = Destination + new Vector3(0f, 0f, -5.5f) * ArrowScale;
+            ArrowY.Position = Destination + new Vector3(0f, -4.5f, 0f) * ArrowScale;
+            ArrowZ.Position = Destination + new Vector3(-5.5f, 0f, 0f) * ArrowScale;
+        }
+
+        public void SetProjection(Matrix Projection)
+        {
+            ArrowX.SetProjection(Projection);
+            ArrowY.SetProjection(Projection);
+            ArrowZ.SetProjection(Projection);
+        }
+
         public void Rotate(float TotalYaw, float TotalPitch, float TotalRoll)
         {
             ArrowX.Rotate(TotalYaw, TotalPitch, TotalRoll);

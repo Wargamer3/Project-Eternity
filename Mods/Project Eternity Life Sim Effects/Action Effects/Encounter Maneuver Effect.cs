@@ -64,6 +64,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool PreviewForAI()
         {
+            Params.AIActionPreview.StandsUp = _Maneuver == Maneuvers.Stand;
             return EncounterManeuverAI.PreviewAIManeuver(Params, CreateManeuver());
         }
 
@@ -128,9 +129,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, Weapon);
 
                 Character.Combat.StrikesThisTurn++;
-                int DC = Target.Combat.GetForcedMovementDefenseDC(10 + Target.Combat.Reflex - Target.Combat.StatusPenalty("Reflex"));
+                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Reflex"));
                 int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, Weapon);
-                StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus, Penalty, DC);
+                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", Natural, Bonus, Penalty, DC);
                 if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
                 {
                     Target.Combat.Prone = true;
@@ -199,7 +200,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override bool CanUse(PlayerCharacter Character)
             {
+                return IsTrained(Character) || Character.ActiveSpells.UsesSkillUntrained("Deception");
+            }
+
+            private bool IsTrained(PlayerCharacter Character)
+            {
                 return Character.DicProficiencyLevelByName.TryGetValue(DeceptionProficiency, out ProficiencyLink Deception) && Deception.ProficiencyRank >= Proficiency.ProficiencyRanks.Trained;
+            }
+
+            // An untrained creature a spell lets Feint adds its level instead of a proficiency bonus.
+            private int GetDeceptionModifier(PlayerCharacter Character)
+            {
+                if (IsTrained(Character))
+                {
+                    return Character.DicProficiencyLevelByName[DeceptionProficiency].GetValue(Character);
+                }
+
+                return Character.CHA + Character.Level;
             }
 
             public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
@@ -225,11 +242,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
-                ProficiencyLink Deception = Character.DicProficiencyLevelByName[DeceptionProficiency];
-                int Bonus = Deception.GetValue(Character) + Character.Combat.GetStanceFeintBonus() + Character.ActiveSpells.GetSkillBonus("Deception");
+                int Bonus = GetDeceptionModifier(Character) + Character.Combat.GetStanceFeintBonus() + Character.ActiveSpells.GetSkillBonus("Deception");
                 int Penalty = Math.Max(Character.Combat.StatusPenalty("CHA"), Character.Combat.StatusPenalty("Deception")) + Character.Combat.CircumstancePenalty("Deception");
                 int DC = Target.Combat.GetPerceptionDC();
-                StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus, Penalty, DC);
+                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Deception", Natural, Bonus, Penalty, DC);
                 switch (Degree)
                 {
                     case StrikeDegree.CriticalSuccess:

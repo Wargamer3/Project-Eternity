@@ -39,6 +39,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly int VerticalFeet;
         public readonly bool FallProne;
         public readonly string Result;
+        // Whether the jump rolled its Athletics check, and its degree. A Leap, or a jump that fails it automatically, rolls none.
+        public readonly bool IsChecked;
+        public readonly StrikeDegree CheckDegree;
 
         public JumpOutcome(int HorizontalFeet, int VerticalFeet, bool FallProne, string Result)
         {
@@ -46,6 +49,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.VerticalFeet = VerticalFeet;
             this.FallProne = FallProne;
             this.Result = Result;
+            IsChecked = false;
+            CheckDegree = StrikeDegree.Failure;
+        }
+
+        // The landing of a jump that rolled its Athletics check with the degree.
+        public JumpOutcome(JumpOutcome Landing, StrikeDegree CheckDegree)
+        {
+            HorizontalFeet = Landing.HorizontalFeet;
+            VerticalFeet = Landing.VerticalFeet;
+            FallProne = Landing.FallProne;
+            Result = Landing.Result;
+            IsChecked = true;
+            this.CheckDegree = CheckDegree;
         }
     }
 

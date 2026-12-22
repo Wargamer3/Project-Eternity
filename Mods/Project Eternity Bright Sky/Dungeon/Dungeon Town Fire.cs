@@ -56,6 +56,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return 0;
         }
 
+        /// <summary>
+        /// Whether the record is a chimney's smoke, which burns by the same rules and has no fire of its own (DungeonTownPuffs).
+        /// </summary>
+        public static bool IsSmoke(DungeonSceneFunction Function)
+        {
+            return Function.Kind == DungeonSceneFunction.SmokeKind;
+        }
+
         public static bool IsFire(DungeonSceneFunction Function)
         {
             return GetLayers(Function.Kind) != 0;

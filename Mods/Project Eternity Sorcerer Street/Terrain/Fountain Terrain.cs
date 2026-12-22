@@ -1,13 +1,23 @@
 using System;
+using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class FountainTerrain : TerrainSorcererStreet
     {
+        private const string DiscardAnimationName = "Sorcerer Street/Fountain Discard";
+        private const string BookExhaustedAnimationName = "Sorcerer Street/Fountain Book Exhausted";
+
         public FountainTerrain(int X, int Y, int TileSizeX, int TileSizeY, int LayerIndex, int LayerHeight, float LayerDepth, byte TerrainTypeIndex)
             : base(X, Y, TileSizeX, TileSizeY, LayerIndex, LayerHeight, LayerDepth, TerrainTypeIndex)
         {
+        }
+
+        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        {
+            ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(DiscardAnimationName));
+            ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(BookExhaustedAnimationName));
         }
 
         public override void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
@@ -25,11 +35,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private sealed class ActionPanelFountain : ActionPanelSpecialTerrainBookDrawChoice
         {
             public ActionPanelFountain(SorcererStreetMap Map, int ActivePlayerIndex)
-                : base(Map, ActivePlayerIndex, "Discard your hand and draw that many cards?", "Fountain.mp3")
+                : base(Map, ActivePlayerIndex, "Stopped at a fountain", "Do nothing", 380, "Fountain.mp3")
             {
-                if (ActivePlayer.ListCardInHand.Count > 0 && ActivePlayer.ListRemainingCardInDeck.Count > 0)
+                if (ActivePlayer.ListCardInHand.Count > 0)
                 {
-                    ListDrawChoice.Add("Redraw hand");
+                    ListDrawChoice.Add("Touch it");
                 }
             }
 
@@ -69,18 +79,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             protected override string ApplyDrawChoice(int ChoiceIndex)
             {
-                int CardsToDraw = Math.Min(ActivePlayer.ListCardInHand.Count, ActivePlayer.ListRemainingCardInDeck.Count);
+                int CardsToDraw = ActivePlayer.ListCardInHand.Count;
+                bool BookRunsOut = CardsToDraw >= ActivePlayer.ListRemainingCardInDeck.Count;
                 ActivePlayer.ListCardInHand.Clear();
                 ActivePlayer.DrawCards(Map.SorcererStreetParams, CardsToDraw);
-                if (ActivePlayer.ListRemainingCardInDeck.Count == 0)
+                if (BookRunsOut)
                 {
-                    PlayHandChangeSequence("Fountain Discard", "Fountain Book Exhausted");
+                    PlayHandChangeSequence(DiscardAnimationName, BookExhaustedAnimationName, "Book reset");
                 }
                 else
                 {
-                    PlayHandChangeSequence("Fountain Discard", null);
+                    PlayHandChangeSequence(DiscardAnimationName, null, null);
                 }
-                return "Drew " + CardsToDraw + " card(s).";
+                return "A mysterious power altered your hand";
             }
 
             protected override ActionPanel Copy()

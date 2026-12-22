@@ -154,6 +154,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             SorcererStreetMap Map = Params.Map;
+            if (Map == null)
+            {
+                //A simulated battle has no symbol market.
+                return null;
+            }
+
             Map.UpdateTotalMagic();
             List<Area> ListArea = new List<Area>();
             List<ElementalAffinity> ListElement = new List<ElementalAffinity>();

@@ -60,6 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void CheckStealth(int Natural)
         {
+            CheckAgainstEachDC StealthCheck = new CheckAgainstEachDC(Owner, CheckEvent.CheckKinds.Skill, "Stealth", Natural);
             foreach (PlayerCharacter Observer in ListUnseenObserver)
             {
                 if (Observer.CurrentHP <= 0)
@@ -74,7 +75,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                StrikeDegree Degree = StealthRules.RollStealth(Owner, Natural, CoverBonus, Observer);
+                StrikeDegree Degree = StealthRules.RollStealth(Owner, StealthCheck.RollNatural(), CoverBonus, Observer);
+                StealthCheck.NoteDegree(Degree);
                 switch (Degree)
                 {
                     case StrikeDegree.CriticalSuccess:
@@ -91,6 +93,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         break;
                 }
             }
+
+            StealthCheck.OfferResult();
         }
 
         protected override AutomatedAction Copy()

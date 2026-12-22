@@ -1,5 +1,6 @@
 ﻿using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core.Item;
 using ProjectEternity.GameScreens.BattleMapScreen;
@@ -43,6 +44,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Hit = new ChunkSurfaceHit();
             MouseState Now = Mouse.GetState();
             bool DirectionalInput = ActiveInputManager.InputUpHold() || ActiveInputManager.InputDownHold() || ActiveInputManager.InputLeftHold() || ActiveInputManager.InputRightHold();
+            // The mouse of another player, over another pane, leaves the cursor of a player who only has a pad where it is.
+            if (!DirectionalInput && !Owner.OwnsKeyboard && !Owner.IsMouseInPane())
+            {
+                return false;
+            }
+
             bool Requested = Owner.CursorInput.Update(Now, DirectionalInput);
             if (DirectionalInput)
             {
@@ -50,12 +57,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (!Requested || Now.RightButton == ButtonState.Pressed || Owner.Camera == null || GameScreen.GraphicsDevice == null)
+            if (!Requested || Now.RightButton == ButtonState.Pressed || Owner.Camera == null)
             {
                 return false;
             }
 
-            PointerMiss = !MapCursor.TryScreenRay(GameScreen.GraphicsDevice.Viewport, Owner.Camera.View, Owner.Camera.Projection, new Vector2(Now.X, Now.Y), out Ray Ray, out float Distance)
+            Viewport Pane = new Viewport(Owner.Pane);
+            PointerMiss = !MapCursor.TryScreenRay(Pane, Owner.Camera.View, Owner.Camera.Projection, new Vector2(Now.X, Now.Y), out Ray Ray, out float Distance)
                 || !PickPointerTarget(Ray, Distance, ConstructionFloor, Solids, out Hit);
             PointerAiming = true;
             return !PointerMiss;

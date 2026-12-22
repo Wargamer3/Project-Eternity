@@ -1,0 +1,78 @@
+using System.IO;
+using System.ComponentModel;
+using ProjectEternity.Core.Item;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // Valid when the opponent is the character itself, as the target of a spell cast on oneself, or someone else when excluded.
+    public sealed class OpponentIsSelfRequirement : LifeSimRequirement
+    {
+        private bool _Excluded = false;
+
+        public OpponentIsSelfRequirement()
+            : this(null)
+        {
+        }
+
+        public OpponentIsSelfRequirement(LifeSimCharacterParams Params)
+            : base("Life Sim Opponent Is Self", Params)
+        {
+        }
+
+        protected override void Load(BinaryReader BR)
+        {
+            _Excluded = BR.ReadBoolean();
+        }
+
+        protected override void DoSave(BinaryWriter BW)
+        {
+            BW.Write(_Excluded);
+        }
+
+        public override bool CanActivatePassive()
+        {
+            // A cast is prepared without a target to know what it needs, before its user chooses one.
+            if (Params.BattleContext.Opponent == null)
+            {
+                return false;
+            }
+
+            return (Params.BattleContext.Opponent == Params.BattleContext.Self) != _Excluded;
+        }
+
+        public override BaseSkillRequirement Copy()
+        {
+            OpponentIsSelfRequirement NewRequirement = new OpponentIsSelfRequirement(Params);
+
+            NewRequirement._Excluded = _Excluded;
+
+            return NewRequirement;
+        }
+
+        public override void CopyMembers(BaseSkillRequirement Copy)
+        {
+            OpponentIsSelfRequirement CopyRequirement = (OpponentIsSelfRequirement)Copy;
+
+            _Excluded = CopyRequirement._Excluded;
+        }
+
+        #region Properties
+
+        [Category("Opponent")]
+        [Description("True when the opponent must be someone else.")]
+        [DefaultValue(false)]
+        public bool Excluded
+        {
+            get
+            {
+                return _Excluded;
+            }
+            set
+            {
+                _Excluded = value;
+            }
+        }
+
+        #endregion
+    }
+}

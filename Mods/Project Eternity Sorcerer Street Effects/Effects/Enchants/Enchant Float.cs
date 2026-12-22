@@ -1,3 +1,4 @@
+using ProjectEternity.Core.Effects;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -13,7 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public EnchantFloatEffect(SorcererStreetBattleParams Params)
-            : base(Name, "Float", Params, 5, 5, 2)
+            : base(Name, "Float", Params, 5, 5, SkillEffect.LifetimeTypeTurns, 2)
         {
         }
 

@@ -15,19 +15,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected readonly int ActivePlayerIndex;
         protected readonly Player ActivePlayer;
         protected readonly List<string> ListDrawChoice;
-        private readonly string Prompt;
+        private readonly string[] ArrayPromptLine;
+        private readonly string LeaveLabel;
+        private readonly int WindowWidth;
         private readonly string MusicPath;
         private string DrawResultMessage;
         private WorldAnimation HandChangeAnimation;
         private string FollowUpAnimationName;
+        private string FollowUpResultMessage;
         private double HandChangeAnimationSeconds;
         private Card RevealedCard;
 
-        protected ActionPanelSpecialTerrainBookDrawChoice(SorcererStreetMap Map, int ActivePlayerIndex, string Prompt, string MusicPath)
+        protected ActionPanelSpecialTerrainBookDrawChoice(SorcererStreetMap Map, int ActivePlayerIndex, string Prompt, string LeaveLabel, int WindowWidth, string MusicPath)
             : base(PanelName, Map, false)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
-            this.Prompt = Prompt;
+            this.LeaveLabel = LeaveLabel;
+            this.WindowWidth = WindowWidth;
+            ArrayPromptLine = Prompt.Split('\n');
             this.MusicPath = MusicPath;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             _ActiveInputManager = ActivePlayer.InputManager;
@@ -47,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (HandChangeAnimation != null)
             {
-                HandChangeAnimation.Unload();
+                Map.WorldAnimations.StopAnimation(HandChangeAnimation);
                 HandChangeAnimation = null;
             }
 
@@ -64,9 +69,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        protected void PlayHandChangeSequence(string AnimationName, string NextAnimationName)
+        protected void PlayHandChangeSequence(string AnimationName, string NextAnimationName, string NextResultMessage)
         {
             FollowUpAnimationName = NextAnimationName;
+            FollowUpResultMessage = NextResultMessage;
             StartHandChangeAnimation(AnimationName);
         }
 
@@ -77,8 +83,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            string AnimationPath = Path.Combine(Map.Content.RootDirectory, "Animations/Sorcerer Street", AnimationName + ".pea");
-            HandChangeAnimation = new WorldAnimation(ContentPaths.GetReadPath(AnimationPath), Map.Content);
+            HandChangeAnimation = Map.WorldAnimations.StartAnimation(Map.WorldAnimations.GetAnimationPath(AnimationName));
             HandChangeAnimationSeconds = 0;
             HandChangeAnimation.AdvanceTo(0);
         }
@@ -99,12 +104,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 HandChangeAnimation.AdvanceTo(HandChangeAnimationSeconds);
                 if (HandChangeAnimationSeconds >= HandChangeAnimation.Duration && !HandChangeAnimation.IsOneShotSoundPlaying())
                 {
-                    HandChangeAnimation.Unload();
+                    Map.WorldAnimations.StopAnimation(HandChangeAnimation);
                     HandChangeAnimation = null;
                     if (FollowUpAnimationName != null)
                     {
                         StartHandChangeAnimation(FollowUpAnimationName);
                         FollowUpAnimationName = null;
+                        DrawResultMessage = FollowUpResultMessage;
                     }
                     else if (RevealedCard != null)
                     {
@@ -192,55 +198,51 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            int Width = Math.Min(Constants.Width - 32, 640);
-            int LineHeight = Map.fntMenuText.LineSpacing + 6;
-            int LineCount = ListDrawChoice.Count + 3;
-            string Heading = Prompt;
             if (DrawResultMessage != null)
             {
-                Heading = DrawResultMessage;
-                LineCount = 3;
-            }
-
-            int Height = LineHeight * LineCount;
-            Vector2 BoxPosition = new Vector2((Constants.Width - Width) / 2, Constants.Height - Height - 24);
-            MenuHelper.DrawBorderlessBox(g, BoxPosition, Width, Height);
-            g.DrawStringMiddleAligned(Map.fntMenuText, Heading, new Vector2(Constants.Width / 2, BoxPosition.Y + LineHeight / 2), Color.White);
-            if (DrawResultMessage != null)
-            {
-                if (RevealedCard != null && RevealedCard.sprCard != null)
-                {
-                    Vector2 Scale = new Vector2(-1f, 1f);
-                    if (HandChangeAnimation != null)
-                    {
-                        Scale = HandChangeAnimation.AnimationOrigin.ScaleFactor;
-                    }
-
-                    Card.DrawCardMiniatureCentered(g, RevealedCard.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width / 2f, BoxPosition.Y / 2f, Scale.X, Scale.Y, Scale.X > 0f);
-                }
-
-                if (HandChangeAnimation == null)
-                {
-                    g.DrawStringMiddleAligned(Map.fntMenuText, "Continue", new Vector2(Constants.Width / 2, BoxPosition.Y + LineHeight * 2), Color.White);
-                }
-
+                DrawDrawResult(g);
                 return;
             }
 
-            for (int C = 0; C < ListDrawChoice.Count; C++)
+            float Ratio = Constants.Height / 720f;
+            float WindowX = Constants.Width / 2f - WindowWidth / 2f * Ratio;
+            float WindowY = 305 * Ratio;
+            int WindowHeight = (41 + 36 * (ArrayPromptLine.Length + ListDrawChoice.Count + 1));
+            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(WindowWidth * Ratio), (int)(WindowHeight * Ratio));
+
+            float LineY = WindowY + 24 * Ratio;
+            foreach (string PromptLine in ArrayPromptLine)
             {
-                DrawChoice(g, BoxPosition, LineHeight, C, ListDrawChoice[C]);
+                g.DrawString(Map.fntMenuText, PromptLine, new Vector2(WindowX + 40 * Ratio, LineY), SorcererStreetMap.TextColor);
+                LineY += 36 * Ratio;
             }
-            DrawChoice(g, BoxPosition, LineHeight, ListDrawChoice.Count, "Leave");
+
+            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, LineY + 36 * ActionMenuCursor * Ratio), Ratio);
+            foreach (string DrawChoice in ListDrawChoice)
+            {
+                g.DrawString(Map.fntMenuText, DrawChoice, new Vector2(WindowX + 70 * Ratio, LineY), SorcererStreetMap.TextColor);
+                LineY += 36 * Ratio;
+            }
+
+            g.DrawString(Map.fntMenuText, LeaveLabel, new Vector2(WindowX + 70 * Ratio, LineY), SorcererStreetMap.TextColor);
         }
 
-        private void DrawChoice(CustomSpriteBatch g, Vector2 BoxPosition, int LineHeight, int ChoiceIndex, string ChoiceLabel)
+        private void DrawDrawResult(CustomSpriteBatch g)
         {
-            if (ChoiceIndex == ActionMenuCursor)
+            if (RevealedCard != null && RevealedCard.sprCard != null)
             {
-                ChoiceLabel = "> " + ChoiceLabel;
+                Vector2 Scale = new Vector2(-1f, 1f);
+                if (HandChangeAnimation != null)
+                {
+                    Scale = HandChangeAnimation.AnimationOrigin.ScaleFactor;
+                }
+
+                float CardY = Constants.Height * 260f / 720;
+                Card.DrawCardMiniatureCentered(g, RevealedCard.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width / 2f, CardY, Scale.X, Scale.Y, Scale.X > 0f);
             }
-            g.DrawString(Map.fntMenuText, ChoiceLabel, BoxPosition + new Vector2(16, LineHeight * (ChoiceIndex + 1)), Color.White);
+
+            SystemMessage ResultMessage = new SystemMessage(DrawResultMessage, Map.Symbols);
+            ResultMessage.Draw(g, Map.fntMenuText);
         }
 
         public override void DoRead(ByteReader Reader)

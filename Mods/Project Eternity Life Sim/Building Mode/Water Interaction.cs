@@ -16,31 +16,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public Vector2 At;
         public float Born;
+        // The height of the water there, and how fast the owner moved, in units per second.
+        public float Surface;
+        public float Speed;
+        // Counts the points of the trail, so the spray can tell them apart.
+        public int Order;
     }
 
     public class WaterWake
     {
-        public float Touch;
-        public Vector2 Head;
-        public float HeadBorn;
-        public bool HasHead;
+        // Half the width and the length of what leaves the trail.
+        public float HalfWidth;
+        public float HalfLength;
+        // Where the owner is now, which the last kept point can lie behind.
+        public readonly WaterPoint Head;
         public readonly List<WaterPoint> Points;
+        public readonly HullWaves Waves;
 
         public WaterWake()
         {
+            Head = new WaterPoint();
             Points = new List<WaterPoint>();
+            Waves = new HullWaves(this);
         }
-
     }
 
     [FirstUpdateMethods(nameof(Age))]
     public static class WaterTrails
     {
-        public const int SlotCount = 48;
-        public const float Spacing = 5f;
-        public const float Life = 12f;
+        public const float Life = 8f;
+        // Two kept points lie at least this far apart, and at least this long apart for what moves fast.
+        const float Spacing = 10f;
+        const float SpacingSeconds = 0.1f;
+        const float Gravity = 9.81f * PracticeMath.UnitsPerMeter;
 
-        static readonly List<WaterWake> Live;
+        public static readonly List<WaterWake> Live;
         static readonly Dictionary<object, WaterWake> ByOwner;
         static readonly Dictionary<object, bool> Swimming;
 
@@ -68,7 +78,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Swimming[Owner] = Value;
         }
 
-        public static void Mark(object Owner, Vector2 WorldAt, float Now)
+        // How much of a boat's wave something raises at this speed: none while it moves slowly for its width, as a swimmer does, and all of it once it planes.
+        public static float GetHullShare(float Speed, float HalfWidth)
+        {
+            float Froude = Speed / MathF.Sqrt(Gravity * HalfWidth * 2f);
+            return MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp(Froude - 0.8f, 0f, 1f));
+        }
+
+        public static void Mark(object Owner, Vector2 WorldAt, float Surface, float HalfWidth, float HalfLength, float Now)
         {
             if (Owner == null)
             {
@@ -83,27 +100,59 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Live.Add(Trail);
             }
 
-            Trail.Touch = Now;
-            Trail.Head = WorldAt;
-            Trail.HeadBorn = Now;
-            Trail.HasHead = true;
-            int Last = Trail.Points.Count - 1;
-            if (Last < 0 || Vector2.Distance(Trail.Points[Last].At, WorldAt) >= Spacing)
+            WaterPoint Head = Trail.Head;
+            float Elapsed = Now - Head.Born;
+            if (Trail.Points.Count > 0 && Elapsed > 0f)
             {
-                AddPoint(Trail, WorldAt, Now);
+                float StepSpeed = Vector2.Distance(Head.At, WorldAt) / Elapsed;
+                Head.Speed = MathHelper.Lerp(StepSpeed, Head.Speed, MathF.Exp(-4f * Elapsed));
+            }
+
+            Trail.HalfWidth = HalfWidth;
+            Trail.HalfLength = HalfLength;
+            Head.At = WorldAt;
+            Head.Born = Now;
+            Head.Surface = Surface;
+            Trail.Waves.Reshape();
+            int Last = Trail.Points.Count - 1;
+            if (Last < 0 || Vector2.Distance(Trail.Points[Last].At, WorldAt) >= Math.Max(Spacing, Head.Speed * SpacingSeconds))
+            {
+                AddPoint(Trail);
             }
         }
 
-        static void AddPoint(WaterWake Trail, Vector2 WorldAt, float Now)
+        // How high the waves of passing hulls raise the water at an absolute point. A hull does not ride its own waves: those of TrailOwner
+        // are left out.
+        public static float GetHullWave(Vector2 WorldAt, object TrailOwner)
+        {
+            WaterWake OwnWake = null;
+            if (TrailOwner != null)
+            {
+                ByOwner.TryGetValue(TrailOwner, out OwnWake);
+            }
+
+            float Height = 0f;
+            foreach (WaterWake ActiveWake in Live)
+            {
+                if (ActiveWake != OwnWake)
+                {
+                    Height += ActiveWake.Waves.GetHeight(WorldAt, WaterDraw.Time);
+                }
+            }
+
+            return Height;
+        }
+
+        static void AddPoint(WaterWake Trail)
         {
             WaterPoint Point = new WaterPoint();
-            Point.At = WorldAt;
-            Point.Born = Now;
+            Point.At = Trail.Head.At;
+            Point.Born = Trail.Head.Born;
+            Point.Surface = Trail.Head.Surface;
+            Point.Speed = Trail.Head.Speed;
+            Point.Order = Trail.Head.Order;
             Trail.Points.Add(Point);
-            if (Trail.Points.Count > SlotCount - 1)
-            {
-                Trail.Points.RemoveAt(0);
-            }
+            Trail.Head.Order++;
         }
 
         public static void Age(float Now)
@@ -155,55 +204,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ByOwner.Remove(ListGone[G]);
             }
         }
-
-        public static int Pack(Vector2 Origin, Vector4[] Upload)
-        {
-            int Written = 0;
-            for (int U = Live.Count - 1; U >= 0 && Written < Upload.Length; U--)
-            {
-                WaterWake Trail = Live[U];
-                if (Trail.Points.Count == 0)
-                {
-                    continue;
-                }
-
-                int Room = Upload.Length - Written;
-                int Start = Math.Max(0, Trail.Points.Count - Room);
-                for (int P = Start; P < Trail.Points.Count && Written < Upload.Length; P++)
-                {
-                    float Link;
-                    if (P == Start)
-                    {
-                        Link = 1f;
-                    }
-                    else
-                    {
-                        Link = 0f;
-                    }
-                    Vector2 At = Trail.Points[P].At - Origin;
-                    Upload[Written] = new Vector4(At.X, At.Y, Trail.Points[P].Born, Link);
-                    Written++;
-                }
-
-                if (Trail.HasHead && Written > 0 && Written < Upload.Length)
-                {
-                    Vector2 At = Trail.Head - Origin;
-                    Vector2 Previous = new Vector2(Upload[Written - 1].X, Upload[Written - 1].Y);
-                    if (Vector2.Distance(Previous, At) > 0.25f)
-                    {
-                        Upload[Written] = new Vector4(At.X, At.Y, Trail.HeadBorn, 0f);
-                        Written++;
-                    }
-                }
-            }
-
-            for (int U = Written; U < Upload.Length; U++)
-            {
-                Upload[U] = Vector4.Zero;
-            }
-
-            return Written;
-        }
     }
 
     [FirstUpdateMethods(nameof(DriftLooseProps), nameof(DriftPeople), nameof(StepPerson))]
@@ -215,7 +215,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float Speed = 36f;
         public const float Quad = 16f;
         public const float CharacterHeight = PhysicsManager.CharacterLength;
+        // Half the width of a swimmer's trail.
+        public const float SwimmerHalfWidth = 8f;
         public const float SwimBody = 20f;
+        // The share of a hull's waves that a lake or a river takes, as LakeWakeShare in Water Surface.fx.
+        const float LakeWakeShare = 0.5f;
         public const float CharacterDensity = 0.85f;
         public const float HeavyDensity = 1.4f;
         public const float LightDensity = 0.4f;
@@ -448,16 +452,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public static WaterShift Move(IList<WaterVolume> Volumes, Vector3 Feet, float BodyHeight, float Density, bool WasInside, float Dt, HeightField Ground)
+        // Origin is where the place Feet counts from lies in the world. The waves of passing hulls raise the water as Water Surface.fx draws them,
+        // without those of TrailOwner itself.
+        public static WaterShift Move(IList<WaterVolume> Volumes, Vector3 Feet, float BodyHeight, float Density, bool WasInside, float Dt, HeightField Ground, Vector3 Origin, object TrailOwner)
         {
             WaterShift Shift = new WaterShift();
             Shift.Position = Feet;
-            WaterSample Here = Sample(Volumes, Feet, BodyHeight, Ground);
+            if (Volumes == null || Volumes.Count == 0)
+            {
+                return Shift;
+            }
+
+            float WakeHeight = WaterTrails.GetHullWave(new Vector2(Feet.X + Origin.X, Feet.Y + Origin.Z), TrailOwner) * LakeWakeShare;
+            WaterSample Here = SampleUnderWave(Volumes, Feet, BodyHeight, Ground, WakeHeight);
             if (!Here.Hit)
             {
                 return Shift;
             }
 
+            float Lift = WakeHeight * WaterMesh.GetShoreFade(Here.Surface - Here.Bed);
+            float Surface = Here.Surface + Lift;
             float Fraction;
             if (Density < 1f)
             {
@@ -479,11 +493,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Draft = BodyHeight;
             }
-            float Depth = Here.Surface - Bottom;
+            float Depth = Surface - Bottom;
             float Target = Feet.Z;
             if (Density < 1f && Depth >= Draft)
             {
-                Target = Here.Surface - Draft;
+                Target = Surface - Draft;
                 if (HasBottom && Target < Bottom)
                 {
                     Target = Bottom;
@@ -508,7 +522,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Shift.Position.Z = Target;
             Shift.Position.X += Here.Flow.X * Fraction * Dt;
             Shift.Position.Y += Here.Flow.Y * Fraction * Dt;
-            WaterSample After = Sample(Volumes, Shift.Position, BodyHeight, Ground);
+            WaterSample After = SampleUnderWave(Volumes, Shift.Position, BodyHeight, Ground, WakeHeight);
             if (!After.Hit)
             {
                 Shift.Position.Z = Feet.Z;
@@ -516,9 +530,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Shift.InWater = true;
-            Shift.Surface = After.Surface;
-            Shift.Submerged = MathHelper.Clamp((After.Surface - Shift.Position.Z) / BodyHeight, 0f, 1f);
+            Shift.Surface = After.Surface + Lift;
+            Shift.Submerged = MathHelper.Clamp((Shift.Surface - Shift.Position.Z) / BodyHeight, 0f, 1f);
             return Shift;
+        }
+
+        // The still water around a body, which a wave of WakeHeight can hold clear of it.
+        static WaterSample SampleUnderWave(IList<WaterVolume> Volumes, Vector3 Feet, float BodyHeight, HeightField Ground, float WakeHeight)
+        {
+            WaterSample Still = Sample(Volumes, Feet, BodyHeight, Ground);
+            if (!Still.Hit && WakeHeight > 0f)
+            {
+                Still = Sample(Volumes, new Vector3(Feet.X, Feet.Y, Feet.Z - WakeHeight), BodyHeight, Ground);
+            }
+
+            return Still;
         }
 
         // Whether water covers the place at Height, the ground or the feet there. Water in a cave below does not cover the ground above it.
@@ -549,7 +575,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
         
-            for (int L = 0; L < Map.LooseFurniture.Count; L++)
+            // Backward, because what drifts into the next chunk leaves the list.
+            for (int L = Map.LooseFurniture.Count - 1; L >= 0; L--)
             {
                 FurnitureItem Box = Map.LooseFurniture[L];
                 if (Box == null || Box.IsRope || Box.RoomProp)
@@ -567,10 +594,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
         
                 Vector2 Before = new Vector2(Box.Position.X, Box.Position.Y);
-                WaterShift Shift = Move(Map.Water, Box.Position, Box.Height, DensityOf(Box), Was, Dt, Map.Heights);
+                Vector3 Origin = ChunkOrigin.Shift(Map);
+                WaterShift Shift = Move(Map.Water, Box.Position, Box.Height, DensityOf(Box), Was, Dt, Map.Heights, Origin, Box);
                 if (!Shift.InWater && Sea)
                 {
-                    Shift = Ocean.Drift(Box.Position, ChunkOrigin.Shift(Map), Map.Heights, Dt, Box.Height, DensityOf(Box));
+                    Shift = Ocean.Drift(Box.Position, Origin, Map.Heights, Dt, Box, Box.Height, DensityOf(Box));
                 }
         
                 if (!Was && !Shift.InWater)
@@ -581,8 +609,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
                 Box.Position = Shift.Position;
                 Vector2 After = new Vector2(Shift.Position.X, Shift.Position.Y);
-                Map.Tracks.Note(Box, After, Shift.InWater, Vector2.Distance(Before, After) >= 4f, Dt, ChunkOrigin.Shift(Map));
+                float HalfWidth = Math.Min(Box.Width, Box.Length) * 0.5f;
+                float HalfLength = Math.Max(Box.Width, Box.Length) * 0.5f;
+                Map.Tracks.Note(Box, After, Shift.InWater, Shift.Surface, HalfWidth, HalfLength, Vector2.Distance(Before, After) >= 4f, Origin);
+                KeepInChunk(Map, Box);
             }
+        }
+
+        // Gives a prop that drifted past the edge of its chunk to the chunk it is in now: a chunk out of sight does not draw its props.
+        static void KeepInChunk(MapInfo Map, FurnitureItem Box)
+        {
+            if (!ChunkCross.Outside(Map, Box.Position.X, Box.Position.Y))
+            {
+                return;
+            }
+
+            Vector3 Origin = ChunkOrigin.Shift(Map);
+            MapInfo NextMap = ChunkCross.At(Box.Position.X + Origin.X, Box.Position.Y + Origin.Z);
+            if (NextMap == null || NextMap == Map)
+            {
+                return;
+            }
+
+            Map.LooseFurniture.Remove(Box);
+            Map.Tracks.Forget(Box);
+            Box.Position = ChunkOrigin.Rebase(Box.Position, Map, NextMap);
+            NextMap.LooseFurniture.Add(Box);
+            // Saving only one of the two would lose the prop or double it.
+            WorldStream.QueueChunkSave(Map);
+            WorldStream.QueueChunkSave(NextMap);
         }
 
         public static void DriftPeople(MapInfo Map, IList<PlayerCharacter> People, float Dt, PhysicsManager Physics)
@@ -620,11 +675,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Vector3 Feet = Who.Position;
             Vector2 Before = new Vector2(Feet.X, Feet.Y);
-            WaterShift Shift = Move(Map.Water, Feet, SwimBody, CharacterDensity, Was, Dt, Map.Heights);
+            Vector3 Origin = ChunkOrigin.Shift(Map);
+            WaterShift Shift = Move(Map.Water, Feet, SwimBody, CharacterDensity, Was, Dt, Map.Heights, Origin, Who);
             bool OceanWater = false;
             if (!Shift.InWater && Sea)
             {
-                Shift = Ocean.Drift(Feet, ChunkOrigin.Shift(Map), Map.Heights, Dt);
+                Shift = Ocean.Drift(Feet, Origin, Map.Heights, Dt, Who);
                 OceanWater = true;
             }
             if (!Was && !Shift.InWater)
@@ -652,7 +708,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Soak(ref Who.Movement.WetLine, ref Who.Movement.WetAmount, Shift.InWater, SelectedSurfaceAboveFeet, Dt);
             Vector2 After = new Vector2(Shift.Position.X, Shift.Position.Y);
-            Map.Tracks.Note(Who, After, Shift.InWater, Vector2.Distance(Before, After) > 0.02f, Dt, ChunkOrigin.Shift(Map));
+            Map.Tracks.Note(Who, After, Shift.InWater, Shift.Surface, SwimmerHalfWidth, SwimmerHalfWidth, Vector2.Distance(Before, After) > 0.02f, Origin);
         }
     }
 
@@ -770,7 +826,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Age(Dt);
         }
 
-        public void Note(object Owner, Vector2 At, bool InWater, bool Moving, float Dt, Vector3 Origin)
+        public void Forget(object Owner)
+        {
+            Bodies.Remove(Owner);
+        }
+
+        public void Note(object Owner, Vector2 At, bool InWater, float Surface, float HalfWidth, float HalfLength, bool Moving, Vector3 Origin)
         {
             if (Owner == null)
             {
@@ -810,7 +871,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            WaterTrails.Mark(Owner, new Vector2(At.X + Origin.X, At.Y + Origin.Z), WaterDraw.Time);
+            WaterTrails.Mark(Owner, new Vector2(At.X + Origin.X, At.Y + Origin.Z), Surface, HalfWidth, HalfLength, WaterDraw.Time);
         }
 
         void Age(float Dt)

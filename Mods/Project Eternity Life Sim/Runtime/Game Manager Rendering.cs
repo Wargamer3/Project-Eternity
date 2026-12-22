@@ -145,6 +145,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Viewport ReflectionPane = g.GraphicsDevice.Viewport;
                 Matrix ReflectionProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, ReflectionPane.Width / (float)Math.Max(1, ReflectionPane.Height), 1f, 10000f);
                 WaterReflection.Prepare(g.GraphicsDevice, Viewer, Camera.View, ReflectionProjection, ListUpdatedMap);
+                WakeMap.Prepare(g.GraphicsDevice, Camera.View);
                 Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
                 PassTimings.EndPass();
             }
@@ -364,6 +365,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 g.Begin();
             }
 
+            DrawSolidBarrierBoxes(g.GraphicsDevice, Camera);
             PassTimings.BeginPass(LifeSimPassTimings.Passes.Water);
             Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
             for (int W = 0; W < ListWaterPass.Count; W++)
@@ -376,6 +378,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PassTimings.EndPass();
             DrawGroundRings(g.GraphicsDevice, Camera);
             DrawGroundPaths(g.GraphicsDevice, Camera);
+            DrawSeeThroughBarrierBoxes(g.GraphicsDevice, Camera);
 
             Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.EditorPreview);
             for (int C = 0; C < ListCursors.Count; C++)
@@ -538,7 +541,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Costs.EndCategory(Device, RenderCostFrame.Categories.Landmarks);
             PassTimings.EndPass();
             PassTimings.BeginPass(LifeSimPassTimings.Passes.Structures);
+            LifeSimRenderResources.Get(Device).BeginSharedLighting();
             DrawStructures(Device, Terrain, View, Projection, Focus, Watching, VisibleFloor, Visibility);
+            LifeSimRenderResources.Get(Device).EndSharedLighting();
             PassTimings.EndPass();
             PassTimings.BeginPass(LifeSimPassTimings.Passes.People);
             Costs.BeginCategory(Device, RenderCostFrame.Categories.People);
@@ -603,6 +608,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Costs.BeginCategory(Device, RenderCostFrame.Categories.Structures);
             RoadRibbon.DrawTileJoints(Device, View, Projection, ListDrawnStructure, Terrain);
             BoundingFrustum Frustum = new BoundingFrustum(View * Projection);
+            StructureInteriorVisibility Interiors = Resources.InteriorVisibility;
+            Interiors.BeginFrame();
             string NextFurnishing = null;
             foreach (Structure ActiveStructure in ListDrawnStructure)
             {
@@ -640,7 +647,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     continue;
                 }
-                List<FurnitureItem> ListFurniture = ActiveStructure.Furniture;
+                Vector3 Shift = ChunkOrigin.Near(ActiveStructure.OriginX, ActiveStructure.OriginY);
+                List<FurnitureItem> ListFurniture = Interiors.GetShownFurniture(ActiveStructure, Shift, Sight.Eye, Frustum);
                 string PendingFurnishing = PlacedBoxDraw.GetPendingFurnishing(Resources, ActiveStructure);
                 if (PendingFurnishing != null)
                 {
@@ -652,9 +660,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 Costs.BeginStructureGroup(Device, ActiveStructure, RenderCostFrame.Categories.Structures, "Pieces");
                 PlacedBoxDraw.AimPaths(ActiveStructure.Buildings);
-                PlacedBoxDraw.Pieces(Device, ListFurniture, ActiveStructure.Buildings, ChunkOrigin.Near(ActiveStructure.OriginX, ActiveStructure.OriginY), Ground, ActiveStructure, Sight);
+                PlacedBoxDraw.Pieces(Device, ListFurniture, ActiveStructure.Buildings, Shift, Ground, ActiveStructure, Sight);
                 Costs.EndPieceGroup(Device);
             }
+            Interiors.MeasureInteriors(View, Projection);
+            Interiors.ForgetOtherStructures(ListDrawnStructure);
             Costs.EndCategory(Device, RenderCostFrame.Categories.Structures);
             if (NextFurnishing != null)
             {
@@ -701,6 +711,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Ocean.Draw(Device, View, Projection, ListOceanChunk);
             }
+
+            WaterSpray.Draw(Device, View, Projection);
         }
 
         public void BeginOverlay(CustomSpriteBatch g)
@@ -757,6 +769,94 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ListGroundPath.Add(new GroundPath(ListPoint, Thickness, PathColor));
             }
+        }
+
+        // A section of a spell's barrier, drawn in the scene this frame as a box standing on Foot, an absolute position. Its size and turn are those of a placed box.
+        // Below an Opacity of 1 the scene shows through it; a glowing box adds its swatch to the scene as light, Opacity strong.
+        public void AddBarrierBox(Vector3 Foot, float Width, float Length, float Height, float Angle, Vector3 Swatch, float Opacity, bool Glows)
+        {
+            ListBarrierBox.Add(new BarrierBox(Foot, Width, Length, Height, Angle, Swatch, Opacity, Glows));
+        }
+
+        // The solid barrier boxes go with the solid surfaces of the scene, before the water: they hide what stands behind them, the rings and paths included.
+        void DrawSolidBarrierBoxes(GraphicsDevice Device, Camera3D Camera)
+        {
+            if (ListBarrierBox.Count == 0 || Camera == null || Device.Viewport.Height <= 0)
+            {
+                return;
+            }
+
+            float Aspect = Device.Viewport.Width / Convert.ToSingle(Device.Viewport.Height);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            BlendState PreviousBlend = Device.BlendState;
+            DepthStencilState PreviousDepth = Device.DepthStencilState;
+            RasterizerState PreviousRasterizer = Device.RasterizerState;
+            foreach (BarrierBox ActiveBox in ListBarrierBox)
+            {
+                if (ActiveBox.IsSolid())
+                {
+                    DrawBarrierBox(Device, ActiveBox, Camera.View, Projection);
+                }
+            }
+
+            Device.BlendState = PreviousBlend;
+            Device.DepthStencilState = PreviousDepth;
+            Device.RasterizerState = PreviousRasterizer;
+        }
+
+        // The see-through and glowing barrier boxes go after the rings and paths, which show through them, the farthest from the eye first,
+        // so each blends over what stands behind it.
+        void DrawSeeThroughBarrierBoxes(GraphicsDevice Device, Camera3D Camera)
+        {
+            if (ListBarrierBox.Count == 0 || Camera == null || Device.Viewport.Height <= 0)
+            {
+                return;
+            }
+
+            Vector3 Eye = Matrix.Invert(Camera.View).Translation;
+            List<BarrierBox> ListFarthestFirst = new List<BarrierBox>();
+            List<float> ListEyeDistance = new List<float>();
+            foreach (BarrierBox ActiveBox in ListBarrierBox)
+            {
+                if (ActiveBox.IsSolid())
+                {
+                    continue;
+                }
+
+                float EyeDistance = Vector3.DistanceSquared(ActiveBox.GetRenderCenter(), Eye);
+                int FartherBoxCount = 0;
+                while (FartherBoxCount < ListEyeDistance.Count && ListEyeDistance[FartherBoxCount] > EyeDistance)
+                {
+                    FartherBoxCount++;
+                }
+
+                ListFarthestFirst.Insert(FartherBoxCount, ActiveBox);
+                ListEyeDistance.Insert(FartherBoxCount, EyeDistance);
+            }
+
+            if (ListFarthestFirst.Count == 0)
+            {
+                return;
+            }
+
+            float Aspect = Device.Viewport.Width / Convert.ToSingle(Device.Viewport.Height);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            BlendState PreviousBlend = Device.BlendState;
+            DepthStencilState PreviousDepth = Device.DepthStencilState;
+            RasterizerState PreviousRasterizer = Device.RasterizerState;
+            foreach (BarrierBox SeeThroughBox in ListFarthestFirst)
+            {
+                DrawBarrierBox(Device, SeeThroughBox, Camera.View, Projection);
+            }
+
+            Device.BlendState = PreviousBlend;
+            Device.DepthStencilState = PreviousDepth;
+            Device.RasterizerState = PreviousRasterizer;
+        }
+
+        static void DrawBarrierBox(GraphicsDevice Device, BarrierBox DrawnBox, Matrix View, Matrix Projection)
+        {
+            PlacedBoxDraw.DrawBox(Device, DrawnBox.GetRenderCenter(), DrawnBox.Width, DrawnBox.Height, DrawnBox.Length, DrawnBox.Angle, DrawnBox.Swatch, DrawnBox.Opacity, DrawnBox.Glows, View, Projection);
         }
 
         // The paths lie on the terrain or the water over it where their points stand there, and stay at their own height elsewhere, such as on a floor.
@@ -975,9 +1075,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Ocean.Covers(Ground))
             {
-                float WaveLimit = (Ocean.Level - Ground) * Ocean.MaximumWaveDepthFraction;
-                float Wave = Math.Clamp(Ocean.HeightAt(WorldX, WorldZ) - Ocean.Level, -WaveLimit, WaveLimit);
-                Surface = Math.Max(Surface, Ocean.Level + Wave);
+                Surface = Math.Max(Surface, Ocean.GetSurface(WorldX, WorldZ, Ground, null));
             }
 
             return true;

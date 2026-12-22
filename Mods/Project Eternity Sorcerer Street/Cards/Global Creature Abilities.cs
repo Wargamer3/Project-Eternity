@@ -17,7 +17,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int TurnDrawCount = 1;
         public bool IncreaseRareCardCosts;
         public bool RestrictNormalDieToFourThroughSix;
-        public bool ProtectTerritoryElementAndLevel;
+        public bool ProtectTerritoryLevel;
+        public bool ProtectTerritoryElement;
         public bool BattleRegeneration;
 
         public void Add(GlobalCreatureAbilities Abilities)
@@ -33,7 +34,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TurnDrawCount = Math.Max(TurnDrawCount, Abilities.TurnDrawCount);
             IncreaseRareCardCosts |= Abilities.IncreaseRareCardCosts;
             RestrictNormalDieToFourThroughSix |= Abilities.RestrictNormalDieToFourThroughSix;
-            ProtectTerritoryElementAndLevel |= Abilities.ProtectTerritoryElementAndLevel;
+            ProtectTerritoryLevel |= Abilities.ProtectTerritoryLevel;
+            ProtectTerritoryElement |= Abilities.ProtectTerritoryElement;
             BattleRegeneration |= Abilities.BattleRegeneration;
         }
 
@@ -44,8 +46,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return true;
             }
 
-            return DisableMoveAndExchange || IgnoreSummoningRequirements || DisableTerritoryAbilities || IncreaseRareCardCosts || RestrictNormalDieToFourThroughSix || ProtectTerritoryElementAndLevel
-                || BattleRegeneration;
+            return DisableMoveAndExchange || IgnoreSummoningRequirements || DisableTerritoryAbilities || IncreaseRareCardCosts || RestrictNormalDieToFourThroughSix || ProtectTerritoryLevel
+                || ProtectTerritoryElement || BattleRegeneration;
         }
 
         public static GlobalCreatureAbilities GetAllActiveGlobalAbilities(List<TerrainSorcererStreet> ListSummonedCreature)

@@ -1,13 +1,21 @@
+using System.Collections.Generic;
+
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class CastleTerrain : TerrainSorcererStreet
     {
         public const string CastleReachedLifetimeType = "Sorcerer Street Castle Reached";
+        public const string LapAnimationName = "Sorcerer Street/Castle Lap Complete";
 
         public CastleTerrain(int XPos, int YPos, int TileSizeX, int TileSizeY, int LayerIndex, int LayerHeight, float LayerDepth, byte TerrainTypeIndex)
             : base(XPos, YPos, TileSizeX, TileSizeY, LayerIndex, LayerHeight, LayerDepth, TerrainTypeIndex)
         {
 
+        }
+
+        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        {
+            ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(LapAnimationName));
         }
 
         public override void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
@@ -36,11 +44,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map.UpdateTotalMagic();
                 if (!CompleteCastleArrival(Map, ActivePlayer, false) && MovementRemaining <= 0)
                 {
-                    Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
+                    ActionPanelTerritoryMenuPhase.OpenForAllTerritories(Map, ActivePlayerIndex);
                 }
             }
 
-            EnchantHelper.UpdateLifetime(ActivePlayer, CastleReachedLifetimeType);
+            if (ActivePlayer.Enchant != null)
+            {
+                EnchantHelper.CountDownLifetimes(ActivePlayer.Enchant, CastleReachedLifetimeType);
+                EnchantHelper.EndExpiredPlayerEnchant(ActivePlayer, CastleReachedLifetimeType);
+            }
+
             EnchantHelper.ReapplyPlayerEnchant(Map, ActivePlayer);
         }
 

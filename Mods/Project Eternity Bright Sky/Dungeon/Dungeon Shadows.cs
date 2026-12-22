@@ -26,6 +26,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const float Shade = 0.5f;
 
         /// <summary>
+        /// Dark Cloud 2's mgEndDrawShadow: the shadowed picture keeps Cd * (1 - 48 / 128).
+        /// </summary>
+        public const float GridFloorShade = 0.625f;
+
+        /// <summary>
+        /// The steepness Dark Cloud 2 gives the first light for the shadows (its y at least 0.8, whichever way it points).
+        /// </summary>
+        private const float GridFloorLeastDrop = 0.8f;
+
+        /// <summary>
         /// A light this close to level drops no shadow on the plane (ShadowMatrix's 1e-3 guard).
         /// </summary>
         public const float LevelLight = 0.001f;
@@ -43,9 +53,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly BlendState NoColorState;
         private readonly BlendState ShadeBlendState;
 
+        /// <summary>
+        /// What a pixel in a shadow keeps of its colour: Shade, or GridFloorShade on a Dark Cloud 2 floor.
+        /// </summary>
+        private readonly float KeptColor;
+
         public DungeonShadows(GraphicsDevice GraphicsDevice)
+            : this(GraphicsDevice, Shade)
+        {
+        }
+
+        public DungeonShadows(GraphicsDevice GraphicsDevice, float KeptColor)
         {
             this.GraphicsDevice = GraphicsDevice;
+            this.KeptColor = KeptColor;
             ListCasterCorner = new List<Vector3>();
             ListVolumeCorner = new List<Vector3>();
             ArrayVolumeVertex = new VertexPosition[0];
@@ -111,6 +132,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return Direction;
+        }
+
+        /// <summary>
+        /// The way the shadows of a Dark Cloud 2 floor fall from its first light (DngDraw, DrawShadowActMonster).
+        /// </summary>
+        public static Vector3 GetGridFloorDirection(Vector3 LightDirection)
+        {
+            return Vector3.Normalize(new Vector3(LightDirection.X, Math.Max(GridFloorLeastDrop, Math.Abs(LightDirection.Y)), LightDirection.Z));
         }
 
         /// <summary>
@@ -194,6 +223,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ListCasterCorner.Clear();
             Mesh.AddTriangles(PosedModel, World, ListCasterCorner);
+            AddCasterPrisms(PlaneY, Direction);
+        }
+
+        /// <summary>
+        /// The shadow of a Dark Cloud 2 character as its body stands (see ActionShadow.Pose), dropped along Direction to PlaneY.
+        /// </summary>
+        public void AddCaster(ActionShadow Shadow, float PlaneY, Vector3 Direction)
+        {
+            ListCasterCorner.Clear();
+            Shadow.Mesh.AddTriangles(Shadow.ArrayNodeWorld, ListCasterCorner);
+            AddCasterPrisms(PlaneY, Direction);
+        }
+
+        private void AddCasterPrisms(float PlaneY, Vector3 Direction)
+        {
             for (int C = 0; C + 2 < ListCasterCorner.Count; C += 3)
             {
                 AddPrism(ListCasterCorner[C], ListCasterCorner[C + 1], ListCasterCorner[C + 2], Direction, PlaneY, ListVolumeCorner);
@@ -236,7 +280,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             GraphicsDevice.DepthStencilState = ShadeState;
             ShadowEffect.View = Matrix.Identity;
             ShadowEffect.Projection = Matrix.Identity;
-            ShadowEffect.DiffuseColor = new Vector3(Shade, Shade, Shade);
+            ShadowEffect.DiffuseColor = new Vector3(KeptColor, KeptColor, KeptColor);
             ShadowEffect.CurrentTechnique.Passes[0].Apply();
             GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayScreenCorner, 0, ArrayScreenCorner.Length / 3);
 

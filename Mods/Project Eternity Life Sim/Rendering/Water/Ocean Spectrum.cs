@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -12,6 +13,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int N = 64;
         const float G = 9.81f * PracticeMath.UnitsPerMeter;
         const float TwoPi = (float)(Math.PI * 2.0);
+        // The most turns a wave takes over its tile along x or z. The rest of the spectrum is empty.
+        const int MostTurns = N / 4;
+        // The slope the two finer cascades have for each unit of the sea's height, whatever the wind.
+        const float RippleSlopePerHeight = 0.06f;
 
         public static readonly Vector3 Sizes;
         public static Texture2D Far;
@@ -29,14 +34,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly Vector4[] SpectrumPixels;
         static readonly float[][] MoveX;
         static readonly float[][] MoveZ;
-        static readonly float[] EvolvedR;
-        static readonly float[] EvolvedI;
-        static readonly float[] Imaginary;
+        // The waves of each cascade.
+        static readonly List<SeaWave>[] ArrayListWave;
+        static readonly float[] Unused;
         static readonly float[] TwiddleR;
         static readonly float[] TwiddleI;
         static readonly int[] Reverse;
         public static double CpuMilliseconds { get; private set; }
-        public static float WaveReach => HeldRms * 4f;
         static readonly VertexPosition[] Quad;
 
         static bool Seeded;
@@ -48,6 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static bool FftFailed;
         static float SimTime = float.NaN;
         static float HeldRms;
+        static float HeldWindSpeed;
         static float HeldLambda = 0.4f;
         static Vector2 ShapedWind;
         static Effect FftEffect;
@@ -102,9 +107,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 new float[N * N],
                 new float[N * N]
             };
-            EvolvedR = new float[N * N];
-            EvolvedI = new float[N * N];
-            Imaginary = new float[N * N];
+            ArrayListWave = new List<SeaWave>[]
+            {
+                new List<SeaWave>(),
+                new List<SeaWave>(),
+                new List<SeaWave>()
+            };
+            Unused = new float[N * N];
             TwiddleR = new float[N / 2];
             TwiddleI = new float[N / 2];
             Reverse = new int[N];
@@ -118,11 +127,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
-        public static float HeightAt(float WorldX, float WorldZ)
+        // How tall the wind's waves stand before the depth limits them. With this spread, the usual wave rises to about half of what the depth allows.
+        public static float GetWaveSpread()
         {
+            return HeldRms * 1.5f;
+        }
+
+        // The heights between which a crest breaks into foam. Whitecaps start near 4 m/s of wind and cover more of the sea as it blows harder.
+        public static Vector2 GetCrestFoam()
+        {
+            float Start = Math.Max(0.2f, 3.35f - HeldWindSpeed * 0.158f);
+            return new Vector2(HeldRms * Start, HeldRms * (Start + 0.6f));
+        }
+
+        // The share of the sea's finer waves a lake takes: a gentle ripple that grows a little with the wind.
+        public static float GetLakeRippleShare()
+        {
+            float RippleSlope = 0.04f + Math.Min(HeldWindSpeed, 10f) * 0.008f;
+            return RippleSlope / (RippleSlopePerHeight * HeldRms);
+        }
+
+        // The share of a wave that stands where the depth limits it to Limit: tall waves round off as they near it instead of being cut flat.
+        static float GetWaveShare(float Wave, float Limit)
+        {
+            float Spread = GetWaveSpread();
+            return Limit / MathF.Sqrt(Limit * Limit + Spread * Spread + Wave * Wave);
+        }
+
+        // The height of the wave at a world point over the sea's level, where the depth limits waves to Limit. RestPlace is where the water there
+        // lies without waves, which move it sideways too.
+        public static float GetWave(float WorldX, float WorldZ, float Limit, out Vector2 RestPlace)
+        {
+            RestPlace = new Vector2(WorldX, WorldZ);
             if (!Ready)
             {
-                return Ocean.Level;
+                return 0f;
             }
 
             if (CpuFieldsDirty)
@@ -138,11 +177,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Invert that displacement to sample the surface under a world point.
             for (int I = 0; I < 5; I++)
             {
-                float Dx = Read(MoveX, X, Z), Dz = Read(MoveZ, X, Z);
+                float Share = GetWaveShare(Read(Height, X, Z), Limit);
+                float Dx = Read(MoveX, X, Z) * Share, Dz = Read(MoveZ, X, Z) * Share;
                 X = WorldX - Dx;
                 Z = WorldZ - Dz;
             }
-            return Ocean.Level + Read(Height, X, Z);
+
+            RestPlace = new Vector2(X, Z);
+            float Wave = Read(Height, X, Z);
+            return Wave * GetWaveShare(Wave, Limit);
         }
 
         public static void Advance(Vector2 Wind, float Time)
@@ -152,14 +195,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            float Tick = (float)(Math.Floor(Time * 30.0) / 30.0);
-            if (Tick == SimTime)
+            // The waves move with every image, as the camera and what floats on them do.
+            if (Time == SimTime)
             {
                 return;
             }
         
         
-            SimTime = Tick;
+            SimTime = Time;
             if (!Seeded)
             {
                 Seed();
@@ -188,6 +231,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Sea = 0.45f + Span * Span * 0.1f;
             HeldRms = Sea * 0.25f * PracticeMath.UnitsPerMeter;
             HeldLambda = Math.Min(1.05f, 0.25f + Span * 0.08f);
+            HeldWindSpeed = Span;
             if (!Shaped || Math.Abs(Wind.X - ShapedWind.X) > 0.15f || Math.Abs(Wind.Y - ShapedWind.Y) > 0.15f)
             {
                 for (int C = 0; C < 3; C++)
@@ -343,9 +387,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FftEffect.Parameters["Spec"].SetValue(Spectrum[Cascade]);
             FftEffect.Parameters["TargetRms"].SetValue(HeldRms * Weight[Cascade]);
             FftEffect.Parameters["Fold"].SetValue(HeldLambda * Chop[Cascade]);
-            FftEffect.Parameters["World"].SetValue(N / Tile[Cascade]);
-            float FoamEnabled = Convert.ToSingle(Cascade == 2);
-            FftEffect.Parameters["FoamOn"].SetValue(FoamEnabled);
 
             Device.SetRenderTargets(Ping[0], Ping[1], Ping[2]);
             DrawTechnique(Device, "Evolve");
@@ -439,189 +480,100 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void BuildCpuFields()
         {
-            for (int T = 0; T < 3; T++)
+            for (int C = 0; C < 3; C++)
             {
-                int Base = T * N * N;
-                for (int Z = 0; Z < N; Z++)
+                float Energy = 0f;
+                foreach (SeaWave ActiveWave in ArrayListWave[C])
                 {
-                    for (int X = 0; X < N; X++)
-                    {
-                        int At = Z * N + X;
-                        int Mirror = ((N - Z) & (N - 1)) * N + ((N - X) & (N - 1));
-                        int Kx = X;
-                        if (X > N / 2)
-                        {
-                            Kx = X - N;
-                        }
-                        int Kz = Z;
-                        if (Z > N / 2)
-                        {
-                            Kz = Z - N;
-                        }
-                        float K = (float)Math.Sqrt(Kx * Kx + Kz * Kz) * TwoPi / Tile[T];
-                        float Angle = (float)Math.Sqrt(G * K) * SimTime;
-                        float Cos = (float)Math.Cos(Angle), Sin = (float)Math.Sin(Angle);
-                        float A = H0R[Base + At], B = H0I[Base + At], C = H0R[Base + Mirror], D = H0I[Base + Mirror];
-                        EvolvedR[At] = A * Cos - B * Sin + C * Cos - D * Sin;
-                        EvolvedI[At] = A * Sin + B * Cos - C * Sin - D * Cos;
-                        Height[T][At] = EvolvedR[At];
-                        Imaginary[At] = EvolvedI[At];
-                    }
+                    ActiveWave.MoveTo(SimTime);
+                    Energy += ActiveWave.Real * ActiveWave.Real + ActiveWave.Imaginary * ActiveWave.Imaginary;
                 }
-        
-                Inverse(Height[T]);
-                double Sum = 0d, Sum2 = 0d;
-                foreach (float Value in Height[T])
-                {
-                    Sum += Value;
-                    Sum2 += Value * Value;
-                }
-        
-                float Mean = (float)(Sum / (N * N));
-                float Rms = (float)Math.Sqrt(Math.Max(0d, Sum2 / (N * N) - Mean * Mean));
-                float Scale;
-                if (Rms > 0.00001f)
-                {
-                    Scale = HeldRms * Weight[T] / Rms;
-                }
-                else
-                {
-                    Scale = 0f;
-                }
-                for (int I = 0; I < N * N; I++)
-                {
-                    Height[T][I] = (Height[T][I] - Mean) * Scale;
-                }
-        
-                for (int A = 0; A < 2; A++)
-                {
-                    float[] ArrayField;
-                    if (A == 0)
-                    {
-                        ArrayField = MoveX[T];
-                    }
-                    else
-                    {
-                        ArrayField = MoveZ[T];
-                    }
-                    for (int Z = 0; Z < N; Z++)
-                    {
-                        for (int X = 0; X < N; X++)
-                        {
-                            int At = Z * N + X;
-                            int Kx = X;
-                            if (X > N / 2)
-                            {
-                                Kx = X - N;
-                            }
-                            int Kz = Z;
-                            if (Z > N / 2)
-                            {
-                                Kz = Z - N;
-                            }
-                            float K = (float)Math.Sqrt(Kx * Kx + Kz * Kz);
-                            float Along;
-                            if (K > 0f)
-                            {
-                                int AlongAdjustment;
 
-                                if (A == 0)
-                                {
-                                    AlongAdjustment = Kx;
-                                }
-                                else
-                                {
-                                    AlongAdjustment = Kz;
-                                }
+                float Scale = 0f;
+                if (Energy > 0f)
+                {
+                    Scale = HeldRms * Weight[C] / MathF.Sqrt(Energy);
+                }
 
-                                Along = (AlongAdjustment) / K;
-                            }
-                            else
-                            {
-                                Along = 0f;
-                            }
-                            ArrayField[At] = Along * EvolvedI[At];
-                            Imaginary[At] = -Along * EvolvedR[At];
-                        }
-                    }
-        
-                    Inverse(ArrayField);
-                    float Fold = Scale * HeldLambda * Chop[T];
-                    for (int F = 0; F < N * N; F++)
+                // A transform gives two fields, one in each part: the heights with the moves along x, then the moves along z alone.
+                float Fold = HeldLambda * Chop[C];
+                Array.Clear(Height[C], 0, N * N);
+                Array.Clear(MoveX[C], 0, N * N);
+                Array.Clear(MoveZ[C], 0, N * N);
+                Array.Clear(Unused, 0, N * N);
+                foreach (SeaWave ActiveWave in ArrayListWave[C])
+                {
+                    int Place = ActiveWave.TransformPlace;
+                    float Real = ActiveWave.Real * Scale;
+                    float Imaginary = ActiveWave.Imaginary * Scale;
+                    float HeightAndMoveX = 1f + ActiveWave.Along.X * Fold;
+                    float MoveZShare = ActiveWave.Along.Y * Fold;
+                    Height[C][Place] = Real * HeightAndMoveX;
+                    MoveX[C][Place] = Imaginary * HeightAndMoveX;
+                    MoveZ[C][Place] = Imaginary * MoveZShare;
+                    Unused[Place] = -Real * MoveZShare;
+                }
+
+                Inverse(Height[C], MoveX[C]);
+                Inverse(MoveZ[C], Unused);
+            }
+        }
+
+        // The inverse transform of waves that stand at their TransformPlace, whose order spares the usual shuffle.
+        static void Inverse(float[] Real, float[] Imaginary)
+        {
+            for (int Z = 0; Z < N; Z++)
+            {
+                if (Z <= MostTurns || Z >= N - MostTurns)
+                {
+                    InverseRow(Real, Imaginary, Reverse[Z] * N);
+                }
+            }
+
+            // The columns, all together: each step mixes whole rows.
+            for (int L = 2; L <= N; L <<= 1)
+            {
+                int Half = L / 2;
+                for (int M = 0; M < Half; M++)
+                {
+                    float TurnReal = TwiddleR[M * (N / L)];
+                    float TurnImaginary = TwiddleI[M * (N / L)];
+                    for (int Z = M; Z < N; Z += L)
                     {
-                        ArrayField[F] *= Fold;
+                        Mix(Real, Imaginary, Z * N, Z * N + N, 1, Half * N, TurnReal, TurnImaginary);
                     }
                 }
             }
         }
 
-        static void Inverse(float[] Real)
+        static void InverseRow(float[] Real, float[] Imaginary, int Start)
         {
-            for (int I = 0; I < 2; I++)
+            for (int L = 2; L <= N; L <<= 1)
             {
-                for (int L = 0; L < N; L++)
+                int Half = L / 2;
+                for (int M = 0; M < Half; M++)
                 {
-                    int Start;
-                    if (I == 0)
-                    {
-                        Start = L * N;
-                    }
-                    else
-                    {
-                        Start = L;
-                    }
-                    int Stride;
-                    if (I == 0)
-                    {
-                        Stride = 1;
-                    }
-                    else
-                    {
-                        Stride = N;
-                    }
-                    for (int R = 0; R < N; R++)
-                    {
-                        int j = Reverse[R];
-                        if (j <= R)
-                        {
-                            continue;
-                        }
-        
-                        int A = Start + R * Stride, B = Start + j * Stride;
-                        float OriginalReal = Real[A];
-                        Real[A] = Real[B];
-                        Real[B] = OriginalReal;
-                        float OriginalImaginary = Imaginary[A];
-                        Imaginary[A] = Imaginary[B];
-                        Imaginary[B] = OriginalImaginary;
-                    }
-        
-                    for (int J = 2; J <= N; J <<= 1)
-                    {
-                        int Half = J / 2, Step = N / J;
-                        for (int K = 0; K < N; K += J)
-                        {
-                            for (int M = 0; M < Half; M++)
-                            {
-                                int A = Start + (K + M) * Stride, B = A + Half * Stride;
-                                float Wr = TwiddleR[M * Step], Wi = TwiddleI[M * Step];
-                                float Br = Real[B] * Wr - Imaginary[B] * Wi;
-                                float Bi = Real[B] * Wi + Imaginary[B] * Wr;
-                                float Ar = Real[A], Ai = Imaginary[A];
-                                Real[A] = Ar + Br;
-                                Imaginary[A] = Ai + Bi;
-                                Real[B] = Ar - Br;
-                                Imaginary[B] = Ai - Bi;
-                            }
-                        }
-                    }
+                    float TurnReal = TwiddleR[M * (N / L)];
+                    float TurnImaginary = TwiddleI[M * (N / L)];
+                    Mix(Real, Imaginary, Start + M, Start + N, L, Half, TurnReal, TurnImaginary);
                 }
             }
-        
-            float Normalize = 1f / (N * N);
-            for (int R = 0; R < N * N; R++)
+        }
+
+        // Mixes each cell from First to End, Step apart, with the one Gap after it, which the angle of Turn rotates first.
+        static void Mix(float[] Real, float[] Imaginary, int First, int End, int Step, int Gap, float TurnReal, float TurnImaginary)
+        {
+            for (int C = First; C < End; C += Step)
             {
-                Real[R] *= Normalize;
+                int Partner = C + Gap;
+                float PartnerReal = Real[Partner] * TurnReal - Imaginary[Partner] * TurnImaginary;
+                float PartnerImaginary = Real[Partner] * TurnImaginary + Imaginary[Partner] * TurnReal;
+                float CellReal = Real[C];
+                float CellImaginary = Imaginary[C];
+                Real[C] = CellReal + PartnerReal;
+                Imaginary[C] = CellImaginary + PartnerImaginary;
+                Real[Partner] = CellReal - PartnerReal;
+                Imaginary[Partner] = CellImaginary - PartnerImaginary;
             }
         }
 
@@ -649,6 +601,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Reverse[R] = Reversed;
             }
         
+            for (int C = 0; C < 3; C++)
+            {
+                AddWaves(C);
+            }
+
             Random Roll = new Random(17391);
             for (int I = 0; I < GaussR.Length; I++)
             {
@@ -664,69 +621,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Seeded = true;
         }
 
+        // Finds the waves of a cascade: those its grid can draw, and that repeat at least twice over its tile.
+        static void AddWaves(int Cascade)
+        {
+            for (int Z = 0; Z < N; Z++)
+            {
+                int TurnsZ = Z;
+                if (Z > N / 2)
+                {
+                    TurnsZ = Z - N;
+                }
+
+                for (int X = 0; X < N; X++)
+                {
+                    int TurnsX = X;
+                    if (X > N / 2)
+                    {
+                        TurnsX = X - N;
+                    }
+
+                    float Turns = MathF.Sqrt(TurnsX * TurnsX + TurnsZ * TurnsZ);
+                    if (Turns < 2f || Turns > MostTurns)
+                    {
+                        continue;
+                    }
+
+                    int OppositePlace = ((N - Z) & (N - 1)) * N + ((N - X) & (N - 1));
+                    float WaveNumber = Turns * TwoPi / Tile[Cascade];
+                    ArrayListWave[Cascade].Add(new SeaWave(Z * N + X, OppositePlace, Reverse[Z] * N + Reverse[X], new Vector2(TurnsX / Turns, TurnsZ / Turns), WaveNumber, MathF.Sqrt(G * WaveNumber)));
+                }
+            }
+        }
+
         static void Shape(int Cascade, Vector2 Dir, float Length)
         {
             int Base = Cascade * N * N;
-            float TileSize = Tile[Cascade];
             float Cut = 0.35f;
             float Cut2 = Cut * Cut;
             float L2 = Length * Length;
-            for (int Z = 0; Z < N; Z++)
+            foreach (SeaWave ActiveWave in ArrayListWave[Cascade])
             {
-                int Kz;
-                if (Z <= N / 2)
+                float K2 = ActiveWave.WaveNumber * ActiveWave.WaveNumber;
+                float Align = Vector2.Dot(ActiveWave.Along, Dir);
+                float Spread = 0.25f + 0.75f * Align * Align;
+                if (Align < 0f)
                 {
-                    Kz = Z;
+                    Spread *= 0.07f;
                 }
-                else
-                {
-                    Kz = Z - N;
-                }
-                float Kzz = Kz * TwoPi / TileSize;
-                for (int X = 0; X < N; X++)
-                {
-                    int At = Base + Z * N + X;
-                    int Kx;
-                    if (X <= N / 2)
-                    {
-                        Kx = X;
-                    }
-                    else
-                    {
-                        Kx = X - N;
-                    }
-                    float Kxx = Kx * TwoPi / TileSize;
-                    float K2 = Kxx * Kxx + Kzz * Kzz;
-                    if (K2 < 1e-8f)
-                    {
-                        H0R[At] = 0f;
-                        H0I[At] = 0f;
-                        continue;
-                    }
 
-                    float K = (float)Math.Sqrt(K2);
-                    float Wave = TwoPi / K;
-                    float Short = TileSize * 4f / N;
-                    float Long = TileSize * 0.5f;
-                    if (Wave < Short || Wave > Long)
-                    {
-                        H0R[At] = 0f;
-                        H0I[At] = 0f;
-                        continue;
-                    }
+                float Phillips = MathF.Exp(-1f / (K2 * L2)) / (K2 * K2) * Spread * MathF.Exp(-K2 * Cut2);
+                float Amp = MathF.Sqrt(Phillips * 0.5f);
+                H0R[Base + ActiveWave.Place] = GaussR[Base + ActiveWave.Place] * Amp;
+                H0I[Base + ActiveWave.Place] = GaussI[Base + ActiveWave.Place] * Amp;
+            }
 
-                    float Align = (Kxx * Dir.X + Kzz * Dir.Y) / K;
-                    float Spread = 0.25f + 0.75f * Align * Align;
-                    if (Align < 0f)
-                    {
-                        Spread *= 0.07f;
-                    }
-
-                    float Phillips = (float)(Math.Exp(-1.0 / (K2 * L2)) / (K2 * K2) * Spread * Math.Exp(-K2 * Cut2));
-                    float Amp = (float)Math.Sqrt(Phillips * 0.5);
-                    H0R[At] = GaussR[At] * Amp;
-                    H0I[At] = GaussI[At] * Amp;
-                }
+            foreach (SeaWave ActiveWave in ArrayListWave[Cascade])
+            {
+                Vector2 Start = new Vector2(H0R[Base + ActiveWave.Place], H0I[Base + ActiveWave.Place]);
+                Vector2 OppositeStart = new Vector2(H0R[Base + ActiveWave.OppositePlace], H0I[Base + ActiveWave.OppositePlace]);
+                ActiveWave.SetStart(Start, OppositeStart);
             }
         }
 

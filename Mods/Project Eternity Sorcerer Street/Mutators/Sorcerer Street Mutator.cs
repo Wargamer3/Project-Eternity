@@ -44,6 +44,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CommandCard = Map.Content.Load<Texture2D>(CommandCardPath);
         }
 
+        /// <summary>Writes what the mutator keeps from one turn to the next, for a match that is suspended at the start of a turn.</summary>
+        public abstract void Save(BinaryWriter BW);
+
+        /// <summary>Reads what Save wrote. The players and the creatures are already on the board.</summary>
+        public abstract void Load(BinaryReader BR);
+
         public abstract bool CanUseCommand(int ActivePlayerIndex);
         public abstract ActionPanelSorcererStreet OpenCommand(int ActivePlayerIndex);
         public abstract void StartPlayerTurn(int ActivePlayerIndex);

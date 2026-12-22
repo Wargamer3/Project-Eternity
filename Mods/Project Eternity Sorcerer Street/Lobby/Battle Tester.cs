@@ -129,13 +129,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SimulatedBattleResult ResultSequence;
         private EditBookCardListFilterScreen CardSelectionScreen;
         private SorcererStreetBattleContext Context;
-        private double BattleIntroTime;
+        private BattleIntroduction Introduction;
         private SorcererStreetBattleParams Params;
 
         private BattleCreatureInfo InvaderCreature;
         private BattleCreatureInfo DefenderCreature;
 
-        private List<SimpleAnimation> ListAttackAnimation;
+        private List<CreatureCardAnimation> ListAttackAnimation;
         private readonly Dictionary<BattleCreatureInfo, PreviousAttackAnimation> DicPreviousAttackAnimation;
 
         private Dictionary<CreatureCard.ElementalAffinity, byte> DicCreatureCountByElementType;
@@ -172,7 +172,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ActiveBook = ActivePlayer.Inventory.ActiveBook;
 
-            ListAttackAnimation = new List<SimpleAnimation>();
+            ListAttackAnimation = new List<CreatureCardAnimation>();
             DicCreatureCountByElementType = new Dictionary<CreatureCard.ElementalAffinity, byte>();
             DicCreatureCountByElementType.Add(CreatureCard.ElementalAffinity.Air, 2);
             DicCreatureCountByElementType.Add(CreatureCard.ElementalAffinity.Earth, 2);
@@ -345,7 +345,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             };
             if (UseGlobalBook)
             {
-                AllCardsBook = CardBook.LoadAllCardsBook(Content);
+                AllCardsBook = CardBook.LoadAllCardsBook();
             }
 
             Card CopyCard = ActiveBook.DicCardsByType[CreatureCard.CreatureCardType].First().Value.Card;
@@ -360,9 +360,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Context.OpponentCreature.OwnerTeam.DicCreatureCountByElementType.Add((byte)CreatureCard.ElementalAffinity.Water, 1);
             Context.OpponentCreature.OwnerTeam.DicCreatureCountByElementType.Add((byte)CreatureCard.ElementalAffinity.Neutral, 1);
             Context.OpponentCreature.Creature = (CreatureCard)CopyCard.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-            Context.OpponentCreature.Animation = new SimpleAnimation("Defender", "Defender", Context.OpponentCreature.Creature.sprCard);
-            Context.OpponentCreature.Animation.Position = new Vector2(Constants.Width - Context.OpponentCreature.Creature.sprCard.Width - Constants.Width / 9, Constants.Height / 12);
-            Context.OpponentCreature.Animation.Scale = new Vector2(1f);
+            Context.OpponentCreature.Animation = CreatureCardAnimation.CreateStandingCard(Context.OpponentCreature.Creature, true);
             DefenderHPInput.SetText(Context.OpponentCreature.Creature.OriginalMaxHP.ToString());
             DefenderMaxHPInput.SetText(Context.OpponentCreature.Creature.OriginalMaxHP.ToString());
             DefenderSTInput.SetText(Context.OpponentCreature.Creature.OriginalST.ToString());
@@ -377,9 +375,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Context.SelfCreature.OwnerTeam.DicCreatureCountByElementType.Add((byte)CreatureCard.ElementalAffinity.Water, 1);
             Context.SelfCreature.OwnerTeam.DicCreatureCountByElementType.Add((byte)CreatureCard.ElementalAffinity.Neutral, 1);
             Context.SelfCreature.Creature = (CreatureCard)CopyCard.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-            Context.SelfCreature.Animation = new SimpleAnimation("Invader", "Invader", Context.SelfCreature.Creature.sprCard);
-            Context.SelfCreature.Animation.Position = new Vector2(Constants.Width / 9, Constants.Height / 12);
-            Context.SelfCreature.Animation.Scale = new Vector2(1f);
+            Context.SelfCreature.Animation = CreatureCardAnimation.CreateStandingCard(Context.SelfCreature.Creature, false);
             InvaderHPInput.SetText(Context.OpponentCreature.Creature.OriginalMaxHP.ToString());
             InvaderMaxHPInput.SetText(Context.OpponentCreature.Creature.OriginalMaxHP.ToString());
             InvaderSTInput.SetText(Context.OpponentCreature.Creature.OriginalST.ToString());
@@ -424,13 +420,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Context.AbilityPlayback.UpdateCompletingAbilitySounds();
             Context.DrawMessage.Update();
             GetMenuResponse();
-            if (InputHelper.InputConfirmPressed())
+            if (InputHelper.InputCancelPressed())
             {
+                RemoveScreen(this);
+                return;
             }
-            else if (InputHelper.InputCancelPressed())
-            {
-            }
-            else if (InputHelper.InputUpPressed())
+
+            if (InputHelper.InputUpPressed())
             {
                 if (--CursorIndex < 0)
                 {
@@ -462,7 +458,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case PhasesChoices.IntroPhase:
-                    if (!UpdateBattleIntro(gameTime))
+                    Introduction.Update(gameTime);
+                    if (Introduction.HasEnded)
                     {
                         PhasesChoice = PhasesChoices.Idle;
                     }
@@ -552,12 +549,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     PhasesChoice = PhasesChoices.Idle;
                     Context.InvaderCreature.HideBattleCard = false;
                     Context.DefenderCreature.HideBattleCard = false;
-                    Context.SelfCreature.Animation = new SimpleAnimation("Invader", "Invader", Context.SelfCreature.Creature.sprCard);
-                    Context.SelfCreature.Animation.Position = new Vector2(Constants.Width / 9, Constants.Height / 12);
-                    Context.SelfCreature.Animation.Scale = new Vector2(1f);
-                    Context.OpponentCreature.Animation = new SimpleAnimation("Defender", "Defender", Context.OpponentCreature.Creature.sprCard);
-                    Context.OpponentCreature.Animation.Position = new Vector2(Constants.Width - Context.OpponentCreature.Creature.sprCard.Width - Constants.Width / 9, Constants.Height / 12);
-                    Context.OpponentCreature.Animation.Scale = new Vector2(1f);
+                    Context.SelfCreature.Animation = CreatureCardAnimation.CreateStandingCard(Context.SelfCreature.Creature, false);
+                    Context.OpponentCreature.Animation = CreatureCardAnimation.CreateStandingCard(Context.OpponentCreature.Creature, true);
                     DefenderSTInput.SetText(Context.OpponentCreature.Creature.CurrentST.ToString());
                     DefenderMaxHPInput.SetText(Context.OpponentCreature.Creature.MaxHP.ToString());
                     DefenderGoldInput.SetText(Context.OpponentCreature.Owner.Gold.ToString());
@@ -579,15 +572,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
+            CardSelectionScreen.ListSelectedCard[0].LoadCardAssets(Content);
             SpellCard ActiveSpellCard;
 
             switch (SetupChoice)
             {
                 case SetupChoices.DefenderCreature:
                     Context.OpponentCreature.Creature = (CreatureCard)CardSelectionScreen.ListSelectedCard[0];
-                    Context.OpponentCreature.Animation = new SimpleAnimation("Defender", "Defender", Context.OpponentCreature.Creature.sprCard);
-                    Context.OpponentCreature.Animation.Position = new Vector2(Constants.Width - Context.OpponentCreature.Creature.sprCard.Width - Constants.Width / 9, Constants.Height / 12);
-                    Context.OpponentCreature.Animation.Scale = new Vector2(1f);
+                    Context.OpponentCreature.Animation = CreatureCardAnimation.CreateStandingCard(Context.OpponentCreature.Creature, true);
                     DefenderHPInput.SetText(Context.OpponentCreature.Creature.OriginalMaxHP.ToString());
                     DefenderMaxHPInput.SetText(Context.OpponentCreature.Creature.OriginalMaxHP.ToString());
                     DefenderSTInput.SetText(Context.OpponentCreature.Creature.OriginalST.ToString());
@@ -595,9 +587,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case SetupChoices.InvaderCreature:
                     Context.SelfCreature.Creature = (CreatureCard)CardSelectionScreen.ListSelectedCard[0];
-                    Context.SelfCreature.Animation = new SimpleAnimation("Invader", "Invader", Context.SelfCreature.Creature.sprCard);
-                    Context.SelfCreature.Animation.Position = new Vector2(Constants.Width / 9, Constants.Height / 12);
-                    Context.SelfCreature.Animation.Scale = new Vector2(1f);
+                    Context.SelfCreature.Animation = CreatureCardAnimation.CreateStandingCard(Context.SelfCreature.Creature, false);
                     InvaderHPInput.SetText(Context.SelfCreature.Creature.OriginalMaxHP.ToString());
                     InvaderMaxHPInput.SetText(Context.SelfCreature.Creature.OriginalMaxHP.ToString());
                     InvaderSTInput.SetText(Context.SelfCreature.Creature.OriginalST.ToString());
@@ -722,9 +712,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Defender.Animation.Position = new Vector2(573, 90);
                     FirstAttacker.Animation = null;
                     Defender.Animation = null;
-                    Defender.Animation = new SimpleAnimation("Defender", "Defender", Context.OpponentCreature.Creature.sprCard);
-                    Defender.Animation.Position = new Vector2(Constants.Width - Context.OpponentCreature.Creature.sprCard.Width - Constants.Width / 9, Constants.Height / 12);
-                    Defender.Animation.Scale = new Vector2(1f);
+                    Defender.Animation = CreatureCardAnimation.CreateStandingCard(Context.OpponentCreature.Creature, true);
                 }
                 else if (FirstAttacker.DamageNeutralizedByOpponent == 0)
                 {
@@ -812,7 +800,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            ListAttackAnimation[0].ActiveAnimation.Unload();
+            Context.AbilityPlayback.EndAnimation(ListAttackAnimation[0].Animation);
             RestoreAttackCards();
             ListAttackAnimation.RemoveAt(0);
             if (ListAttackAnimation.Count > 0)
@@ -902,15 +890,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void SetDefenderPlayerCardsInDeck(TextInput Sender, string InputValue)
         {
-            int CardsInHand;
-            int.TryParse(InputValue, out CardsInHand);
-            while (Context.OpponentCreature.Owner.ListCardInDeck.Count < CardsInHand)
+            int CardsInDeck;
+            int.TryParse(InputValue, out CardsInDeck);
+            while (Context.OpponentCreature.Owner.ListRemainingCardInDeck.Count < CardsInDeck)
             {
-                Context.OpponentCreature.Owner.ListCardInDeck.Add(new CreatureCard("Dummy"));
+                Context.OpponentCreature.Owner.ListRemainingCardInDeck.Add(new CreatureCard("Dummy"));
             }
-            while (Context.OpponentCreature.Owner.ListCardInDeck.Count > CardsInHand)
+            while (Context.OpponentCreature.Owner.ListRemainingCardInDeck.Count > CardsInDeck)
             {
-                Context.OpponentCreature.Owner.ListCardInDeck.RemoveAt(0);
+                Context.OpponentCreature.Owner.ListRemainingCardInDeck.RemoveAt(0);
             }
         }
 
@@ -1079,15 +1067,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void SetInvaderPlayerCardsInDeck(TextInput Sender, string InputValue)
         {
-            int CardsInHand;
-            int.TryParse(InputValue, out CardsInHand);
-            while (Context.SelfCreature.Owner.ListCardInDeck.Count < CardsInHand)
+            int CardsInDeck;
+            int.TryParse(InputValue, out CardsInDeck);
+            while (Context.SelfCreature.Owner.ListRemainingCardInDeck.Count < CardsInDeck)
             {
-                Context.SelfCreature.Owner.ListCardInDeck.Add(new CreatureCard("Dummy"));
+                Context.SelfCreature.Owner.ListRemainingCardInDeck.Add(new CreatureCard("Dummy"));
             }
-            while (Context.SelfCreature.Owner.ListCardInDeck.Count > CardsInHand)
+            while (Context.SelfCreature.Owner.ListRemainingCardInDeck.Count > CardsInDeck)
             {
-                Context.SelfCreature.Owner.ListCardInDeck.RemoveAt(0);
+                Context.SelfCreature.Owner.ListRemainingCardInDeck.RemoveAt(0);
             }
         }
 
@@ -1166,21 +1154,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Phases UI
 
-        private bool UpdateBattleIntro(GameTime gameTime)
-        {
-            if (BattleIntroTime >= 8)
-            {
-                return false;
-            }
-
-            if (BattleIntroTime >= 2 && Context.SelfCreature.Animation != null)
-            {
-                Context.SelfCreature.Animation.Update(gameTime);
-            }
-            BattleIntroTime += gameTime.ElapsedGameTime.TotalSeconds;
-            return true;
-        }
-
         private void IntroPhaseSelection()
         {
             PhasesChoice = PhasesChoices.IntroPhase;
@@ -1194,12 +1167,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Context.BattleTerritory.PlayerOwner = DefenderCreature.Owner;
             Context.BattleTerritory.LandLevel = int.Parse(DefenderTerrainHPBonusInput.Text);
 
-            Context.SelfCreature.Animation = new SimpleAnimation("Invader", "Invader", Context.SelfCreature.Creature.sprCard);
-            Context.SelfCreature.Animation.Position = new Vector2(Constants.Width / 9, Constants.Height / 12);
-            Context.SelfCreature.Animation.Scale = new Vector2(1f);
-            Context.OpponentCreature.Animation = new SimpleAnimation("Defender", "Defender", Context.OpponentCreature.Creature.sprCard);
-            Context.OpponentCreature.Animation.Position = new Vector2(Constants.Width - Context.OpponentCreature.Creature.sprCard.Width - Constants.Width / 9, Constants.Height / 12);
-            Context.OpponentCreature.Animation.Scale = new Vector2(1f);
+            Context.SelfCreature.Animation = CreatureCardAnimation.CreateStandingCard(Context.SelfCreature.Creature, false);
+            Context.OpponentCreature.Animation = CreatureCardAnimation.CreateStandingCard(Context.OpponentCreature.Creature, true);
 
             Context.OpponentCreature.Creature.CurrentHP = int.Parse(DefenderHPInput.Text);
             Context.OpponentCreature.Creature.CurrentST = int.Parse(DefenderSTInput.Text);
@@ -1221,7 +1190,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Context.SelfCreature.DamageReflectedByOpponent = 0;
             Context.SelfCreature.DamageReceivedIgnoreLandBonus = false;
 
-            BattleIntroTime = 0;
+            Introduction = new BattleIntroduction(null, Context, BattleAssets, Content);
             if (!Context.SelfCreature.Creature.UseCardAnimation)
             {
                 CreatureCardAnimation UnusedMoveInAnimation = new CreatureCardAnimation(Context.SelfCreature.Creature.MoveInAnimationPath, Context.SelfCreature, true, true, false, null);
@@ -1364,7 +1333,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case PhasesChoices.IntroPhase:
-                    ActionPanelBattleIntroPhase.DrawIntro(g, BattleAssets, Context, BattleIntroTime);
+                    Introduction.Draw(g);
                     break;
 
                 case PhasesChoices.Preparation:

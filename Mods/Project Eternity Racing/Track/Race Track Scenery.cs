@@ -22,6 +22,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
         private const string WaterVolumeType = "water";
         private const string ResetVolumeType = "reset";
         private const string RadarAreaField = "radarArea";
+        private const string TracksField = "tracks";
 
         public readonly SceneryGlbDocument Document;
         public readonly RaceTrackObjectClass StartCheckpointClass;
@@ -58,10 +59,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 TrackGuideClass = new RaceTrackObjectClass(ObjectClasses["trackGuide"].AsObject());
                 CurvedTrackGuideClass = new RaceTrackObjectClass(ObjectClasses["curvedTrackGuide"].AsObject());
 
-                foreach (JsonNode TrackContent in TracksContent["tracks"].AsArray())
-                {
-                    ListLayout.Add(new RaceTrackLayout(TrackContent.AsObject()));
-                }
+                ReadLayouts(TracksContent);
 
                 if (TracksContent.ContainsKey(RadarAreaField))
                 {
@@ -76,9 +74,47 @@ namespace ProjectEternity.GameScreens.RacingScreen
             ReadResetVolumes();
         }
 
+        private void ReadLayouts(JsonObject TracksContent)
+        {
+            foreach (JsonNode TrackContent in TracksContent[TracksField].AsArray())
+            {
+                ListLayout.Add(new RaceTrackLayout(TrackContent.AsObject()));
+            }
+        }
+
         public void Save()
         {
-            Document.Save(Document.FilePath);
+            Document.Save();
+        }
+
+        /// <summary>
+        /// The JSON of the scenery's tracks as edited, empty for a scenery without race tracks.
+        /// </summary>
+        public string GetTracksText()
+        {
+            JsonObject TracksContent = Document.GetSceneExtension(TracksExtensionName);
+            if (TracksContent == null)
+            {
+                return string.Empty;
+            }
+
+            return TracksContent[TracksField].ToJsonString();
+        }
+
+        /// <summary>
+        /// Puts back tracks GetTracksText gave, with new layouts in place of the scenery's.
+        /// </summary>
+        public void RestoreTracks(string TracksText)
+        {
+            JsonObject TracksContent = Document.GetSceneExtension(TracksExtensionName);
+            if (TracksContent == null)
+            {
+                return;
+            }
+
+            TracksContent[TracksField] = JsonNode.Parse(TracksText);
+            ListLayout.Clear();
+            ReadLayouts(TracksContent);
         }
 
         /// <summary>

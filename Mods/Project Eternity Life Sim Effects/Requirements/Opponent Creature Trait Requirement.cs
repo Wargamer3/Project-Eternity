@@ -35,6 +35,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
+            // A cast is prepared without a target to know what it needs, before its user chooses one.
+            if (Params.BattleContext.Opponent == null)
+            {
+                return false;
+            }
+
             PlayerCharacter Opponent = Params.BattleContext.Opponent;
             bool HasListedTrait = false;
             foreach (string TraitPath in _TraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))

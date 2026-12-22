@@ -7,37 +7,124 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public static class EncounterSpellZoneOutlines
     {
         private static readonly Color ZoneColor = new Color(170, 110, 255, 170);
+        private static readonly Color MovedZoneColor = new Color(120, 255, 160, 200);
         private static readonly Color DifficultZoneColor = new Color(255, 170, 60, 190);
 
-        public static void Add(Skirmish Fight, NavMapGameManager MapManager)
+        // ListViewer: the combatants of the players who see the field. A hidden zone shows once one of them knows it.
+        public static void Add(Skirmish Fight, List<PlayerCharacter> ListViewer, NavMapGameManager MapManager)
         {
             foreach (SpellZone ActiveZone in Fight.GetSpellZones())
             {
+                // A zone along a barrier is drawn with the barrier.
+                if (ActiveZone.AlongBarrier != SpellZone.BarrierParts.None)
+                {
+                    continue;
+                }
+
+                if (ActiveZone.Secrecy != null && !IsKnown(Fight, ActiveZone, ListViewer))
+                {
+                    continue;
+                }
+
                 MapInfo Frame = ActiveZone.SourceSpell.SpellUser.SharedMapContex.CurrentMapInfo;
-                Vector3 Shift = ChunkOrigin.Shift(Frame);
-                SpellDamageArea ZoneArea = ActiveZone.GetArea(Frame);
                 Color OutlineColor = ZoneColor;
-                if (ActiveZone.ExtraStrideCost > 0)
+                if (ActiveZone.SlowsMovement())
                 {
                     OutlineColor = DifficultZoneColor;
                 }
 
-                if (ZoneArea.Shape == SpellDamageArea.Shapes.Sphere)
+                if (ActiveZone.Trail != null)
                 {
-                    MapManager.AddGroundRing(ChunkOrigin.ModelWorld(ZoneArea.Origin, Shift), ZoneArea.Size, 3f, OutlineColor);
-                    continue;
+                    AddTrail(ActiveZone.Trail, MapManager, OutlineColor);
                 }
-
-                List<Vector3> ListCorner = GetCorners(ZoneArea);
-                List<Vector3> ListPoint = new List<Vector3>();
-                foreach (Vector3 Corner in ListCorner)
+                else if (ActiveZone.Squares != null)
                 {
-                    ListPoint.Add(ChunkOrigin.ModelWorld(Corner, Shift));
+                    foreach (Point Square in ActiveZone.Squares.GetSquares(ActiveZone.GetPlacedArea()))
+                    {
+                        AddSquare(new SpellZoneSquareTarget(ActiveZone, Square), MapManager, OutlineColor);
+                    }
                 }
-
-                ListPoint.Add(ListPoint[0]);
-                MapManager.AddGroundPath(ListPoint, 3f, OutlineColor);
+                else
+                {
+                    AddArea(ActiveZone.GetArea(Frame), Frame, MapManager, OutlineColor);
+                }
             }
+        }
+
+        private static bool IsKnown(Skirmish Fight, SpellZone HiddenZone, List<PlayerCharacter> ListViewer)
+        {
+            foreach (PlayerCharacter Viewer in ListViewer)
+            {
+                if (HiddenZone.Secrecy.IsKnownTo(Fight, HiddenZone.SourceSpell.SpellUser, Viewer))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static void AddSquare(SpellZoneSquareTarget Target, NavMapGameManager MapManager, Color OutlineColor)
+        {
+            AddLoop(Target.Zone.Squares.GetCorners(Target.Square), Target.Zone.GetPlacedArea().Frame, MapManager, OutlineColor);
+        }
+
+        private static void AddTrail(SpellZoneTrail Trail, NavMapGameManager MapManager, Color OutlineColor)
+        {
+            foreach (SpellTrailStretch LaidStretch in Trail.ListStretch)
+            {
+                Vector3 Shift = ChunkOrigin.Shift(LaidStretch.Frame);
+                List<Vector3> ListPoint = new List<Vector3>();
+                foreach (Vector3 LeftPoint in Trail.GetLeftPoints(LaidStretch))
+                {
+                    ListPoint.Add(ChunkOrigin.ModelWorld(LeftPoint, Shift));
+                }
+
+                if (ListPoint.Count > 1)
+                {
+                    MapManager.AddGroundPath(ListPoint, PracticeMath.ToUnits(SpellZoneTrail.WidthFeet), OutlineColor);
+                }
+            }
+        }
+
+        // Shows where the zone of the spell would be with its center at the point, as its user chooses where it moves. The point is in the frame of the spell user's
+        // chunk.
+        public static void AddMoved(ActiveSpell MovedSpell, Vector3 Point, NavMapGameManager MapManager)
+        {
+            MapInfo Frame = CombatFrame.FrameOf(MovedSpell.SpellUser);
+            AddArea(MovedSpell.ListZone[0].GetArea(Frame).CreateMoved(Point - MovingZoneRules.GetCenter(MovedSpell)), Frame, MapManager, MovedZoneColor);
+        }
+
+        // Shows where the area of a spell would be, as its user chooses the point it is aimed at.
+        public static void AddAimed(SpellDamageArea AimedArea, NavMapGameManager MapManager)
+        {
+            AddArea(AimedArea, AimedArea.Frame, MapManager, MovedZoneColor);
+        }
+
+        private static void AddArea(SpellDamageArea ZoneArea, MapInfo Frame, NavMapGameManager MapManager, Color OutlineColor)
+        {
+            Vector3 Shift = ChunkOrigin.Shift(Frame);
+            if (ZoneArea.Shape == SpellDamageArea.Shapes.Sphere)
+            {
+                MapManager.AddGroundRing(ChunkOrigin.ModelWorld(ZoneArea.Origin, Shift), ZoneArea.Size, 3f, OutlineColor);
+                return;
+            }
+
+            AddLoop(GetCorners(ZoneArea), Frame, MapManager, OutlineColor);
+        }
+
+        // A closed line on the ground through the corners, in the frame of the map given.
+        private static void AddLoop(List<Vector3> ListCorner, MapInfo Frame, NavMapGameManager MapManager, Color OutlineColor)
+        {
+            Vector3 Shift = ChunkOrigin.Shift(Frame);
+            List<Vector3> ListPoint = new List<Vector3>();
+            foreach (Vector3 Corner in ListCorner)
+            {
+                ListPoint.Add(ChunkOrigin.ModelWorld(Corner, Shift));
+            }
+
+            ListPoint.Add(ListPoint[0]);
+            MapManager.AddGroundPath(ListPoint, 3f, OutlineColor);
         }
 
         // The corners of a cube, a line or a cone on the ground, in the frame of the area.

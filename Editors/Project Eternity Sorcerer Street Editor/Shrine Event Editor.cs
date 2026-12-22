@@ -53,6 +53,7 @@ namespace ProjectEternity.Editors.SorcererStreetShrineEditor
             using FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             using BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
             BW.Write(txtName.Text);
+            BW.Write(txtDescription.Text.Replace("\r\n", "\n"));
             BW.Write(txtOracleAnimation.Text);
             BW.Write(cbOminousOpening.Checked);
             BW.Write(txtSkill.Text);
@@ -66,6 +67,7 @@ namespace ProjectEternity.Editors.SorcererStreetShrineEditor
             this.Text = LoadedEvent.Name + " - Project Eternity Shrine Event Editor";
 
             txtName.Text = LoadedEvent.Name;
+            txtDescription.Text = LoadedEvent.Description.Replace("\n", "\r\n");
             txtOracleAnimation.Text = LoadedEvent.OracleAnimationPath;
             cbOminousOpening.Checked = LoadedEvent.HasOminousOpening;
             txtSkill.Text = LoadedEvent.SkillChainName;

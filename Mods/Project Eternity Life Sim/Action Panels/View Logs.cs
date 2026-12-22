@@ -34,6 +34,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<Rectangle> ListViewBounds;
         // The bounds of the filter choices as drawn: the whole fight first, then each combatant of the shown fight.
         private readonly List<Rectangle> ListFilterBounds;
+        // The title and the footer, on as many lines as the pane of the player needs.
+        private readonly List<string> ListTitleLine;
+        private readonly List<string> ListFooterLine;
         private LogViews ShownView;
         // The shown fight in ListFightRecord, or -1 before the first fight.
         private int FightIndex;
@@ -41,7 +44,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private PlayerCharacter FilterCombatant;
         private int FirstShownLine;
         private int BodyTop;
-        // What the lines were built from, so they are built again when the fight or the journal goes on.
+        // What the lines were built from, so they are built again when the fight or the journal goes on, or when the pane changes.
+        private Rectangle BuiltPane;
+        private string BuiltTitle;
         private int BuiltEntryCount;
         private int BuiltDecisionCount;
         private string BuiltLastEntryText;
@@ -50,7 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public ActionPanelViewLogs(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, PlayerCharacter LoggedCharacter, FightRecord ShownFight,
             PlayerCharacter FilterCombatant, LogViews ShownView)
-            : base(PanelName, Owner, MapManager, ListActionMenuChoice, true)
+            : base(PanelName, Owner, MapManager, ListActionMenuChoice, false)
         {
             this.LoggedCharacter = LoggedCharacter;
             ListFightRecord = MapManager.Encounters.ListFightRecord;
@@ -61,6 +66,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListView.Add(LogViews.AIDecisions);
             ListViewBounds = new List<Rectangle>();
             ListFilterBounds = new List<Rectangle>();
+            ListTitleLine = new List<string>();
+            ListFooterLine = new List<string>();
             this.ShownView = ShownView;
             this.FilterCombatant = FilterCombatant;
             FightIndex = ListFightRecord.IndexOf(ShownFight);
@@ -83,7 +90,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            bool ShowsFight = ShownView != LogViews.Journal && FightIndex >= 0;
+            if (Owner.CancelPressed())
+            {
+                MapManager.sndCancel.Play();
+                CancelPanel();
+                Owner.EndKeys();
+                return;
+            }
+
+            bool ShowsFight = GetShowsFight();
             if (Owner.KeyPressed(Keys.Tab))
             {
                 ShowView(ListView[(ListView.IndexOf(ShownView) + 1) % ListView.Count]);
@@ -120,15 +135,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ShowLastLines();
             }
-            else if (MouseHelper.InputLeftButtonPressed())
+            else if (Owner.IsPaneClicked())
             {
-                ClickAt(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y);
+                ClickAt(MouseHelper.MouseStateCurrent.X - Owner.Pane.X, MouseHelper.MouseStateCurrent.Y - Owner.Pane.Y);
             }
 
-            int WheelValue = MouseHelper.InputMouseWheelValue();
-            if (WheelValue != 0)
+            if (Owner.IsMouseInPane())
             {
-                ScrollLines(-WheelValue / 40);
+                ScrollLines(-MouseHelper.InputMouseWheelValue() / 40);
+                Owner.EndWheel();
             }
 
             // A fight that starts while the logs are open is shown once it exists.
@@ -138,7 +153,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BuildLines();
             }
 
-            if (HasNewContent())
+            if (BuiltPane != Owner.Pane)
+            {
+                BuildLines();
+                ShowLastLines();
+            }
+            else if (HasNewContent())
             {
                 bool FollowsEnd = FirstShownLine >= GetLastFirstLine();
                 BuildLines();
@@ -150,6 +170,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.EndKeys();
         }
 
+        private bool GetShowsFight()
+        {
+            return ShownView != LogViews.Journal && FightIndex >= 0;
+        }
+
+        // X and Y are in the pane, like the bounds.
         private void ClickAt(int X, int Y)
         {
             for (int V = 0; V < ListViewBounds.Count; V++)
@@ -250,11 +276,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private int GetShownLineCount()
         {
-            return Math.Max(1, (Constants.Height - BodyTop - Margin * 2) / TextHelper.fntShadowFont.LineSpacing);
+            int LineHeight = TextHelper.fntShadowFont.LineSpacing;
+            return Math.Max(1, (GetFooterTop() - Margin + LineHeight - BodyTop) / LineHeight);
+        }
+
+        private int GetFooterTop()
+        {
+            return Owner.Pane.Height - Margin - ListFooterLine.Count * TextHelper.fntShadowFont.LineSpacing;
         }
 
         private bool HasNewContent()
         {
+            if (GetTitle() != BuiltTitle)
+            {
+                return true;
+            }
+
             if (ShownView == LogViews.Journal)
             {
                 List<ActionLogHolder.ActionLog> ListLog = LoggedCharacter.Logs.ListLog;
@@ -279,6 +316,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListLine.Clear();
             ListFilterBounds.Clear();
+            BuiltPane = Owner.Pane;
+            BuildTitleAndFooter();
             BuildViewBounds();
             if (ShownView == LogViews.Journal)
             {
@@ -481,10 +520,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AddWrappedLine(ListSegment, Indent);
         }
 
-        // Splits the colored text at spaces so each line fits the screen, the following lines Indent spaces and one more step in.
+        // Splits the colored text at spaces so each line fits the pane, the following lines Indent spaces and one more step in.
         private void AddWrappedLine(List<FightLogSegment> ListSegment, int Indent)
         {
-            float MaxWidth = Constants.Width - Margin * 2;
+            float MaxWidth = Owner.Pane.Width - Margin * 2;
             string Prefix = new string(' ', Indent + 2);
             List<FightLogSegment> ListLineSegment = new List<FightLogSegment>();
             float LineWidth = 0f;
@@ -539,11 +578,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListLineSegment.Add(new FightLogSegment(Text, TextColor));
         }
 
+        private string GetTitle()
+        {
+            if (ShownView == LogViews.Journal)
+            {
+                return LoggedCharacter.Name + "'s journal";
+            }
+
+            if (FightIndex < 0)
+            {
+                return "Fights";
+            }
+
+            return ListFightRecord[FightIndex].GetTitle();
+        }
+
+        private string GetFightCountText()
+        {
+            return (FightIndex + 1) + " of " + ListFightRecord.Count + "   PgUp/PgDn other fight";
+        }
+
+        // The title of a fight leaves the right side of the pane to the fight count.
+        private void BuildTitleAndFooter()
+        {
+            int TextWidth = Owner.Pane.Width - Margin * 2;
+            int TitleWidth = TextWidth;
+            string Footer = "Tab: next tab.  Up/Down, wheel, Home/End scroll.  Escape returns.";
+            if (GetShowsFight())
+            {
+                TitleWidth -= Convert.ToInt32(TextHelper.fntShadowFont.MeasureString(GetFightCountText()).X) + ChipSpacing;
+                Footer = "Tab: next tab.  Left/Right: whole fight or one combatant.  Up/Down, wheel, Home/End scroll.  Escape returns.";
+            }
+
+            BuiltTitle = GetTitle();
+            ListTitleLine.Clear();
+            ListTitleLine.AddRange(TextHelper.FitToWidth(TextHelper.fntShadowFont, BuiltTitle, TitleWidth));
+            ListFooterLine.Clear();
+            ListFooterLine.AddRange(TextHelper.FitToWidth(TextHelper.fntShadowFont, Footer, TextWidth));
+        }
+
         // The tabs under the title. The log starts under them, or under the filter choices of a fight.
         private void BuildViewBounds()
         {
             int LineHeight = TextHelper.fntShadowFont.LineSpacing;
-            int TabTop = Margin + LineHeight + 8;
+            int TabTop = Margin + ListTitleLine.Count * LineHeight + 8;
             ListViewBounds.Clear();
             int X = Margin;
             foreach (LogViews OfferedView in ListView)
@@ -565,7 +643,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int F = 0; F <= ShownFight.ListCombatant.Count; F++)
             {
                 Rectangle Bounds = GetTextBounds(GetFilterName(ShownFight, F), X, Y);
-                if (Bounds.Right > Constants.Width - Margin && X > Margin)
+                if (Bounds.Right > Owner.Pane.Width - Margin && X > Margin)
                 {
                     X = Margin;
                     Y += LineHeight + 4;
@@ -635,22 +713,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Draw(CustomSpriteBatch g)
         {
             int LineHeight = TextHelper.fntShadowFont.LineSpacing;
-            GameScreen.DrawBox(g, new Vector2(Margin / 2, Margin / 2), Constants.Width - Margin, Constants.Height - Margin, Color.White);
-            bool ShowsFight = ShownView != LogViews.Journal && FightIndex >= 0;
-            string Footer = "Tab: next tab.  Up/Down, wheel, Home/End scroll.  Escape returns.";
-            if (ShownView == LogViews.Journal)
+            GameScreen.DrawBox(g, new Vector2(Margin / 2, Margin / 2), Owner.Pane.Width - Margin, Owner.Pane.Height - Margin, Color.White);
+            for (int T = 0; T < ListTitleLine.Count; T++)
             {
-                TextHelper.DrawText(g, LoggedCharacter.Name + "'s journal", new Vector2(Margin, Margin), Color.White);
+                TextHelper.DrawText(g, ListTitleLine[T], new Vector2(Margin, Margin + T * LineHeight), Color.White);
             }
-            else if (ShowsFight)
+
+            bool ShowsFight = GetShowsFight();
+            if (ShowsFight)
             {
-                TextHelper.DrawText(g, ListFightRecord[FightIndex].GetTitle(), new Vector2(Margin, Margin), Color.White);
-                TextHelper.DrawTextRightAligned(g, (FightIndex + 1) + " of " + ListFightRecord.Count + "   PgUp/PgDn other fight", new Vector2(Constants.Width - Margin, Margin), Color.LightGray);
-                Footer = "Tab: next tab.  Left/Right: whole fight or one combatant.  Up/Down, wheel, Home/End scroll.  Escape returns.";
-            }
-            else
-            {
-                TextHelper.DrawText(g, "Fights", new Vector2(Margin, Margin), Color.White);
+                TextHelper.DrawTextRightAligned(g, GetFightCountText(), new Vector2(Owner.Pane.Width - Margin, Margin), Color.LightGray);
             }
 
             for (int V = 0; V < ListView.Count; V++)
@@ -672,7 +744,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int LineTop = BodyTop + (L - FirstShownLine) * LineHeight;
                 if (ListLine[L].IsRoundSeparator)
                 {
-                    g.Draw(GameScreen.sprPixel, new Rectangle(Margin, LineTop + LineHeight / 2 - 1, Constants.Width - Margin * 2, 2), new Color(200, 170, 60, 200));
+                    g.Draw(GameScreen.sprPixel, new Rectangle(Margin, LineTop + LineHeight / 2 - 1, Owner.Pane.Width - Margin * 2, 2), new Color(200, 170, 60, 200));
                 }
                 else
                 {
@@ -685,7 +757,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            TextHelper.DrawText(g, Footer, new Vector2(Margin, Constants.Height - Margin - LineHeight), Color.Gray);
+            for (int F = 0; F < ListFooterLine.Count; F++)
+            {
+                TextHelper.DrawText(g, ListFooterLine[F], new Vector2(Margin, GetFooterTop() + F * LineHeight), Color.Gray);
+            }
         }
 
         private static void DrawChoice(CustomSpriteBatch g, string Text, Rectangle Bounds, bool IsSelected)

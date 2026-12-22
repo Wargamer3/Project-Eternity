@@ -82,7 +82,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            LapIntro = new CheckpointAnimation(Map, "Castle Lap Complete");
+            LapIntro = new CheckpointAnimation(Map, CastleTerrain.LapAnimationName);
             CastleTerritory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
             Map.LandEffects.StartEffect(CastleTerritory, LandEffectHelper.CastleLapAsset);
             LapRewardAnnounced = CastleTerrain.CompleteCastleArrival(Map, ActivePlayer, true);
@@ -120,8 +120,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 RemoveFromPanelList(this);
                 if (MovementRemaining <= 0)
                 {
-                    AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
-                    AddToPanelListAndSelect(new ActionPanelAllTerritoryAvailalblePopup(Map, ActivePlayerIndex));
+                    ActionPanelTerritoryMenuPhase.OpenForAllTerritories(Map, ActivePlayerIndex);
                 }
             }
         }

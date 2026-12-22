@@ -280,6 +280,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpentSlot.IsSpent = true;
         }
 
+        public bool HasUnspentSlot(int Rank)
+        {
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ActiveSlot.Rank == Rank && !ActiveSlot.IsSpent)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Spends a slot of the rank whatever spell it holds, one any spell can use before one kept for a list.
+        public void SpendSlotOfRank(int Rank)
+        {
+            PreparedSpellSlot SpentSlot = null;
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ActiveSlot.Rank == Rank && !ActiveSlot.IsSpent && (SpentSlot == null || SpentSlot.SpellListName.Length > 0))
+                {
+                    SpentSlot = ActiveSlot;
+                }
+            }
+
+            SpentSlot.IsSpent = true;
+        }
+
         // A prepared caster can spend one of the slots it just prepared, of the rank it chose, to add as many charges to the staff it prepares.
         // Returns the charges added, 0 when it chose none or has no such slot.
         public int SpendSlotForStaff()

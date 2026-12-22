@@ -22,6 +22,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly float Size;
         // How far from its middle a line reaches a creature.
         public readonly float HalfWidth;
+        // A sphere or a cube that moved covers all it passed over, from where its center was.
+        public readonly bool IsSwept;
+        public readonly Vector3 SweptFrom;
 
         public SpellDamageArea(MapInfo Frame, Vector3 Center, float Radius)
             : this(Frame, Shapes.Sphere, Center, Vector3.UnitX, Radius, 0f)
@@ -29,7 +32,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public SpellDamageArea(MapInfo Frame, Shapes Shape, Vector3 Origin, Vector3 Direction, float Size, float HalfWidth)
+            : this(Frame, Shape, Origin, Direction, Size, HalfWidth, false, Vector3.Zero)
         {
+        }
+
+        private SpellDamageArea(MapInfo Frame, Shapes Shape, Vector3 Origin, Vector3 Direction, float Size, float HalfWidth, bool IsSwept, Vector3 SweptFrom)
+        {
+            this.IsSwept = IsSwept;
+            this.SweptFrom = SweptFrom;
             this.Frame = Frame;
             this.Shape = Shape;
             this.Origin = Origin;
@@ -44,6 +54,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Direction = Vector3.Normalize(Direction);
         }
 
+        // The same area at another size.
+        public SpellDamageArea CreateWithSize(float OtherSize)
+        {
+            return new SpellDamageArea(Frame, Shape, Origin, Direction, OtherSize, HalfWidth, IsSwept, SweptFrom);
+        }
+
+        // The same line, with the space it starts from in it.
+        public SpellDamageArea CreateFromBeneath(float SpaceRadiusUnits)
+        {
+            return new SpellDamageArea(Frame, Shape, Origin - Direction * SpaceRadiusUnits, Direction, Size + SpaceRadiusUnits, HalfWidth);
+        }
+
+        // The same area somewhere else.
+        public SpellDamageArea CreateMoved(Vector3 Offset)
+        {
+            return new SpellDamageArea(Frame, Shape, Origin + Offset, Direction, Size, HalfWidth);
+        }
+
+        // All the area passed over as it moved here in a straight line from where its center was, in its frame.
+        public SpellDamageArea CreateSwept(Vector3 PreviousOrigin)
+        {
+            return new SpellDamageArea(Frame, Shape, Origin, Origin - PreviousOrigin, Size, HalfWidth, true, PreviousOrigin);
+        }
+
         // The same area in the frame of another chunk.
         public SpellDamageArea InFrame(MapInfo OtherFrame)
         {
@@ -52,7 +86,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return this;
             }
 
-            return new SpellDamageArea(OtherFrame, Shape, ChunkOrigin.Rebase(Origin, Frame, OtherFrame), Direction, Size, HalfWidth);
+            return new SpellDamageArea(OtherFrame, Shape, ChunkOrigin.Rebase(Origin, Frame, OtherFrame), Direction, Size, HalfWidth, IsSwept,
+                ChunkOrigin.Rebase(SweptFrom, Frame, OtherFrame));
         }
 
         // True when the creature stands in the area, whichever chunk it stands in.
@@ -64,6 +99,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the point, in the area's frame, lies in it.
         public bool Contains(Vector3 Position)
         {
+            if (IsSwept)
+            {
+                return ContainsAlongTheWay(Position);
+            }
+
             Vector3 Offset = Position - Origin;
             Vector3 FlatOffset = new Vector3(Offset.X, Offset.Y, 0f);
             switch (Shape)
@@ -82,6 +122,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Offset.Length() <= Size;
+        }
+
+        // True when the area passed over the point: near enough to the line its center followed for a sphere, or in the cube at some moment of its move.
+        private bool ContainsAlongTheWay(Vector3 Position)
+        {
+            Vector3 Way = Origin - SweptFrom;
+            Vector3 Offset = Position - SweptFrom;
+            if (Shape == Shapes.Sphere)
+            {
+                float Progress = 0f;
+                if (Way.LengthSquared() > .0001f)
+                {
+                    Progress = MathHelper.Clamp(Vector3.Dot(Offset, Way) / Way.LengthSquared(), 0f, 1f);
+                }
+
+                return (Offset - Way * Progress).Length() <= Size;
+            }
+
+            float Entry = 0f;
+            float Exit = 1f;
+            return ClipToSide(Offset.X, Way.X, ref Entry, ref Exit) && ClipToSide(Offset.Y, Way.Y, ref Entry, ref Exit) && ClipToSide(Offset.Z, Way.Z, ref Entry, ref Exit);
+        }
+
+        // Keeps the part of the move, between its entry and its exit, during which the point is between the two sides of the cube along one axis. False when none is left.
+        private bool ClipToSide(float PointOffset, float WayLength, ref float Entry, ref float Exit)
+        {
+            if (Math.Abs(WayLength) < .0001f)
+            {
+                return Math.Abs(PointOffset) <= Size;
+            }
+
+            float First = (PointOffset - Size) / WayLength;
+            float Second = (PointOffset + Size) / WayLength;
+            Entry = Math.Max(Entry, Math.Min(First, Second));
+            Exit = Math.Min(Exit, Math.Max(First, Second));
+            return Entry <= Exit;
         }
 
         // The horizontal direction that leaves the area the fastest from where the creature stands.

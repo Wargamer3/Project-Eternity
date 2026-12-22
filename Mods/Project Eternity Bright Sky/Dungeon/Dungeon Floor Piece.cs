@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core.Rendering;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -13,24 +15,45 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The KEY line of every piece's info.cfg (mot01.chr to mot12.chr in d01boss.mpd): frames 1 to 60 at 0.6 a tick.
         /// CDranMapField::Step ends the fall once the frame reaches 59.
         /// </summary>
-        private const int FallMotion = 0;
+        public const int FallMotion = 0;
         private const int FallStartFrame = 1;
         private const int FallEndFrame = 60;
         private const float FallSpeed = 0.6f;
         private const float FallLastFrame = 59f;
 
         public readonly int PieceNumber;
-        public readonly CharacterModel Model;
+
+        /// <summary>
+        /// The piece until it falls, drawn as the map is: it does not move.
+        /// </summary>
+        private readonly PlacedPartModel StandingModel;
+        private readonly PlacedPartModel FallingModel;
 
         private readonly MonsterMotion FallKeys;
         private float MotionFrame;
 
-        public DungeonFloorPiece(int PieceNumber, CharacterModel Model)
+        public DungeonFloorPiece(int PieceNumber, PlacedPartModel StandingModel, PlacedPartModel FallingModel)
         {
             this.PieceNumber = PieceNumber;
-            this.Model = Model;
+            this.StandingModel = StandingModel;
+            this.FallingModel = FallingModel;
             FallKeys = new MonsterMotion(FallStartFrame, FallEndFrame, FallSpeed);
             MotionFrame = FallStartFrame;
+            if (FallingModel == null)
+            {
+                return;
+            }
+
+            FallingModel.IsMoving = true;
+            FallingModel.Model.IsLooping = false;
+            FallingModel.Model.IsPaused = true;
+
+            // The export blends its materials for the fade that ends the fall; until then they hide what is behind them.
+            FallingModel.DicMaterialSample = new Dictionary<int, ModelMaterialSample>();
+            for (int M = 0; M < FallingModel.Model.Definition.Materials.Count; ++M)
+            {
+                FallingModel.DicMaterialSample.Add(M, new ModelMaterialSample(null, Vector2.Zero, 1f, false, true));
+            }
         }
 
         /// <summary>
@@ -56,15 +79,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, DungeonCollision Collision)
+        public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, DungeonCollision Collision,
+            DungeonLighting Lighting)
         {
-            if (Model == null || Collision.GetPieceState(PieceNumber) == DungeonCollision.PieceGone)
+            int State = Collision.GetPieceState(PieceNumber);
+            if (StandingModel == null || State == DungeonCollision.PieceGone)
             {
                 return;
             }
 
-            Model.Pose(FallMotion, FallKeys.GetSeconds(MotionFrame), false);
-            Model.Draw(g, gameTime, ModelEffect, View, Projection, Matrix.Identity, 1f);
+            if (State != DungeonCollision.PieceFalling)
+            {
+                StandingModel.SetLighting(Lighting, Lighting.Ambient);
+                StandingModel.Draw(g, gameTime, ModelEffect, View, Projection);
+                return;
+            }
+
+            FallingModel.Model.PlayAnimation(FallMotion);
+            FallingModel.Model.SetAnimationSeconds(FallKeys.GetSeconds(MotionFrame));
+            FallingModel.SetLighting(Lighting, Lighting.Ambient);
+            FallingModel.Draw(g, gameTime, ModelEffect, View, Projection);
         }
     }
 }

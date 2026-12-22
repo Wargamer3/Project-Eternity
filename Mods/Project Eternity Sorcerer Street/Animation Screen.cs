@@ -97,27 +97,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public List<FMODSound> DetachFullLengthSounds()
+        public void StopSoundsEndingWithAnimation()
         {
-            List<FMODSound> ListDetachedSound = new List<FMODSound>();
-            for (int S = 0; S < ListActiveSFX.Count; S++)
+            StopUnboundedSoundLoops();
+            for (int S = ListActiveSFX.Count - 1; S >= 0; S--)
             {
                 SFX ActiveSFX = ListActiveSFX[S];
-                if (ActiveSFX.Length >= 0 || ActiveSFX.Loop)
+                if (ActiveSFX.Length >= 0)
                 {
-                    continue;
+                    ActiveSFX.SFXSound.Stop();
+                    SoundSystem.ReleaseSound(ActiveSFX.SFXSound);
+                    ListActiveSFX.RemoveAt(S);
                 }
-
-                if (ActiveSFX.SFXSound != null)
-                {
-                    ListDetachedSound.Add(ActiveSFX.SFXSound);
-                    ActiveSFX.SFXSound = null;
-                }
-
-                ListActiveSFX.RemoveAt(S--);
             }
-
-            return ListDetachedSound;
         }
 
         public override void Unload()
@@ -232,7 +224,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void CreateLayerTargets()
         {
-            for (int L = ListAnimationLayer.Count - 1; L >= 0; --L)
+            for (int L = ListAnimationLayer.BasicLayerCount - 1; L >= 0; --L)
             {
                 ListAnimationLayer[L].renderTarget = new RenderTarget2D(GraphicsDevice, GraphicsDevice.PresentationParameters.BackBufferWidth,
                     GraphicsDevice.PresentationParameters.BackBufferHeight, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);

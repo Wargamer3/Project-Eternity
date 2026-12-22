@@ -118,6 +118,8 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         private AlphaTestEffect Effect;
         private GraphicsDevice Device;
         private string LoadedPath;
+        // The model file read ahead for the next loading; null when the model reads its own.
+        private ModelFile ReadFile;
         private string LoadedClip;
         private string _ScenePath = "";
         private string _Clip = "";
@@ -511,7 +513,16 @@ namespace ProjectEternity.GameScreens.AnimationScreen
 
             ReleaseResources();
             Device = Graphics;
-            Model = new EffectPlayer(Graphics, Content, Path);
+            if (ReadFile != null && ReadFile.FilePath == Path)
+            {
+                Model = new EffectPlayer(Graphics, Content, ReadFile);
+            }
+            else
+            {
+                Model = new EffectPlayer(Graphics, Content, Path);
+            }
+
+            ReadFile = null;
             Model.IsPaused = true;
             Model.IsLooping = false;
             Model.Lighting = SceneLighting.Unlit;
@@ -673,13 +684,10 @@ namespace ProjectEternity.GameScreens.AnimationScreen
                 ValidateCamera();
                 World = Matrix.CreateScale(HorizontalSign * ModelScale * ScaleFactor.X, ModelScale * ScaleFactor.Y,
                     ModelScale * DepthScale) * Matrix.CreateFromYawPitchRoll(MathHelper.ToRadians(Yaw), MathHelper.ToRadians(Pitch), Angle);
-                Matrix View = Matrix.CreateLookAt(new Vector3(0, 0, CameraDistance), Vector3.Zero, Vector3.Up);
-                Matrix Perspective = Matrix.CreatePerspectiveFieldOfView(PerspectiveFieldOfView, Owner.ScreenWidth / (float)Owner.ScreenHeight, 1, 12000);
-                Matrix Canvas = Matrix.CreateScale(Owner.ScreenWidth / 2f, -Owner.ScreenHeight / 2f, 1) * Matrix.CreateTranslation(Position2D.X, Position2D.Y, 0) * Transform;
-                // Back to clip space without the orthographic depth range, which would squeeze the perspective depth into a few buffer steps.
                 // The perspective depth orders the model, so the canvas depth Z is not added.
-                Matrix CanvasToClip = Matrix.CreateScale(2f / Graphics.Viewport.Width, -2f / Graphics.Viewport.Height, 1) * Matrix.CreateTranslation(-1, 1, 0);
-                Model.Draw(Graphics, new GameTime(), Effect, View, Perspective * Canvas * CanvasToClip, World, MathHelper.Clamp(Alpha / 255f, 0, 1));
+                float CanvasScale = Owner.ScreenHeight / (2f * CameraDistance * (float)Math.Tan(PerspectiveFieldOfView / 2f));
+                Matrix Perspective = CanvasCamera.GetProjection(CanvasScale, CameraDistance, Position2D, Transform, Graphics.Viewport);
+                Model.Draw(Graphics, new GameTime(), Effect, CanvasCamera.GetView(CameraDistance), Perspective, World, MathHelper.Clamp(Alpha / 255f, 0, 1));
             }
             else
             {
@@ -716,6 +724,15 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         {
             SampleFrame = int.MinValue;
             base.ResetAnimationLayer();
+        }
+
+        public override void ReadModels(ModelLibrary Library)
+        {
+            string Path = ResolvePath(ScenePath);
+            if (File.Exists(Path))
+            {
+                ReadFile = Library.Read(Path);
+            }
         }
 
         public override void LoadResources(GraphicsDevice Graphics)
@@ -805,7 +822,7 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         }
 
         [CategoryAttribute("3D camera"),
-        DescriptionAttribute(".")]
+        DescriptionAttribute("Distance between the perspective camera and the scene origin.")]
         public float CameraDistance
         {
             get

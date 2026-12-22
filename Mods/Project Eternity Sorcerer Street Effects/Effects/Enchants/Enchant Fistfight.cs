@@ -9,44 +9,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static string Name = "Sorcerer Street Enchant Fistfight";
 
-        private sealed class FistfightEffect : SorcererStreetEffect
-        {
-            public FistfightEffect(SorcererStreetBattleParams Params)
-                : base("Sorcerer Street Battle Suppression", false, Params)
-            {
-            }
-
-            protected override void Load(BinaryReader BR)
-            {
-            }
-
-            protected override void Save(BinaryWriter BW)
-            {
-            }
-
-            public override bool CanActivate()
-            {
-                return true;
-            }
-
-            protected override string DoExecuteSorcererStreetEffect()
-            {
-                LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).EffectLimit = true;
-                return "Fistfight";
-            }
-
-            protected override BaseEffect DoCopy()
-            {
-                FistfightEffect NewEffect = new FistfightEffect(Params);
-
-                return NewEffect;
-            }
-
-            protected override void DoCopyMembers(BaseEffect Copy)
-            {
-            }
-        }
-
         public EnchantFistfightEffect()
             : base(Name, false)
         {
@@ -102,6 +64,49 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             EnchantFistfightEffect NewEffect = new EnchantFistfightEffect(Params);
 
             return NewEffect;
+        }
+
+        protected override void DoCopyMembers(BaseEffect Copy)
+        {
+        }
+    }
+
+    public sealed class FistfightEffect : SorcererStreetEffect
+    {
+        public static string Name = "Sorcerer Street Battle Suppression";
+
+        public FistfightEffect()
+            : base(Name, false)
+        {
+        }
+
+        public FistfightEffect(SorcererStreetBattleParams Params)
+            : base(Name, false, Params)
+        {
+        }
+
+        protected override void Load(BinaryReader BR)
+        {
+        }
+
+        protected override void Save(BinaryWriter BW)
+        {
+        }
+
+        public override bool CanActivate()
+        {
+            return true;
+        }
+
+        protected override string DoExecuteSorcererStreetEffect()
+        {
+            LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).EffectLimit = true;
+            return "Fistfight";
+        }
+
+        protected override BaseEffect DoCopy()
+        {
+            return new FistfightEffect(Params);
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)

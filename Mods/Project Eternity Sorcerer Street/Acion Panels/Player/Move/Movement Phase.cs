@@ -23,6 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private TerrainSorcererStreet NextTerrain;
         private bool WaitingForTerrainTransport;
         private bool WaitingForTransportArrival;
+        private Vector3 TransportDeparturePosition;
         private ActionPanelChooseDirection DirectionPicker;
 
         public ActionPanelMovementPhase(SorcererStreetMap Map)
@@ -68,7 +69,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (WaitingForTransportArrival)
             {
-                if (Map.ActiveTransportAnimation == null)
+                if (Map.ActiveTransportAnimation == null && ActivePlayer.GamePiece.Position != TransportDeparturePosition)
                 {
                     WaitingForTransportArrival = false;
                     ContinueAfterTerrainArrival(true);
@@ -229,15 +230,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ReachTerrain()
         {
-            Vector3 ArrivalPosition = ActivePlayer.GamePiece.Position;
+            TransportDeparturePosition = ActivePlayer.GamePiece.Position;
+            bool TransportsPlayer = NextTerrain.GetTransportDestination(Map, Movement, out _) != null;
             NextTerrain.OnReached(Map, ActivePlayerIndex, Movement);
-            if (Map.ActiveTransportAnimation != null)
+            if (TransportsPlayer && ActivePlayer.GamePiece.Position == TransportDeparturePosition)
             {
                 WaitingForTransportArrival = true;
                 return;
             }
 
-            ContinueAfterTerrainArrival(ActivePlayer.GamePiece.Position != ArrivalPosition);
+            ContinueAfterTerrainArrival(ActivePlayer.GamePiece.Position != TransportDeparturePosition);
         }
 
         private void ContinueAfterTerrainArrival(bool ChangedPosition)

@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             TollImmunityEffect NewImmunityEffect = new TollImmunityEffect(Params);
-            NewImmunityEffect.Lifetime[0].LifetimeType = ShrinePlayerEnchantment.NextMoveLifetime;
+            NewImmunityEffect.Lifetime[0].LifetimeType = EnchantHelper.NextMoveLifetimeType;
             NewImmunityEffect.Lifetime[0].LifetimeTypeValue = 1;
 
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new List<BaseEffect>() { NewImmunityEffect }, IconHolder.Icons.sprPlayerToll);

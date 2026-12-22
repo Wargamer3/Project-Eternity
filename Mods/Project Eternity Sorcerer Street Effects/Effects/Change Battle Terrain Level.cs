@@ -96,7 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             bool LoweringLandLevel = _LevelChange < 0;
 
-            if (LoweringLandLevel && Context.GetGlobalAbilities().ProtectTerritoryElementAndLevel)
+            if (LoweringLandLevel && Context.GetGlobalAbilities().ProtectTerritoryLevel)
             {
                 return true;
             }

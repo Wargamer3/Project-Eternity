@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
 
@@ -27,6 +28,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DicSymbolPrice.Add(Element, Math.Max(10, Value / 40));
                 DicAnnouncedSymbolPrice.Add(Element, DicSymbolPrice[Element]);
                 DicLandValue.Add(Element, Value);
+            }
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            foreach (ElementalAffinity Element in Elements)
+            {
+                BW.Write(DicSymbolPrice[Element]);
+                BW.Write(DicAnnouncedSymbolPrice[Element]);
+                BW.Write(DicLandValue[Element]);
+            }
+        }
+
+        public void Load(BinaryReader BR)
+        {
+            foreach (ElementalAffinity Element in Elements)
+            {
+                DicSymbolPrice[Element] = BR.ReadInt32();
+                DicAnnouncedSymbolPrice[Element] = BR.ReadInt32();
+                DicLandValue[Element] = BR.ReadInt32();
             }
         }
 
@@ -117,6 +138,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (Area ActiveArea in Map.ListArea)
             {
                 GetMarket(ActiveArea);
+            }
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            foreach (Area MarketArea in Map.ListArea)
+            {
+                GetMarket(MarketArea).Save(BW);
+            }
+        }
+
+        public void Load(BinaryReader BR)
+        {
+            foreach (Area MarketArea in Map.ListArea)
+            {
+                GetMarket(MarketArea).Load(BR);
             }
         }
 

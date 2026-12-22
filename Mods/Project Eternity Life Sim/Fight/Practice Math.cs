@@ -485,7 +485,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            int Total = Roll.FlatBonus + Roll.DamageAbility + Roll.ExtraDamage + Roll.WeaponSpecializationDamage + Roll.CircumstanceDamageBonus;
+            int Total = Roll.FlatBonus + Roll.DamageAbility + Roll.ExtraDamage + Roll.WeaponSpecializationDamage + Roll.CircumstanceDamageBonus + Roll.StatusDamageBonus;
             List<int> ListFace = new List<int>();
             for (int I = 0; I < Roll.DiceCount; I++)
             {
@@ -493,7 +493,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Total += ListFace[I];
             }
             Roll.ListDamageDetail.Add("  Weapon: " + Roll.DiceCount + "d" + Roll.DiceFaces + " " + FightRoll.FormatFaces(ListFace) + " + " + Roll.FlatBonus + " flat + " + Roll.DamageAbility + " ability + "
-                + Roll.ExtraDamage + " extra + " + Roll.WeaponSpecializationDamage + " specialization + " + Roll.CircumstanceDamageBonus + " circumstance");
+                + Roll.ExtraDamage + " extra + " + Roll.WeaponSpecializationDamage + " specialization + " + Roll.CircumstanceDamageBonus + " circumstance + " + Roll.StatusDamageBonus + " status");
 
             Roll.PrecisionDamage = 0;
             if (Roll.PrecisionDiceCount > 0)

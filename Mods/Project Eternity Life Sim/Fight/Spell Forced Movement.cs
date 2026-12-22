@@ -4,8 +4,9 @@
     // or the origin of the area, pulled toward them, or along the area. It moves in steps of 5 feet and stops at the first creature or solid in its way.
     public sealed class SpellForcedMovement
     {
-        // SwapWithSpellUser: the creature and the spell user swap places, whatever the distance.
-        public enum Directions : byte { AwayFromSpellUser, TowardSpellUser, AwayFromAreaOrigin, TowardAreaOrigin, AlongArea, SwapWithSpellUser }
+        // SwapWithSpellUser: the creature and the spell user swap places, whatever the distance. TeleportTowardSpellUser: the creature appears up to the distance closer
+        // to the spell user, over what lies between, and no closer than beside it.
+        public enum Directions : byte { AwayFromSpellUser, TowardSpellUser, AwayFromAreaOrigin, TowardAreaOrigin, AlongArea, SwapWithSpellUser, TeleportTowardSpellUser }
 
         // The When of a condition the spell gives a creature whose movement stopped short, and of one it gives only when a solid stopped it.
         public const string StoppedWhen = "MoveStopped";

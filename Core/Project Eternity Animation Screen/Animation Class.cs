@@ -932,10 +932,49 @@ namespace ProjectEternity.GameScreens.AnimationScreen
         }
 
         /// <summary>
+        /// Starts reading in the background the model files of every track. Loading several animations is faster when all of them read theirs first.
+        /// </summary>
+        public void ReadModels(ModelLibrary Library)
+        {
+            // An animation whose file is missing has no layers.
+            if (ListAnimationLayer == null)
+            {
+                return;
+            }
+
+            for (int L = 0; L < ListAnimationLayer.Count; L++)
+            {
+                ReadLayerModels(ListAnimationLayer[L], Library);
+            }
+        }
+
+        private static void ReadLayerModels(AnimationLayer Layer, ModelLibrary Library)
+        {
+            foreach (List<Timeline> ListEvents in Layer.DicTimelineEvent.Values)
+            {
+                foreach (Timeline Track in ListEvents)
+                {
+                    Track.ReadModels(Library);
+                }
+            }
+
+            foreach (AnimationLayer Child in Layer.ListChildren)
+            {
+                ReadLayerModels(Child, Library);
+            }
+        }
+
+        /// <summary>
         /// Loads the files every track draws or plays, so a frame never reads them; Unload frees them.
         /// </summary>
         public void LoadResources(GraphicsDevice Graphics)
         {
+            // An animation whose file is missing has no layers.
+            if (ListAnimationLayer == null)
+            {
+                return;
+            }
+
             for (int L = 0; L < ListAnimationLayer.Count; L++)
             {
                 LoadLayerResources(ListAnimationLayer[L], Graphics);

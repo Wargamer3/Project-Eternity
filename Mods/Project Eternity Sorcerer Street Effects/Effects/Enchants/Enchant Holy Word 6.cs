@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public EnchantHolyWord6Effect(SorcererStreetBattleParams Params)
-            : base(Name, "Holy Word 6", Params, 6, 6, 1)
+            : base(Name, "Holy Word 6", Params, 6, 6, EnchantHelper.NextMoveLifetimeType, 1)
         {
         }
 

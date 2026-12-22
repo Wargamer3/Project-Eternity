@@ -6,6 +6,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool CanTargetNonHostile;
         public readonly bool CanTargetSelf;
         public readonly bool ProvokesMovementReactions;
+        // The maneuver targets a corpse, as a spell that raises a ghost from it.
+        public readonly bool TargetsCorpse;
 
         protected EncounterManeuver(bool NeedsTarget)
             : this(NeedsTarget, false)
@@ -23,6 +25,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.CanTargetNonHostile = CanTargetNonHostile;
             this.CanTargetSelf = CanTargetSelf;
             this.ProvokesMovementReactions = ProvokesMovementReactions;
+        }
+
+        protected EncounterManeuver(bool NeedsTarget, bool CanTargetNonHostile, bool ProvokesMovementReactions, bool CanTargetSelf, bool TargetsCorpse)
+            : this(NeedsTarget, CanTargetNonHostile, ProvokesMovementReactions, CanTargetSelf)
+        {
+            this.TargetsCorpse = TargetsCorpse;
         }
 
         public abstract bool CanUse(PlayerCharacter Character);

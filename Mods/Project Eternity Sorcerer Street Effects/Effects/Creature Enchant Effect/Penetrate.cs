@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 using static ProjectEternity.GameScreens.SorcererStreetScreen.CreatureCard;
@@ -51,7 +52,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             CardAbilities Abilities = LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase);
-            Abilities.ArrayPenetrateAffinity = ArrayAffinity;
+            if (Abilities.ArrayPenetrateAffinity == null || ArrayAffinity.Length == 0)
+            {
+                Abilities.ArrayPenetrateAffinity = ArrayAffinity;
+            }
+            else if (Abilities.ArrayPenetrateAffinity.Length > 0)
+            {
+                List<ElementalAffinity> ListPenetratedAffinity = new List<ElementalAffinity>(Abilities.ArrayPenetrateAffinity);
+                ListPenetratedAffinity.AddRange(ArrayAffinity);
+                Abilities.ArrayPenetrateAffinity = ListPenetratedAffinity.ToArray();
+            }
 
             if (ArrayAffinity.Length == 0)
             {

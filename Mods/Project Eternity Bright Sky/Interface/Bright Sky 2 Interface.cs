@@ -18,6 +18,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int MenuHeight = 416;
         public const int IconSize = 32;
         public const int IconsPerRow = 8;
+        public const int ItemIconWidth = 32;
+        public const int ItemIconHeight = 40;
 
         /// <summary>
         /// The icon cells are copied into icon_dmy1 and icon_dmy2 and drawn from there 31 texels wide and high (SetIStretch ..., 31, 31).
@@ -309,6 +311,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             g.Draw(PixelTexture, new Rectangle(Left, Top, Right - Left, Bottom - Top), BoxColor);
+        }
+
+        /// <summary>
+        /// An item's icon at X, Y, 32 wide and 40 high, from the sheet its icon_texture_no names: 0 for the weapons', 1 for the items'.
+        /// </summary>
+        public void DrawItemIcon(CustomSpriteBatch g, DarkCloud2ItemInfo Info, int X, int Y, Color IconColor)
+        {
+            if (Info == null || Info.IconNumber < 0)
+            {
+                return;
+            }
+
+            Texture2D IconSheet = ItemIconSheet;
+            if (Info.IconTexture == 0)
+            {
+                IconSheet = WeaponIconSheet;
+            }
+
+            g.Draw(IconSheet, new Rectangle(X, Y, ItemIconWidth, ItemIconHeight), GetIconCell(Info.IconNumber), IconColor);
         }
 
         /// <summary>

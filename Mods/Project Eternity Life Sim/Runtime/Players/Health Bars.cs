@@ -18,6 +18,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int RosterBarWidth = 120;
         const int RosterRowHeight = 26;
         const int RosterTextWidth = 280;
+        const int RosterGap = 10;
+        const int RosterPadding = 4;
+        // The roster never rises above this line of the pane, so the turn menu keeps room for its fixed lines and a few others.
+        const int HighestRosterTop = 276;
+        public const int ControlledBarRight = Margin + MainBarWidth;
+        public const int RosterRight = Margin + RosterBarWidth + RosterTextWidth + 14;
         const int HeadBarWidth = 64;
         const int HeadBarHeight = 7;
         const int HeadBarLift = 6;
@@ -36,18 +42,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void DrawControlled(CustomSpriteBatch g, PlayerCharacter Controlled)
         {
             Viewport Pane = g.GraphicsDevice.Viewport;
-            Rectangle Bar = new Rectangle(Margin, GetControlledBarTop(Pane), MainBarWidth, MainBarHeight);
+            Rectangle Bar = new Rectangle(Margin, GetControlledBarTop(Pane.Height), MainBarWidth, MainBarHeight);
             DrawBar(g, Bar, Controlled);
             TextHelper.DrawText(g, Controlled.Name + "  " + GetHitPointText(Controlled), new Vector2(Bar.X + 6, Bar.Y + 1), Color.White);
+        }
+
+        // The top of the roster in a pane, where the turn menu must end.
+        public static int GetRosterTop(int PaneHeight, OverworldEncounter Encounter)
+        {
+            return GetFirstRowTop(PaneHeight, GetRosterCombatants(Encounter.Fight, PaneHeight).Count) - RosterPadding;
+        }
+
+        static int GetFirstRowTop(int PaneHeight, int RowCount)
+        {
+            return GetControlledBarTop(PaneHeight) - RosterGap - RowCount * RosterRowHeight;
+        }
+
+        // The combatants the pane has room for. When some are left out, the rows follow the one acting.
+        static List<PlayerCharacter> GetRosterCombatants(Skirmish Fight, int PaneHeight)
+        {
+            List<PlayerCharacter> ListShownCombatant = GetShownCombatants(Fight);
+            int RoomForRows = GetControlledBarTop(PaneHeight) - RosterGap - RosterPadding - HighestRosterTop;
+            int RowCount = Math.Min(ListShownCombatant.Count, RoomForRows / RosterRowHeight);
+            int FirstShownCombatant = Math.Max(0, Math.Min(ListShownCombatant.IndexOf(Fight.Acting) - RowCount / 2, ListShownCombatant.Count - RowCount));
+            return ListShownCombatant.GetRange(FirstShownCombatant, RowCount);
         }
 
         // The combatants in turn order, the one acting in gold and those out of the fight in gray.
         public static void DrawRoster(CustomSpriteBatch g, OverworldEncounter Encounter)
         {
             Viewport Pane = g.GraphicsDevice.Viewport;
-            List<PlayerCharacter> ListShownCombatant = GetShownCombatants(Encounter.Fight);
-            int Top = GetControlledBarTop(Pane) - 10 - ListShownCombatant.Count * RosterRowHeight;
-            g.Draw(GameScreen.sprPixel, new Rectangle(Margin - 6, Top - 4, RosterBarWidth + RosterTextWidth + 20, ListShownCombatant.Count * RosterRowHeight + 8), RosterBackground);
+            List<PlayerCharacter> ListShownCombatant = GetRosterCombatants(Encounter.Fight, Pane.Height);
+            int Top = GetFirstRowTop(Pane.Height, ListShownCombatant.Count);
+            int BackgroundLeft = Margin - 6;
+            int BackgroundHeight = ListShownCombatant.Count * RosterRowHeight + RosterPadding * 2;
+            g.Draw(GameScreen.sprPixel, new Rectangle(BackgroundLeft, Top - RosterPadding, RosterRight - BackgroundLeft, BackgroundHeight), RosterBackground);
             for (int C = 0; C < ListShownCombatant.Count; C++)
             {
                 PlayerCharacter Combatant = ListShownCombatant[C];
@@ -120,11 +149,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The top of the head where the body was last drawn, from the head bones of its skeleton, so short creatures keep their bar on screen.
-        // The body matrix is in the render frame of the camera, so the result is moved back to absolute.
+        // The absolute top of the head, from the head bones of the skeleton, so short creatures keep their bar on screen.
+        // The matrix kept by a drawn body is in the frame of the last pane that drew it, which can be the pane of another player.
         static Vector3 GetHeadTop(PlayerCharacter Combatant)
         {
-            Vector3 Feet = WorldAnchor.Absolute(Combatant.WorldMatrix.Translation);
+            Matrix BodyWorld = Combatant.Rendering.GetDrawnWorld(ChunkOrigin.Shift(Combatant.SharedMapContex.CurrentMapInfo));
+            Vector3 Feet = BodyWorld.Translation;
             if (Combatant.Animation.BodyModel == null)
             {
                 return Feet + new Vector3(0f, SpeechBubbles.HeadClearance, 0f);
@@ -149,7 +179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             System.Numerics.Vector3 BonePosition = HeadBone.ModelMatrix.Translation;
-            Vector3 Top = WorldAnchor.Absolute(Vector3.Transform(new Vector3(BonePosition.X, BonePosition.Y, BonePosition.Z), Combatant.WorldMatrix));
+            Vector3 Top = Vector3.Transform(new Vector3(BonePosition.X, BonePosition.Y, BonePosition.Z), BodyWorld);
             Top.Y += HeadMargin;
             return Top;
         }
@@ -159,9 +189,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Node.Name == BoneName || (Node.Name != null && Node.Name.EndsWith(":" + BoneName, System.StringComparison.Ordinal));
         }
 
-        static int GetControlledBarTop(Viewport Pane)
+        static int GetControlledBarTop(int PaneHeight)
         {
-            return Pane.Height - Margin - MainBarHeight;
+            return PaneHeight - Margin - MainBarHeight;
         }
 
         // Green above half, yellow above a quarter, red below, with temporary hit points as a blue strip along the top.

@@ -47,6 +47,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int NoMusic = -1;
 
         /// <summary>
+        /// How many MOTION_PARTS a map keeps.
+        /// </summary>
+        private const int MaximumMotionPartCount = 4;
+
+        /// <summary>
         /// No PROJECTION line: the map keeps the projection it is drawn with.
         /// </summary>
         public const float NoProjection = 0f;
@@ -161,7 +166,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public float FogNearAmount;
         public float FogFarAmount;
         public Vector3 FogColor;
+
+        /// <summary>
+        /// How many times farther the fog's two depths stand: EdSetLightParam puts them at ten times in a town's building mode.
+        /// </summary>
+        public float FogDepthScale;
+        public const float EditFogDepthScale = 10f;
         public readonly DungeonLighting Lighting;
+
+        /// <summary>
+        /// A town map's WIND, which its characters' cloths sway in: a way and a speed.
+        /// </summary>
+        public Vector3 WindDirection;
+        public float WindVelocity;
 
         /// <summary>
         /// A town map's light presets (LIGHT_NO 1 to 12), whether its cfg has any, whether its clock stands still (TIME_STOP) and the clock
@@ -231,6 +248,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<DungeonWaterSurfaceInfo> ListWaterSurface;
 
         /// <summary>
+        /// The MOTION_PARTS lines, at most four (EDIT_MOTION_PARTS_INFO).
+        /// </summary>
+        public readonly List<DungeonMotionPart> ListMotionPart;
+
+        /// <summary>
         /// SOUND_SET, the sound set a town map loads (sound/set/sndN.snd), -1 keeping the one loaded; BGM_NO, its music (sound/bgm/bgmN.snd),
         /// -1 for none.
         /// </summary>
@@ -280,8 +302,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FogFar = 0f;
             FogNearAmount = FullFog;
             FogFarAmount = FullFog;
+            FogDepthScale = 1f;
             FogColor = Vector3.Zero;
             Lighting = new DungeonLighting();
+            WindDirection = new Vector3(0.3f, 0f, 0.1f);
+            WindVelocity = 0.4f;
             ArrayLightPreset = new DungeonLightPreset[LightPresetCount];
             for (int P = 0; P < LightPresetCount; ++P)
             {
@@ -315,12 +340,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ViewLevel = 0f;
             ArraySkyFollow = new bool[] { true, false, true };
             ListWaterSurface = new List<DungeonWaterSurfaceInfo>();
+            ListMotionPart = new List<DungeonMotionPart>();
             SoundSetNumber = NoSoundSet;
             MusicNumber = NoMusic;
             Projection = NoProjection;
             Georama = new GeoramaMapInfo();
             int CurrentTownPart = DungeonWaterSurfaceInfo.NoPart;
             int MapJumpPlot = DungeonWaterSurfaceInfo.NoPart;
+            int TimeTableNumber = 0;
             DungeonMapJump ActiveMapJump = null;
             GeoramaVillagerInfo ActiveVillager = null;
             DungeonWaterSurfaceInfo ActiveWaterSurface = null;
@@ -595,6 +622,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ActiveVillager.TalkEvent = ParseInt(ListArgument[0]);
                     ActiveVillager.TalkLevel = ParseInt(ListArgument[1]);
                 }
+                else if (Command == "TIME_TABLE_NO" && ListArgument.Count >= 1)
+                {
+                    TimeTableNumber = ParseInt(ListArgument[0]);
+                }
+                else if (Command == "TIME_TABLE" && ListArgument.Count >= 1)
+                {
+                    // Only the first week's rows are read by the game (time_tables[0]).
+                    int Period = ParseInt(ListArgument[0]);
+                    if (TimeTableNumber == 0 && Period >= 0 && Period < GeoramaMapInfo.PeriodCount)
+                    {
+                        Georama.ArrayTimeTable[Period].Clear();
+                        for (int T = 1; T < ListArgument.Count; ++T)
+                        {
+                            Georama.ArrayTimeTable[Period].Add(ParseInt(ListArgument[T]));
+                        }
+                    }
+                }
                 else if (Command == "PEOPLE_LIST")
                 {
                     for (int P = 0; P < ListArgument.Count; ++P)
@@ -605,6 +649,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                             Georama.ListPeople.Add(Villager);
                         }
                     }
+                }
+                else if (Command == "MOTION_PARTS" && ListArgument.Count >= 7 && ListMotionPart.Count < MaximumMotionPartCount)
+                {
+                    // CommandMOTION_PARTS; an interior's also gives a scale (LoadData in edit_in).
+                    Vector3 MotionPartScale = Vector3.One;
+                    if (ListArgument.Count >= 10)
+                    {
+                        MotionPartScale = ParseVector(ListArgument, 7);
+                    }
+
+                    ListMotionPart.Add(new DungeonMotionPart(ListArgument[0], ParseVector(ListArgument, 1), ParseVector(ListArgument, 4), MotionPartScale));
+                }
+                else if (Command == "WIND" && ListArgument.Count >= 4)
+                {
+                    WindDirection = ParseVector(ListArgument, 0);
+                    WindVelocity = ParseFloat(ListArgument[3]);
                 }
                 else if (Command == "PROJECTION" && ListArgument.Count >= 1)
                 {
@@ -863,7 +923,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             float LinearStart;
             float LinearEnd;
-            if (!IsFogged || !HasFog || !GetLinearFog(FogNear, FogFar, FogNearAmount, FogFarAmount, out LinearStart, out LinearEnd))
+            if (!IsFogged || !HasFog || !GetLinearFog(FogNear * FogDepthScale, FogFar * FogDepthScale, FogNearAmount, FogFarAmount,
+                out LinearStart, out LinearEnd))
             {
                 ModelEffect.FogEnabled = false;
                 return;

@@ -36,7 +36,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ItemCardUseLimitEffect NewItemLimitEffect = new ItemCardUseLimitEffect(Params);
             NewItemLimitEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
-            NewItemLimitEffect.Lifetime[0].LifetimeTypeValue = 3;
+            NewItemLimitEffect.Lifetime[0].LifetimeTypeValue = 2;
 
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new List<BaseEffect>() { NewItemLimitEffect }, IconHolder.Icons.sprPlayerSinkingSong);
             return "Break";

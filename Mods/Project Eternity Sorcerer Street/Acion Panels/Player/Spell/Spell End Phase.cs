@@ -91,7 +91,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (Root is ActionPanelSpellCardSelectionPhase CardSelection)
             {
-                if (Source.AllowsAnotherCast)
+                if (Source.AllowsAnotherCast && Map.ListPlayer[Map.ActivePlayerIndex].ListCardInHand.Count > 0)
                 {
                     SorcererStreetAudio.PlayCastAgain(Map);
                     CardSelection.ResumeAfterCast();

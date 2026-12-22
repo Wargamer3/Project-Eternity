@@ -40,14 +40,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            string AnimationFilePath = Path.Combine(Map.Content.RootDirectory, "Animations", AnimationPath + ".pea");
-            Animation = new WorldAnimation(ContentPaths.GetReadPath(AnimationFilePath), Map.Content);
+            if (Animation != null)
+            {
+                return;
+            }
+
+            Animation = Map.WorldAnimations.StartAnimation(Map.WorldAnimations.GetAnimationPath(AnimationPath));
             Map.ActiveShrineEventAnimation = this;
             Animation.AdvanceTo(0);
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
+            OnSelect();
             Seconds += gameTime.ElapsedGameTime.TotalSeconds;
             if (Seconds < Animation.Duration)
             {
@@ -76,14 +81,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Vector3 WorldPosition = new Vector3(Position.X, Position.Z, Position.Y);
-            Matrix World = Matrix.CreateScale(Map.GetNativeToBoardScale()) * Matrix.CreateTranslation(WorldPosition);
-            Animation.Draw(Graphics, World, View, Projection);
+            Animation.Draw(Graphics, Map.GetWorldAnimationTransform(WorldPosition, 1), View, Projection);
         }
 
         public void Dispose()
         {
-            Animation.StopActiveSounds();
-            Animation.Unload();
+            Map.WorldAnimations.StopAnimation(Animation);
             Map.ActiveShrineEventAnimation = null;
         }
 

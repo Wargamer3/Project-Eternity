@@ -164,20 +164,26 @@ namespace ProjectEternity.Core.Item
                 {
                     switch (ActiveKey)
                     {
-                        case Keys.LeftShift:
-                        case Keys.RightShift:
-                        case Keys.LeftControl:
-                        case Keys.RightControl:
-                        case Keys.LeftAlt:
-                        case Keys.RightAlt:
-                        case Keys.PrintScreen:
-                        case Keys.Up:
-                        case Keys.Down:
-                        case Keys.Escape:
+                        case Keys.OemComma:
+                            if (IsShiftHeld())
+                            {
+                                AddSymbol("'");
+                            }
+                            else
+                            {
+                                AddSymbol(",");
+                            }
+
                             break;
 
-                        case Keys.OemComma:
-                            AddText("'");
+                        case Keys.OemPeriod:
+                        case Keys.Decimal:
+                            AddSymbol(".");
+                            break;
+
+                        case Keys.OemMinus:
+                        case Keys.Subtract:
+                            AddSymbol("-");
                             break;
 
                         case Keys.Enter:
@@ -207,7 +213,7 @@ namespace ProjectEternity.Core.Item
                             break;
 
                         case Keys.Space:
-                            AddText(" ");
+                            AddSymbol(" ");
                             break;
 
                         case Keys.Back:
@@ -266,23 +272,22 @@ namespace ProjectEternity.Core.Item
                             break;
 
                         case Keys.Divide:
-                            AddText("/");
+                            AddSymbol("/");
                             break;
 
                         default:
-                            if (DigitsOnly)
+                            if (ActiveKey < Keys.A || ActiveKey > Keys.Z)
                             {
                                 break;
                             }
 
-
-                            if (KeyboardHelper.KeyHold(Keys.LeftShift) || KeyboardHelper.KeyHold(Keys.RightShift))
+                            if (IsShiftHeld())
                             {
-                                AddText(ActiveKey.ToString());
+                                AddSymbol(ActiveKey.ToString());
                             }
                             else
                             {
-                                AddText(ActiveKey.ToString().ToLower());
+                                AddSymbol(ActiveKey.ToString().ToLower());
                             }
 
                             break;
@@ -299,6 +304,19 @@ namespace ProjectEternity.Core.Item
 
 
             LastPressedKeys = ArrayPressedKeys;
+        }
+
+        private bool IsShiftHeld()
+        {
+            return KeyboardHelper.KeyHold(Keys.LeftShift) || KeyboardHelper.KeyHold(Keys.RightShift);
+        }
+
+        private void AddSymbol(string SymbolToAdd)
+        {
+            if (!DigitsOnly)
+            {
+                AddText(SymbolToAdd);
+            }
         }
 
         private void AddText(string TextToAdd)

@@ -11,8 +11,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ActionPanelTransportAnimation : ActionPanelSorcererStreet, IDisposable
     {
-        private const string AnimationFolder = "Animations/Sorcerer Street";
-
         public readonly Player ActivePlayer;
         public readonly bool CrossingBridge;
         public Vector3 DisplayPosition { get; private set; }
@@ -62,8 +60,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void LoadAnimation(string AnimationName)
         {
-            string AnimationPath = Path.Combine(Map.Content.RootDirectory, AnimationFolder, AnimationName + ".pea");
-            Animation = new WorldAnimation(ContentPaths.GetReadPath(AnimationPath), Map.Content);
+            Animation = Map.WorldAnimations.StartAnimation(Map.WorldAnimations.GetAnimationPath(AnimationName));
             Seconds = 0;
             Animation.AdvanceTo(0);
         }
@@ -98,7 +95,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (!CrossingBridge && !(Map.GetTerrain(DestinationPosition) is BridgeTerrain))
                 {
                     Arriving = true;
-                    Animation.Unload();
+                    Map.WorldAnimations.StopAnimation(Animation);
                     LoadAnimation(ArrivalAnimation);
                     return;
                 }
@@ -125,7 +122,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Dispose()
         {
-            Animation.Unload();
+            Map.WorldAnimations.StopAnimation(Animation);
             Map.ActiveTransportAnimation = null;
         }
 

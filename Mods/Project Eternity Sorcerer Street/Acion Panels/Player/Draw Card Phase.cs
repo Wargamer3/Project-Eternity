@@ -270,17 +270,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DrawnCard.DrawCard(g);
                 DrawnCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
 
-                int BoxWidth = 400;
-                int BoxHeight = 2 + Map.fntMenuText.LineSpacing + Map.fntMenuText.LineSpacing;
-                float X = (Constants.Width - BoxWidth) / 2;
-                float Y = 830 - BoxHeight / 2;
-                MenuHelper.DrawBorderlessBox(g, new Vector2(X, Y), BoxWidth, BoxHeight);
-                MenuHelper.DrawConfirmIcon(g, new Vector2(X + BoxWidth - 70, Y + BoxHeight - 80));
-
-                X += 90;
-                Y += 26;
-                //Draw Round + round number
-                g.DrawString(Map.fntMenuText, "Drew 1 card", new Vector2(X, Y), SorcererStreetMap.TextColor);
+                SystemMessage DrawMessage = new SystemMessage("Drew 1 card", Map.Symbols);
+                DrawMessage.Draw(g, Map.fntMenuText);
             }
         }
     }

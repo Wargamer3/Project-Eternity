@@ -120,6 +120,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int NoFlag = -1;
 
         /// <summary>
+        /// Where the floor's start moves objects of the map from their place (Dran's door, 56 down), then what each game flag set changes, in
+        /// order. From story number (game int 0) DefeatStory on, unless NoStory, the objects are back at their start and the programs of
+        /// ListDefeatFlagOffProgram are off, as with DefeatFlag.
+        /// </summary>
+        public readonly Dictionary<string, Vector3> DicStartObjectOffset;
+        public readonly List<DungeonBossFlagState> ListFlagState;
+        public int DefeatStory;
+
+        /// <summary>
+        /// Whether the floor plays the dungeon's own music and sounds until the fight's scene loads SoundSet and MusicSet (_LOAD_SOUND_SET and
+        /// _LOAD_BGM).
+        /// </summary>
+        public bool IsFightSoundLoadedByScript;
+
+        /// <summary>
         /// Program 100's stage machine on the Gallery of Time's floor 25: the stages after this one (2, 3, ...), each a floor of its own with
         /// its map, monsters, sounds, music and start program. Game int StageIntFlag counts the stage; a fresh arrival starts at 1 unless
         /// StageKeptFlag is set (a stage was just won, its defeat program bringing the player back), and the flag is cleared as the stage is
@@ -180,6 +195,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListDefeatFlagHiddenMapNpc = new List<int>();
             ListDefeatFlagOffProgram = new List<int>();
             ListOpenFlag = new List<int>();
+            DicStartObjectOffset = new Dictionary<string, Vector3>();
+            ListFlagState = new List<DungeonBossFlagState>();
+            DefeatStory = NoStory;
+            IsFightSoundLoadedByScript = false;
             DicOpenObjectTurn = new Dictionary<string, Vector3>();
             ListOpenHeldProgram = new List<int>();
             ListOpenOnProgram = new List<int>();

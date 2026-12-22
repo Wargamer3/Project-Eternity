@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -41,6 +42,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ThrowerIndex = ActivePlayerIndex;
             StartPosition = Map.ListPlayer[ActivePlayerIndex].GamePiece.Position;
             FlightPosition = StartPosition;
+        }
+
+        public ThrownBomb(BinaryReader BR, SorcererStreetMap Map)
+            : this(Map, BR.ReadInt32(), Map.GetTerrain(new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle())))
+        {
+            TurnsRemaining = BR.ReadInt32();
+            HasLanded = BR.ReadBoolean();
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            Vector3 LandingPosition = GetLandingPosition(Map, TargetTerritory);
+            BW.Write(ThrowerIndex);
+            BW.Write(LandingPosition.X);
+            BW.Write(LandingPosition.Y);
+            BW.Write(LandingPosition.Z);
+            BW.Write(TurnsRemaining);
+            BW.Write(HasLanded);
         }
 
         internal static Vector3 GetLandingPosition(SorcererStreetMap Map, TerrainSorcererStreet TargetTerritory)

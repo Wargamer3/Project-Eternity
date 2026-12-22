@@ -65,7 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Draw(CustomSpriteBatch g)
         {
             TextHelper.DrawText(g, Encounter.Fight.LastResult, new Vector2(40, 48), Color.LightGray);
-            TextHelper.DrawText(g, "Height offset " + HeightFeet + " ft. · Page Up / Page Down · Enter confirms", new Vector2(40, 76), Color.LightGray);
+            TextHelper.DrawText(g, "Height offset " + HeightFeet + " ft.    Page Up / Page Down    Enter confirms", new Vector2(40, 76), Color.LightGray);
         }
 
         public override void DoRead(ByteReader BR)

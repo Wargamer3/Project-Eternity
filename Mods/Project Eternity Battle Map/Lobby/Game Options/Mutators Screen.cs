@@ -23,7 +23,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         private IUIElement[] ArrayMenuButton;
 
-        private SpriteFont fntText;
         private SpriteFont fntOxanimumRegular;
         private SpriteFont fntOxanimumBold;
 
@@ -38,9 +37,14 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         #region UI
 
+        private const int MutatorsPerWheelNotch = 3;
+
         private int PanelY;
         private int PanelWidth;
-        private int PanelHeight;
+        private int MutatorHeight;
+        private int VisibleMutatorCount;
+        private Rectangle AvailableMutatorsArea;
+        private Rectangle ActiveMutatorsArea;
 
         private int LeftPanelX;
         private int RightPanelX;
@@ -67,20 +71,16 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             ListAvailableMutators = new List<Mutator>();
             AvailableMutatorsValue = 0;
+            SelectedAvailableMutatorsIndex = -1;
             SelectedActiveMutatorsIndex = -1;
-
-            PanelWidth = (int)(Constants.Width * 0.37);
-            PanelHeight = (int)(Constants.Height * 0.52);
 
             LeftPanelX = (int)(394 * Ratio);
             PanelY = (int)(542 * Ratio);
             RightPanelX = (int)(2278 * Ratio);
-
         }
 
         public override void Load()
         {
-            fntText = Content.Load<SpriteFont>("Fonts/Arial10");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBold = Content.Load<SpriteFont>("Fonts/Oxanium Bold");
 
@@ -92,8 +92,16 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             sprScrollbar = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Scrollbar Bar");
             float Ratio = Constants.Height / 2160f;
 
-            AvailableMutatorsScrollbar = new Scrollbar(sprScrollbar, new Vector2(LeftPanelX + PanelWidth - 20, PanelY + 30), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 5, OnAvailableMutatorsScrollbarChange);
-            ActiveMutatorsScrollbar = new Scrollbar(sprScrollbar, new Vector2(RightPanelX + PanelWidth - 20, PanelY + 30), Ratio, (int)(sprScrollbarBackground.Height * Ratio), 10, OnActiveMutatorsScrollbarChange);
+            PanelWidth = (int)(sprFrameTop.Width * Ratio);
+            MutatorHeight = (int)(76 * Ratio);
+            VisibleMutatorCount = ((int)(1050 * Ratio) - 32) / MutatorHeight;
+            int ScrollbarOffsetX = PanelWidth - (int)(70 * Ratio);
+            AvailableMutatorsArea = new Rectangle(LeftPanelX + 5, PanelY + 32, ScrollbarOffsetX - 10, VisibleMutatorCount * MutatorHeight);
+            ActiveMutatorsArea = new Rectangle(RightPanelX + 5, PanelY + 32, ScrollbarOffsetX - 10, VisibleMutatorCount * MutatorHeight);
+            AvailableMutatorsScrollbar = new Scrollbar(sprScrollbarBackground, sprScrollbar, new Vector2(LeftPanelX + ScrollbarOffsetX, AvailableMutatorsArea.Y), Ratio,
+                AvailableMutatorsArea.Height, 0, OnAvailableMutatorsScrollbarChange);
+            ActiveMutatorsScrollbar = new Scrollbar(sprScrollbarBackground, sprScrollbar, new Vector2(RightPanelX + ScrollbarOffsetX, ActiveMutatorsArea.Y), Ratio,
+                ActiveMutatorsArea.Height, 0, OnActiveMutatorsScrollbarChange);
 
             int ButtonsX = (int)(1912 * Ratio);
             int ButtonsY = (int)(770 * Ratio);
@@ -107,19 +115,27 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             ArrayMenuButton = new IUIElement[]
             {
-                //AvailableMutatorsScrollbar, ActiveMutatorsScrollbar,
+                AvailableMutatorsScrollbar, ActiveMutatorsScrollbar,
                 AddButton, AddAllButton, RemoveButton, RemoveAllButton,
             };
         }
 
         private void OnAvailableMutatorsScrollbarChange(float ScrollbarValue)
         {
-            AvailableMutatorsValue = (int)ScrollbarValue;
+            AvailableMutatorsValue = (int)Math.Round(ScrollbarValue);
         }
 
         private void OnActiveMutatorsScrollbarChange(float ScrollbarValue)
         {
-            ActiveMutatorsValue = (int)ScrollbarValue;
+            ActiveMutatorsValue = (int)Math.Round(ScrollbarValue);
+        }
+
+        private void UpdateListSizes()
+        {
+            SelectedAvailableMutatorsIndex = Math.Min(SelectedAvailableMutatorsIndex, ListAvailableMutators.Count - 1);
+            SelectedActiveMutatorsIndex = Math.Min(SelectedActiveMutatorsIndex, Room.ListMutator.Count - 1);
+            AvailableMutatorsScrollbar.ChangeMaxValue(ListAvailableMutators.Count - VisibleMutatorCount);
+            ActiveMutatorsScrollbar.ChangeMaxValue(Room.ListMutator.Count - VisibleMutatorCount);
         }
 
         private void OnButtonOver()
@@ -134,16 +150,18 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 Owner.sndButtonClick.Play();
                 Room.ListMutator.Add(ListAvailableMutators[SelectedAvailableMutatorsIndex]);
                 ListAvailableMutators.RemoveAt(SelectedAvailableMutatorsIndex);
+                UpdateListSizes();
             }
         }
 
         private void OnAddAllPressed()
         {
-            if (SelectedAvailableMutatorsIndex >= 0)
+            if (ListAvailableMutators.Count > 0)
             {
                 Owner.sndButtonClick.Play();
                 Room.ListMutator.AddRange(ListAvailableMutators);
                 ListAvailableMutators.Clear();
+                UpdateListSizes();
             }
         }
 
@@ -154,42 +172,63 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 Owner.sndButtonClick.Play();
                 ListAvailableMutators.Add(Room.ListMutator[SelectedActiveMutatorsIndex]);
                 Room.ListMutator.RemoveAt(SelectedActiveMutatorsIndex);
+                UpdateListSizes();
             }
         }
 
         private void OnRemoveAllPressed()
         {
-            if (SelectedActiveMutatorsIndex >= 0)
+            if (Room.ListMutator.Count > 0)
             {
                 Owner.sndButtonClick.Play();
                 ListAvailableMutators.AddRange(Room.ListMutator);
                 Room.ListMutator.Clear();
+                UpdateListSizes();
             }
         }
 
         public override void Update(GameTime gameTime)
         {
-            float DrawY = PanelY + 32;
-            int CurrentAllMutatorsIndex = (int)(MouseHelper.MouseStateCurrent.Y - DrawY) / 20 + AvailableMutatorsValue;
-            if (CurrentAllMutatorsIndex >= 0 && CurrentAllMutatorsIndex < ListAvailableMutators.Count && MouseHelper.InputLeftButtonPressed()
-                && MouseHelper.MouseStateCurrent.X >= LeftPanelX && MouseHelper.MouseStateCurrent.X < LeftPanelX + PanelWidth - 20)
-            {
-                SelectedAvailableMutatorsIndex = CurrentAllMutatorsIndex;
-                ActiveMutator = ListAvailableMutators[CurrentAllMutatorsIndex];
-            }
-
-            int CurrentActiveMutatorsIndex = (int)(MouseHelper.MouseStateCurrent.Y - DrawY) / 20 + ActiveMutatorsValue;
-            if (CurrentActiveMutatorsIndex >= 0 && CurrentActiveMutatorsIndex < Room.ListMutator.Count && MouseHelper.InputLeftButtonPressed()
-                && MouseHelper.MouseStateCurrent.X >= RightPanelX && MouseHelper.MouseStateCurrent.X < RightPanelX + PanelWidth - 20)
-            {
-                SelectedActiveMutatorsIndex = CurrentActiveMutatorsIndex;
-                ActiveMutator = Room.ListMutator[CurrentActiveMutatorsIndex];
-            }
-
             foreach (IUIElement ActiveButton in ArrayMenuButton)
             {
                 ActiveButton.Update(gameTime);
             }
+
+            AvailableMutatorsScrollbar.UpdateMouseWheel(AvailableMutatorsArea, MutatorsPerWheelNotch);
+            ActiveMutatorsScrollbar.UpdateMouseWheel(ActiveMutatorsArea, MutatorsPerWheelNotch);
+
+            if (MouseHelper.InputLeftButtonPressed())
+            {
+                int HoveredAvailableMutatorIndex = GetMutatorIndexUnderMouse(AvailableMutatorsArea, AvailableMutatorsValue, ListAvailableMutators);
+                if (HoveredAvailableMutatorIndex >= 0)
+                {
+                    SelectedAvailableMutatorsIndex = HoveredAvailableMutatorIndex;
+                    ActiveMutator = ListAvailableMutators[HoveredAvailableMutatorIndex];
+                }
+
+                int HoveredActiveMutatorIndex = GetMutatorIndexUnderMouse(ActiveMutatorsArea, ActiveMutatorsValue, Room.ListMutator);
+                if (HoveredActiveMutatorIndex >= 0)
+                {
+                    SelectedActiveMutatorsIndex = HoveredActiveMutatorIndex;
+                    ActiveMutator = Room.ListMutator[HoveredActiveMutatorIndex];
+                }
+            }
+        }
+
+        private int GetMutatorIndexUnderMouse(Rectangle MutatorsArea, int FirstVisibleMutatorIndex, List<Mutator> ListMutator)
+        {
+            if (!MutatorsArea.Contains(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y))
+            {
+                return -1;
+            }
+
+            int MutatorIndex = FirstVisibleMutatorIndex + (MouseHelper.MouseStateCurrent.Y - MutatorsArea.Y) / MutatorHeight;
+            if (MutatorIndex >= ListMutator.Count)
+            {
+                return -1;
+            }
+
+            return MutatorIndex;
         }
 
         public void UpdateMutators()
@@ -207,6 +246,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     ListAvailableMutators.Remove(FoundMutator);
                 }
             }
+
+            UpdateListSizes();
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -223,33 +264,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             g.Draw(sprFrameTop, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
             g.Draw(sprPixel, new Rectangle((int)(DrawX), (int)(DrawY + sprFrameTop.Height * Ratio), (int)(sprFrameTop.Width * Ratio), BoxHeight), ColorBox);
             g.Draw(sprFrameTop, new Vector2(DrawX, DrawY + sprFrameTop.Height * Ratio + BoxHeight), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.FlipVertically, 0.9f);
-            
 
-            DrawY = PanelY + 32;
-            for (int M = AvailableMutatorsValue; M < ListAvailableMutators.Count; M++)
-            {
-                Mutator ActiveMutator = ListAvailableMutators[M];
-
-                g.DrawString(fntText, ActiveMutator.Name, new Vector2(LeftPanelX + 5, DrawY), Color.White);
-
-                if (MouseHelper.MouseStateCurrent.X >= LeftPanelX && MouseHelper.MouseStateCurrent.X < LeftPanelX + PanelWidth - 20
-                    && MouseHelper.MouseStateCurrent.Y >= DrawY && MouseHelper.MouseStateCurrent.Y < DrawY + 20)
-                {
-                    g.Draw(sprPixel, new Rectangle(LeftPanelX + 5, (int)DrawY, PanelWidth - 30, 20), Color.FromNonPremultiplied(255, 255, 255, 127));
-                }
-
-                if (M == SelectedAvailableMutatorsIndex)
-                {
-                    g.Draw(sprPixel, new Rectangle(LeftPanelX + 5, (int)DrawY, PanelWidth - 30, 20), Color.FromNonPremultiplied(255, 255, 255, 127));
-                }
-
-                DrawY += 20;
-
-                if (DrawY >= PanelY + PanelHeight)
-                {
-                    break;
-                }
-            }
+            DrawMutators(g, AvailableMutatorsArea, AvailableMutatorsValue, SelectedAvailableMutatorsIndex, ListAvailableMutators);
 
             DrawX = RightPanelX;
             DrawY = PanelY;
@@ -260,31 +276,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             g.Draw(sprPixel, new Rectangle((int)(DrawX), (int)(DrawY + sprFrameTop.Height * Ratio), (int)(sprFrameTop.Width * Ratio), BoxHeight), ColorBox);
             g.Draw(sprFrameTop, new Vector2(DrawX, DrawY + sprFrameTop.Height * Ratio + BoxHeight), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.FlipVertically, 0.9f);
 
-            DrawY = PanelY + 32;
-            for (int M = AvailableMutatorsValue; M < Room.ListMutator.Count; M++)
-            {
-                Mutator ActiveMutator = Room.ListMutator[M];
-
-                g.DrawString(fntText, ActiveMutator.Name, new Vector2(RightPanelX + 5, DrawY), Color.White);
-
-                if (MouseHelper.MouseStateCurrent.X >= RightPanelX && MouseHelper.MouseStateCurrent.X < RightPanelX + PanelWidth - 20
-                    && MouseHelper.MouseStateCurrent.Y >= DrawY && MouseHelper.MouseStateCurrent.Y < DrawY + 20)
-                {
-                    g.Draw(sprPixel, new Rectangle(RightPanelX + 5, (int)DrawY, PanelWidth - 30, 20), Color.FromNonPremultiplied(255, 255, 255, 127));
-                }
-
-                if (M == SelectedActiveMutatorsIndex)
-                {
-                    g.Draw(sprPixel, new Rectangle(RightPanelX + 5, (int)DrawY, PanelWidth - 30, 20), Color.FromNonPremultiplied(255, 255, 255, 127));
-                }
-
-                DrawY += 20;
-
-                if (DrawY >= PanelY + PanelHeight)
-                {
-                    break;
-                }
-            }
+            DrawMutators(g, ActiveMutatorsArea, ActiveMutatorsValue, SelectedActiveMutatorsIndex, Room.ListMutator);
 
             int DescriptionBoxY = (int)(1650 * Ratio);
             int DescriptionWidth = (int)(sprFrameDescription.Width * Ratio * 0.95f);
@@ -296,13 +288,40 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             if (ActiveMutator != null)
             {
-                TextHelper.DrawTextMultiline(g, fntText, TextHelper.FitToWidth(fntText, ActiveMutator.Description, DescriptionWidth - 15),
-                    TextHelper.TextAligns.Left, LeftPanelX + DescriptionWidth / 2, DescriptionBoxY + 30, DescriptionWidth - 15, Color.White);
+                DrawY = DescriptionBoxY + (int)(150 * Ratio);
+                foreach (string DescriptionLine in TextHelper.FitToWidth(fntOxanimumRegular, ActiveMutator.Description, DescriptionWidth - 30))
+                {
+                    g.DrawString(fntOxanimumRegular, DescriptionLine, new Vector2(LeftPanelX + 15, DrawY), ColorText);
+                    DrawY += fntOxanimumRegular.LineSpacing;
+                }
             }
 
             foreach (IUIElement ActiveButton in ArrayMenuButton)
             {
                 ActiveButton.Draw(g);
+            }
+        }
+
+        private void DrawMutators(CustomSpriteBatch g, Rectangle MutatorsArea, int FirstVisibleMutatorIndex, int SelectedMutatorIndex, List<Mutator> ListMutator)
+        {
+            float Ratio = Constants.Height / 2160f;
+            Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
+            int HoveredMutatorIndex = GetMutatorIndexUnderMouse(MutatorsArea, FirstVisibleMutatorIndex, ListMutator);
+            int LastVisibleMutatorIndex = Math.Min(ListMutator.Count, FirstVisibleMutatorIndex + VisibleMutatorCount);
+            for (int M = FirstVisibleMutatorIndex; M < LastVisibleMutatorIndex; M++)
+            {
+                Rectangle MutatorBox = new Rectangle(MutatorsArea.X, MutatorsArea.Y + (M - FirstVisibleMutatorIndex) * MutatorHeight, MutatorsArea.Width, MutatorHeight);
+                if (M == HoveredMutatorIndex)
+                {
+                    g.Draw(sprPixel, MutatorBox, Color.FromNonPremultiplied(255, 255, 255, 127));
+                }
+
+                if (M == SelectedMutatorIndex)
+                {
+                    g.Draw(sprHighlight, new Vector2(MutatorBox.X, MutatorBox.Y), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+                }
+
+                g.DrawString(fntOxanimumRegular, ListMutator[M].Name, new Vector2(MutatorBox.X, MutatorBox.Y), ColorText);
             }
         }
 

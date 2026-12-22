@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using ProjectEternity.GameScreens.AnimationScreen;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
@@ -13,16 +12,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         private readonly SorcererStreetMap Map;
         private readonly Dictionary<string, ProjectEternity.Core.Rendering.EffectPlayer> DicLoadedVisualByPath;
-
-        private readonly Dictionary<string, List<WorldAnimation>> DicWorldAnimationByPath;
-        private readonly HashSet<WorldAnimation> SetPlayingWorldAnimation;
+        private readonly Dictionary<string, FMOD.FMODSound> DicLoadedSoundByPath;
 
         public SpellVisuals(SorcererStreetMap Map)
         {
             this.Map = Map;
-            DicWorldAnimationByPath = new Dictionary<string, List<WorldAnimation>>(StringComparer.OrdinalIgnoreCase);
-            SetPlayingWorldAnimation = new HashSet<WorldAnimation>();
             DicLoadedVisualByPath = new Dictionary<string, ProjectEternity.Core.Rendering.EffectPlayer>(StringComparer.OrdinalIgnoreCase);
+            DicLoadedSoundByPath = new Dictionary<string, FMOD.FMODSound>(StringComparer.OrdinalIgnoreCase);
         }
 
         public ProjectEternity.Core.Rendering.EffectPlayer GetVisual(SpellAnimationSettings ActiveSpellAnimationSettings)
@@ -37,44 +33,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return VisualModel;
         }
 
-        private List<WorldAnimation> GetWorldAnimations(string VisualPath)
+        /// <summary>
+        /// The returned sound plays data that stays loaded for the whole match, so releasing it only ends its own playback.
+        /// </summary>
+        public FMOD.FMODSound GetSound(string SoundPath)
         {
-            List<WorldAnimation> ListWorldAnimation;
-            if (!DicWorldAnimationByPath.TryGetValue(VisualPath, out ListWorldAnimation))
-            {
-                ListWorldAnimation = new List<WorldAnimation> { new WorldAnimation(VisualPath, Map.Content) };
-                DicWorldAnimationByPath.Add(VisualPath, ListWorldAnimation);
-            }
-            return ListWorldAnimation;
+            LoadSound(SoundPath);
+            return new FMOD.FMODSound(DicLoadedSoundByPath[SoundPath]);
         }
 
-        public WorldAnimation StartWorldAnimation(string VisualPath)
+        private void LoadSound(string SoundPath)
         {
-            List<WorldAnimation> ListWorldAnimation = GetWorldAnimations(VisualPath);
-            foreach (WorldAnimation LoadedAnimation in ListWorldAnimation)
+            if (!DicLoadedSoundByPath.ContainsKey(SoundPath))
             {
-                if (SetPlayingWorldAnimation.Add(LoadedAnimation))
-                {
-                    return LoadedAnimation;
-                }
-            }
-
-            WorldAnimation AdditionalAnimation = new WorldAnimation(VisualPath, Map.Content);
-            ListWorldAnimation.Add(AdditionalAnimation);
-            SetPlayingWorldAnimation.Add(AdditionalAnimation);
-            return AdditionalAnimation;
-        }
-
-        public void StopWorldAnimation(WorldAnimation PlayingAnimation)
-        {
-            if (SetPlayingWorldAnimation.Remove(PlayingAnimation))
-            {
-                PlayingAnimation.StopActiveSounds();
-                for (int L = 0; L < PlayingAnimation.ListAnimationLayer.Count; L++)
-                {
-                    PlayingAnimation.ListAnimationLayer[L].ResetAnimationLayer();
-                }
-                PlayingAnimation.ActiveKeyFrame = 0;
+                FMOD.FMODSound LoadedSound = new FMOD.FMODSound(GameScreen.FMODSystem, SoundPath);
+                LoadedSound.SetLoop(false);
+                DicLoadedSoundByPath.Add(SoundPath, LoadedSound);
             }
         }
 
@@ -96,28 +70,63 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void PreloadCards(IEnumerable<Card> ListCard)
         {
-            foreach (SpellCard PreloadedCard in ListCard.OfType<SpellCard>())
+            foreach (Card PreloadedCard in ListCard)
             {
                 foreach (ManualSkill CardSkill in PreloadedCard.ListSpell)
                 {
-                    foreach (SorcererStreetEffect SkillEffect in CardSkill.ListEffect.OfType<SorcererStreetEffect>())
-                    {
-                        SkillEffect.PreloadContent();
-                    }
+                    PreloadEffects(CardSkill.ListEffect);
                 }
 
+                PreloadSkills(PreloadedCard.ListActiveSkill);
+            }
+
+            List<string> ListWorldAnimationPath = new List<string>();
+            foreach (SpellCard PreloadedCard in ListCard.OfType<SpellCard>())
+            {
                 if (PreloadedCard.AnimationSettings != null)
                 {
                     SpellAnimationSettings CardAnimation = PreloadedCard.AnimationSettings.ResolveAssets();
                     if (CardAnimation.UsesWorldAnimation)
                     {
-                        GetWorldAnimations(CardAnimation.Visual);
+                        ListWorldAnimationPath.Add(CardAnimation.Visual);
                     }
                     else
                     {
                         GetVisual(CardAnimation);
                     }
+
+                    PreloadSound(CardAnimation.Announcement);
+                    PreloadSound(CardAnimation.Sound);
                 }
+            }
+
+            Map.WorldAnimations.Preload(ListWorldAnimationPath);
+        }
+
+        public void PreloadSkills(List<BaseAutomaticSkill> ListSkill)
+        {
+            foreach (BaseAutomaticSkill PreloadedSkill in ListSkill)
+            {
+                foreach (BaseSkillActivation SkillActivation in PreloadedSkill.CurrentSkillLevel.ListActivation)
+                {
+                    PreloadEffects(SkillActivation.ListEffect);
+                }
+            }
+        }
+
+        private static void PreloadEffects(List<BaseEffect> ListEffect)
+        {
+            foreach (SorcererStreetEffect CardEffect in ListEffect.OfType<SorcererStreetEffect>())
+            {
+                CardEffect.PreloadContent();
+            }
+        }
+
+        private void PreloadSound(string SoundPath)
+        {
+            if (GameScreen.FMODSystem != null && !string.IsNullOrEmpty(SoundPath))
+            {
+                LoadSound(SoundPath);
             }
         }
 
@@ -129,16 +138,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             DicLoadedVisualByPath.Clear();
-            foreach (List<WorldAnimation> ListWorldAnimation in DicWorldAnimationByPath.Values)
+
+            foreach (FMOD.FMODSound LoadedSound in DicLoadedSoundByPath.Values)
             {
-                foreach (WorldAnimation LoadedAnimation in ListWorldAnimation)
-                {
-                    LoadedAnimation.StopActiveSounds();
-                    LoadedAnimation.Unload();
-                }
+                FMOD.SoundSystem.ReleaseSound(LoadedSound);
             }
-            DicWorldAnimationByPath.Clear();
-            SetPlayingWorldAnimation.Clear();
+
+            DicLoadedSoundByPath.Clear();
         }
     }
 }

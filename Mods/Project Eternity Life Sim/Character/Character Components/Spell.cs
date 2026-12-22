@@ -61,7 +61,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int AreaFeet;
         // The height of a cylinder.
         public int AreaHeightFeet;
-        // True when an emanation affects its user, such as a spell that helps "you and your allies". An emanation leaves out its user otherwise.
+        // True when an emanation affects its user, such as a spell that helps "you and your allies", or when a line starts beneath its user, as a path of ice.
+        // An emanation or a line leaves out its user otherwise.
         public bool AreaIncludesSpellUser;
         public Defenses Defense;
         public bool IsBasicSave;

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.IO;
 using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -23,6 +24,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListPlayer = new List<Player>();
             ListTotalMagicByRound = new List<int>();
             DicCreatureCountByElementType = new Dictionary<byte, byte>();
+        }
+
+        public Team(BinaryReader BR)
+            : this(BR.ReadInt32())
+        {
+            int RoundCount = BR.ReadInt32();
+            for (int R = 0; R < RoundCount; ++R)
+            {
+                ListTotalMagicByRound.Add(BR.ReadInt32());
+            }
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(TeamIndex);
+            BW.Write(ListTotalMagicByRound.Count);
+            foreach (int RoundTotalMagic in ListTotalMagicByRound)
+            {
+                BW.Write(RoundTotalMagic);
+            }
         }
 
         public void RecordTotalMagic(int Round)

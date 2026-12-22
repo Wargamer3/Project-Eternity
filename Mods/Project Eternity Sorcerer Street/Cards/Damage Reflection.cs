@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             foreach (AttackTypes ReflectType in ArrayReflectType)
             {
-                if (ReflectsAttackType(ReflectType, AttackerAbilities))
+                if (IsAttackOfType(ReflectType, AttackerAbilities))
                 {
                     return true;
                 }
@@ -72,42 +72,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return Math.Max(ExistingReflectedDamage, ReflectedDamage);
-        }
-
-        private static bool ReflectsAttackType(AttackTypes ReflectType, CardAbilities AttackerAbilities)
-        {
-            switch (ReflectType)
-            {
-                case AttackTypes.Scrolls:
-                    return AttackerAbilities.ScrollAttack;
-
-                case AttackTypes.All:
-                case AttackTypes.NonScrolls:
-                    return !AttackerAbilities.ScrollAttack;
-
-                case AttackTypes.Neutral:
-                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Neutral);
-
-                case AttackTypes.Fire:
-                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Fire);
-
-                case AttackTypes.Water:
-                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Water);
-
-                case AttackTypes.Earth:
-                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Earth);
-
-                case AttackTypes.Air:
-                    return HasNonScrollAffinity(AttackerAbilities, CreatureCard.ElementalAffinity.Air);
-
-                default:
-                    return false;
-            }
-        }
-
-        private static bool HasNonScrollAffinity(CardAbilities AttackerAbilities, CreatureCard.ElementalAffinity Affinity)
-        {
-            return !AttackerAbilities.ScrollAttack && Array.IndexOf(AttackerAbilities.ArrayElementAffinity, Affinity) >= 0;
         }
     }
 }
