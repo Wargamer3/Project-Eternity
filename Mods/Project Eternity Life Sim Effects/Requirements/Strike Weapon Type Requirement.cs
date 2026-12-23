@@ -4,6 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
+    // Valid when the Strike is made with a weapon of that type. A melee weapon thrown makes neither a melee Strike nor one with a ranged weapon.
     public sealed class StrikeWeaponTypeRequirement : LifeSimRequirement
     {
         private Weapon.WeaponTypes _WeaponType = Weapon.WeaponTypes.Melee;
@@ -30,7 +31,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
-            return Params.BattleContext.Roll.Weapon.WeaponType == _WeaponType;
+            StrikeRoll Roll = Params.BattleContext.Roll;
+            if (Roll.IsThrown && Roll.Weapon.WeaponType == Weapon.WeaponTypes.Melee)
+            {
+                return false;
+            }
+
+            return Roll.Weapon.WeaponType == _WeaponType;
         }
 
         public override BaseSkillRequirement Copy()

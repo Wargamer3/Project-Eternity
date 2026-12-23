@@ -3,15 +3,50 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A reaction a creature can use: a skill one of its traits gives it, or a reaction spell it knows, whose skills carry the trigger.
+    // A reaction a creature can use: a skill one of its traits or a lasting spell gives it, or a reaction spell it knows, whose skills carry the trigger.
     // The offer of a moment keeps the reactions whose skills act at that moment.
     public sealed class CharacterReaction
     {
         public readonly PlayerCharacter Reactor;
         public readonly BaseAutomaticSkill ReactionSkill;
         public readonly string ReactionName;
-        // The spell the reaction casts. Null for a reaction a trait gives.
+        // The spell the reaction casts. Null for a reaction a trait or a lasting spell gives.
         public readonly CastableSpell ReactionSpell;
+        // The lasting spell that gives the reaction, whose skill acts with the rank and the choice of its cast. Null for the others.
+        private readonly ActiveSpell GivingSpell;
+        // The skill acts at once at its moment, as a mantle that burns what touches it: the creature isn't asked, and it spends no reaction.
+        public readonly bool ActsWithoutReaction;
+        // The moments the fight offers reactions at.
+        private static readonly List<string> ListOfferedMoment = new List<string>()
+        {
+            LifeSimRequirement.TargetedByHostileActionRequirementName,
+            LifeSimRequirement.BeforeTargetedByAttackRequirementName,
+            LifeSimRequirement.TargetedAttackWouldHitRequirementName,
+            LifeSimRequirement.TargetedAttackHitRequirementName,
+            LifeSimRequirement.AfterTargetedAttackMissedRequirementName,
+            LifeSimRequirement.AfterTargetedAttackRollRequirementName,
+            LifeSimRequirement.DefensiveRollRequirementName,
+            LifeSimRequirement.WouldTakeDamageRequirementName,
+            LifeSimRequirement.TookDamageRequirementName,
+            LifeSimRequirement.DealtDamageRequirementName,
+            LifeSimRequirement.BeforeSaveRequirementName,
+            LifeSimRequirement.SaveResultRequirementName,
+            LifeSimRequirement.CastsSpellRequirementName,
+            LifeSimRequirement.AllyReactionBenefitRequirementName,
+            LifeSimRequirement.WouldBeReducedToZeroHitPointsRequirementName,
+            LifeSimRequirement.ReducedToZeroHitPointsRequirementName,
+            LifeSimRequirement.WouldDieRequirementName,
+            LifeSimRequirement.DiesRequirementName,
+            LifeSimRequirement.LandsFromFallRequirementName,
+            LifeSimRequirement.GainsConditionRequirementName,
+            LifeSimRequirement.CheckResultRequirementName,
+            LifeSimRequirement.RegainsConsciousnessRequirementName,
+            LifeSimRequirement.TouchedRequirementName,
+            LifeSimRequirement.GrabbedRequirementName,
+            LifeSimRequirement.OpponentMovementRequirementName,
+            LifeSimRequirement.OpponentEntersSpaceRequirementName,
+            LifeSimRequirement.OpponentOpeningRequirementName
+        };
 
         public CharacterReaction(PlayerCharacter Reactor, BaseAutomaticSkill ReactionSkill, string ReactionName, CastableSpell ReactionSpell)
         {
@@ -19,11 +54,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ReactionSkill = ReactionSkill;
             this.ReactionName = ReactionName;
             this.ReactionSpell = ReactionSpell;
+            ActsWithoutReaction = LifeSimRequirement.HasRequirement(ReactionSkill, LifeSimRequirement.ActsWithoutReactionRequirementName);
+        }
+
+        // A reaction the lasting spell gives, under the name of the spell.
+        public CharacterReaction(PlayerCharacter Reactor, BaseAutomaticSkill ReactionSkill, ActiveSpell GivingSpell)
+            : this(Reactor, ReactionSkill, GivingSpell.CastSpell.Name, null)
+        {
+            this.GivingSpell = GivingSpell;
+        }
+
+        // True when the spell gives a reaction, or an answer without one, while it lasts. What triggers a spell cast as a reaction doesn't act again.
+        public static bool IsGivenBy(Spell LastingSpell)
+        {
+            if (LastingSpell.CastingTime == Spell.CastingTimes.Reaction)
+            {
+                return false;
+            }
+
+            foreach (BaseAutomaticSkill SpellSkill in LastingSpell.ListActiveSkill)
+            {
+                foreach (string OfferedMoment in ListOfferedMoment)
+                {
+                    if (LifeSimRequirement.HasRequirement(SpellSkill, OfferedMoment))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        // True when the creature has a reaction left for it, or needs none.
+        public bool IsAvailable(Skirmish Fight)
+        {
+            return ActsWithoutReaction || Fight.HasReaction(Reactor, ReactionName);
+        }
+
+        // Spends the creature's reaction. True when it had one, or needs none.
+        public bool Spend(Skirmish Fight)
+        {
+            return ActsWithoutReaction || Fight.SpendReaction(Reactor, ReactionName);
         }
 
         // True when the reaction acts at the moment the context describes. A spell must also be castable now, and the creature it would reach not immune to it.
         public bool CanUse(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger)
         {
+            if (GivingSpell != null)
+            {
+                return GivingSpell.SourceCastableSpell.CanReactWith(GivingSpell, ReactionSkill, Reactor, MomentRequirementName, Trigger);
+            }
+
             if (ReactionSpell == null)
             {
                 return ReactionSkill.CanAddSkillEffectsToTarget(MomentRequirementName);
@@ -32,9 +114,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ReactionSpell.CanCastAsReaction(Fight, ReactionSkill, MomentRequirementName, Trigger);
         }
 
-        // True while the creature still has the reaction, as when the answer to its offer comes later: a trait still gives it the skill, or it still knows the spell.
+        // True while the creature still has the reaction, as when the answer to its offer comes later: a trait or a lasting spell still gives it the skill,
+        // or it still knows the spell.
         public bool IsKept()
         {
+            if (GivingSpell != null)
+            {
+                return GivingSpell.SpellUser.ActiveSpells.IsLasting(GivingSpell);
+            }
+
             if (ReactionSpell == null)
             {
                 return Reactor.GetTraitSkills().Contains(ReactionSkill);
@@ -107,8 +195,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ReactionSpell.IsReactionWorthAI(Fight, ReactionSkill, MomentRequirementName, Trigger);
         }
 
-        // Uses the reaction once it was spent: the skill of a trait acts at the moment, and a spell is cast at the creature given as the reaction to what triggered it.
-        // Returns the spell's cast, which the offer waits for (EncounterReactionFollowUp). Null for a trait's reaction, or a spell that wasn't cast.
+        // Uses the reaction once it was spent: the skill of a trait acts at the moment, that of a lasting spell in the spell's context, and a reaction spell is cast
+        // at the creature given as the reaction to what triggered it. Returns the cast, or the save or attack the lasting spell starts, which the offer waits for
+        // (EncounterReactionFollowUp). Null for a trait's reaction, or a spell that wasn't cast.
         public EncounterSequence Activate(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger, PlayerCharacter CastTarget)
         {
             return Activate(Fight, MomentRequirementName, Trigger, CastTarget, null);
@@ -117,6 +206,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // DestinationChoice: where a reaction spell that teleports its user sends it (SpaceChoice). Null for a reaction without one.
         public EncounterSequence Activate(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger, PlayerCharacter CastTarget, SpaceChoice DestinationChoice)
         {
+            if (GivingSpell != null)
+            {
+                return GivingSpell.SourceCastableSpell.ReactWith(Fight, GivingSpell, ReactionSkill, Reactor, MomentRequirementName, Trigger);
+            }
+
             if (ReactionSpell == null)
             {
                 ReactionSkill.AddSkillEffectsToTarget(MomentRequirementName);

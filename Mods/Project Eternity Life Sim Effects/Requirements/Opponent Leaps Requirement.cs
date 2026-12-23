@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
-            LifeSimMovementReactionContext ReactionContext = Params.MovementReactionContext;
+            LifeSimWatcherReactionContext ReactionContext = Params.WatcherReactionContext;
             return ReactionContext.IsLeap && ReactionContext.StartsMoveAction;
         }
 

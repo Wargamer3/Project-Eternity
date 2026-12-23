@@ -5,21 +5,11 @@ using Microsoft.Xna.Framework;
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// What the floors of one dungeon are built from: the map parts of each run of floors, the monsters each floor can hold and the keys that
-    /// open their gates, then the fixed map of the boss's floor that follows them.
+    /// What the floors of one dungeon are built from: the map parts of each run of floors and the keys that open their gates, then the
+    /// fixed map of the boss's floor that follows them. The monsters of the floors are in the dungeon's file (DungeonDefinition).
     /// </summary>
     public class DungeonFloorSetup
     {
-        /// <summary>
-        /// The game arranges 15 monsters on a floor (BtArrengeMonstor).
-        /// </summary>
-        public const int DefaultMonsterCount = 15;
-
-        /// <summary>
-        /// GAME_TASK_URA_SWAP: ArrangementPos lays out 8 monsters on a back floor (and 15 again on the floor it leaves for).
-        /// </summary>
-        public const int BackFloorMonsterCount = 8;
-
         /// <summary>
         /// The dungeons' numbers in the game (selectMapNo), which the entrance board and the floor titles go by.
         /// </summary>
@@ -27,6 +17,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int WiseOwlForestNumber = 1;
         public const int ShipwreckNumber = 2;
         public const int SunMoonTempleNumber = 3;
+
+        /// <summary>
+        /// How many floors each dungeon has before its boss's (maxFloorTbl, less that one).
+        /// </summary>
+        private const int DivineBeastCaveFloorCount = 14;
+        private const int WiseOwlForestFloorCount = 16;
+        private const int ShipwreckFloorCount = 17;
+        private const int SunMoonTempleFloorCount = 17;
+        private const int MoonSeaFloorCount = 14;
+        private const int GalleryOfTimeFloorCount = 24;
+        private const int DemonShaftFloorCount = 99;
 
         /// <summary>
         /// The first dungeon's map as _MAP_JUMP takes it, counted from 1 (map 200 counted from 0).
@@ -191,111 +192,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly Vector3 DivineBeastCaveArrivalOffset = new Vector3(0f, 0f, 40f);
 
         /// <summary>
-        /// Where the forest's fight starts: after the cutscene of event 500, Toan stands at (0, 60, -300) (_ASQ_SET_POS).
-        /// </summary>
-
-        /// <summary>
-        /// The monsters of each floor of the Divine Beast Cave, from the rows of BtEnemyLayout00 (monster numbers 52, 1, 3 and so on).
-        /// Floor 8 lays out no monster. Floor 15, Dran's, is the boss floor.
-        /// </summary>
-        private static readonly string[][] ArrayDivineBeastCaveMonsterPath =
-        {
-            new string[] { "Cave Bat", "Skelton Soldier", "Dasher" },
-            new string[] { "Cave Bat", "Skelton Soldier", "Dasher", "Yammich" },
-            new string[] { "Cave Bat", "Skelton Soldier", "Dasher", "Statue", "StatueDog" },
-            new string[] { "Skelton Soldier" },
-            new string[] { "Cave Bat", "Dasher", "Statue", "StatueDog", "Yammich" },
-            new string[] { "Cave Bat", "Skelton Soldier", "Statue", "Mimic" },
-            new string[] { "Cave Bat", "Skelton Soldier", "Ghost", "Opar", "Master Jacket" },
-            new string[] { },
-            new string[] { "Cave Bat", "Ghost", "Statue", "StatueDog", "Mimic" },
-            new string[] { "Cave Bat", "Dasher", "Ghost", "Master Jacket", "Rockanoff" },
-            new string[] { "Cave Bat", "Dasher", "Opar", "Master Jacket", "Dragon" },
-            new string[] { "Cave Bat", "Statue", "Master Jacket", "King Mimic", "Rockanoff" },
-            new string[] { "Cave Bat", "Opar", "Master Jacket", "Rockanoff", "Dragon" },
-            new string[] { "Cave Bat", "Ghost", "King Mimic", "Rockanoff", "Dragon" },
-        };
-
-        /// <summary>
-        /// The monsters of each back floor of the Divine Beast Cave, from the rows of BtUraEnemyLayout00. The back floors of floors 4 and 8
-        /// lay out no monster.
-        /// </summary>
-        private static readonly string[][] ArrayDivineBeastCaveBackFloorMonsterPath =
-        {
-            new string[] { "Skelton Soldier", "Ghost", "Yammich" },
-            new string[] { "Skelton Soldier", "Ghost" },
-            new string[] { "Skelton Soldier", "Ghost" },
-            new string[] { },
-            new string[] { "Mimic", "King Mimic" },
-            new string[] { "Statue", "StatueDog" },
-            new string[] { "Dasher", "Rockanoff" },
-            new string[] { },
-            new string[] { "Cave Bat" },
-            new string[] { "Mimic", "King Mimic", "Rockanoff" },
-            new string[] { "Ghost", "Mimic", "Master Jacket" },
-            new string[] { "Cave Bat", "Dragon" },
-            new string[] { "Mimic", "King Mimic" },
-            new string[] { "Rockanoff" },
-        };
-
-        /// <summary>
         /// The tram at the way to the back floor (part 40), as program 200 takes hold of it: its doors, the cart and its wheels, the lamp lit
         /// and unlit. The cfg switches light_on off as the floor starts.
         /// </summary>
         private static readonly string[] ArrayDivineBeastCaveBackFloorEntranceObjectName = { "udoor_l", "udoor_r", "d01mob", "light_on", "light_off", "tire01", "tire02" };
 
         /// <summary>
-        /// The monsters of each back floor of the Wise Owl Forest, from the rows of BtUraEnemyLayout01. The back floor of floor 9 lays out no
-        /// monster.
-        /// </summary>
-        private static readonly string[][] ArrayWiseOwlForestBackFloorMonsterPath =
-        {
-            new string[] { "Cannibal Plant", "Hornet" },
-            new string[] { "Earth Digger" },
-            new string[] { "Fli Fli", "Witch Illza" },
-            new string[] { "Mimic (71)", "King Mimic (70)" },
-            new string[] { "Fli Fli", "Witch Illza", "Halloween" },
-            new string[] { "Thursday", "Tuesday", "Monday", "Sunday" },
-            new string[] { "Earth Digger", "KingPrickly" },
-            new string[] { "Mimic (71)", "King Mimic (70)" },
-            new string[] { },
-            new string[] { "Werewolf" },
-            new string[] { "Halloween" },
-            new string[] { "Cannibal Plant", "Fli Fli" },
-            new string[] { "Thursday", "Tuesday", "Monday", "Sunday", "Halloween" },
-            new string[] { "Earth Digger" },
-            new string[] { "Mimic (71)", "King Mimic (70)" },
-            new string[] { "Saturday", "Friday", "Thursday", "Wednesday" },
-        };
-
-        /// <summary>
         /// The forest's raft at the way to the back floor, as program 200 takes hold of it: the raft (d02mob) and o11_ha.
         /// </summary>
         private static readonly string[] ArrayWiseOwlForestBackFloorEntranceObjectName = { "d02mob", "o11_ha" };
-
-        /// <summary>
-        /// The monsters of each floor of the Wise Owl Forest, from the rows of BtEnemyLayout01 (monster numbers 8, 16, 15 and so on; the
-        /// forest's mimics are numbers 71 and 70). Floor 9 lays out no monster. Floor 17, Masterutan's, is the boss floor.
-        /// </summary>
-        private static readonly string[][] ArrayWiseOwlForestMonsterPath =
-        {
-            new string[] { "Cannibal Plant", "Saturday", "Friday", "Thursday", "Wednesday" },
-            new string[] { "Cannibal Plant", "Tuesday", "Monday", "Fli Fli" },
-            new string[] { "Cannibal Plant", "Thursday", "Sunday", "Hornet", "KingPrickly" },
-            new string[] { "Thursday", "Sunday", "Fli Fli", "Hornet", "KingPrickly" },
-            new string[] { "Cannibal Plant", "Friday", "Wednesday", "Mimic (71)", "HaleyHoley" },
-            new string[] { "Saturday", "Thursday", "Fli Fli", "Hornet", "Witch Illza" },
-            new string[] { "Wednesday", "Tuesday", "Monday", "Sunday", "Witch Illza" },
-            new string[] { "Fli Fli", "Hornet", "Mimic (71)", "Witch Illza", "KingPrickly" },
-            new string[] { },
-            new string[] { "Cannibal Plant", "Hornet", "Mimic (71)", "Earth Digger", "HaleyHoley" },
-            new string[] { "Fli Fli", "Witch Illza", "Earth Digger", "Halloween", "HaleyHoley" },
-            new string[] { "Hornet", "Witch Illza", "Earth Digger", "King Mimic (70)" },
-            new string[] { "Cannibal Plant", "Fli Fli", "Earth Digger" },
-            new string[] { "Sunday", "Witch Illza", "Halloween", "Werewolf" },
-            new string[] { "Thursday", "Hornet", "Halloween", "King Mimic (70)", "KingPrickly" },
-            new string[] { "Witch Illza", "Earth Digger", "Halloween", "King Mimic (70)", "Werewolf" },
-        };
 
         /// <summary>
         /// The Shipwreck's zones: its floor start makes floor 5 a zone for Xiao and floor 12 one for Ruby (cur_floor 4 and 11), after summoning
@@ -419,55 +324,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int TurtleRideSceneMap = 40;
         private const int MoonOrbVisionSceneMap = 44;
         private const int KingHouseSceneMap = 47;
-
-        /// <summary>
-        /// The monsters of each floor of the Shipwreck, from the rows of BtEnemyLayout02 (monster numbers 24, 19 and so on; its mimics are
-        /// numbers 73 and 72). Floor 18, the Ice Queen's, is the boss floor.
-        /// </summary>
-        private static readonly string[][] ArrayShipwreckMonsterPath =
-        {
-            new string[] { "Corcea", "Gunny" },
-            new string[] { "Corcea", "Gunny", "Cursed Rose" },
-            new string[] { "Corcea", "Gunny", "Cursed Rose" },
-            new string[] { "Corcea", "Gunny", "Cursed Rose", "Mimic (73)" },
-            new string[] { "Corcea", "Gunny", "Mimic (73)" },
-            new string[] { "Corcea", "Cursed Rose", "Mimic (73)", "Gyon" },
-            new string[] { "Gunny", "Cursed Rose", "Gyon", "Sam" },
-            new string[] { "Mimic (73)", "Gyon", "Sam", "Captain" },
-            new string[] { "Corcea", "Captain", "Pirate's Chariot" },
-            new string[] { "Gunny", "Cursed Rose", "Captain", "Pirate's Chariot" },
-            new string[] { "Corcea", "Gyon", "Pirate's Chariot", "King Mimic (72)" },
-            new string[] { "Cursed Rose", "Mimic (73)", "Captain", "King Mimic (72)" },
-            new string[] { "Mimic (73)", "Captain", "Pirate's Chariot", "Auntie Medu" },
-            new string[] { "Sam", "King Mimic (72)", "Auntie Medu", "Mask of Prajna" },
-            new string[] { "Gyon", "Captain", "Auntie Medu", "Mask of Prajna" },
-            new string[] { "Cursed Rose", "Captain", "Pirate's Chariot", "Mask of Prajna" },
-            new string[] { "Pirate's Chariot", "King Mimic (72)", "Auntie Medu", "Mask of Prajna" },
-        };
-
-        /// <summary>
-        /// The monsters of each back floor of the Shipwreck, from the rows of BtUraEnemyLayout02. The back floor of floor 9 lays out no monster.
-        /// </summary>
-        private static readonly string[][] ArrayShipwreckBackFloorMonsterPath =
-        {
-            new string[] { "Gunny", "Gyon" },
-            new string[] { "Corcea", "Captain" },
-            new string[] { "Cursed Rose", "Captain" },
-            new string[] { "Sam", "Mask of Prajna" },
-            new string[] { "Pirate's Chariot", "Mask of Prajna" },
-            new string[] { "Mimic (73)", "King Mimic (72)" },
-            new string[] { "Cursed Rose", "Auntie Medu" },
-            new string[] { "Gyon", "Auntie Medu" },
-            new string[] { },
-            new string[] { "Mimic (73)", "King Mimic (72)" },
-            new string[] { "Sam", "Mask of Prajna" },
-            new string[] { "Pirate's Chariot", "Mask of Prajna" },
-            new string[] { "Corcea", "Cursed Rose" },
-            new string[] { "Mask of Prajna" },
-            new string[] { "Gyon", "Auntie Medu" },
-            new string[] { "Mimic (73)", "King Mimic (72)" },
-            new string[] { "Corcea", "Captain", "Pirate's Chariot" },
-        };
 
         /// <summary>
         /// The Shipwreck's way to the back floor, as program 200 takes it: the anglerfish's part d03o11_1, whose frame is the scene's world coord.
@@ -633,56 +489,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             "out_door_l_a", "out_door_r_a", "boss_door_l", "boss_door_r", "boss_door_al", "boss_door_ar" };
 
         /// <summary>
-        /// The monsters of each floor of the Sun and Moon Temple, from the rows of BtEnemyLayout03 (monster numbers 44, 50 and so on; its mimics
-        /// are numbers 32 and 31). Floor 18, the King's Curse's, is the boss floor: the coffin (81) and its spirit (82).
-        /// </summary>
-        private static readonly string[][] ArraySunMoonTempleMonsterPath =
-        {
-            new string[] { "Mummy", "Phantom" },
-            new string[] { "Mummy", "Phantom", "Bomber Head" },
-            new string[] { "Mummy", "Phantom", "Bomber Head", "Mimic (32)" },
-            new string[] { "Phantom", "Bomber Head", "Mimic (32)", "Golem" },
-            new string[] { "Mummy", "Mimic (32)", "Golem" },
-            new string[] { "Mummy", "Phantom", "Golem", "Mr. Blare" },
-            new string[] { "Bomber Head", "Mimic (32)", "Golem", "Crabby Hermit" },
-            new string[] { "Bomber Head", "Mr. Blare" },
-            new string[] { "Gol", "Sil" },
-            new string[] { "Phantom", "Bomber Head", "Golem", "Dune" },
-            new string[] { "Mimic (32)", "Crabby Hermit", "Dune" },
-            new string[] { "Mummy", "Golem", "Dune", "King Mimic (31)" },
-            new string[] { "Phantom", "Bomber Head", "Mr. Blare", "Dune" },
-            new string[] { "Mimic (32)", "Golem", "Crabby Hermit", "King Mimic (31)", "Blue Dragon" },
-            new string[] { "Phantom", "Bomber Head", "Dune", "Steel Giant" },
-            new string[] { "Mimic (32)", "King Mimic (31)" },
-            new string[] { "Dune", "King Mimic (31)", "Blue Dragon", "Steel Giant" },
-        };
-
-        /// <summary>
-        /// The monsters of each back floor of the Sun and Moon Temple, from the rows of BtUraEnemyLayout03. The back floor of floor 9 lays out no
-        /// monster.
-        /// </summary>
-        private static readonly string[][] ArraySunMoonTempleBackFloorMonsterPath =
-        {
-            new string[] { "Golem" },
-            new string[] { "Phantom", "Crabby Hermit", "Dune" },
-            new string[] { "Mimic (32)", "King Mimic (31)" },
-            new string[] { "Bomber Head", "Mr. Blare" },
-            new string[] { "Golem", "Dune", "Steel Giant" },
-            new string[] { "Crabby Hermit", "Dune" },
-            new string[] { "Bomber Head", "Mr. Blare" },
-            new string[] { "Mimic (32)", "King Mimic (31)" },
-            new string[] { },
-            new string[] { "Bomber Head", "Steel Giant" },
-            new string[] { "Bomber Head" },
-            new string[] { "Bomber Head", "Steel Giant" },
-            new string[] { "Bomber Head", "Mr. Blare" },
-            new string[] { "Mummy" },
-            new string[] { "Phantom" },
-            new string[] { "Mimic (32)", "King Mimic (31)" },
-            new string[] { "Blue Dragon" },
-        };
-
-        /// <summary>
         /// The Sun and Moon Temple's way to the back floor, as program 200 and the coffin's ride (F_32294) take hold of it: the stone door udoor,
         /// stop, the quicksand's omote and gyaku, and the coffin raft d04mob.
         /// </summary>
@@ -777,45 +583,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             "boss_door2_l", "boss_door2_r", "boss_door2_al", "boss_door2_ar", "boss_door2_vl", "boss_door2_vr", "cyl10", "cyl11" };
 
         /// <summary>
-        /// BtEnemyLayout04 and BtUraEnemyLayout04 by floor (floor 8 is Osmond's), the mimics 34 and 33.
-        /// </summary>
-        private static readonly string[][] ArrayMoonSeaMonsterPath =
-        {
-            new string[] { "Hell Pockle", "Moon Bug", "Witch Hellza" },
-            new string[] { "Hell Pockle", "Moon Bug", "Witch Hellza", "Space Gyon" },
-            new string[] { "Hell Pockle", "Moon Bug", "Space Gyon", "Mimic (34)" },
-            new string[] { "Moon Bug", "Witch Hellza", "Space Gyon", "Mimic (34)" },
-            new string[] { "Hell Pockle", "Moon Digger" },
-            new string[] { "Witch Hellza", "Space Gyon", "Mimic (34)", "White Fang" },
-            new string[] { "Moon Bug", "Moon Digger", "White Fang", "Vulcan" },
-            new string[] { },
-            new string[] { "Space Gyon", "Moon Digger", "Vulcan", "King Mimic (33)" },
-            new string[] { "Moon Digger", "White Fang", "Vulcan", "Titan" },
-            new string[] { "Moon Bug", "Titan" },
-            new string[] { "Witch Hellza", "Vulcan", "Titan", "Crescent Baron" },
-            new string[] { "Moon Digger", "Vulcan", "Crescent Baron", "Arthur" },
-            new string[] { "King Mimic (33)", "Titan", "Crescent Baron", "Arthur" },
-        };
-
-        private static readonly string[][] ArrayMoonSeaBackFloorMonsterPath =
-        {
-            new string[] { "Moon Digger" },
-            new string[] { "Titan", "Arthur" },
-            new string[] { "Hell Pockle", "Crescent Baron" },
-            new string[] { "Witch Hellza", "Titan" },
-            new string[] { "Moon Bug" },
-            new string[] { "Hell Pockle", "Mimic (34)", "King Mimic (33)" },
-            new string[] { "Moon Bug", "Crescent Baron" },
-            new string[] { },
-            new string[] { "Hell Pockle", "Moon Digger" },
-            new string[] { "Vulcan" },
-            new string[] { "Arthur" },
-            new string[] { "Space Gyon" },
-            new string[] { "Hell Pockle", "Mimic (34)", "King Mimic (33)" },
-            new string[] { "Witch Hellza", "White Fang", "Crescent Baron" },
-        };
-
-        /// <summary>
         /// The Gallery of Time (dungeon 6, selectMapNo 5): d06main_a on floors 1 to 6, _b 7 to 12, _c 13 to 18, _d 19 to 24, whose floors 19 to
         /// 23 are each one character's (Xiao, Goro, Ruby, Ungaga, Osmond, after _SET_MAIN_CHR2); the Dark Genie on 25. Its floors are named by
         /// year (kYearFloorTable, BtGetFloorLevel) in the title, on the entrance board and in the floor's message.
@@ -854,65 +621,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The painting's carpet (part 40, map character 0, jutan.chr), which the Flapping Duster lifts (program 200) and flies to the back floor.
         /// </summary>
         private static readonly string[] ArrayGalleryOfTimeBackFloorEntranceObjectName = { "jutan_a", "o11_0" };
-
-        /// <summary>
-        /// BtEnemyLayout05 and BtUraEnemyLayout05 by floor, the mimics 75 and 74.
-        /// </summary>
-        private static readonly string[][] ArrayGalleryOfTimeMonsterPath =
-        {
-            new string[] { "Evilbat", "Curse Dancer", "Dark Flower" },
-            new string[] { "Evilbat", "Curse Dancer", "Dark Flower", "Billy" },
-            new string[] { "Evilbat", "Dark Flower", "Billy", "Living Armor" },
-            new string[] { "Evilbat", "Curse Dancer", "Living Armor", "Mimic (75)" },
-            new string[] { "Curse Dancer", "Dark Flower", "Living Armor", "Rash Dasher" },
-            new string[] { "Evilbat", "Billy", "Mimic (75)", "Club" },
-            new string[] { "Evilbat", "Mimic (75)", "Rash Dasher", "Heart" },
-            new string[] { "Dark Flower", "Billy", "Living Armor", "Diamond" },
-            new string[] { "Evilbat", "Dark Flower", "Rash Dasher", "Spade" },
-            new string[] { "Living Armor", "Mimic (75)", "Rash Dasher", "Joker" },
-            new string[] { "Club", "Heart", "Diamond", "Spade", "Joker" },
-            new string[] { "Rash Dasher", "Heart", "Joker", "King Mimic (74)" },
-            new string[] { "Rash Dasher", "Club", "Diamond", "Lich" },
-            new string[] { "Dark Flower", "King Mimic (74)", "Lich", "Blizzard" },
-            new string[] { "Living Armor", "Lich", "Blizzard", "Alexander" },
-            new string[] { "King Mimic (74)", "Lich", "Alexander", "Black Dragon" },
-            new string[] { "Evilbat", "Blizzard", "Alexander", "Black Dragon" },
-            new string[] { "Living Armor", "Mimic (75)", "King Mimic (74)" },
-            new string[] { "Evilbat", "Curse Dancer", "Billy", "Lich" },
-            new string[] { "Dark Flower", "Living Armor", "Rash Dasher", "Black Dragon" },
-            new string[] { "Evilbat", "Billy", "Heart", "Blizzard" },
-            new string[] { "Joker", "King Mimic (74)", "Alexander", "Black Dragon" },
-            new string[] { "Club", "Heart", "Diamond", "Spade", "Joker" },
-            new string[] { "Lich", "Blizzard", "Alexander", "Black Dragon" },
-        };
-
-        private static readonly string[][] ArrayGalleryOfTimeBackFloorMonsterPath =
-        {
-            new string[] { "Heart", "Lich" },
-            new string[] { "Living Armor", "Alexander" },
-            new string[] { "Evilbat", "Black Dragon" },
-            new string[] { "Evilbat", "Dark Flower" },
-            new string[] { "Living Armor", "Mimic (75)", "King Mimic (74)", "Alexander" },
-            new string[] { "Rash Dasher", "Blizzard", "Alexander", "Black Dragon" },
-            new string[] { "Living Armor", "Alexander" },
-            new string[] { "Evilbat", "Black Dragon" },
-            new string[] { "Living Armor", "Alexander" },
-            new string[] { "Evilbat", "Dark Flower" },
-            new string[] { "Living Armor", "Mimic (75)", "King Mimic (74)", "Alexander" },
-            new string[] { "Rash Dasher", "Blizzard", "Alexander", "Black Dragon" },
-            new string[] { "Evilbat", "Black Dragon" },
-            new string[] { "Curse Dancer", "Billy" },
-            new string[] { "Living Armor", "Mimic (75)", "King Mimic (74)", "Alexander" },
-            new string[] { "Evilbat" },
-            new string[] { "Evilbat", "Dark Flower" },
-            new string[] { "Mimic (75)", "Diamond", "King Mimic (74)" },
-            new string[] { "Mimic (75)", "Club", "King Mimic (74)" },
-            new string[] { "Mimic (75)", "Heart", "King Mimic (74)" },
-            new string[] { "Mimic (75)", "Spade", "King Mimic (74)" },
-            new string[] { "Mimic (75)", "Joker", "King Mimic (74)" },
-            new string[] { "Club", "Heart", "Diamond", "Spade", "Joker" },
-            new string[] { "Evilbat" },
-        };
 
         /// <summary>
         /// The Dark Genie's chamber (d06boss), row 24 of BtEnemyLayout05: the Genie, its left and right hands, its light, wind, beams and
@@ -1040,216 +748,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly string[] ArrayDemonShaftEntranceObjectName = { "fly" };
 
         /// <summary>
-        /// BtEnemyLayout06 and BtUraEnemyLayout06 by floor: five 20-floor blocks of the stronger copies, four monsters a row.
-        /// </summary>
-        private static readonly string[][] ArrayDemonShaftMonsterPath =
-        {
-            new string[] { "Mummy (119)", "Gemron", "Sil (115)", "Nikapous" },
-            new string[] { "Mummy (119)", "Halloween (116)", "Master Jacket (117)", "Vulcan (118)" },
-            new string[] { "Halloween (116)", "Diamond (120)", "White Fang (113)", "Arthur (114)" },
-            new string[] { "Diamond (120)", "Gemron", "Sil (115)", "Nikapous" },
-            new string[] { "Mummy (119)", "Gemron", "Master Jacket (117)", "Vulcan (118)" },
-            new string[] { "Halloween (116)", "Master Jacket (117)", "White Fang (113)", "Nikapous" },
-            new string[] { "Mummy (119)", "White Fang (113)", "Sil (115)", "Arthur (114)" },
-            new string[] { "Halloween (116)", "Gemron", "Sil (115)", "Vulcan (118)" },
-            new string[] { "Diamond (120)", "White Fang (113)", "Vulcan (118)", "Nikapous" },
-            new string[] { "Halloween (116)", "Gemron", "Nikapous", "Arthur (114)" },
-            new string[] { "Diamond (120)", "Master Jacket (117)", "Vulcan (118)", "Arthur (114)" },
-            new string[] { "Halloween (116)", "Gemron", "White Fang (113)", "Nikapous" },
-            new string[] { "Mummy (119)", "Master Jacket (117)", "Sil (115)", "Arthur (114)" },
-            new string[] { "Mummy (119)", "Halloween (116)", "White Fang (113)", "Vulcan (118)" },
-            new string[] { "Halloween (116)", "Diamond (120)", "Sil (115)", "Nikapous" },
-            new string[] { "Diamond (120)", "Gemron", "Nikapous", "Arthur (114)" },
-            new string[] { "Gemron", "Master Jacket (117)", "Sil (115)", "Vulcan (118)" },
-            new string[] { "Halloween (116)", "Diamond (120)", "Master Jacket (117)", "White Fang (113)" },
-            new string[] { "White Fang (113)", "Sil (115)", "Nikapous", "Arthur (114)" },
-            new string[] { "Sil (115)", "Vulcan (118)", "Nikapous", "Arthur (114)" },
-            new string[] { "Corcea (129)", "Club (128)", "Gemron (121)", "Rockanoff (124)" },
-            new string[] { "Corcea (129)", "HornHead", "Mimic (130)", "Auntie Medu (123)" },
-            new string[] { "HornHead", "Yammich (125)", "Gemron (121)", "King Mimic (131)" },
-            new string[] { "Yammich (125)", "Club (128)", "Witch Hellza (126)", "Steel Giant (127)" },
-            new string[] { "HornHead", "Club (128)", "Mimic (130)", "Rockanoff (124)" },
-            new string[] { "Yammich (125)", "Mimic (130)", "Gemron (121)", "Auntie Medu (123)" },
-            new string[] { "Corcea (129)", "Gemron (121)", "Witch Hellza (126)", "King Mimic (131)" },
-            new string[] { "HornHead", "Witch Hellza (126)", "Rockanoff (124)", "Steel Giant (127)" },
-            new string[] { "Yammich (125)", "Gemron (121)", "Rockanoff (124)", "Auntie Medu (123)" },
-            new string[] { "Club (128)", "Witch Hellza (126)", "Auntie Medu (123)", "King Mimic (131)" },
-            new string[] { "Yammich (125)", "Mimic (130)", "King Mimic (131)", "Steel Giant (127)" },
-            new string[] { "HornHead", "Gemron (121)", "Rockanoff (124)", "Steel Giant (127)" },
-            new string[] { "Corcea (129)", "Club (128)", "Witch Hellza (126)", "Auntie Medu (123)" },
-            new string[] { "Corcea (129)", "HornHead", "Rockanoff (124)", "Steel Giant (127)" },
-            new string[] { "HornHead", "Yammich (125)", "Auntie Medu (123)", "Steel Giant (127)" },
-            new string[] { "Yammich (125)", "Club (128)", "Auntie Medu (123)", "King Mimic (131)" },
-            new string[] { "Club (128)", "Mimic (130)", "Rockanoff (124)", "Steel Giant (127)" },
-            new string[] { "Mimic (130)", "Gemron (121)", "Rockanoff (124)", "Auntie Medu (123)" },
-            new string[] { "HornHead", "Gemron (121)", "Witch Hellza (126)", "Steel Giant (127)" },
-            new string[] { "Rockanoff (124)", "Auntie Medu (123)", "King Mimic (131)", "Steel Giant (127)" },
-            new string[] { "Captain (140)", "Spade (138)", "Gemron (132)", "Gol (135)" },
-            new string[] { "Captain (140)", "Cave Bat (134)", "Mimic (141)", "Bishop Q" },
-            new string[] { "Cave Bat (134)", "Gyon (137)", "Gemron (132)", "King Mimic (142)" },
-            new string[] { "Gyon (137)", "Spade (138)", "Rash Dasher (139)", "Mask of Prajna (136)" },
-            new string[] { "Cave Bat (134)", "Spade (138)", "Mimic (141)", "Gol (135)" },
-            new string[] { "Gyon (137)", "Mimic (141)", "Gemron (132)", "Bishop Q" },
-            new string[] { "Captain (140)", "Gemron (132)", "Rash Dasher (139)", "King Mimic (142)" },
-            new string[] { "Cave Bat (134)", "Rash Dasher (139)", "Gol (135)", "Mask of Prajna (136)" },
-            new string[] { "Gyon (137)", "Gemron (132)", "Gol (135)", "Bishop Q" },
-            new string[] { "Spade (138)", "Rash Dasher (139)", "Bishop Q", "King Mimic (142)" },
-            new string[] { "Gyon (137)", "Mimic (141)", "King Mimic (142)", "Mask of Prajna (136)" },
-            new string[] { "Cave Bat (134)", "Gemron (132)", "Gol (135)", "Mask of Prajna (136)" },
-            new string[] { "Captain (140)", "Spade (138)", "Rash Dasher (139)", "Bishop Q" },
-            new string[] { "Captain (140)", "Cave Bat (134)", "Gol (135)", "Mask of Prajna (136)" },
-            new string[] { "Cave Bat (134)", "Gyon (137)", "Bishop Q", "Mask of Prajna (136)" },
-            new string[] { "Gyon (137)", "Spade (138)", "Bishop Q", "King Mimic (142)" },
-            new string[] { "Spade (138)", "Mimic (141)", "Gol (135)", "Mask of Prajna (136)" },
-            new string[] { "Mimic (141)", "Gemron (132)", "Gol (135)", "Bishop Q" },
-            new string[] { "Cave Bat (134)", "Gemron (132)", "Rash Dasher (139)", "Mask of Prajna (136)" },
-            new string[] { "Gol (135)", "Bishop Q", "King Mimic (142)", "Mask of Prajna (136)" },
-            new string[] { "Bomber Head (147)", "Silver Gear", "Gemron (143)", "Pirate's Chariot (150)" },
-            new string[] { "Bomber Head (147)", "Crabby Hermit (148)", "Mimic (152)", "Space Gyon (151)" },
-            new string[] { "Crabby Hermit (148)", "Cursed Rose (149)", "Gemron (143)", "King Mimic (153)" },
-            new string[] { "Cursed Rose (149)", "Silver Gear", "Heart (146)", "Alexander (145)" },
-            new string[] { "Crabby Hermit (148)", "Silver Gear", "Mimic (152)", "Pirate's Chariot (150)" },
-            new string[] { "Cursed Rose (149)", "Mimic (152)", "Gemron (143)", "Space Gyon (151)" },
-            new string[] { "Bomber Head (147)", "Gemron (143)", "Heart (146)", "King Mimic (153)" },
-            new string[] { "Crabby Hermit (148)", "Heart (146)", "Pirate's Chariot (150)", "Alexander (145)" },
-            new string[] { "Cursed Rose (149)", "Gemron (143)", "Pirate's Chariot (150)", "Space Gyon (151)" },
-            new string[] { "Silver Gear", "Heart (146)", "Space Gyon (151)", "King Mimic (153)" },
-            new string[] { "Cursed Rose (149)", "Mimic (152)", "King Mimic (153)", "Alexander (145)" },
-            new string[] { "Crabby Hermit (148)", "Gemron (143)", "Pirate's Chariot (150)", "Alexander (145)" },
-            new string[] { "Bomber Head (147)", "Silver Gear", "Heart (146)", "Space Gyon (151)" },
-            new string[] { "Bomber Head (147)", "Crabby Hermit (148)", "Pirate's Chariot (150)", "Alexander (145)" },
-            new string[] { "Crabby Hermit (148)", "Cursed Rose (149)", "Space Gyon (151)", "Alexander (145)" },
-            new string[] { "Cursed Rose (149)", "Silver Gear", "Space Gyon (151)", "King Mimic (153)" },
-            new string[] { "Silver Gear", "Mimic (152)", "Pirate's Chariot (150)", "Alexander (145)" },
-            new string[] { "Mimic (152)", "Gemron (143)", "Pirate's Chariot (150)", "Space Gyon (151)" },
-            new string[] { "Crabby Hermit (148)", "Gemron (143)", "Heart (146)", "Alexander (145)" },
-            new string[] { "Pirate's Chariot (150)", "Space Gyon (151)", "King Mimic (153)", "Alexander (145)" },
-            new string[] { "Living Armor (162)", "StatueDog (158)", "Gemron (154)", "Joker (159)" },
-            new string[] { "Living Armor (162)", "Evilbat (156)", "Mimic (163)", "Gacious (155)" },
-            new string[] { "Evilbat (156)", "Lich (160)", "Gemron (154)", "King Mimic (164)" },
-            new string[] { "Lich (160)", "StatueDog (158)", "Titan (161)", "Crescent Baron (157)" },
-            new string[] { "Evilbat (156)", "StatueDog (158)", "Mimic (163)", "Joker (159)" },
-            new string[] { "Lich (160)", "Mimic (163)", "Gemron (154)", "Gacious (155)" },
-            new string[] { "Living Armor (162)", "Gemron (154)", "Titan (161)", "King Mimic (164)" },
-            new string[] { "Evilbat (156)", "Titan (161)", "Joker (159)", "Crescent Baron (157)" },
-            new string[] { "Lich (160)", "Gemron (154)", "Joker (159)", "Gacious (155)" },
-            new string[] { "StatueDog (158)", "Titan (161)", "Gacious (155)", "King Mimic (164)" },
-            new string[] { "Lich (160)", "Mimic (163)", "King Mimic (164)", "Crescent Baron (157)" },
-            new string[] { "Evilbat (156)", "Gemron (154)", "Joker (159)", "Crescent Baron (157)" },
-            new string[] { "Living Armor (162)", "StatueDog (158)", "Titan (161)", "Gacious (155)" },
-            new string[] { "Evilbat (156)", "Titan (161)", "Joker (159)", "Crescent Baron (157)" },
-            new string[] { "Evilbat (156)", "Lich (160)", "Gacious (155)", "Crescent Baron (157)" },
-            new string[] { "Lich (160)", "StatueDog (158)", "Gacious (155)", "King Mimic (164)" },
-            new string[] { "StatueDog (158)", "Mimic (163)", "Joker (159)", "Crescent Baron (157)" },
-            new string[] { "Mimic (163)", "Gemron (154)", "Joker (159)", "Gacious (155)" },
-            new string[] { "Joker (159)", "Gacious (155)", "King Mimic (164)", "Crescent Baron (157)" },
-        };
-
-        private static readonly string[][] ArrayDemonShaftBackFloorMonsterPath =
-        {
-            new string[] { "Diamond (120)", "Gemron", "Nikapous", "Arthur (114)" },
-            new string[] { "Gemron", "Master Jacket (117)", "Sil (115)", "Vulcan (118)" },
-            new string[] { "Halloween (116)", "Diamond (120)", "Master Jacket (117)", "White Fang (113)" },
-            new string[] { "White Fang (113)", "Sil (115)", "Nikapous", "Arthur (114)" },
-            new string[] { "Sil (115)", "Vulcan (118)", "Nikapous", "Arthur (114)" },
-            new string[] { "Mummy (119)", "Gemron", "Sil (115)", "Nikapous" },
-            new string[] { "Mummy (119)", "Halloween (116)", "Master Jacket (117)", "Vulcan (118)" },
-            new string[] { "Halloween (116)", "Diamond (120)", "White Fang (113)", "Arthur (114)" },
-            new string[] { "Diamond (120)", "Gemron", "Sil (115)", "Nikapous" },
-            new string[] { "Mummy (119)", "Gemron", "Master Jacket (117)", "Vulcan (118)" },
-            new string[] { "Halloween (116)", "Master Jacket (117)", "White Fang (113)", "Nikapous" },
-            new string[] { "Mummy (119)", "White Fang (113)", "Sil (115)", "Arthur (114)" },
-            new string[] { "Halloween (116)", "Gemron", "Sil (115)", "Vulcan (118)" },
-            new string[] { "Diamond (120)", "White Fang (113)", "Vulcan (118)", "Nikapous" },
-            new string[] { "Halloween (116)", "Gemron", "Nikapous", "Arthur (114)" },
-            new string[] { "Diamond (120)", "Master Jacket (117)", "Vulcan (118)", "Arthur (114)" },
-            new string[] { "Halloween (116)", "Gemron", "White Fang (113)", "Nikapous" },
-            new string[] { "Mummy (119)", "Master Jacket (117)", "Sil (115)", "Arthur (114)" },
-            new string[] { "Mummy (119)", "Halloween (116)", "White Fang (113)", "Vulcan (118)" },
-            new string[] { "Halloween (116)", "Diamond (120)", "Sil (115)", "Nikapous" },
-            new string[] { "Club (128)", "Mimic (130)", "Rockanoff (124)", "Steel Giant (127)" },
-            new string[] { "Mimic (130)", "Gemron (121)", "Rockanoff (124)", "Auntie Medu (123)" },
-            new string[] { "HornHead", "Gemron (121)", "Witch Hellza (126)", "Steel Giant (127)" },
-            new string[] { "Rockanoff (124)", "Auntie Medu (123)", "King Mimic (131)", "Steel Giant (127)" },
-            new string[] { "Corcea (129)", "Club (128)", "Gemron (121)", "Rockanoff (124)" },
-            new string[] { "Corcea (129)", "HornHead", "Mimic (130)", "Auntie Medu (123)" },
-            new string[] { "HornHead", "Yammich (125)", "Gemron (121)", "King Mimic (131)" },
-            new string[] { "Yammich (125)", "Club (128)", "Witch Hellza (126)", "Steel Giant (127)" },
-            new string[] { "HornHead", "Club (128)", "Mimic (130)", "Rockanoff (124)" },
-            new string[] { "Yammich (125)", "Mimic (130)", "Gemron (121)", "Auntie Medu (123)" },
-            new string[] { "Corcea (129)", "Gemron (121)", "Witch Hellza (126)", "King Mimic (131)" },
-            new string[] { "HornHead", "Witch Hellza (126)", "Rockanoff (124)", "Steel Giant (127)" },
-            new string[] { "Yammich (125)", "Gemron (121)", "Rockanoff (124)", "Auntie Medu (123)" },
-            new string[] { "Club (128)", "Witch Hellza (126)", "Auntie Medu (123)", "King Mimic (131)" },
-            new string[] { "Yammich (125)", "Mimic (130)", "King Mimic (131)", "Steel Giant (127)" },
-            new string[] { "HornHead", "Gemron (121)", "Rockanoff (124)", "Steel Giant (127)" },
-            new string[] { "Corcea (129)", "Club (128)", "Witch Hellza (126)", "Auntie Medu (123)" },
-            new string[] { "Corcea (129)", "HornHead", "Rockanoff (124)", "Steel Giant (127)" },
-            new string[] { "HornHead", "Yammich (125)", "Auntie Medu (123)", "Steel Giant (127)" },
-            new string[] { "Yammich (125)", "Club (128)", "Auntie Medu (123)", "King Mimic (131)" },
-            new string[] { "Gyon (137)", "Spade (138)", "Bishop Q", "King Mimic (142)" },
-            new string[] { "Spade (138)", "Mimic (141)", "Gol (135)", "Mask of Prajna (136)" },
-            new string[] { "Mimic (141)", "Gemron (132)", "Gol (135)", "Bishop Q" },
-            new string[] { "Cave Bat (134)", "Gemron (132)", "Rash Dasher (139)", "Mask of Prajna (136)" },
-            new string[] { "Gol (135)", "Bishop Q", "King Mimic (142)", "Mask of Prajna (136)" },
-            new string[] { "Captain (140)", "Spade (138)", "Gemron (132)", "Gol (135)" },
-            new string[] { "Captain (140)", "Cave Bat (134)", "Mimic (141)", "Bishop Q" },
-            new string[] { "Cave Bat (134)", "Gyon (137)", "Gemron (132)", "King Mimic (142)" },
-            new string[] { "Gyon (137)", "Spade (138)", "Rash Dasher (139)", "Mask of Prajna (136)" },
-            new string[] { "Cave Bat (134)", "Spade (138)", "Mimic (141)", "Gol (135)" },
-            new string[] { "Gyon (137)", "Mimic (141)", "Gemron (132)", "Bishop Q" },
-            new string[] { "Captain (140)", "Gemron (132)", "Rash Dasher (139)", "King Mimic (142)" },
-            new string[] { "Cave Bat (134)", "Rash Dasher (139)", "Gol (135)", "Mask of Prajna (136)" },
-            new string[] { "Gyon (137)", "Gemron (132)", "Gol (135)", "Bishop Q" },
-            new string[] { "Spade (138)", "Rash Dasher (139)", "Bishop Q", "King Mimic (142)" },
-            new string[] { "Gyon (137)", "Mimic (141)", "King Mimic (142)", "Mask of Prajna (136)" },
-            new string[] { "Cave Bat (134)", "Gemron (132)", "Gol (135)", "Mask of Prajna (136)" },
-            new string[] { "Captain (140)", "Spade (138)", "Rash Dasher (139)", "Bishop Q" },
-            new string[] { "Captain (140)", "Cave Bat (134)", "Gol (135)", "Mask of Prajna (136)" },
-            new string[] { "Cave Bat (134)", "Gyon (137)", "Bishop Q", "Mask of Prajna (136)" },
-            new string[] { "Cursed Rose (149)", "Silver Gear", "Space Gyon (151)", "King Mimic (153)" },
-            new string[] { "Silver Gear", "Mimic (152)", "Pirate's Chariot (150)", "Alexander (145)" },
-            new string[] { "Mimic (152)", "Gemron (143)", "Pirate's Chariot (150)", "Space Gyon (151)" },
-            new string[] { "Crabby Hermit (148)", "Gemron (143)", "Heart (146)", "Alexander (145)" },
-            new string[] { "Pirate's Chariot (150)", "Space Gyon (151)", "King Mimic (153)", "Alexander (145)" },
-            new string[] { "Bomber Head (147)", "Silver Gear", "Gemron (143)", "Pirate's Chariot (150)" },
-            new string[] { "Bomber Head (147)", "Crabby Hermit (148)", "Mimic (152)", "Space Gyon (151)" },
-            new string[] { "Crabby Hermit (148)", "Cursed Rose (149)", "Gemron (143)", "King Mimic (153)" },
-            new string[] { "Cursed Rose (149)", "Silver Gear", "Heart (146)", "Alexander (145)" },
-            new string[] { "Crabby Hermit (148)", "Silver Gear", "Mimic (152)", "Pirate's Chariot (150)" },
-            new string[] { "Cursed Rose (149)", "Mimic (152)", "Gemron (143)", "Space Gyon (151)" },
-            new string[] { "Bomber Head (147)", "Gemron (143)", "Heart (146)", "King Mimic (153)" },
-            new string[] { "Crabby Hermit (148)", "Heart (146)", "Pirate's Chariot (150)", "Alexander (145)" },
-            new string[] { "Cursed Rose (149)", "Gemron (143)", "Pirate's Chariot (150)", "Space Gyon (151)" },
-            new string[] { "Silver Gear", "Heart (146)", "Space Gyon (151)", "King Mimic (153)" },
-            new string[] { "Cursed Rose (149)", "Mimic (152)", "King Mimic (153)", "Alexander (145)" },
-            new string[] { "Crabby Hermit (148)", "Gemron (143)", "Pirate's Chariot (150)", "Alexander (145)" },
-            new string[] { "Bomber Head (147)", "Silver Gear", "Heart (146)", "Space Gyon (151)" },
-            new string[] { "Bomber Head (147)", "Crabby Hermit (148)", "Pirate's Chariot (150)", "Alexander (145)" },
-            new string[] { "Crabby Hermit (148)", "Cursed Rose (149)", "Space Gyon (151)", "Alexander (145)" },
-            new string[] { "Evilbat (156)", "Lich (160)", "Gacious (155)", "Crescent Baron (157)" },
-            new string[] { "Lich (160)", "StatueDog (158)", "Gacious (155)", "King Mimic (164)" },
-            new string[] { "StatueDog (158)", "Mimic (163)", "Joker (159)", "Crescent Baron (157)" },
-            new string[] { "Mimic (163)", "Gemron (154)", "Joker (159)", "Gacious (155)" },
-            new string[] { "Joker (159)", "Gacious (155)", "King Mimic (164)", "Crescent Baron (157)" },
-            new string[] { "Living Armor (162)", "StatueDog (158)", "Gemron (154)", "Joker (159)" },
-            new string[] { "Living Armor (162)", "Evilbat (156)", "Mimic (163)", "Gacious (155)" },
-            new string[] { "Evilbat (156)", "Lich (160)", "Gemron (154)", "King Mimic (164)" },
-            new string[] { "Lich (160)", "StatueDog (158)", "Titan (161)", "Crescent Baron (157)" },
-            new string[] { "Evilbat (156)", "StatueDog (158)", "Mimic (163)", "Joker (159)" },
-            new string[] { "Lich (160)", "Mimic (163)", "Gemron (154)", "Gacious (155)" },
-            new string[] { "Living Armor (162)", "Gemron (154)", "Titan (161)", "King Mimic (164)" },
-            new string[] { "Evilbat (156)", "Titan (161)", "Joker (159)", "Crescent Baron (157)" },
-            new string[] { "Lich (160)", "Gemron (154)", "Joker (159)", "Gacious (155)" },
-            new string[] { "StatueDog (158)", "Titan (161)", "Gacious (155)", "King Mimic (164)" },
-            new string[] { "Lich (160)", "Mimic (163)", "King Mimic (164)", "Crescent Baron (157)" },
-            new string[] { "Evilbat (156)", "Gemron (154)", "Joker (159)", "Crescent Baron (157)" },
-            new string[] { "Living Armor (162)", "StatueDog (158)", "Titan (161)", "Gacious (155)" },
-            new string[] { "Evilbat (156)", "Titan (161)", "Joker (159)", "Crescent Baron (157)" },
-        };
-
-
-        /// <summary>
         /// The dungeon's own file (.bsd): what its treasure boxes hold and where boxes and monsters stand. Its name is the dungeon's.
         /// </summary>
         public readonly string DungeonPath;
@@ -1258,7 +756,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The dungeon's number in the game (selectMapNo).
         /// </summary>
         public readonly int Number;
-        public readonly int MonsterCount;
+
+        /// <summary>
+        /// The random floors; the boss floor comes after them.
+        /// </summary>
+        public readonly int FloorCount;
 
         /// <summary>
         /// The keys the floor's monsters hold, one each (CMonstorUnit::SetKey); the gate takes one of them, drawn as the floor is built
@@ -1347,15 +849,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<DungeonRandomMap> ListRandomMap;
 
         /// <summary>
-        /// For each random floor, from the first, the monsters it can hold, in the order the game loads them.
+        /// The objects of the way to the back floor that program 200 moves and switches.
         /// </summary>
-        public readonly List<List<string>> ListFloorMonsterPath;
-
-        /// <summary>
-        /// For each random floor, from the first, the monsters its back floor can hold (BtUraEnemyLayoutList), and the objects of the way
-        /// to the back floor that program 200 moves and switches.
-        /// </summary>
-        public readonly List<List<string>> ListBackFloorMonsterPath;
         public readonly List<string> ListBackFloorEntranceObjectName;
 
         /// <summary>
@@ -1377,6 +872,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The town editor maps the dungeon's script jumps to for its scenes (_MAP_JUMP), such as the Shipwreck's map 45.
         /// </summary>
         public readonly List<DungeonSceneMap> ListSceneMap;
+
+        /// <summary>
+        /// The town of the dungeon's Atla when none of its scene maps has one: Dark Heaven Castle's memories in the Gallery of Time, and Norune in
+        /// the Demon Shaft (InitMenuAtora1 shows town 0 past the last); null when the scene maps' town is meant.
+        /// </summary>
+        public GeoramaTown BoardTown;
 
         /// <summary>
         /// Where leaving the dungeon goes (GAME_TASK_EXIT_FADE_WAIT's MapJump(map, -1): its program 128), counted from 1 as the scripts give it;
@@ -1434,31 +935,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public readonly Dictionary<int, DungeonLimitZone.LimitZones> DicRandomZoneByFloor;
 
-        /// <summary>
-        /// The random floors; the boss floor comes after them.
-        /// </summary>
-        public int FloorCount
-        {
-            get
-            {
-                return ListFloorMonsterPath.Count;
-            }
-        }
-
         public int BossFloorNumber
         {
             get
             {
-                return ListFloorMonsterPath.Count + 1;
+                return FloorCount + 1;
             }
         }
 
-        public DungeonFloorSetup(string DungeonPath, int Number, int MonsterCount, int SoundSet, int MusicSet, int[] ArrayAmbientSound, Vector3 ArrivalOffset,
+        public DungeonFloorSetup(string DungeonPath, int Number, int FloorCount, int SoundSet, int MusicSet, int[] ArrayAmbientSound, Vector3 ArrivalOffset,
             DungeonBossFloor BossFloor)
         {
             this.DungeonPath = DungeonPath;
             this.Number = Number;
-            this.MonsterCount = MonsterCount;
+            this.FloorCount = FloorCount;
             this.SoundSet = SoundSet;
             this.MusicSet = MusicSet;
             this.ArrayAmbientSound = ArrayAmbientSound;
@@ -1480,12 +970,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HasDummyModels = false;
             HasCharacterParts = true;
             ListRandomMap = new List<DungeonRandomMap>();
-            ListFloorMonsterPath = new List<List<string>>();
-            ListBackFloorMonsterPath = new List<List<string>>();
             ListBackFloorEntranceObjectName = new List<string>();
             ListInterludeFloor = new List<int>();
             ListInterludeMap = new List<DungeonInterludeFloor>();
             ListSceneMap = new List<DungeonSceneMap>();
+            BoardTown = null;
             LeaveMapNumber = NoLeaveMap;
             ListFloorScene = new List<DungeonFloorScene>();
             ListStartScene = new List<DungeonStartScene>();
@@ -1574,51 +1063,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The monsters a floor can hold, counting floors from 1. The boss floor holds its boss.
+        /// The monsters of the boss floor's stage being played.
         /// </summary>
-        public List<string> GetMonsterPaths(int FloorNumber)
+        public List<string> GetBossMonsterPaths()
         {
-            if (FloorNumber == BossFloorNumber)
-            {
-                return new List<string>(GetActiveBossFloor().ListMonsterPath);
-            }
-
-            return ListFloorMonsterPath[FloorNumber - 1];
+            return new List<string>(GetActiveBossFloor().ListMonsterPath);
         }
 
         /// <summary>
-        /// The monsters a floor's back floor can hold, counting floors from 1; none past the list.
+        /// The monsters of every stage of the boss floor, each once.
         /// </summary>
-        public List<string> GetBackFloorMonsterPaths(int FloorNumber)
-        {
-            if (FloorNumber < 1 || FloorNumber > ListBackFloorMonsterPath.Count)
-            {
-                return new List<string>();
-            }
-
-            return ListBackFloorMonsterPath[FloorNumber - 1];
-        }
-
-        /// <summary>
-        /// Every monster of the dungeon, its floors', its back floors' then its boss, each once.
-        /// </summary>
-        public List<string> GetAllMonsterPaths()
+        public List<string> GetAllBossMonsterPaths()
         {
             List<string> ListMonsterPath = new List<string>();
-            List<List<string>> ListAllFloorPath = new List<List<string>>();
-            ListAllFloorPath.AddRange(ListFloorMonsterPath);
-            ListAllFloorPath.AddRange(ListBackFloorMonsterPath);
-            foreach (List<string> ListFloorPath in ListAllFloorPath)
-            {
-                foreach (string MonsterPath in ListFloorPath)
-                {
-                    if (!ListMonsterPath.Contains(MonsterPath))
-                    {
-                        ListMonsterPath.Add(MonsterPath);
-                    }
-                }
-            }
-
             List<DungeonBossFloor> ListStage = new List<DungeonBossFloor>();
             ListStage.Add(BossFloor);
             ListStage.AddRange(BossFloor.ListNextStage);
@@ -1838,7 +1295,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DranFloor.SetFallRule(-30f, 40, new Vector3(0f, 0f, -309f));
             // Program 510: game int flag 0 at 100, Dran's take-off, then Norune's program 300 (the World Map, the west gate open).
             DranFloor.IsDefeatProgramRun = true;
-            DungeonFloorSetup Setup = new DungeonFloorSetup("Divine Beast Cave", DivineBeastCaveNumber, DefaultMonsterCount, 100, 100,
+            DungeonFloorSetup Setup = new DungeonFloorSetup("Divine Beast Cave", DivineBeastCaveNumber, DivineBeastCaveFloorCount, 100, 100,
                 new int[] { DungeonSoundNumbers.AmbientWater, DungeonSoundNumbers.AmbientFire }, DivineBeastCaveArrivalOffset, DranFloor);
             Setup.AddGateKey("Dran's Crest", 195);
             Setup.ListSceneMap.Add(new DungeonSceneMap(NoruneTownMap, NoruneTownFolder, true, GeoramaTown.CreateNorune()));
@@ -1869,16 +1326,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SedaFloor.ListStartBox.Add(new DungeonStartBox(DivineBeastCaveSedaFloorKeyPosition, DivineBeastCaveGateKeyItem));
             SedaFloor.ListStartAtla.Add(new DungeonStartAtla(DivineBeastCaveStrayCatPosition, DivineBeastCaveStrayCatAtla, DivineBeastCaveSedaFlag));
             Setup.ListInterludeMap.Add(SedaFloor);
-            foreach (string[] ArrayFloorMonsterPath in ArrayDivineBeastCaveMonsterPath)
-            {
-                Setup.ListFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
-            foreach (string[] ArrayFloorMonsterPath in ArrayDivineBeastCaveBackFloorMonsterPath)
-            {
-                Setup.ListBackFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
             Setup.ListBackFloorEntranceObjectName.AddRange(ArrayDivineBeastCaveBackFloorEntranceObjectName);
 
             Setup.DicLimitZoneByFloor.Add(DivineBeastCaveNoWeaponChangeFloor, DungeonLimitZone.LimitZones.NoWeaponChange);
@@ -1934,7 +1381,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MasterutanFloor.DefeatFlag = WiseOwlForestMasterutanFlag;
             MasterutanFloor.ListDefeatFlagHiddenObjectName.AddRange(new string[] { "rock2", "rock2_a" });
             MasterutanFloor.ListDefeatFlagOffProgram.Add(WiseOwlForestMasterutanProgram);
-            DungeonFloorSetup Setup = new DungeonFloorSetup("Wise Owl Forest", WiseOwlForestNumber, DefaultMonsterCount, 101, 101, new int[0],
+            DungeonFloorSetup Setup = new DungeonFloorSetup("Wise Owl Forest", WiseOwlForestNumber, WiseOwlForestFloorCount, 101, 101, new int[0],
                 WiseOwlForestArrivalOffset, MasterutanFloor);
             Setup.ListSceneMap.Add(new DungeonSceneMap(MatatakiTownMap, MatatakiTownFolder, true, GeoramaTown.CreateMatataki()));
             Setup.ListSceneMap.Add(new DungeonSceneMap(GoroHouseSceneMap, "gedit/s01", true, null));
@@ -1965,16 +1412,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SnakeFloor.DicSwitchedOffProgramByGameFlag.Add(WiseOwlForestFluteFlag, WiseOwlForestNestProgram);
             SnakeFloor.DicSwitchedOffProgramByGameFlag.Add(WiseOwlForestSnakeFlag, WiseOwlForestSnakeProgram);
             Setup.ListInterludeMap.Add(SnakeFloor);
-            foreach (string[] ArrayFloorMonsterPath in ArrayWiseOwlForestMonsterPath)
-            {
-                Setup.ListFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
-            foreach (string[] ArrayFloorMonsterPath in ArrayWiseOwlForestBackFloorMonsterPath)
-            {
-                Setup.ListBackFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
             Setup.ListBackFloorEntranceObjectName.AddRange(ArrayWiseOwlForestBackFloorEntranceObjectName);
 
             Setup.DicLimitZoneByFloor.Add(WiseOwlForestXiaoFloor, DungeonLimitZone.LimitZones.Xiao);
@@ -2006,7 +1443,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IceQueenFloor.SetArrivalScene(IceQueenSceneMap, IceQueenArrivalEvent, IceQueenSceneFlag, IceQueenDefeatStory);
             IceQueenFloor.IsDefeatProgramRun = true;
             IceQueenFloor.ListTurnedObjectName.AddRange(ArrayIceQueenSceneObjectName);
-            DungeonFloorSetup Setup = new DungeonFloorSetup("Shipwreck", ShipwreckNumber, DefaultMonsterCount, 102, 102,
+            DungeonFloorSetup Setup = new DungeonFloorSetup("Shipwreck", ShipwreckNumber, ShipwreckFloorCount, 102, 102,
                 new int[] { DungeonSoundNumbers.AmbientShipwreck }, ShipwreckArrivalOffset, IceQueenFloor);
             Setup.AddGateKey("Hook", 201);
             DungeonSceneMap ChurchMap = new DungeonSceneMap(IceQueenSceneMap, IceQueenSceneFolder);
@@ -2047,16 +1484,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             PirateFloor.StartProgramFlag = ShipwreckPirateSceneFlag;
             PirateFloor.ListStartMonster.AddRange(ArrayShipwreckPirate);
             Setup.ListInterludeMap.Add(PirateFloor);
-            foreach (string[] ArrayFloorMonsterPath in ArrayShipwreckMonsterPath)
-            {
-                Setup.ListFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
-            foreach (string[] ArrayFloorMonsterPath in ArrayShipwreckBackFloorMonsterPath)
-            {
-                Setup.ListBackFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
             Setup.ListBackFloorEntranceObjectName.AddRange(ArrayShipwreckBackFloorEntranceObjectName);
 
             Setup.DicLimitZoneByFloor.Add(ShipwreckXiaoFloor, DungeonLimitZone.LimitZones.Xiao);
@@ -2091,7 +1518,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             KingsCurseFloor.DicShownObjectByGameFlag.Add(KingsCurseSunFlag, ArrayKingsCurseSignetObjectName[1]);
             KingsCurseFloor.ReturnProgram = KingsCurseReturnProgram;
             KingsCurseFloor.SwarmModelNumber = KingsCurseSpiritModel;
-            DungeonFloorSetup Setup = new DungeonFloorSetup("Sun and Moon Temple", SunMoonTempleNumber, DefaultMonsterCount, 103, 103,
+            DungeonFloorSetup Setup = new DungeonFloorSetup("Sun and Moon Temple", SunMoonTempleNumber, SunMoonTempleFloorCount, 103, 103,
                 new int[] { DungeonSoundNumbers.AmbientDeepDungeon }, SunMoonTempleArrivalOffset, KingsCurseFloor);
             Setup.AddGateKey("King's Slate", 202);
             Setup.ListSceneMap.Add(new DungeonSceneMap(MuskaRackaSceneMap, MuskaRackaSceneFolder, true, null));
@@ -2128,16 +1555,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TwinFloor.StartProgramFlag = SunMoonTempleTwinSceneFlag;
             TwinFloor.ListStartMonster.AddRange(ArraySunMoonTempleTwin);
             Setup.ListInterludeMap.Add(TwinFloor);
-            foreach (string[] ArrayFloorMonsterPath in ArraySunMoonTempleMonsterPath)
-            {
-                Setup.ListFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
-            foreach (string[] ArrayFloorMonsterPath in ArraySunMoonTempleBackFloorMonsterPath)
-            {
-                Setup.ListBackFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
             Setup.ListBackFloorEntranceObjectName.AddRange(ArraySunMoonTempleBackFloorEntranceObjectName);
 
             Setup.DicLimitZoneByFloor.Add(SunMoonTempleGoroFloor, DungeonLimitZone.LimitZones.Goro);
@@ -2185,7 +1602,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             JoeFloor.ListOpenHeldProgram.Add(JoeGateProgram);
             JoeFloor.ListOpenOnProgram.Add(JoeFightProgram);
-            DungeonFloorSetup Setup = new DungeonFloorSetup("Moon Sea", MoonSeaNumber, DefaultMonsterCount, 104, 104,
+            DungeonFloorSetup Setup = new DungeonFloorSetup("Moon Sea", MoonSeaNumber, MoonSeaFloorCount, 104, 104,
                 new int[] { DungeonSoundNumbers.AmbientDeepDungeon }, MoonSeaArrivalOffset, JoeFloor);
             Setup.AddGateKey("Gun Powder", 203);
             Setup.ListSceneMap.Add(new DungeonSceneMap(YellowDropsSceneMap, YellowDropsSceneFolder, true, null));
@@ -2215,16 +1632,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             OsmondFloor.StartProgram = MoonSeaOsmondSceneProgram;
             OsmondFloor.StartProgramFlag = MoonSeaOsmondSceneFlag;
             Setup.ListInterludeMap.Add(OsmondFloor);
-            foreach (string[] ArrayFloorMonsterPath in ArrayMoonSeaMonsterPath)
-            {
-                Setup.ListFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
-            foreach (string[] ArrayFloorMonsterPath in ArrayMoonSeaBackFloorMonsterPath)
-            {
-                Setup.ListBackFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
             Setup.ListBackFloorEntranceObjectName.AddRange(ArrayMoonSeaBackFloorEntranceObjectName);
             Setup.DicLimitZoneByFloor.Add(MoonSeaRubyFloor, DungeonLimitZone.LimitZones.Ruby);
             Setup.DicLimitZoneByFloor.Add(MoonSeaOsmondFloor, DungeonLimitZone.LimitZones.Osmond);
@@ -2268,8 +1675,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EndingFloor.StartProgram = DarkGenieEndingProgram;
             EndingFloor.StageStory = DarkGenieEndingStory;
             GenieFloor.ListNextStage.Add(EndingFloor);
-            DungeonFloorSetup Setup = new DungeonFloorSetup("Gallery of Time", GalleryOfTimeNumber, DefaultMonsterCount, 105, 105,
+            DungeonFloorSetup Setup = new DungeonFloorSetup("Gallery of Time", GalleryOfTimeNumber, GalleryOfTimeFloorCount, 105, 105,
                 new int[] { DungeonSoundNumbers.AmbientDeepDungeon }, GalleryOfTimeArrivalOffset, GenieFloor);
+            Setup.BoardTown = GeoramaTown.CreateDarkHeavenCastle();
             Setup.AddGateKey("Clock Hands", 204);
             Setup.ListRoomGateObjectName.AddRange(ArrayGalleryOfTimeRoomGateObjectName);
             Setup.ListCharacterPartRule.Add(new DungeonCharacterPartRule(3, 0, GalleryOfTimeGoroDoorMaximumRoll, 1, DungeonFloorLayout.CharacterGoro));
@@ -2284,16 +1692,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Setup.ListRandomMap.Add(new DungeonRandomMap(GalleryOfTimeSecondMapFloor, "dun/mpd_pack/d06main_b.mpd", "dun/d06main_b.cfg"));
             Setup.ListRandomMap.Add(new DungeonRandomMap(GalleryOfTimeThirdMapFloor, "dun/mpd_pack/d06main_c.mpd", "dun/d06main_c.cfg"));
             Setup.ListRandomMap.Add(new DungeonRandomMap(GalleryOfTimeFourthMapFloor, "dun/mpd_pack/d06main_d.mpd", "dun/d06main_d.cfg"));
-            foreach (string[] ArrayFloorMonsterPath in ArrayGalleryOfTimeMonsterPath)
-            {
-                Setup.ListFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
-            foreach (string[] ArrayFloorMonsterPath in ArrayGalleryOfTimeBackFloorMonsterPath)
-            {
-                Setup.ListBackFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
             Setup.ListBackFloorEntranceObjectName.AddRange(ArrayGalleryOfTimeBackFloorEntranceObjectName);
             for (int Z = 0; Z < ArrayGalleryOfTimeZoneFloor.Length; ++Z)
             {
@@ -2345,8 +1743,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BlackKnightFloor.StartProgram = BlackKnightProgram;
             BlackKnightFloor.StartProgramStory = BlackKnightDefeatStory;
             BlackKnightFloor.SetStartPosition(BlackKnightEmptyFloorPosition, 0f);
-            DungeonFloorSetup Setup = new DungeonFloorSetup("Demon Shaft", DemonShaftNumber, DefaultMonsterCount, ArrayDemonShaftSoundSet[0], DemonShaftMusicSet,
+            DungeonFloorSetup Setup = new DungeonFloorSetup("Demon Shaft", DemonShaftNumber, DemonShaftFloorCount, ArrayDemonShaftSoundSet[0], DemonShaftMusicSet,
                 new int[] { DungeonSoundNumbers.AmbientWater, DungeonSoundNumbers.AmbientDeepDungeon }, Vector3.Zero, BlackKnightFloor);
+            Setup.BoardTown = GeoramaTown.CreateNorune();
             Setup.AddGateKey("Black Knight Crest", 206);
             Setup.ListRoomGateObjectName.AddRange(ArrayDemonShaftRoomGateObjectName);
             Setup.HasCharacterParts = false;
@@ -2359,16 +1758,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Setup.ListRandomMap.Add(new DungeonRandomMap(DemonShaftFourthMapFloor, "dun/mpd_pack/d07main_d.mpd", "dun/d07main_d.cfg", ArrayDemonShaftSoundSet[3]));
             Setup.ListRandomMap.Add(new DungeonRandomMap(DemonShaftFifthMapFloor, "dun/mpd_pack/d07main_e.mpd", "dun/d07main_e.cfg", ArrayDemonShaftSoundSet[4]));
             Setup.ListRandomMap.Add(new DungeonRandomMap(DemonShaftLastMapFloor, "dun/mpd_pack/d07main_f.mpd", "dun/d07main_f.cfg", ArrayDemonShaftSoundSet[5]));
-            foreach (string[] ArrayFloorMonsterPath in ArrayDemonShaftMonsterPath)
-            {
-                Setup.ListFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
-            foreach (string[] ArrayFloorMonsterPath in ArrayDemonShaftBackFloorMonsterPath)
-            {
-                Setup.ListBackFloorMonsterPath.Add(new List<string>(ArrayFloorMonsterPath));
-            }
-
             Setup.ListBackFloorEntranceObjectName.AddRange(ArrayDemonShaftBackFloorEntranceObjectName);
             Setup.TitleSheetName = "floor06";
             Setup.ListTitlePiece.Add(new DungeonTitlePiece(DemonShaftTitleNameX, 0, DemonShaftTitleNameWidth, true));

@@ -160,34 +160,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
         {
-            int BoxWidth = 620;
-            int BoxHeight = 540;
-            float InfoBoxX = Constants.Width - BoxWidth - 50 + OffsetX;
-            float InfoBoxY = 108;
-            int IconWidth = 17;
-            int IconHeight = 32;
-
-            float CurrentX = InfoBoxX + 10;
-            float CurrentY = InfoBoxY + Constants.Height / 24;
-
             base.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, OffsetX, OffsetY, Map);
 
             switch (ItemType)
             {
                 case ItemTypes.Weapon:
-                    g.Draw(Symbols.sprItemsWeapon, new Vector2((int)InfoBoxX + BoxWidth - Constants.Width / 38, (int)CurrentY), Color.White);
+                    DrawTypeIcon(g, Symbols.sprItemsWeapon, OffsetX, OffsetY);
                     break;
 
                 case ItemTypes.Armor:
-                    g.Draw(Symbols.sprItemsArmor, new Vector2((int)InfoBoxX + BoxWidth - Constants.Width / 38, (int)CurrentY), Color.White);
+                    DrawTypeIcon(g, Symbols.sprItemsArmor, OffsetX, OffsetY);
                     break;
 
                 case ItemTypes.Tools:
-                    g.Draw(Symbols.sprItemsTool, new Vector2((int)InfoBoxX + BoxWidth - Constants.Width / 38, (int)CurrentY), Color.White);
+                    DrawTypeIcon(g, Symbols.sprItemsTool, OffsetX, OffsetY);
                     break;
 
                 case ItemTypes.Scrolls:
-                    g.Draw(Symbols.sprItemsArmor, new Vector2((int)InfoBoxX + BoxWidth - Constants.Width / 38, (int)CurrentY), Color.White);
+                    DrawTypeIcon(g, Symbols.sprItemsScroll, OffsetX, OffsetY);
                     break;
             }
         }

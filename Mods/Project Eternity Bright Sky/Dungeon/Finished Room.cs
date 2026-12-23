@@ -1,4 +1,6 @@
-﻿namespace ProjectEternity.GameScreens.BrightSkyScreen
+﻿using System;
+
+namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// A finished map of the game a floor can stand on: a boss room of the dungeon, or a place of the town its scenes go through.
@@ -34,6 +36,11 @@
         public readonly string AddedMapName;
 
         /// <summary>
+        /// The maps shown together with the room's own, such as map/m/m02 for the station's district of Palm Brinks: the game loads them as the party nears.
+        /// </summary>
+        public readonly string[] ArrayDistrictFolder;
+
+        /// <summary>
         /// The hour the room is shown at.
         /// </summary>
         public readonly int ShownHour;
@@ -46,6 +53,13 @@
 
         protected FinishedRoom(string Folder, string Name, string[] ArrayScriptName, bool HasEventFile, string AmbienceBank, int Music, string AddedMapFolder,
             string AddedMapName, int ShownHour, int CellCount, float DrawDistance)
+            : this(Folder, Name, ArrayScriptName, HasEventFile, AmbienceBank, Music, AddedMapFolder, AddedMapName, Array.Empty<string>(), ShownHour, CellCount,
+                DrawDistance)
+        {
+        }
+
+        protected FinishedRoom(string Folder, string Name, string[] ArrayScriptName, bool HasEventFile, string AmbienceBank, int Music, string AddedMapFolder,
+            string AddedMapName, string[] ArrayDistrictFolder, int ShownHour, int CellCount, float DrawDistance)
         {
             this.Folder = Folder;
             this.Name = Name;
@@ -55,6 +69,7 @@
             this.Music = Music;
             this.AddedMapFolder = AddedMapFolder;
             this.AddedMapName = AddedMapName;
+            this.ArrayDistrictFolder = ArrayDistrictFolder;
             this.ShownHour = ShownHour;
             this.CellCount = CellCount;
             this.DrawDistance = DrawDistance;

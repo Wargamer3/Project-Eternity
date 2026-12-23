@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public TimePeriod PlaytestWeather;
         public double Hour = 12;
         public int Day;
+        // The hours of the world gone by since it opened. Unlike the day and the hour, which start over with the calendar, they only go forward: what lasts some hours counts on them.
+        public double HoursPassed;
         public float HoursInDay = 24;
         public float Multiplier = 1;
         public EnvironmentManager.TimeLoopTypes Loop = EnvironmentManager.TimeLoopTypes.FirstDay;
@@ -90,7 +92,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HoursInDay = 24f;
             }
 
-            Hour += Seconds * Multiplier * Pace;
+            double Hours = Seconds * Multiplier * Pace;
+            Hour += Hours;
+            HoursPassed += Hours;
             int Guard = 0;
             while (Hour >= HoursInDay && Guard < 10000)
             {
@@ -107,6 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         FinalFramePace = 0d;
                     }
+                    HoursPassed -= Hour;
                     Stopped = true;
                     Hour = HoursInDay;
                     return;

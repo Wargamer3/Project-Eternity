@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
-using SharpGLTF.Runtime;
 using SharpGLTF.Transforms;
 
 namespace ProjectEternity.Core.Rendering
@@ -52,12 +51,11 @@ namespace ProjectEternity.Core.Rendering
             }
             else
             {
-                ArrayPosition = new Vector3[Part.Decoder.VertexCount];
-                ArrayWeight = new SparseWeight8[ArrayPosition.Length];
+                ArrayPosition = new Vector3[Part.Geometry.ArrayPosition.Length];
+                ArrayWeight = Part.Geometry.ArraySkinWeight;
                 for (int V = 0; V < ArrayPosition.Length; V++)
                 {
-                    ArrayPosition[V] = ToXna(Part.Decoder.GetPosition(V));
-                    ArrayWeight[V] = Part.Decoder.GetSkinWeights(V);
+                    ArrayPosition[V] = ToXna(Part.Geometry.ArrayPosition[V]);
                 }
             }
 
@@ -93,7 +91,7 @@ namespace ProjectEternity.Core.Rendering
             {
                 for (int V = 0; V < ArraySourceVertex.Length; V++)
                 {
-                    ArrayShadowPosition[V] = Vector3.Transform(ToXna(Part.Decoder.GetPosition(ArraySourceVertex[V], Transform)), World);
+                    ArrayShadowPosition[V] = Vector3.Transform(ToXna(Part.Geometry.GetPosition(ArraySourceVertex[V], Transform)), World);
                 }
             }
             else if (KeepsPosedPositions(Part))

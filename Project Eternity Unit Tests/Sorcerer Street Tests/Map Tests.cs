@@ -202,7 +202,7 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
             Press("InputDownStatus");
             Assert.AreSame(Commands, Map.ListActionMenuChoice.Last());
             Map.SetMutators(new List<GameScreens.BattleMapScreen.Mutator> { Map.Params.DicMutator["Throw Bomb"] });
-            SorcererStreetMutator ActiveMutator = Map.ListActiveMutator[0];
+            BoardMutator ActiveMutator = Map.ListActiveMutator[0];
             Assert.AreNotSame(Map.Params.DicMutator["Throw Bomb"], ActiveMutator);
             using Form Window = new Form { ShowInTaskbar = false };
             using GraphicsDevice Device = CreateLandTestDevice(Window);

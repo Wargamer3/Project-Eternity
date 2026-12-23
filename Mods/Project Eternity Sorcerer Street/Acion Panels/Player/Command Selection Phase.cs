@@ -135,16 +135,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DrawCardMiniature(g, Map.sprCheat, CardColor, ActionMenuCursor == 5, X += DistanceBetweenCard, Scale, (float)AnimationTime, 0.05f);
             }
 
-            MenuHelper.DrawFingerIcon(g, new Vector2(DistanceBetweenCard / 2 + DistanceBetweenCard * ActionMenuCursor, Constants.Height - Constants.Height / 6));
-
-            int BoxWidth = (int)(Constants.Width / 2.8);
-            int BoxHeight = (int)(Constants.Height / 2);
-            float InfoBoxX = Constants.Width - Constants.Width / 12 - BoxWidth;
-            float InfoBoxY = Constants.Height / 10;
-            int TextWidth = BoxWidth - 60;
-
-            MenuHelper.DrawNamedBox(g, "Command", new Vector2(InfoBoxX, InfoBoxY), BoxWidth, BoxHeight);
-            TextHelper.DrawTextMultiline(g, Map.fntMenuText, ChoiceHelpWrap.WrapToWidth(Map.fntMenuText, ListNextChoice[ActionMenuCursor].ToString(), TextWidth), TextHelper.TextAligns.Left, InfoBoxX + BoxWidth / 2, InfoBoxY + 5, TextWidth, SorcererStreetMap.TextColor);
+            ActionPanelCardSelectionPhase.DrawHandCardCursor(g, ActionMenuCursor);
+            ActionPanelPlayerDefault.DrawCommandDescription(g, Map, ChoiceHelpWrap, ListNextChoice[ActionMenuCursor].ToString());
         }
 
         internal static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCard, Color CardFrontColor, bool Selected, float X, float MaxScale, float AnimationTime, float ExtraAnimationScale)

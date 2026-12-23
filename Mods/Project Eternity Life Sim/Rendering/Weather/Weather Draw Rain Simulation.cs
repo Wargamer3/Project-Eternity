@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Aspect = 1f;
             }
-            float HalfV = (float)Math.Tan(MathHelper.PiOver4 * 0.5f) * 1.55f;
+            float HalfV = (float)Math.Tan(Camera.FieldOfView * 0.5f) * 1.55f;
             float HalfH = HalfV * Aspect;
             Matrix Inv = Matrix.Invert(Camera.View);
             Vector3 Hit(float NdcX, float NdcY)

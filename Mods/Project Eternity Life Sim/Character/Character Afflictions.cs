@@ -106,7 +106,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 while (ListAffliction.Contains(DueAffliction) && DueAffliction.HoursUntilSave <= TimeOver)
                 {
-                    SaveAgainstStage(DueAffliction, Fight);
+                    SaveAgainstStage(DueAffliction, Fight, 0, 0);
                 }
             }
         }
@@ -126,6 +126,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         End(HeldAffliction, Fight, " wears off.");
                         continue;
                     }
+                }
+
+                if (HeldAffliction.IsSuspended())
+                {
+                    AdvanceSuspension(HeldAffliction, Hours, Fight);
+                    continue;
+                }
+
+                if (HeldAffliction.KeepsStage)
+                {
+                    continue;
                 }
 
                 if (HeldAffliction.OnsetHoursLeft > 0d)
@@ -150,17 +161,198 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListDueAffliction;
         }
 
-        private void SaveAgainstStage(ActiveAffliction HeldAffliction, Skirmish Fight)
+        // StatusBonus and StatusPenalty: for this save only.
+        private void SaveAgainstStage(ActiveAffliction HeldAffliction, Skirmish Fight, int StatusBonus, int StatusPenalty)
         {
             Affliction Asset = HeldAffliction.Asset;
-            int Modifier = Owner.Combat.GetSaveModifier(Asset.Save, 0);
-            StrikeDegree Degree = Owner.Combat.GetSaveResult(Asset.Save, RandomHelper.Next(20) + 1, Modifier, 0, HeldAffliction.DifficultyClass).Degree;
+            int Modifier = Owner.Combat.GetSaveModifier(Asset.Save, StatusPenalty);
+            StrikeDegree Degree = Owner.Combat.GetSaveResult(Asset.Save, RandomHelper.Next(20) + 1, Modifier, 0, HeldAffliction.DifficultyClass, StatusBonus, 0).Degree;
             if (HeldAffliction.IncapacitationRank > 0 && Owner.Level > HeldAffliction.IncapacitationRank * 2)
             {
                 Degree = PracticeMath.Improve(Degree);
             }
 
+            List<string> ListTraitPath = new List<string>();
+            ListTraitPath.Add(Asset.ImmunityType);
+            if (Degree == StrikeDegree.Success && Owner.ActiveSpells.ImprovesSaveSuccess(ListTraitPath))
+            {
+                Degree = StrikeDegree.CriticalSuccess;
+            }
+
             ApplyStageSave(HeldAffliction, Degree, Fight);
+        }
+
+        // The afflictions of the character of the types (Curse, Disease or Poison, separated by |), the most serious first, those held back excepted.
+        public List<ActiveAffliction> GetAfflictions(string AfflictionTypes)
+        {
+            string[] ArrayType = AfflictionTypes.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            List<ActiveAffliction> ListListedAffliction = new List<ActiveAffliction>();
+            foreach (ActiveAffliction HeldAffliction in ListAffliction)
+            {
+                if (Array.IndexOf(ArrayType, HeldAffliction.Asset.ImmunityType) < 0 || HeldAffliction.IsSuspended())
+                {
+                    continue;
+                }
+
+                int AfflictionIndex = 0;
+                while (AfflictionIndex < ListListedAffliction.Count && ListListedAffliction[AfflictionIndex].Asset.Level >= HeldAffliction.Asset.Level)
+                {
+                    AfflictionIndex++;
+                }
+
+                ListListedAffliction.Insert(AfflictionIndex, HeldAffliction);
+            }
+
+            return ListListedAffliction;
+        }
+
+        // The creature attempts its next save against the affliction at once, with a status bonus, or a penalty when negative.
+        public void SaveNow(ActiveAffliction HeldAffliction, int StatusModifier, Skirmish Fight)
+        {
+            if (HeldAffliction.OnsetHoursLeft <= 0d && !HeldAffliction.KeepsStage)
+            {
+                HeldAffliction.HoursUntilSave = 0d;
+                SaveAgainstStage(HeldAffliction, Fight, Math.Max(0, StatusModifier), Math.Max(0, -StatusModifier));
+            }
+        }
+
+        // An affliction past its first stage goes down one stage. It can be lowered so only once.
+        public void LowerStageOnce(ActiveAffliction HeldAffliction, Skirmish Fight)
+        {
+            if (HeldAffliction.HadStageLowered || HeldAffliction.Stage <= 1 || HeldAffliction.KeepsStage)
+            {
+                return;
+            }
+
+            HeldAffliction.HadStageLowered = true;
+            HeldAffliction.Stage--;
+            Report(Fight, new CombatLogLine().AddCombatant(Owner).AddText("'s ").AddAction(HeldAffliction.Asset.Name).AddText(" goes down to stage ").AddNumber(HeldAffliction.Stage)
+                .AddText("."));
+            if (HeldAffliction.OnsetHoursLeft <= 0d)
+            {
+                RemoveStageConditions(HeldAffliction);
+                GiveStageConditions(HeldAffliction);
+                ConditionRules.RefreshDrainedHitPoints(Owner);
+            }
+        }
+
+        // A counteracted affliction is cured, or held back for some hours.
+        public void Counteract(ActiveAffliction HeldAffliction, double SuspensionHours, Skirmish Fight)
+        {
+            if (SuspensionHours <= 0d)
+            {
+                End(HeldAffliction, Fight, " is cured.");
+                return;
+            }
+
+            HeldAffliction.SuspendedHoursLeft = SuspensionHours;
+            HoldBack(HeldAffliction);
+            Report(Fight, new CombatLogLine().AddCombatant(Owner).AddText("'s ").AddAction(HeldAffliction.Asset.Name).AddText(" is held back."));
+        }
+
+        private void HoldBack(ActiveAffliction HeldAffliction)
+        {
+            RemoveStageConditions(HeldAffliction);
+            ConditionRules.RefreshDrainedHitPoints(Owner);
+        }
+
+        // The hours an affliction is held back for go by, then it is back at its stage. One a spell draws away waits for the end of that spell.
+        private void AdvanceSuspension(ActiveAffliction HeldAffliction, double Hours, Skirmish Fight)
+        {
+            if (HeldAffliction.DrawingSpell != null)
+            {
+                return;
+            }
+
+            HeldAffliction.SuspendedHoursLeft -= Hours;
+            if (HeldAffliction.SuspendedHoursLeft <= TimeOver)
+            {
+                HeldAffliction.SuspendedHoursLeft = 0d;
+                Resume(HeldAffliction, Fight);
+            }
+        }
+
+        private void Resume(ActiveAffliction HeldAffliction, Skirmish Fight)
+        {
+            if (HeldAffliction.OnsetHoursLeft <= 0d)
+            {
+                GiveStageConditions(HeldAffliction);
+                ConditionRules.RefreshDrainedHitPoints(Owner);
+            }
+
+            Report(Fight, new CombatLogLine().AddCombatant(Owner).AddText("'s ").AddAction(HeldAffliction.Asset.Name).AddText(" is back."));
+        }
+
+        // The character takes the most serious affliction of the types it doesn't have from the other creature, at the same stage, for as long as the spell lasts. The
+        // stage doesn't change meanwhile, and the other creature is free of it.
+        public void DrawFrom(PlayerCharacter AfflictedCreature, string AfflictionTypes, ActiveSpell DrawingSpell, Skirmish Fight)
+        {
+            foreach (ActiveAffliction DrawnAffliction in AfflictedCreature.Afflictions.GetAfflictions(AfflictionTypes))
+            {
+                if (GetAffliction(DrawnAffliction.Asset) != null)
+                {
+                    continue;
+                }
+
+                ActiveAffliction OwnAffliction = new ActiveAffliction(DrawnAffliction.Asset, DrawnAffliction.SourceCreature, DrawnAffliction.DifficultyClass, DrawnAffliction.IncapacitationRank,
+                    DrawnAffliction.IsMagical, DrawnAffliction.Stage);
+                OwnAffliction.OnsetHoursLeft = DrawnAffliction.OnsetHoursLeft;
+                OwnAffliction.HoursUntilSave = DrawnAffliction.HoursUntilSave;
+                OwnAffliction.HasMaximumDuration = DrawnAffliction.HasMaximumDuration;
+                OwnAffliction.HoursLeft = DrawnAffliction.HoursLeft;
+                OwnAffliction.TiedSpell = DrawingSpell;
+                OwnAffliction.KeepsStage = true;
+                ListAffliction.Add(OwnAffliction);
+                if (OwnAffliction.OnsetHoursLeft <= 0d)
+                {
+                    GiveStageConditions(OwnAffliction);
+                    ConditionRules.RefreshDrainedHitPoints(Owner);
+                }
+
+                DrawnAffliction.DrawingSpell = DrawingSpell;
+                AfflictedCreature.Afflictions.HoldBack(DrawnAffliction);
+                Report(Fight, new CombatLogLine().AddCombatant(Owner).AddText(" takes ").AddAction(DrawnAffliction.Asset.Name).AddText(" from ").AddCombatant(AfflictedCreature).AddText("."));
+                return;
+            }
+        }
+
+        // The affliction a spell gave ends with that spell.
+        public void TieToSpell(Affliction Asset, ActiveSpell GivingSpell)
+        {
+            ActiveAffliction GivenAffliction = GetAffliction(Asset);
+            if (GivenAffliction != null)
+            {
+                GivenAffliction.TiedSpell = GivingSpell;
+            }
+        }
+
+        // As a spell ends for the character, the affliction tied to it ends, and the one it drew away is back.
+        public void ReleaseSpell(ActiveSpell EndedSpell)
+        {
+            for (int A = ListAffliction.Count - 1; A >= 0; A--)
+            {
+                ActiveAffliction HeldAffliction = ListAffliction[A];
+                if (HeldAffliction.TiedSpell == EndedSpell)
+                {
+                    End(HeldAffliction, GetFight(), " ends.");
+                }
+                else if (HeldAffliction.DrawingSpell == EndedSpell)
+                {
+                    HeldAffliction.DrawingSpell = null;
+                    Resume(HeldAffliction, GetFight());
+                }
+            }
+        }
+
+        // The fight the character is in. Null outside one.
+        private Skirmish GetFight()
+        {
+            if (Owner.Combat.CombatEncounter == null)
+            {
+                return null;
+            }
+
+            return Owner.Combat.CombatEncounter.Fight;
         }
 
         // What the creature saves against at the end of the affliction's stage: the affliction, with its kind as its trait, as Poison, the conditions its stages give,
@@ -188,7 +380,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Owner);
-            return new SaveEffect(HeldAffliction.SourceCreature, Asset.Name, ListTraitPath, ListConditionName, true, false, ListTarget, HeldAffliction.IncapacitationRank, null, null,
+            return new SaveEffect(HeldAffliction.SourceCreature, Asset.Name, ListTraitPath, ListConditionName, true, false, ListTarget, HeldAffliction.IncapacitationRank * 2, null, null,
                 false, null);
         }
 

@@ -1,13 +1,15 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The space a spell affects: a sphere around a point, a cone or a line from its origin toward a direction, or a cube centered on a point.
+    // The space a spell affects: a sphere around a point, a cone or a line from its origin toward a direction, a cube centered on a point, or several of them one cast
+    // placed, as two bursts, which count as one area: a creature where they overlap is in it once.
     // Its points are in the frame of one chunk; a creature in another chunk is moved into that frame to be checked.
     public sealed class SpellDamageArea
     {
-        public enum Shapes : byte { Sphere, Cone, Line, Cube }
+        public enum Shapes : byte { Sphere, Cone, Line, Cube, Several }
 
         // Half the angle of a cone: it covers a quarter of the circle around its origin.
         private const float ConeHalfAngleCosine = .7071f;
@@ -25,6 +27,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A sphere or a cube that moved covers all it passed over, from where its center was.
         public readonly bool IsSwept;
         public readonly Vector3 SweptFrom;
+        // The areas of a cast that places several, all in the same frame. Empty for an area in one piece.
+        private readonly List<SpellDamageArea> ListPlacedArea;
 
         public SpellDamageArea(MapInfo Frame, Vector3 Center, float Radius)
             : this(Frame, Shapes.Sphere, Center, Vector3.UnitX, Radius, 0f)
@@ -36,8 +40,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        // Several areas placed by one cast, in the frame of the first. The origin is the middle of theirs, and the size reaches the farthest of them.
+        public SpellDamageArea(List<SpellDamageArea> ListPlacedArea)
+        {
+            this.ListPlacedArea = new List<SpellDamageArea>();
+            Frame = ListPlacedArea[0].Frame;
+            Shape = Shapes.Several;
+            Direction = Vector3.UnitX;
+            foreach (SpellDamageArea PlacedArea in ListPlacedArea)
+            {
+                SpellDamageArea FramedArea = PlacedArea.InFrame(Frame);
+                this.ListPlacedArea.Add(FramedArea);
+                Origin += FramedArea.Origin / ListPlacedArea.Count;
+            }
+
+            foreach (SpellDamageArea FramedArea in this.ListPlacedArea)
+            {
+                Size = Math.Max(Size, Vector3.Distance(Origin, FramedArea.Origin) + FramedArea.Size);
+            }
+        }
+
         private SpellDamageArea(MapInfo Frame, Shapes Shape, Vector3 Origin, Vector3 Direction, float Size, float HalfWidth, bool IsSwept, Vector3 SweptFrom)
         {
+            ListPlacedArea = new List<SpellDamageArea>();
             this.IsSwept = IsSwept;
             this.SweptFrom = SweptFrom;
             this.Frame = Frame;
@@ -54,9 +79,110 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Direction = Vector3.Normalize(Direction);
         }
 
+        // The areas it is made of: those one cast placed, or only itself.
+        public List<SpellDamageArea> GetPieces()
+        {
+            List<SpellDamageArea> ListPiece = new List<SpellDamageArea>(ListPlacedArea);
+            if (ListPiece.Count == 0)
+            {
+                ListPiece.Add(this);
+            }
+
+            return ListPiece;
+        }
+
+        // The piece the position, in the area's frame, lies in, or the one whose origin is the nearest to it.
+        public SpellDamageArea GetPieceAt(Vector3 Position)
+        {
+            if (Shape != Shapes.Several)
+            {
+                return this;
+            }
+
+            SpellDamageArea NearestPiece = ListPlacedArea[0];
+            foreach (SpellDamageArea PlacedArea in ListPlacedArea)
+            {
+                if (PlacedArea.Contains(Position))
+                {
+                    return PlacedArea;
+                }
+
+                if (Vector3.Distance(PlacedArea.Origin, Position) < Vector3.Distance(NearestPiece.Origin, Position))
+                {
+                    NearestPiece = PlacedArea;
+                }
+            }
+
+            return NearestPiece;
+        }
+
+        // True when two spheres or two cubes share some of their space. Those that only touch don't.
+        public bool Overlaps(SpellDamageArea OtherArea)
+        {
+            SpellDamageArea FramedArea = OtherArea.InFrame(Frame);
+            Vector3 Offset = FramedArea.Origin - Origin;
+            float ReachUnits = Size + FramedArea.Size - .01f;
+            if (Shape == Shapes.Cube)
+            {
+                return Math.Abs(Offset.X) < ReachUnits && Math.Abs(Offset.Y) < ReachUnits && Math.Abs(Offset.Z) < ReachUnits;
+            }
+
+            return Offset.Length() < ReachUnits;
+        }
+
+        // Where the center of this cube goes so it sits flush against the cubes it nearly touches or slightly overlaps, by the distance at most, with their sides lined up
+        // when they nearly are: no gap is left between them to walk through. Its own center when it has none that near.
+        public Vector3 GetFlushOrigin(List<SpellDamageArea> ListNeighbourArea, float SnapUnits)
+        {
+            Vector3 FlushOrigin = Origin;
+            foreach (SpellDamageArea NeighbourArea in ListNeighbourArea)
+            {
+                SpellDamageArea FramedArea = NeighbourArea.InFrame(Frame);
+                Vector3 Offset = FlushOrigin - FramedArea.Origin;
+                // Less than what counts as an overlap, so rounding never opens a gap.
+                float TouchingUnits = Size + FramedArea.Size - .005f;
+                bool IsNear = Math.Abs(Offset.X) <= TouchingUnits + SnapUnits && Math.Abs(Offset.Y) <= TouchingUnits + SnapUnits && Math.Abs(Offset.Z) <= TouchingUnits;
+                bool IsBeside = Math.Abs(Offset.X) >= TouchingUnits - SnapUnits || Math.Abs(Offset.Y) >= TouchingUnits - SnapUnits;
+                if (IsNear && IsBeside)
+                {
+                    FlushOrigin.X = FramedArea.Origin.X + GetFlushOffset(Offset.X, TouchingUnits, SnapUnits);
+                    FlushOrigin.Y = FramedArea.Origin.Y + GetFlushOffset(Offset.Y, TouchingUnits, SnapUnits);
+                }
+            }
+
+            return FlushOrigin;
+        }
+
+        // Along one side: lined up with the neighbour, touching it, or left as it is when it is far from both.
+        private static float GetFlushOffset(float Offset, float TouchingUnits, float SnapUnits)
+        {
+            if (Math.Abs(Offset) <= SnapUnits)
+            {
+                return 0f;
+            }
+
+            if (Math.Abs(Math.Abs(Offset) - TouchingUnits) <= SnapUnits)
+            {
+                return Math.Sign(Offset) * TouchingUnits;
+            }
+
+            return Offset;
+        }
+
         // The same area at another size.
         public SpellDamageArea CreateWithSize(float OtherSize)
         {
+            if (Shape == Shapes.Several)
+            {
+                List<SpellDamageArea> ListResizedArea = new List<SpellDamageArea>();
+                foreach (SpellDamageArea PlacedArea in ListPlacedArea)
+                {
+                    ListResizedArea.Add(PlacedArea.CreateWithSize(OtherSize));
+                }
+
+                return new SpellDamageArea(ListResizedArea);
+            }
+
             return new SpellDamageArea(Frame, Shape, Origin, Direction, OtherSize, HalfWidth, IsSwept, SweptFrom);
         }
 
@@ -69,12 +195,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The same area somewhere else.
         public SpellDamageArea CreateMoved(Vector3 Offset)
         {
+            if (Shape == Shapes.Several)
+            {
+                List<SpellDamageArea> ListMovedArea = new List<SpellDamageArea>();
+                foreach (SpellDamageArea PlacedArea in ListPlacedArea)
+                {
+                    ListMovedArea.Add(PlacedArea.CreateMoved(Offset));
+                }
+
+                return new SpellDamageArea(ListMovedArea);
+            }
+
             return new SpellDamageArea(Frame, Shape, Origin + Offset, Direction, Size, HalfWidth);
         }
 
         // All the area passed over as it moved here in a straight line from where its center was, in its frame.
         public SpellDamageArea CreateSwept(Vector3 PreviousOrigin)
         {
+            if (Shape == Shapes.Several)
+            {
+                List<SpellDamageArea> ListSweptArea = new List<SpellDamageArea>();
+                foreach (SpellDamageArea PlacedArea in ListPlacedArea)
+                {
+                    ListSweptArea.Add(PlacedArea.CreateSwept(PlacedArea.Origin - Origin + PreviousOrigin));
+                }
+
+                return new SpellDamageArea(ListSweptArea);
+            }
+
             return new SpellDamageArea(Frame, Shape, Origin, Origin - PreviousOrigin, Size, HalfWidth, true, PreviousOrigin);
         }
 
@@ -84,6 +232,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (OtherFrame == Frame || OtherFrame == null || Frame == null)
             {
                 return this;
+            }
+
+            if (Shape == Shapes.Several)
+            {
+                List<SpellDamageArea> ListFramedArea = new List<SpellDamageArea>();
+                foreach (SpellDamageArea PlacedArea in ListPlacedArea)
+                {
+                    ListFramedArea.Add(PlacedArea.InFrame(OtherFrame));
+                }
+
+                return new SpellDamageArea(ListFramedArea);
             }
 
             return new SpellDamageArea(OtherFrame, Shape, ChunkOrigin.Rebase(Origin, Frame, OtherFrame), Direction, Size, HalfWidth, IsSwept,
@@ -99,6 +258,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the point, in the area's frame, lies in it.
         public bool Contains(Vector3 Position)
         {
+            if (Shape == Shapes.Several)
+            {
+                return GetPieceAt(Position).Contains(Position);
+            }
+
             if (IsSwept)
             {
                 return ContainsAlongTheWay(Position);
@@ -169,6 +333,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The horizontal direction that leaves the area the fastest from the position, in the area's frame: sideways for a line, away from the origin otherwise.
         public Vector3 GetExitDirection(Vector3 Position)
         {
+            if (Shape == Shapes.Several)
+            {
+                return GetPieceAt(Position).GetExitDirection(Position);
+            }
+
             Vector3 FlatOffset = Position - Origin;
             FlatOffset.Z = 0f;
             if (Shape == Shapes.Line)

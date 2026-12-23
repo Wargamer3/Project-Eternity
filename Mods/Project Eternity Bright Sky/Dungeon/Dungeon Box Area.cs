@@ -84,7 +84,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Rectangles"),
+        [Browsable(false),
+        DisplayName("Rectangles"),
         Category("Area"),
         Description("Where a box or a monster can stand on the part. Each rectangle is one choice, whatever its size.")]
         public List<DungeonBoxRect> ListRect

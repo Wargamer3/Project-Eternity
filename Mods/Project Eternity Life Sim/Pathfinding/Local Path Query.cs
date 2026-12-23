@@ -670,7 +670,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                ListCopy.Add(new NavCut { Center = Cut.Center, Radius = Cut.Radius, IsUnderCeiling = Cut.IsUnderCeiling, Ceiling = Cut.Ceiling });
+                ListCopy.Add(new NavCut { Center = Cut.Center, Radius = Cut.Radius, IsUnderCeiling = Cut.IsUnderCeiling, Ceiling = Cut.Ceiling, BarredArea = Cut.BarredArea });
             }
 
             return ListCopy;
@@ -1814,12 +1814,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int T = 0; T < Source.Triangles.Count; T++)
             {
                 NavTriangle Triangle = Source.Triangles[T];
-                if (HasCuts && Covered(Triangle, Cuts))
+                if (HasCuts)
                 {
-                    continue;
+                    AddUncutGround(Triangle, Cuts, Copy.Triangles);
                 }
-
-                Copy.Triangles.Add(Triangle);
+                else
+                {
+                    Copy.Triangles.Add(Triangle);
+                }
             }
 
             if (HasSurfaces)
@@ -1836,6 +1838,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Copy;
+        }
+
+        // Adds what the cuts leave of the ground triangle. One the edge of a barred area passes through is split until it is as fine as the mesh, so the ground right next to
+        // the area stays.
+        static void AddUncutGround(NavTriangle Triangle, IList<NavCut> Cuts, List<NavTriangle> ListGround)
+        {
+            if (IsSplit(Triangle, Cuts))
+            {
+                foreach (NavTriangle Quarter in Triangle.CreateQuarters())
+                {
+                    AddUncutGround(Quarter, Cuts, ListGround);
+                }
+            }
+            else if (!Covered(Triangle, Cuts))
+            {
+                ListGround.Add(Triangle);
+            }
+        }
+
+        static bool IsSplit(NavTriangle Triangle, IList<NavCut> Cuts)
+        {
+            foreach (NavCut GroundCut in Cuts)
+            {
+                if (GroundCut.SplitsGround(Triangle))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         static bool Covered(NavTriangle Triangle, IList<NavCut> Cuts)

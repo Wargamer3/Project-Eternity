@@ -279,7 +279,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 int BoxWidth = Constants.Width - Constants.Width / 8;
                 g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), Ratio, SpriteEffects.None, 0f);
                 Y += Convert.ToInt32(Math.Truncate(23 * Ratio));
-                MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Convert.ToInt32(Math.Truncate((185 * Ratio))), 1);
+                MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Convert.ToInt32(Math.Truncate((185 * Ratio))));
                 Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
                 int IconX = BoxX + Convert.ToInt32(Math.Truncate((30 * Ratio)));
                 Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
@@ -307,9 +307,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawStringMiddleAligned(Map.fntMenuText, Battle.InvaderCreature.Creature.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
                 int X = Constants.Width / 4;
                 Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
-                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuST, new Vector2(X - 85 * Ratio, Y - Ratio));
                 g.DrawStringRightAligned(Map.fntMenuText, Battle.InvaderCreature.Creature.CurrentST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
-                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuHP, new Vector2(X + 25 * Ratio, Y - Ratio));
                 g.DrawStringRightAligned(Map.fntMenuText, Battle.InvaderCreature.Creature.CurrentHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Ability Values", new Vector2(Constants.Width / 2, Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
@@ -317,9 +317,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.InvaderCreature.LandHP, new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Support / Land", new Vector2(Constants.Width / 2, Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((40 * Ratio)));
-                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuST, new Vector2(X - 85 * Ratio, Y - Ratio));
                 g.DrawStringRightAligned(Map.fntMenuText, Battle.InvaderCreature.FinalST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
-                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuHP, new Vector2(X + 25 * Ratio, Y - Ratio));
                 g.DrawStringRightAligned(Map.fntMenuText, Battle.InvaderCreature.FinalHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringMiddleAligned(Map.fntMenuText, "Total", new Vector2(Constants.Width / 2, Y), SorcererStreetMap.TextColor);
                 Y = Convert.ToInt32(Math.Truncate((325 * Ratio)));
@@ -329,17 +329,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Y = Convert.ToInt32(Math.Truncate((230 * Ratio)));
                 g.DrawStringMiddleAligned(Map.fntMenuText, Battle.DefenderCreature.Creature.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
-                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y, 17, 32), Color.White);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuST, new Vector2(X - 85 * Ratio, Y - Ratio));
                 g.DrawStringRightAligned(Map.fntMenuText, Battle.DefenderCreature.Creature.CurrentST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
-                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y, 17, 32), Color.White);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuHP, new Vector2(X + 25 * Ratio, Y - Ratio));
                 g.DrawStringRightAligned(Map.fntMenuText, Battle.DefenderCreature.Creature.CurrentHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((30 * Ratio)));
                 g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.DefenderCreature.BonusST, new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
                 g.DrawStringRightAligned(Map.fntMenuText, "+" + Battle.DefenderCreature.LandHP, new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
                 Y += Convert.ToInt32(Math.Truncate((40 * Ratio)));
-                g.Draw(Map.Symbols.sprMenuST, new Rectangle(X - Convert.ToInt32(Math.Truncate((85 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuST, new Vector2(X - 85 * Ratio, Y - Ratio));
                 g.DrawStringRightAligned(Map.fntMenuText, Battle.DefenderCreature.FinalST.ToString(), new Vector2(X - Convert.ToInt32(Math.Truncate((25 * Ratio))), Y), SorcererStreetMap.TextColor);
-                g.Draw(Map.Symbols.sprMenuHP, new Rectangle(X + Convert.ToInt32(Math.Truncate((25 * Ratio))), Y + Convert.ToInt32(Math.Truncate((3 * Ratio))), 17, 32), Color.White);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuHP, new Vector2(X + 25 * Ratio, Y - Ratio));
                 g.DrawStringRightAligned(Map.fntMenuText, Battle.DefenderCreature.FinalHP.ToString(), new Vector2(X + Convert.ToInt32(Math.Truncate((85 * Ratio))), Y), SorcererStreetMap.TextColor);
             }
             else

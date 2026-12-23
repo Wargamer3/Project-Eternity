@@ -39,6 +39,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly int[] ArrayScoreAlpha;
         private readonly int[] ArrayScorePhase;
         private readonly Rectangle[] ArrayScoreSprite;
+        private readonly bool[] ArrayScoreHeal;
         private int NextScore;
 
         private string PlayerText;
@@ -56,6 +57,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayScoreAlpha = new int[MonsterScoreCount];
             ArrayScorePhase = new int[MonsterScoreCount];
             ArrayScoreSprite = new Rectangle[MonsterScoreCount];
+            ArrayScoreHeal = new bool[MonsterScoreCount];
             Clear();
         }
 
@@ -82,7 +84,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetMonsterDamage(Vector3 HitPosition, int Damage)
         {
+            SetMonsterScore(HitPosition, Damage, false);
+        }
+
+        /// <summary>
+        /// A number over a monster, in green for the life it gets back.
+        /// </summary>
+        public void SetMonsterScore(Vector3 HitPosition, int Damage, bool IsHeal)
+        {
             int S = NextScore;
+            ArrayScoreHeal[S] = IsHeal;
             ArrayScorePosition[S] = HitPosition;
             ArrayScoreAlpha[S] = 0;
             ArrayScorePhase[S] = PhaseAppear;
@@ -312,6 +323,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     int Y = (int)Screen.Y + (int)(12f * Math.Sin(ArrayBounce[S, 0]));
                     Interface.DrawRect(g, Interface.FrameSheet, (int)Screen.X, Y, Source.Width, Source.Height, Source.X, Source.Y, ScoreColor);
                     continue;
+                }
+
+                if (ArrayScoreHeal[S])
+                {
+                    ScoreColor = BrightSkyInterface.GetColor(64, 128, 96, Math.Max(0, ArrayScoreAlpha[S]));
                 }
 
                 string Text = ArrayScoreText[S];

@@ -52,14 +52,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<string> ListDiscountedCapabilityTraitPath;
         private int CapabilityActionDiscount;
         public int ReactionLeft = 1;
-        public int ExtraReactionLeft;
-        public string ExtraReaction = "";
+        public readonly ExtraReactions ExtraReactions;
         public bool FlourishUsed;
         public bool UseCriticalSpecialization = true;
         public bool UseStrikeFortune = true;
         public int FirstStrikeFortuneFloor;
         public int StrikesThisTurn;
+        // The creatures it damaged since its turn started.
+        public readonly List<PlayerCharacter> ListHurtThisTurn;
         public bool Attacked;
+        // The circumstance bonus to AC until its next turn, as from a parry.
         public int CircumstanceArmor;
         public int MovementReactionArmor;
         public int ItemArmor;
@@ -83,9 +85,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool SeesConcealed;
         // The vision its traits and feats give the character, set again each time its passive bonuses are refreshed.
         public CreatureVision.Visions Vision;
-        public bool Loaded = true;
-        public int ReachBonusFeet;
         public int LeapHorizontalBonusFeet;
+        // Each Leap goes twice as far, as on legs with powerful springs.
+        public bool LeapsTwiceAsFar;
         public int LeapVerticalBonusFeet;
         public int JumpDistanceBonusFeet;
         public int FallWallAdjacencyFeet;
@@ -111,6 +113,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Weapon Weapon;
         public Weapon OtherWeapon;
         private readonly Dictionary<Weapon, int> DicWeaponGripPenalty;
+        // Set until the character does something else, null when its last action wasn't a melee Strike that hit.
+        public LandedStrike LastLandedStrike;
         public bool HasShield;
         public WeaponVisual ShieldVisual;
         private readonly Dictionary<string, SpellcastingSource> DicSpellcastingSourceByName;
@@ -139,6 +143,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SpeedPenaltyFeet;
         public int LeapFeet;
         public int DyingValue;
+        // Set once the character gains the dying condition, until it regains consciousness: it can be stable in between.
+        public bool HasBeenDying;
         public int Wounded;
         // The maximum Hit Points the character's draining conditions take away, as ConditionRules counts them.
         public int DrainedHitPoints;
@@ -191,6 +197,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int GrantedStrideFeet { get; internal set; }
         private readonly HashSet<Weapon> MissedStrikeWeapons;
         private readonly Dictionary<Weapon, WeaponStrikeHistory> DicStrikesByWeapon;
+        // The weapons used since the last turn started, which the reactions of the round count for too.
+        public readonly RoundStrikes RoundStrikes;
         internal bool EnteredStanceThisTurn;
         internal bool EnteredStanceAtInitiative;
 
@@ -458,11 +466,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListStrikeOpening = new List<StrikeOpening>();
             DicWeaponGripPenalty = new Dictionary<Weapon, int>();
             DicStrikesByWeapon = new Dictionary<Weapon, WeaponStrikeHistory>();
+            RoundStrikes = new RoundStrikes();
             this.Character = Character;
             DicSaveOutcomeChange = new Dictionary<string, Dictionary<StrikeDegree, SavingThrowResult>>(StringComparer.OrdinalIgnoreCase);
             DicSaveStatusBonus = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             ListOtherFlight = new List<EncounterFlight>();
             Conditions = new List<ActiveCondition>();
+            ListHurtThisTurn = new List<PlayerCharacter>();
+            ExtraReactions = new ExtraReactions();
             Defenses = new List<TypedDefense>();
             DicSpellcastingSourceByName = new Dictionary<string, SpellcastingSource>(StringComparer.OrdinalIgnoreCase);
             SlotSpellcastingSourceName = "";
@@ -501,6 +512,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ListWeapon.Add(Weapon);
             }
+
+            WeaponGrip.Settle(Character, Weapon);
             Character.Animation.PrepareWeaponClips();
         }
 
@@ -528,6 +541,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     OtherWeapon = Weapon;
                 }
+
+                WeaponGrip.Settle(Character, Weapon);
             }
             Character.Animation.PrepareWeaponClips();
         }
@@ -543,9 +558,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 OtherWeapon = Weapon;
             }
             Weapon = CarriedWeapon;
-            Loaded = false;
             ListWeapon.Remove(CarriedWeapon);
             ListWeapon.Insert(0, CarriedWeapon);
+            WeaponGrip.Settle(Character, CarriedWeapon);
             GetActiveStance();
             Character.Animation.PrepareWeaponClips();
         }
@@ -559,13 +574,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Weapon = OtherWeapon;
                 OtherWeapon = null;
-                Loaded = false;
             }
             else if (OtherWeapon == CarriedWeapon)
             {
                 OtherWeapon = null;
             }
+
+            WeaponGrip.Settle(Character, null);
             GetActiveStance();
+            Character.ActiveSpells.EndSpellsOnReleasedWeapon(CarriedWeapon);
             Character.Animation.PrepareWeaponClips();
         }
 
@@ -574,28 +591,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return HeldWeapon != null && HeldWeapon.WeaponCategory != Weapon.WeaponCategories.Unarmed && (HeldWeapon == Weapon || HeldWeapon == OtherWeapon);
         }
 
-        public int GetFreeHandCount()
+        // The weapon in the main hand first.
+        public List<Weapon> GetHeldWeapons()
         {
-            if ((IsHoldingWeapon(Weapon) && Weapon.HandType == Weapon.HandTypes.TwoHands)
-                || (IsHoldingWeapon(OtherWeapon) && OtherWeapon.HandType == Weapon.HandTypes.TwoHands))
+            List<Weapon> ListHeldWeapon = new List<Weapon>();
+            if (IsHoldingWeapon(Weapon))
+            {
+                ListHeldWeapon.Add(Weapon);
+            }
+
+            if (OtherWeapon != Weapon && IsHoldingWeapon(OtherWeapon))
+            {
+                ListHeldWeapon.Add(OtherWeapon);
+            }
+
+            return ListHeldWeapon;
+        }
+
+        // The hands that hold the weapon now.
+        public int CountHandsOn(Weapon HeldWeapon)
+        {
+            if (WeaponGrip.IsWorn(HeldWeapon))
             {
                 return 0;
             }
 
-            int FreeHands = 2;
-            if (IsHoldingWeapon(Weapon))
+            if (HeldWeapon.HandType == Weapon.HandTypes.TwoHands)
             {
-                FreeHands--;
+                return 2;
             }
-            if (OtherWeapon != Weapon && IsHoldingWeapon(OtherWeapon))
-            {
-                FreeHands--;
-            }
-            if (HeldShield != null)
-            {
-                FreeHands--;
-            }
-            return Math.Max(0, FreeHands);
+
+            return 1;
+        }
+
+        public int GetFreeHandCount()
+        {
+            return Math.Max(0, 2 - WeaponGrip.CountBusyHands(Character));
         }
 
         public int GetWeaponGripPenalty(Weapon HeldWeapon)
@@ -633,55 +664,59 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (HeldWeapon == Weapon)
             {
                 Weapon = OtherWeapon;
-                Loaded = false;
             }
             OtherWeapon = null;
+            WeaponGrip.Settle(Character, null);
             GetActiveStance();
+            Character.ActiveSpells.EndSpellsOnReleasedWeapon(HeldWeapon);
         }
 
-        internal void ReleaseThrownWeapon(Weapon ThrownWeapon)
+        // The weapon leaves the hand that holds it and stays among those the character carries, as one thrown or put away.
+        public void ReleaseWeapon(Weapon HeldWeapon)
         {
-            ClearWeaponGripPenalty(ThrownWeapon);
+            ClearWeaponGripPenalty(HeldWeapon);
             if (ListWeapon == null)
             {
                 ListWeapon = new List<Weapon>();
             }
-            if (!ListWeapon.Contains(ThrownWeapon))
+
+            if (!ListWeapon.Contains(HeldWeapon))
             {
-                ListWeapon.Add(ThrownWeapon);
+                ListWeapon.Add(HeldWeapon);
             }
-            if (Weapon == ThrownWeapon)
+
+            if (Weapon == HeldWeapon)
             {
                 Weapon = OtherWeapon;
                 OtherWeapon = null;
-                Loaded = false;
             }
             else
             {
                 OtherWeapon = null;
             }
+
+            WeaponGrip.Settle(Character, null);
         }
 
-        internal bool CatchThrownWeapon(Weapon ThrownWeapon)
+        // A weapon the character carries comes to its free hands, as one it catches or draws. False when they aren't free.
+        public bool TakeInHand(Weapon CarriedWeapon)
         {
-            int RequiredHands = 1;
-            if (ThrownWeapon.HandType == Weapon.HandTypes.TwoHands)
-            {
-                RequiredHands = 2;
-            }
-            if (GetFreeHandCount() < RequiredHands || Character.CurrentHP <= 0)
+            if (WeaponGrip.CountUsableHands(Character) < CarriedWeapon.GetRequiredHandCount() || Character.CurrentHP <= 0)
             {
                 return false;
             }
 
+            WeaponGrip.MakeRoom(Character, CarriedWeapon);
             if (Weapon == null || Weapon.WeaponCategory == Weapon.WeaponCategories.Unarmed)
             {
-                Weapon = ThrownWeapon;
+                Weapon = CarriedWeapon;
             }
             else
             {
-                OtherWeapon = ThrownWeapon;
+                OtherWeapon = CarriedWeapon;
             }
+
+            WeaponGrip.Settle(Character, CarriedWeapon);
             return true;
         }
 
@@ -696,6 +731,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 OtherWeapon = null;
             }
+
+            WeaponGrip.MakeRoom(Character, PickedUpWeapon);
             Hold(PickedUpWeapon);
             GetActiveStance();
         }
@@ -1064,6 +1101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void ClearNextActionEffects()
         {
             PendingSpellResistanceBypass = null;
+            LastLandedStrike = null;
             ListDiscountedCapabilityTraitPath.Clear();
             CapabilityActionDiscount = 0;
         }
@@ -1089,7 +1127,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A combatant starts its turn with 3 actions, and a minion is given 2 when its master commands it. Quickened, from an ability or a condition, adds one.
         internal void StartEncounterActions(int BaseActions, bool PlayerChoosesActionLoss)
         {
-            bool HasQuickenedAction = QuickenedStride || SetQuickenedCapabilityPath.Count > 0 || ConditionRules.HasQuickenedCondition(Character);
+            bool HasQuickenedAction = QuickenedStride || SetQuickenedCapabilityPath.Count > 0 || ConditionRules.HasQuickenedCondition(Character) || HoldsQuickeningWeapon();
             int AvailableActions = BaseActions + Convert.ToInt32(HasQuickenedAction);
             int LostActions = ConsumeActionLoss(AvailableActions);
             QuickenedActionLeft = HasQuickenedAction && LostActions == 0;
@@ -1139,15 +1177,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 && (SetQuickenedCapabilityPath.Contains(Capability.RelativePath) || ConditionRules.AllowsQuickenedAction(Character, Capability.RelativePath));
         }
 
+        // True when the extra action can be spent on a Strike with one of the attacks of the character.
         public bool CanSpendQuickenedStrike()
         {
-            return QuickenedActionLeft && ConditionRules.AllowsQuickenedAction(Character, "Strike");
+            return QuickenedActionLeft && (ConditionRules.AllowsQuickenedAction(Character, "Strike") || HoldsQuickeningWeapon());
+        }
+
+        // True when the extra action can be spent on a Strike with the attack: a quickened condition allows any Strike, and a swift weapon only its own.
+        public bool CanSpendQuickenedStrike(Weapon Attack)
+        {
+            return QuickenedActionLeft && (ConditionRules.AllowsQuickenedAction(Character, "Strike") || IsQuickeningWeapon(Attack));
+        }
+
+        private bool HoldsQuickeningWeapon()
+        {
+            foreach (Weapon HeldWeapon in GetHeldWeapons())
+            {
+                if (IsQuickeningWeapon(HeldWeapon))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool IsQuickeningWeapon(Weapon Attack)
+        {
+            if (!IsHoldingWeapon(Attack) || Character.BattleForm.HasForm())
+            {
+                return false;
+            }
+
+            Attack.EnsureTraits();
+            return Attack.GivesQuickenedStrike;
         }
 
         // True when the character has an action a Strike can use: one of its actions, or the extra action of a quickened condition that allows Strikes.
         public bool HasStrikeAction()
         {
             return ActionsLeft > 0 || CanSpendQuickenedStrike();
+        }
+
+        public bool HasStrikeAction(Weapon Attack)
+        {
+            return ActionsLeft > 0 || CanSpendQuickenedStrike(Attack);
         }
 
         internal void SpendEncounterActions(int Cost, bool UsesQuickenedAction)
@@ -1205,20 +1279,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicImmunityEndHour[Key] = Character.SimHour + Hours;
         }
 
-        // The immunities and cooldowns that last hours of the world, saved with the character as the hour they end. Those already over are left out.
+        // The immunities and cooldowns that last hours of the world, saved with the character as the hours they have left. Those already over are left out.
         internal void WriteWorldTimers(BinaryWriter BW)
         {
-            WriteEndHours(BW, DicImmunityEndHour);
-            WriteEndHours(BW, DicTimedCooldownEndHour);
+            WriteHoursLeft(BW, DicImmunityEndHour);
+            WriteHoursLeft(BW, DicTimedCooldownEndHour);
         }
 
         internal void ReadWorldTimers(BinaryReader BR)
         {
-            ReadEndHours(BR, DicImmunityEndHour);
-            ReadEndHours(BR, DicTimedCooldownEndHour);
+            ReadHoursLeft(BR, DicImmunityEndHour);
+            ReadHoursLeft(BR, DicTimedCooldownEndHour);
         }
 
-        private void WriteEndHours(BinaryWriter BW, Dictionary<string, double> DicEndHourByKey)
+        private void WriteHoursLeft(BinaryWriter BW, Dictionary<string, double> DicEndHourByKey)
         {
             List<string> ListRunningKey = new List<string>();
             foreach (KeyValuePair<string, double> TimerEntry in DicEndHourByKey)
@@ -1233,18 +1307,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (string RunningKey in ListRunningKey)
             {
                 BW.Write(RunningKey);
-                BW.Write(DicEndHourByKey[RunningKey]);
+                BW.Write(DicEndHourByKey[RunningKey] - Character.SimHour);
             }
         }
 
-        private static void ReadEndHours(BinaryReader BR, Dictionary<string, double> DicEndHourByKey)
+        private void ReadHoursLeft(BinaryReader BR, Dictionary<string, double> DicEndHourByKey)
         {
             DicEndHourByKey.Clear();
             int TimerCount = BR.ReadInt32();
             for (int T = 0; T < TimerCount; T++)
             {
                 string TimerKey = BR.ReadString();
-                DicEndHourByKey[TimerKey] = BR.ReadDouble();
+                DicEndHourByKey[TimerKey] = Character.SimHour + BR.ReadDouble();
             }
         }
 
@@ -1418,10 +1492,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             MissedStrikeWeapons.Clear();
             DicStrikesByWeapon.Clear();
+            RoundStrikes.Clear();
         }
 
         internal void RecordWeaponStrike(Weapon Attack, PlayerCharacter Target, StrikeRoll Roll)
         {
+            Roll.AttackedWithAnotherWeaponOfType = HasAttackedWithAnotherWeaponOfType(Attack);
             if (!DicStrikesByWeapon.TryGetValue(Attack, out WeaponStrikeHistory History))
             {
                 History = new WeaponStrikeHistory(Target);
@@ -1432,6 +1508,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.AttackedAnotherTargetWithThisWeapon = History.AttackedMultipleTargets;
             Roll.StrikesWithThisWeapon = History.StrikeCount;
             History.StrikeCount++;
+        }
+
+        // True once the character attacked with the weapon this turn.
+        public bool HasAttackedWith(Weapon Attack)
+        {
+            return DicStrikesByWeapon.ContainsKey(Attack);
+        }
+
+        private bool HasAttackedWithAnotherWeaponOfType(Weapon Attack)
+        {
+            foreach (Weapon UsedWeapon in DicStrikesByWeapon.Keys)
+            {
+                if (UsedWeapon != Attack && UsedWeapon.IsSameTypeAs(Attack))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private sealed class WeaponStrikeHistory
@@ -1719,6 +1814,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ShieldBonus = 0;
                 ShieldHardness = 0;
             }
+
+            WeaponGrip.Settle(Character, null);
             WriteCombatScores();
             return true;
         }
@@ -1740,10 +1837,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
+            // Another form has no arm for a shield, and a bow or a weapon in two hands leaves none free. An empty right hand does, as after a Disarm.
             Weapon HeldWeapon = CurrentWeapon();
-            if (HeldWeapon == null || HeldWeapon.HandType != Weapon.HandTypes.OneHand || HeldWeapon.WeaponType != Weapon.WeaponTypes.Melee || HeldWeapon.Visual == null
-                || string.IsNullOrWhiteSpace(HeldWeapon.Visual.ModelPath) || (HeldWeapon.Visual.BoneName != "RightHand"
-                && !HeldWeapon.Visual.BoneName.EndsWith(":RightHand", StringComparison.Ordinal)))
+            if (Character.BattleForm.HasForm() || (IsHoldingWeapon(HeldWeapon) && !LeavesLeftHandFree(HeldWeapon)))
             {
                 return null;
             }
@@ -1760,6 +1856,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ShieldVisual;
+        }
+
+        private static bool LeavesLeftHandFree(Weapon HeldWeapon)
+        {
+            if (HeldWeapon.HandType != Weapon.HandTypes.OneHand)
+            {
+                return false;
+            }
+
+            // A weapon without a look shows in neither hand, and a blow of the shield is made with the one it carries.
+            return HeldWeapon.WeaponGroup == Weapon.WeaponGroups.Shield || HeldWeapon.GetShownVisual() == null || HeldWeapon.GetShownVisual().IsInRightHand();
         }
 
         public Weapon GetEquippedMeleeStrikeSubstitution()
@@ -1916,6 +2023,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.MaxHP = PracticeMath.LevelHitPoints(AncestryHP, ClassHP, Character.CON, Character.Level);
             Character.CurrentHP = Character.MaxHP;
             DyingValue = 0;
+            HasBeenDying = false;
             Wounded = 0;
             Dead = false;
             DyingRecoveryRemaining = 0;
@@ -2322,9 +2430,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Daily preparations: every slot the character has each day is available again, a prepared caster prepares a spell in each, innate spells can be cast again,
-        // and so can the carried items with daily uses, such as wands. The character prepares a staff.
+        // and so can the carried items with daily uses, such as wands. The character prepares a staff. Its spells that last until then end.
         public void PrepareSpellSlots()
         {
+            Character.ActiveSpells.EndSpellsAtDailyPreparations();
             for (int R = 0; R < Slots.Length; ++R)
             {
                 Slots[R] = GetDailySpellSlots(R);
@@ -2362,6 +2471,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DicSpellcastingSourceByName.ContainsKey(SourceName);
         }
 
+        public bool HasAnySpellcastingSource()
+        {
+            return DicSpellcastingSourceByName.Count > 0;
+        }
+
         public SpellcastingSource GetSpellcastingSource(string SourceName)
         {
             return DicSpellcastingSourceByName[SourceName];
@@ -2378,10 +2492,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Score("Spell Attack", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute));
         }
 
-        // The DC of the spells of a source: 10 plus its attribute plus the character's Spell DC proficiency.
+        // The DC of the spells of a source: 10 plus its attribute plus the character's Spell DC proficiency, less the status penalty its conditions give its spells.
         public int SpellDifficultyClass(string SourceName)
         {
-            return 10 + Score("Spell DC", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute));
+            return 10 + Score("Spell DC", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute)) - StatusPenalty("Spell");
         }
 
         private int Score(string Name, int Ability)
@@ -2538,6 +2652,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Strongest;
         }
 
+        // Keeps the creature among those it damaged since its turn started.
+        public void NoteHurt(PlayerCharacter HurtCreature)
+        {
+            if (HurtCreature != Character && !ListHurtThisTurn.Contains(HurtCreature))
+            {
+                ListHurtThisTurn.Add(HurtCreature);
+            }
+        }
+
         public void TakeCondition(RollCondition Incoming, PlayerCharacter Source)
         {
             TakeCondition(Incoming, Source, null);
@@ -2556,12 +2679,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void TakeCondition(RollCondition Incoming, PlayerCharacter Source, DamagePacket PersistentDamage)
         {
-            if (Incoming == null)
+            if (Incoming == null || !Incoming.IsDrawnByCastDie() || Character.ActiveSpells.IsImmune(Incoming.Name))
             {
                 return;
             }
 
             BattleCondition.Ensure(Incoming);
+            Incoming.RollRounds();
             if (Incoming.Clock == ConditionRules.MoveClock)
             {
                 Incoming.StartPosition = Character.Position;
@@ -2611,6 +2735,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Have = ActiveCondition.From(Incoming, Source);
                 Have.PersistentDamage = PersistentDamage;
+                Character.ActiveSpells.RelieveGainedCondition(Have);
+                if (Incoming.Value > 0 && Have.Value <= 0)
+                {
+                    return;
+                }
+
                 Conditions.Add(Have);
                 if (CombatEncounter != null)
                 {
@@ -2621,7 +2751,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (Incoming.Value > Have.Value)
                 {
-                    Have.Value = Incoming.Value;
+                    ActiveCondition GainedCondition = ActiveCondition.From(Incoming, Source);
+                    Character.ActiveSpells.RelieveGainedCondition(GainedCondition);
+                    Have.Value = Math.Max(Have.Value, GainedCondition.Value);
                 }
 
                 if (Incoming.Floor > Have.Floor)
@@ -2688,7 +2820,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = 0; C < Conditions.Count; C++)
             {
                 ActiveCondition Condition = Conditions[C];
-                if (BattleCondition.Listed(Condition.Status, Roll) && Condition.GetStatusPenalty() > Worst && !Condition.PenaltiesAgainstSourceOnly && Condition.StatusPenaltyTraitPaths.Length == 0)
+                if (BattleCondition.AffectsRoll(Condition.Status, Roll) && Condition.GetStatusPenalty() > Worst && !Condition.PenaltiesAgainstSourceOnly
+                    && Condition.StatusPenaltyTraitPaths.Length == 0)
                 {
                     Worst = Condition.GetStatusPenalty();
                 }
@@ -2744,7 +2877,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int GetAthleticsModifier()
         {
             int OwnModifier = Athletics + Character.GetProficiencyItemBonus("Athletics");
-            return Character.BattleForm.GetSkillModifier("Athletics", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Athletics") - StatusPenalty("STR");
+            return Character.BattleForm.GetSkillModifier("Athletics", OwnModifier) + Character.ActiveSpells.GetSkillBonus("Athletics") - GetAthleticsStatusPenalty();
+        }
+
+        public int GetAthleticsStatusPenalty()
+        {
+            return Math.Max(StatusPenalty("Athletics"), StatusPenalty("STR"));
         }
 
         public int CircumstancePenalty(string Roll)

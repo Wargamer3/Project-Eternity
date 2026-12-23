@@ -458,9 +458,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The materials Count of the part take and what the party lacks of them, then Yes with the count to make and No.
+        /// The materials Count of a part or an invention take and what the party lacks of them, then Yes with the count to make and No.
         /// </summary>
-        public void DrawMaterials(CustomSpriteBatch g, int Top, VillagePart Part, string TitleText, int Count, int Cursor, VillageStock Stock, DarkCloud2ItemTable ItemTable)
+        public void DrawMaterials(CustomSpriteBatch g, int Top, List<VillageMaterial> ListMaterial, string TitleText, int Count, int Cursor, PartyBag Bag,
+            DarkCloud2ItemTable ItemTable)
         {
             if (MaterialSheet == null)
             {
@@ -469,7 +470,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             BlinkTick = (BlinkTick + 1) % BlinkTicks;
             int BoardWidth = MinimumBoardWidth;
-            foreach (VillageMaterial ActiveMaterial in Part.ListMaterial)
+            foreach (VillageMaterial ActiveMaterial in ListMaterial)
             {
                 BoardWidth = Math.Max(BoardWidth, Interface.Font.GetTextWidth(ItemTable.GetInfo(ActiveMaterial.ItemNumber).Name) + 40);
             }
@@ -491,10 +492,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             for (int M = 0; M < MaterialCount; ++M)
             {
                 Rectangle RowPlace = new Rectangle(Left + 20, Top + 88 + M * MaterialRowHeight, BoardWidth + 2, 30);
-                if (M < Part.ListMaterial.Count)
+                if (M < ListMaterial.Count)
                 {
                     DrawDivided(g, MaterialSheet, RowPlace, ArrayMaterialRow, true, FullColor);
-                    DrawMaterial(g, RowPlace, Part.ListMaterial[M], Count, Stock, ItemTable);
+                    DrawMaterial(g, RowPlace, ListMaterial[M], Count, Bag, ItemTable);
                 }
                 else
                 {
@@ -520,10 +521,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        private void DrawMaterial(CustomSpriteBatch g, Rectangle RowPlace, VillageMaterial Material, int Count, VillageStock Stock, DarkCloud2ItemTable ItemTable)
+        private void DrawMaterial(CustomSpriteBatch g, Rectangle RowPlace, VillageMaterial Material, int Count, PartyBag Bag, DarkCloud2ItemTable ItemTable)
         {
             int NeededCount = Material.Count * Count;
-            int MissingCount = Stock.GetMissingCount(Material, Count);
+            int MissingCount = Math.Max(0, NeededCount - Bag.GetCount(Material.ItemNumber));
             Rectangle ButtonSource = OwnedButton;
             if (MissingCount > 0)
             {

@@ -173,6 +173,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public ActionDamageScores DamageScores;
 
         /// <summary>
+        /// The pictures bosses change to, and the event's clock, at whose end the moon falls.
+        /// </summary>
+        public MonsterSparePictures SparePictures;
+        public StoryEventStopwatch EventClock;
+
+        /// <summary>
         /// The floor's camera quake, which Max's and the monsters' scripts start.
         /// </summary>
         public readonly ActionQuake Quake;
@@ -229,6 +235,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The monsters read for the scripts to bring out.
         /// </summary>
         public readonly List<ActionMonsterBase> ListBase;
+
+        /// <summary>
+        /// The floor the monsters are on, set by the screen: the last boss of the cave shows and hides parts of its room.
+        /// </summary>
+        public GridFloor Floor;
 
         /// <summary>
         /// The floor's task, set by the screen: the kind of each hit on a monster counts toward it.
@@ -294,6 +305,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Sounds = null;
             BattleEffects = null;
             DamageScores = null;
+            SparePictures = null;
+            EventClock = null;
             BattleSoundBank = string.Empty;
             BaseSoundBank = string.Empty;
             CameraPosition = Vector3.Zero;
@@ -494,6 +507,53 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return ArrayMonster[Slot];
+        }
+
+        /// <summary>
+        /// The monster nearest to another one, or null.
+        /// </summary>
+        public ActionMonster GetNearestMonster(ActionMonster Center)
+        {
+            return GetMonster(GetMonsterInRange(Center, float.MaxValue, 0));
+        }
+
+        /// <summary>
+        /// The character number of the monster of that rank among those within Range of another one, the nearest first, or -1.
+        /// </summary>
+        public int GetMonsterInRange(ActionMonster Center, float Range, int Rank)
+        {
+            List<ActionMonster> ListNearMonster = new List<ActionMonster>();
+            List<float> ListDistance = new List<float>();
+            for (int M = 0; M < MonsterCount; ++M)
+            {
+                ActionMonster Other = ArrayMonster[M];
+                if (Other == null || Other == Center)
+                {
+                    continue;
+                }
+
+                float Distance = Vector3.Distance(Center.Position, Other.Position);
+                if (Distance > Range)
+                {
+                    continue;
+                }
+
+                int Place = 0;
+                while (Place < ListDistance.Count && ListDistance[Place] <= Distance)
+                {
+                    ++Place;
+                }
+
+                ListDistance.Insert(Place, Distance);
+                ListNearMonster.Insert(Place, Other);
+            }
+
+            if (Rank < 0 || Rank >= ListNearMonster.Count)
+            {
+                return -1;
+            }
+
+            return ListNearMonster[Rank].CharacterId;
         }
 
         /// <summary>
@@ -1164,7 +1224,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int HitCount = Math.Max(1, Hit.Hit.HitCount);
 
             float Damage = Hit.Damage - ActiveMonster.Defense;
-            Damage *= 0.01f * Definition.ArrayAttackKindRate[GetAttackKindIndex(Hit.Hit.Kind)];
+            Damage *= 0.01f * ActiveMonster.ArrayAttackKindRate[GetAttackKindIndex(Hit.Hit.Kind)];
 
             float ElementDamage = 0f;
             for (int E = 0; E < ActionHit.ElementCount; ++E)
@@ -1459,38 +1519,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return Whole;
-        }
-
-        /// <summary>
-        /// The FL pairs (monster, parameter) of a floor in a mos_place table (CreatMonsterFloorInfo): the FLS block of that floor, its parameters
-        /// (locate.param) added to ListParam.
-        /// </summary>
-        public static List<int> ReadFloorMonsters(string Text, int FloorNumber, List<int> ListParam)
-        {
-            List<int> ListMonsterNumber = new List<int>();
-            bool IsFloor = false;
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(Text))
-            {
-                if (ActiveStatement.Tag == "FLS")
-                {
-                    IsFloor = ActiveStatement.GetInteger(0) == FloorNumber;
-                    if (IsFloor)
-                    {
-                        ListMonsterNumber.Clear();
-                        ListParam.Clear();
-                    }
-                }
-                else if (ActiveStatement.Tag == "FL" && IsFloor)
-                {
-                    for (int P = 0; P + 1 < ActiveStatement.ListArgument.Count; P += 2)
-                    {
-                        ListMonsterNumber.Add(ActiveStatement.GetInteger(P));
-                        ListParam.Add(ActiveStatement.GetInteger(P + 1));
-                    }
-                }
-            }
-
-            return ListMonsterNumber;
         }
 
         /// <summary>

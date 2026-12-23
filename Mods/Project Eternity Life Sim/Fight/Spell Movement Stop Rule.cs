@@ -34,6 +34,10 @@
             {
                 Fight.ReportOutcome(new CombatLogLine().AddCombatant(Result.Target).AddText(" crashed into an obstacle for ").AddNumber(Damage).AddText(" damage."));
             }
+            else
+            {
+                Fight.ReportOutcome(new CombatLogLine().AddText("Something stops ").AddCombatant(Result.Target).AddText(" after ").AddNumber(Result.MovedSteps * 5).AddText(" feet."));
+            }
 
             foreach (RollCondition StopCondition in Roll.Conditions)
             {

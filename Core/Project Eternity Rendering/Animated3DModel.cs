@@ -13,7 +13,7 @@ using SharpGLTF.Animations;
 
 namespace ProjectEternity.Core.Rendering
 {
-    public partial class Animated3DModel : IDisposable
+    public partial class Animated3DModel : IPosedModel, IDisposable
     {
         public enum DrawStages { All, Solid, Blended }
 
@@ -89,7 +89,7 @@ namespace ProjectEternity.Core.Rendering
         private IReadOnlyDictionary<int, Texture2D> DicMaterialTextureOverride;
         internal readonly List<AnimatedPart> ListAnimatedPart;
         private readonly Dictionary<IDrawableTemplate, IGeometryTransform> DrawableTransforms;
-        private readonly Dictionary<int, IMeshDecoder<Material>> MeshDecoders;
+        private readonly Dictionary<int, GltfMeshGeometry> DicGeometryByMesh;
         private readonly Dictionary<string, Node> BillboardNodes;
         private readonly Dictionary<string, BillboardTrack[]> BillboardTracks;
         private double AppliedAnimationTime = double.NaN;
@@ -201,7 +201,7 @@ namespace ProjectEternity.Core.Rendering
             public DynamicVertexBuffer Buffer;
             public IDrawableTemplate Drawable;
             public Node BillboardRoot;
-            public IMeshPrimitiveDecoder Decoder;
+            public GltfPrimitiveGeometry Geometry;
             public int[] Indices;
             public VertexPositionColorTexture[] Vertices;
             public int MaterialIndex = -1;
@@ -308,7 +308,7 @@ namespace ProjectEternity.Core.Rendering
             ListAnimationName = new List<string>();
             ListAnimatedPart = new List<AnimatedPart>();
             DrawableTransforms = new Dictionary<IDrawableTemplate, IGeometryTransform>();
-            MeshDecoders = new Dictionary<int, IMeshDecoder<Material>>();
+            DicGeometryByMesh = new Dictionary<int, GltfMeshGeometry>();
             BillboardNodes = new Dictionary<string, Node>();
             BillboardTracks = new Dictionary<string, BillboardTrack[]>();
             AnimationDurations = Array.Empty<float>();
@@ -550,9 +550,9 @@ namespace ProjectEternity.Core.Rendering
                 if (File != null)
                 {
                     AnimatedScene = File.Template.CreateInstance();
-                    foreach (KeyValuePair<int, IMeshDecoder<Material>> FileMeshDecoder in File.DicMeshDecoder)
+                    foreach (KeyValuePair<int, GltfMeshGeometry> FileGeometry in File.DicGeometryByMesh)
                     {
-                        MeshDecoders.Add(FileMeshDecoder.Key, FileMeshDecoder.Value);
+                        DicGeometryByMesh.Add(FileGeometry.Key, FileGeometry.Value);
                     }
                 }
                 else
@@ -735,7 +735,7 @@ namespace ProjectEternity.Core.Rendering
 
                     foreach (int Index in Part.Indices)
                     {
-                        System.Numerics.Vector3 Position = Part.Decoder.GetPosition(Index, Transform);
+                        System.Numerics.Vector3 Position = Part.Geometry.GetPosition(Index, Transform);
                         Vector3 Point = new Vector3(Position.X, Position.Y, Position.Z);
                         if (Part.BillboardRoot != null)
                         {
@@ -997,22 +997,7 @@ namespace ProjectEternity.Core.Rendering
         /// </summary>
         public List<int> GetAttachedNodes(List<string> ListNodeName)
         {
-            IReadOnlyList<NodeInstance> ListNode = AnimatedScene.Armature.LogicalNodes;
-            List<int> ListAttachedNode = new List<int>();
-            HashSet<NodeInstance> SetAttachedNode = new HashSet<NodeInstance>();
-            HashSet<string> SetAwaitedName = new HashSet<string>(ListNodeName);
-            // A node always comes after the one it is attached to.
-            for (int N = 0; N < ListNode.Count; N++)
-            {
-                bool IsNamedNode = SetAwaitedName.Remove(ListNode[N].Name);
-                if (ListNodeName.Count == 0 || IsNamedNode || (ListNode[N].VisualParent != null && SetAttachedNode.Contains(ListNode[N].VisualParent)))
-                {
-                    SetAttachedNode.Add(ListNode[N]);
-                    ListAttachedNode.Add(N);
-                }
-            }
-
-            return ListAttachedNode;
+            return ArmatureNodes.GetAttachedNodes(AnimatedScene.Armature, ListNodeName);
         }
 
         /// <summary>
@@ -1020,32 +1005,7 @@ namespace ProjectEternity.Core.Rendering
         /// </summary>
         public List<string> GetNodeNames()
         {
-            List<string> ListNodeName = new List<string>();
-            foreach (NodeInstance RootNode in AnimatedScene.Armature.LogicalNodes)
-            {
-                if (RootNode.VisualParent == null)
-                {
-                    AddNodeNames(ListNodeName, RootNode);
-                }
-            }
-
-            return ListNodeName;
-        }
-
-        private void AddNodeNames(List<string> ListNodeName, NodeInstance NamedNode)
-        {
-            if (!string.IsNullOrEmpty(NamedNode.Name) && !ListNodeName.Contains(NamedNode.Name))
-            {
-                ListNodeName.Add(NamedNode.Name);
-            }
-
-            foreach (NodeInstance AttachedNode in AnimatedScene.Armature.LogicalNodes)
-            {
-                if (AttachedNode.VisualParent == NamedNode)
-                {
-                    AddNodeNames(ListNodeName, AttachedNode);
-                }
-            }
+            return ArmatureNodes.GetNodeNames(AnimatedScene.Armature);
         }
 
         /// <summary>
@@ -1053,16 +1013,7 @@ namespace ProjectEternity.Core.Rendering
         /// </summary>
         public int GetHoldingNode(int NodeIndex)
         {
-            IReadOnlyList<NodeInstance> ListNode = AnimatedScene.Armature.LogicalNodes;
-            for (int N = 0; N < NodeIndex; N++)
-            {
-                if (ListNode[N] == ListNode[NodeIndex].VisualParent)
-                {
-                    return N;
-                }
-            }
-
-            return -1;
+            return ArmatureNodes.GetHoldingNode(AnimatedScene.Armature, NodeIndex);
         }
 
         public ModelAnimationLayer CreateAnimationLayer(string AnimationName, List<int> ListNodeIndex)
@@ -1103,18 +1054,10 @@ namespace ProjectEternity.Core.Rendering
                     SparseWeight8 PreviousMorph = LayerNode.MorphWeights;
                     LayerNode.SetAnimationFrame(Layer.AnimationIndex, Convert.ToSingle(Layer.Seconds));
                     SparseWeight8 LayerMorph = LayerNode.MorphWeights;
-                    LayerNode.LocalTransform = BlendPoses(PreviousPose, LayerNode.LocalTransform.GetDecomposed(), Layer.Weight);
+                    LayerNode.LocalTransform = ArmatureNodes.BlendPoses(PreviousPose, LayerNode.LocalTransform.GetDecomposed(), Layer.Weight);
                     LayerNode.MorphWeights = SparseWeight8.InterpolateLinear(PreviousMorph, LayerMorph, Layer.Weight);
                 }
             }
-        }
-
-        private static AffineTransform BlendPoses(AffineTransform PreviousPose, AffineTransform NextPose, float Weight)
-        {
-            return new AffineTransform(
-                System.Numerics.Vector3.Lerp(PreviousPose.Scale, NextPose.Scale, Weight),
-                System.Numerics.Quaternion.Slerp(PreviousPose.Rotation, NextPose.Rotation, Weight),
-                System.Numerics.Vector3.Lerp(PreviousPose.Translation, NextPose.Translation, Weight));
         }
 
         public void SetAnimationPoseSequence(List<AnimationPoseSample> ListPoseSample)
@@ -1150,7 +1093,7 @@ namespace ProjectEternity.Core.Rendering
                 {
                     for (int N = 0; N < ListNode.Count; N++)
                     {
-                        ListNode[N].LocalTransform = BlendPoses(ArrayPreviousLocalPose[N], ListNode[N].LocalTransform.GetDecomposed(), PoseSample.Weight);
+                        ListNode[N].LocalTransform = ArmatureNodes.BlendPoses(ArrayPreviousLocalPose[N], ListNode[N].LocalTransform.GetDecomposed(), PoseSample.Weight);
                     }
                 }
             }
@@ -1165,7 +1108,12 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        public void SetAnimationSeconds(double Seconds, bool IncludeTextureClock = false)
+        public void SetAnimationSeconds(double Seconds)
+        {
+            SetAnimationSeconds(Seconds, false);
+        }
+
+        public void SetAnimationSeconds(double Seconds, bool IncludeTextureClock)
         {
             if (ListAnimationPoseSample != null)
             {
@@ -1771,7 +1719,7 @@ namespace ProjectEternity.Core.Rendering
 
                 for (int V = 0; V < Part.Vertices.Length; V++)
                 {
-                    System.Numerics.Vector3 Position = Part.Decoder.GetPosition(Part.Indices[V], Transform);
+                    System.Numerics.Vector3 Position = Part.Geometry.GetPosition(Part.Indices[V], Transform);
                     if (!FloatingPoint.IsFinite(Position.X) || !FloatingPoint.IsFinite(Position.Y) || !FloatingPoint.IsFinite(Position.Z))
                     {
                         throw new InvalidDataException("An animated vertex has a non-finite position.");
@@ -1830,10 +1778,11 @@ namespace ProjectEternity.Core.Rendering
                     }
                 }
 
-                if (!MeshDecoders.TryGetValue(GltfMesh.LogicalIndex, out IMeshDecoder<Material> MeshDecoder))
+                GltfMeshGeometry MeshGeometry;
+                if (!DicGeometryByMesh.TryGetValue(GltfMesh.LogicalIndex, out MeshGeometry))
                 {
-                    MeshDecoder = GltfMesh.Decode();
-                    MeshDecoders.Add(GltfMesh.LogicalIndex, MeshDecoder);
+                    MeshGeometry = new GltfMeshGeometry(ModelData, GltfMesh);
+                    DicGeometryByMesh.Add(GltfMesh.LogicalIndex, MeshGeometry);
                 }
 
                 Node BillboardRoot = null;
@@ -1846,7 +1795,7 @@ namespace ProjectEternity.Core.Rendering
                 int PrimitiveIndex = 0;
                 foreach (MeshPrimitive ActiveMeshPrimitive in GltfMesh.Primitives)
                 {
-                    IMeshPrimitiveDecoder<Material> Decoder = MeshDecoder.Primitives[PrimitiveIndex++];
+                    GltfPrimitiveGeometry PrimitiveGeometry = MeshGeometry.ListPrimitive[PrimitiveIndex++];
                     GltfMeshData MeshData = ModelData.GetMesh(ActiveMeshPrimitive);
                     GltfMaterialData MaterialData = ModelData.GetMaterial(ActiveMeshPrimitive.Material);
                     SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector3> ArrayVertexPosition = MeshData.Positions;
@@ -1892,7 +1841,7 @@ namespace ProjectEternity.Core.Rendering
                     foreach (int VertexIndex in ListVertexIndex)
                     {
                         ArraySourceIndices[CurrentVertexID] = VertexIndex;
-                        AddVertex(VertexIndex, Decoder, Transform, ArrayVertexColor, System.Numerics.Vector4.One, ArrayUV, ArrayVertex, ArraySourceVertexColor, ref CurrentVertexID);
+                        AddVertex(VertexIndex, PrimitiveGeometry, Transform, ArrayVertexColor, System.Numerics.Vector4.One, ArrayUV, ArrayVertex, ArraySourceVertexColor, ref CurrentVertexID);
                     }
 
                     foreach (VertexPositionColorTexture ActiveVertex in ArrayVertex)
@@ -1936,7 +1885,7 @@ namespace ProjectEternity.Core.Rendering
                         Buffer = VertexBuffer,
                         Drawable = Drawable.Template,
                         BillboardRoot = BillboardRoot,
-                        Decoder = Decoder,
+                        Geometry = PrimitiveGeometry,
                         Indices = ArraySourceIndices,
                         Vertices = ArrayVertex,
                         SourceColors = ArraySourceVertexColor,
@@ -2007,11 +1956,11 @@ namespace ProjectEternity.Core.Rendering
 
         }
 
-        private static void AddVertex(int VertexIndex, IMeshPrimitiveDecoder Decoder, IGeometryTransform Transform, SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector4> ArrayVertexColor,
+        private static void AddVertex(int VertexIndex, GltfPrimitiveGeometry PrimitiveGeometry, IGeometryTransform Transform, SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector4> ArrayVertexColor,
             System.Numerics.Vector4 ColorMultiplier, SharpGLTF.Memory.IAccessorArray<System.Numerics.Vector2> ArrayUV, VertexPositionColorTexture[] ArrayVertex,
             System.Numerics.Vector4[] ArraySourceVertexColor, ref int CurrentVertexID)
         {
-            System.Numerics.Vector3 VertexPosition = Decoder.GetPosition(VertexIndex, Transform);
+            System.Numerics.Vector3 VertexPosition = PrimitiveGeometry.GetPosition(VertexIndex, Transform);
 
             if (!FloatingPoint.IsFinite(VertexPosition.X) || !FloatingPoint.IsFinite(VertexPosition.Y) || !FloatingPoint.IsFinite(VertexPosition.Z))
             {
@@ -2067,7 +2016,7 @@ namespace ProjectEternity.Core.Rendering
 
                 if (Part.HasNormals && CurrentLighting.Enabled && Part.SelfIllumination < 1)
                 {
-                    System.Numerics.Vector3 Normal = Part.Decoder.GetNormal(Part.Indices[V], Transform);
+                    System.Numerics.Vector3 Normal = Part.Geometry.GetNormal(Part.Indices[V], Transform);
 
                     Vector3 ModelNormal = Vector3.Zero;
                     if (FloatingPoint.IsFinite(Normal.X) && FloatingPoint.IsFinite(Normal.Y) && FloatingPoint.IsFinite(Normal.Z))
@@ -2839,6 +2788,17 @@ namespace ProjectEternity.Core.Rendering
             return ListTextureName;
         }
 
+        public List<string> GetMaterialNames()
+        {
+            List<string> ListMaterialName = new List<string>(Definition.Materials.Count);
+            foreach (VisualEffectAnimation.EffectMaterial ModelMaterial in Definition.Materials)
+            {
+                ListMaterialName.Add(ModelMaterial.Name);
+            }
+
+            return ListMaterialName;
+        }
+
         public void Dispose()
         {
             if (Disposed)
@@ -2901,7 +2861,7 @@ namespace ProjectEternity.Core.Rendering
             }
             ListAnimatedPart.Clear();
             DrawableTransforms.Clear();
-            MeshDecoders.Clear();
+            DicGeometryByMesh.Clear();
             ListGltfUvAnimation.Clear();
             ListMaterialColorTrack.Clear();
             RawOpacityTracks.Clear();

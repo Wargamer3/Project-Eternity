@@ -199,8 +199,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Rig.BodyShift = Vector3.Zero;
             }
         
-            PrepareFootTerrain(Who, ListNodes, Left, Rig.Left, Rig.LeftTerrain, World, Shift, Ground, Length, "Left", .5f);
-            PrepareFootTerrain(Who, ListNodes, Right, Rig.Right, Rig.RightTerrain, World, Shift, Ground, Length, "Right", 0f);
+            PrepareFootTerrain(Who, Rig, ListNodes, Left, Rig.Left, Rig.LeftTerrain, World, Shift, Ground, Length, "Left", .5f);
+            PrepareFootTerrain(Who, Rig, ListNodes, Right, Rig.Right, Rig.RightTerrain, World, Shift, Ground, Length, "Right", 0f);
             // Ground-contact grace can retain a standing pose briefly after leaving a ledge.
             // A surface beyond either leg's reach must not pull the pelvis down before the falling pose takes over.
             float HighestSupport = MathF.Max(Rig.LeftTerrain.Contact.Height, Rig.RightTerrain.Contact.Height) + Shift.Y;
@@ -433,7 +433,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Foot.Height + Sole.Clearance * ScaleOf(World) + Height - Hip.Y;
         }
 
-        static void PrepareFootTerrain(PlayerCharacter Who, IReadOnlyList<NodeInstance> ListNodes, Leg Chain, SoleAxis Sole, TerrainFoot Foot, Matrix4x4 World, Xna.Vector3 Shift, GroundSample Ground,
+        static void PrepareFootTerrain(PlayerCharacter Who, RigSoles Rig, IReadOnlyList<NodeInstance> ListNodes, Leg Chain, SoleAxis Sole, TerrainFoot Foot, Matrix4x4 World, Xna.Vector3 Shift, GroundSample Ground,
             float Length, string Side, float PhaseOffset)
         {
             Matrix4x4 Pose = ListNodes[Chain.Foot].ModelMatrix;
@@ -454,6 +454,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Stance = Who.Movement.Locomotion.StanceFraction;
             float Swing = Math.Clamp((Phase - Stance) / (1f - Stance), 0f, 1f);
             float Floor = Foot.Contact.Height + Shift.Y;
+            float Seconds = Who.Movement.Locomotion.GroundingSeconds;
             Foot.Weight = 1f;
             Foot.Height = Floor;
             Foot.SupportHeight = Floor;
@@ -462,11 +463,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (!Foot.Swinging || Swing < Foot.SwingPhase)
                 {
-                    Foot.LiftFloor = Floor;
-                    Foot.LandingFloor = Floor;
+                    if (!Rig.TerrainTracking)
+                    {
+                        Foot.StandingFloor = Foot.Contact.Height;
+                    }
+
+                    Foot.LiftFloor = Foot.StandingFloor + Shift.Y;
+                    Foot.LandingFloor = Foot.LiftFloor;
+                    Foot.EdgeHeight = 0f;
+                    Foot.Descent = 0f;
+                    Foot.LandingSet = false;
                 }
+                else
+                {
+                    float Remaining = (1f - Swing) / MathF.Max(.001f, 1f - Foot.SwingPhase);
+                    Foot.EdgeHeight *= Remaining * Remaining;
+                }
+
                 Foot.Swinging = true;
                 Foot.SwingPhase = Swing;
+                // A swinging foot that meets a riser is lifted over a few frames, not placed on top of it at once.
+                if (Foot.Contact.Height > Foot.StandingFloor)
+                {
+                    Foot.StandingFloor += (Foot.Contact.Height - Foot.StandingFloor) * (1f - MathF.Exp(-Seconds * 25f));
+                }
+                else
+                {
+                    Foot.StandingFloor = Foot.Contact.Height;
+                }
+
+                Floor = Foot.StandingFloor + Shift.Y;
                 Xna.Vector3 Travel = Who.Movement.Locomotion.GroundTravel;
                 float Distance = Travel.Length();
                 float Ahead = Floor;
@@ -476,6 +502,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 // Stepping down keeps the nearer ground, so the toe clears the edge of the tread it leaves.
                 if (Who.Movement.Locomotion.GetStairLanding(Side, out Landing))
                 {
+                    if (!Foot.LandingSet && Distance > .0001f)
+                    {
+                        Landing = GetClearLanding(Who, Ground, Landing, new Vector3(Travel.X, 0f, Travel.Y) / Distance, Length);
+                        Who.Movement.Locomotion.SetStairLanding(Side, Landing);
+                        Foot.LandingSet = true;
+                    }
+
                     float LandingHeight = FootGround(Who, Ground, Landing.X, Landing.Z).Height + Shift.Y;
                     if (LandingHeight > Foot.LiftFloor)
                     {
@@ -487,11 +520,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (!AimsAtTread && Distance > .0001f)
                 {
                     Travel /= Distance;
+                    // The foot has less ground left to cover as the swing ends.
                     float Look = MathF.Min(Length * .65f, Who.Movement.Locomotion.Speed * .20f);
+                    Look = MathF.Min(Look, Who.Movement.Locomotion.StrideDistance * (1f - Swing) * .5f);
                     Ahead = FootGround(Who, Ground, Ankle.X - Shift.X + Travel.X * Look, Ankle.Z - Shift.Z + Travel.Y * Look).Height + Shift.Y;
                 }
                 Foot.Rising = MathF.Abs(Ahead - Floor) > .3f;
-                Foot.LandingFloor += (Ahead - Foot.LandingFloor) * (1f - MathF.Exp(-Who.Movement.Locomotion.GroundingSeconds * 18f));
+                Foot.LandingFloor += (Ahead - Foot.LandingFloor) * (1f - MathF.Exp(-Seconds * 18f));
                 float Rise = SeatMotion.Smooth(Swing);
                 // Climbing stairs, the foot rises to its tread in the first half of the swing, so it passes over the nosings between instead of
                 // being lifted onto each one as it crosses it.
@@ -505,10 +540,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float Arch = MathF.Sin(Swing * MathF.PI);
                 float Clearance = MathF.Max(AnimatedLift, Arch * Length * .16f);
                 float Descent = SeatMotion.Smooth((Foot.LiftFloor - Foot.LandingFloor) / MathF.Max(.5f, Length * .05f));
+                Foot.Descent += (Descent - Foot.Descent) * (1f - MathF.Exp(-Seconds * 12f));
                 // Reach down with a small toe lift instead of retaining the clip's uphill knee lift.
                 float DownwardClearance = Length * (.035f + .065f * Who.Movement.Locomotion.SprintBlend);
-                Clearance += (Arch * DownwardClearance - Clearance) * Descent;
-                Foot.Height = MathF.Max(Floor, FloorPath + Clearance);
+                Clearance += (Arch * DownwardClearance - Clearance) * Foot.Descent;
+                float SwingHeight = FloorPath + Clearance;
+                // Stepping down, the tread holds the foot up until it passes the edge. The foot then comes down over the rest of the swing
+                // instead of dropping to the next tread at once.
+                Foot.EdgeHeight = MathF.Max(Foot.EdgeHeight, Floor - SwingHeight);
+                Foot.Height = SwingHeight + Foot.EdgeHeight;
                 Foot.Weight = 1f - Arch;
             }
             else
@@ -519,12 +559,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Foot.Swinging = false;
+                Foot.StandingFloor = Foot.Contact.Height;
                 if (Who.Movement.Locomotion.Settling || Who.Movement.Turning.Active || Who.Movement.Turning.TurnBlend > .001f)
                 {
                     Foot.Height += AnimatedLift;
                     Foot.Weight = PlantWeight(AnimatedLift, 0f, Length * PlantFraction);
                 }
             }
+        }
+
+        // Where a foot lands on its tread with the toes clear of the next riser and the heel clear of the one behind it.
+        static Vector3 GetClearLanding(PlayerCharacter Who, GroundSample Ground, Vector3 Landing, Vector3 Travel, float Length)
+        {
+            float TreadHeight = FootGround(Who, Ground, Landing.X, Landing.Z).Height;
+            float ToeShift = GetRiserOverlap(Who, Ground, Landing, Travel, Length * .24f, TreadHeight);
+            float HeelShift = GetRiserOverlap(Who, Ground, Landing, -Travel, Length * .08f, TreadHeight);
+            Vector3 ClearLanding = Landing + Travel * (HeelShift - ToeShift);
+            // A tread shorter than the foot keeps the landing it had.
+            if (MathF.Abs(FootGround(Who, Ground, ClearLanding.X, ClearLanding.Z).Height - TreadHeight) > .3f)
+            {
+                return Landing;
+            }
+
+            return ClearLanding;
+        }
+
+        // How much of the foot, from the ankle over Reach in that direction, would stand inside a riser.
+        static float GetRiserOverlap(PlayerCharacter Who, GroundSample Ground, Vector3 Landing, Vector3 Direction, float Reach, float TreadHeight)
+        {
+            const int SampleCount = 6;
+            for (int S = 1; S <= SampleCount; S++)
+            {
+                float Along = Reach * S / SampleCount;
+                if (FootGround(Who, Ground, Landing.X + Direction.X * Along, Landing.Z + Direction.Z * Along).Height > TreadHeight + LowestStairRiser * .5f)
+                {
+                    return Reach - Reach * (S - 1) / SampleCount;
+                }
+            }
+
+            return 0f;
         }
 
         // A foot set down in the sea throws spray; a sprinting foot on dry outdoor ground kicks up dust. Landing is where the foot touches, in scene space.
@@ -838,9 +911,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
         
                 GroundContact SoleGround = FootGround(Who, Ground, MapX + UsedOffset.X, MapY + UsedOffset.Z);
-                TargetSole = MathF.Max(TargetSole, SoleGround.Height + ChunkShift.Y);
+                if (!Terrain.Swinging)
+                {
+                    TargetSole = MathF.Max(TargetSole, SoleGround.Height + ChunkShift.Y);
+                }
             }
-        
+
+            TargetSole = EaseTerrainChange(Who, Terrain, TargetSole - ChunkShift.Y, Contact.Height) + ChunkShift.Y;
+
             float DropBy = TargetSole - (AnkleRender.Y + UsedOffset.Y);
             bool Drop = MathF.Abs(DropBy) >= 0.002f * Scale;
             Drop |= Terrain.Enabled;
@@ -915,6 +993,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             SetBonePose(Nodes[Chain.Foot], FootScale, Quaternion.Normalize(Align * PosedFoot), NewAnkle);
             Posed[Chain.Foot] = true;
+        }
+
+        // The feet follow the clip on flat ground and the terrain on stairs and slopes. The height a foot had when it changes from one to the other, or when
+        // the character stops with that foot in the air, fades out, so the foot does not jump.
+        static float EaseTerrainChange(PlayerCharacter Who, TerrainFoot Terrain, float SoleHeight, float GroundHeight)
+        {
+            if (!Who.Movement.Locomotion.GroundingEnabled)
+            {
+                Terrain.Placed = false;
+                Terrain.ChangeHeight = 0f;
+                return SoleHeight;
+            }
+
+            bool Lands = Terrain.PlacedSwinging && !Terrain.Swinging;
+            if (Terrain.Placed && (Lands || Terrain.PlacedOnTerrain != Terrain.Enabled))
+            {
+                Terrain.ChangeHeight = Terrain.PlacedHeight - SoleHeight;
+            }
+
+            Terrain.ChangeHeight *= MathF.Exp(-Who.Movement.Locomotion.GroundingSeconds * 14f);
+            Terrain.Placed = true;
+            Terrain.PlacedOnTerrain = Terrain.Enabled;
+            Terrain.PlacedSwinging = Terrain.Swinging;
+            Terrain.PlacedHeight = MathF.Max(SoleHeight + Terrain.ChangeHeight, MathF.Min(SoleHeight, GroundHeight));
+            return Terrain.PlacedHeight;
         }
 
         static void SetBonePose(NodeInstance Bone, Vector3 Scale, Quaternion Rotation, Vector3 Position)
@@ -1307,6 +1410,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public float LiftFloor;
             public float LandingFloor;
             public float SupportHeight;
+            // How far the edge of a tread still holds a descending foot above its swing.
+            public float EdgeHeight;
+            // The ground the foot last stood on, following the ground under it while it swings. In map height.
+            public float StandingFloor;
+            // How far the swing has changed from the clip's lift to the small lift of a step down.
+            public float Descent;
+            public bool LandingSet;
+            public bool Placed;
+            public bool PlacedOnTerrain;
+            public bool PlacedSwinging;
+            public float PlacedHeight;
+            public float ChangeHeight;
             public GroundContact Contact;
             public float Height;
             public float Weight;

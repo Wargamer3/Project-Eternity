@@ -7,7 +7,8 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum CarryArms { Right, Both, Left }
+    // The arms a carry poses. The clips of RightOnLeft hold their weapon in the right hand, and the left arm takes their mirror image.
+    public enum CarryArms { Right, Both, Left, RightOnLeft }
 
     public sealed class WeaponLocomotion
     {
@@ -15,6 +16,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly string ClipPrefix;
         readonly CarryArms ArmMask;
         float AirBlend;
+        // How far the shield is up in front of the body.
+        float RaiseBlend;
         float IdleSeconds;
         ArmatureInstance Rig;
         GltfModel MovementBody;
@@ -33,7 +36,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int LeftPinky;
         int LeftUpper;
         int LeftLower;
-        // Idle, walk, run, sprint, air, the sneak clips and the low vault, in the order the tracks are read, after the weapon's prefix.
+        // Idle, walk, run, sprint, air, the sneak clips and the low vault, in the order the tracks are read, after the weapon's prefix. Then, for a shield, the raised one.
         readonly List<string> ListClipSuffix;
         readonly List<int> ListTracks;
         readonly List<float> ListDurations;
@@ -42,6 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly List<Matrix4x4> ListSneak;
         readonly List<Matrix4x4> ListPreviousCarry;
         readonly List<Matrix4x4> ListVaultEntry;
+        readonly ShieldLegClearance LegClearance;
         ParkourMotion WalkingTraversal;
 
         public float Blend { get; private set; }
@@ -57,9 +61,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSneak = new List<Matrix4x4>();
             ListPreviousCarry = new List<Matrix4x4>();
             ListVaultEntry = new List<Matrix4x4>();
+            LegClearance = new ShieldLegClearance();
             this.HandType = HandType;
             this.ClipPrefix = ClipPrefix;
             this.ArmMask = ArmMask;
+            if (ArmMask == CarryArms.Left)
+            {
+                ListClipSuffix.Add("Raised");
+            }
         }
 
         public void PoseBody(PlayerCharacter Owner, float Seconds)
@@ -138,12 +147,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     string Name = ListNodes[N].Name;
                     ArrayArms[N] = Name.EndsWith("RightShoulder", StringComparison.Ordinal) || Name.EndsWith("RightArm", StringComparison.Ordinal)
                         || Name.EndsWith("RightForeArm", StringComparison.Ordinal) || Name.Contains("RightHand");
-                    if (ArmMask == CarryArms.Left)
+                    if (PosesLeftArmOnly())
                     {
                         ArrayArms[N] = false;
                     }
         
-                    if (ArmMask == CarryArms.Both || ArmMask == CarryArms.Left)
+                    if (ArmMask != CarryArms.Right)
                     {
                         ArrayArms[N] |= Name.EndsWith("LeftShoulder", StringComparison.Ordinal) || Name.EndsWith("LeftArm", StringComparison.Ordinal)
                             || Name.EndsWith("LeftForeArm", StringComparison.Ordinal) || Name.Contains("LeftHand");
@@ -162,6 +171,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AirBlend += (AirTarget - AirBlend) * (1f - MathF.Exp(-Seconds * 14f));
             Save(ListBase, ListNodes);
             GroundLocomotion Gait = Owner.Movement.Locomotion;
+            float GaitPhase = Gait.Phase;
+            float SneakPhase = Owner.Movement.Sneak.Phase;
+            if (ArmMask == CarryArms.RightOnLeft)
+            {
+                // The left arm swings half a stride after the right one.
+                GaitPhase = (GaitPhase + .5f) % 1f;
+                SneakPhase = (SneakPhase + .5f) % 1f;
+            }
+
             bool WalkingVault = Owner.Movement.Parkour != null && Owner.Movement.Parkour.IsActive && Owner.Movement.Parkour.AnimationName == "Low Vault";
             if (WalkingVault)
             {
@@ -175,7 +193,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
         
-                Armature.SampleMotionFrame(ListTracks[9], Owner.Movement.Parkour.AnimationProgress * ListDurations[9], false);
+                SampleClip(Owner, Armature, 9, Owner.Movement.Parkour.AnimationProgress * ListDurations[9]);
                 Save(ListCarry, ListNodes);
                 float EntryWeight = SeatMotion.Smooth(Owner.Movement.Parkour.AnimationProgress / .18f);
                 if (ListVaultEntry.Count == ListNodes.Count)
@@ -189,16 +207,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
         
-                MixClip(Armature, ListNodes, 0, IdleSeconds % ListDurations[0], SeatMotion.Smooth((Owner.Movement.Parkour.AnimationProgress - .82f) / .18f));
+                MixClip(Owner, Armature, ListNodes, 0, IdleSeconds % ListDurations[0], SeatMotion.Smooth((Owner.Movement.Parkour.AnimationProgress - .82f) / .18f));
             }
             else if (Owner.Movement.Sneak.Blend < .15f)
             {
-                Armature.SampleMotionFrame(ListTracks[1], Gait.Phase * ListDurations[1], false);
+                SampleClip(Owner, Armature, 1, GaitPhase * ListDurations[1]);
                 Save(ListCarry, ListNodes);
-                MixClip(Armature, ListNodes, 2, Gait.Phase * ListDurations[2], Gait.RunBlend);
-                MixClip(Armature, ListNodes, 3, Gait.Phase * ListDurations[3], Gait.SprintBlend);
-                MixClip(Armature, ListNodes, 0, IdleSeconds % ListDurations[0], 1f - Gait.MovingBlend);
-                MixClip(Armature, ListNodes, 4, Owner.Movement.Jumping.FlightSeconds % ListDurations[4], AirBlend);
+                MixClip(Owner, Armature, ListNodes, 2, GaitPhase * ListDurations[2], Gait.RunBlend);
+                MixClip(Owner, Armature, ListNodes, 3, GaitPhase * ListDurations[3], Gait.SprintBlend);
+                MixClip(Owner, Armature, ListNodes, 0, IdleSeconds % ListDurations[0], 1f - Gait.MovingBlend);
+                MixClip(Owner, Armature, ListNodes, 4, Owner.Movement.Jumping.FlightSeconds % ListDurations[4], AirBlend);
             }
             else
             {
@@ -218,15 +236,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Phase = Owner.Movement.Sneak.Blend;
                     }
         
-                    Armature.SampleMotionFrame(ListTracks[Track], Phase * ListDurations[Track], false);
+                    SampleClip(Owner, Armature, Track, Phase * ListDurations[Track]);
                     Save(ListSneak, ListNodes);
                     MovingWeight = 0f;
                 }
                 else
                 {
-                    Armature.SampleMotionFrame(ListTracks[5], IdleSeconds % ListDurations[5], false);
+                    SampleClip(Owner, Armature, 5, IdleSeconds % ListDurations[5]);
                     Save(ListSneak, ListNodes);
-                    Armature.SampleMotionFrame(ListTracks[6], Owner.Movement.Sneak.Phase * ListDurations[6], false);
+                    SampleClip(Owner, Armature, 6, SneakPhase * ListDurations[6]);
                 }
         
                 float CrouchWeight = SeatMotion.Smooth(Owner.Movement.Sneak.Blend / .15f);
@@ -247,6 +265,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
         
+            if (ArmMask == CarryArms.Left)
+            {
+                MixRaisedShield(Owner, Armature, ListNodes, Seconds, WalkingVault);
+            }
+
             for (int N = 0; N < ListNodes.Count; N++)
             {
                 Matrix4x4 Pose = ListBase[N];
@@ -262,8 +285,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 PlaceSupportingHand(Armature, ListNodes);
             }
-        
+            else if (ArmMask == CarryArms.Left && Owner.Combat.CarriedShieldVisual() != null)
+            {
+                LegClearance.PoseArm(Owner, Seconds, Blend);
+            }
+
             Save(ListPreviousCarry, ListNodes);
+        }
+
+        // The shield comes up when the creature Raises it, and stays up while it walks and strikes.
+        private void MixRaisedShield(PlayerCharacter Owner, ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, float Seconds, bool WalkingVault)
+        {
+            float Target = 0f;
+            if (Owner.Combat.RaisedShield && Owner.Combat.RaisedShieldSpell == null && !WalkingVault)
+            {
+                Target = 1f;
+            }
+
+            RaiseBlend += (Target - RaiseBlend) * (1f - MathF.Exp(-Seconds * 11f));
+            MixClip(Owner, Armature, ListNodes, 10, IdleSeconds % ListDurations[10], RaiseBlend * (1f - AirBlend));
         }
 
         void PlaceSupportingHand(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes)
@@ -381,22 +421,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // A melee weapon of this carry's hands shown in the right hand; the shield carry also needs a carried shield.
+        // A weapon of this carry's hands shown in the right hand, or in the left one for the second weapon, or, for the shield carry, a shield on the arm.
         bool CarriesHeldWeapon(PlayerCharacter Owner)
         {
+            if (ArmMask == CarryArms.Left)
+            {
+                return Owner.Combat.CarriedShieldVisual() != null;
+            }
+
+            if (ArmMask == CarryArms.RightOnLeft)
+            {
+                return Owner.Animation.SecondWeapon.HoldsWeapon();
+            }
+
             Weapon HeldWeapon = Owner.Combat.CurrentWeapon();
-            if (HeldWeapon == null || HeldWeapon.HandType != HandType || HeldWeapon.WeaponType != Weapon.WeaponTypes.Melee || HeldWeapon.Visual == null
-                || string.IsNullOrWhiteSpace(HeldWeapon.Visual.ModelPath))
+            if (HeldWeapon == null || HeldWeapon.HandType != HandType || HeldWeapon.GetShownVisual() == null)
             {
                 return false;
             }
 
-            if (HeldWeapon.Visual.BoneName != "RightHand" && !HeldWeapon.Visual.BoneName.EndsWith(":RightHand", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            return ArmMask != CarryArms.Left || Owner.Combat.CarriedShieldVisual() != null;
+            return HeldWeapon.GetShownVisual().IsInRightHand();
         }
 
         bool OwnsMovement(PlayerCharacter Owner)
@@ -411,9 +455,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Owner.Movement.Parkour.AnimationName == "Low Vault";
             }
         
-            if (!JumpMotion.UsesGroundBody(Owner) || Owner.Combat.Incapacitated || Owner.RealTimeAction.StrikeAnimationPlaying)
+            if (!JumpMotion.UsesGroundBody(Owner))
             {
                 return false;
+            }
+
+            if (Owner.Animation.FightOwnsPose || Owner.RealTimeAction.StrikeAnimationPlaying)
+            {
+                // The shield or the second weapon stays on guard while the other arm strikes or casts. Those clips move the left arm as if it were empty.
+                // A creature on the ground leans on that arm.
+                return PosesLeftArmOnly() && !Owner.Animation.ProneBody.PropsLeftHand();
             }
         
             if (MovementBody != Owner.Animation.BodyModel)
@@ -428,14 +479,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Name != null && (Name == IdleName || Name == WalkName || Name == RunName || Name.StartsWith("Locomotion ", StringComparison.Ordinal));
         }
 
-        void MixClip(ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, int Track, float Time, float Weight)
+        bool PosesLeftArmOnly()
+        {
+            return ArmMask == CarryArms.Left || ArmMask == CarryArms.RightOnLeft;
+        }
+
+        void SampleClip(PlayerCharacter Owner, ArmatureInstance Armature, int Track, float Time)
+        {
+            Armature.SampleMotionFrame(ListTracks[Track], Time, false);
+            if (ArmMask == CarryArms.RightOnLeft)
+            {
+                Owner.Animation.SecondWeapon.GetMirror().MirrorRightArm();
+            }
+        }
+
+        void MixClip(PlayerCharacter Owner, ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, int Track, float Time, float Weight)
         {
             if (Weight <= .001f)
             {
                 return;
             }
         
-            Armature.SampleMotionFrame(ListTracks[Track], Time, false);
+            SampleClip(Owner, Armature, Track, Time);
             for (int N = 0; N < ListNodes.Count; N++)
             {
                 if (ArrayArms[N])

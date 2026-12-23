@@ -1,9 +1,22 @@
 # Life Sim Animation Checklist
 
-Last updated: **2026-11-22**. This Markdown file is the working checklist; update it as animation work progresses. The original PDF is retained as the 2026-11-16 audit snapshot.
+Last updated: **2026-12-22**. This Markdown file is the working checklist; update it as animation work progresses. The original PDF is retained as the 2026-11-16 audit snapshot.
 
 ## Next work
 
+- [x] **Melee Strikes**: a punch, one-handed thrust and overhead, and two-handed swing, overhead and thrust. Encounters pick the clip from the weapon's group, damage type and hands, and time the damage on its own contact. Native checks passed; visual review remains open. [Preview at normal and quarter speed](../.tools/life-sim-blender/melee-strikes/Melee%20strikes.mp4)
+- [x] **Encounter spell casting** (2026-12-22): every spell cast in an encounter plays one of six Magic Spell Pack motions, picked by `SpellCastMotion.GetMotion` from the spell's defense, area and target. The effect starts when the spell leaves the hands, the target flinches, and the body eases in and out of each motion. [Movement and casting preview](../.tools/life-sim-blender/movement-and-casting/Movement%20and%20casting.mp4)
+- [x] **Movement rework** (2026-12-22), after the user called the walk, run and shield hold janky: walk, run, sprint, strafes, starts and stops rebuilt from the Walking and Running captures at the stride the body really covers in the game; new sword, axe and shield holds, standing, sneaking and vaulting; feet no longer jump on stairs and slopes; the shield stays on guard during casts, strikes and flinches, clear of the knees. 171 native checks passed on Vampire Slayer and Forest Girl; the live game and the user's review remain open.
+- [x] Movement speed: the user chose on 2026-12-22 to keep `BaseMoveSpeed` at 30. In body scale, walking is 1.0 m/s, running 1.8 and sprinting 2.5, and the strides in `create_locomotion.py` and `Ground Locomotion.cs` match that.
+- [x] **Raise a Shield and combat maneuvers** (2026-12-22): Trip, Shove, Grapple, Disarm, Reposition, Feint, Escape and Stand play their own clip for each way the hands are held, and take effect when it reaches the target. Targets fall, stagger, flinch or struggle in the hold, and a pushed body slides to its new place. A prone creature strikes, shoots, casts and flinches from the ground, and a Strike against one is a stomp or a low chop. The raised shield stays in front of the chest while walking and striking, and a Shield Block shakes the body behind it. A shield also stays on the arm when the other hand is empty. Reposition could never move a target beside its user; it now leads it around. Nine native checks passed on Vampire Slayer and Forest Girl; the live game and the user's review remain open. [Preview at normal and half speed](../.tools/life-sim-blender/combat-maneuvers/Combat%20maneuvers.mp4). [Authoring notes](../Tools/Blender/Combat%20maneuvers%20authoring.txt)
+- [x] **Leaps, shots, throws, creature attacks, flight and conditions** (2026-12-22): the jump of an action crouches, stretches over its whole distance and lands. Crossbows, guns and slings aim, shoot and reload, standing or prone; bombs, darts and thrown weapons leave the hand, fly and, when they return, are caught. Jaws bite, claws rake, tails and hooves slam, and heavy unarmed attacks kick. A flying body hovers and leans into its flight. Stunned, frightened, sickened and fatigued creatures stand accordingly. A Strike made inside another action or as a reaction now swings first and hurts at its contact. Checked in the game's renderer on Vampire Slayer and Forest Girl; the live game and the user's review remain open. [Preview](../.tools/life-sim-blender/leaps-shots-conditions/Leaps%20shots%20and%20conditions.mp4). [Authoring notes](../Tools/Blender/Leaps%2C%20shots%2C%20creature%20attacks%20and%20conditions%20authoring.txt)
+- [ ] Connect the clips that exist but nothing plays: Dodging Back and Body Block. Knockdown Get Up is replaced by Fall Prone, Prone and Stand Up, and in fights the four condition idles by the Stances.
+- [x] **Gun and sling models** (2026-12-22): 36 firearms, 6 slings and bolas and 2 worn launchers are modeled and attached to their base weapon files and to the bestiary strikes that name one. A sling and a bola hang from the hand, swing, and are whirled by Sling Shot; staff slings, the backpack catapult and the loading of slings and long guns have their own clips. See [Gun and sling models](../Tools/Blender/Gun%20and%20sling%20models.txt).
+- [x] **Crossbow models and gunfire** (2026-12-23): Hand Crossbow, Heavy Crossbow, Arbalest, the three repeating crossbows, Sukgung, Gauntlet Bow (worn on the forearm) and Backpack Ballista (worn, shot over the head) are modeled and attached to their base weapon files; a creature's crossbow Strike shows the weapon file of the same name. A gun that burns powder has a Muzzle node in its model, and `MuzzleBlast` starts Gun Flash and Gun Smoke there when the shot leaves; air and spring guns have none. The world bursts were drawn 32 times too small: hit sparks, sprint dust and water splashes now show at their own size. See Tools/Blender/Gun and sling models.txt. Not tried in the live game yet.
+- [x] **Bow shots** (2026-12-23): the hand takes an arrow behind the shoulder, lays it on the bow and pulls the string, which bends the limbs, standing and from the ground (Bow Draw Motion.cs, Bow String.cs). Tools/Life Sim/split_bow_model.py cuts Shortbow.glb into the parts that move. Arrow.glb was saved fully transparent, so arrows were never seen in flight either; it is opaque now. Not tried in the live game.
+- [ ] Still missing: models for beast guns, siege weapons and most other weapons (their shots mime an empty hand), a clip choice per weapon and a weapon group on bestiary strikes (both change a file format), and thrown Strikes of daggers and spears outside the returning throw stance, which the rules do not offer yet.
+- [x] Weapon data: the magic weapons, beast guns and siege weapons have their real numbers and runes since 2026-12-23 (304 files, and 6 new ones for the ranged side of the gun swords and of the rapier pistol), so each plays the clip of its group and hands. Left on purpose: 30 templates such as Magic Weapon (+1) and Silver Weapon, which vary by weapon. Siege weapons are plain Strikes by one creature: no crew, area or saving throw.
+- [ ] Dungeon and arena strikes still use the sword swing: its length sets their attack speed, so shorter clips would change the balance.
 - [x] **Walk, run and sprint integration pass**: actual-speed playback, shared stride phase, planted feet, acceleration/stopping and wall blocking. Controls: walk by default, Shift to run, Shift+Alt to sprint. Native validation passed; visual review remains open to user feedback.
 - [x] **Strafing and backward movement**: six walk/run clips, diagonal blending, camera-facing controls and reversal foot clearance. Native validation passed; preview ready for user review.
 - [x] **Turn-in-place and pivots**: left/right step templates, planted support feet, moving reversal braking, and shared overworld/dungeon steering. Native validation passed; preview ready for user review.
@@ -13,7 +26,7 @@ Last updated: **2026-11-22**. This Markdown file is the working checklist; updat
 - [x] **Walk, run and sprint starts/stops**: six forward body-transition templates, actual-speed gait/support feet, stronger run/sprint push-off and braking, and interruption by new movement or jumping. Visual review remains open.
 - [x] **One-handed melee movement**: right-hand idle/walk/run/sprint/air carries over the shared footwork, starts/stops and landing recovery. Native validation passed; preview ready for user review.
 - [x] **Two-handed melee movement**: idle/walk/run/sprint/air carries over the shared body motion, with supporting-hand contact correction for retargeted rigs. Native validation passed. Battle axe is the base grip reference; individual weapon-family fit remains.
-- [x] **Sword-and-shield movement**: five left-arm carry templates over approved sword and body motion, heater-shield attachment and automatic selection from HasShield. Corrected grip and movement visually accepted by the user on 2026-11-18. Active blocking/parry remain separate.
+- [x] **Sword-and-shield movement**: five left-arm carry templates over approved sword and body motion, heater-shield attachment and automatic selection from HasShield. Visually accepted by the user on 2026-11-18, then called "hilariously bad" on 2026-12-22 and redone: see the movement rework above. Active blocking/parry remain separate.
 - [x] **Armed sneaking**: one-handed, two-handed and sword/shield idle, walk, crouch entry and stand-up carries. All six native cases passed on Vampire Slayer and Forest Girl, including directional steps and moving exit. Visually accepted by the user on 2026-11-18.
 - [x] **Armed vaulting and climbing**: one-handed, two-handed and sword/shield walking carries plus stow/retrieve handling for running vaults and high mantles. All twelve native traversal cases passed; accepted by the user on 2026-11-18.
 - [x] **Hand-supported fence vaults**: standing/walking and running entries use a fixed right-hand plant, sideways leg sweep and stepped landing. All 13 native equipment/rig cases and 31 physics/regression cases pass, including rail support, foot clearance and retargeted landing corrections. Preview ready for user review.
@@ -30,7 +43,7 @@ Last updated: **2026-11-22**. This Markdown file is the working checklist; updat
 - [x] **Ally-healing base set**: Prepare, Channel, Release, Recover, Cancel and Interrupted; directed right palm and lower supporting hand. Standing recipient preview; gameplay hookup remains pending.
 - [ ] Creature/low-target healing and additional buff gestures where shared casting does not fit.
 - [ ] Defensive magic and counterspell: reaction, sustain and counterspell release.
-- [ ] Casting gameplay integration: select hand usage, wire phases, cancellation and release/VFX timing.
+- [ ] Phased casting: the Prepare, Channel, Release, Recover, Cancel and Interrupted sets are not played. Encounters use the one-shot Magic Spell Pack motions, and dungeons still use standing 1H cast spell 01.
 
 Base movement is the current priority at the user's request. Creature/low-target healing and defensive magic remain queued behind movement. Integration is tracked independently.
 
@@ -106,7 +119,7 @@ All **85 original requirement rows** are preserved below. Current progress repla
 | Low vault | Base ready | Unarmed and three armed carries connected | Walking step-over keeps the sword, axe or sword/shield held. Arm entry/exit eases between the current carry and traversal; foot support and two-handed grip correction remain active. Other equipment/obstacle fits remain. |
 | Side vault | Base ready | Unarmed and armed handling connected | Running vault frees the right support hand through a short stow, retains the approved body/contact motion, and retrieves equipment after landing. Sword, axe and sword/shield references are connected. Other equipment/obstacle fits remain. |
 | Ledge mantle | Base ready | Unarmed and armed handling connected | High climb stows equipment to free both hands, retains the approved ledge-hand and foot corrections, and retrieves gear at the top. All three references tested on Vampire Slayer and Forest Girl. Other equipment/obstacle fits remain. |
-| Long leap, slide and roll | Planned | Pending / conditional | Gap leap, combat slide and roll with entry and recovery. Generic jump does not cover this set. |
+| Long leap, slide and roll | Partial | Leap connected in encounters | Leap has three equipment versions and lasts as long as the jump. Combat slide and roll with entry and recovery remain. |
 | Wall movement | Partial | Grounded brace, airborne wall runs, kick-offs and overworld ledge catches connected | Run and jump beside a wall for sideways travel, or toward a tall face for upward steps. Keep running toward a reachable platform to catch and mantle, or press jump during the run to kick away. Shield and two-handed grounded brace poses remain open. |
 | Stealth and cover | Partial | Unarmed and armed sneaking connected | Sneak Enter, Idle, Walk and Exit plus directional runtime foot placement exist. One-handed, two-handed and sword/shield arm sets cover all four phases, with grip correction and moving-exit foot handoff. Cover entry/travel/peek/exit, cover-aware attacks and prone crawling remain. Collision-hull changes are separate. |
 | Swim stroke | Base ready | Connected | Swimming.fbx is wired into swimming. Transitions and variants are separate requirements. |
@@ -119,27 +132,27 @@ All **85 original requirement rows** are preserved below. Current progress repla
 | Requirement | Base motion | Gameplay | Coverage and remaining work |
 | --- | --- | --- | --- |
 | Combat ready and equipment | Partial | Standing, sneaking and traversal carries connected for all three grips | Five standing carry templates per grip cover idle, walk, run, sprint and air; four crouched templates cover sneak idle, walk, enter and exit. Two-handed support-hand contact survives retargeting. Sword facing and shield strap contact are corrected. Attacks and reactions retain ownership. Walking traversal carries and automatic traversal stow/retrieve are connected. Other off-hand, left-hand attachment, weapon-family fits, general draw/stow controls and weapon swap remain. |
-| Sword | Partial | Existing dungeon attack | Standing Melee Attack Horizontal and Standing Melee Attack 360 High are in source and both builds. Full sword set remains. |
+| Sword | Partial | Connected | Standing Melee Attack Horizontal is the one-handed swing, in encounters and dungeons; piercing swords use One Handed Thrust and two-handed ones Two Handed Swing, in encounters. Standing Melee Attack 360 High is not used. Combinations and criticals remain. |
 | Dual swords | Planned | Pending / conditional | Paired ready, staggered cuts, combinations, Twin Feint and defensive motions. |
 | Morning star | Planned | Pending / conditional | Weighty windup, swing arcs, recoil and recovery with the equipped model. |
-| War hammer | Planned | Pending / conditional | Heavy swings, overhead strike and recovery with the equipped model. |
-| Spear | Planned | Pending / conditional | Thrusts, sweeps, bracing, reach recovery and two-hand grip. |
-| Unarmed martial arts | Planned | Pending / conditional | Ready stance, punches, kicks, combos and recovery. |
-| Guard and defense | Partial | Needs review | Body Block is available. Shield block, successful parry, sword guard, recoil and counter remain. |
+| War hammer | Base ready | Connected in encounters | One and Two Handed Overhead serve hammers, axes, picks and clubs. Previewed with the arming sword and the battle axe; the equipped hammer model, heavy swings and recoil remain. |
+| Spear | Partial | Connected in encounters | One and Two Handed Thrust serve spears and other piercing weapons. Sweeps, bracing and reach recovery remain. |
+| Unarmed martial arts | Partial | Connected in encounters | Unarmed Strike is a rear-hand punch for fists, gauntlets and agile attacks; heavier ones kick. Flurry of Blows has its own clip. Ready stance and combos remain. |
+| Guard and defense | Partial | Raise a Shield and Shield Block connected | Shield Raised blends over the shield arm; Shield Block recoils. Body Block is available but unused. Parry, sword guard and counter remain. |
 | Dodge and acrobatics | Partial | Needs review | Dodging Back is available. Directional dodges, roll, tumble-through and reactive counter remain. |
 | Tactical attacks | Planned | Pending / conditional | Stealth strike, lunge and attack from slide, roll or cover. Include miss, recovery and interruption when visibly distinct. |
-| Feint and contact maneuvers | Planned | Pending / conditional | Feint, disarm, trip, shove, grapple, struggle and release. Author matched target reactions. |
-| Hits and staggers | Partial | Pending | Pain Flinch and Heavy Stagger each have unarmed, one-handed and two-handed versions. Directional/glancing variants and block recoil remain; authoring does not enable combat hit selection. |
-| Knockback and ground recovery | Partial | Pending | Knockdown Get Up has all three equipment versions. Downed Idle exists. Collision-constrained displacement, interruption and gameplay transitions remain; do not count a landing clip as knockback. |
+| Feint and contact maneuvers | Base ready | Connected in encounters | Trip, Shove, Disarm, Feint and Escape have unarmed, one-handed and two-handed clips; Grapple and Reposition need a free hand and have two. The target falls, slides back, flinches or struggles, and the holding hand stays on its collar until the grappler lets go and steps back. |
+| Hits and staggers | Partial | Connected in encounters | Pain Flinch plays on damage, a successful Feint, Disarm or Escape; Heavy Stagger on a Shove, Reposition or critical Disarm; Prone Flinch on the ground. Each has its three equipment versions. Directional and glancing variants remain. |
+| Knockback and ground recovery | Base ready | Connected in encounters | Fall Prone, Prone and Stand Up have three equipment versions, with Strikes, a bow shot and a spell from the ground. Forced movement slides the drawn body to the place the rules chose. Crawling remains. Knockdown Get Up is no longer needed. |
 | Incapacitation and death | Partial | Pending | Death Collapse has all three equipment versions; Injured Idle and Injured Walk exist. Corpse/dying/final-defeat state selection, weapon-drop handoff and transitions remain. |
 | Revive and rescue | Partial | Pending | Revive Helper and Revive Recipient paired clips exist. Gameplay revival, alignment/cancellation and any carry or escort presentation remain. |
-| Conditions and criticals | Partial | Pending | Stunned, Fear, Sick and Exhausted Idle each have all three equipment versions. Condition selection/blending and character-specific criticals/ultimates remain. |
+| Conditions and criticals | Partial | Conditions connected in encounters | Stunned, Frightened, Sickened and Fatigued Stance loop on a creature that stands still. The older Stunned, Fear, Sick and Exhausted Idle were too faint at the distance of a fight and stay unused there. Character-specific criticals/ultimates remain. |
 
 ### Magic equipment and perspectives
 
 | Requirement | Base motion | Gameplay | Coverage and remaining work |
 | --- | --- | --- | --- |
-| One-handed cast preparation | Base ready | New set pending | Cast One Handed Prepare exists; dungeon gameplay still selects the old standing 1H cast spell 01. Integrate explicit phases and transitions. |
+| One-handed cast preparation | Base ready | New set pending | Cast One Handed Prepare exists but is not played; encounters use the Magic Spell Pack motions and dungeons standing 1H cast spell 01. Integrate explicit phases and transitions. |
 | One-handed spell release | Base ready | New set pending | Cast One Handed Release and Recover exist. Intended release cue is 0.35s into Release; runtime event hookup and spell/VFX synchronization remain. |
 | Two-handed cast preparation | Base ready | Pending | Cast Two Handed Prepare exists. Hand-usage selection and phase integration remain. |
 | Two-handed targeted release | Base ready | Pending | Cast Two Handed Release and Recover exist. Intended release cue is 0.40s into Release; runtime event hookup and spell/VFX synchronization remain. |
@@ -150,7 +163,7 @@ All **85 original requirement rows** are preserved below. Current progress repla
 | Summoning and transformations | Planned | Pending / conditional | Summon, Ki Form enter and exit, eidolon fusion and separation. |
 | Signature spell and ultimate | Planned | Pending / conditional | Character-specific casting performance, with release events for gameplay and effects. |
 | First-person viewmodel | Planned | Pending / conditional | Arms and weapon clips for idle, movement, draw, stow, attacks, guard, abilities, casts, throws, repair, placement and interactions. |
-| Firearm handling | Planned | Pending / conditional | Conditional on weapon selection. Aim, fire, recoil, reload, equip and handling in the relevant perspectives. RPG names a Gunslinger. |
+| Firearm handling | Partial | Connected in encounters | Aimed Shot and Reload, one- and two-handed, standing and prone, with a model and a muzzle flash for each base firearm. Equip and first-person handling remain. RPG names a Gunslinger. |
 
 ### Life activities and story
 
@@ -196,7 +209,7 @@ All **85 original requirement rows** are preserved below. Current progress repla
 | --- | --- | --- | --- |
 | Creature spawn and hatching | Planned | Pending / conditional | Egg placement and incubation, crack and hatch, emerging defender and egg destruction. |
 | Creature locomotion and idle | Planned | Pending / conditional | Idle, alert, turn and move per body type. Stationary defenders only need supported states. |
-| Creature combat and defeat | Planned | Pending / conditional | Windup, attack and recovery if applicable, hit, stagger, death and outpost loss feedback. |
+| Creature combat and defeat | Partial | Connected in encounters | Bite, Claw Swipe and Heavy Slam on humanoid bodies. Clips for other body types and outpost loss feedback remain. |
 | Taming and creature support | Planned | Pending / conditional | Tame, follow, wait, receive healing or buffs and upgrade or transform if visible. |
 | Player objective interactions | Planned | Pending / conditional | Spawn or respawn presentation if shown, egg placement, deploy, upgrade, resupply, repair and remove. |
 | Turret and dream turret | Planned | Pending / conditional | Deploy, track, fire and recoil, disabled and destruction. Dream turret adds operator motions. |
@@ -233,6 +246,9 @@ All **85 original requirement rows** are preserved below. Current progress repla
 - [Sword and shield movement](../Tools/Blender/Sword%20and%20shield%20locomotion%20authoring.txt)
 - [Armed sneaking](../Tools/Blender/Armed%20sneaking%20authoring.txt)
 - [Armed traversal](../Tools/Blender/Armed%20traversal%20authoring.txt)
+- [Melee Strikes](../Tools/Blender/Melee%20Strikes%20authoring.txt)
+- [Combat maneuvers, holds and the ground](../Tools/Blender/Combat%20maneuvers%20authoring.txt)
+- [Leaps, shots, creature attacks and conditions](../Tools/Blender/Leaps%2C%20shots%2C%20creature%20attacks%20and%20conditions%20authoring.txt)
 - [Walk/run/sprint starts and stops](../Tools/Blender/Starts%20and%20stops%20authoring.txt)
 - [Jumping and landing](../Tools/Blender/Jumping%20authoring.txt)
 - [Fence jump](../Tools/Blender/Fence%20jump%20authoring.txt)
@@ -271,6 +287,94 @@ File availability as of 2026-11-18. Root clips and Magic Spell Pack are existing
 - [x] [Standing Melee Attack 360 High](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Standing%20Melee%20Attack%20360%20High.fbx)
 - [x] [Standing Melee Attack Horizontal](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Standing%20Melee%20Attack%20Horizontal.fbx)
 - [x] [Walking](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Walking.fbx)
+
+### Combat
+
+- [x] [Aimed Shot One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Aimed%20Shot%20One%20Handed.fbx)
+- [x] [Aimed Shot Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Aimed%20Shot%20Two%20Handed.fbx)
+- [x] [Bite](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Bite.fbx)
+- [x] [Catch One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Catch%20One%20Handed.fbx)
+- [x] [Claw Swipe](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Claw%20Swipe.fbx)
+- [x] [Disarm One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Disarm%20One%20Handed.fbx)
+- [x] [Disarm Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Disarm%20Two%20Handed.fbx)
+- [x] [Disarm Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Disarm%20Unarmed.fbx)
+- [x] [Escape One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Escape%20One%20Handed.fbx)
+- [x] [Escape Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Escape%20Two%20Handed.fbx)
+- [x] [Escape Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Escape%20Unarmed.fbx)
+- [x] [Fall Prone One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Fall%20Prone%20One%20Handed.fbx)
+- [x] [Fall Prone Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Fall%20Prone%20Two%20Handed.fbx)
+- [x] [Fall Prone Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Fall%20Prone%20Unarmed.fbx)
+- [x] [Fatigued Stance One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Fatigued%20Stance%20One%20Handed.fbx)
+- [x] [Fatigued Stance Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Fatigued%20Stance%20Two%20Handed.fbx)
+- [x] [Fatigued Stance Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Fatigued%20Stance%20Unarmed.fbx)
+- [x] [Feint One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Feint%20One%20Handed.fbx)
+- [x] [Feint Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Feint%20Two%20Handed.fbx)
+- [x] [Feint Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Feint%20Unarmed.fbx)
+- [x] [Fly Forward](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Fly%20Forward.fbx)
+- [x] [Fly Hover](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Fly%20Hover.fbx)
+- [x] [Frightened Stance One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Frightened%20Stance%20One%20Handed.fbx)
+- [x] [Frightened Stance Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Frightened%20Stance%20Two%20Handed.fbx)
+- [x] [Frightened Stance Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Frightened%20Stance%20Unarmed.fbx)
+- [x] [Grabbed One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Grabbed%20One%20Handed.fbx)
+- [x] [Grabbed Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Grabbed%20Two%20Handed.fbx)
+- [x] [Grabbed Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Grabbed%20Unarmed.fbx)
+- [x] [Grapple Hold One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Grapple%20Hold%20One%20Handed.fbx)
+- [x] [Grapple Hold Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Grapple%20Hold%20Unarmed.fbx)
+- [x] [Grapple One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Grapple%20One%20Handed.fbx)
+- [x] [Grapple Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Grapple%20Unarmed.fbx)
+- [x] [Heavy Slam](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Heavy%20Slam.fbx)
+- [x] [Leap One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Leap%20One%20Handed.fbx)
+- [x] [Leap Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Leap%20Two%20Handed.fbx)
+- [x] [Leap Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Leap%20Unarmed.fbx)
+- [x] [One Handed Overhead](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/One%20Handed%20Overhead.fbx)
+- [x] [One Handed Thrust](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/One%20Handed%20Thrust.fbx)
+- [x] [Prone Aimed Shot One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Aimed%20Shot%20One%20Handed.fbx)
+- [x] [Prone Aimed Shot Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Aimed%20Shot%20Two%20Handed.fbx)
+- [x] [Prone Cast Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Cast%20Unarmed.fbx)
+- [x] [Prone Draw Arrow](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Draw%20Arrow.fbx)
+- [x] [Prone Flinch One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Flinch%20One%20Handed.fbx)
+- [x] [Prone Flinch Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Flinch%20Two%20Handed.fbx)
+- [x] [Prone Flinch Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Flinch%20Unarmed.fbx)
+- [x] [Prone One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20One%20Handed.fbx)
+- [x] [Prone Reload One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Reload%20One%20Handed.fbx)
+- [x] [Prone Reload Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Reload%20Two%20Handed.fbx)
+- [x] [Prone Strike One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Strike%20One%20Handed.fbx)
+- [x] [Prone Strike Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Strike%20Two%20Handed.fbx)
+- [x] [Prone Strike Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Strike%20Unarmed.fbx)
+- [x] [Prone Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Two%20Handed.fbx)
+- [x] [Prone Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Prone%20Unarmed.fbx)
+- [x] [Reload One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Reload%20One%20Handed.fbx)
+- [x] [Reload Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Reload%20Two%20Handed.fbx)
+- [x] [Reposition One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Reposition%20One%20Handed.fbx)
+- [x] [Reposition Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Reposition%20Unarmed.fbx)
+- [x] [Shield Block One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Shield%20Block%20One%20Handed.fbx)
+- [x] [Shield Block Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Shield%20Block%20Unarmed.fbx)
+- [x] [Shove One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Shove%20One%20Handed.fbx)
+- [x] [Shove Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Shove%20Two%20Handed.fbx)
+- [x] [Shove Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Shove%20Unarmed.fbx)
+- [x] [Sickened Stance One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Sickened%20Stance%20One%20Handed.fbx)
+- [x] [Sickened Stance Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Sickened%20Stance%20Two%20Handed.fbx)
+- [x] [Sickened Stance Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Sickened%20Stance%20Unarmed.fbx)
+- [x] [Sling Shot](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Sling%20Shot.fbx)
+- [x] [Stand Up One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Stand%20Up%20One%20Handed.fbx)
+- [x] [Stand Up Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Stand%20Up%20Two%20Handed.fbx)
+- [x] [Stand Up Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Stand%20Up%20Unarmed.fbx)
+- [x] [Strike Down One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Strike%20Down%20One%20Handed.fbx)
+- [x] [Strike Down Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Strike%20Down%20Two%20Handed.fbx)
+- [x] [Strike Down Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Strike%20Down%20Unarmed.fbx)
+- [x] [Stunned Stance One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Stunned%20Stance%20One%20Handed.fbx)
+- [x] [Stunned Stance Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Stunned%20Stance%20Two%20Handed.fbx)
+- [x] [Stunned Stance Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Stunned%20Stance%20Unarmed.fbx)
+- [x] [Throw One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Throw%20One%20Handed.fbx)
+- [x] [Throw Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Throw%20Unarmed.fbx)
+- [x] [Trip One Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Trip%20One%20Handed.fbx)
+- [x] [Trip Two Handed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Trip%20Two%20Handed.fbx)
+- [x] [Trip Unarmed](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Trip%20Unarmed.fbx)
+- [x] [Two Handed Overhead](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Two%20Handed%20Overhead.fbx)
+- [x] [Two Handed Swing](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Two%20Handed%20Swing.fbx)
+- [x] [Two Handed Thrust](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Two%20Handed%20Thrust.fbx)
+- [x] [Unarmed Kick](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Unarmed%20Kick.fbx)
+- [x] [Unarmed Strike](../Project%20Eternity/Project%20EternityContent/Life%20Sim/Characters/Animations/Combat/Unarmed%20Strike.fbx)
 
 ### Locomotion
 
@@ -553,3 +657,7 @@ File availability as of 2026-11-18. Root clips and Magic Spell Pack are existing
 - 2026-11-18: added Fence Leap and Running Fence Leap, selected by approach speed. Added forward stride cycling, quicker running push/recovery and longer low-fence reach. Corrected running entry by blending from the preceding pose and anchoring its support foot. All 41 distinct targeted cases pass, including six running entry rechecks; Debug/Release builds and all 248 deployed clip hashes verified. Standing/walking/running native preview is ready for visual review.
 
 - 2026-11-18: corrected fence traversal after the user clarified they wanted hand-supported parkour. Reused the approved Side Vault body clip with standing/walking and running pacing, fixed right-hand support and existing equipment stow/retrieve. Removed airborne fence selection. Added rail-loss and side-clearance cancellation, retargeted foot clearance and a full .40s landing to avoid rushing the knee transition. All 44 distinct targeted cases pass; both builds and 248 deployed clip hashes verified. Native standing/walking/running preview ready for visual review.
+
+- 2026-12-22: audited every encounter attack, action and movement against the clips, and added the six melee Strikes with Melee Strike Motion.cs. All 18 targeted checks and four existing dungeon and walk animation checks passed, and all 783 weapon files play the clip and contact they should. Debug build and clips deployed; the clips are also in Release, whose code was not rebuilt.
+- 2026-12-22: connected encounter spells to six casting motions; rebuilt the locomotion set from capture data at the game's body scale; new carry holds in `Tools/Blender/carry_poses.py`; re-seated the five armed Strikes on them; eased foot placement on treads and risers (`Foot Plant.cs`); kept the shield on guard in combat motions (`Weapon Locomotion.cs`, `Shield Leg Clearance.cs`).
+- 2026-12-22: added Leap, the shots and reloads, throws and their catch, creature attacks, Fly Hover and Fly Forward, the condition Stances and the models of what flies, with Leap Motion.cs, Ranged Strike Motion.cs, Character Projectiles.cs, Flying Pose Motion.cs and Condition Idle Motion.cs. Every Strike of an encounter now goes through a swing. Jump Motion.cs no longer folds the legs for the frame before a landing. The shield now shows with any one-handed weapon, model or not, since only a two-handed weapon or a bow takes the shield arm.

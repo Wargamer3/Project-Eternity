@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly Vector3 Position;
         public readonly Item Definition;
+        public readonly int Damage;
         public readonly Item.ItemUses Element;
 
         /// <summary>
@@ -39,10 +40,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public bool IsActive;
 
-        public ItemBurst(Vector3 Position, Item Definition)
+        public ItemBurst(Vector3 Position, Item Definition, int Damage)
         {
             this.Position = Position;
             this.Definition = Definition;
+            this.Damage = Damage;
             Element = Definition.Uses & ElementMask;
             TicksLeft = Definition.ThrowTicks;
             WaitLeft = 0;
@@ -85,7 +87,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (WaitLeft <= 0)
                 {
-                    ListItemHit.Add(new ItemHit(Position, HitRadius, Definition.ThrowDamage, HitTicks, Element, Definition.HurtsOnlyUndead));
+                    ListItemHit.Add(new ItemHit(Position, HitRadius, Damage, HitTicks, Element, Definition.HurtsOnlyUndead));
                     WaitLeft = Definition.ThrowWait;
                 }
                 else

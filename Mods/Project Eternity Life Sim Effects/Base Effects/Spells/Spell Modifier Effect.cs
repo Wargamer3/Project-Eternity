@@ -120,7 +120,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Modifier")]
-        [Description("The rolls it changes, separated by commas: Attack, Damage, AC, Fortitude, Reflex, Will, Speed, Perception, Skill or a skill, Jump (High Jump and Long Jump, a penalty only), Athletics DC (against maneuvers), Healing Received, Hardness.")]
+        [Description("The rolls it changes, separated by commas: Attack, Damage, AC, Fortitude, Reflex, Will, Speed, Perception, Skill or a skill, Jump (High Jump and Long Jump, a penalty only), Athletics DC (against maneuvers), Shove DC, Trip DC, Disarm DC, Grapple DC, Initiative, Healing Received, Hardness, Physical Ranged AC (AC against ranged attacks that deal physical damage, a Circumstance bonus only).")]
         [DefaultValue("")]
         public string Rolls
         {

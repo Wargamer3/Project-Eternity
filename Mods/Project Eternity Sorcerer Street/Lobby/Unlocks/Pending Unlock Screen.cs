@@ -1,46 +1,30 @@
 ﻿using System;
 using System.IO;
 using System.Collections.Generic;
-using FMOD;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
-using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
-using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class PendingUnlockScreen : GameScreen
     {
-        public DateTimeOffset UnlockTime;
-        public string Message;
-        public FMODSound UnlockSound;
-        private DynamicText Text;
-
-        public BattleMapPlayerShopUnlockInventory UnlockInventory;
-        private readonly string UnlockScenePath;
-        private readonly Player StoryPlayer;
-
         public static List<GameScreen> ListPendingUnlocks = new List<GameScreen>();
         private static DateTime LastUpdate = DateTime.UtcNow;
 
-        int BoxWidth;
+        private readonly string Message;
+        private readonly DateTime UnlockTime;
+        private readonly string UnlockScenePath;
+        private readonly Player StoryPlayer;
+
+        private LobbyQuestionBox MessageBox;
 
         public PendingUnlockScreen(string Message)
         {
             this.Message = Message;
-
-            BoxWidth = Constants.Width / 2;
-            UnlockTime = DateTimeOffset.Now;
-
-            Text = new DynamicText();
-            Text.TextMaxWidthInPixel = BoxWidth;
-            Text.LineHeight = 20;
-            Text.ListProcessor.Add(new RegularTextProcessor(Text));
-            Text.ListProcessor.Add(new IconProcessor(Text));
-            Text.ListProcessor.Add(new DefaultTextProcessor(Text));
-            Text.SetDefaultProcessor(new DefaultTextProcessor(Text));
+            UnlockTime = DateTime.Now;
         }
 
         public PendingUnlockScreen(string Message, string UnlockScenePath, Player StoryPlayer)
@@ -73,8 +57,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
-            Text.Load(Content);
-            Text.ParseText(Message);
+            MessageBox = new LobbyQuestionBox(Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top"), Content.Load<SpriteFont>("Fonts/Oxanium Regular"));
+            MessageBox.Ask(Message + "\n" + UnlockTime.ToString("dd/MM/yyyy HH:mm"), 0);
+            MessageBox.ListChoice.Add("OK");
 
             if (!string.IsNullOrEmpty(UnlockScenePath))
             {
@@ -84,9 +69,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Update(GameTime gameTime)
         {
-            Text.Update(gameTime);
-
-            if (InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed())
+            MessageBox.Update();
+            if (MessageBox.ChosenIndex != LobbyQuestionBox.NothingChosen)
             {
                 RemoveScreen(this);
             }
@@ -94,14 +78,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            int BoxHeight = Constants.Height / 5;
-            int BoxX = Constants.Width / 2 - BoxWidth / 2;
-            int BoxY = Constants.Height / 2 - BoxHeight / 2;
-            DrawBox(g, new Vector2(BoxX, BoxY), BoxWidth, BoxHeight, Color.White);
-            Text.Draw(g, new Vector2(BoxX + 5, BoxY + 5));
-            DrawBox(g, new Vector2(BoxX, BoxY + BoxHeight), BoxWidth, 40, Color.DarkGreen);
-            DrawBox(g, new Vector2(BoxX + 25, BoxY + BoxHeight + 5), BoxWidth - 50, 30, Color.Black);
-            TextHelper.DrawTextMiddleAligned(g, "2022/12/31 12:00:00", new Vector2(BoxX + BoxWidth / 2, BoxY + BoxHeight + 10), Color.Gray);
+            MessageBox.Draw(g);
         }
     }
 }

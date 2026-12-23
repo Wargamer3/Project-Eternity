@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListPoint.Add(SpellUser.Position);
             }
 
-            Encounter.Fight.LastResult = GetPrompt();
+            Encounter.Fight.ShowPrompt(GetPrompt());
         }
 
         public bool HasPlacedPoint()
@@ -61,7 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void TakeBackPoint()
         {
             ListPoint.RemoveAt(ListPoint.Count - 1);
-            Encounter.Fight.LastResult = GetPrompt();
+            Encounter.Fight.ShowPrompt(GetPrompt());
         }
 
         public void PointAt(Vector3 Point)
@@ -100,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             IsLaid = false;
-            Encounter.Fight.LastResult = GetPrompt();
+            Encounter.Fight.ShowPrompt(GetPrompt());
         }
 
         // Lays the line flat, or stands it up again.
@@ -119,7 +119,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Shape = SpellBarrierForm.Shapes.Line;
             }
 
-            Encounter.Fight.LastResult = GetPrompt();
+            Encounter.Fight.ShowPrompt(GetPrompt());
         }
 
         public void ChangeHeight(int StepFeet)
@@ -149,7 +149,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ListPoint.Count == 0)
             {
                 ListPoint.Add(PointedPoint);
-                Encounter.Fight.LastResult = GetPrompt();
+                Encounter.Fight.ShowPrompt(GetPrompt());
                 return null;
             }
 
@@ -161,7 +161,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return LinePlacement;
             }
 
-            Encounter.Fight.LastResult = GetPrompt();
+            Encounter.Fight.ShowPrompt(GetPrompt());
             return null;
         }
 
@@ -180,7 +180,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return BlockPlacement;
             }
 
-            Encounter.Fight.LastResult = GetPrompt();
+            Encounter.Fight.ShowPrompt(GetPrompt());
             return null;
         }
 
@@ -208,7 +208,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string PlacementError = BarrierPlacementRules.GetPlacementError(Encounter.Fight, SpellUser, Form, Placement, RangeFeet);
             if (PlacementError.Length > 0)
             {
-                Encounter.Fight.LastResult = "It can't stand there: " + PlacementError;
+                Encounter.Fight.ShowPrompt("It can't stand there: " + PlacementError);
                 return null;
             }
 

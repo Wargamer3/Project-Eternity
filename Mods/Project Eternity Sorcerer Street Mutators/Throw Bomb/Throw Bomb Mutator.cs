@@ -8,7 +8,7 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ThrowBombMutator : SorcererStreetMutator
+    public sealed class ThrowBombMutator : BoardMutator
     {
         private const int BlastWidth = 2 * ThrownBomb.BlastRadius + 1;
         private readonly SorcererStreetMap Map;
@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Map = Map;
         }
 
-        public override SorcererStreetMutator CreateForMap(SorcererStreetMap Map)
+        public override BoardMutator CreateForMap(SorcererStreetMap Map)
         {
             return new ThrowBombMutator(Map);
         }

@@ -78,7 +78,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
-                Fight.Strikes.StartSubordinateStrike(Character, Target, GetAttack(Character), Natural, "Shattering Strike", new StrikeAugmentation(true, 2), false, false);
+                Fight.Strikes.StartSubordinateStrike(Character, Target, GetAttack(Character), Natural, "Shattering Strike", new StrikeAugmentation(true, 2), false);
             }
 
             private Weapon GetAttack(PlayerCharacter Character)

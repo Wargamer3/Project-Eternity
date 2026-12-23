@@ -41,18 +41,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SecondLethal, FirstAugmentation, SecondAugmentation, StrikePairPath, Bypass);
         }
 
-        public void Reload(PlayerCharacter Combatant)
-        {
-            if (Combatant == null || Combatant.Combat.ActionsLeft < 1)
-            {
-                return;
-            }
-
-            Combatant.Combat.SpendEncounterActions(1);
-            Combatant.Combat.Loaded = true;
-            Field.LastResult = "Reloaded.";
-        }
-
         internal bool TryFlourish(PlayerCharacter Who)
         {
             if (Who == null || Who.Combat.FlourishUsed)

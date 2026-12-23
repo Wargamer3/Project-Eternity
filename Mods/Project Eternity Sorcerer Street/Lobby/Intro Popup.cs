@@ -1,16 +1,17 @@
-﻿using System;
+﻿using System.Collections.Generic;
 using FMOD;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
+using ProjectEternity.Core.Scripts;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.ControlHelper;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    class IntroPopup : GameScreen
+    public class IntroPopup : GameScreen
     {
-
         private TextButton ConfirmButton;
         private TextButton CancelButton;
 
@@ -23,7 +24,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SpriteFont fntOxanimumLightBigger;
 
         private Texture2D sprPopup;
-        private Texture2D sprFrameDescription;
 
         private double AnimationCounter;
 
@@ -34,24 +34,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SorcererStreetGameOptionsScreen OptionScreen;
         private SorcererStreetGameOptionsGametypeScreen GameModeSelectionScreen;
         private BattleMapScreen.GameOptionsSelectMapScreen GameMapSelectionScreen;
+        private GameScreen ShownScreen;
+
         public class LobbyVisualNovel : VisualNovelScreen.VisualNovel
         {
-            public Texture2D sprFrameDescription;
-
             public LobbyVisualNovel(string VisualNovelPath)
-                : base(VisualNovelPath)
+                : base(VisualNovelPath, new Dictionary<string, CutsceneScript>())
             {
+            }
+
+            public override void Load()
+            {
+                base.Load();
+                fntFinlanderFont = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             }
 
             protected override void DrawTextBox(CustomSpriteBatch g, int X, int Y)
             {
-                float Ratio = Constants.Height / 2160f;
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
-                g.Draw(sprFrameDescription, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), null, Color.White);
+                g.Draw(sprPixel, new Rectangle(X, Y, Constants.Width, Constants.Height - Y), Color.FromNonPremultiplied(65, 70, 65, 240));
             }
         }
 
@@ -68,7 +68,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             fntOxanimumLightBigger = Content.Load<SpriteFont>("Fonts/Oxanium Light Bigger");
 
             sprPopup = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Shop/Frame Confirm Buy");
-            sprFrameDescription = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Description");
 
             sndButtonOver = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Over.wav");
             sndButtonClick = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Click.wav");
@@ -93,25 +92,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 case 2:
                     IntroCreateRoomScreen = (SorcererStreetCreateRoomScreen)Owner.CreateARoom();
-                    ListGameScreen.Remove(Intro);
-                    ListGameScreen.Insert(0, Intro);
+                    MoveIntroToTop();
                     break;
 
                 case 3:
                     PreparationScreen = (SorcererStreetGamePreparationScreen)IntroCreateRoomScreen.CreateRoom();
-                    ListGameScreen.Remove(Intro);
-                    ListGameScreen.Insert(0, Intro);
+                    MoveIntroToTop();
                     break;
 
                 case 7:
                     OptionScreen = (SorcererStreetGameOptionsScreen)PreparationScreen.OpenRoomSettingsScreen();
                     GameModeSelectionScreen = (SorcererStreetGameOptionsGametypeScreen)OptionScreen.ArrayOptionTab[0];
                     GameMapSelectionScreen = (BattleMapScreen.GameOptionsSelectMapScreen)OptionScreen.ArrayOptionTab[1];
-                    ListGameScreen.Remove(Intro);
-                    ListGameScreen.Insert(0, Intro);
+                    MoveIntroToTop();
                     break;
 
-                case 9://Select Campaign
+                case 9:
                     GameModeSelectionScreen.SelectGametype(1, 0);
                     break;
 
@@ -132,32 +128,58 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case 15:
-                    PreparationScreen.ReturnToLobby();
-                    Owner.sndBGM.PlayAsBGM();
+                    LeaveRoom();
                     break;
 
                 case 16:
                     Owner.OpenShop();
-                    ListGameScreen.Remove(Intro);
-                    ListGameScreen.Insert(0, Intro);
+                    ShowUnderIntro(ListGameScreen[0]);
                     break;
 
                 case 21:
-                    ListGameScreen.RemoveAt(1);
+                    RemoveScreen(ShownScreen);
                     break;
 
                 case 22:
                     Owner.OpenInventory();
-                    ListGameScreen[0].RequireDrawFocus = false;
-                    ListGameScreen.Remove(Intro);
-                    ListGameScreen.Insert(0, Intro);
-                    break;
-
-                case 25:
-                    ListGameScreen.RemoveAt(1);
-                    ListGameScreen.RemoveAt(0);
+                    ShowUnderIntro(ListGameScreen[0]);
                     break;
             }
+        }
+
+        private void MoveIntroToTop()
+        {
+            ListGameScreen.Remove(Intro);
+            ListGameScreen.Insert(0, Intro);
+        }
+
+        private void ShowUnderIntro(GameScreen OpenedScreen)
+        {
+            ShownScreen = OpenedScreen;
+            ShownScreen.RequireDrawFocus = false;
+            MoveIntroToTop();
+        }
+
+        private void LeaveRoom()
+        {
+            PreparationScreen.ReturnToLobby();
+            PreparationScreen = null;
+            Owner.sndBGM.PlayAsBGM();
+        }
+
+        private void CloseIntro()
+        {
+            if (PreparationScreen != null)
+            {
+                LeaveRoom();
+            }
+
+            for (int S = 0; ListGameScreen[S] != Owner; S++)
+            {
+                RemoveScreen(S);
+            }
+
+            RemoveScreen(this);
         }
 
         private void OnButtonOver()
@@ -171,11 +193,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sndButtonClick.Play();
 
             Intro = new LobbyVisualNovel("Sorcerer Street/MP Intro");
-            Intro.sprFrameDescription = sprFrameDescription;
             Intro.OnVisualNovelFrameChanged += OnIntroFrameChanged;
+            Intro.OnVisualNovelEnded += CloseIntro;
             PushScreen(Intro);
 
-            //hide popup
             ListGameScreen.Remove(this);
             ListGameScreen.Add(this);
         }
@@ -195,10 +216,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Intro != null)
             {
-                if (Owner.OnlineGameClient != null)
+                if (InputHelper.InputCancelPressed())
                 {
+                    CloseIntro();
+                    return;
                 }
-                else
+
+                if (Owner.OnlineGameClient == null)
                 {
                     PendingUnlockScreen.CheckForUnlocks(this);
                 }
@@ -220,19 +244,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     case 5:
                         PreparationScreen.RoomSettingButton.Unselect();
-                        if (((int)AnimationCounter) % 2 == 0)
-                        {
-                            PreparationScreen.PlayerSettingsButton.Hover();
-                        }
-                        else
-                        {
-                            PreparationScreen.PlayerSettingsButton.Unselect();
-                        }
                         break;
 
                     case 6:
                         PreparationScreen.RoomSettingButton.Hover();
-                        PreparationScreen.PlayerSettingsButton.Unselect();
                         break;
 
                     case 15:
@@ -274,7 +289,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             g.DrawStringCentered(fntOxanimumBoldBigger, "INTRODUCTION", new Vector2(Constants.Width / 2, DrawY + 120 * Ratio), Color.White);
 
-            g.DrawStringCentered(fntOxanimumLightBigger, "It looks like this is the first time you are\n\rplaying.", new Vector2(Constants.Width / 2, DrawY + 300 * Ratio), TextColor);
+            g.DrawStringCentered(fntOxanimumLightBigger, "Learn how to use the menus of the game.", new Vector2(Constants.Width / 2, DrawY + 300 * Ratio), TextColor);
 
             g.DrawStringCentered(fntOxanimumLightBigger, "Would you like to read the introduction?", new Vector2(Constants.Width / 2, DrawY + 520 * Ratio), TextColor);
 

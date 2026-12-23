@@ -1,12 +1,14 @@
 using System;
 using System.Text;
 using System.Collections.Generic;
+using ProjectEternity.GameScreens.BrightSkyScreen;
 
 namespace ProjectEternity.Editors.BrightSkyImport
 {
     /// <summary>
     /// A message file of the game (.mes): a count, a table of (message id, offset) pairs, then the messages as 16-bit letter codes.
-    /// Letters are negative codes into the font's letter grid. Control codes (colours, values, waits) are left out of the decoded text.
+    /// Letters are negative codes into the font's letter grid. Control codes (colours, values, waits) are left out of the decoded text, but
+    /// for the characters' names, written as CharacterNameTag.
     /// </summary>
     public class DarkCloudMessages
     {
@@ -21,6 +23,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const int FirstExtraCode = -0x287;
         private const string LateExtraLetters = "ÀÂÏÍÌÎÙÛËÊÒÔÑ";
         private const int FirstLateExtraCode = -0x260;
+
+
+        /// <summary>
+        /// ClsMes writes the name of character 0 to 5 for these codes.
+        /// </summary>
+        private const int FirstCharacterNameCode = -0x506;
 
         private readonly Dictionary<int, string> DicMessage;
 
@@ -85,6 +93,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 else if (Code == CodeNewLine)
                 {
                     Text.Append('\n');
+                }
+                else if (Code >= FirstCharacterNameCode && Code < FirstCharacterNameCode + DarkCloudCharacters.CharacterCount)
+                {
+                    Text.Append(CharacterNameTag.GetTag(DarkCloudCharacters.GetName(Code - FirstCharacterNameCode)));
                 }
                 else if (GetLetter(Code) != NoLetter)
                 {

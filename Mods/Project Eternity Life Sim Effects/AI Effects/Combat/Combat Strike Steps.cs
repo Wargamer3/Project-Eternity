@@ -2,44 +2,34 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public sealed class CombatReloadStep : CombatTurnStep
-    {
-        public CombatReloadStep(PlayerCharacter Owner, OverworldEncounter Encounter)
-            : base("Reload", Owner, Encounter)
-        {
-        }
-
-        protected override bool UseTurnAction()
-        {
-            return Encounter.ReloadWeapon(Owner);
-        }
-
-        protected override AutomatedAction Copy()
-        {
-            return new CombatReloadStep(Owner, Encounter);
-        }
-    }
-
     public sealed class CombatStrikeStep : CombatTurnStep
     {
         private readonly PlayerCharacter Target;
         private readonly Weapon StrikeWeapon;
+        private readonly bool ThrowsWeapon;
 
         public CombatStrikeStep(PlayerCharacter Owner, OverworldEncounter Encounter, PlayerCharacter Target, Weapon StrikeWeapon)
+            : this(Owner, Encounter, Target, StrikeWeapon, false)
+        {
+        }
+
+        public CombatStrikeStep(PlayerCharacter Owner, OverworldEncounter Encounter, PlayerCharacter Target, Weapon StrikeWeapon, bool ThrowsWeapon)
             : base("Strike", Owner, Encounter)
         {
             this.Target = Target;
             this.StrikeWeapon = StrikeWeapon;
+            this.ThrowsWeapon = ThrowsWeapon;
         }
 
         protected override bool UseTurnAction()
         {
-            return Encounter.StrikeWithWeapon(Owner, Target, StrikeWeapon);
+            string DamageType = StrikeChoiceAI.GetAIBestDamageType(Owner, StrikeWeapon, PracticeMath.GetVersatileTypes(Owner, StrikeWeapon), Target);
+            return Encounter.StrikeWithWeapon(Owner, Target, StrikeWeapon, new StrikeChoice(false, DamageType, ThrowsWeapon, false));
         }
 
         protected override AutomatedAction Copy()
         {
-            return new CombatStrikeStep(Owner, Encounter, Target, StrikeWeapon);
+            return new CombatStrikeStep(Owner, Encounter, Target, StrikeWeapon, ThrowsWeapon);
         }
     }
 

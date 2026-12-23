@@ -16,6 +16,15 @@
         public bool HasMaximumDuration;
         public double HoursLeft;
         public bool SucceededLastSave;
+        // A spell lowered its stage, which one can do only once.
+        public bool HadStageLowered;
+        // The hours of the world it is held back for: its stage gives nothing and doesn't advance. Neither is saved: a loaded affliction is back.
+        public double SuspendedHoursLeft;
+        // The spell that draws it to another creature: held back while that spell lasts. Null for none.
+        public ActiveSpell DrawingSpell;
+        // The spell it ends with, and whether its stage can't change meanwhile, as one drawn from another creature. Null for one that lasts on its own.
+        public ActiveSpell TiedSpell;
+        public bool KeepsStage;
 
         public ActiveAffliction(Affliction Asset, PlayerCharacter SourceCreature, int DifficultyClass, int IncapacitationRank, bool IsMagical, int Stage)
         {
@@ -25,6 +34,11 @@
             this.IncapacitationRank = IncapacitationRank;
             this.IsMagical = IsMagical;
             this.Stage = Stage;
+        }
+
+        public bool IsSuspended()
+        {
+            return SuspendedHoursLeft > 0d || DrawingSpell != null;
         }
     }
 }

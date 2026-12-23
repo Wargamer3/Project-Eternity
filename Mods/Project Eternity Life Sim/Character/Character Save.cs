@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private const string DirectoryPath = "User data/Saves/Life Sim";
         private const string Signature = "Life Sim Character";
-        private const int Format = 15;
+        private const int Format = 17;
 
         public readonly Guid Id;
         public readonly string World;
@@ -244,6 +244,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WriteConditions(BW, Character);
                     Character.Afflictions.Write(BW);
                     Character.Combat.WriteWorldTimers(BW);
+                    Character.ActiveSpells.Write(BW, Character.SharedMapContex.RootMapContainer.Home.Party);
                     BW.Flush();
                     Stream.Flush(true);
                 }
@@ -317,7 +318,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Character.StudiedSpells.Read(BR);
                 ReadConditions(BR, Character);
                 Character.Afflictions.Read(BR);
+                // What ends some hours from now counts them from the hour of the world.
+                Character.SimHour = Manager.Clock.HoursPassed;
                 Character.Combat.ReadWorldTimers(BR);
+                Character.ActiveSpells.Read(BR);
                 ConditionRules.RestoreDrainedHitPoints(Character);
                 // The prepared spells give their capabilities.
                 Character.UpdateStats();
@@ -557,19 +561,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             CharacterCombat Combat = Character.Combat;
-            List<Weapon> ListWeapon = new List<Weapon>();
-            if (Combat.ListWeapon != null)
-            {
-                ListWeapon.AddRange(Combat.ListWeapon);
-            }
-            if (Combat.Weapon != null && !ListWeapon.Contains(Combat.Weapon))
-            {
-                ListWeapon.Add(Combat.Weapon);
-            }
-            if (Combat.OtherWeapon != null && !ListWeapon.Contains(Combat.OtherWeapon))
-            {
-                ListWeapon.Add(Combat.OtherWeapon);
-            }
+            List<Weapon> ListWeapon = GetSavedWeapons(Combat);
             BW.Write(Convert.ToUInt16(ListWeapon.Count));
             foreach (Weapon SavedWeapon in ListWeapon)
             {
@@ -601,6 +593,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BW.Write(Shield.RaisedBonus);
                 BW.Write(Shield.Hardness);
             }
+        }
+
+        // The weapons of a character in the order its save writes them, which is the order of its list once loaded.
+        public static List<Weapon> GetSavedWeapons(CharacterCombat Combat)
+        {
+            List<Weapon> ListWeapon = new List<Weapon>();
+            if (Combat.ListWeapon != null)
+            {
+                ListWeapon.AddRange(Combat.ListWeapon);
+            }
+
+            if (Combat.Weapon != null && !ListWeapon.Contains(Combat.Weapon))
+            {
+                ListWeapon.Add(Combat.Weapon);
+            }
+
+            if (Combat.OtherWeapon != null && !ListWeapon.Contains(Combat.OtherWeapon))
+            {
+                ListWeapon.Add(Combat.OtherWeapon);
+            }
+
+            return ListWeapon;
         }
 
         internal static void ReadInventory(BinaryReader BR, PlayerCharacter Character, ContentManager Content)
@@ -735,6 +749,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal static void WriteWeapon(BinaryWriter BW, Weapon Weapon)
         {
             BW.Write(Weapon.RelativePath);
+            BW.Write(Weapon.ConfiguredDamageType);
             if (!string.IsNullOrEmpty(Weapon.RelativePath))
             {
                 return;
@@ -761,12 +776,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal static Weapon ReadWeapon(BinaryReader BR, ContentManager Content)
         {
             string Path = BR.ReadString();
+            string ConfiguredDamageType = BR.ReadString();
             if (!string.IsNullOrEmpty(Path))
             {
-                return new Weapon(Path, Content);
+                return new Weapon(Path, Content) { ConfiguredDamageType = ConfiguredDamageType };
             }
             Weapon Weapon = new Weapon
             {
+                ConfiguredDamageType = ConfiguredDamageType,
                 Name = BR.ReadString(),
                 Description = BR.ReadString(),
                 Damage = BR.ReadString(),
@@ -815,8 +832,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             BW.Write(Character.CurrentHP);
+            // Those a spell gave come back with the spell.
             int SavedTemporaryHitPoints = 0;
-            if (!Combat.TemporaryHitPointsExpireAtTurnStart)
+            if (!Combat.TemporaryHitPointsExpireAtTurnStart && !Character.ActiveSpells.HoldsTemporaryHitPoints())
             {
                 SavedTemporaryHitPoints = Combat.TempHP;
             }
@@ -824,7 +842,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(Combat.Focus.Points);
             BW.Write(Combat.Focus.SpentOutsideAmps);
             BW.Write(Character.Mana);
-            BW.Write(Combat.Loaded);
             BW.Write(Combat.Wounded);
             BW.Write(Combat.KnockedOut);
             BW.Write(Combat.Dead);
@@ -898,13 +915,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Combat.EquipShield(Combat.HeldShield);
             }
+            WeaponGrip.TakeStartingGrip(Character);
             Character.CurrentHP = Math.Clamp(BR.ReadInt32(), 0, Character.MaxHP);
             Combat.SetTemporaryHitPoints(BR.ReadInt32(), false);
             int FocusPoints = BR.ReadInt32();
             bool FocusSpentOutsideAmps = BR.ReadBoolean();
             Combat.Focus.RestorePoints(FocusPoints, FocusSpentOutsideAmps);
             Character.Mana = BR.ReadInt32();
-            Combat.Loaded = BR.ReadBoolean();
             Combat.Wounded = BR.ReadInt32();
             Combat.KnockedOut = BR.ReadBoolean();
             Combat.Dead = BR.ReadBoolean();

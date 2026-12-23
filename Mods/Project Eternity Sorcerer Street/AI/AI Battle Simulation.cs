@@ -10,6 +10,7 @@
             Battle = new SorcererStreetBattleContext();
             Params = new SorcererStreetBattleParams(Battle, CatalogOwner);
             Params.ActiveParser = new BattleTesterFormulaParser(Params);
+            Params.IsSimulation = true;
         }
     }
 }

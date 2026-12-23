@@ -149,6 +149,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly MessageWindow Window;
         private readonly Random StarRandom;
         private readonly bool[] ArrayIsMember;
+        private readonly bool[] ArrayIsSealed;
         private readonly int[] ArrayLife;
         private readonly int[] ArrayMaximumLife;
         private readonly float[] ArrayStarX;
@@ -202,6 +203,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Painter = new MenuFormPainter(Interface, Layout);
             StarRandom = new Random();
             ArrayIsMember = new bool[CharacterCount];
+            ArrayIsSealed = new bool[CharacterCount];
             AllyText = string.Empty;
             ArrayLife = new int[CharacterCount];
             ArrayMaximumLife = new int[CharacterCount];
@@ -282,6 +284,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayIsMember[Number] = true;
             ArrayLife[Number] = Life;
             ArrayMaximumLife[Number] = MaximumLife;
+        }
+
+        /// <summary>
+        /// Whether the seal of the floor keeps the character out.
+        /// </summary>
+        public void SetSealed(int Number, bool IsSealed)
+        {
+            ArrayIsSealed[Number] = IsSealed;
         }
 
         public void ClearMembers()
@@ -583,12 +593,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// CHR_CNG_ACTION_ASK_CHANGE: refused for the character on the floor, one not in the party or one without life; otherwise the question
+        /// CHR_CNG_ACTION_ASK_CHANGE: refused for the character on the floor, one not in the party, one without life or one the floor's seal keeps out; otherwise the question
         /// (キャラチェンジ確認) with the cursor on Yes.
         /// </summary>
         private MenuResults Ask()
         {
-            if (Select == ActiveNumber || !ArrayIsMember[Select] || ArrayLife[Select] <= 0)
+            if (Select == ActiveNumber || !ArrayIsMember[Select] || ArrayLife[Select] <= 0 || ArrayIsSealed[Select])
             {
                 return MenuResults.Refused;
             }

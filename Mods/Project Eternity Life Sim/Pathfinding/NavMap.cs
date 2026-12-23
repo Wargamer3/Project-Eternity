@@ -202,19 +202,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal bool DropHeldWeapon(PlayerCharacter Holder, Weapon HeldWeapon)
         {
-            if (Holder.SharedMapContex.CurrentMapInfo != this || !Holder.Combat.IsHoldingWeapon(HeldWeapon))
+            if (Holder.SharedMapContex.CurrentMapInfo != this || !Holder.Combat.IsHoldingWeapon(HeldWeapon) || !WeaponGrip.CanLose(Holder, HeldWeapon))
             {
                 return false;
             }
-            AddDroppedWeapon(HeldWeapon, Holder.Position);
+
+            AddDroppedWeapon(HeldWeapon, Holder.Position, Holder);
             Holder.Combat.RemoveHeldWeapon(HeldWeapon);
             return true;
         }
 
-        internal void AddDroppedWeapon(Weapon Weapon, Vector3 Position)
+        // The weapon falls from Position, at the feet of a body, to what is under it. LastHolder: the character that lost the weapon.
+        internal void AddDroppedWeapon(Weapon Weapon, Vector3 Position, PlayerCharacter LastHolder)
         {
-            ListDroppedWeapon.Add(new DroppedWeapon(Weapon, Position));
+            // The fall starts half a body higher, so that it starts above what the feet stand on.
+            Vector3 Start = ChunkOrigin.ModelWorld(Position, ChunkOrigin.Shift(this)) + Vector3.Up * (PhysicsManager.CharacterLength * .5f);
+            if (TraversalSurfaces.Pick(new MapInfo[] { this }, new Ray(Start, Vector3.Down), 4096f, false, out ChunkSurfaceHit Ground))
+            {
+                Position.Z = Ground.LocalPosition.Y;
+            }
+
+            ListDroppedWeapon.Add(new DroppedWeapon(Weapon, Position, LastHolder));
             WorldStream.UpdateDroppedWeapons(this);
+        }
+
+        // Takes the weapon off the ground when it lies in this chunk, as one of a spell that ends.
+        public void RemoveDroppedWeapon(Weapon Weapon)
+        {
+            for (int D = ListDroppedWeapon.Count - 1; D >= 0; D--)
+            {
+                if (ListDroppedWeapon[D].Weapon == Weapon)
+                {
+                    ListDroppedWeapon.RemoveAt(D);
+                    WorldStream.UpdateDroppedWeapons(this);
+                }
+            }
         }
 
         internal bool CanPickUpDroppedWeapon(PlayerCharacter Character, DroppedWeapon Drop)
@@ -223,12 +245,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return false;
             }
-            int Hands = 1;
-            if (Drop.Weapon.HandType == Weapon.HandTypes.TwoHands)
-            {
-                Hands = 2;
-            }
-            return Character.Combat.GetFreeHandCount() >= Hands && Character.Inventory.CanCarryAdditionalWeapon(Drop.Weapon);
+
+            return WeaponGrip.CountUsableHands(Character) >= Drop.Weapon.GetRequiredHandCount() && Character.Inventory.CanCarryAdditionalWeapon(Drop.Weapon);
         }
 
         internal bool PickUpDroppedWeapon(PlayerCharacter Character, DroppedWeapon Drop)

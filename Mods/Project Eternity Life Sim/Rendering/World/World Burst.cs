@@ -11,11 +11,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public double WorldX;
         public double WorldZ;
         public float Height;
+        // How it is turned and how big it is. Upright at its own size when the caller gives none.
+        public Matrix Turn;
         public float Born;
 
-        public WorldBurst(string AnimationName, Vector3 WorldPosition)
+        public WorldBurst(string AnimationName, Vector3 WorldPosition, Matrix Turn)
         {
             this.AnimationName = AnimationName;
+            this.Turn = Turn;
             WorldX = WorldPosition.X;
             WorldZ = WorldPosition.Z;
             Height = WorldPosition.Y;

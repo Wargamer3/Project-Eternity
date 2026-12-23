@@ -138,9 +138,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         void RemoveEventItem(int ItemNumber, int Count);
 
+        /// <summary>
+        /// _LEAVE_MONICA_ITEM_CHECK: Monica leaves, the items in her quick-use slots go back to the bag.
+        /// </summary>
+        void ReturnMonicaItems();
+
         void AddEventMoney(int Amount);
 
+        /// <summary>
+        /// _SET_CHARA_CONDITION: the conditions of a member of the party come or leave.
+        /// </summary>
+        void SetEventCondition(int CharacterNumber, int Condition, bool IsOn);
+
         int GetEventItemCount(int ItemNumber);
+
+        /// <summary>
+        /// GetActiveEsa: the item on the Fishing Rod or on the Lure Rod, 0 without one.
+        /// </summary>
+        int GetRodBait(int RodNumber);
 
         /// <summary>
         /// _GET_NOW_PARTY_CHARA: the townsperson who goes with the party.
@@ -170,6 +185,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         int GetEventTaskMessage();
 
         /// <summary>
+        /// _GET_FLOOR_STATUS and _SET_FLOOR_STATUS: what the floor's seal forbids.
+        /// </summary>
+        int GetFloorSeals();
+
+        void SetFloorSeals(int Seals);
+
+        /// <summary>
         /// _MINIMAP_DOOR_ENABLE: the mini map's door at a place opens.
         /// </summary>
         void OpenEventDoor(Vector3 Position);
@@ -184,6 +206,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         void SetEventCameraRange(float MinimumDistance, float MaximumDistance);
 
         void SetEventCameraFollow(Vector3 FollowPoint);
+
+        /// <summary>
+        /// _POST_TREASURE_BOX: a box with an item, in a finished room.
+        /// </summary>
+        void PutEventTreasureBox(Vector3 Position, float Facing, int ItemNumber, int ItemCount);
+
+        /// <summary>
+        /// _GET_MES_ETC: who lives in the maps.
+        /// </summary>
+        MapPersonInfo GetPersonInfo(int PersonNumber);
 
         void StepEventCamera(out Vector3 Position, out Vector3 Reference);
 
@@ -234,6 +266,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         int GetVillagePercent(int VillageNumber);
 
         /// <summary>
+        /// Something the party placed in the village can burn.
+        /// </summary>
+        bool CanVillageBurn();
+
+        /// <summary>
         /// _GET_EDIT_PARTS_POS and _EOH_SYNC_EDIT_OBJ: the first part of that template placed in the village, or null.
         /// </summary>
         VillagePlacedPart GetVillagePart(string TemplateName);
@@ -254,6 +291,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _GOTO_MENU of the dungeon's map: the floor to go to, StoryEventPlayer.EndFloorChoice giving the answer.
         /// </summary>
         void OpenEventFloorChoice(int DungeonNumber);
+
+        /// <summary>
+        /// _GOTO_MENU of the world map: the event goes on only when the party stays.
+        /// </summary>
+        void OpenEventStationChoice();
 
         /// <summary>
         /// Whether the dungeon goes on after the floor.
@@ -288,6 +330,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _GOTO_MENU of the save menu.
         /// </summary>
         void OpenEventSaveMenu();
+
+        /// <summary>
+        /// The photos and the inventions of the party, and what Donny gives for them.
+        /// </summary>
+        PhotoRecord GetPhotos();
+
+        InventionTables GetInventionTables();
+
+        DonnyPrizes GetDonnyPrizes();
 
         /// <summary>
         /// _GOTO_MENU of a shop.

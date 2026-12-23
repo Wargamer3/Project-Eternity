@@ -48,6 +48,16 @@
     <Compile Include="$(RuntimeSource)Scene Color Filter.cs"><Link>Shared\Scene Color Filter.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Color Grade.cs"><Link>Shared\Scene Color Grade.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Gesture.cs"><Link>Shared\Scene Gesture.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Answer Condition Scene.cs"><Link>Shared\Scene Answer Condition Scene.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Given Answer.cs"><Link>Shared\Scene Given Answer.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Answer.cs"><Link>Shared\Scene Answer.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Dialogue Answer.cs"><Link>Shared\Scene Dialogue Answer.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Answer Menu.cs"><Link>Shared\Scene Answer Menu.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Route Part.cs"><Link>Shared\Scene Route Part.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Route.cs"><Link>Shared\Scene Route.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Box.cs"><Link>Shared\Scene Box.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Box Splitter.cs"><Link>Shared\Scene Box Splitter.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Motion Start.cs"><Link>Shared\Scene Motion Start.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Colors.cs"><Link>Shared\Scene Colors.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Compute Pass.cs"><Link>Shared\Scene Compute Pass.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Stage Picture.cs"><Link>Shared\Scene Stage Picture.cs</Link></Compile>

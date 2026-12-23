@@ -25,18 +25,15 @@ namespace ProjectEternity.Editors.SceneEditor
         private CinematicScene Scene;
         private readonly CinematicPreview Preview;
         private readonly TabControl TimelineTabs;
-        // The scene as a line of boxes, and the tab that shows it.
-        private readonly SceneBoxes Boxes;
-        private readonly SceneBoxView BoxView;
-        private readonly TabPage BoxTab;
+        // The boxes of the scene and of its answers.
+        private readonly SceneBoxTab BoxTab;
         // Every track of the whole scene.
         private readonly SceneWorkbenchTimeline MainTimeline;
         private readonly TabPage TracksTab;
-        private readonly ContextMenuStrip BoxMenu;
-        private readonly ToolStripMenuItem OpenBoxMenuItem;
-        private readonly ToolStripMenuItem CutBoxMenuItem;
-        private readonly ToolStripMenuItem RemoveCutMenuItem;
-        private readonly Button RemoveCutButton;
+        // The answers of the player the scene is shown through. The current frame is counted along them.
+        private readonly SceneShownPath ShownPath;
+        // The scene the preview went on to, as its file holds it, while it still plays that one; null once it plays the open scene.
+        private SceneShownPath PlayedPath;
         private readonly ContextMenuStrip CameraMenu;
         private readonly ToolStripMenuItem CameraMenuFrameLabel;
         private readonly ToolStripMenuItem AddCameraMenuItem;
@@ -46,6 +43,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly PropertyGrid Inspector;
         private readonly Label SelectionTitle;
         private readonly ToolStripStatusLabel PlaybackStatus;
+        private readonly Label LengthCaption;
         private readonly NumericUpDown SceneLength;
         private readonly TextBox NextSceneBox;
         private readonly TextBox PreviewPlayerName;
@@ -68,9 +66,10 @@ namespace ProjectEternity.Editors.SceneEditor
         private SceneDialogue SelectedDialogue;
         private SceneDialoguePage SelectedPage;
         private readonly Dictionary<SceneDialoguePage, SceneDialogue> DicDialogueByOpenPage;
-        // The dialogue page whose timeline tab is shown; null on any other tab.
+        // What the shown tab was opened for: a dialogue page, a box or a clip. Null on the tabs that are always there.
+        private object OpenClip;
+        // The same when it is a page or a box; null otherwise.
         private SceneDialoguePage OpenPage;
-        // The box whose tab is shown; null on any other tab.
         private SceneBox OpenBox;
         private int PageFrame;
         private SceneWorkbenchTimeline CameraMenuTimeline;
@@ -93,7 +92,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private string DraggedObjectName;
         private Point DragStart;
         private bool DragMoved;
-        // The copied timeline entry, alone in a scene; every open workbench can paste it.
+        // The copied timeline entries or box, alone in a scene; every open workbench can paste them.
         private static byte[] ArrayCopiedSnapshot;
         private static readonly HashSet<string> SetCopiedEventType = new HashSet<string>();
         private int CurrentFrame;
@@ -102,7 +101,8 @@ namespace ProjectEternity.Editors.SceneEditor
 
         public SceneWorkbench()
         {
-            Scene = new CinematicScene();
+            Scene = SceneBoxSplitter.CreateBoxedScene(new CinematicScene());
+            ShownPath = new SceneShownPath(Scene);
             DicSceneEventByType = CinematicScene.LoadAllSceneEvents();
             History = new SceneHistory(Scene, DicSceneEventByType);
             TypingRecorded = true;
@@ -143,38 +143,26 @@ namespace ProjectEternity.Editors.SceneEditor
             SwitchCameraMenu.DropDownItemClicked += SwitchCameraFromMenu;
             CameraMenu.Items.Add(SwitchCameraMenu);
 
-            BoxMenu = new ContextMenuStrip();
-            OpenBoxMenuItem = new ToolStripMenuItem("Open");
-            OpenBoxMenuItem.Click += OpenSelectedBox;
-            BoxMenu.Items.Add(OpenBoxMenuItem);
-            CutBoxMenuItem = new ToolStripMenuItem();
-            CutBoxMenuItem.Click += CutBox;
-            BoxMenu.Items.Add(CutBoxMenuItem);
-            RemoveCutMenuItem = new ToolStripMenuItem("Remove cut");
-            RemoveCutMenuItem.Click += RemoveCut;
-            BoxMenu.Items.Add(RemoveCutMenuItem);
-            Panel BoxScroll = CreateTimelineScroll();
-            BoxView = new SceneBoxView(BoxScroll);
-            BoxScroll.Controls.Add(BoxView);
-            BoxTab = new TabPage("Main Timeline");
-            BoxTab.Controls.Add(BoxScroll);
-            FlowLayoutPanel BoxCommands = CreateCommandBar();
-            AddButton(BoxCommands, "Open box", OpenSelectedBox);
-            AddButton(BoxCommands, "Cut here", CutBox);
-            RemoveCutButton = AddButton(BoxCommands, "Remove cut", RemoveCut);
-            RemoveCutButton.Enabled = false;
-            BoxTab.Controls.Add(BoxCommands);
+            BoxTab = new SceneBoxTab(ShownPath);
+            BoxTab.SelectionChanged += SelectBox;
+            BoxTab.FrameChanged += ScrubBoxes;
+            BoxTab.BoxOpened += OpenSelectedBox;
+            BoxTab.TracksOpened += OpenSelectedTracks;
+            BoxTab.BoxStretched += StretchBox;
+            BoxTab.BoxesEdited += ShowEditedBoxes;
+            BoxTab.CopyRequested += CopyEntry;
+            BoxTab.PasteRequested += PasteEntry;
+            BoxTab.SceneOpened += OpenAnswerScene;
+            BoxTab.AnswerRequested += AddAnswer;
+            BoxTab.SceneRequested += ChooseAnswerScene;
+            BoxTab.StoryAnswerRequested += ChooseStoryAnswer;
+            BoxTab.StoryChanged += ChangeStory;
+            BoxTab.AnswersEdited += MarkAnswersEdited;
+            BoxTab.AnswerTyped += MarkAnswerTyped;
             TimelineTabs.TabPages.Add(BoxTab);
-            Boxes = new SceneBoxes(Scene);
-            BoxView.ShowBoxes(Boxes);
-            BoxView.BoxSelected += SelectBox;
-            BoxView.BoxOpened += OpenSelectedBox;
-            BoxView.FrameChanged += ScrubBoxes;
-            BoxView.BoxStretched += StretchBox;
-            BoxView.MenuRequested += ShowBoxMenu;
 
             Panel MainTimelineScroll = CreateTimelineScroll();
-            MainTimeline = new SceneWorkbenchTimeline(GetSceneTracks(), Scene.FrameCount, null, MainTimelineScroll);
+            MainTimeline = new SceneWorkbenchTimeline(GetSceneTracks(), ShownPath.Route.FrameCount, null, MainTimelineScroll, ShownPath);
             TracksTab = AddTimelineTab("All tracks", MainTimeline, MainTimelineScroll, null);
             // The boxes and the tracks of the whole scene share one selection.
             DicTimelineByTab.Add(BoxTab, MainTimeline);
@@ -258,6 +246,7 @@ namespace ProjectEternity.Editors.SceneEditor
             FlowLayoutPanel PageAssets = CreateCommandBar();
             AddButton(PageAssets, "Browse page asset", BrowsePageAsset);
             AddButton(PageAssets, "Mouth keys from voice", WriteMouthKeys);
+            AddButton(PageAssets, "Add answer", AddAnswer);
             DialoguePanel.Controls.Add(PageProperties);
             DialoguePanel.Controls.Add(PageAssets);
             DialoguePanel.Controls.Add(PageText);
@@ -285,12 +274,13 @@ namespace ProjectEternity.Editors.SceneEditor
             AddButton(Toolbar, "Pause", Pause);
             AddButton(Toolbar, "Continue", Continue);
             FreeViewButton = AddButton(Toolbar, FreeViewCaption, ToggleFreeView);
-            Toolbar.Controls.Add(CreateBarLabel("Frames", 12));
+            LengthCaption = CreateBarLabel(string.Empty, 12);
+            Toolbar.Controls.Add(LengthCaption);
             SceneLength = new NumericUpDown();
             SceneLength.Minimum = 1;
-            SceneLength.Maximum = Math.Max(36000, Scene.FrameCount);
-            SceneLength.Value = Scene.FrameCount;
+            SceneLength.Maximum = 36000;
             SceneLength.Width = 72;
+            ShowLength();
             SceneLength.ValueChanged += ChangeSceneLength;
             Toolbar.Controls.Add(SceneLength);
             Toolbar.Controls.Add(CreateBarLabel("Next scene", 12));
@@ -318,11 +308,11 @@ namespace ProjectEternity.Editors.SceneEditor
             this.FilePath = FilePath;
             if (!File.Exists(FilePath))
             {
-                Scene.ListCameraCut.Add(new SceneCameraCut());
+                Scene.ListBox[0].Timeline.ListCameraCut.Add(new SceneCameraCut());
                 SaveItem(FilePath, FilePath);
             }
 
-            ShowScene(new CinematicScene(FilePath));
+            ShowScene(SceneBoxSplitter.CreateBoxedScene(new CinematicScene(FilePath)));
         }
 
         public override EditorInfo[] LoadEditors()
@@ -345,13 +335,15 @@ namespace ProjectEternity.Editors.SceneEditor
             base.OnLoad(e);
             Preview.Preload();
             LoadPreview(CurrentFrame);
+            ShowFrame();
             PreviewClock.Start();
             PreviewTimer.Start();
         }
 
         private void ShowScene(CinematicScene ShownScene)
         {
-            CloseBoxTabs();
+            ShownPath.SceneName = SceneShownPath.GetSceneName(GetContentRelativePath(FilePath));
+            ShownPath.Read(ShownScene);
             ReplaceScene(ShownScene);
             History = new SceneHistory(Scene, DicSceneEventByType);
             TypingRecorded = true;
@@ -364,18 +356,18 @@ namespace ProjectEternity.Editors.SceneEditor
         private void ReplaceScene(CinematicScene ShownScene)
         {
             Scene = ShownScene;
-            SceneLength.Maximum = Math.Max(SceneLength.Maximum, Scene.FrameCount);
             Text = Path.GetFileNameWithoutExtension(FilePath) + " — Scene Workbench";
+            ShowBoxes();
+            MainTimeline.ReplaceTracks(GetSceneTracks());
             foreach (object Clip in new List<object>(DicTabByClip.Keys))
             {
-                if (!(Clip is SceneBox))
+                SceneBox Box = Clip as SceneBox;
+                if (Box == null || !ShownPath.Holds(Box))
                 {
                     CloseClipTab(Clip);
                 }
             }
 
-            MainTimeline.ReplaceTracks(GetSceneTracks());
-            RefreshBoxes();
             RefreshStageList();
             if (SelectedTimeline == null)
             {
@@ -386,46 +378,40 @@ namespace ProjectEternity.Editors.SceneEditor
                 ShowSelection(null, NoSelectionCaption);
             }
 
-            SceneLength.Value = Scene.FrameCount;
+            ShowLength();
             NextSceneBox.Text = Scene.NextScene.ScenePath;
         }
 
+        /// <summary>
+        /// The tracks of everything the scene plays, with the answers it is shown through.
+        /// </summary>
         private List<SceneWorkbenchTrack> GetSceneTracks()
         {
-            List<SceneWorkbenchTrack> ListSceneTrack = new List<SceneWorkbenchTrack>();
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Camera changes", Scene.ListCameraCut, typeof(SceneCameraCut), Color.SkyBlue, string.Empty));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Dialogue", Scene.ListDialogue, typeof(SceneDialogue), Color.Goldenrod, nameof(SceneDialogue.Duration)));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Audio", Scene.ListAudio, typeof(SceneAudio), Color.LightGreen, nameof(SceneAudio.Duration)));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Videos", Scene.ListVideo, typeof(SceneVideo), Color.SteelBlue, string.Empty));
-            AddStageObjectTracks(ListSceneTrack);
-            AddCameraTracks(ListSceneTrack, Scene);
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Lighting", Scene.ListLight, typeof(SceneLight), Color.Khaki, string.Empty));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Point lights", Scene.ListPointLight, typeof(ScenePointLight), Color.Orange, string.Empty));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Fades", Scene.ListFade, typeof(SceneFade), Color.Gainsboro, nameof(SceneFade.Duration)));
-            ListSceneTrack.Add(CreateColorTrack(Scene));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Camera shake", Scene.ListShake, typeof(SceneShake), Color.Salmon, nameof(SceneShake.Duration)));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Light dimming", Scene.ListLightingTransition, typeof(SceneLightingTransition), Color.Khaki, nameof(SceneLightingTransition.Duration)));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Signal waits", Scene.ListSignalWait, typeof(SceneSignalWait), Color.Cyan, string.Empty));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Transparency", Scene.ListTransparency, typeof(SceneTransparency), Color.MediumPurple, string.Empty));
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Box cuts", Scene.ListSection, typeof(SceneSection), Color.CornflowerBlue, string.Empty));
-            return ListSceneTrack;
+            SceneRouteEntries RouteEntries = new SceneRouteEntries(ShownPath);
+            return SceneRouteTrack.LinkTracks(ShownPath, RouteEntries, GetTimelineTracks(RouteEntries.GatheredScene, true));
         }
 
-        private List<CinematicScene> GetPageMotions()
+        /// <summary>
+        /// The tracks of a box, or those of the whole scene with what sets its stage.
+        /// </summary>
+        private List<SceneWorkbenchTrack> GetTimelineTracks(CinematicScene TrackScene, bool WholeScene)
         {
-            List<CinematicScene> ListPageMotion = new List<CinematicScene>();
-            foreach (SceneDialogue Dialogue in Scene.ListDialogue)
-            {
-                foreach (SceneDialoguePage Page in Dialogue.ListPage)
-                {
-                    if (Page.Motion != null)
-                    {
-                        ListPageMotion.Add(Page.Motion);
-                    }
-                }
-            }
-
-            return ListPageMotion;
+            List<SceneWorkbenchTrack> ListSceneTrack = new List<SceneWorkbenchTrack>();
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Camera changes", TrackScene.ListCameraCut, typeof(SceneCameraCut), Color.SkyBlue, string.Empty));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Dialogue", TrackScene.ListDialogue, typeof(SceneDialogue), Color.Goldenrod, nameof(SceneDialogue.Duration)));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Audio", TrackScene.ListAudio, typeof(SceneAudio), Color.LightGreen, nameof(SceneAudio.Duration)));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Videos", TrackScene.ListVideo, typeof(SceneVideo), Color.SteelBlue, string.Empty));
+            AddStageObjectTracks(ListSceneTrack, TrackScene, WholeScene);
+            AddCameraTracks(ListSceneTrack, TrackScene);
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Lighting", TrackScene.ListLight, typeof(SceneLight), Color.Khaki, string.Empty));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Point lights", TrackScene.ListPointLight, typeof(ScenePointLight), Color.Orange, string.Empty));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Fades", TrackScene.ListFade, typeof(SceneFade), Color.Gainsboro, nameof(SceneFade.Duration)));
+            ListSceneTrack.Add(CreateColorTrack(TrackScene));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Camera shake", TrackScene.ListShake, typeof(SceneShake), Color.Salmon, nameof(SceneShake.Duration)));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Light dimming", TrackScene.ListLightingTransition, typeof(SceneLightingTransition), Color.Khaki, nameof(SceneLightingTransition.Duration)));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Signal waits", TrackScene.ListSignalWait, typeof(SceneSignalWait), Color.Cyan, string.Empty));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Transparency", TrackScene.ListTransparency, typeof(SceneTransparency), Color.MediumPurple, string.Empty));
+            return ListSceneTrack;
         }
 
         private List<SceneWorkbenchTrack> GetPageTracks(CinematicScene PageMotion)
@@ -494,34 +480,19 @@ namespace ProjectEternity.Editors.SceneEditor
                 SetStageObjectName.Add(WorldModel.Name);
             }
 
-            foreach (SceneVectorKey PositionKey in Scene.ListPosition)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                SetStageObjectName.Add(PositionKey.ObjectName);
-            }
-
-            foreach (SceneRotation RotationKey in Scene.ListRotation)
-            {
-                SetStageObjectName.Add(RotationKey.ObjectName);
-            }
-
-            foreach (SceneVectorKey ScaleKey in Scene.ListScale)
-            {
-                SetStageObjectName.Add(ScaleKey.ObjectName);
-            }
-
-            foreach (CinematicScene PageMotion in GetPageMotions())
-            {
-                foreach (SceneVectorKey PositionKey in PageMotion.ListPosition)
+                foreach (SceneVectorKey PositionKey in SceneTimeline.ListPosition)
                 {
                     SetStageObjectName.Add(PositionKey.ObjectName);
                 }
 
-                foreach (SceneRotation RotationKey in PageMotion.ListRotation)
+                foreach (SceneRotation RotationKey in SceneTimeline.ListRotation)
                 {
                     SetStageObjectName.Add(RotationKey.ObjectName);
                 }
 
-                foreach (SceneVectorKey ScaleKey in PageMotion.ListScale)
+                foreach (SceneVectorKey ScaleKey in SceneTimeline.ListScale)
                 {
                     SetStageObjectName.Add(ScaleKey.ObjectName);
                 }
@@ -543,51 +514,20 @@ namespace ProjectEternity.Editors.SceneEditor
                 SetStageModelName.Add(WorldModel.Name);
             }
 
-            AddFaceModelNames(SetStageModelName, Scene);
             foreach (SceneMouthTexture MouthTexture in Scene.ListMouthTexture)
             {
                 SetStageModelName.Add(MouthTexture.ModelName);
             }
 
-            foreach (SceneMaterialUvKey MaterialUvKey in Scene.ListMaterialUv)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                SetStageModelName.Add(MaterialUvKey.ModelName);
-            }
-
-            AddMovedModelNames(SetStageModelName, Scene);
-            foreach (SceneObjectFog ObjectFogKey in Scene.ListObjectFog)
-            {
-                SetStageModelName.Add(ObjectFogKey.ModelName);
-            }
-
-            foreach (SceneShadow ShadowKey in Scene.ListShadow)
-            {
-                SetStageModelName.Add(ShadowKey.ModelName);
-            }
-
-            foreach (CinematicScene PageMotion in GetPageMotions())
-            {
-                AddFaceModelNames(SetStageModelName, PageMotion);
-                AddMovedModelNames(SetStageModelName, PageMotion);
+                AddModelNames(SetStageModelName, SceneTimeline);
             }
 
             return SetStageModelName;
         }
 
-        private static void AddMovedModelNames(HashSet<string> SetModelName, CinematicScene NamedScene)
-        {
-            foreach (SceneModelClip ModelClip in NamedScene.ListModelClip)
-            {
-                SetModelName.Add(ModelClip.ModelName);
-            }
-
-            foreach (SceneGesture Gesture in NamedScene.ListGesture)
-            {
-                SetModelName.Add(Gesture.ModelName);
-            }
-        }
-
-        private static void AddFaceModelNames(HashSet<string> SetModelName, CinematicScene NamedScene)
+        private static void AddModelNames(HashSet<string> SetModelName, CinematicScene NamedScene)
         {
             foreach (SceneTexture TextureKey in NamedScene.ListTexture)
             {
@@ -598,14 +538,42 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 SetModelName.Add(MouthKey.ModelName);
             }
+
+            foreach (SceneMaterialUvKey MaterialUvKey in NamedScene.ListMaterialUv)
+            {
+                SetModelName.Add(MaterialUvKey.ModelName);
+            }
+
+            foreach (SceneModelClip ModelClip in NamedScene.ListModelClip)
+            {
+                SetModelName.Add(ModelClip.ModelName);
+            }
+
+            foreach (SceneGesture Gesture in NamedScene.ListGesture)
+            {
+                SetModelName.Add(Gesture.ModelName);
+            }
+
+            foreach (SceneObjectFog ObjectFogKey in NamedScene.ListObjectFog)
+            {
+                SetModelName.Add(ObjectFogKey.ModelName);
+            }
+
+            foreach (SceneShadow ShadowKey in NamedScene.ListShadow)
+            {
+                SetModelName.Add(ShadowKey.ModelName);
+            }
         }
 
         private HashSet<string> GetAnimationNames()
         {
             HashSet<string> SetAnimationName = new HashSet<string>(StringComparer.Ordinal);
-            foreach (SceneAnimation AnimationClip in Scene.ListAnimation)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                SetAnimationName.Add(AnimationClip.Name);
+                foreach (SceneAnimation AnimationClip in SceneTimeline.ListAnimation)
+                {
+                    SetAnimationName.Add(AnimationClip.Name);
+                }
             }
 
             return SetAnimationName;
@@ -614,9 +582,12 @@ namespace ProjectEternity.Editors.SceneEditor
         private HashSet<string> GetOverlayNames()
         {
             HashSet<string> SetOverlayName = new HashSet<string>(StringComparer.Ordinal);
-            foreach (SceneOverlay OverlayPlacement in Scene.ListOverlay)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                SetOverlayName.Add(OverlayPlacement.Name);
+                foreach (SceneOverlay OverlayPlacement in SceneTimeline.ListOverlay)
+                {
+                    SetOverlayName.Add(OverlayPlacement.Name);
+                }
             }
 
             return SetOverlayName;
@@ -625,15 +596,18 @@ namespace ProjectEternity.Editors.SceneEditor
         private HashSet<string> GetOpacityTargetNames()
         {
             HashSet<string> SetOpacityTargetName = new HashSet<string>(StringComparer.Ordinal);
-            foreach (SceneOpacity OpacityKey in Scene.ListOpacity)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                SetOpacityTargetName.Add(OpacityKey.ObjectName);
+                foreach (SceneOpacity OpacityKey in SceneTimeline.ListOpacity)
+                {
+                    SetOpacityTargetName.Add(OpacityKey.ObjectName);
+                }
             }
 
             return SetOpacityTargetName;
         }
 
-        private void AddStageObjectTracks(List<SceneWorkbenchTrack> ListSceneTrack)
+        private void AddStageObjectTracks(List<SceneWorkbenchTrack> ListSceneTrack, CinematicScene TrackScene, bool WholeScene)
         {
             const SceneWorkbenchTrack.TrackGroups Group = SceneWorkbenchTrack.TrackGroups.StageObject;
             HashSet<string> SetStageModelName = GetStageModelNames();
@@ -650,28 +624,32 @@ namespace ProjectEternity.Editors.SceneEditor
                 ListSceneTrack.Add(new SceneWorkbenchTrack(Group, ObjectGroupName));
                 if (SetAnimationName.Contains(ObjectGroupName))
                 {
-                    ListSceneTrack.Add(new SceneWorkbenchTrack("Animation clips", Scene.ListAnimation, typeof(SceneAnimation), Color.Plum, nameof(SceneAnimation.StopFrame), Group, ObjectGroupName, nameof(SceneAnimation.Name)));
+                    ListSceneTrack.Add(new SceneWorkbenchTrack("Animation clips", TrackScene.ListAnimation, typeof(SceneAnimation), Color.Plum, nameof(SceneAnimation.StopFrame), Group, ObjectGroupName, nameof(SceneAnimation.Name)));
                 }
 
                 if (SetOverlayName.Contains(ObjectGroupName))
                 {
-                    ListSceneTrack.Add(new SceneWorkbenchTrack("Overlay placements", Scene.ListOverlay, typeof(SceneOverlay), Color.LightSkyBlue, string.Empty, Group, ObjectGroupName, nameof(SceneOverlay.Name)));
+                    ListSceneTrack.Add(new SceneWorkbenchTrack("Overlay placements", TrackScene.ListOverlay, typeof(SceneOverlay), Color.LightSkyBlue, string.Empty, Group, ObjectGroupName, nameof(SceneOverlay.Name)));
                 }
 
                 if (SetStageObjectName.Contains(ObjectGroupName))
                 {
-                    AddTransformTracks(ListSceneTrack, Scene, ObjectGroupName);
+                    AddTransformTracks(ListSceneTrack, TrackScene, ObjectGroupName);
                 }
 
-                ListSceneTrack.Add(new SceneWorkbenchTrack("Opacity", Scene.ListOpacity, typeof(SceneOpacity), Color.MediumVioletRed, string.Empty, Group, ObjectGroupName, nameof(SceneOpacity.ObjectName)));
+                ListSceneTrack.Add(new SceneWorkbenchTrack("Opacity", TrackScene.ListOpacity, typeof(SceneOpacity), Color.MediumVioletRed, string.Empty, Group, ObjectGroupName, nameof(SceneOpacity.ObjectName)));
                 if (SetStageModelName.Contains(ObjectGroupName))
                 {
-                    AddFaceTracks(ListSceneTrack, Scene, ObjectGroupName);
-                    ListSceneTrack.Add(new SceneWorkbenchTrack("Mouth textures", Scene.ListMouthTexture, typeof(SceneMouthTexture), Color.Pink, string.Empty, Group, ObjectGroupName, nameof(SceneMouthTexture.ModelName)));
-                    ListSceneTrack.Add(new SceneWorkbenchTrack("Material UV", Scene.ListMaterialUv, typeof(SceneMaterialUvKey), Color.Aqua, string.Empty, Group, ObjectGroupName, nameof(SceneMaterialUvKey.ModelName)));
-                    AddModelClipTrack(ListSceneTrack, Scene, ObjectGroupName);
-                    ListSceneTrack.Add(new SceneWorkbenchTrack("Object fog", Scene.ListObjectFog, typeof(SceneObjectFog), Color.LightSlateGray, string.Empty, Group, ObjectGroupName, nameof(SceneObjectFog.ModelName)));
-                    ListSceneTrack.Add(new SceneWorkbenchTrack("Shadow", Scene.ListShadow, typeof(SceneShadow), Color.DimGray, string.Empty, Group, ObjectGroupName, nameof(SceneShadow.ModelName)));
+                    AddFaceTracks(ListSceneTrack, TrackScene, ObjectGroupName);
+                    if (WholeScene)
+                    {
+                        ListSceneTrack.Add(new SceneWorkbenchTrack("Mouth textures", Scene.ListMouthTexture, typeof(SceneMouthTexture), Color.Pink, string.Empty, Group, ObjectGroupName, nameof(SceneMouthTexture.ModelName)));
+                    }
+
+                    ListSceneTrack.Add(new SceneWorkbenchTrack("Material UV", TrackScene.ListMaterialUv, typeof(SceneMaterialUvKey), Color.Aqua, string.Empty, Group, ObjectGroupName, nameof(SceneMaterialUvKey.ModelName)));
+                    AddModelClipTrack(ListSceneTrack, TrackScene, ObjectGroupName);
+                    ListSceneTrack.Add(new SceneWorkbenchTrack("Object fog", TrackScene.ListObjectFog, typeof(SceneObjectFog), Color.LightSlateGray, string.Empty, Group, ObjectGroupName, nameof(SceneObjectFog.ModelName)));
+                    ListSceneTrack.Add(new SceneWorkbenchTrack("Shadow", TrackScene.ListShadow, typeof(SceneShadow), Color.DimGray, string.Empty, Group, ObjectGroupName, nameof(SceneShadow.ModelName)));
                 }
             }
         }
@@ -679,74 +657,39 @@ namespace ProjectEternity.Editors.SceneEditor
         private SortedSet<string> GetCameraNames()
         {
             SortedSet<string> SetCameraName = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (SceneCameraCut CameraChange in Scene.ListCameraCut)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                SetCameraName.Add(CameraChange.CameraName);
-            }
-
-            foreach (SceneVectorKey PositionKey in Scene.ListCameraPosition)
-            {
-                SetCameraName.Add(PositionKey.ObjectName);
-            }
-
-            foreach (SceneVectorKey TargetKey in Scene.ListCameraTarget)
-            {
-                SetCameraName.Add(TargetKey.ObjectName);
-            }
-
-            foreach (SceneCameraLens LensKey in Scene.ListCameraLens)
-            {
-                SetCameraName.Add(LensKey.CameraName);
-            }
-
-            foreach (SceneCameraRoll RollKey in Scene.ListCameraRoll)
-            {
-                SetCameraName.Add(RollKey.CameraName);
-            }
-
-            foreach (SceneCameraFollow FollowCue in Scene.ListCameraFollow)
-            {
-                SetCameraName.Add(FollowCue.CameraName);
-            }
-
-            foreach (SceneCameraFocus FocusCue in Scene.ListCameraFocus)
-            {
-                SetCameraName.Add(FocusCue.CameraName);
-            }
-
-            foreach (CinematicScene PageMotion in GetPageMotions())
-            {
-                foreach (SceneCameraCut CameraChange in PageMotion.ListCameraCut)
+                foreach (SceneCameraCut CameraChange in SceneTimeline.ListCameraCut)
                 {
                     SetCameraName.Add(CameraChange.CameraName);
                 }
 
-                foreach (SceneVectorKey PositionKey in PageMotion.ListCameraPosition)
+                foreach (SceneVectorKey PositionKey in SceneTimeline.ListCameraPosition)
                 {
                     SetCameraName.Add(PositionKey.ObjectName);
                 }
 
-                foreach (SceneVectorKey TargetKey in PageMotion.ListCameraTarget)
+                foreach (SceneVectorKey TargetKey in SceneTimeline.ListCameraTarget)
                 {
                     SetCameraName.Add(TargetKey.ObjectName);
                 }
 
-                foreach (SceneCameraLens LensKey in PageMotion.ListCameraLens)
+                foreach (SceneCameraLens LensKey in SceneTimeline.ListCameraLens)
                 {
                     SetCameraName.Add(LensKey.CameraName);
                 }
 
-                foreach (SceneCameraRoll RollKey in PageMotion.ListCameraRoll)
+                foreach (SceneCameraRoll RollKey in SceneTimeline.ListCameraRoll)
                 {
                     SetCameraName.Add(RollKey.CameraName);
                 }
 
-                foreach (SceneCameraFollow FollowCue in PageMotion.ListCameraFollow)
+                foreach (SceneCameraFollow FollowCue in SceneTimeline.ListCameraFollow)
                 {
                     SetCameraName.Add(FollowCue.CameraName);
                 }
 
-                foreach (SceneCameraFocus FocusCue in PageMotion.ListCameraFocus)
+                foreach (SceneCameraFocus FocusCue in SceneTimeline.ListCameraFocus)
                 {
                     SetCameraName.Add(FocusCue.CameraName);
                 }
@@ -782,7 +725,7 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             NewCameraName = "Camera " + CameraNumber;
-            CameraMenuFrameLabel.Text = "Frame " + CameraMenuFrame;
+            CameraMenuFrameLabel.Text = "Frame " + CameraMenuTimeline.GetFrameName(CameraMenuFrame);
             AddCameraMenuItem.Text = "Add camera (" + NewCameraName + ") and switch here";
             while (SwitchCameraMenu.DropDownItems.Count > 0)
             {
@@ -818,32 +761,33 @@ namespace ProjectEternity.Editors.SceneEditor
         private void AddCamera(string CameraName, int Frame)
         {
             // The new camera starts from what the preview shows at that moment, the free view, page timelines and followed objects included.
-            CinematicScene EditedScene = GetEditedScene();
             ShowEditedFrame(Frame);
+            CinematicScene EditedScene = GetEditedScene();
+            int EditedFrame = GetEditedFrame();
             ReloadPreview();
             ScrubPreview();
             SceneCameraPose ShownPose = Preview.CameraPose;
             Vector3 Position = ShownPose.Position;
             Vector3 Target = ShownPose.Target;
             SceneCameraPositionKey PositionKey = new SceneCameraPositionKey();
-            PositionKey.Frame = Frame;
+            PositionKey.Frame = EditedFrame;
             PositionKey.ObjectName = CameraName;
             PositionKey.Coordinates = FormattableString.Invariant($"{Position.X}, {Position.Y}, {Position.Z}");
             EditedScene.ListCameraPosition.Add(PositionKey);
             SceneCameraTargetKey TargetKey = new SceneCameraTargetKey();
-            TargetKey.Frame = Frame;
+            TargetKey.Frame = EditedFrame;
             TargetKey.ObjectName = CameraName;
             TargetKey.Coordinates = FormattableString.Invariant($"{Target.X}, {Target.Y}, {Target.Z}");
             EditedScene.ListCameraTarget.Add(TargetKey);
             SceneCameraLens LensKey = new SceneCameraLens();
-            LensKey.Frame = Frame;
+            LensKey.Frame = EditedFrame;
             LensKey.CameraName = CameraName;
             LensKey.FieldOfView = ShownPose.FieldOfView;
             EditedScene.ListCameraLens.Add(LensKey);
             if (ShownPose.Roll != 0)
             {
                 SceneCameraRoll RollKey = new SceneCameraRoll();
-                RollKey.Frame = Frame;
+                RollKey.Frame = EditedFrame;
                 RollKey.CameraName = CameraName;
                 RollKey.Roll = ShownPose.Roll;
                 EditedScene.ListCameraRoll.Add(RollKey);
@@ -854,21 +798,20 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void SetCameraChange(string CameraName, int Frame)
         {
+            ShowEditedFrame(Frame);
             CinematicScene EditedScene = GetEditedScene();
-            SceneCameraCut CameraChange = EditedScene.GetCameraCut(Frame);
-            if (CameraChange == null || CameraChange.Frame != Frame)
+            int EditedFrame = GetEditedFrame();
+            SceneCameraCut CameraChange = EditedScene.GetCameraCut(EditedFrame);
+            if (CameraChange == null || CameraChange.Frame != EditedFrame)
             {
                 CameraChange = new SceneCameraCut();
-                CameraChange.Frame = Frame;
+                CameraChange.Frame = EditedFrame;
                 EditedScene.ListCameraCut.Add(CameraChange);
             }
 
             CameraChange.CameraName = CameraName;
 
-            MainTimeline.ReplaceTracks(GetSceneTracks());
-            List<SceneWorkbenchTrack> ListSceneTrack = GetEditedTracks();
-            SelectedTimeline.ReplaceTracks(ListSceneTrack);
-            foreach (SceneWorkbenchTrack SceneTrack in ListSceneTrack)
+            foreach (SceneWorkbenchTrack SceneTrack in RefreshTimelineTracks())
             {
                 if (SceneTrack.IsCameraChangeTrack)
                 {
@@ -876,20 +819,58 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
-            ShowEditedFrame(Frame);
             MarkEdited();
             ReloadPreview();
         }
 
-        // The scene the shown timeline edits: the scene itself, or the timeline of the open dialogue page.
+        /// <summary>
+        /// The timeline of a page or of a box, or the one a clip belongs to; null for a clip that is gone.
+        /// </summary>
+        private CinematicScene GetClipScene(object Clip)
+        {
+            if (Clip is SceneBox)
+            {
+                return ((SceneBox)Clip).Timeline;
+            }
+
+            if (Clip is SceneDialoguePage)
+            {
+                return ((SceneDialoguePage)Clip).Motion;
+            }
+
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
+            {
+                if (SceneTimeline.ListAnimation.Contains(Clip as SceneAnimation) || SceneTimeline.ListModelClip.Contains(Clip as SceneModelClip))
+                {
+                    return SceneTimeline;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The timeline that takes what is added or moved: that of the shown tab, or of the box the playhead is on along the path.
+        /// </summary>
         private CinematicScene GetEditedScene()
+        {
+            if (OpenClip != null)
+            {
+                return GetClipScene(OpenClip);
+            }
+
+            return ShownPath.Route.GetRoutePart(CurrentFrame).Timeline;
+        }
+
+        // The frame of that timeline the playhead is on.
+        private int GetEditedFrame()
         {
             if (OpenPage != null)
             {
-                return OpenPage.Motion;
+                return PageFrame;
             }
 
-            return Scene;
+            return ShownPath.GetNearestFrame(GetEditedScene(), CurrentFrame);
         }
 
         private List<SceneWorkbenchTrack> GetEditedTracks()
@@ -899,14 +880,54 @@ namespace ProjectEternity.Editors.SceneEditor
                 return GetPageTracks(OpenPage.Motion);
             }
 
+            if (OpenBox != null)
+            {
+                List<SceneWorkbenchTrack> ListBoxTrack = GetTimelineTracks(OpenBox.Timeline, false);
+                new SceneLastKeys(ShownPath, OpenBox.Timeline).GiveTo(ListBoxTrack);
+                return ListBoxTrack;
+            }
+
+            if (OpenClip != null)
+            {
+                return GetClipTracks(OpenClip);
+            }
+
             return GetSceneTracks();
         }
 
+        /// <summary>
+        /// The track that holds a clip, on the timeline the clip belongs to.
+        /// </summary>
+        private List<SceneWorkbenchTrack> GetClipTracks(object Clip)
+        {
+            List<SceneWorkbenchTrack> ListClipTrack = new List<SceneWorkbenchTrack>();
+            CinematicScene ClipScene = GetClipScene(Clip);
+            if (ClipScene != null)
+            {
+                foreach (SceneWorkbenchTrack ClipTrack in GetTimelineTracks(ClipScene, false))
+                {
+                    if (ClipTrack.ListEntry.Contains(Clip))
+                    {
+                        ListClipTrack.Add(ClipTrack);
+                    }
+                }
+            }
+
+            return ListClipTrack;
+        }
+
+        /// <summary>
+        /// Moves the playhead to a frame of the shown timeline.
+        /// </summary>
         private void ShowEditedFrame(int Frame)
         {
             if (OpenPage != null)
             {
                 PageFrame = Frame;
+            }
+            else if (OpenClip != null)
+            {
+                ShowTimelineFrame(GetClipScene(OpenClip), Frame);
             }
             else
             {
@@ -914,97 +935,162 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
-        private void RefreshTimelineTracks()
+        /// <summary>
+        /// Moves the playhead to a frame of a box. The path goes through it from then on.
+        /// </summary>
+        private void ShowTimelineFrame(CinematicScene Timeline, int TimelineFrame)
         {
-            List<SceneWorkbenchTrack> ListSceneTrack = GetSceneTracks();
-            MainTimeline.ReplaceTracks(ListSceneTrack);
-            if (OpenPage != null)
+            CinematicScene PreviousRoute = ShownPath.Route;
+            CurrentFrame = ShownPath.ShowFrame(Timeline, TimelineFrame);
+            if (ShownPath.Route != PreviousRoute)
             {
-                SelectedTimeline.ReplaceTracks(GetEditedTracks());
-            }
-            else if (OpenBox != null)
-            {
-                SelectedTimeline.ReplaceTracks(ListSceneTrack);
+                ShowPath();
             }
         }
 
         /// <summary>
-        /// Reads the boxes again after an edit, with the tabs open on them.
+        /// Opens an answer while one of its boxes is, or closes it with null: the path then goes through all its frames, even those that show nothing yet.
         /// </summary>
-        private void RefreshBoxes()
+        private void OpenAnswer(SceneAnswer Answer)
         {
-            Boxes.Read(Scene);
-            foreach (object Clip in new List<object>(DicTabByClip.Keys))
+            if (ShownPath.OpenAnswer == Answer)
             {
-                SceneBox Box = Clip as SceneBox;
-                if (Box == null)
-                {
-                    continue;
-                }
-
-                if (!Boxes.ListBox.Contains(Box) || Box.Stop != null || Box.Hidden)
-                {
-                    CloseClipTab(Box);
-                }
-                else
-                {
-                    TabPage OpenBoxTab = DicTabByClip[Box];
-                    OpenBoxTab.Text = Box.Title;
-                    DicTimelineByTab[OpenBoxTab].ShowBox(Box);
-                }
+                return;
             }
 
-            BoxView.ShowBoxes(Boxes);
-            ShowCutButton();
-            SceneBox InspectedBox = Inspector.SelectedObject as SceneBox;
-            if (InspectedBox != null)
+            CinematicScene PreviousRoute = ShownPath.Route;
+            ShownPath.Open(Answer);
+            if (!ShownPath.FollowsSameParts(PreviousRoute))
             {
-                if (InspectedBox == BoxView.SelectedBox && InspectedBox.Stop == null)
-                {
-                    ShowSelection(InspectedBox, InspectedBox.Title);
-                }
-                else
-                {
-                    ShowSelection(null, NoSelectionCaption);
-                }
+                Playing = false;
+                KeepPlayhead(PreviousRoute);
+                ShowPath();
             }
         }
 
-        private void ShowCutButton()
+        /// <summary>
+        /// Shows the scene through the answers of the path, wherever it is shown.
+        /// </summary>
+        private void ShowPath()
         {
-            RemoveCutButton.Enabled = StartsWithCut(BoxView.SelectedBox);
+            Preview.ShowAnswers(ShownPath.GetShownAnswers(), ShownPath.GetStoryAnswers(), ShownPath.OpenAnswer);
+            BoxTab.ShowScene();
+            MainTimeline.RefreshTracks(GetSceneTracks());
         }
 
-        // A name given to a box that follows a dialogue isn't a cut.
-        private static bool StartsWithCut(SceneBox Box)
+        /// <summary>
+        /// Keeps the playhead on the same frame of the same box once the path has changed. When it no longer goes through it, the playhead goes back to the last box it still goes through.
+        /// </summary>
+        private void KeepPlayhead(CinematicScene PreviousRoute)
         {
-            return Box != null && Box.Stop == null && Box.Section != null && Box.Anchor == Box.Section;
-        }
-
-        private void CloseBoxTabs()
-        {
-            foreach (object Clip in new List<object>(DicTabByClip.Keys))
+            SceneRoutePart FramePart = PreviousRoute.GetRoutePart(CurrentFrame);
+            if (ShownPath.GetBox(FramePart.Timeline) == null)
             {
-                if (Clip is SceneBox)
-                {
-                    CloseClipTab(Clip);
-                }
+                // The box was cut, joined or deleted.
+                CurrentFrame = Math.Clamp(CurrentFrame, 0, ShownPath.Route.FrameCount - 1);
+                return;
             }
 
-            BoxView.SelectedBox = null;
+            List<SceneRoutePart> ListPart = PreviousRoute.GetRouteParts();
+            int PartIndex = ListPart.IndexOf(FramePart);
+            int TimelineFrame = Math.Min(FramePart.GetTimelineFrame(CurrentFrame), FramePart.Timeline.FrameCount - 1);
+            CurrentFrame = ShownPath.Route.GetRouteFrame(FramePart.Timeline, TimelineFrame);
+            while (CurrentFrame < 0 && PartIndex > 0)
+            {
+                PartIndex--;
+                TimelineFrame = ListPart[PartIndex].GetTimelineFrame(ListPart[PartIndex + 1].Frame - 1);
+                CurrentFrame = ShownPath.Route.GetRouteFrame(ListPart[PartIndex].Timeline, TimelineFrame);
+            }
+
+            CurrentFrame = Math.Max(0, CurrentFrame);
         }
 
+        /// <summary>
+        /// Reads the boxes and the answers again after an edit and keeps showing the scene through the same answers.
+        /// </summary>
+        private void RefreshShownPath()
+        {
+            CinematicScene PreviousRoute = ShownPath.Route;
+            ShownPath.Read(Scene);
+            if (!ShownPath.FollowsSameParts(PreviousRoute))
+            {
+                KeepPlayhead(PreviousRoute);
+                ShowPath();
+            }
+        }
+
+        /// <summary>
+        /// Reads the tracks again, those of the whole scene and those of the shown tab, and gives back the shown ones.
+        /// </summary>
+        private List<SceneWorkbenchTrack> RefreshTimelineTracks()
+        {
+            List<SceneWorkbenchTrack> ListShownTrack = GetSceneTracks();
+            MainTimeline.ReplaceTracks(ListShownTrack);
+            if (OpenClip != null)
+            {
+                ListShownTrack = GetEditedTracks();
+                SelectedTimeline.ReplaceTracks(ListShownTrack);
+            }
+
+            return ListShownTrack;
+        }
+
+        /// <summary>
+        /// Shows the boxes as an edit left them, with their names on the tabs open on them.
+        /// </summary>
+        private void ShowBoxes()
+        {
+            BoxTab.ShowScene();
+            foreach (KeyValuePair<object, TabPage> ClipTab in DicTabByClip)
+            {
+                SceneBox Box = ClipTab.Key as SceneBox;
+                if (Box != null && ShownPath.Holds(Box))
+                {
+                    ClipTab.Value.Text = BoxTab.GetTitle(Box);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Shows the settings of the box or of the answer selected on the main timeline. The path goes through it from then on.
+        /// </summary>
         private void SelectBox(object sender, EventArgs e)
         {
-            SceneBox Box = BoxView.SelectedBox;
-            if (Box.Stop != null)
+            SceneBox Box = BoxTab.SelectedBox;
+            if (Box == null)
             {
-                MainTimeline.SelectEntry(Box.Stop);
+                SelectAnswer();
+                return;
             }
-            else
+
+            OpenAnswer(ShownPath.GetAnswer(Box.Timeline));
+            if (ShownPath.Route.GetRouteFrame(Box.Timeline, 0) < 0)
             {
-                MainTimeline.SelectEntry(null, null);
+                ShowTimelineFrame(Box.Timeline, 0);
             }
+
+            MainTimeline.SelectEntry(null, null);
+            ShowLength();
+        }
+
+        /// <summary>
+        /// Shows the scene through the selected answer, on the frame it is given.
+        /// </summary>
+        private void SelectAnswer()
+        {
+            SceneAnswer Answer = BoxTab.SelectedAnswer;
+            OpenAnswer(null);
+            if (Answer != null)
+            {
+                SceneDialogue Question = ShownPath.GetQuestion(Answer);
+                ShownPath.ShowAnswer(Answer);
+                CurrentFrame = ShownPath.ShowFrame(ShownPath.GetTimeline(Question), Question.Frame);
+                ShowPath();
+            }
+
+            MainTimeline.SelectEntry(null, null);
+            ShowLength();
+            ScrubToEditedFrame();
         }
 
         /// <summary>
@@ -1012,31 +1098,30 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         private void OpenSelectedBox(object sender, EventArgs e)
         {
-            SceneBox Box = BoxView.SelectedBox;
-            if (Box == null)
-            {
-                PlaybackStatus.Text = "Select a box first.";
-                return;
-            }
-
-            if (Box.Stop is SceneDialogue)
+            SceneEvent Stop = SceneBoxEdit.GetStop(BoxTab.SelectedBox);
+            if (Stop is SceneDialogue)
             {
                 OpenPageTimeline(sender, e);
-                return;
             }
-
-            if (Box.Stop != null)
+            else if (Stop != null)
             {
-                PlaybackStatus.Text = "The scene waits here for the signal " + Box.Detail + ".";
-                return;
+                PlaybackStatus.Text = "The scene waits here for the signal " + ((SceneSignalWait)Stop).SignalName + ".";
             }
+            else
+            {
+                OpenSelectedTracks(sender, e);
+            }
+        }
 
+        private void OpenSelectedTracks(object sender, EventArgs e)
+        {
+            SceneBox Box = BoxTab.SelectedBox;
             if (!DicTabByClip.ContainsKey(Box))
             {
                 Panel BoxTimelineScroll = CreateTimelineScroll();
-                SceneWorkbenchTimeline BoxTimeline = new SceneWorkbenchTimeline(GetSceneTracks(), Scene.FrameCount, null, BoxTimelineScroll);
-                AddTimelineTab(Box.Title, BoxTimeline, BoxTimelineScroll, Box);
-                BoxTimeline.ShowBox(Box);
+                SceneWorkbenchTimeline BoxTimeline = new SceneWorkbenchTimeline(GetTimelineTracks(Box.Timeline, false), Box.Timeline.FrameCount, null, BoxTimelineScroll, null);
+                BoxTimeline.ShowsBox = true;
+                AddTimelineTab(BoxTab.GetTitle(Box), BoxTimeline, BoxTimelineScroll, Box);
             }
 
             TimelineTabs.SelectedTab = DicTabByClip[Box];
@@ -1044,71 +1129,206 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void ScrubBoxes(object sender, EventArgs e)
         {
-            CurrentFrame = BoxView.Frame;
+            ShowTimelineFrame(BoxTab.SelectedBox.Timeline, BoxTab.Frame);
+            ScrubToEditedFrame();
+        }
+
+        /// <summary>
+        /// Shows what the main timeline did to the boxes, on the box it left selected.
+        /// </summary>
+        private void ShowEditedBoxes(object sender, EventArgs e)
+        {
+            int BoxFrame = BoxTab.Frame;
+            MarkEdited();
+            SelectBox(sender, e);
+            ShowTimelineFrame(BoxTab.SelectedBox.Timeline, BoxFrame);
             ScrubToEditedFrame();
         }
 
         private void StretchBox(object sender, EventArgs e)
         {
-            ChangeBoxLength(BoxView.SelectedBox, BoxView.StretchedLength);
-        }
-
-        private void ChangeBoxLength(SceneBox Box, int Length)
-        {
-            Boxes.SetLength(Box, Length);
-            ShowBoxLength(Box);
+            SceneBox Box = BoxTab.SelectedBox;
+            SetBoxLength(Box, BoxTab.StretchedLength);
             MarkEdited();
             ShowFrame();
-            PlaybackStatus.Text = Box.Title + " now lasts " + Box.Length + " frames.";
-            if (Box.Length > Length)
+            PlaybackStatus.Text = BoxTab.GetTitle(Box) + " now lasts " + Box.Timeline.FrameCount + " frames.";
+            if (Box.Timeline.FrameCount > BoxTab.StretchedLength)
             {
                 PlaybackStatus.Text += " It can't be shorter than its last entry.";
             }
         }
 
-        // The scene is as much longer or shorter as the box.
-        private void ShowBoxLength(SceneBox Box)
+        private void SetBoxLength(SceneBox Box, int Length)
         {
-            CurrentFrame = Math.Min(CurrentFrame, Scene.FrameCount - 1);
-            SceneLength.Maximum = Math.Max(SceneLength.Maximum, Scene.FrameCount);
-            SceneLength.Value = Scene.FrameCount;
-            RefreshTimelineTracks();
-            BoxView.SelectedBox = Box;
+            SceneBoxEdit.SetLength(ShownPath.GetHolder(Box.Timeline), Box, Length);
+            RefreshShownPath();
+            ShowBoxes();
+            ShowLength();
         }
 
-        private void CutBox(object sender, EventArgs e)
+        /// <summary>
+        /// Adds an answer to the selected dialogue and shows it on the main timeline, ready to be given its text.
+        /// </summary>
+        private void AddAnswer(object sender, EventArgs e)
         {
-            SceneSection Section = Boxes.CutAt(CurrentFrame);
-            if (Section == null)
+            SceneDialogue Question = SelectedDialogue;
+            if (TimelineTabs.SelectedTab == BoxTab && BoxTab.SelectedAnswer != null)
             {
-                PlaybackStatus.Text = "Click inside an animation box to choose where to cut it.";
+                Question = ShownPath.GetQuestion(BoxTab.SelectedAnswer);
+            }
+            else if (TimelineTabs.SelectedTab == BoxTab)
+            {
+                Question = SceneBoxEdit.GetStop(BoxTab.SelectedBox) as SceneDialogue;
+            }
+
+            if (Question == null || !Question.WaitForConfirm || Question.ListPage.Count == 0)
+            {
+                PlaybackStatus.Text = "Only a dialogue that waits for Continue can have answers.";
                 return;
             }
 
-            BoxView.ShowBoxes(Boxes);
-            BoxView.SelectedBox = Boxes.GetPlayingBox(CurrentFrame);
-            RefreshTimelineTracks();
-            SelectBox(sender, e);
+            SceneAnswer NewAnswer = new SceneAnswer();
+            NewAnswer.Text = "Answer " + (Question.ListAnswer.Count + 1);
+            NewAnswer.Timeline.ListBox.Add(SceneBoxEdit.CreateBox());
+            Question.ListAnswer.Add(NewAnswer);
             MarkEdited();
-            ShowFrame();
+            TimelineTabs.SelectedTab = BoxTab;
+            BoxTab.SelectNewAnswer(NewAnswer);
+            SelectAnswer();
         }
 
-        private void RemoveCut(object sender, EventArgs e)
+        private void OpenAnswerScene(object sender, EventArgs e)
         {
-            Boxes.RemoveCut(BoxView.SelectedBox);
-            RefreshTimelineTracks();
-            MarkEdited();
-            ShowFrame();
+            OpenScene(BoxTab.OpenedScenePath);
         }
 
-        private void ShowBoxMenu(object sender, MouseEventArgs e)
+        private void ChooseAnswerScene(object sender, EventArgs e)
         {
-            SceneBox Box = BoxView.SelectedBox;
-            OpenBoxMenuItem.Visible = !(Box.Stop is SceneSignalWait);
-            CutBoxMenuItem.Visible = Box.Stop == null;
-            CutBoxMenuItem.Text = "Cut at frame " + CurrentFrame;
-            RemoveCutMenuItem.Visible = StartsWithCut(Box);
-            BoxMenu.Show(BoxView, e.Location);
+            List<string> ListScenePath = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathScenes, "Scene after the answer", false);
+            if (ListScenePath != null)
+            {
+                BoxTab.SelectedAnswer.NextScenePath = GetContentRelativePath(ListScenePath[0]);
+                MarkAnswersEdited(sender, e);
+            }
+        }
+
+        private void ChooseStoryAnswer(object sender, EventArgs e)
+        {
+            List<string> ListScenePath = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathScenes, "Scene of the earlier answer", false);
+            if (ListScenePath != null)
+            {
+                PickStoryAnswer(ListScenePath[0]);
+            }
+        }
+
+        /// <summary>
+        /// Makes the condition of the selected answer ask for one of another scene. That one is given a name there when it has none.
+        /// </summary>
+        private void PickStoryAnswer(string StoryFilePath)
+        {
+            SceneWorkbench StoryWorkbench = GetOpenWorkbench(StoryFilePath);
+            if (StoryWorkbench == this)
+            {
+                PlaybackStatus.Text = "The list already has the answers of this scene that come before this one.";
+                return;
+            }
+
+            CinematicScene StoryScene;
+            bool SavedAtOnce = true;
+            if (StoryWorkbench != null)
+            {
+                StoryScene = StoryWorkbench.Scene;
+                SavedAtOnce = !StoryWorkbench.HasUnsavedEdits;
+            }
+            else
+            {
+                StoryScene = new CinematicScene(StoryFilePath);
+            }
+
+            string StoryScenePath = GetContentRelativePath(StoryFilePath);
+            string StorySceneName = SceneShownPath.GetSceneName(StoryScenePath);
+            if (StoryScene.GetAllAnswers().Count == 0)
+            {
+                PlaybackStatus.Text = StorySceneName + " asks the player nothing.";
+                return;
+            }
+
+            using SceneAnswerPicker Picker = new SceneAnswerPicker(StoryScene, StorySceneName, SavedAtOnce);
+            if (Picker.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            SceneAnswer StoryAnswer = Picker.SelectedAnswer;
+            string AnswerName = Picker.AnswerName;
+            if (StoryAnswer.Name.Length == 0)
+            {
+                StoryAnswer.Name = AnswerName;
+                if (StoryWorkbench == null)
+                {
+                    StoryScene.Save(StoryFilePath);
+                }
+                else
+                {
+                    StoryWorkbench.KeepAnswerName(SavedAtOnce);
+                }
+            }
+
+            BoxTab.AskForStoryAnswer(StoryScenePath, AnswerName);
+        }
+
+        /// <summary>
+        /// The workbench that has a scene open, or null.
+        /// </summary>
+        private static SceneWorkbench GetOpenWorkbench(string SceneFilePath)
+        {
+            foreach (Form OpenForm in Application.OpenForms)
+            {
+                SceneWorkbench OpenWorkbench = OpenForm as SceneWorkbench;
+                if (OpenWorkbench != null && string.Equals(Path.GetFullPath(OpenWorkbench.FilePath), Path.GetFullPath(SceneFilePath), StringComparison.OrdinalIgnoreCase))
+                {
+                    return OpenWorkbench;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Records the name another scene gave to an answer of this one, and saves it unless other edits wait to be saved.
+        /// </summary>
+        private void KeepAnswerName(bool SavedAtOnce)
+        {
+            Inspector.Refresh();
+            MarkEdited();
+            if (SavedAtOnce)
+            {
+                Save(this, EventArgs.Empty);
+            }
+        }
+
+        /// <summary>
+        /// Shows the scene as if the player had given the answers of other scenes checked above the boxes.
+        /// </summary>
+        private void ChangeStory(object sender, EventArgs e)
+        {
+            CinematicScene PreviousRoute = ShownPath.Route;
+            ShownPath.ShowAfter(BoxTab.GetCheckedStoryAnswers());
+            KeepPlayhead(PreviousRoute);
+            ShowPath();
+            ScrubToEditedFrame();
+        }
+
+        private void MarkAnswersEdited(object sender, EventArgs e)
+        {
+            Inspector.Refresh();
+            MarkEdited();
+        }
+
+        private void MarkAnswerTyped(object sender, EventArgs e)
+        {
+            Inspector.Refresh();
+            MarkTyped();
         }
 
         // Clip tabs and the Stage tab can't show every entry of the scene.
@@ -1148,7 +1368,8 @@ namespace ProjectEternity.Editors.SceneEditor
 
                 DicDialogueByOpenPage.Add(Page, Dialogue);
                 Panel PageTimelineScroll = CreateTimelineScroll();
-                SceneWorkbenchTimeline PageTimeline = new SceneWorkbenchTimeline(GetPageTracks(Page.Motion), Page.Motion.FrameCount, null, PageTimelineScroll);
+                SceneWorkbenchTimeline PageTimeline = new SceneWorkbenchTimeline(GetPageTracks(Page.Motion), Page.Motion.FrameCount, null, PageTimelineScroll, null);
+                PageTimeline.KeepsClipEnds = true;
                 AddTimelineTab(GetPageTabName(Page), PageTimeline, PageTimelineScroll, Page);
             }
 
@@ -1246,7 +1467,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private void FillMouthTexture(SceneMouthTexture MouthTexture)
         {
             SceneTexture ShownTexture = null;
-            foreach (SceneTexture TextureCue in Scene.ListTexture)
+            foreach (SceneTexture TextureCue in ShownPath.JoinedScene.ListTexture)
             {
                 if (TextureCue.ModelName == MouthTexture.ModelName && TextureCue.Frame <= MouthTexture.Frame && (ShownTexture == null || TextureCue.Frame >= ShownTexture.Frame))
                 {
@@ -1264,7 +1485,14 @@ namespace ProjectEternity.Editors.SceneEditor
         private string GetPageTabName(SceneDialoguePage Page)
         {
             SceneDialogue Dialogue = DicDialogueByOpenPage[Page];
-            return "Dialogue at " + Dialogue.Frame + " — Page " + (Dialogue.ListPage.IndexOf(Page) + 1);
+            string PageTabName = "Dialogue at " + ShownPath.GetHolderFrame(Dialogue) + " — Page " + (Dialogue.ListPage.IndexOf(Page) + 1);
+            SceneAnswer HoldingAnswer = ShownPath.GetAnswer(ShownPath.GetTimeline(Dialogue));
+            if (HoldingAnswer != null)
+            {
+                PageTabName = "“" + HoldingAnswer.Text + "” — " + PageTabName;
+            }
+
+            return PageTabName;
         }
 
         private void DeletePageTimeline(object sender, EventArgs e)
@@ -1284,7 +1512,7 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
-        private static FlowLayoutPanel CreateCommandBar()
+        public static FlowLayoutPanel CreateCommandBar()
         {
             FlowLayoutPanel CommandBar = new FlowLayoutPanel();
             CommandBar.Dock = DockStyle.Top;
@@ -1292,7 +1520,7 @@ namespace ProjectEternity.Editors.SceneEditor
             return CommandBar;
         }
 
-        private static Label CreateBarLabel(string Caption, int LeftPadding)
+        public static Label CreateBarLabel(string Caption, int LeftPadding)
         {
             Label BarLabel = new Label();
             BarLabel.Text = Caption;
@@ -1301,7 +1529,7 @@ namespace ProjectEternity.Editors.SceneEditor
             return BarLabel;
         }
 
-        private static Button AddButton(FlowLayoutPanel CommandBar, string Caption, EventHandler Click)
+        public static Button AddButton(FlowLayoutPanel CommandBar, string Caption, EventHandler Click)
         {
             Button Command = new Button();
             Command.Text = Caption;
@@ -1311,7 +1539,7 @@ namespace ProjectEternity.Editors.SceneEditor
             return Command;
         }
 
-        private static Panel CreateTimelineScroll()
+        public static Panel CreateTimelineScroll()
         {
             Panel TimelineScroll = new SceneWorkbenchTimelinePanel();
             TimelineScroll.Dock = DockStyle.Fill;
@@ -1370,38 +1598,47 @@ namespace ProjectEternity.Editors.SceneEditor
         private void ChangeTimelineTab(object sender, EventArgs e)
         {
             SceneDialoguePage PreviousPage = OpenPage;
-            OpenPage = null;
-            OpenBox = null;
+            OpenClip = null;
             foreach (KeyValuePair<object, TabPage> ClipTab in DicTabByClip)
             {
                 if (ClipTab.Value == TimelineTabs.SelectedTab)
                 {
-                    OpenBox = ClipTab.Key as SceneBox;
+                    OpenClip = ClipTab.Key;
                 }
             }
 
-            foreach (SceneDialoguePage Page in DicDialogueByOpenPage.Keys)
-            {
-                if (DicTabByClip[Page] == TimelineTabs.SelectedTab)
-                {
-                    OpenPage = Page;
-                }
-            }
-
-            bool FrameOutsideBox = OpenBox != null && !Playing && (CurrentFrame < OpenBox.FirstFrame || CurrentFrame > OpenBox.GetLastFrame());
-            if (FrameOutsideBox)
-            {
-                CurrentFrame = OpenBox.FirstFrame;
-            }
-
-            if (OpenPage != PreviousPage || FrameOutsideBox)
+            OpenPage = OpenClip as SceneDialoguePage;
+            OpenBox = OpenClip as SceneBox;
+            CinematicScene PreviousRoute = ShownPath.Route;
+            int PreviousFrame = CurrentFrame;
+            if (OpenPage != PreviousPage)
             {
                 PageFrame = 0;
-                SceneLength.Value = GetEditedScene().FrameCount;
-                if (!Playing)
-                {
-                    ScrubPreview();
-                }
+            }
+
+            SceneBox FilledBox = OpenBox;
+            if (TimelineTabs.SelectedTab == BoxTab)
+            {
+                FilledBox = BoxTab.SelectedBox;
+                BoxTab.ShowScene();
+            }
+
+            SceneAnswer FilledAnswer = null;
+            if (FilledBox != null)
+            {
+                FilledAnswer = ShownPath.GetAnswer(FilledBox.Timeline);
+            }
+
+            OpenAnswer(FilledAnswer);
+            if (OpenClip != null && !Playing)
+            {
+                ShowOpenClip();
+            }
+
+            ShowLength();
+            if (!Playing && (OpenPage != PreviousPage || CurrentFrame != PreviousFrame || ShownPath.Route != PreviousRoute))
+            {
+                ScrubPreview();
             }
 
             if (TimelineTabs.SelectedTab != null && DicTimelineByTab.TryGetValue(TimelineTabs.SelectedTab, out SceneWorkbenchTimeline ShownTimeline))
@@ -1418,7 +1655,7 @@ namespace ProjectEternity.Editors.SceneEditor
                     TimelineTabs.SelectedTab.Text = GetPageTabName(OpenPage);
                 }
 
-                if (OpenPage != null || OpenBox != null)
+                if (OpenClip != null)
                 {
                     ShownTimeline.ReplaceTracks(GetEditedTracks());
                 }
@@ -1429,9 +1666,37 @@ namespace ProjectEternity.Editors.SceneEditor
             else
             {
                 SelectedTimeline = null;
+                ShowFrame();
                 RefreshStageList();
                 SelectStageModel(sender, e);
             }
+        }
+
+        /// <summary>
+        /// Brings the path and the playhead to what the shown tab was opened for.
+        /// </summary>
+        private void ShowOpenClip()
+        {
+            if (OpenPage != null)
+            {
+                SceneDialogue Dialogue = DicDialogueByOpenPage[OpenPage];
+                CinematicScene DialogueTimeline = ShownPath.GetTimeline(Dialogue);
+                if (ShownPath.Route.GetRouteFrame(DialogueTimeline, Dialogue.Frame) < 0)
+                {
+                    ShowTimelineFrame(DialogueTimeline, Dialogue.Frame);
+                }
+
+                return;
+            }
+
+            CinematicScene ClipScene = GetClipScene(OpenClip);
+            int ShownFrame = 0;
+            if (ShownPath.Route.GetRoutePart(CurrentFrame).Timeline == ClipScene)
+            {
+                ShownFrame = ShownPath.GetNearestFrame(ClipScene, CurrentFrame);
+            }
+
+            ShowTimelineFrame(ClipScene, ShownFrame);
         }
 
         private void ShowTimelineSelection(object sender, EventArgs e)
@@ -1463,18 +1728,17 @@ namespace ProjectEternity.Editors.SceneEditor
                     Caption += " " + SelectedEntryTrack.GetDialogueNumber(Entry) + " of " + SelectedEntryTrack.ListEntry.Count;
                 }
 
-                Caption += " at frame " + SelectedEntryTrack.GetFrame(Entry);
-            }
-
-            ShowSelection(Entry, Caption);
-            foreach (SceneDialogue Dialogue in Scene.ListDialogue)
-            {
-                if (Dialogue == Entry)
+                Caption += " at frame " + SelectedTimeline.GetFrameName(SelectedEntryTrack.GetFrame(Entry));
+                SceneBox HoldingBox = GetHoldingBox(SelectedEntryTrack, Entry);
+                if (HoldingBox != null && HoldingBox.Timeline.FrameCount > 1)
                 {
-                    SelectedDialogue = Dialogue;
+                    // The settings give the frame of the box.
+                    Caption += ", frame " + ((SceneEvent)Entry).Frame + " of " + BoxTab.GetTitle(HoldingBox);
                 }
             }
 
+            ShowSelection(Entry, Caption);
+            SelectedDialogue = Entry as SceneDialogue;
             if (SelectedDialogue != null)
             {
                 DialoguePanel.Visible = true;
@@ -1488,11 +1752,25 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// The box that holds an entry of the whole scene; null for an entry of another timeline, or for one that sets the stage.
+        /// </summary>
+        private SceneBox GetHoldingBox(SceneWorkbenchTrack EntryTrack, object Entry)
+        {
+            SceneRouteTrack RouteTrack = EntryTrack as SceneRouteTrack;
+            if (RouteTrack == null)
+            {
+                return null;
+            }
+
+            return ShownPath.GetBox(RouteTrack.GetTimeline(Entry));
+        }
+
+        /// <summary>
         /// Shows the settings the selected entries have in common: changing one changes it in all of them.
         /// </summary>
         private void ShowSeveralEntries(SceneTimelineSelection Selection)
         {
-            ShowSelection(null, Selection.Count + " entries from frame " + Selection.GetFirstFrame() + " to " + Selection.GetLastFrame());
+            ShowSelection(null, Selection.Count + " entries from frame " + SelectedTimeline.GetFrameName(Selection.GetFirstFrame()) + " to " + SelectedTimeline.GetFrameName(Selection.GetLastFrame()));
             SelectionCommands.Visible = true;
             BrowseEntryButton.Visible = false;
             DeleteEntryButton.Text = "Delete entries";
@@ -1505,28 +1783,39 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Marks the box of the selected dialogue or signal, or shows the settings of the selected box.
+        /// Marks the box that holds the selected entry, or shows the settings of the selected box or answer. A dialogue or a signal shows its own instead of those of its box.
         /// </summary>
         private void ShowSelectedBox(object Entry)
         {
-            SceneBox Box = BoxView.SelectedBox;
-            if (Entry != null || (Box != null && Box.Stop != null))
+            SceneAnswer Answer = BoxTab.SelectedAnswer;
+            if (Entry != null)
             {
-                BoxView.SelectedBox = Boxes.GetStopBox(Entry);
+                SceneBox HoldingBox = GetHoldingBox(SelectedTimeline.SelectedTrack, Entry);
+                if (HoldingBox != BoxTab.SelectedBox)
+                {
+                    BoxTab.Select(HoldingBox, null);
+                    ShowLength();
+                }
             }
-            else if (Box != null)
+            else if (Answer != null)
             {
-                ShowSelection(Box, Box.Title);
+                ShowSelection(Answer, "Answer to the dialogue at frame " + ShownPath.GetHolderFrame(ShownPath.GetQuestion(Answer)));
             }
-
-            ShowCutButton();
+            else if (BoxTab.SelectedBox != null && SceneBoxEdit.GetStop(BoxTab.SelectedBox) != null)
+            {
+                MainTimeline.SelectEntry(SceneBoxEdit.GetStop(BoxTab.SelectedBox));
+            }
+            else if (BoxTab.SelectedBox != null)
+            {
+                ShowSelection(BoxTab.SelectedBox, BoxTab.GetTitle(BoxTab.SelectedBox));
+            }
         }
 
         private void ShowSelection(object Entry, string Caption)
         {
             SelectionTitle.Text = Caption;
             Inspector.SelectedObject = Entry;
-            SelectionCommands.Visible = Entry != null && !(Entry is SceneBox);
+            SelectionCommands.Visible = Entry != null && !(Entry is SceneBox) && !(Entry is SceneAnswer);
             BrowseEntryButton.Visible = true;
             DeleteEntryButton.Text = "Delete entry";
             OpenClipButton.Visible = OpenPage == null && (Entry is SceneAnimation || Entry is SceneModelClip);
@@ -1610,6 +1899,15 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             // While the scene plays, only the free view can be moved.
             bool MovesFreeView = Preview.FreeView && e.Button != MouseButtons.Left;
+            if (Playing && e.Button == MouseButtons.Left)
+            {
+                int PressedAnswer = Preview.GetAnswerAt(e.X, e.Y);
+                if (PressedAnswer >= 0)
+                {
+                    Preview.ChooseAnswer(PressedAnswer);
+                }
+            }
+
             if ((Playing && !MovesFreeView) || ObjectDrag != null || ObjectTurn != null || CameraDrag != null)
             {
                 return;
@@ -1617,6 +1915,15 @@ namespace ProjectEternity.Editors.SceneEditor
 
             RecordTyping();
             ReloadPreview();
+            int ShownAnswer = Preview.GetAnswerAt(e.X, e.Y);
+            if (e.Button == MouseButtons.Left && ShownAnswer >= 0)
+            {
+                FollowAnswer(Preview.GetOfferedAnswer(ShownAnswer));
+                ScrubPreview();
+                ShowFrame();
+                return;
+            }
+
             DragStart = e.Location;
             DragMoved = false;
             if (e.Button == MouseButtons.Right || e.Button == MouseButtons.Middle)
@@ -1736,11 +2043,14 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private bool HasRotationKey(string ObjectName)
         {
-            foreach (SceneRotation RotationKey in Scene.ListRotation)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                if (RotationKey.ObjectName == ObjectName)
+                foreach (SceneRotation RotationKey in SceneTimeline.ListRotation)
                 {
-                    return true;
+                    if (RotationKey.ObjectName == ObjectName)
+                    {
+                        return true;
+                    }
                 }
             }
 
@@ -1749,11 +2059,14 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private bool HasPositionKey(string ObjectName)
         {
-            foreach (SceneVectorKey PositionKey in Scene.ListPosition)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                if (PositionKey.ObjectName == ObjectName)
+                foreach (SceneVectorKey PositionKey in SceneTimeline.ListPosition)
                 {
-                    return true;
+                    if (PositionKey.ObjectName == ObjectName)
+                    {
+                        return true;
+                    }
                 }
             }
 
@@ -1787,14 +2100,7 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         private void SelectKey(Type KeyType, string ObjectName, SceneEvent ShownKey)
         {
-            if (OpenPage != null || OpenBox != null)
-            {
-                MainTimeline.ReplaceTracks(GetSceneTracks());
-            }
-
-            List<SceneWorkbenchTrack> ListEditedTrack = GetEditedTracks();
-            SelectedTimeline.ReplaceTracks(ListEditedTrack);
-            foreach (SceneWorkbenchTrack EditedTrack in ListEditedTrack)
+            foreach (SceneWorkbenchTrack EditedTrack in RefreshTimelineTracks())
             {
                 if (EditedTrack.HoldsKeysOf(KeyType, ObjectName))
                 {
@@ -1803,16 +2109,6 @@ namespace ProjectEternity.Editors.SceneEditor
                     return;
                 }
             }
-        }
-
-        private int GetEditedFrame()
-        {
-            if (OpenPage != null)
-            {
-                return PageFrame;
-            }
-
-            return CurrentFrame;
         }
 
         private SceneVectorKey GetShownKey(List<SceneVectorKey> ListKey, string ObjectName)
@@ -2159,18 +2455,18 @@ namespace ProjectEternity.Editors.SceneEditor
         private void AddAnimation(object sender, EventArgs e)
         {
             SceneAnimation AnimationClip = new SceneAnimation();
-            AnimationClip.Frame = CurrentFrame;
+            AnimationClip.Frame = GetEditedFrame();
             AnimationClip.Name = GetAvailableObjectName("Animation", 1);
-            Scene.ListAnimation.Add(AnimationClip);
+            GetEditedScene().ListAnimation.Add(AnimationClip);
             SelectAddedObjectEntry(AnimationClip);
         }
 
         private void AddOverlay(object sender, EventArgs e)
         {
             SceneOverlay OverlayPlacement = new SceneOverlay();
-            OverlayPlacement.Frame = CurrentFrame;
+            OverlayPlacement.Frame = GetEditedFrame();
             OverlayPlacement.Name = GetAvailableObjectName("Overlay", 1);
-            Scene.ListOverlay.Add(OverlayPlacement);
+            GetEditedScene().ListOverlay.Add(OverlayPlacement);
             SelectAddedObjectEntry(OverlayPlacement);
         }
 
@@ -2183,14 +2479,15 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void SelectAddedEntries(HashSet<object> SetAddedEntry)
         {
+            // A dialogue that waits gets a box for itself first.
+            MarkEdited();
             SceneWorkbenchTimeline EditedTimeline = MainTimeline;
-            if (OpenPage != null || OpenBox != null)
+            if (OpenClip != null)
             {
-                MainTimeline.ReplaceTracks(GetSceneTracks());
                 EditedTimeline = SelectedTimeline;
             }
 
-            EditedTimeline.ReplaceTracks(GetEditedTracks());
+            RefreshTimelineTracks();
             EditedTimeline.SelectEntries(SetAddedEntry, null);
             foreach (SceneWorkbenchTrack AddedEntryTrack in EditedTimeline.Selection.GetTracks())
             {
@@ -2199,8 +2496,6 @@ namespace ProjectEternity.Editors.SceneEditor
                     EditedTimeline.ExpandGroup(AddedEntryTrack);
                 }
             }
-
-            MarkEdited();
         }
 
         private void AddStageModel(object sender, EventArgs e)
@@ -2263,36 +2558,28 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
-            SceneWorkbenchTrack ClipTrack = SelectedTimeline.SelectedTrack;
-            List<SceneWorkbenchTrack> ListClipTrack = new List<SceneWorkbenchTrack>();
-            ListClipTrack.Add(ClipTrack);
             Panel ClipTimelineScroll = CreateTimelineScroll();
-            SceneWorkbenchTimeline ClipTimeline = new SceneWorkbenchTimeline(ListClipTrack, Scene.FrameCount, Clip, ClipTimelineScroll);
-            ClipTimeline.SelectEntry(ClipTrack, Clip);
-            AddTimelineTab(GetClipTabName(Clip, ClipTrack.Name), ClipTimeline, ClipTimelineScroll, Clip);
+            SceneWorkbenchTimeline ClipTimeline = new SceneWorkbenchTimeline(GetClipTracks(Clip), GetClipScene(Clip).FrameCount, Clip, ClipTimelineScroll, null);
+            ClipTimeline.SelectEntry(Clip);
+            AddTimelineTab(GetClipTabName(Clip, SelectedTimeline.SelectedTrack.Name), ClipTimeline, ClipTimelineScroll, Clip);
             TimelineTabs.SelectedTab = DicTabByClip[Clip];
         }
 
-        private string GetClipTabName(object Clip, string TrackName)
+        private static string GetClipTabName(object Clip, string TrackName)
         {
-            string ClipTabName = TrackName;
-            foreach (SceneAnimation AnimationClip in Scene.ListAnimation)
+            SceneAnimation AnimationClip = Clip as SceneAnimation;
+            if (AnimationClip != null && AnimationClip.AnimationPath.Length > 0)
             {
-                if (AnimationClip == Clip && AnimationClip.AnimationPath.Length > 0)
-                {
-                    ClipTabName = Path.GetFileNameWithoutExtension(AnimationClip.AnimationPath);
-                }
+                return Path.GetFileNameWithoutExtension(AnimationClip.AnimationPath);
             }
 
-            foreach (SceneModelClip ModelClip in Scene.ListModelClip)
+            SceneModelClip ModelClip = Clip as SceneModelClip;
+            if (ModelClip != null)
             {
-                if (ModelClip == Clip)
-                {
-                    ClipTabName = ModelClip.ModelName + " — " + ModelClip.Clip;
-                }
+                return ModelClip.ModelName + " — " + ModelClip.Clip;
             }
 
-            return ClipTabName;
+            return TrackName;
         }
 
         private void CloseSelectedClipTab(object sender, EventArgs e)
@@ -2336,12 +2623,10 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void OpenAnimationEditor(object sender, EventArgs e)
         {
-            foreach (SceneAnimation AnimationClip in Scene.ListAnimation)
+            SceneAnimation AnimationClip = SelectedTimeline.SelectedEntry as SceneAnimation;
+            if (AnimationClip != null)
             {
-                if (AnimationClip == SelectedTimeline.SelectedEntry)
-                {
-                    OpenAnimationFile(AnimationClip.AnimationPath);
-                }
+                OpenAnimationFile(AnimationClip.AnimationPath);
             }
         }
 
@@ -2436,18 +2721,15 @@ namespace ProjectEternity.Editors.SceneEditor
         private void ChangeProperty(object sender, PropertyValueChangedEventArgs e)
         {
             string PropertyName = e.ChangedItem.PropertyDescriptor.Name;
-            SceneBox ChangedBox = Inspector.SelectedObject as SceneBox;
-            if (sender == Inspector && ChangedBox != null)
-            {
-                ShowBoxLength(ChangedBox);
-                MarkEdited();
-                ShowFrame();
-                return;
-            }
-
             if (SelectedPage != null && sender == PageProperties && PropertyName == nameof(SceneDialoguePage.Text))
             {
                 PageText.Text = SelectedPage.Text;
+            }
+
+            SceneAnswer ChangedAnswer = Inspector.SelectedObject as SceneAnswer;
+            if (sender == Inspector && ChangedAnswer != null && PropertyName == nameof(SceneAnswer.Name))
+            {
+                ShownPath.RenameConditions(Convert.ToString(e.OldValue), ChangedAnswer.Name);
             }
 
             bool StageModelSelected = Inspector.SelectedObject is SceneModel || Inspector.SelectedObject is SceneWorldModel;
@@ -2459,6 +2741,13 @@ namespace ProjectEternity.Editors.SceneEditor
 
             if (sender == Inspector && SelectedTimeline != null && SelectedTimeline.SelectedTrack != null)
             {
+                if (PropertyName == nameof(SceneEvent.Frame))
+                {
+                    // Dragging an entry takes it to another box, not typing its frame.
+                    SelectedTimeline.Selection.KeepInTimelines(GetShownLength());
+                    Inspector.Refresh();
+                }
+
                 SceneWorkbenchTrack ChangedTrack = SelectedTimeline.SelectedTrack;
                 bool CameraRenamed = PropertyName == nameof(SceneCameraCut.CameraName);
                 bool ObjectKeyMoved = PropertyName == nameof(SceneVectorKey.ObjectName) && ChangedTrack.GroupName != null;
@@ -2476,6 +2765,14 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             MarkEdited();
+            if (sender == Inspector && ChangedAnswer != null)
+            {
+                SelectAnswer();
+            }
+            else if (TimelineTabs.SelectedTab == BoxTab)
+            {
+                ShowTimelineSelection(sender, e);
+            }
         }
 
         private void BrowseInspectorAsset(object sender, EventArgs e)
@@ -2543,7 +2840,6 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void DeleteEntry(object sender, EventArgs e)
         {
-            HashSet<object> SetDeletedEntry = SelectedTimeline.Selection.GetEntries();
             bool DeletedGroupedEntry = false;
             foreach (SceneWorkbenchTrack EntryTrack in SelectedTimeline.Selection.GetTracks())
             {
@@ -2558,18 +2854,26 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 RefreshTimelineTracks();
             }
+        }
 
-            foreach (SceneDialoguePage Page in new List<SceneDialoguePage>(DicDialogueByOpenPage.Keys))
-            {
-                if (SetDeletedEntry.Contains(DicDialogueByOpenPage[Page]))
-                {
-                    ClosePageTab(Page);
-                }
-            }
-
+        /// <summary>
+        /// Closes the tabs of what the scene no longer has. Deleting a question deletes its answers and what they hold.
+        /// </summary>
+        private void CloseLostTabs()
+        {
             foreach (object Clip in new List<object>(DicTabByClip.Keys))
             {
-                if (SetDeletedEntry.Contains(Clip))
+                bool Kept = GetClipScene(Clip) != null;
+                if (Clip is SceneDialoguePage)
+                {
+                    Kept = ShownPath.Holds(DicDialogueByOpenPage[(SceneDialoguePage)Clip]);
+                }
+                else if (Clip is SceneBox)
+                {
+                    Kept = ShownPath.Holds((SceneBox)Clip);
+                }
+
+                if (!Kept)
                 {
                     CloseClipTab(Clip);
                 }
@@ -2578,6 +2882,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void TimelineEdited(object sender, EventArgs e)
         {
+            SceneBoxEdit.JoinLostStops(Scene);
             if (sender == SelectedTimeline && SelectedTimeline.SelectedEntry is SceneCameraCut)
             {
                 RefreshTimelineTracks();
@@ -2593,20 +2898,85 @@ namespace ProjectEternity.Editors.SceneEditor
             MarkEdited();
         }
 
+        /// <summary>
+        /// The box whose length the toolbar gives: the open one, or the one selected on the main timeline; null when it gives that of a page or of the whole scene.
+        /// </summary>
+        private SceneBox GetMeasuredBox()
+        {
+            if (TimelineTabs.SelectedTab == BoxTab)
+            {
+                return BoxTab.SelectedBox;
+            }
+
+            if (OpenClip == null || OpenPage != null)
+            {
+                return null;
+            }
+
+            return ShownPath.GetBox(GetClipScene(OpenClip));
+        }
+
+        private int GetShownLength()
+        {
+            SceneBox MeasuredBox = GetMeasuredBox();
+            if (OpenPage != null)
+            {
+                return OpenPage.Motion.FrameCount;
+            }
+
+            if (MeasuredBox != null)
+            {
+                return MeasuredBox.Timeline.FrameCount;
+            }
+
+            return Scene.GetLength();
+        }
+
+        private void ShowLength()
+        {
+            SceneBox MeasuredBox = GetMeasuredBox();
+            // A dialogue or a signal lasts until the player or the game lets the scene go on.
+            SceneLength.Enabled = MeasuredBox == null || SceneBoxEdit.GetStop(MeasuredBox) == null;
+            LengthCaption.Text = "Scene frames";
+            if (OpenPage != null)
+            {
+                LengthCaption.Text = "Page frames";
+            }
+            else if (MeasuredBox != null)
+            {
+                LengthCaption.Text = "Box frames";
+            }
+
+            int ShownLength = GetShownLength();
+            SceneLength.Maximum = Math.Max(SceneLength.Maximum, ShownLength);
+            SceneLength.Value = ShownLength;
+        }
+
+        /// <summary>
+        /// Gives another length to what the toolbar shows. That of the scene changes with its last box.
+        /// </summary>
         private void ChangeSceneLength(object sender, EventArgs e)
         {
-            int FrameCount = Convert.ToInt32(SceneLength.Value);
-            CinematicScene EditedScene = GetEditedScene();
-            if (FrameCount == EditedScene.FrameCount)
+            int AddedFrames = Convert.ToInt32(SceneLength.Value) - GetShownLength();
+            if (AddedFrames == 0)
             {
                 return;
             }
 
-            EditedScene.FrameCount = FrameCount;
-            CurrentFrame = Math.Min(CurrentFrame, Scene.FrameCount - 1);
             if (OpenPage != null)
             {
-                PageFrame = Math.Min(PageFrame, FrameCount - 1);
+                OpenPage.Motion.FrameCount += AddedFrames;
+                PageFrame = Math.Min(PageFrame, OpenPage.Motion.FrameCount - 1);
+            }
+            else
+            {
+                SceneBox ChangedBox = GetMeasuredBox();
+                if (ChangedBox == null)
+                {
+                    ChangedBox = Scene.ListBox[Scene.ListBox.Count - 1];
+                }
+
+                SetBoxLength(ChangedBox, ChangedBox.Timeline.FrameCount + AddedFrames);
             }
 
             MarkTyped();
@@ -2706,14 +3076,29 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void MarkPreviewChanged()
         {
-            Playing = false;
+            StopPlaying();
             PreviewNeedsReload = true;
             EditClock.Restart();
             ShowFrame();
         }
 
+        /// <summary>
+        /// Stops the preview. It went on past the timeline of a tab opened for a part of the scene: the playhead comes back to it.
+        /// </summary>
+        private void StopPlaying()
+        {
+            if (Playing && OpenClip != null)
+            {
+                ShowOpenClip();
+            }
+
+            Playing = false;
+        }
+
         private void LoadPreview(int Frame)
         {
+            PlayedPath = null;
+            Preview.ShowAnswers(ShownPath.GetShownAnswers(), ShownPath.GetStoryAnswers(), ShownPath.OpenAnswer);
             Preview.LoadScene(Scene, Frame, PreviewPlayerName.Text, PreviewPlayerModelPath, PreviewPlayerPortraitPath);
         }
 
@@ -2737,7 +3122,12 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
-            string NextScenePath = Path.Combine("Content", Scene.NextScene.ScenePath);
+            OpenScene(Scene.NextScene.ScenePath);
+        }
+
+        private void OpenScene(string ScenePath)
+        {
+            string NextScenePath = Path.Combine("Content", ScenePath);
             if (!File.Exists(NextScenePath))
             {
                 PlaybackStatus.Text = "Next scene file not found.";
@@ -2763,10 +3153,23 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void RecordEdit()
         {
+            SceneDialogue EditedDialogue = SelectedDialogue;
             TypingRecorded = true;
+            SceneBoxEdit.SeparateStops(Scene);
             History.Record(Scene);
             ShowHistoryButtons();
-            RefreshBoxes();
+            RefreshShownPath();
+            ShowBoxes();
+            bool BoxTabOpen = OpenBox != null;
+            CloseLostTabs();
+            if (BoxTabOpen && OpenBox == null && EditedDialogue != null && ShownPath.Holds(EditedDialogue))
+            {
+                // The dialogue that was being written in a box got one for itself.
+                BoxTab.Select(ShownPath.GetBox(ShownPath.GetTimeline(EditedDialogue)), null);
+                SelectBox(this, EventArgs.Empty);
+            }
+
+            ShowFrame();
         }
 
         private void ShowHistoryButtons()
@@ -2808,48 +3211,75 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         private void RestoreScene(CinematicScene RestoredScene)
         {
-            Playing = false;
+            StopPlaying();
             int DialogueIndex = -1;
             int PageIndex = -1;
             int ShownPageFrame = PageFrame;
+            List<int> ListOpenPlace = new List<int>();
             if (OpenPage != null)
             {
                 SceneDialogue Dialogue = DicDialogueByOpenPage[OpenPage];
-                DialogueIndex = Scene.ListDialogue.IndexOf(Dialogue);
+                CinematicScene DialogueHolder = ShownPath.GetHolder(ShownPath.GetTimeline(Dialogue));
+                ListOpenPlace = ShownPath.GetPlace(ShownPath.GetAnswer(DialogueHolder));
+                DialogueIndex = SceneShownPath.GetDialogues(DialogueHolder).IndexOf(Dialogue);
                 PageIndex = Dialogue.ListPage.IndexOf(OpenPage);
             }
 
+            Dictionary<SceneBox, SceneBox> DicRestoredBoxByOpenBox = new Dictionary<SceneBox, SceneBox>();
+            foreach (object Clip in DicTabByClip.Keys)
+            {
+                SceneBox TabBox = Clip as SceneBox;
+                if (TabBox != null)
+                {
+                    int FirstFrame = 0;
+                    DicRestoredBoxByOpenBox.Add(TabBox, ShownPath.GetSameBox(TabBox, RestoredScene, ref FirstFrame));
+                }
+            }
+
+            SceneBox SelectedBox = null;
+            if (BoxTab.SelectedBox != null)
+            {
+                int FirstFrame = 0;
+                SelectedBox = ShownPath.GetSameBox(BoxTab.SelectedBox, RestoredScene, ref FirstFrame);
+            }
+
+            List<int> ListSelectedPlace = ShownPath.GetPlace(BoxTab.SelectedAnswer);
+            SceneRoutePart FramePart = ShownPath.Route.GetRoutePart(CurrentFrame);
+            int BoxFrame = FramePart.GetTimelineFrame(CurrentFrame);
+            SceneBox FrameBox = ShownPath.GetSameBox(ShownPath.GetBox(FramePart.Timeline), RestoredScene, ref BoxFrame);
             SceneWorkbenchTrack SelectedTrack = null;
-            int SelectedEntryIndex = -1;
-            Dictionary<SceneWorkbenchTrack, List<int>> DicListSelectedIndexByTrack = new Dictionary<SceneWorkbenchTrack, List<int>>();
-            if (SelectedTimeline != null && SelectedTimeline.SelectedTrack != null)
+            List<SceneTrackPlaces> ListTrackPlaces = new List<SceneTrackPlaces>();
+            if (SelectedTimeline != null)
             {
                 SelectedTrack = SelectedTimeline.SelectedTrack;
-                SelectedEntryIndex = SelectedTrack.ListEntry.IndexOf(SelectedTimeline.SelectedEntry);
-                DicListSelectedIndexByTrack = SelectedTimeline.Selection.GetIndexes();
+                ListTrackPlaces = SelectedTimeline.Selection.GetPlaces();
             }
 
             int DialoguePageIndex = PagePicker.SelectedIndex;
-            CurrentFrame = Math.Clamp(CurrentFrame, 0, RestoredScene.FrameCount - 1);
+            ShownPath.ReadAgain(RestoredScene);
+            CurrentFrame = Math.Max(0, ShownPath.Route.GetRouteFrame(FrameBox.Timeline, BoxFrame));
+            KeepBoxTabs(DicRestoredBoxByOpenBox);
+            BoxTab.Select(SelectedBox, ShownPath.GetAnswer(SceneShownPath.GetTimelineAt(RestoredScene, ListSelectedPlace)));
             ReplaceScene(RestoredScene);
-            if (DialogueIndex >= 0 && DialogueIndex < Scene.ListDialogue.Count && PageIndex < Scene.ListDialogue[DialogueIndex].ListPage.Count)
+            List<SceneDialogue> ListRestoredDialogue = SceneShownPath.GetDialogues(SceneShownPath.GetTimelineAt(Scene, ListOpenPlace));
+            if (DialogueIndex >= 0 && DialogueIndex < ListRestoredDialogue.Count && PageIndex < ListRestoredDialogue[DialogueIndex].ListPage.Count)
             {
-                OpenPageTab(Scene.ListDialogue[DialogueIndex], Scene.ListDialogue[DialogueIndex].ListPage[PageIndex]);
+                OpenPageTab(ListRestoredDialogue[DialogueIndex], ListRestoredDialogue[DialogueIndex].ListPage[PageIndex]);
                 PageFrame = Math.Min(ShownPageFrame, OpenPage.Motion.FrameCount - 1);
             }
 
             if (SelectedTimeline != null)
             {
-                SelectRestoredEntries(SelectedTrack, SelectedEntryIndex, DicListSelectedIndexByTrack);
+                SelectRestoredEntries(SelectedTrack, ListTrackPlaces);
+                if (TimelineTabs.SelectedTab == BoxTab && SelectedTimeline.SelectedEntry == null)
+                {
+                    ShowSelectedBox(null);
+                }
+
                 if (SelectedDialogue != null)
                 {
                     LoadDialoguePages(DialoguePageIndex);
                 }
-            }
-
-            if (TimelineTabs.SelectedTab == BoxTab && SelectedTimeline.SelectedEntry == null)
-            {
-                ShowSelectedBox(null);
             }
 
             HasUnsavedEdits = !History.IsSaved;
@@ -2857,7 +3287,29 @@ namespace ProjectEternity.Editors.SceneEditor
             MarkPreviewChanged();
         }
 
-        private void SelectRestoredEntries(SceneWorkbenchTrack MainTrack, int MainEntryIndex, Dictionary<SceneWorkbenchTrack, List<int>> DicListIndexByTrack)
+        /// <summary>
+        /// Keeps the tabs open on the boxes that stand at the same places in the restored scene. A box can only have one.
+        /// </summary>
+        private void KeepBoxTabs(Dictionary<SceneBox, SceneBox> DicRestoredBoxByOpenBox)
+        {
+            foreach (KeyValuePair<SceneBox, SceneBox> RestoredBox in DicRestoredBoxByOpenBox)
+            {
+                if (DicTabByClip.ContainsKey(RestoredBox.Value))
+                {
+                    continue;
+                }
+
+                DicTabByClip.Add(RestoredBox.Value, DicTabByClip[RestoredBox.Key]);
+                DicTabByClip.Remove(RestoredBox.Key);
+                if (OpenBox == RestoredBox.Key)
+                {
+                    OpenBox = RestoredBox.Value;
+                    OpenClip = RestoredBox.Value;
+                }
+            }
+        }
+
+        private void SelectRestoredEntries(SceneWorkbenchTrack MainTrack, List<SceneTrackPlaces> ListTrackPlaces)
         {
             List<SceneWorkbenchTrack> ListEditedTrack = GetEditedTracks();
             SelectedTimeline.ReplaceTracks(ListEditedTrack);
@@ -2870,28 +3322,22 @@ namespace ProjectEternity.Editors.SceneEditor
             HashSet<object> SetRestoredEntry = new HashSet<object>();
             foreach (SceneWorkbenchTrack EditedTrack in ListEditedTrack)
             {
-                if (EditedTrack.IsSameTrack(MainTrack))
+                foreach (SceneTrackPlaces TrackPlaces in ListTrackPlaces)
                 {
-                    if (MainEntryIndex >= 0 && MainEntryIndex < EditedTrack.ListEntry.Count)
+                    if (EditedTrack.IsSameTrack(TrackPlaces.Track))
                     {
-                        MainEntry = EditedTrack.ListEntry[MainEntryIndex];
-                    }
-
-                    SelectedTimeline.SelectEntry(EditedTrack, MainEntry);
-                }
-
-                foreach (KeyValuePair<SceneWorkbenchTrack, List<int>> PreviousTrack in DicListIndexByTrack)
-                {
-                    if (EditedTrack.IsSameTrack(PreviousTrack.Key))
-                    {
-                        foreach (int EntryIndex in PreviousTrack.Value)
+                        List<object> ListFoundEntry = TrackPlaces.FindEntries(EditedTrack);
+                        SetRestoredEntry.UnionWith(ListFoundEntry);
+                        if (ListFoundEntry.Count > 0 && EditedTrack.IsSameTrack(MainTrack))
                         {
-                            if (EntryIndex < EditedTrack.ListEntry.Count)
-                            {
-                                SetRestoredEntry.Add(EditedTrack.ListEntry[EntryIndex]);
-                            }
+                            MainEntry = ListFoundEntry[0];
                         }
                     }
+                }
+
+                if (EditedTrack.IsSameTrack(MainTrack))
+                {
+                    SelectedTimeline.SelectEntry(EditedTrack, MainEntry);
                 }
             }
 
@@ -2903,6 +3349,12 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void CopyEntry(object sender, EventArgs e)
         {
+            if (TimelineTabs.SelectedTab == BoxTab)
+            {
+                CopyBox();
+                return;
+            }
+
             if (SelectedTimeline == null || SelectedTimeline.SelectedEntry == null)
             {
                 PlaybackStatus.Text = "Select a timeline entry to copy.";
@@ -2912,20 +3364,85 @@ namespace ProjectEternity.Editors.SceneEditor
             SceneTimelineSelection Selection = SelectedTimeline.Selection;
             CinematicScene CopiedScene = new CinematicScene();
             SetCopiedEventType.Clear();
-            foreach (SceneEvent SceneEntry in GetEditedScene().GetSceneEvents())
+            if (OpenClip != null)
             {
-                if (Selection.Contains(SceneEntry))
+                CopyEntries(CopiedScene, GetClipScene(OpenClip));
+            }
+            else
+            {
+                foreach (SceneRoutePart RoutePart in ShownPath.Route.GetRouteParts())
+                {
+                    CopyRouteEntries(CopiedScene, RoutePart);
+                }
+
+                CopyEntries(CopiedScene, Scene);
+            }
+
+            ArrayCopiedSnapshot = SceneSnapshot.Write(CopiedScene);
+            string FirstFrameName = SelectedTimeline.GetFrameName(Selection.GetFirstFrame());
+            PlaybackStatus.Text = "Copied " + Selection.MainTrack.GetDisplayName() + " from frame " + FirstFrameName;
+            if (Selection.Count > 1)
+            {
+                PlaybackStatus.Text = "Copied " + Selection.Count + " entries from frame " + FirstFrameName + " to " + SelectedTimeline.GetFrameName(Selection.GetLastFrame());
+            }
+        }
+
+        private void CopyBox()
+        {
+            SceneBox CopiedBox = BoxTab.SelectedBox;
+            if (CopiedBox == null)
+            {
+                PlaybackStatus.Text = "Select a box to copy.";
+                return;
+            }
+
+            CinematicScene CopiedScene = new CinematicScene();
+            CopiedScene.ListBox.Add(CopiedBox);
+            SetCopiedEventType.Clear();
+            SetCopiedEventType.Add(SceneBox.EventType);
+            ArrayCopiedSnapshot = SceneSnapshot.Write(CopiedScene);
+            PlaybackStatus.Text = "Copied " + BoxTab.GetTitle(CopiedBox) + ". It can be pasted in another scene too.";
+        }
+
+        /// <summary>
+        /// Copies the selected entries a timeline holds.
+        /// </summary>
+        private void CopyEntries(CinematicScene CopiedScene, CinematicScene CopiedTimeline)
+        {
+            foreach (SceneEvent SceneEntry in CopiedTimeline.GetSceneEvents())
+            {
+                if (SelectedTimeline.Selection.Contains(SceneEntry))
                 {
                     SceneEntry.AddToScene(CopiedScene);
                     SetCopiedEventType.Add(SceneEntry.SceneEventType);
                 }
             }
+        }
 
-            ArrayCopiedSnapshot = SceneSnapshot.Write(CopiedScene);
-            PlaybackStatus.Text = "Copied " + Selection.MainTrack.GetDisplayName() + " from frame " + Selection.GetFirstFrame();
-            if (Selection.Count > 1)
+        /// <summary>
+        /// Copies the selected entries of one part of the path on the frames it shows them, so they keep their distance from those of the other parts.
+        /// </summary>
+        private void CopyRouteEntries(CinematicScene CopiedScene, SceneRoutePart RoutePart)
+        {
+            CinematicScene PartScene = new CinematicScene();
+            foreach (SceneEvent SceneEntry in RoutePart.Timeline.GetSceneEvents())
             {
-                PlaybackStatus.Text = "Copied " + Selection.Count + " entries from frame " + Selection.GetFirstFrame() + " to " + Selection.GetLastFrame();
+                int RouteFrame = ShownPath.Route.GetRouteFrame(RoutePart.Timeline, SceneEntry.Frame);
+                if (SelectedTimeline.Selection.Contains(SceneEntry) && ShownPath.Route.GetRoutePart(RouteFrame) == RoutePart)
+                {
+                    SceneEntry.AddToScene(PartScene);
+                    SetCopiedEventType.Add(SceneEntry.SceneEventType);
+                }
+            }
+
+            CinematicScene MovedScene = SceneSnapshot.Read(SceneSnapshot.Write(PartScene), DicSceneEventByType);
+            foreach (SceneEvent MovedEntry in MovedScene.GetSceneEvents())
+            {
+                if (SetCopiedEventType.Contains(MovedEntry.SceneEventType))
+                {
+                    SceneMovement.MoveEvent(MovedEntry, RoutePart.Frame - RoutePart.TimelineFrame);
+                    MovedEntry.AddToScene(CopiedScene);
+                }
             }
         }
 
@@ -2940,11 +3457,25 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
+            CinematicScene CopiedScene = SceneSnapshot.Read(ArrayCopiedSnapshot, DicSceneEventByType);
+            if (SetCopiedEventType.Contains(SceneBox.EventType))
+            {
+                TimelineTabs.SelectedTab = BoxTab;
+                BoxTab.InsertBox(CopiedScene.ListBox[0]);
+                return;
+            }
+
             foreach (string CopiedEventType in SetCopiedEventType)
             {
                 if (OpenPage != null && !SceneDialogueMotion.CanHold(CopiedEventType))
                 {
                     PlaybackStatus.Text = "A page timeline can't hold this kind of entry.";
+                    return;
+                }
+
+                if (OpenClip != null && !SceneDialogueAnswer.CanHold(CopiedEventType))
+                {
+                    PlaybackStatus.Text = "A box can't hold this kind of entry. Paste it on All tracks.";
                     return;
                 }
             }
@@ -2953,7 +3484,7 @@ namespace ProjectEternity.Editors.SceneEditor
             int FirstFrame = int.MaxValue;
             int LastFrame = 0;
             // The settings saved beside the entries are read with them, only the entries themselves are pasted.
-            foreach (SceneEvent CopiedEvent in SceneSnapshot.Read(ArrayCopiedSnapshot, DicSceneEventByType).GetSceneEvents())
+            foreach (SceneEvent CopiedEvent in CopiedScene.GetSceneEvents())
             {
                 if (SetCopiedEventType.Contains(CopiedEvent.SceneEventType))
                 {
@@ -2963,40 +3494,106 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
-            CinematicScene EditedScene = GetEditedScene();
-            if (LastFrame - FirstFrame >= EditedScene.FrameCount)
+            int TimelineLength = ShownPath.Route.FrameCount;
+            if (OpenClip != null)
+            {
+                TimelineLength = GetClipScene(OpenClip).FrameCount;
+            }
+
+            if (LastFrame - FirstFrame >= TimelineLength)
             {
                 PlaybackStatus.Text = "The copied entries cover " + (LastFrame - FirstFrame + 1) + " frames, more than this timeline has.";
                 return;
             }
 
             SceneWorkbenchTrack TargetTrack = SelectedTimeline.SelectedTrack;
-            int TargetFrame = PageFrame;
             if (OpenPage == null)
             {
-                TargetFrame = CurrentFrame;
                 ShowSceneTimeline();
             }
 
-            HashSet<object> SetPastedEntry = new HashSet<object>();
+            GiveToTrack(ListPastedEntry, TargetTrack);
+            if (OpenClip != null)
+            {
+                PasteInTimeline(ListPastedEntry, FirstFrame);
+            }
+            else
+            {
+                PasteInBoxes(ListPastedEntry, FirstFrame, LastFrame);
+            }
+
+            SelectAddedEntries(new HashSet<object>(ListPastedEntry));
+        }
+
+        /// <summary>
+        /// Gives the pasted entries to the object or camera whose track is selected.
+        /// </summary>
+        private void GiveToTrack(List<SceneEvent> ListPastedEntry, SceneWorkbenchTrack TargetTrack)
+        {
+            if (TargetTrack == null || TargetTrack.GroupName == null)
+            {
+                return;
+            }
+
+            CinematicScene EditedScene = GetEditedScene();
             foreach (SceneEvent PastedEntry in ListPastedEntry)
             {
                 PastedEntry.AddToScene(EditedScene);
-                SetPastedEntry.Add(PastedEntry);
             }
 
-            List<SceneWorkbenchTrack> ListEditedTrack = GetEditedTracks();
+            // Their names are known once a timeline of the scene holds them.
+            List<SceneWorkbenchTrack> ListEditedTrack = GetPageOrBoxTracks(EditedScene);
             SceneTimelineSelection PastedSelection = new SceneTimelineSelection();
-            PastedSelection.SelectAll(ListEditedTrack, SetPastedEntry, null);
-            if (TargetTrack != null && TargetTrack.GroupName != null)
+            PastedSelection.SelectAll(ListEditedTrack, new HashSet<object>(ListPastedEntry), null);
+            PastedSelection.GiveToObject(TargetTrack, ListEditedTrack);
+            PastedSelection.Delete();
+        }
+
+        // On a page or a box, everything moves back together when its end is too close.
+        private void PasteInTimeline(List<SceneEvent> ListPastedEntry, int FirstFrame)
+        {
+            CinematicScene EditedScene = GetEditedScene();
+            foreach (SceneEvent PastedEntry in ListPastedEntry)
             {
-                PastedSelection.GiveToObject(TargetTrack, ListEditedTrack);
+                PastedEntry.AddToScene(EditedScene);
             }
 
-            // Everything moves back together when the end of the scene is too close.
-            int MovedFrameCount = Math.Min(TargetFrame - FirstFrame, PastedSelection.GetLargestMove(EditedScene.FrameCount));
+            SceneTimelineSelection PastedSelection = new SceneTimelineSelection();
+            PastedSelection.SelectAll(GetPageOrBoxTracks(EditedScene), new HashSet<object>(ListPastedEntry), null);
+            int MovedFrameCount = Math.Min(GetEditedFrame() - FirstFrame, PastedSelection.GetLargestMove(EditedScene.FrameCount, OpenPage != null));
             PastedSelection.Move(Math.Max(MovedFrameCount, -FirstFrame));
-            SelectAddedEntries(SetPastedEntry);
+        }
+
+        // On the whole scene, each entry goes to the box that plays on its frame. What sets the stage isn't in a box.
+        private void PasteInBoxes(List<SceneEvent> ListPastedEntry, int FirstFrame, int LastFrame)
+        {
+            int PastedStart = Math.Min(CurrentFrame, ShownPath.Route.FrameCount - 1 - (LastFrame - FirstFrame));
+            foreach (SceneEvent PastedEntry in ListPastedEntry)
+            {
+                int RouteFrame = PastedStart + PastedEntry.Frame - FirstFrame;
+                SceneRoutePart FramePart = ShownPath.Route.GetRoutePart(RouteFrame);
+                if (SceneDialogueAnswer.CanHold(PastedEntry.SceneEventType))
+                {
+                    SceneMovement.MoveEvent(PastedEntry, FramePart.GetTimelineFrame(RouteFrame) - PastedEntry.Frame);
+                    PastedEntry.AddToScene(FramePart.Timeline);
+                }
+                else
+                {
+                    PastedEntry.Frame = RouteFrame;
+                    PastedEntry.AddToScene(Scene);
+                }
+            }
+        }
+
+        // The tracks of one page or box, on its own frames.
+        private List<SceneWorkbenchTrack> GetPageOrBoxTracks(CinematicScene EditedScene)
+        {
+            if (OpenPage != null)
+            {
+                return GetPageTracks(EditedScene);
+            }
+
+            return GetTimelineTracks(EditedScene, false);
         }
 
         private void ZoomIn(object sender, EventArgs e)
@@ -3095,9 +3692,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private SortedSet<string> GetFaceTexturePaths(string ModelName)
         {
             SortedSet<string> SetTexturePath = new SortedSet<string>(StringComparer.Ordinal);
-            List<CinematicScene> ListTexturedScene = GetPageMotions();
-            ListTexturedScene.Add(Scene);
-            foreach (CinematicScene TexturedScene in ListTexturedScene)
+            foreach (CinematicScene TexturedScene in Scene.GetAllTimelines())
             {
                 foreach (SceneTexture TextureCue in TexturedScene.ListTexture)
                 {
@@ -3114,13 +3709,16 @@ namespace ProjectEternity.Editors.SceneEditor
         private SortedSet<string> GetSpeakerNames()
         {
             SortedSet<string> SetSpeakerName = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (SceneDialogue Dialogue in Scene.ListDialogue)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                foreach (SceneDialoguePage Page in Dialogue.ListPage)
+                foreach (SceneDialogue Dialogue in SceneTimeline.ListDialogue)
                 {
-                    if (Page.SpeakerSource == SceneDialoguePage.SpeakerSources.FixedName && Page.Speaker.Length > 0)
+                    foreach (SceneDialoguePage Page in Dialogue.ListPage)
                     {
-                        SetSpeakerName.Add(Page.Speaker);
+                        if (Page.SpeakerSource == SceneDialoguePage.SpeakerSources.FixedName && Page.Speaker.Length > 0)
+                        {
+                            SetSpeakerName.Add(Page.Speaker);
+                        }
                     }
                 }
             }
@@ -3258,7 +3856,7 @@ namespace ProjectEternity.Editors.SceneEditor
                     return true;
             }
 
-            bool TimelineFocused = SelectedTimeline != null && (SelectedTimeline.Focused || BoxView.Focused);
+            bool TimelineFocused = SelectedTimeline != null && (SelectedTimeline.Focused || BoxTab.BoxesFocused);
             if (KeyData == Keys.F && Preview.FreeView && (Preview.Focused || TimelineFocused))
             {
                 CenterFreeView();
@@ -3270,13 +3868,13 @@ namespace ProjectEternity.Editors.SceneEditor
                 switch (KeyData)
                 {
                     case Keys.Delete:
-                        if (SelectedTimeline.SelectedEntry != null)
+                        if (BoxTab.BoxesFocused)
+                        {
+                            BoxTab.DeleteSelection(this, EventArgs.Empty);
+                        }
+                        else if (SelectedTimeline.SelectedEntry != null)
                         {
                             DeleteEntry(this, EventArgs.Empty);
-                        }
-                        else if (BoxView.Focused && StartsWithCut(BoxView.SelectedBox))
-                        {
-                            RemoveCut(this, EventArgs.Empty);
                         }
 
                         return true;
@@ -3296,7 +3894,15 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void StepFrame(int Step)
         {
-            ShowEditedFrame(Math.Clamp(SelectedTimeline.Frame + Step, 0, GetEditedScene().FrameCount - 1));
+            if (OpenClip != null)
+            {
+                ShowEditedFrame(Math.Clamp(SelectedTimeline.Frame + Step, 0, GetClipScene(OpenClip).FrameCount - 1));
+            }
+            else
+            {
+                CurrentFrame = Math.Clamp(CurrentFrame + Step, 0, ShownPath.Route.FrameCount - 1);
+            }
+
             Playing = false;
             ReloadPreview();
             ScrubPreview();
@@ -3306,30 +3912,33 @@ namespace ProjectEternity.Editors.SceneEditor
         private void ShowFrame()
         {
             ShowMarkedObject();
-            PlaybackStatus.Text = "Frame " + CurrentFrame;
+            PlaybackStatus.Text = "Frame " + ShownPath.DescribeFrame(CurrentFrame);
             if (OpenPage != null)
             {
                 PlaybackStatus.Text += "   Page frame " + PageFrame;
             }
+            else if (OpenClip != null)
+            {
+                PlaybackStatus.Text += "   Box frame " + GetEditedFrame();
+            }
 
-            if (Preview.WaitingForConfirm || Preview.PendingSignal.Length > 0)
+            if (Preview.ChoosingAnswer)
+            {
+                PlaybackStatus.Text += "   Click an answer in the preview";
+            }
+            else if (Preview.WaitingForConfirm || Preview.PendingSignal.Length > 0)
             {
                 PlaybackStatus.Text += "   Waiting for Continue";
             }
 
-            foreach (SceneWorkbenchTimeline ShownTimeline in DicTimelineByTab.Values)
+            MainTimeline.ShowFrame(CurrentFrame, ShownPath.Route.FrameCount);
+            if (OpenClip != null)
             {
-                if (OpenPage != null && ShownTimeline == SelectedTimeline)
-                {
-                    ShownTimeline.ShowFrame(PageFrame, OpenPage.Motion.FrameCount);
-                }
-                else
-                {
-                    ShownTimeline.ShowFrame(CurrentFrame, Scene.FrameCount);
-                }
+                SelectedTimeline.ShowFrame(GetEditedFrame(), GetClipScene(OpenClip).FrameCount);
             }
 
-            BoxView.ShowFrame(CurrentFrame, Boxes);
+            SceneRoutePart FramePart = ShownPath.Route.GetRoutePart(CurrentFrame);
+            BoxTab.ShowFrame(ShownPath.GetBox(FramePart.Timeline), FramePart.GetTimelineFrame(CurrentFrame));
         }
 
         private void ScrubTimeline(object sender, EventArgs e)
@@ -3354,6 +3963,20 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// Whether the preview shows the answers of the question whose answer is selected, instead of its first page.
+        /// </summary>
+        private bool ShowsAnswers()
+        {
+            if (TimelineTabs.SelectedTab != BoxTab || BoxTab.SelectedAnswer == null || !ShownPath.Holds(BoxTab.SelectedAnswer))
+            {
+                return false;
+            }
+
+            SceneDialogue Question = ShownPath.GetQuestion(BoxTab.SelectedAnswer);
+            return Question.ListPage.Count > 0 && ShownPath.Route.GetRouteFrame(ShownPath.GetTimeline(Question), Question.Frame) == CurrentFrame;
+        }
+
+        /// <summary>
         /// Shows the frame of the open timeline: that of the scene, or that of the open dialogue page.
         /// </summary>
         private void ScrubPreview()
@@ -3362,6 +3985,18 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 SceneDialogue Dialogue = DicDialogueByOpenPage[OpenPage];
                 Preview.ScrubToPage(Dialogue, Dialogue.ListPage.IndexOf(OpenPage), PageFrame);
+            }
+            else if (ShowsAnswers())
+            {
+                SceneDialogue Question = ShownPath.GetQuestion(BoxTab.SelectedAnswer);
+                SceneDialoguePage LastPage = Question.ListPage[Question.ListPage.Count - 1];
+                int LastPageFrame = 0;
+                if (LastPage.HasMotion())
+                {
+                    LastPageFrame = LastPage.Motion.FrameCount;
+                }
+
+                Preview.ScrubToPage(Question, Question.ListPage.Count - 1, LastPageFrame);
             }
             else
             {
@@ -3374,7 +4009,7 @@ namespace ProjectEternity.Editors.SceneEditor
             if (PreviewNeedsReload)
             {
                 LoadPreview(CurrentFrame);
-                if (OpenPage != null)
+                if (OpenPage != null || ShowsAnswers())
                 {
                     ScrubPreview();
                 }
@@ -3403,10 +4038,10 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void Pause(object sender, EventArgs e)
         {
-            Playing = false;
+            StopPlaying();
             ReloadPreview();
             ScrubPreview();
-            ShowMarkedObject();
+            ShowFrame();
         }
 
         private void Continue(object sender, EventArgs e)
@@ -3437,23 +4072,71 @@ namespace ProjectEternity.Editors.SceneEditor
             if (Playing)
             {
                 Preview.Advance(ElapsedSeconds, false);
-                if (Preview.PlayingScene != Scene)
+                if (Preview.PlayingScene != Scene && (PlayedPath == null || Preview.PlayingScene != PlayedPath.Scene))
                 {
                     FollowPlayingScene();
                 }
 
-                CurrentFrame = Math.Clamp(Preview.Frame, 0, Scene.FrameCount - 1);
+                SceneAnswer ChosenAnswer = GetChosenAnswer();
+                // The last one may have been given in a scene played before this one.
+                if (ChosenAnswer != null && ShownPath.Holds(ChosenAnswer) && !ShownPath.IsOnRoute(ChosenAnswer))
+                {
+                    FollowAnswer(ChosenAnswer);
+                }
+
+                CurrentFrame = Math.Clamp(Preview.Frame, 0, ShownPath.Route.FrameCount - 1);
                 if (OpenPage != null && Preview.MovingPage == OpenPage)
                 {
                     PageFrame = Preview.PageFrame;
                 }
 
-                Playing = !Preview.Finished;
+                int LastFrame = CurrentFrame;
+                if (Preview.Finished)
+                {
+                    StopPlaying();
+                }
+
+                if (CurrentFrame != LastFrame)
+                {
+                    ScrubPreview();
+                }
+
                 ShowFrame();
             }
             else if (Preview.WaitingForVideoFrame)
             {
                 Preview.Invalidate();
+            }
+        }
+
+        /// <summary>
+        /// The answer last given in the preview. In a scene it went on to, it is the one standing at the same place among the boxes.
+        /// </summary>
+        private SceneAnswer GetChosenAnswer()
+        {
+            SceneAnswer ChosenAnswer = Preview.ChosenAnswer;
+            if (PlayedPath == null || ChosenAnswer == null || !PlayedPath.Holds(ChosenAnswer))
+            {
+                return ChosenAnswer;
+            }
+
+            return ShownPath.GetAnswer(SceneShownPath.GetTimelineAt(Scene, PlayedPath.GetPlace(ChosenAnswer)));
+        }
+
+        /// <summary>
+        /// Shows the scene through an answer given in the preview.
+        /// </summary>
+        private void FollowAnswer(SceneAnswer Answer)
+        {
+            CinematicScene PreviousRoute = ShownPath.Route;
+            ShownPath.ShowAnswer(Answer);
+            KeepPlayhead(PreviousRoute);
+            ShowPath();
+            if (TimelineTabs.SelectedTab == BoxTab)
+            {
+                BoxTab.Select(null, Answer);
+                MainTimeline.SelectEntry(null, null);
+                ShowLength();
             }
         }
 
@@ -3472,7 +4155,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
                 if (Answer == DialogResult.Cancel || (Answer == DialogResult.Yes && HasUnsavedEdits))
                 {
-                    CurrentFrame = Scene.FrameCount - 1;
+                    CurrentFrame = ShownPath.Route.FrameCount - 1;
                     LoadPreview(CurrentFrame);
                     PreviewNeedsReload = false;
                     return;
@@ -3480,10 +4163,12 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             FilePath = NextScenePath;
-            PreviewNeedsReload = false;
+            // The player goes on from the scene it started with. This one is loaded alone once it stops.
+            PreviewNeedsReload = true;
             // Closing the page tabs of the scene that ended must not scrub the one now playing.
             Playing = true;
-            ShowScene(Preview.PlayingScene);
+            PlayedPath = new SceneShownPath(Preview.PlayingScene);
+            ShowScene(SceneBoxSplitter.CreateBoxedScene(Preview.PlayingScene));
         }
 
         private void Save(object sender, EventArgs e)
@@ -3513,7 +4198,6 @@ namespace ProjectEternity.Editors.SceneEditor
             if (Disposing)
             {
                 CameraMenu.Dispose();
-                BoxMenu.Dispose();
                 NameMenu.Dispose();
                 PreviewTimer.Dispose();
             }

@@ -43,6 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<string, FbxModel> DicLandmarkModel;
         public readonly Dictionary<string, LifeSimModel> DicWeaponModel;
         public readonly Dictionary<string, FbxModel> DicWeaponFbxModel;
+        public readonly Dictionary<string, BoundingBox> DicWeaponBoundsByModelPath;
         public readonly HashSet<string> UnreadableLandmarkModels;
         public readonly Dictionary<string, FbxModel> DicMeshTerrainModel;
         public readonly HashSet<string> UnreadableMeshTerrainModels;
@@ -88,6 +89,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicLandmarkModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             DicWeaponModel = new Dictionary<string, LifeSimModel>(StringComparer.OrdinalIgnoreCase);
             DicWeaponFbxModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
+            DicWeaponBoundsByModelPath = new Dictionary<string, BoundingBox>(StringComparer.OrdinalIgnoreCase);
             UnreadableLandmarkModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             DicMeshTerrainModel = new Dictionary<string, FbxModel>(StringComparer.OrdinalIgnoreCase);
             UnreadableMeshTerrainModels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -280,6 +282,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             DicWeaponModel.Clear();
             DicWeaponFbxModel.Clear();
+            DicWeaponBoundsByModelPath.Clear();
             DicPlacedModel.Clear();
             DicPlacedFbxModel.Clear();
             DicLandmarkModel.Clear();

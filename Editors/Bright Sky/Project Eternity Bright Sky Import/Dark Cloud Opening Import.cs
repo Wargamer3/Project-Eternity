@@ -263,13 +263,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
             {
                 byte[] ArrayPack = DarkCloudImport.ReadFile(Path.Combine(UnpackedFolder, ArraySoundPack[L]), ListMissingSource);
                 if (DarkCloudImport.WriteMusic(ArrayPack, ArraySoundList[L], MusicBankLetter, DicSequenceVolume, GetReverb(ArrayReverb[L][0], ArrayReverb[L][1]),
-                    OpeningContent.GetMusicPath(ArraySoundList[L]), ref Peak))
+                    DarkCloudImport.ImportedTrack, OpeningContent.GetMusicPath(ArraySoundList[L]), ref Peak))
                 {
                     ++MusicCount;
                 }
 
                 if (DarkCloudImport.WriteMusic(ArrayPack, ArraySoundList[L], AmbientBankLetter, DicSequenceVolume, GetReverb(ArrayReverb[L][2], ArrayReverb[L][3]),
-                    OpeningContent.GetAmbientPath(ArraySoundList[L]), ref Peak))
+                    DarkCloudImport.ImportedTrack, OpeningContent.GetAmbientPath(ArraySoundList[L]), ref Peak))
                 {
                     ++MusicCount;
                 }

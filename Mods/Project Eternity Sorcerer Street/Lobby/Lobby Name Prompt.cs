@@ -1,6 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.Threading.Tasks;
-using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -13,20 +11,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int NoChoice = 1;
         private const int AdjustChoice = 2;
 
-        private readonly string KeyboardTitle;
-        private readonly string Description;
+        private readonly LobbyKeyboard NameKeyboard;
         private readonly string ConfirmationText;
         private readonly List<string> ListUsedName;
         private readonly LobbyQuestionBox QuestionBox;
 
-        private Task<string> TypedName;
         private PromptSteps PromptStep;
         public string ChosenName;
 
         public LobbyNamePrompt(string KeyboardTitle, string Description, string ConfirmationText, List<string> ListUsedName, string DefaultName, LobbyQuestionBox QuestionBox)
         {
-            this.KeyboardTitle = KeyboardTitle;
-            this.Description = Description;
+            NameKeyboard = new LobbyKeyboard(KeyboardTitle, Description);
             this.ConfirmationText = ConfirmationText;
             this.ListUsedName = ListUsedName;
             this.QuestionBox = QuestionBox;
@@ -37,7 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ShowKeyboard()
         {
-            TypedName = KeyboardInput.Show(KeyboardTitle, Description, ChosenName);
+            NameKeyboard.Open(ChosenName);
             PromptStep = PromptSteps.Typing;
         }
 
@@ -87,18 +82,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ReadTypedName()
         {
-            if (!TypedName.IsCompleted)
+            NameKeyboard.Update();
+            if (!NameKeyboard.IsClosed())
             {
                 return;
             }
 
-            if (TypedName.Result == null)
+            if (NameKeyboard.WasCancelled())
             {
                 PromptStep = PromptSteps.Cancelled;
                 return;
             }
 
-            ChosenName = TypedName.Result.Trim();
+            ChosenName = NameKeyboard.GetText();
             if (ChosenName.Length == 0)
             {
                 ShowKeyboard();

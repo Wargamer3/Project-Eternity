@@ -133,7 +133,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int A = 0; A < Creature.ListNaturalAttack.Count; ++A)
             {
-                Weapon AttackWeapon = new Weapon(Creature.ListNaturalAttack[A].WeaponPath, null);
+                Weapon AttackWeapon = Creature.ListNaturalAttack[A].GetWeapon();
                 if (A == 0)
                 {
                     Creature.Combat.Equip(AttackWeapon);
@@ -158,12 +158,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MasterChunk.Adopt(Creature);
 
             Vector3 BesideMaster = Master.Position + new Vector3(PracticeMath.ToUnits(BesideMasterFeet), 0f, 0f);
-            if (MasterChunk.Heights != null)
-            {
-                BesideMaster.Z = HeightField.Stand(MasterChunk, BesideMaster.X, BesideMaster.Y);
-            }
-
-            Creature.Movement.SetPosition(BesideMaster);
+            BesideMaster.Z = CombatFrame.GetStandingHeight(MasterChunk, BesideMaster);
+            Creature.Movement.PlaceAt(BesideMaster);
             Creature.Movement.Body.CanJump = true;
             Creature.Movement.Body.CanWallRun = true;
             Creature.AI.AIControlled = true;

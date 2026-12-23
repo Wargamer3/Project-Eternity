@@ -91,7 +91,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Aspect = 1f;
             }
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             BlendState PreviousBlend = Device.BlendState;
             DepthStencilState PreviousDepth = Device.DepthStencilState;
             RasterizerState PreviousRaster = Device.RasterizerState;
@@ -265,7 +265,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Aspect = 1f;
             }
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             Bolt.SetWorldViewProjectionMatrix(Matrix.CreateTranslation(-(float)WorldAnchor.X, 0f, -(float)WorldAnchor.Z), Camera.View, Projection);
             Bolt.DrawInPlace(Device);
         }

@@ -47,7 +47,7 @@
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
         {
             Character.Combat.FlourishUsed = true;
-            EncounterStrike SlamStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, WeaponStrikeEstimate.GetMeleeWeapon(Character), Natural, ActivityName, null, false, true);
+            EncounterStrike SlamStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, WeaponStrikeEstimate.GetMeleeWeapon(Character), Natural, ActivityName, null, false);
             if (SlamStrike != null)
             {
                 Fight.StartSequence(new SlamDownTrip(Fight, SlamStrike, AutomaticCriticalTrip), Character);

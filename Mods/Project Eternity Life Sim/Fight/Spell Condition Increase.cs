@@ -1,6 +1,7 @@
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // A condition the spell raises on a degree of the save or of the spell attack, as fear that deepens: its value goes up by the increase, never above the maximum.
+    // A negative increase lowers it instead.
     // Gathered from the effects of the Spell Cast moment.
     public sealed class SpellConditionIncrease
     {

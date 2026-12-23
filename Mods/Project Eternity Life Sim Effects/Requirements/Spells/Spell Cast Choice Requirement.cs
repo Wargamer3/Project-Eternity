@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
-            return Params.SpellCastContext.Choice == _Choice;
+            return SpellOptions.HasOption(Params.SpellCastContext.Choice, _Choice);
         }
 
         public override BaseSkillRequirement Copy()

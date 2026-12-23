@@ -586,40 +586,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
         {
-            float InfoBoxX = Constants.Width - BoxWidth - 50 + OffsetX;
-            float InfoBoxY = 108 + OffsetY;
-            int IconWidth = 17;
-            int IconHeight = 32;
-
             base.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, OffsetX, OffsetY, Map);
 
-            float CurrentX = InfoBoxX + 10;
-            float CurrentY = InfoBoxY + 50;
-
+            float Ratio = Constants.Height / 720f;
             for (int A = 0; A < Abilities.ArrayElementAffinity.Length; A++)
             {
                 Texture2D Icon = GetElementIcon(Symbols, Abilities.ArrayElementAffinity[A]);
                 if (Icon != null)
                 {
-                    float IconX = MathF.Truncate(InfoBoxX) + BoxWidth - 60 - 60 * A;
-                    g.Draw(Icon, new Vector2(IconX, MathF.Truncate(CurrentY)), Color.White);
+                    DrawTypeIcon(g, Icon, OffsetX - 36 * A * Ratio, OffsetY);
                 }
             }
 
-            CurrentX = InfoBoxX + 50;
-            CurrentY += 48;
-            int StatIconY = Convert.ToInt32(MathF.Truncate(CurrentY));
-
-            g.Draw(Symbols.sprMenuST, new Rectangle(Convert.ToInt32(MathF.Truncate(CurrentX)), StatIconY, IconWidth, IconHeight), Color.White);
-            g.DrawStringVerticallyAligned(fntCardInfo, CurrentST.ToString(), new Vector2(CurrentX + 20, CurrentY + IconHeight / 2 + 2), SorcererStreetMap.TextColor);
-
-            CurrentX += 100;
-            g.Draw(Symbols.sprMenuHP, new Rectangle(Convert.ToInt32(MathF.Truncate(CurrentX)), StatIconY, IconWidth, IconHeight), Color.White);
-            g.DrawStringVerticallyAligned(fntCardInfo, CurrentHP.ToString(), new Vector2(CurrentX + 20, CurrentY + IconHeight / 2 + 2), SorcererStreetMap.TextColor);
-
-            CurrentX += 100;
-            g.Draw(Symbols.sprMenuMHP, new Rectangle(Convert.ToInt32(MathF.Truncate(CurrentX)), StatIconY, IconWidth, IconHeight), Color.White);
-            g.DrawStringVerticallyAligned(fntCardInfo, MaxHP.ToString(), new Vector2(CurrentX + 20, CurrentY + IconHeight / 2 + 2), SorcererStreetMap.TextColor);
+            float WindowX = InfoWindowX * Ratio + OffsetX;
+            float StatY = (InfoWindowY + 95) * Ratio + OffsetY;
+            DrawInfoValue(g, fntCardInfo, Symbols.sprMenuST, CurrentST, new Vector2(WindowX + 39 * Ratio, StatY));
+            DrawInfoValue(g, fntCardInfo, Symbols.sprMenuHP, CurrentHP, new Vector2(WindowX + 129 * Ratio, StatY));
+            DrawInfoValue(g, fntCardInfo, Symbols.sprMenuMHP, MaxHP, new Vector2(WindowX + 219 * Ratio, StatY));
         }
 
         #region Properties

@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (InputHelper.InputConfirmPressed())
             {
-                SorcererStreetMutator SelectedMutator = Map.ListActiveMutator[ActionMenuCursor];
+                BoardMutator SelectedMutator = Map.ListActiveMutator[ActionMenuCursor];
                 if (SelectedMutator.CanUseCommand(ActivePlayerIndex))
                 {
                     SorcererStreetAudio.PlayMenuConfirm(Map);
@@ -71,7 +71,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int FirstCommand = Math.Max(0, ActionMenuCursor - 5);
             for (int C = FirstCommand; C < Map.ListActiveMutator.Count && C < FirstCommand + 6; ++C)
             {
-                SorcererStreetMutator DisplayedMutator = Map.ListActiveMutator[C];
+                BoardMutator DisplayedMutator = Map.ListActiveMutator[C];
                 Color CardColor = Color.White;
                 if (!DisplayedMutator.CanUseCommand(ActivePlayerIndex))
                 {
@@ -79,13 +79,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 ActionPanelMainMenuPhase.DrawCardMiniature(g, DisplayedMutator.CommandCard, CardColor, C == ActionMenuCursor, CardSpacing * (1 + C - FirstCommand) + 27, 0.545f, AnimationTime, 0.05f);
             }
-            MenuHelper.DrawFingerIcon(g, new Vector2(CardSpacing / 2 + CardSpacing * (ActionMenuCursor - FirstCommand), Constants.Height - Constants.Height / 6));
-            int BoxWidth = Convert.ToInt32(Constants.Width / 2.8);
-            Vector2 BoxPosition = new Vector2(Constants.Width - Constants.Width / 12 - BoxWidth, Constants.Height / 10);
-            SorcererStreetMutator SelectedMutator = Map.ListActiveMutator[ActionMenuCursor];
-            MenuHelper.DrawNamedBox(g, "Command", BoxPosition, BoxWidth, Constants.Height / 2);
-            int TextWidth = BoxWidth - 60;
-            TextHelper.DrawTextMultiline(g, Map.fntMenuText, DescriptionWrap.WrapToWidth(Map.fntMenuText, SelectedMutator.Description, TextWidth), TextHelper.TextAligns.Left, BoxPosition.X + BoxWidth / 2, BoxPosition.Y + 5, TextWidth, SorcererStreetMap.TextColor);
+            ActionPanelCardSelectionPhase.DrawHandCardCursor(g, ActionMenuCursor - FirstCommand);
+            ActionPanelPlayerDefault.DrawCommandDescription(g, Map, DescriptionWrap, Map.ListActiveMutator[ActionMenuCursor].Description);
         }
 
         protected override ActionPanel Copy()

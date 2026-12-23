@@ -210,7 +210,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void KeepFirstStrike()
         {
-            if (FirstStrikeRolls.FlatCheckFailed)
+            if (FirstStrikeRolls.IsStrikeLost)
             {
                 EndFirstContact();
                 return;
@@ -238,7 +238,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void ApplyStrikesAfterSecondRoll()
         {
-            if (SecondStrikeRolls.FlatCheckFailed)
+            if (SecondStrikeRolls.IsStrikeLost)
             {
                 ApplyPendingFirstHit();
                 EndSecondContact();

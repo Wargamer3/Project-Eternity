@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// <summary>
     /// Plays the dungeon's music through FMOD from the looping WAV files the import wrote: the music set DungeonMusic asks for and the sound set's
     /// battle music, each streamed from disk on its own channel, looping between the points of its smpl chunk. The battle music plays from the
-    /// floor's start, silent until monsters come near. The files already hold their default volume.
+    /// floor's start, silent until monsters come near. A town's or a script's ambient sequence has a third channel. The files already hold their default volume.
     /// </summary>
     public class DungeonMusicPlayer
     {
@@ -25,6 +25,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private string MusicPath;
         private FMOD.Channel BattleChannel;
         private string BattlePath;
+        private FMOD.Channel AmbientChannel;
+        private string AmbientPath;
 
         public DungeonMusicPlayer(FMOD.System SoundSystem)
         {
@@ -35,10 +37,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MusicPath = null;
             BattleChannel = new FMOD.Channel();
             BattlePath = null;
+            AmbientChannel = new FMOD.Channel();
+            AmbientPath = null;
         }
 
         /// <summary>
-        /// Makes what plays match Music: the set's file on the music channel and the battle music of SoundSet on the other, at their volumes.
+        /// Makes what plays match Music: the set's file on the music channel, the battle music of SoundSet and the ambient sequence on
+        /// theirs, at their volumes.
         /// </summary>
         public void Play(DungeonMusic Music, int SoundSet)
         {
@@ -63,6 +68,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 BattlePath = WantedBattlePath;
             }
 
+            string WantedAmbientPath = null;
+            if (Music.AmbientSoundSet != DungeonMusic.NoMusic)
+            {
+                WantedAmbientPath = BrightSkyContent.GetAmbientMusicPath(Music.AmbientSoundSet, Music.AmbientTrack);
+            }
+
+            if (WantedAmbientPath != AmbientPath)
+            {
+                StopChannel(AmbientChannel);
+                AmbientChannel = Start(WantedAmbientPath);
+                AmbientPath = WantedAmbientPath;
+            }
+
+            SetVolume(AmbientChannel, Music.AmbientVolume);
             SetVolume(MusicChannel, Music.MusicVolume);
             SetVolume(BattleChannel, Music.BattleVolume);
         }
@@ -84,10 +103,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             StopChannel(MusicChannel);
             StopChannel(BattleChannel);
+            StopChannel(AmbientChannel);
             MusicChannel = new FMOD.Channel();
             BattleChannel = new FMOD.Channel();
+            AmbientChannel = new FMOD.Channel();
             MusicPath = null;
             BattlePath = null;
+            AmbientPath = null;
 
             foreach (FMOD.Sound ActiveStream in DicStreamByPath.Values)
             {

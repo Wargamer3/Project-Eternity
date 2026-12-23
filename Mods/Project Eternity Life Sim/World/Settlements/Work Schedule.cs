@@ -32,6 +32,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Person != null && Person.Job == Job && Person.WorkLotId == Lot.Id && Person.IsOnShift(GetHour(Character));
         }
 
+        // The loaded character whose shift at this job is running at the lot, or null.
+        public static PlayerCharacter FindWorkerOnDuty(TownPerson.Jobs Job, BuildingZone Lot)
+        {
+            foreach (MapInfo LoadedChunk in ChunkCross.Maps)
+            {
+                if (LoadedChunk.People == null)
+                {
+                    continue;
+                }
+
+                foreach (PlayerCharacter Resident in LoadedChunk.People)
+                {
+                    if (IsOnDuty(Resident, Job, Lot))
+                    {
+                        return Resident;
+                    }
+                }
+            }
+
+            return null;
+        }
+
         // The world point the worker stands on during the shift, with its height.
         public static bool GetPost(TownPerson Person, BuildingZone Workplace, out Vector3 WorldPost)
         {

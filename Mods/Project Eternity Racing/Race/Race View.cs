@@ -16,9 +16,9 @@ namespace ProjectEternity.GameScreens.RacingScreen
         public readonly int ViewIndex;
         public readonly int ViewCount;
         /// <summary>
-        /// The ship the view follows, null before a race starts.
+        /// The ship the view follows, null before a race starts. A replay's view follows another ship when the player changes it.
         /// </summary>
-        public readonly Vehicule WatchedShip;
+        public Vehicule WatchedShip;
         public Camera3D Camera;
         public readonly RacingSceneTarget SceneTarget;
         /// <summary>

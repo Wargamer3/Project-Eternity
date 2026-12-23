@@ -13,6 +13,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string CommentMark = "//";
         private const char NumberMark = '@';
 
+        /// <summary>
+        /// PreMesMake: the files of the villagers' talks write a line break as a backslash and an n.
+        /// </summary>
+        private const string LineBreakCode = "\\n";
+
         private readonly Dictionary<int, string> DicTextByNumber;
 
         public StoryEventTexts(string TextPath)
@@ -61,7 +66,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (Number >= 0 && !DicTextByNumber.ContainsKey(Number))
             {
-                DicTextByNumber.Add(Number, Text.ToString().TrimEnd('\n'));
+                DicTextByNumber.Add(Number, Text.ToString().TrimEnd('\n').Replace(LineBreakCode, "\n"));
             }
 
             Text.Clear();

@@ -353,7 +353,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Root = new AIObjective { GoalName = "Dungeon", HasFixedPlan = true };
             Owner.DungeonMind = this;
-            Owner.Movement.SuspendDungeonTownBody();
+            Owner.Movement.SuspendTownBody();
             Owner.Movement.MovementSpeed = Vector3.Zero;
             Owner.Movement.ExternalSpeed = Vector3.Zero;
             Owner.Movement.DungeonPose = true;
@@ -765,7 +765,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Weapon Attack = Owner.Combat.CurrentWeapon();
             return Attack != null && Attack.WeaponType != Weapon.WeaponTypes.Range && Vector3.Distance(Owner.Position,
-                Other.Position) <= PracticeMath.ToUnits(Attack.FarRange / PracticeMath.FeetToMeters + Owner.Combat.ReachBonusFeet);
+                Other.Position) <= PracticeMath.ToUnits(MeleeReach.GetFeet(Owner, Attack));
         }
 
         public bool BeginStrike(PlayerCharacter Other, double TotalSeconds)
@@ -1435,7 +1435,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.Movement.ExternalSpeed = Vector3.Zero;
             if (Member != null)
             {
-                Owner.Movement.RestoreDungeonTownBody();
+                Owner.Movement.RestoreTownBody();
             }
             Owner.Movement.DungeonPose = false;
             Owner.AI.Belief.ListVisibleCharacter.Clear();

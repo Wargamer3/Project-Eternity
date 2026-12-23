@@ -31,6 +31,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public readonly List<string> ListRow;
         public int CursorIndex;
         private int FirstVisibleRowIndex;
+        private bool HasEquippedRow;
+        private int EquippedRowIndex;
 
         public LobbyMenuList(Texture2D sprFrameTop, SpriteFont fntRow)
         {
@@ -93,6 +95,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ShowCursorRow();
         }
 
+        public void SetEquippedRow(int RowIndex)
+        {
+            HasEquippedRow = true;
+            EquippedRowIndex = RowIndex;
+        }
+
         private void ShowCursorRow()
         {
             if (CursorIndex >= ListRow.Count)
@@ -119,6 +127,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float Ratio = Constants.Height / 2160f;
             Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
+            Color ColorEquipped = Color.FromNonPremultiplied(20, 130, 40, 255);
 
             float DrawX = FrameX * Ratio;
             float DrawY = FrameY * Ratio;
@@ -132,12 +141,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int R = FirstVisibleRowIndex; R < LastVisibleRowIndex; ++R)
             {
                 float RowY = (FirstRowY + (R - FirstVisibleRowIndex) * RowHeight) * Ratio;
-                g.DrawString(fntRow, ListRow[R], new Vector2(RowTextX * Ratio, RowY + RowHeight * Ratio / 2 - fntRow.LineSpacing / 2), ColorText);
+                Color ColorRow = ColorText;
+                if (HasEquippedRow && R == EquippedRowIndex)
+                {
+                    ColorRow = ColorEquipped;
+                }
+
+                g.DrawString(fntRow, ListRow[R], new Vector2(RowTextX * Ratio, RowY + RowHeight * Ratio / 2 - fntRow.LineSpacing / 2), ColorRow);
             }
 
             RowScrollbar.Draw(g);
 
-            MenuHelper.DrawFingerIcon(g, new Vector2(CursorX * Ratio, (FirstRowY + CursorOffsetY + (CursorIndex - FirstVisibleRowIndex) * RowHeight) * Ratio));
+            MenuHelper.DrawFingerIcon(g, new Vector2(CursorX * Ratio, (FirstRowY + CursorOffsetY + (CursorIndex - FirstVisibleRowIndex) * RowHeight) * Ratio), 2 * Ratio);
         }
     }
 }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
@@ -13,20 +14,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const string PanelName = "ViewCharacter";
 
         private readonly PlayerCharacter ActiveCharacter;
+        // The spells that last on the character, then those it cast on others. The cursor goes over them.
+        private readonly List<ActiveSpell> ListShownSpell;
 
         public ActionPanelViewCharacter(PlayerOverseer Owner, PlayerCharacter ActiveCharacter, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
             : base(PanelName, Owner, MapManager, ListActionMenuChoice, true)
         {
             this.ActiveCharacter = ActiveCharacter;
+            ListShownSpell = new List<ActiveSpell>();
         }
 
         public override void OnSelect()
         {
+            RefreshShownSpells();
+        }
+
+        private void RefreshShownSpells()
+        {
+            ListShownSpell.Clear();
+            ListShownSpell.AddRange(ActiveCharacter.ActiveSpells.GetAffectingSpells());
+            foreach (ActiveSpell OwnSpell in ActiveCharacter.ActiveSpells.GetCastSpells())
+            {
+                if (!ListShownSpell.Contains(OwnSpell))
+                {
+                    ListShownSpell.Add(OwnSpell);
+                }
+            }
+
+            ActionMenuCursor = Math.Max(0, Math.Min(ActionMenuCursor, ListShownSpell.Count - 1));
+        }
+
+        // The user of a spell can end it from here outside a fight. In a fight, Dismiss takes an action of its own.
+        private bool CanDismiss(ActiveSpell ShownSpell)
+        {
+            return ActiveCharacter.Combat.CombatEncounter == null && ActiveCharacter.ActiveSpells.GetDismissibleSpells().Contains(ShownSpell);
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (ActiveInputManager.InputRightPressed())
+            RefreshShownSpells();
+            if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
+            {
+                if (ListShownSpell.Count > 0 && CanDismiss(ListShownSpell[ActionMenuCursor]))
+                {
+                    ActiveCharacter.Logs.AddLog(ActiveCharacter.Name + " dismissed " + ListShownSpell[ActionMenuCursor].CastSpell.Name + ".");
+                    ActiveCharacter.ActiveSpells.EndSpell(ListShownSpell[ActionMenuCursor]);
+                    RefreshShownSpells();
+                }
+            }
+            else if (ActiveInputManager.InputUpPressed() && ActionMenuCursor > 0)
+            {
+                ActionMenuCursor--;
+            }
+            else if (ActiveInputManager.InputDownPressed() && ActionMenuCursor + 1 < ListShownSpell.Count)
+            {
+                ActionMenuCursor++;
+            }
+            else if (ActiveInputManager.InputRightPressed())
             {
                 RemoveFromPanelList(this);
                 AddToPanelListAndSelect(new ActionPanelViewCharacterActions(Owner, ActiveCharacter, MapManager, ListActionMenuChoice));
@@ -224,6 +268,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TextHelper.DrawText(g, "WIS: " + ActiveCharacter.WIS, new Vector2(TextX, TextY), Color.White);
             TextX += 100;
             TextHelper.DrawText(g, "CHA: " + ActiveCharacter.CHA, new Vector2(TextX, TextY), Color.White);
+            DrawLines(g, 200, 430, MenuWidth, "Active Spells", GetActiveSpellLines());
+        }
+
+        // What the character spends time on now, then a line for each spell.
+        private List<string> GetActiveSpellLines()
+        {
+            List<string> ListLine = new List<string>();
+            string Progress = ActiveCharacter.TimedActivity.GetProgress();
+            if (Progress.Length > 0)
+            {
+                ListLine.Add(Progress);
+            }
+
+            for (int S = 0; S < ListShownSpell.Count; S++)
+            {
+                ActiveSpell ShownSpell = ListShownSpell[S];
+                string Line = ShownSpell.CastSpell.Name + " (rank " + ShownSpell.CastRank + ")";
+                if (ShownSpell.SpellUser != ActiveCharacter)
+                {
+                    Line += " from " + ShownSpell.SpellUser.Name;
+                }
+                else if (!ShownSpell.ListAffected.Contains(ActiveCharacter) && ShownSpell.ListAffected.Count > 0)
+                {
+                    Line += " on " + GetNames(ShownSpell.ListAffected);
+                }
+
+                Line += ", " + ShownSpell.GetTimeLeftText();
+                if (S == ActionMenuCursor)
+                {
+                    Line = "> " + Line;
+                    if (CanDismiss(ShownSpell))
+                    {
+                        Line += "  [Confirm: Dismiss]";
+                    }
+                }
+
+                ListLine.Add(Line);
+            }
+
+            return ListLine;
+        }
+
+        private static string GetNames(List<PlayerCharacter> ListCreature)
+        {
+            List<string> ListName = new List<string>();
+            foreach (PlayerCharacter NamedCreature in ListCreature)
+            {
+                ListName.Add(NamedCreature.Name);
+            }
+
+            return string.Join(", ", ListName);
         }
 
         public static void DrawPreview(CustomSpriteBatch g, PlayerCharacter ActiveCharacter)

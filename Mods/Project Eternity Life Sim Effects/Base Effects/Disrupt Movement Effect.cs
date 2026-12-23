@@ -3,7 +3,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The reaction Strike of the character stops the move of the opponent.
+    // The reaction Strike of the character stops the move of the opponent, or its action.
     public sealed class DisruptMovementEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Disrupt Movement";
@@ -33,9 +33,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.MovementReactionContext.DisruptsMovement = true;
+            Params.WatcherReactionContext.InterruptsCreature = true;
 
-            return "Movement disrupted";
+            return "Move or action disrupted";
         }
 
         protected override BaseEffect DoCopy()

@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class AIBattleForecast
     {
-        private const int SampleCount = 3;
+        private const int SampleCount = 10;
         private const int DamagingHitThreshold = 10;
         public const int ItemSampleCount = SampleCount * 2;
 
@@ -78,13 +78,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             foreach (Card InvaderItem in ListInvaderItem)
             {
-                for (int S = 0; S < SampleCount; S++)
+                PlayBattle(OriginalInvader, InvaderItem, null, 0, null);
+                if (!DefenderHoldsLand)
                 {
-                    Play(OriginalInvader, InvaderItem, null, S, 0, null);
-                    if (!DefenderHoldsLand)
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
 
@@ -145,7 +142,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ItemForecast Outcome = new ItemForecast(ItemChoice, ItemCost);
                     for (int S = 0; S < SampleCount; S++)
                     {
-                        Play(Invader, InvaderItem, DefenderItem, S, SummonCost, ListSacrifice);
+                        PlaySample(Invader, InvaderItem, DefenderItem, S, SummonCost, ListSacrifice);
                         Outcome.AddTrial(InvaderRemainsOnBoard, DefenderHoldsLand, ChoosingForInvader);
                     }
 
@@ -195,11 +192,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AIInvasionTrialColumn ItemColumn = new AIInvasionTrialColumn(InvaderItem, ItemCost);
                 foreach (Card DefenderItem in ListDefenderItem)
                 {
-                    for (int S = 0; S < SampleCount; S++)
-                    {
-                        Play(Invader, InvaderItem, DefenderItem, S, SummonCost, ListSacrifice);
-                        RecordInvasionTrial(Trials, ItemColumn, DefenderStartingHP);
-                    }
+                    // One battle with the match dice, so a character that never risks its creature accepts a chance as often as it succeeds.
+                    PlayBattle(Invader, InvaderItem, DefenderItem, SummonCost, ListSacrifice);
+                    RecordInvasionTrial(Trials, ItemColumn, DefenderStartingHP);
                 }
 
                 Trials.ListColumn.Add(ItemColumn);
@@ -248,23 +243,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private sealed class TrialDice : Random
         {
+            private readonly int TrialCount;
+            private int RollRank;
             public bool WasRolled;
 
-            public TrialDice(int Seed)
-                : base(Seed)
+            public TrialDice(int Trial, int TrialCount)
             {
+                this.TrialCount = TrialCount;
+                RollRank = Trial + 1;
             }
 
             public override int Next(int MaxValue)
             {
-                WasRolled = true;
-                return base.Next(MaxValue);
+                return Convert.ToInt32(Math.Truncate(NextDouble() * MaxValue));
             }
 
+            // Ten trials share each roll evenly: 5 %, 15 % and so on up to 95 %. A 60 % chance then succeeds in exactly 6 trials.
+            // Doubling the rank modulo 11 goes through all ten ranks, so each trial gets another one for its next roll.
             public override double NextDouble()
             {
                 WasRolled = true;
-                return base.NextDouble();
+                RollRank = RollRank * 2 % (TrialCount + 1);
+                return (RollRank - 0.5) / TrialCount;
             }
         }
 
@@ -332,7 +332,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private void Play(BattleCreatureInfo InvaderSource, Card InvaderItem, Card DefenderItem, int Sample, int SummonCost, List<Card> ListSacrifice)
+        private void PlaySample(BattleCreatureInfo InvaderSource, Card InvaderItem, Card DefenderItem, int Sample, int SummonCost, List<Card> ListSacrifice)
         {
             // Without a roll, every sample ends the same way and the battle still holds the result of the first one.
             if (Sample > 0 && !LastTrialRolledDice)
@@ -340,8 +340,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            TrialDice Dice = new TrialDice(Sample);
+            TrialDice Dice = new TrialDice(Sample, SampleCount);
             Random PreviousRandom = RandomHelper.SetThreadRandom(Dice);
+            PlayBattle(InvaderSource, InvaderItem, DefenderItem, SummonCost, ListSacrifice);
+            RandomHelper.SetThreadRandom(PreviousRandom);
+            LastTrialRolledDice = Dice.WasRolled;
+        }
+
+        private void PlayBattle(BattleCreatureInfo InvaderSource, Card InvaderItem, Card DefenderItem, int SummonCost, List<Card> ListSacrifice)
+        {
             SetUp(InvaderSource, InvaderItem, DefenderItem, SummonCost, ListSacrifice);
             BattleTerrainBonuses.InitializeTerrainBonuses(Battle);
             SimulatedBattlePreparation Preparation = new SimulatedBattlePreparation(Battle);
@@ -358,8 +365,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Result.AdvanceBattleSequence();
                 ApplyPendingAbilities();
             }
-            RandomHelper.SetThreadRandom(PreviousRandom);
-            LastTrialRolledDice = Dice.WasRolled;
         }
 
         public bool InvaderRemainsOnBoard

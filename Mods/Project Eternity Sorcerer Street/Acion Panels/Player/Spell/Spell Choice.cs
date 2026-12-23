@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool HoldsForConfirm { get; protected set; }
 
         protected ActionPanelSpellChoice(SorcererStreetMap Map, Player SpellUser, string Prompt, int ChoiceCount, bool CanCancel = true, double AIStepSeconds = 0.5)
-            : base("Spell Choice", Map, CanCancel)
+            : base("Spell Choice", Map, CanCancel && SpellUser.IsPlayerControlled)
         {
             this.SpellUser = SpellUser;
             ArrayPromptLine = Prompt.Split('\n');
@@ -121,28 +121,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float LineHeight = Map.fntMenuText.LineSpacing + 6;
+            float Ratio = Constants.Height / 720f;
+            float LineHeight = 36 * Ratio;
             int VisibleChoiceCount = Math.Min(8, ChoiceCount);
             int FirstVisibleChoice = Math.Max(0, Math.Min(ActionMenuCursor - VisibleChoiceCount / 2, ChoiceCount - VisibleChoiceCount));
-            int Width = Math.Min(Constants.Width - 32, 800);
-            float PromptHeight = LineHeight * ArrayPromptLine.Length;
-            int Height = Convert.ToInt32(PromptHeight + LineHeight * (VisibleChoiceCount + 1));
-            int X = (Constants.Width - Width) / 2;
-            int Y = Constants.Height - Height - 24;
-            MenuHelper.DrawBorderlessBox(g, new Vector2(X, Y), Width, Height);
-            for (int L = 0; L < ArrayPromptLine.Length; L++)
+            float WindowWidth = 600 * Ratio;
+            float WindowHeight = LineHeight * (ArrayPromptLine.Length + VisibleChoiceCount) + 41 * Ratio;
+            float WindowX = (Constants.Width - WindowWidth) / 2;
+            float WindowY = Constants.Height - WindowHeight - 44 * Ratio;
+            MenuHelper.DrawNamedBox(g, "Menu", new Vector2(WindowX, WindowY), Convert.ToInt32(WindowWidth), Convert.ToInt32(WindowHeight));
+
+            float LineY = WindowY + 24 * Ratio;
+            foreach (string PromptLine in ArrayPromptLine)
             {
-                g.DrawStringMiddleAligned(Map.fntMenuText, ArrayPromptLine[L], new Vector2(Constants.Width / 2, Y + LineHeight * (L + 0.5f)), Color.White);
+                g.DrawString(Map.fntMenuText, PromptLine, new Vector2(WindowX + 40 * Ratio, LineY), Color.White);
+                LineY += LineHeight;
             }
+
             for (int C = FirstVisibleChoice; C < FirstVisibleChoice + VisibleChoiceCount; C++)
             {
-                string Cursor = "  ";
+                g.DrawString(Map.fntMenuText, GetChoiceLabel(C), new Vector2(WindowX + 70 * Ratio, LineY), Color.White);
                 if (C == ActionMenuCursor)
                 {
-                    Cursor = "> ";
+                    MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, LineY), Ratio);
                 }
-
-                g.DrawString(Map.fntMenuText, Cursor + GetChoiceLabel(C), new Vector2(X + 16, Y + PromptHeight + LineHeight * (C - FirstVisibleChoice)), Color.White);
+                LineY += LineHeight;
             }
         }
     }

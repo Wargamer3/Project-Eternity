@@ -207,7 +207,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Owner = Params.Owner;
             FightStand.WeaponBand(Owner, out Near, out Far);
             // The weapon it approaches with, such as the attack of its battle form, sets the band even when it is the weapon it holds.
-            Weapon StrikeWeapon = OverworldEncounter.GetAIApproachWeapon(Owner);
+            Weapon StrikeWeapon = Owner.Combat.CombatEncounter.GetAIApproachWeapon(Owner);
             if (StrikeWeapon != null)
             {
                 if (StrikeWeapon.NearRange > 0f)
@@ -215,7 +215,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Near = StrikeWeapon.NearRange;
                 }
 
-                Far = StrikeWeapon.FarRange + Owner.Combat.ReachBonusFeet * PracticeMath.FeetToMeters;
+                Far = StrikeWeapon.FarRange + Owner.ActiveSpells.GetReachBonusFeet(StrikeWeapon) * PracticeMath.FeetToMeters;
                 if (Far < Near)
                 {
                     Near = Far;

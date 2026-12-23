@@ -1,10 +1,12 @@
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // One effect on a creature that a counteract check can end: a spell, or what a creature imposed without a spell, with its counteract rank and DC.
+    // One effect on a creature that a counteract check can end: a spell, an affliction, or what a creature imposed without a spell, with its counteract rank and DC.
     public sealed class CounteractTarget
     {
         // Null for an effect that is not a spell.
         public readonly ActiveSpell TargetSpell;
+        // Null for an effect that is not an affliction.
+        public readonly ActiveAffliction TargetAffliction;
         public readonly PlayerCharacter OriginCreature;
         public readonly string Name;
         public readonly int Rank;
@@ -21,6 +23,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Difficulty = CounteractRules.GetLevelDifficulty(TargetSpell.SpellUser.Level);
             }
+        }
+
+        public CounteractTarget(ActiveAffliction TargetAffliction)
+        {
+            this.TargetAffliction = TargetAffliction;
+            OriginCreature = TargetAffliction.SourceCreature;
+            Name = TargetAffliction.Asset.Name;
+            Rank = CounteractRules.GetCreatureCounteractRank(TargetAffliction.Asset.Level);
+            Difficulty = TargetAffliction.DifficultyClass;
         }
 
         public CounteractTarget(PlayerCharacter OriginCreature, string Name)

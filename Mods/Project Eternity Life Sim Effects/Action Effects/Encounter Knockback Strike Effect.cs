@@ -80,7 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
                 Weapon Attack = UnarmedStrikeActionEffect.GetManeuverAttack(Character);
-                EncounterStrike KnockbackStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, "Knockback Strike", null, false, false);
+                EncounterStrike KnockbackStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, "Knockback Strike", null, false);
                 if (KnockbackStrike != null)
                 {
                     Fight.StartSequence(new KnockbackStrikeShove(Fight, KnockbackStrike, Shove), Character);

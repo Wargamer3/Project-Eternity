@@ -154,9 +154,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The AI skips a reaction it finds not worth it.
         private void OfferReaction()
         {
-            if (!Fight.HasReaction(ActiveReactor, OfferedReaction.ReactionName) || !CanUseOfferedReaction()
+            if (!OfferedReaction.IsAvailable(Fight) || !CanUseOfferedReaction()
                 || (OverworldEncounter.GetManualUser(ActiveReactor) == null && !OfferedReaction.IsWorthAI(Fight, MomentRequirementName, Trigger)))
             {
+                return;
+            }
+
+            if (OfferedReaction.ActsWithoutReaction)
+            {
+                UseOfferedReaction(null);
                 return;
             }
 
@@ -191,7 +197,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The answer can come later: the reactor must still have the reaction and be able to use it. Once it used one, it is asked about no other.
         private void UseOfferedReaction(PlayerCharacter CastTarget)
         {
-            if (OfferedReaction.IsKept() && CanUseOfferedReaction() && Fight.SpendReaction(ActiveReactor, OfferedReaction.ReactionName))
+            if (OfferedReaction.IsKept() && CanUseOfferedReaction() && OfferedReaction.Spend(Fight))
             {
                 TargetedAttackReaction UsedReaction = new TargetedAttackReaction(OfferedReaction.ReactionName, ActiveReactor);
                 Reactions.ListUsedReaction.Add(UsedReaction);
@@ -205,8 +211,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ReactionFollowUp = new EncounterReactionFollowUp(Fight, OfferedReaction, CastTarget, ReactionCast);
-
-                NextReactionIndex = ListReactorReaction.Count;
+                if (!OfferedReaction.ActsWithoutReaction)
+                {
+                    NextReactionIndex = ListReactorReaction.Count;
+                }
             }
         }
 

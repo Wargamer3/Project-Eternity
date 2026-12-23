@@ -1,0 +1,210 @@
+﻿using System.Collections.Generic;
+using System.ComponentModel;
+
+namespace ProjectEternity.Core.Scene
+{
+    /// <summary>
+    /// One answer the player can give to a dialogue: its text, what it shows, and where the scene goes from there.
+    /// </summary>
+    public sealed class SceneAnswer
+    {
+        public enum Destinations { ContinueScene, AnotherScene, EndScene }
+
+        public enum Conditions { Always, AnswerGiven, AnswerNotGiven }
+
+        private string _Text = "";
+        private string _Name = "";
+        private Destinations _Destination = Destinations.ContinueScene;
+        private string _NextScenePath = "";
+        private Conditions _Condition = Conditions.Always;
+        private string _ConditionAnswer = "";
+        private string _ConditionScene = "";
+        private bool _Automatic;
+        // What plays once the answer is chosen, counted from the frame after the dialogue. Its dialogues can ask something too.
+        public CinematicScene Timeline;
+
+        public SceneAnswer()
+        {
+            Timeline = new CinematicScene();
+            Timeline.FrameCount = 120;
+        }
+
+        /// <summary>
+        /// The frames the answer adds to the scene; none while it shows nothing.
+        /// </summary>
+        public int GetLength()
+        {
+            if (Timeline.IsEmpty())
+            {
+                return 0;
+            }
+
+            return Timeline.GetLength();
+        }
+
+        /// <summary>
+        /// Whether the answers given so far, and the names of those remembered from the scenes played before, let this one be given.
+        /// </summary>
+        public bool IsOffered(List<SceneGivenAnswer> ListGivenAnswer, List<string> ListRememberedAnswer)
+        {
+            if (_Condition == Conditions.Always)
+            {
+                return true;
+            }
+
+            // An answer remembered from an earlier time in this very scene doesn't count: its questions are asked again.
+            bool ConditionGiven = _ConditionScene.Length > 0 && ListRememberedAnswer.Contains(_ConditionAnswer);
+            foreach (SceneGivenAnswer GivenAnswer in ListGivenAnswer)
+            {
+                // An answer without a name is never asked for.
+                ConditionGiven |= GivenAnswer.Answer.Name.Length > 0 && GivenAnswer.Answer.Name == _ConditionAnswer;
+            }
+
+            return ConditionGiven == (_Condition == Conditions.AnswerGiven);
+        }
+
+        #region Properties
+
+        [Category("Answer")]
+        [Description("What the player reads in the list of answers. An answer the scene takes by itself only shows it in the editor.")]
+        [DefaultValue("")]
+        public string Text
+        {
+            get
+            {
+                return _Text;
+            }
+            set
+            {
+                _Text = string.Empty;
+                if (value != null)
+                {
+                    _Text = value;
+                }
+            }
+        }
+
+        [Category("Answer")]
+        [Description("Name the game receives when this answer is given, and the one the conditions of later answers ask for, in this scene or another one. Leave it empty when nothing has to remember it.")]
+        [DefaultValue("")]
+        public string Name
+        {
+            get
+            {
+                return _Name;
+            }
+            set
+            {
+                _Name = string.Empty;
+                if (value != null)
+                {
+                    _Name = value;
+                }
+            }
+        }
+
+        [Category("Answer")]
+        [Description("Where the scene goes once the answer has played: on from the dialogue, to another scene, or nowhere.")]
+        [DefaultValue(Destinations.ContinueScene)]
+        public Destinations Destination
+        {
+            get
+            {
+                return _Destination;
+            }
+            set
+            {
+                _Destination = value;
+            }
+        }
+
+        [Category("Answer")]
+        [Description("Content-relative path of the scene the answer goes to when its destination is Another Scene.")]
+        [DefaultValue("")]
+        public string NextScenePath
+        {
+            get
+            {
+                return _NextScenePath;
+            }
+            set
+            {
+                _NextScenePath = string.Empty;
+                if (value != null)
+                {
+                    _NextScenePath = value;
+                }
+            }
+        }
+
+        [Category("Condition")]
+        [Description("When the answer is offered: always, only if an earlier answer was given, or only if it wasn't.")]
+        [DefaultValue(Conditions.Always)]
+        public Conditions Condition
+        {
+            get
+            {
+                return _Condition;
+            }
+            set
+            {
+                _Condition = value;
+            }
+        }
+
+        [Category("Condition")]
+        [Description("Name of the earlier answer the condition asks for.")]
+        [DefaultValue("")]
+        public string ConditionAnswer
+        {
+            get
+            {
+                return _ConditionAnswer;
+            }
+            set
+            {
+                _ConditionAnswer = string.Empty;
+                if (value != null)
+                {
+                    _ConditionAnswer = value;
+                }
+            }
+        }
+
+        [Category("Condition")]
+        [Description("Content-relative path of the scene the earlier answer belongs to. Empty when this scene asks for it.")]
+        [DefaultValue("")]
+        public string ConditionScene
+        {
+            get
+            {
+                return _ConditionScene;
+            }
+            set
+            {
+                _ConditionScene = string.Empty;
+                if (value != null)
+                {
+                    _ConditionScene = value;
+                }
+            }
+        }
+
+        [Category("Condition")]
+        [Description("The scene takes the answer by itself as soon as its condition allows it, and asks the player nothing.")]
+        [DefaultValue(false)]
+        public bool Automatic
+        {
+            get
+            {
+                return _Automatic;
+            }
+            set
+            {
+                _Automatic = value;
+            }
+        }
+
+        #endregion
+    }
+}

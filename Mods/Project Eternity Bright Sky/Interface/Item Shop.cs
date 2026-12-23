@@ -47,7 +47,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int FlyStartY = 0x94;
         private const int SidePlateX = 0xB4;
         private const int SidePlateY = ScreenHeight - 0x58;
-        private const float KeeperDrop = 0.5f;
 
         /// <summary>
         /// The item shops' keepers (ShopPersonReadStart, kind 1): commenu/shopchara/name.pac, its model's place (x, y, scale) and turn.
@@ -96,12 +95,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// ShopNoInput and InitItemShop2: the shop's goods from its list, the player's boards on his things, the cursor on the first good,
-        /// and the keeper at its place (PAL: half a unit lower).
+        /// and the keeper at its place.
         /// </summary>
         public void Open(int ShopNumber, DungeonShop Shop, ItemPack Pack, WeaponStock[] ArrayStock, OwnedWeapon[] ArrayEquipped, bool[] ArrayJoined,
             Weapon[] ArrayDefaultWeapon, Weapon[] ArrayRepairedDefault, DungeonPlayer Player, byte[] ArrayMenuMessage, byte[] ArrayKeeperMessage,
             DungeonEventCharacter KeeperCharacter)
         {
+            this.ArrayDefaultWeapon = ArrayDefaultWeapon;
+            this.ArrayRepairedDefault = ArrayRepairedDefault;
             ListListedGoods.Clear();
             if (Shop != null)
             {
@@ -117,7 +118,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StockY = StockRestY;
             int Shop3 = Math.Min(Math.Max(ShopNumber, 0), ArrayKeeperName.Length - 1) * 3;
             OpenMenu(ShopNumber, Pack, ArrayStock, ArrayEquipped, ArrayJoined, ArrayDefaultWeapon, ArrayRepairedDefault, Player, ArrayMenuMessage,
-                ArrayKeeperMessage, KeeperCharacter, new Vector3(ArrayKeeperPlace[Shop3], ArrayKeeperPlace[Shop3 + 1] - KeeperDrop, 1f),
+                ArrayKeeperMessage, KeeperCharacter, new Vector3(ArrayKeeperPlace[Shop3], ArrayKeeperPlace[Shop3 + 1], 1f),
                 new Vector3(ArrayKeeperTurn[Shop3], ArrayKeeperTurn[Shop3 + 1], ArrayKeeperTurn[Shop3 + 2]), ArrayKeeperPlace[Shop3 + 2]);
             Side = Sides.Stock;
         }
@@ -158,7 +159,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// A new copy of goods: an item at a fresh volume, a weapon at its base, an attachment.
+        /// A new copy of goods: an item at a fresh volume, a weapon at its base that may be Durable or Fragile, an attachment.
         /// </summary>
         private ShopGoods CopyGoods(ShopGoods Goods)
         {
@@ -169,7 +170,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (Goods.Kind == ShopGoods.GoodsKinds.Weapon)
             {
-                return new ShopGoods(new OwnedWeapon(Goods.Weapon.Definition, false));
+                return new ShopGoods(OwnedWeapon.CreateFresh(Goods.Weapon.Definition, IsDefaultWeapon(Goods.Weapon.Definition), Randomizer));
             }
 
             return new ShopGoods(new Attachment(Goods.Attachment.RelativePath));
@@ -1082,16 +1083,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (Held == null)
             {
-                DrawMenuWindow(g, FirstSidePlate + (int)Side, SidePlateX, SidePlateY);
+                DrawMenuWindow(g, FirstSidePlate + (int)Side, SidePlateX, SidePlateY, PlateRows);
             }
 
             if (TalkMode == TalkModes.BuyPrompt)
             {
-                DrawMenuWindow(g, BuyQuestion, 324, 0xBE);
+                DrawMenuWindow(g, BuyQuestion, 324, 0xBE, QuestionRows);
             }
             else if (TalkMode == TalkModes.SellPrompt)
             {
-                DrawMenuWindow(g, SellQuestion, 150, 0xBE);
+                DrawMenuWindow(g, SellQuestion, 150, 0xBE, QuestionRows);
             }
         }
 

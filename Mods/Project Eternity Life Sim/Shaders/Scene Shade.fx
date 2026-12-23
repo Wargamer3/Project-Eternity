@@ -162,6 +162,21 @@ float4 PresentPS(QuadOut input) : SV_Target0
     return float4(Color, 1);
 }
 
+struct DepthOut
+{
+    float4 Color : SV_Target0;
+    float Depth : SV_Depth;
+};
+
+// The depth the scene was drawn with, for the target it was presented on.
+DepthOut PresentDepthPS(QuadOut input)
+{
+    DepthOut output;
+    output.Color = 0;
+    output.Depth = tex2D(DepthSampler, input.Uv).r;
+    return output;
+}
+
 // Walks from the pixel toward the sun and keeps how much of the way is open sky. Pixels on one line through the sun share most of
 // their walk, so the light falls in lines from it. Each pixel starts its walk at its own fraction of a step, so the steps blend
 // into a smooth line once the blur below runs along the same lines.
@@ -243,5 +258,14 @@ technique Present
     {
         VertexShader = compile vs_4_0 QuadVS();
         PixelShader = compile ps_4_0 PresentPS();
+    }
+}
+
+technique PresentDepth
+{
+    pass
+    {
+        VertexShader = compile vs_4_0 QuadVS();
+        PixelShader = compile ps_4_0 PresentDepthPS();
     }
 }

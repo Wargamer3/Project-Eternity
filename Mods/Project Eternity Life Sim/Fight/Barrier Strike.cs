@@ -38,13 +38,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // within its range, along a line nothing stops.
         private static string GetReachError(Skirmish Fight, PlayerCharacter Attacker, BarrierSectionTarget Target, Weapon Attack)
         {
-            float ReachFeet = Attack.FarRange / PracticeMath.FeetToMeters;
             if (Attack.WeaponType != Weapon.WeaponTypes.Range)
             {
-                return Target.GetMeleeReachError(Attacker, ReachFeet + Attacker.Combat.ReachBonusFeet);
+                return Target.GetMeleeReachError(Attacker, MeleeReach.GetFeet(Attacker, Attack));
             }
 
-            return Target.GetRangedReachError(Fight, Attacker, PracticeMath.MaximumRangeUnits(ReachFeet, Attacker.Combat.FarShot));
+            return Target.GetRangedReachError(Fight, Attacker, PracticeMath.MaximumRangeUnits(Attack.FarRange / PracticeMath.FeetToMeters, Attacker.Combat.FarShot));
         }
 
         // Why the attacker can't Strike the section with the weapon now, empty when it can.
@@ -70,7 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "This Strike is unavailable in your current stance.";
             }
 
-            if (Attack.WeaponType == Weapon.WeaponTypes.Range && Attack.Reload > 0 && !Attacker.Combat.Loaded)
+            if (Attack.WeaponType == Weapon.WeaponTypes.Range && !Attack.Load.IsReady())
             {
                 return "Not loaded.";
             }
@@ -89,11 +88,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Attacker.Combat.SpendStealthyEncounterActions(ActionCost, false);
             Fight.Awareness.RevealActing(Fight, Attacker);
             float Distance = Vector3.Distance(StruckBarrier.ToBarrierFrame(Attacker.Position, CombatFrame.FrameOf(Attacker)), Section.GetCenter());
-            ObjectStrike SectionStrike = new ObjectStrike(Attacker, Attack, Distance);
-            if (SectionStrike.RollAttack(Fight, StruckBarrier.SourceSpell.CastSpell.Name, StruckBarrier.ArmorClass, Natural))
+            StrikeChoice Choice = new StrikeChoice();
+            ObjectStrike SectionStrike = new ObjectStrike(Fight, Attacker, Attack, Choice, Distance);
+            bool HitsSection = SectionStrike.RollAttack(StruckBarrier.SourceSpell.CastSpell.Name, StruckBarrier.ArmorClass, Natural);
+            if (HitsSection)
             {
                 int Damage = StruckBarrier.DamageSection(Section, SectionStrike.RollDamage(Form.ImmuneToCriticalHits, Form.ImmuneToPrecision));
                 StruckBarrier.ReportSectionDamage(Fight, Section, Damage);
+            }
+
+            if (WeaponThrow.IsThrow(Attacker, Attack, Choice))
+            {
+                Attacker.Combat.CombatEncounter.ThrowAtPoint(Attacker, Attack, Section.GetCenter(), StruckBarrier.Frame, HitsSection);
             }
 
             ApplyStruckMoment(Fight, Attacker, StruckBarrier);

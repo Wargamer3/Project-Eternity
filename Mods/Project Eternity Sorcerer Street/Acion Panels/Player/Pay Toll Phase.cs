@@ -497,9 +497,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void DrawInvasionForecast(CustomSpriteBatch g)
         {
-            float TextX = Constants.Width - Card.BoxWidth;
-            float DescriptionY = 106 + 10 + 40 + Constants.Height / 24 + 40 + Constants.Height / 24;
-            float TextY = DescriptionY + _ForecastedCard.DescriptionText.SizeBox.Y + 16;
+            float Ratio = Constants.Height / 720f;
+            float TextX = (Card.InfoWindowX + 40) * Ratio;
+            float DescriptionY = (Card.InfoWindowY + Card.InfoDescriptionY) * Ratio;
+            float TextY = DescriptionY + _ForecastedCard.DescriptionText.SizeBox.Y + 10 * Ratio;
             float TextScale = 0.8f;
             float LineHeight = Map.fntMenuText.LineSpacing * TextScale;
             int PredictedVictoryPercent = Convert.ToInt32(_InvasionForecast.Captures * 100d / AIBattleForecast.ItemSampleCount);
@@ -512,7 +513,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Vector2 TextPosition = new Vector2(TextX, TextY);
             g.DrawString(Map.fntMenuText, "Predicted victory: " + PredictedVictoryPercent + "%", TextPosition, SorcererStreetMap.TextColor, 0, Vector2.Zero, TextScale, SpriteEffects.None, 0);
             TextPosition.Y += LineHeight;
-            float EquipmentScale = Math.Min(TextScale, (Card.BoxWidth - 100) / Map.fntMenuText.MeasureString(EquipmentText).X);
+            float EquipmentScale = Math.Min(TextScale, Card.InfoTextWidth * Ratio / Map.fntMenuText.MeasureString(EquipmentText).X);
             g.DrawString(Map.fntMenuText, EquipmentText, TextPosition, SorcererStreetMap.TextColor, 0, Vector2.Zero, EquipmentScale, SpriteEffects.None, 0);
         }
 

@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<string> ListBlockedTraitPath;
         public int LandSpeedFeet;
         public int FlySpeedFeet;
-        public readonly List<BattleFormAttack> ListAttack;
+        public readonly List<SpellUnarmedAttack> ListAttack;
         // The other skills the form changes.
         public readonly List<BattleFormSkill> ListSkill;
 
@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSkill = new List<BattleFormSkill>();
             SkillProficiency = string.Empty;
             ListBlockedTraitPath = new List<string>();
-            ListAttack = new List<BattleFormAttack>();
+            ListAttack = new List<SpellUnarmedAttack>();
         }
     }
 }

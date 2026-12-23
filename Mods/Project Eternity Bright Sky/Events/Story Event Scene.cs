@@ -12,8 +12,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class StoryEventScene
     {
-        private const int HandleCount = 64;
-        private const int SequenceCount = 64;
+        /// <summary>
+        /// EOH_NUM and EVENT_OBJECT_SEQ_NUM: what a script asks of a handle or a sequence past these does nothing, such as most of the army of golems'.
+        /// </summary>
+        private const int HandleCount = 32;
+        private const int SequenceCount = 32;
         private const int SpriteCount = 16;
         /// <summary>
         /// The heights a script gives a sprite that covers the whole screen, which the game makes higher.
@@ -47,6 +50,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const int MouthSpeak = 0;
         private const int MouthRestAfter = 1;
+
+        /// <summary>
+        /// The parts of the models that hold the stones.
+        /// </summary>
+        private const string StoneNode = "atoramiria";
+        private const string StoneStringNode = "himo";
+        private const string RidepodStoneNode = "atora";
 
         public readonly StoryEventCamera Camera;
         public readonly StoryEventFade Fade;
@@ -300,6 +310,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private void SetHandle(int HandleNumber, StoryEventObject NewObject)
         {
+            if (HandleNumber >= HandleCount)
+            {
+                return;
+            }
+
+            if (ArrayHandle[HandleNumber] != null)
+            {
+                ArrayHandle[HandleNumber].Place();
+            }
+
             ArrayHandle[HandleNumber] = NewObject;
             for (int S = 0; S < SequenceCount; ++S)
             {
@@ -341,6 +361,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if ((Bits & StatusNoModel) != 0)
             {
                 ActiveCharacter.SetModelShown(!IsSet);
+            }
+        }
+
+        /// <summary>
+        /// AtraMiriaOnOff: the stone Max wears on its string, Monica's or the ridepod's.
+        /// </summary>
+        private static void ShowAtlamillia(int UnitNumber, StoryEventObject Wearer, bool IsWorn)
+        {
+            if (Wearer == null)
+            {
+                return;
+            }
+
+            if (UnitNumber == ActionCharacter.CharacterRidepod)
+            {
+                Wearer.SetNodeShown(RidepodStoneNode, IsWorn);
+                return;
+            }
+
+            Wearer.SetNodeShown(StoneNode, IsWorn);
+            if (UnitNumber == ActionCharacter.CharacterMax)
+            {
+                Wearer.SetNodeShown(StoneStringNode, IsWorn);
             }
         }
 
@@ -442,10 +485,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// _LOAD_CHARA of a party member's own pack: it waits for the motions of the event.
+        /// _LOAD_CHARA of a party member's own pack: its model is made once the event uses it, with the motions it was given until then.
         /// </summary>
         private void AddCostume(int CharacterNumber, int MemberNumber)
         {
+            ListWaitingCostume.Remove(CharacterNumber);
+            ListWaitingCostume.Add(CharacterNumber);
             DicMemberByCharacter[CharacterNumber] = MemberNumber;
             DicMotionPackByCharacter[CharacterNumber] = new List<string>();
         }
@@ -565,7 +610,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             foreach (StoryEventCharacter ActiveCharacter in DicCharacterByNumber.Values)
             {
-                Stage.GetFloor().Map.Light.SetPointLighting(Lighting, ActiveCharacter.GetDrawnWorld().Translation);
+                Stage.GetFloor().Map.SetPointLighting(Lighting, ActiveCharacter.GetDrawnWorld().Translation);
                 ActiveCharacter.Draw(g, gameTime, ModelEffect, View, Projection, Lighting);
             }
 
@@ -896,9 +941,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 1237: // _SEARCH_CHARA_NO(kind, &character): the people of a map have their own number, no other such character walks in it
                     Machine.SetInteger(A + 1, NoHandle);
-                    if (Machine.GetInteger(A) >= FuturePerson.FirstNumber && GetCharacter(Machine.GetInteger(A)) != null)
+                    int PersonCharacter = MapPerson.FirstCharacter + Machine.GetInteger(A);
+                    if (GetCharacter(PersonCharacter) != null)
                     {
-                        Machine.SetInteger(A + 1, Machine.GetInteger(A));
+                        Machine.SetInteger(A + 1, PersonCharacter);
                     }
 
                     return true;
@@ -1041,7 +1087,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Stage.GetGeoStone().Release();
                     return true;
 
-                case 701: // _EOH_SYNC_OBJ(handle, part, piece), or the whole part without a piece
+                case 701: // _EOH_SYNC_OBJ(handle, part, piece, frame), the whole piece without a frame, or the whole part without a piece
                     SetPartHandle(Machine, A, ArgumentCount, GetPartName(Machine, A + 1));
                     return true;
 
@@ -1050,6 +1096,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (EditPart != null)
                     {
                         SetPartHandle(Machine, A, ArgumentCount, EditPart.Name);
+                    }
+
+                    return true;
+
+                case 730: // _EOH_SYNC_FUNCP(handle, part, point), here a point light of the map itself
+                    GridMapPointLight PointLight = Stage.GetFloor().Map.GetPointLight(Machine.GetString(A + 2));
+                    if (PointLight != null)
+                    {
+                        SetHandle(Machine.GetInteger(A), new StoryEventPointLight(PointLight));
                     }
 
                     return true;
@@ -1082,10 +1137,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     return true;
 
+                case 714: // _EOH_SET_TRANSLATE(handle, x, y, z)
+                    if (ActiveObject != null)
+                    {
+                        ActiveObject.SetTranslation(GetVector(Machine, A + 1));
+                    }
+
+                    return true;
+
                 case 709: // _EOH_SET_SCALE(handle, x, y, z)
                     if (ActiveObject != null)
                     {
-                        ActiveObject.Scale = GetVector(Machine, A + 1);
+                        ActiveObject.SetScale(GetVector(Machine, A + 1));
                     }
 
                     return true;
@@ -1142,10 +1205,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     return true;
 
+                case 711: // _EOH_GET_SHOW(handle, &on)
+                    Machine.SetInteger(A + 1, GetFlag(ActiveObject != null && ActiveObject.IsShown));
+                    return true;
+
                 case 710: // _EOH_SET_SHOW(handle, on)
                     if (ActiveObject != null)
                     {
-                        ActiveObject.IsShown = Machine.GetInteger(A + 1) != 0;
+                        ActiveObject.SetShown(Machine.GetInteger(A + 1) != 0);
                     }
 
                     return true;
@@ -1157,6 +1224,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         ActiveObject.SetNodeShown(Machine.GetString(A + 1), Machine.GetInteger(A + 2) != 0);
                     }
 
+                    return true;
+
+                case 1249: // _ATRAMIRIA_ON_OFF(unit, character, on)
+                    ShowAtlamillia(Machine.GetInteger(A), GetCharacter(Machine.GetInteger(A + 1)), Machine.GetInteger(A + 2) != 0);
                     return true;
 
                 case 720: // _EOH_GET_FRAME_STATUS(handle, frame, &on)
@@ -1224,6 +1295,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             GridRoomPiece RoomPiece = RoomPart.GetPiece(Machine.GetString(A + 2));
+            if (ArgumentCount > 3)
+            {
+                if (RoomPiece != null)
+                {
+                    string FrameName = Machine.GetString(A + 3);
+                    Vector3 OwnPosition;
+                    PlacedPartModel PieceModel = Stage.GetFloor().GetFrameModel(RoomPiece, FrameName, out OwnPosition);
+                    if (PieceModel != null)
+                    {
+                        SetHandle(Machine.GetInteger(A), new StoryEventPieceFrame(PieceModel, FrameName, OwnPosition));
+                    }
+                }
+
+                return;
+            }
+
             if (RoomPiece != null)
             {
                 SetHandle(Machine.GetInteger(A), new StoryEventPiece(Stage.GetFloor(), RoomPiece));
@@ -1484,6 +1571,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Camera.Add(StoryEventCamera.Lanes.Move, NewNode);
                     return true;
 
+                case 406: // _CMRS_MOVE_REF(reference, ticks)
+                    NewNode = new StoryEventNode(StoryEventNode.NodeKinds.MoveReference);
+                    NewNode.Reference = new Vector4(GetVector(Machine, A), 0f);
+                    NewNode.TickCount = Machine.GetInteger(A + 3);
+                    Camera.Add(StoryEventCamera.Lanes.Move, NewNode);
+                    return true;
+
                 case 431: // _CMRS_MOVE2(position, reference, ticks, easing, eased part)
                     NewNode = CreateVectorNode(StoryEventNode.NodeKinds.MoveEased, GetVector(Machine, A), Machine.GetInteger(A + 6));
                     NewNode.Reference = new Vector4(GetVector(Machine, A + 3), 0f);
@@ -1523,6 +1617,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     NewNode.Mode = Machine.GetInteger(A + 4);
                     NewNode.Rate = Machine.GetFloat(A + 5);
                     Camera.Add(StoryEventCamera.Lanes.Orbit, NewNode);
+                    return true;
+
+                case 433: // _CMRS_CHARA_DELAY(ticks)
+                    Camera.Add(StoryEventCamera.Lanes.Attach, CreateVectorNode(StoryEventNode.NodeKinds.Delay, Vector3.Zero, Machine.GetInteger(A)));
                     return true;
 
                 case 434: // _CMRS_CHARA_ATTACH(character, distance, ticks)
@@ -1619,6 +1717,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             int SequenceNumber = Machine.GetInteger(A);
+            if (SequenceNumber >= SequenceCount)
+            {
+                return true;
+            }
+
             StoryEventSequence Sequence = ArraySequence[SequenceNumber];
             StoryEventNode NewNode;
             switch (Function)
@@ -1809,6 +1912,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 479: // _OBJS_SET_MOTION_NOW_TIME(sequence, time)
                     NewNode = new StoryEventNode(StoryEventNode.NodeKinds.SetMotionTime);
+                    NewNode.Rate = Machine.GetFloat(A + 1);
+                    Sequence.Add(StoryEventSequence.Lanes.Motion, NewNode);
+                    return true;
+
+                case 482: // _OBJS_SET_STEP(sequence, step)
+                    NewNode = new StoryEventNode(StoryEventNode.NodeKinds.SetMotionStep);
                     NewNode.Rate = Machine.GetFloat(A + 1);
                     Sequence.Add(StoryEventSequence.Lanes.Motion, NewNode);
                     return true;

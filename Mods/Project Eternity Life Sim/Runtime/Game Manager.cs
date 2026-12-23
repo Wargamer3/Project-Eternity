@@ -488,9 +488,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Clock.Advance(gameTime.ElapsedGameTime.TotalSeconds, LastDay);
-            double Now = Clock.Day * Clock.HoursInDay + Clock.Hour;
-            Home.Tick(Now);
-            TownLife.Deliver(Now);
+            Home.Tick(Clock.HoursPassed);
             LifeSync.Home = Home;
             LifeSync.Dungeon = Home.Dungeon;
             OreField.Tend(this);
@@ -589,13 +587,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TownLife.Advance(this, gameTime.ElapsedGameTime.TotalSeconds * Clock.Multiplier * Clock.Pace);
             LifeSimPassTimings.EndUpdatePass();
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.Characters);
-            double Hour = Clock.Day * Clock.HoursInDay + Clock.Hour;
             for (int P = 0; P < ListPathing.Count; P++)
             {
                 PlayerCharacter Who = ListPathing[P];
-                Who.SimHour = Hour;
-                Who.DayAttackBonus = Who.Life.AttackNow(Hour);
-                Who.DayCraftBonus = Who.Life.CraftNow(Hour);
+                Who.SimHour = Clock.HoursPassed;
+                Who.DayAttackBonus = Who.Life.AttackNow(Clock.HoursPassed);
+                Who.DayCraftBonus = Who.Life.CraftNow(Clock.HoursPassed);
                 Who.Update(gameTime);
                 MapInfo Stood;
                 if (Who.SharedMapContex == null)

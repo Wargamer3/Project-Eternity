@@ -58,6 +58,16 @@
     <Compile Include="Scene Color Filter.cs" />
     <Compile Include="Scene Color Grade.cs" />
     <Compile Include="Scene Gesture.cs" />
+    <Compile Include="Scene Answer Condition Scene.cs" />
+    <Compile Include="Scene Given Answer.cs" />
+    <Compile Include="Scene Answer.cs" />
+    <Compile Include="Scene Dialogue Answer.cs" />
+    <Compile Include="Scene Answer Menu.cs" />
+    <Compile Include="Scene Route Part.cs" />
+    <Compile Include="Scene Route.cs" />
+    <Compile Include="Scene Box.cs" />
+    <Compile Include="Scene Box Splitter.cs" />
+    <Compile Include="Scene Motion Start.cs" />
     <Compile Include="Scene Colors.cs" />
     <Compile Include="Scene Compute Pass.cs" />
     <Compile Include="Scene Stage Picture.cs" />

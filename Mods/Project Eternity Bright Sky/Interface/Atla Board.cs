@@ -16,12 +16,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// first, in turn). Circle puts a held chip back, else closes the board. A part made whole flashes; a part whose completion event is
     /// due (a house or building, whole, all its copies placed, its villagers met) shows the seal and keeps the cursor on its plate.
     /// An object chip tied to a villager who has not said what his home needs stays hidden, its slot "???".
+    /// Dark Heaven Castle's parts are memories: their plates have no copies nor picture until they are whole, and Cross on a whole one fades to
+    /// its scene (ATORA_STEP_EVENT_START to ATORA_STEP_EVENT_FADE_IN), then back to the board.
+    /// L1 and R1, with no chip held, turn through the boards of the towns reached; only the town the edit menu is open in has parts to place.
     /// </summary>
     public class AtlaBoard
     {
         public enum BoardResults { None, Place, Close }
 
-        private enum Steps { FadeIn, FadeOut, Run, CompleteFlash }
+        /// <summary>
+        /// ATORA_OPEN_PLACE, the edit menu's board, whose plates hand their part to the placement editor; ATORA_OPEN_WARN, the town walking
+        /// menu's: Cross on a plate or its slots is refused and shows allmenu 200 ("Assemble Georama Parts in edit mode/dungeon, not here.") until
+        /// Cross or Circle (ATORA_STEP_WARNING); ATORA_OPEN_VIEW, the dungeon menu's: the plates are refused without a word, the chips move.
+        /// </summary>
+        public enum OpenModes { Place, Warn, View }
+
+        private enum Steps { FadeIn, FadeOut, Run, CompleteFlash, MemoryFadeOut, MemoryPlay, MemoryFadeIn, ChangeTown }
 
         public const int ChipListCount = 120;
         public const int SlotCount = GeoramaPartData.ElementCount;
@@ -65,14 +75,45 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int SlotBlinkShown = 200;
         private const int HeyCycleBase = 75;
         private const int HeyShown = 70;
+        private const int MemoryMusicFadeTicks = 45;
+        private const int MemoryFadeOutTicks = 70;
+        private const int MemoryFadeInTicks = 64;
+        private const int MemoryFadeStep = 2;
+        private const int MemorySignU = 0x50;
+        private const int ChangeTownTicks = 24;
+        private const int ChangeTownStep = 5;
+        private const int TownTabWidth = 96;
+        private const int TownTabHeight = 48;
+        private const int TownArrowX = 326;
+        private const int TownArrowY = 66;
+        private const int TownArrowWidth = 198;
+        public const int NoMemory = -1;
 
         public BoardResults Result;
         public int ResultPlot;
         public int SoundToPlay;
 
+        /// <summary>
+        /// The memory whose scene has just begun, whose game flag the screen sets; NoMemory else.
+        /// </summary>
+        public int StartedMemory;
+
+        /// <summary>
+        /// The music the memories fade and bring back, and their messages (eastking.bin); null without.
+        /// </summary>
+        public DungeonMusic Music;
+        public byte[] ArrayMemoryMessage;
+
+        /// <summary>
+        /// The towns L1 and R1 turn through, Norune first (GetAtoraMaxVillage: up to the furthest reached), the opened one among them.
+        /// </summary>
+        public readonly List<GeoramaGround> ListTownGround;
+
         private readonly BrightSkyInterface Interface;
+        private readonly MemoryScene Memory;
         private readonly List<int> ListPlot;
         private GeoramaGround Ground;
+        private GeoramaGround OpenedGround;
         private int TownNumber;
         private Texture2D SozaiSheet;
         private Texture2D HoleGraySheet;
@@ -83,12 +124,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private Texture2D VillageNameSheet;
         private Texture2D VillageTagSheet;
         private byte[] ArrayBoardMessage;
-
-        /// <summary>
-        /// ATORA_OPEN_WARN, the town walking menu's board: Cross on a plate is refused and shows allmenu 200 ("Assemble Georama Parts in edit
-        /// mode/dungeon, not here.") until Cross or Circle (ATORA_STEP_WARNING); the chips move as in the edit menu.
-        /// </summary>
-        public bool IsWarnMode;
+        private GraphicsDevice Device;
+        private int PreviousMusic;
+        private OpenModes OpenMode;
         private bool IsWarningShown;
         private const int WarningMessage = 200;
         private const int FullWarningAlpha = 0x80;
@@ -120,10 +158,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Interface = Interface;
             ListPlot = new List<int>();
+            ListTownGround = new List<GeoramaGround>();
             Result = BoardResults.None;
             ResultPlot = GeoramaEditor.NoPlot;
             SoundToPlay = -1;
+            StartedMemory = NoMemory;
+            Music = null;
+            ArrayMemoryMessage = null;
+            Memory = new MemoryScene(Interface);
+            Device = null;
+            PreviousMusic = DungeonMusic.NoMusic;
+            OpenMode = OpenModes.Place;
             Ground = null;
+            OpenedGround = null;
             TownNumber = 0;
             BoardLength = 0;
             IsOnList = false;
@@ -160,35 +207,63 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// GetMenuAtraEventFlag: whether a memory has the screen, from the board's fade out until its scene ends; the menu then hides its icons and
+        /// its help.
+        /// </summary>
+        public bool IsMemoryRunning
+        {
+            get
+            {
+                return Step == Steps.MemoryFadeOut || Step == Steps.MemoryPlay;
+            }
+        }
+
+        /// <summary>
         /// InitMenuAtora1 and InitMenuAtoraSelect: the board of a town over its georama, its textures (a{n}_ sheets) and messages, the
         /// cursor where it was left (board side and position, or list cell), fading in.
         /// </summary>
-        public void Open(GraphicsDevice Device, GeoramaGround Ground, byte[] ArrayBoardMessage, byte[] ArrayMenuMessage, byte[] ArraySystemMessage,
-            List<string> ListLoadError)
+        public void Open(GraphicsDevice Device, GeoramaGround Ground, OpenModes OpenMode, byte[] ArrayBoardMessage, byte[] ArrayMenuMessage,
+            byte[] ArraySystemMessage, List<string> ListLoadError)
         {
-            this.Ground = Ground;
-            IsWarnMode = false;
+            this.Device = Device;
+            OpenedGround = Ground;
+            this.OpenMode = OpenMode;
+            StartedMemory = NoMemory;
             IsWarningShown = false;
-            TownNumber = Ground.Town.TownNumber;
             this.ArrayBoardMessage = ArrayBoardMessage;
             this.ArrayMenuMessage = ArrayMenuMessage;
             this.ArraySystemMessage = ArraySystemMessage;
+            if (Device != null)
+            {
+                VillageNameSheet = Interface.GetCharacterSheet(Device, GeoramaMenuFiles.MenuTexturePrefix + "vilname", ListLoadError);
+                VillageTagSheet = Interface.GetCharacterSheet(Device, GeoramaMenuFiles.MenuTexturePrefix + "viltag", ListLoadError);
+            }
+
+            Result = BoardResults.None;
+            ResultPlot = GeoramaEditor.NoPlot;
+            HeldChip = GeoramaGround.NoChip;
+            Step = Steps.FadeIn;
+            StepCount = 0;
+            ShowTown(Ground, ListLoadError);
+            if (ListPlot.Count == 0)
+            {
+                IsOnList = true;
+            }
+        }
+
+        /// <summary>
+        /// InitMenuAtoraSelect: a town's parts, chips and textures on the board, its cursor kept where the town has that plate and slot.
+        /// </summary>
+        private void ShowTown(GeoramaGround ShownGround, List<string> ListLoadError)
+        {
+            Ground = ShownGround;
+            TownNumber = Ground.Town.TownNumber;
             SozaiSheet = LoadBoardSheet(Device, "sozai", ListLoadError);
             HoleGraySheet = LoadBoardSheet(Device, "holegray", ListLoadError);
             HoleGoldSheet = LoadBoardSheet(Device, "holegold", ListLoadError);
             ObjectChipSheet = LoadBoardSheet(Device, "obtip", ListLoadError);
             PersonChipSheet = LoadBoardSheet(Device, "obperson", ListLoadError);
             CompleteSheet = LoadBoardSheet(Device, "complete", ListLoadError);
-            if (Device != null)
-            {
-                VillageNameSheet = Interface.GetCharacterSheet(Device, GeoramaMenuFiles.MenuTexturePrefix + "vilname", ListLoadError);
-                VillageTagSheet = Interface.GetCharacterSheet(Device, GeoramaMenuFiles.MenuTexturePrefix + "viltag", ListLoadError);
-            }
-            Result = BoardResults.None;
-            ResultPlot = GeoramaEditor.NoPlot;
-            HeldChip = GeoramaGround.NoChip;
-            Step = Steps.FadeIn;
-            StepCount = 0;
             ListPlot.Clear();
             BoardLength = 0;
             for (int P = 0; P < GeoramaMapInfo.PlotCount; ++P)
@@ -211,10 +286,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             ScrollY = ScrollBase - PlateHeight * BoardPos;
-            if (ListPlot.Count == 0)
-            {
-                IsOnList = true;
-            }
         }
 
         private Texture2D LoadBoardSheet(GraphicsDevice Device, string Name, List<string> ListLoadError)
@@ -431,6 +502,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         Step = Steps.Run;
                     }
                     return;
+
+                case Steps.MemoryFadeOut:
+                    if (StepCount > MemoryFadeOutTicks)
+                    {
+                        Step = Steps.MemoryPlay;
+                        StartedMemory = GetBoardPlot();
+                        Memory.Open(Device, StartedMemory, ArrayMemoryMessage, Music, PreviousMusic);
+                    }
+                    return;
+
+                case Steps.MemoryPlay:
+                    if (Memory.Update(PadBits))
+                    {
+                        Step = Steps.MemoryFadeIn;
+                        StepCount = 0;
+                    }
+                    return;
+
+                case Steps.MemoryFadeIn:
+                    if (StepCount > MemoryFadeInTicks)
+                    {
+                        Step = Steps.Run;
+                    }
+                    return;
+
+                case Steps.ChangeTown:
+                    if (StepCount > ChangeTownTicks)
+                    {
+                        Step = Steps.Run;
+                    }
+                    break;
             }
 
             int OldBoardPos = BoardPos;
@@ -447,9 +549,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             // A part made whole keeps its sparkle though the cursor goes back to its plate.
-            if ((OldBoardPos != BoardPos || OldSlot != SlotCursor || OldCell != ListCursor || WasOnList != IsOnList) && Step == Steps.Run)
+            bool IsBoardFree = Step == Steps.Run || Step == Steps.ChangeTown;
+            if ((OldBoardPos != BoardPos || OldSlot != SlotCursor || OldCell != ListCursor || WasOnList != IsOnList) && IsBoardFree)
             {
                 SoundToPlay = DungeonSoundNumbers.MenuCursor;
+            }
+
+            if (IsBoardFree && !IsWarningShown && Result == BoardResults.None)
+            {
+                TurnTown(PadBits);
             }
 
             if (Result == BoardResults.Close)
@@ -457,6 +565,46 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Step = Steps.FadeOut;
                 StepCount = 0;
             }
+        }
+
+        /// <summary>
+        /// ATORA_SELECT_CHANGE_PAGE: R1 shows the next town's board and L1 the one before, round from the furthest to Norune; refused with a chip
+        /// held. The keys go on while the plates and chips fade in (ATORA_STEP_CHANGE_MAP).
+        /// </summary>
+        private void TurnTown(int PadBits)
+        {
+            int Turn = 0;
+            if ((PadBits & ShopBoardMenu.PadR1) != 0)
+            {
+                ++Turn;
+            }
+
+            if ((PadBits & ShopBoardMenu.PadL1) != 0)
+            {
+                --Turn;
+            }
+
+            if (Turn == 0)
+            {
+                return;
+            }
+
+            if (HeldChip != GeoramaGround.NoChip)
+            {
+                SoundToPlay = DungeonSoundNumbers.MenuRefuse;
+                return;
+            }
+
+            int TownIndex = ListTownGround.IndexOf(Ground);
+            if (TownIndex < 0 || ListTownGround.Count < 2)
+            {
+                return;
+            }
+
+            ShowTown(ListTownGround[(TownIndex + Turn + ListTownGround.Count) % ListTownGround.Count], new List<string>());
+            Step = Steps.ChangeTown;
+            StepCount = 0;
+            SoundToPlay = DungeonSoundNumbers.MenuConfirm;
         }
 
         /// <summary>
@@ -633,7 +781,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void PressBoardCross(int Plot)
         {
             GeoramaPartState State = Ground.ArrayPartState[Plot];
-            if (SlotCursor == PlateSlot && IsWarnMode)
+            if (OpenMode == OpenModes.Warn)
             {
                 SoundToPlay = DungeonSoundNumbers.MenuRefuse;
                 IsWarningShown = true;
@@ -642,11 +790,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (SlotCursor == PlateSlot)
             {
-                if (HeldChip == GeoramaGround.NoChip && State.Placed < State.Stock)
+                if (HeldChip == GeoramaGround.NoChip && State.Placed < State.Stock && IsPlacingTown())
                 {
                     SoundToPlay = DungeonSoundNumbers.MenuConfirm;
                     Result = BoardResults.Place;
                     ResultPlot = Plot;
+                    return;
+                }
+
+                if (HeldChip == GeoramaGround.NoChip && Ground.Town.HasMemories && Ground.CheckComplete(Plot))
+                {
+                    StartMemory();
                     return;
                 }
 
@@ -701,6 +855,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else
             {
                 SoundToPlay = DungeonSoundNumbers.AttachmentSet;
+            }
+        }
+
+        /// <summary>
+        /// Whether the shown town's parts can go to the placement editor: the edit menu's board, on the town it is open in (NowEditMap).
+        /// </summary>
+        private bool IsPlacingTown()
+        {
+            return OpenMode == OpenModes.Place && Ground == OpenedGround;
+        }
+
+        /// <summary>
+        /// ATORA_STEP_EVENT_START on the castle's board: the board and its music fade out before the memory's scene.
+        /// </summary>
+        private void StartMemory()
+        {
+            Step = Steps.MemoryFadeOut;
+            StepCount = 0;
+            if (Music != null)
+            {
+                PreviousMusic = Music.MusicSet;
+                Music.FadeTo(DungeonMusic.NoMusic, MemoryMusicFadeTicks);
             }
         }
 
@@ -913,7 +1089,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int GetHelpMessage(out bool IsMenuMessage)
         {
             IsMenuMessage = false;
-            if (Step == Steps.FadeIn)
+            if (Step == Steps.FadeIn || IsMemoryRunning)
             {
                 return 0;
             }
@@ -989,6 +1165,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Alpha = 0x80 - FadeStep * StepCount;
             }
+            else if (Step == Steps.ChangeTown)
+            {
+                Alpha = ChangeTownStep * StepCount;
+            }
 
             return Math.Min(Math.Max(Alpha, 0), 0x80);
         }
@@ -999,10 +1179,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Draw(CustomSpriteBatch g)
         {
+            if (Step == Steps.MemoryPlay)
+            {
+                Memory.Draw(g);
+                return;
+            }
+
             DrawBoard(g);
+            DrawMemoryFade(g);
             if (IsWarningShown)
             {
                 Interface.DrawCentredMessage(g, ArrayMenuMessage, WarningMessage, string.Empty, FullWarningAlpha);
+            }
+        }
+
+        /// <summary>
+        /// AllFadeForMenu: the black over the board as a memory starts and once it has ended, under the menu's icons.
+        /// </summary>
+        private void DrawMemoryFade(CustomSpriteBatch g)
+        {
+            int Fade = 0;
+            if (Step == Steps.MemoryFadeOut)
+            {
+                Fade = MemoryFadeStep * StepCount;
+            }
+            else if (Step == Steps.MemoryFadeIn)
+            {
+                Fade = BrightSkyInterface.FullIntensity - MemoryFadeStep * StepCount;
+            }
+
+            Fade = Math.Min(Math.Max(Fade, 0), BrightSkyInterface.FullIntensity);
+            if (Fade > 0)
+            {
+                Interface.FillBox(g, 0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight, BrightSkyInterface.GetColor(0, 0, 0, Fade));
             }
         }
 
@@ -1039,6 +1248,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             DrawChipList(g, Alpha);
             DrawPartNames(g, Alpha);
+            DrawTownArrows(g);
             if (Step == Steps.Run || Step == Steps.CompleteFlash)
             {
                 DrawCursor(g);
@@ -1113,7 +1323,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DrawPlateSprite(g, SozaiSheet, X, Y, 256, 120, 0, PlateV, 256, 121, Color.White, Alpha);
-            if (State.Stock > 0)
+            if (State.Stock > 0 && !Ground.Town.HasMemories)
             {
                 int Empty = 83 - State.Placed * 83 / State.Stock;
                 if (Empty > 0)
@@ -1125,8 +1335,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             int Picture = Data.PictureNumber;
-            DrawPlateSprite(g, SozaiSheet, X + 32, Y + 8, PictureSize, PictureSize, 260 + PictureSize * (Picture / PictureColumns),
-                PictureSize * (Picture % PictureColumns), PictureSize, PictureSize, Color.White, Alpha);
+            int PictureX = X + 32;
+            int PictureY = Y + 8;
+            if (Ground.Town.HasMemories)
+            {
+                PictureX = X + 20;
+                PictureY = Y + 12;
+            }
+
+            if (IsWhole || !Ground.Town.HasMemories)
+            {
+                DrawPlateSprite(g, SozaiSheet, PictureX, PictureY, PictureSize, PictureSize, 260 + PictureSize * (Picture / PictureColumns),
+                    PictureSize * (Picture % PictureColumns), PictureSize, PictureSize, Color.White, Alpha);
+            }
+
             if (!Data.ArrayElement[0].IsUsed)
             {
                 DrawPlateSprite(g, SozaiSheet, X + 136, Y - 1, 120, 93, 0, 240, 120, 92, Color.White, Alpha);
@@ -1159,7 +1381,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// DrawAtraBuildNum: the copies left, a slash, the copies in all, right-aligned in 12-texel digits 5 below the plate's top.
+        /// The copies left and in all at the plate's top.
         /// </summary>
         private void DrawCopies(CustomSpriteBatch g, int X, int Y, int Left, int All, int Alpha)
         {
@@ -1169,22 +1391,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Color DigitColor = BrightSkyInterface.GetColor(0x80, 0x80, 0x80, Shown);
-            int Right = X + 8 + GetDigitsWidth(Left) + GetDigitsWidth(All);
-            Interface.DrawNumber(g, Interface.StayFrameSheet, All, Right, Y + 5, 0, 212, 12, 12, 1, DigitColor);
-            int AllLeft = Right - 11 * All.ToString().Length;
-            Interface.DrawSprite(g, Interface.StayFrameSheet, AllLeft - 10, Y + 5, 120, 212, 12, 12, DigitColor);
-            Interface.DrawNumber(g, Interface.StayFrameSheet, Left, AllLeft - 7, Y + 5, 0, 212, 12, 12, 1, DigitColor);
-        }
-
-        private static int GetDigitsWidth(int Value)
-        {
-            if (Value >= 10)
-            {
-                return 24;
-            }
-
-            return 12;
+            Interface.DrawPartCount(g, X, Y, Left, All, BrightSkyInterface.GetColor(0x80, 0x80, 0x80, Shown));
         }
 
         private void DrawSlot(CustomSpriteBatch g, int X, int Y, int Plot, int Slot, bool IsWhole, int Alpha)
@@ -1308,7 +1515,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The "OK" sign bobbing under the chosen plate while a copy of its part is left to place and the board has settled.
+        /// The "OK" sign bobbing under the chosen plate while a copy of its part is left to place and the board has settled; on a whole memory
+        /// the sign beside it in the sheet, which offers its scene.
         /// </summary>
         private void DrawOkSign(CustomSpriteBatch g, int Alpha)
         {
@@ -1318,15 +1526,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            GeoramaPartState State = Ground.ArrayPartState[Plot];
-            if (State.Placed == State.Stock)
+            int SignU = 0;
+            if (Ground.Town.HasMemories && Ground.CheckComplete(Plot))
+            {
+                SignU = MemorySignU;
+            }
+            else if (!IsPlacingTown() || Ground.ArrayPartState[Plot].Placed == Ground.ArrayPartState[Plot].Stock)
             {
                 return;
             }
 
             int Y = (int)(208 + 8 * Math.Sin(Math.PI * ((VibeTicks % 89) - 45) / 45));
-            g.Draw(CompleteSheet, new Rectangle(131, Y + 1, 80, 32), new Rectangle(0, 0, 80, 32), BrightSkyInterface.GetColor(6, 6, 6, Alpha * 80 >> 7));
-            g.Draw(CompleteSheet, new Rectangle(128, Y, 80, 32), new Rectangle(0, 0, 80, 32), BrightSkyInterface.GetAlpha(Alpha));
+            g.Draw(CompleteSheet, new Rectangle(131, Y + 1, 80, 32), new Rectangle(SignU, 0, 80, 32), BrightSkyInterface.GetColor(6, 6, 6, Alpha * 80 >> 7));
+            g.Draw(CompleteSheet, new Rectangle(128, Y, 80, 32), new Rectangle(SignU, 0, 80, 32), BrightSkyInterface.GetAlpha(Alpha));
         }
 
         /// <summary>
@@ -1335,6 +1547,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void DrawChipList(CustomSpriteBatch g, int Alpha)
         {
+            // As the town changes only its chips fade in over the board.
+            Color ChipColor = BrightSkyInterface.GetAlpha(Alpha);
+            if (Step == Steps.ChangeTown)
+            {
+                Alpha = BrightSkyInterface.FullIntensity;
+            }
+
             Color BoardColor = BrightSkyInterface.GetAlpha(Alpha);
             for (int R = 0; R < ListRowCount; ++R)
             {
@@ -1353,18 +1572,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (Chip != GeoramaGround.NoChip)
                     {
                         Point Cell = GetChipCell(Chip);
-                        DrawListClipped(g, GetChipSheet(Chip), 362 + ListCellSize * C, RowY + 1, Cell.X, Cell.Y, ChipSize, ChipSize, BoardColor);
+                        DrawListClipped(g, GetChipSheet(Chip), 362 + ListCellSize * C, RowY + 1, Cell.X, Cell.Y, ChipSize, ChipSize, ChipColor);
                     }
                 }
             }
 
-            int TownIndex = TownNumber;
             if (VillageTagSheet != null && VillageNameSheet != null)
             {
-                Interface.DrawStretchedSprite(g, VillageTagSheet, new Rectangle(340, 102, 256, 19), 0, 0x90, 256, 20, BoardColor);
-                Interface.DrawStretchedSprite(g, VillageTagSheet, new Rectangle(340 + 26 * TownIndex, 74, 96, 47), (TownIndex % 2) * 96, (TownIndex / 2) * 48, 96, 48,
-                    BoardColor);
-                Interface.DrawStretchedSprite(g, VillageNameSheet, new Rectangle(340, 31, 256, 39), 0, TownIndex * 40, 256, 40, BoardColor);
+                DrawTownTabs(g, BoardColor);
+                Interface.DrawStretchedSprite(g, VillageNameSheet, new Rectangle(340, 31, 256, 39), 0, TownNumber * 40, 256, 40, BoardColor);
             }
 
             Texture2D Board = Interface.PersonalBoardSheet;
@@ -1393,6 +1609,51 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Interface.DrawNumber(g, Board, ChipListCount, 589, 106, 0x90, 0xDC, 12, 12, 1, BoardColor);
             Interface.DrawNumber(g, Board, Count, 584, 86, 0x90, 0xDC, 12, 12, 1, BoardColor);
+        }
+
+        /// <summary>
+        /// PersonalBoardTagDraw: the tabs of the towns, each over the one further from the shown town, whose own comes last over the bar.
+        /// </summary>
+        private void DrawTownTabs(CustomSpriteBatch g, Color BoardColor)
+        {
+            int TownIndex = ListTownGround.IndexOf(Ground);
+            for (int T = 0; T < TownIndex; ++T)
+            {
+                DrawTownTab(g, ListTownGround[T].Town.TownNumber, BoardColor);
+            }
+
+            for (int T = ListTownGround.Count - 1; T > TownIndex && TownIndex >= 0; --T)
+            {
+                DrawTownTab(g, ListTownGround[T].Town.TownNumber, BoardColor);
+            }
+
+            Interface.DrawStretchedSprite(g, VillageTagSheet, new Rectangle(340, 102, 256, 19), 0, 0x90, 256, 20, BoardColor);
+            DrawTownTab(g, TownNumber, BoardColor);
+        }
+
+        private void DrawTownTab(CustomSpriteBatch g, int Town, Color BoardColor)
+        {
+            Interface.DrawStretchedSprite(g, VillageTagSheet, new Rectangle(340 + 26 * Town, 74, TownTabWidth, TownTabHeight - 1), (Town % 2) * TownTabWidth,
+                (Town / 2) * TownTabHeight, TownTabWidth, TownTabHeight, BoardColor);
+        }
+
+        /// <summary>
+        /// The two arrows bobbing beside the town's name once there is another town to turn to.
+        /// </summary>
+        private void DrawTownArrows(CustomSpriteBatch g)
+        {
+            if (ListTownGround.Count < 2)
+            {
+                return;
+            }
+
+            int Alpha = GetAlpha();
+            if (Step == Steps.ChangeTown)
+            {
+                Alpha = BrightSkyInterface.FullIntensity;
+            }
+
+            Interface.DrawPageArrows(g, TownArrowX, TownArrowY, TownArrowWidth, VibeTicks, Alpha);
         }
 
         private void DrawListClipped(CustomSpriteBatch g, Texture2D Sheet, int X, int Y, int U, int V, int Width, int Height, Color SpriteColor)
@@ -1511,6 +1772,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 FrameX = 58;
                 FrameY = 161;
                 Frame = 86;
+                if (Ground.Town.HasMemories)
+                {
+                    Frame = 0;
+                }
             }
             else
             {

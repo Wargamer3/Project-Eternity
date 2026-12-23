@@ -18,10 +18,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string HealingPointName = "kaifuku";
         private const int MapEventNumberArgument = 2;
         private const int EventDoorSoundArgument = 4;
+        private const int EventBookItemArgument = 4;
+        private const string BookKind = "book";
         private const int EventTargetArgument = 6;
         private const int EventConfirmArgument = 7;
         private const int EventItemArgument = 8;
         private const string PlaceKind = "pos";
+        private const int PointLightType = 2;
         private const string HouseDoorKind = "ed_door";
         private const int EventFirstArgument = 3;
         private const string DoorKind = "door";
@@ -29,11 +32,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string TreasureKind = "t_box";
         private const string LadderBottomKind = "lddr_b";
         private const string LadderTopKind = "lddr_t";
+        private const string DistrictSeparator = "@";
 
         /// <summary>
         /// The kinds of boxes that Confirm always starts.
         /// </summary>
-        private static readonly string[] ArrayConfirmKind = { "door", "ed_door", "close_door", "t_box", "book" };
+        private static readonly string[] ArrayConfirmKind = { "door", "ed_door", "close_door", "t_box", BookKind };
 
         public readonly List<string> ListTexturePack;
         public readonly List<string> ListModelPack;
@@ -77,6 +81,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<GridMapPoint> ListPoint;
 
         /// <summary>
+        /// The map's own point lights, which its events show and move.
+        /// </summary>
+        public readonly List<GridMapPointLight> ListPointLight;
+
+        /// <summary>
         /// The cameras that stay in their place (CAMERA_INFO), as in a house of the town.
         /// </summary>
         public readonly List<GridFixedCamera> ListFixedCamera;
@@ -85,6 +94,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// CScene::GetFixCameraPos looks for the character this far over its feet.
         /// </summary>
         private const float FixedCameraRise = 1f;
+        private const float FixedCameraReach = 10f;
         private const int HoursPerDay = 24;
 
         /// <summary>
@@ -137,6 +147,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListMapEvent = new List<GridMapEvent>();
             ListMapSound = new List<GridMapSound>();
             ListPoint = new List<GridMapPoint>();
+            ListPointLight = new List<GridMapPointLight>();
             ListFixedCamera = new List<GridFixedCamera>();
         }
 
@@ -164,13 +175,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             string Kind = EventStatement.GetText(0);
             ReadEvent.IsMarked = EventStatement.GetInteger(1) > 0;
             ReadEvent.IsHouseDoor = Kind == HouseDoorKind;
-            ReadEvent.IsDoor = ReadEvent.IsHouseDoor || Kind == DoorKind || Kind == CloseDoorKind;
+            ReadEvent.IsClosedDoor = Kind == CloseDoorKind;
+            ReadEvent.IsDoor = ReadEvent.IsHouseDoor || Kind == DoorKind || ReadEvent.IsClosedDoor;
             ReadEvent.IsLadderBottom = Kind == LadderBottomKind;
             ReadEvent.IsLadderTop = Kind == LadderTopKind;
             ReadEvent.LadderHeight = EventStatement.GetNumber(EventFirstArgument);
             ReadEvent.IsTreasureBox = Kind == TreasureKind;
             ReadEvent.ItemNumber = EventStatement.GetInteger(EventFirstArgument);
             ReadEvent.ItemCount = Math.Max(1, EventStatement.GetInteger(EventDoorSoundArgument));
+            ReadEvent.IsBook = Kind == BookKind;
+            if (ReadEvent.IsBook)
+            {
+                ReadEvent.BookText = EventStatement.GetInteger(EventFirstArgument);
+                ReadEvent.ItemNumber = EventStatement.GetInteger(EventBookItemArgument);
+            }
+
             ReadEvent.Target = EventStatement.GetText(EventTargetArgument);
             ReadEvent.DoorSound = EventStatement.GetInteger(EventDoorSoundArgument);
             ReadEvent.IsConfirmStarted = Array.IndexOf(ArrayConfirmKind, Kind) >= 0 || EventStatement.GetInteger(EventConfirmArgument) != 0;
@@ -196,10 +215,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             GridMapPlacedPart ActivePlacedPart = null;
             GridMapEvent ActiveEvent = null;
             GridMapSound ActiveSound = null;
+            GridMapSubject ActiveSubject = null;
             GridFixedCamera ActiveFixedCamera = null;
             string PointName = string.Empty;
             string PointKind = string.Empty;
             int PointFlag = 0;
+            bool IsPointShown = false;
+            GridMapPointLight ActivePointLight = null;
             GridMapLight ActiveLight = null;
             GridMapStatement CharacterLight = null;
             List<string> ListStack = new List<string>();
@@ -299,6 +321,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         if (ActivePlacedPart != null)
                         {
                             ActivePlacedPart.TemplateName = ActiveStatement.GetText(0);
+                        }
+                        break;
+
+                    case "PARTS_GROUP":
+                        if (ActivePlacedPart != null)
+                        {
+                            ActivePlacedPart.GroupName = ActiveStatement.GetText(0);
                         }
                         break;
 
@@ -403,6 +432,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         }
                         break;
 
+                    case "FIX_CAMERA_OFF_GROUP":
+                        if (ActiveFixedCamera != null && ActiveStatement.GetText(1) != string.Empty)
+                        {
+                            ActiveFixedCamera.ListHiddenGroup.Add(ActiveStatement.GetText(1));
+                        }
+                        break;
+
                     case "FIX_CAMERA_RECT":
                         if (ActiveFixedCamera != null && ActiveStatement.ListArgument.Count >= 16)
                         {
@@ -418,8 +454,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     case "FUNC_DATA":
                         ActiveEvent = null;
                         ActiveSound = null;
+                        ActiveSubject = null;
                         PointName = string.Empty;
                         PointKind = ActiveStatement.GetText(0);
+                        IsPointShown = ActiveStatement.GetInteger(1) != 0;
+                        ActivePointLight = null;
+                        break;
+
+                    case "FUNC_PLIGHT_DATA":
+                        if (ActiveTemplate == null && ActiveStatement.GetInteger(4) == PointLightType)
+                        {
+                            ActivePointLight = new GridMapPointLight(PointName, IsPointShown, ActiveStatement.GetNumber(0), ReadVector(ActiveStatement, 1));
+                            NewScript.ListPointLight.Add(ActivePointLight);
+                        }
+
                         break;
 
                     case "FUNC_NAME":
@@ -432,6 +480,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     case "FUNC_SOUND_DATA":
                         ActiveSound = new GridMapSound(ActiveStatement.GetInteger(0), ActiveStatement.GetNumber(1), ActiveStatement.GetNumber(2));
+                        break;
+
+                    case "FUNC_INVENT_DATA":
+                        if (IsPointShown && ActiveTemplate != null)
+                        {
+                            ActiveSubject = new GridMapSubject(ActiveStatement);
+                            ActiveTemplate.ListSubject.Add(ActiveSubject);
+                        }
+
                         break;
 
                     case "FUNC_EVENT_DATA":
@@ -450,7 +507,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         break;
 
                     case "FUNC_ANIME_DATA":
-                        NewScript.ListAnimation.Add(new GridMapAnimation(ActiveStatement));
+                        string AnimatedTemplateName = string.Empty;
+                        if (ActiveTemplate != null)
+                        {
+                            AnimatedTemplateName = ActiveTemplate.Name;
+                        }
+
+                        NewScript.ListAnimation.Add(new GridMapAnimation(ActiveStatement, AnimatedTemplateName));
                         break;
 
                     case "FUNC_POS":
@@ -465,9 +528,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                                 ActiveEvent.Fit();
                             }
                         }
+                        else if (ActiveSubject != null)
+                        {
+                            ActiveSubject.Position = ReadVector(ActiveStatement);
+                            ActiveSubject.Rotation = ReadVector(ActiveStatement, 3);
+                            ActiveSubject.Scale = ReadVector(ActiveStatement, 6);
+                        }
                         else if (ActiveSound != null)
                         {
                             ActiveSound.Position = ReadVector(ActiveStatement);
+                        }
+                        else if (ActivePointLight != null)
+                        {
+                            ActivePointLight.Position = ReadVector(ActiveStatement);
                         }
                         else if (PointName == HealingPointName && ActiveTemplate != null)
                         {
@@ -536,6 +609,46 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The map's point light of that name, or null.
+        /// </summary>
+        public GridMapPointLight GetPointLight(string LightName)
+        {
+            foreach (GridMapPointLight ActiveLight in ListPointLight)
+            {
+                if (ActiveLight.Name == LightName)
+                {
+                    return ActiveLight;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The point light a character takes: the light set's, or the nearest of the map's own that reaches it.
+        /// </summary>
+        public void SetPointLighting(DungeonLighting Lighting, Vector3 CharacterPosition)
+        {
+            Light.SetPointLighting(Lighting, CharacterPosition);
+            GridMapPointLight NearestLight = null;
+            float NearestDistance = float.MaxValue;
+            foreach (GridMapPointLight ActiveLight in ListPointLight)
+            {
+                float Distance = Vector3.Distance(ActiveLight.Position, CharacterPosition);
+                if (ActiveLight.IsShown && Distance < ActiveLight.Range && Distance < NearestDistance)
+                {
+                    NearestLight = ActiveLight;
+                    NearestDistance = Distance;
+                }
+            }
+
+            if (NearestLight != null)
+            {
+                Lighting.SetLight(GridMapLight.PointLightNumber, NearestLight.Position - CharacterPosition, NearestLight.GetCharacterColor(NearestDistance));
+            }
         }
 
         /// <summary>
@@ -620,17 +733,86 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The parts of an added map: the ones this map lacks (GetAddMapPath's files share the map's part list).
+        /// The parts of an added map, which CMap::CreateMap reads before the map's own: a part both have is the added map's (CMap::GetParts takes the first).
         /// </summary>
         public void AddTemplates(GridMapScript AddedMap)
         {
             foreach (KeyValuePair<string, GridMapTemplate> AddedTemplate in AddedMap.DicTemplateByName)
             {
-                if (!DicTemplateByName.ContainsKey(AddedTemplate.Key))
+                DicTemplateByName[AddedTemplate.Key] = AddedTemplate.Value;
+            }
+        }
+
+        /// <summary>
+        /// A map shown together with this one: its parts where it places them, its event boxes, sounds and moving frames. What has the name of something this
+        /// map has already is known by its district too.
+        /// </summary>
+        public void AddDistrict(GridMapScript District, string DistrictName)
+        {
+            Dictionary<string, string> DicTemplateName = new Dictionary<string, string>();
+            foreach (KeyValuePair<string, GridMapTemplate> DistrictTemplate in District.DicTemplateByName)
+            {
+                string TemplateName = DistrictTemplate.Key;
+                if (DicTemplateByName.ContainsKey(TemplateName))
                 {
-                    DicTemplateByName.Add(AddedTemplate.Key, AddedTemplate.Value);
+                    TemplateName += DistrictSeparator + DistrictName;
+                }
+
+                DicTemplateByName.Add(TemplateName, DistrictTemplate.Value);
+                DicTemplateName.Add(DistrictTemplate.Key, TemplateName);
+            }
+
+            Dictionary<string, string> DicPartName = new Dictionary<string, string>();
+            foreach (GridMapPlacedPart DistrictPart in District.ListPlacedPart)
+            {
+                string PartName = DistrictPart.Name;
+                if (HasPlacedPart(PartName))
+                {
+                    PartName += DistrictSeparator + DistrictName;
+                }
+
+                string TemplateName;
+                if (!DicTemplateName.TryGetValue(DistrictPart.TemplateName, out TemplateName))
+                {
+                    TemplateName = DistrictPart.TemplateName;
+                }
+
+                DicPartName[DistrictPart.Name] = PartName;
+                ListPlacedPart.Add(new GridMapPlacedPart(DistrictPart, PartName, TemplateName));
+            }
+
+            foreach (GridMapAnimation DistrictAnimation in District.ListAnimation)
+            {
+                Dictionary<string, string> DicAnimatedName = DicPartName;
+                if (DistrictAnimation.IsOfTemplate)
+                {
+                    DicAnimatedName = DicTemplateName;
+                }
+
+                string AnimatedName;
+                if (DicAnimatedName.TryGetValue(DistrictAnimation.PartName, out AnimatedName))
+                {
+                    ListAnimation.Add(new GridMapAnimation(DistrictAnimation, AnimatedName, DistrictAnimation.IsOfTemplate));
                 }
             }
+
+            ListMapEvent.AddRange(District.ListMapEvent);
+            ListMapSound.AddRange(District.ListMapSound);
+            ListPoint.AddRange(District.ListPoint);
+            ListPointLight.AddRange(District.ListPointLight);
+        }
+
+        private bool HasPlacedPart(string PartName)
+        {
+            foreach (GridMapPlacedPart ActivePart in ListPlacedPart)
+            {
+                if (ActivePart.Name == PartName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -660,6 +842,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// CMap::FixCameraPartsOnOff: whether a group of parts is in the way of the fixed camera the view is from.
+        /// </summary>
+        public bool IsGroupHidden(string GroupName, Vector3 CameraPosition)
+        {
+            foreach (GridFixedCamera ActiveCamera in ListFixedCamera)
+            {
+                if (Vector3.Distance(ActiveCamera.Position, CameraPosition) < FixedCameraReach)
+                {
+                    return ActiveCamera.ListHiddenGroup.Contains(GroupName);
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

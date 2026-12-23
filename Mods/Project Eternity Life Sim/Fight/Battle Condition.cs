@@ -264,6 +264,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public static class BattleCondition
     {
+        // The roll name of a penalty to every check and DC, as frightened gives.
+        private const string ChecksRollName = "Checks";
+
+        private static readonly string[] ArrayAttributeName = { "STR", "DEX", "CON", "INT", "WIS", "CHA" };
+
         internal static bool IsTimedBySource(string Clock)
         {
             return Clock == "SourceEnd" || Clock == "SourceStart";
@@ -341,12 +346,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Asset.ApplyRules(GivenCondition);
         }
 
-        // What the condition does, apart from how long it lasts.
+        // Whether what gives the condition says itself what it does, apart from how long it lasts, the flags it adds and the creature it protects.
         public static bool HasMechanics(RollCondition Condition)
         {
             return !string.IsNullOrEmpty(Condition.Status) || !string.IsNullOrEmpty(Condition.Circumstance) || Condition.CircumstanceValue > 0 || Condition.Actions > 0 || Condition.FlatCheck > 0
-                || Condition.CastCheck > 0 || Condition.SightCheck > 0 || !string.IsNullOrEmpty(Condition.Flag) || Condition.Speed > 0 || Condition.LosesReaction || Condition.Help
-                || Condition.PreventsActions || Condition.EndsOnDamage || Condition.Weight > 0f || !string.IsNullOrEmpty(Condition.WeaknessTypes) || Condition.NoHostileActionsAgainstSource;
+                || Condition.CastCheck > 0 || Condition.SightCheck > 0 || Condition.Speed > 0 || Condition.LosesReaction || Condition.Help
+                || Condition.PreventsActions || Condition.EndsOnDamage || Condition.Weight > 0f || !string.IsNullOrEmpty(Condition.WeaknessTypes);
         }
 
         public static bool Listed(string List, string Name)
@@ -366,6 +371,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // True when a condition's list of rolls counts for the roll: it names the roll, or it names every check and the roll isn't an attribute, whose penalty also lowers damage.
+        public static bool AffectsRoll(string List, string Roll)
+        {
+            return Listed(List, Roll) || (Listed(List, ChecksRollName) && Array.IndexOf(ArrayAttributeName, Roll) < 0);
         }
 
         public static bool Harms(RollCondition Condition)

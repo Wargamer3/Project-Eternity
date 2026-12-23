@@ -12,6 +12,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static readonly string[] ArrayPhysicalType = { "Bludgeoning", "Piercing", "Slashing" };
         private static readonly string[] ArrayEnergyType = { "Acid", "Cold", "Electricity", "Fire", "Force", "Sonic", "Vitality", "Void" };
+        private static readonly string[] ArrayOtherType = { "Bleed", "Mental", "Poison", "Spirit" };
+        // What a resistance against the damage of spells is listed as, whatever the type of that damage.
+        public const string Spells = "Spells";
+        // What a resistance against the damage of critical hits, or against precision damage, is listed as.
+        public const string CriticalHits = "Critical Hits";
+        public const string Precision = "Precision";
 
         public static bool Covers(string ListedType, string DamageType)
         {
@@ -31,6 +37,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // True for the name of a type of damage, such as Fire, and false for one of another trait, such as Water.
+        public static bool IsDamageType(string TypeName)
+        {
+            return IsListed(ArrayPhysicalType, TypeName) || IsListed(ArrayEnergyType, TypeName) || IsListed(ArrayOtherType, TypeName);
         }
 
         // True when one of the types, separated by |, covers the damage type.

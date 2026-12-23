@@ -468,7 +468,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Weapon MainWeapon;
         public Weapon SubWeapon;
         private readonly MonsterScriptMachine Machine;
-        public readonly ActionMotion Motion;
+        public ActionMotion Motion;
         private readonly CharacterModel BodyModel;
         private CharacterModel MainWeaponModel;
         private CharacterModel SubWeaponModel;
@@ -481,7 +481,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly ActionPalette Palette;
         private readonly List<Vector3> ListSpherePosition;
         private readonly List<float> ListSphereSize;
-        private readonly ActionSoundCues SoundCues;
+        private ActionSoundCues SoundCues;
 
         /// <summary>
         /// The parts hung from the character's chain, in its order (none for Max and Monica, whose weapons are hung apart).
@@ -2122,6 +2122,57 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// LoadExMotion: the motions of another pack after the character's own.
+        /// </summary>
+        public void AddMotions(StoryEventPack Pack)
+        {
+            List<MonsterMotion> ListMotion = new List<MonsterMotion>(Character.ListMotion);
+            ListMotion.AddRange(Pack.ListMotion);
+            List<string> ListMotionName = new List<string>(Character.ListMotionName);
+            ListMotionName.AddRange(Pack.ListMotionName);
+            List<ActionSoundCue> ListSoundCue = new List<ActionSoundCue>(Character.ListSoundCue);
+            ListSoundCue.AddRange(Pack.ListSoundCue);
+            Motion = new ActionMotion(ListMotion, ListMotionName);
+            SoundCues = new ActionSoundCues(ListSoundCue);
+        }
+
+        /// <summary>
+        /// EditMoveChara for Max with a rod: one move, its fall kept from tick to tick.
+        /// </summary>
+        public void MoveAngler(Vector3 Movement, float NewFacing, DungeonCollision Collision)
+        {
+            OldPosition = Position;
+            Facing = NewFacing;
+            Velocity = Movement;
+            Position = MoveCheck(Movement, Collision);
+            if (IsLanded)
+            {
+                Velocity.Y = 0f;
+            }
+        }
+
+        /// <summary>
+        /// CCharacter2::Step for Max with a rod: his motion with its sounds and the dust of his steps.
+        /// </summary>
+        public void StepAnglerMotion()
+        {
+            StepMotion();
+            StepFootEffect();
+        }
+
+        /// <summary>
+        /// DrawHamon and DrawSplash: a ripple or a splash on the water, of a size.
+        /// </summary>
+        public void ShowWaterEffect(string EffectName, Vector3 EffectPosition, float Scale)
+        {
+            ActionEffect WaterEffect = CreateEffectAt(EffectName, EffectPosition);
+            if (WaterEffect != null)
+            {
+                WaterEffect.WorkVector2 = new Vector3(Scale);
+            }
+        }
+
+        /// <summary>
         /// CActionChara::StepParam: the move starts each tick from nothing sideways, then gains the script's push (_SET_BLOW_MOVE) and
         /// knock-back (_BLOW_START), each slowing by its decay until its time runs out; then the timers count down and the palette flash steps.
         /// </summary>
@@ -2404,7 +2455,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The world of a frame of the chain for the current pose, or false.
         /// </summary>
-        private bool GetObjectWorld(string FrameName, out Matrix FrameWorld)
+        public bool GetObjectWorld(string FrameName, out Matrix FrameWorld)
         {
             FrameWorld = World;
             if (FrameName == null)

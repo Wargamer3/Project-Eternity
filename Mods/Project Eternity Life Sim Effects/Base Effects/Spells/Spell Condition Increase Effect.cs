@@ -93,7 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Condition")]
-        [Description("How much its value goes up.")]
+        [Description("How much its value goes up. Negative to lower it: it ends once its value would be 0.")]
         [DefaultValue(1)]
         public int Increase
         {

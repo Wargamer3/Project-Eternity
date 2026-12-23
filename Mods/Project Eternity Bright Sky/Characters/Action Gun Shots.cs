@@ -35,6 +35,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             public Vector3 Direction;
             public Vector3 TargetPosition;
             public int TargetNumber;
+
+            /// <summary>
+            /// A monster shot it: it homes on the player.
+            /// </summary>
+            public bool IsAimedAtPlayer;
             public float Speed;
             public float SpeedAdd;
             public float SpeedMaximum;
@@ -557,6 +562,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                 }
 
+                if (Shot.IsAimedAtPlayer)
+                {
+                    Shot.TargetPosition = Monsters.GetTarget(ActionCollisionPrimitive.PlayerCharacterId).GetEntryPosition(ActionEntryObject.GroupTarget);
+                }
+
                 Vector3 ToTarget = GetNormal(Shot.TargetPosition - Shot.Position);
                 Vector3 Gap = ToTarget - Shot.Direction;
                 if (Gap.Length() < HomingTurn)
@@ -649,6 +659,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static void SetPosition(TrailShot Shot, Vector3 Start, Vector3 Target, Vector3 Direction)
         {
             Shot.TargetNumber = -1;
+            Shot.IsAimedAtPlayer = false;
             Shot.Primitive = null;
             Shot.Position = Start;
             Shot.TargetPosition = Target;

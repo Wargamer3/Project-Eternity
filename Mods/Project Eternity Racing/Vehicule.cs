@@ -32,6 +32,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
         /// Inside a smoke screen, set each update by the race's smoke screens. A bot in the smoke takes no combat actions.
         /// </summary>
         public bool IsInSmoke;
+        /// <summary>
+        /// A hidden ship is not drawn, the ghost that fades away near the player's ship.
+        /// </summary>
+        public bool IsHidden;
         public readonly VampireDrain Drain;
         /// <summary>
         /// How built the ship looks, from 0 to 1: a reset takes it apart, then builds it again.

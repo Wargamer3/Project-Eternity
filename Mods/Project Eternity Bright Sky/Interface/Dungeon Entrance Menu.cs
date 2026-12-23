@@ -80,7 +80,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The message window's text line (CommonMenuMes2: text_y 0x158, centred on 0x148) and its frame, as the stay frame draws it.
         /// </summary>
-        private const int MessageY = 0x158;
+        private const int MessageY = 0x158 + 10;
         private const int MessageCenterX = 0x148;
         private const int MessageFrameX = 16;
         private const int MessageFrameY = 14;
@@ -637,7 +637,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     FrameSheet.Height, Color.White);
             }
 
-            Interface.FillBox(g, 0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight, BrightSkyInterface.GetColor(10, 10, 10, (Alpha * 4) >> 7));
+            Interface.FillBox(g, 0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight, BrightSkyInterface.GetPlainColor(10, 10, 10, (Alpha * 4) >> 7));
         }
 
         /// <summary>
@@ -720,11 +720,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// CommonMenuMes2 in its stay frame: the message centred on 0x148 at 0x158.
+        /// CommonMenuMes2 in its stay frame: the message centred on 0x148 at 0x158, in the middle of 2 rows.
         /// </summary>
         private void DrawMessage(CustomSpriteBatch g, string Text, int Alpha)
         {
-            GaijiTextStyle Style = GaijiFont.MenuStyle;
+            GaijiTextStyle Style = GaijiFont.EntranceStyle;
             int TextWidth = Interface.Font.MeasureWidth(Text, Style);
             int TextX = MessageCenterX - Style.CharWidth / 2 - TextWidth / 2;
             Interface.DrawWindow(g, TextX - MessageFrameX, MessageY - MessageFrameY, TextWidth + MessageFrameX * 2, Style.CharHeight + MessageFrameY * 2,

@@ -14,9 +14,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetDC(Defender, Save, 0, 0);
         }
 
-        public static int GetManeuverDC(PlayerCharacter Defender, string Save)
+        // ManeuverName: Shove, Reposition, Grapple, Trip or Disarm. A bonus can count against every maneuver, or against one of them, as Trip DC.
+        public static int GetManeuverDC(PlayerCharacter Defender, string Save, string ManeuverName)
         {
-            return GetDC(Defender, Save, Defender.ActiveSpells.GetBonus("Status", ManeuverDefenseRoll), Defender.ActiveSpells.GetBonus("Circumstance", ManeuverDefenseRoll));
+            return GetDC(Defender, Save, GetManeuverBonus(Defender, "Status", ManeuverName), GetManeuverBonus(Defender, "Circumstance", ManeuverName));
+        }
+
+        private static int GetManeuverBonus(PlayerCharacter Defender, string Kind, string ManeuverName)
+        {
+            CharacterActiveSpells Spells = Defender.ActiveSpells;
+            return Math.Max(Spells.GetBonus(Kind, ManeuverDefenseRoll), Spells.GetBonus(Kind, ManeuverName + " DC"));
         }
 
         // StatusBonus and CircumstanceBonus: bonuses to this DC only, which don't stack with those to the save of the same kind.

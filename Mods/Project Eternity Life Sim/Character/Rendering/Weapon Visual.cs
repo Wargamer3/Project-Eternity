@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json.Nodes;
 using ProjectEternity.Core;
@@ -21,9 +22,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float OffsetX { get; set; }
         public float OffsetY { get; set; }
         public float OffsetZ { get; set; }
+        // It has cords or a chain instead of a haft. Only the looks of the groups set it.
+        public bool HangsFromHand;
+        // The weapon file that a creature's strike is named after is made for two hands, which the strike itself doesn't say.
+        public bool TakesBothHands;
 
         GltfModel LastBody;
         NodeInstance Hand;
+        private WeaponVisual LeftHandVisual;
 
 
 
@@ -54,6 +60,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        public bool IsInRightHand()
+        {
+            return IsOnBone("RightHand");
+        }
+
+        // True for a launcher on the back or on the forearm, which leaves the hands empty.
+        public bool IsWorn()
+        {
+            return !IsOnBone("RightHand") && !IsOnBone("LeftHand");
+        }
+
+        private bool IsOnBone(string Name)
+        {
+            return BoneName == Name || BoneName.EndsWith(":" + Name, StringComparison.Ordinal);
+        }
+
+        // The same weapon in the left hand, as a mirror shows it. The turns are the ones of the right hand in that mirror.
+        public WeaponVisual GetLeftHandVisual()
+        {
+            if (LeftHandVisual == null)
+            {
+                LeftHandVisual = Copy();
+                LeftHandVisual.BoneName = BoneName.Replace("Right", "Left");
+                LeftHandVisual.Pitch = -Pitch;
+                LeftHandVisual.Yaw = 180f - Yaw;
+                LeftHandVisual.OffsetX = -OffsetX;
+            }
+
+            return LeftHandVisual;
+        }
+
         public WeaponVisual Copy()
         {
             return new WeaponVisual
@@ -67,6 +104,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 OffsetX = OffsetX,
                 OffsetY = OffsetY,
                 OffsetZ = OffsetZ,
+                HangsFromHand = HangsFromHand,
+                TakesBothHands = TakesBothHands,
             };
         }
 
@@ -183,6 +222,118 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DrawAt(Resources, View, Projection, World, Light, 1f);
         }
 
+        // Draws a bow whose string is pulled. Fingers: where they hold it, in the units of the model.
+        public void DrawPulled(LifeSimRenderResources Resources, Matrix View, Matrix Projection, Matrix World, ModelLight Light, float Opacity, Vector3 Fingers)
+        {
+            // Every bow in sight is drawn with the same model.
+            LifeSimModel Bow = GetModel(Resources);
+            BowString.Pull(Bow, new System.Numerics.Vector3(Fingers.X, Fingers.Y, Fingers.Z));
+            DrawAt(Resources, View, Projection, World, Light, Opacity);
+            BowString.Release(Bow);
+        }
+
+        // True for the model of a bow whose string moves.
+        public bool HasString(LifeSimRenderResources Resources)
+        {
+            return IsGltf() && BowString.HasString(GetModel(Resources));
+        }
+
+        // The middle of the string of a bow at rest, in the units of the model.
+        public Vector3 GetStringMiddle(LifeSimRenderResources Resources)
+        {
+            System.Numerics.Vector3 Middle = BowString.GetMiddle(GetModel(Resources));
+            return new Vector3(Middle.X, Middle.Y, Middle.Z);
+        }
+
+        // How long the glTF model is from its lowest point to its tip, in its own units.
+        public float GetModelLength(LifeSimRenderResources Resources)
+        {
+            return GetModel(Resources).GetUnskinnedHeight();
+        }
+
+        // The box around the model, in its own units.
+        public BoundingBox GetModelBounds(LifeSimRenderResources Resources)
+        {
+            BoundingBox ModelBounds;
+            if (!Resources.DicWeaponBoundsByModelPath.TryGetValue(ModelPath, out ModelBounds))
+            {
+                List<Vector3> ListPoint = new List<Vector3>();
+                if (IsGltf())
+                {
+                    BoundingBox Everything = new BoundingBox(new Vector3(float.MinValue), new Vector3(float.MaxValue));
+                    GetModel(Resources).CopyBodyContactTriangles(ListPoint, Matrix.Identity, Everything);
+                }
+                else
+                {
+                    GetFbxModel(Resources).CollectTriangles(ListPoint, new List<int>());
+                }
+
+                ModelBounds = BoundingBox.CreateFromPoints(ListPoint);
+                Resources.DicWeaponBoundsByModelPath.Add(ModelPath, ModelBounds);
+            }
+
+            return ModelBounds;
+        }
+
+        // True for a gun whose model has the node where its fire comes out. One that shoots with air or with a spring has none.
+        public bool HasMuzzle(LifeSimRenderResources Resources)
+        {
+            return IsGltf() && FindMuzzle(Resources) != null;
+        }
+
+        // The mouth of the barrel in the model, with +Y along the barrel. Its scale is the size of the fire.
+        public Matrix GetMuzzle(LifeSimRenderResources Resources)
+        {
+            System.Numerics.Matrix4x4 Muzzle = FindMuzzle(Resources).ModelMatrix;
+            return new Matrix(Muzzle.M11, Muzzle.M12, Muzzle.M13, Muzzle.M14, Muzzle.M21, Muzzle.M22, Muzzle.M23, Muzzle.M24, Muzzle.M31, Muzzle.M32, Muzzle.M33, Muzzle.M34,
+                Muzzle.M41, Muzzle.M42, Muzzle.M43, Muzzle.M44);
+        }
+
+        private NodeInstance FindMuzzle(LifeSimRenderResources Resources)
+        {
+            foreach (NodeInstance ActiveNode in GetModel(Resources).Armature.LogicalNodes)
+            {
+                if (ActiveNode.Name == "Muzzle")
+                {
+                    return ActiveNode;
+                }
+            }
+
+            return null;
+        }
+
+        private bool IsGltf()
+        {
+            return Path.GetExtension(ModelPath).Equals(".glb", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private LifeSimModel GetModel(LifeSimRenderResources Resources)
+        {
+            LifeSimModel Model;
+            if (!Resources.DicWeaponModel.TryGetValue(ModelPath, out Model))
+            {
+                string FilePath = Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", ModelPath);
+                GltfModelImportOptions Options = new GltfModelImportOptions { UseRigidLighting = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset };
+                Model = new LifeSimModel(Resources.Device, Resources.Content, FilePath, Options);
+                Model.CharacterDraw = true;
+                Resources.DicWeaponModel.Add(ModelPath, Model);
+            }
+
+            return Model;
+        }
+
+        private FbxModel GetFbxModel(LifeSimRenderResources Resources)
+        {
+            FbxModel FbxWeapon;
+            if (!Resources.DicWeaponFbxModel.TryGetValue(ModelPath, out FbxWeapon))
+            {
+                FbxWeapon = new FbxModel(Resources.Device, Resources.Content, Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", ModelPath));
+                Resources.DicWeaponFbxModel.Add(ModelPath, FbxWeapon);
+            }
+
+            return FbxWeapon;
+        }
+
         // Below 1, a glTF weapon is drawn in a screen pattern as the body that holds it, and an FBX one is blended at that opacity. 1 draws all of it.
         public void DrawAt(LifeSimRenderResources Resources, Matrix View, Matrix Projection, Matrix World, ModelLight Light, float Opacity)
         {
@@ -191,30 +342,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            GraphicsDevice Device = Resources.Device;
-            if (Path.GetExtension(ModelPath).Equals(".glb", StringComparison.OrdinalIgnoreCase))
+            if (IsGltf())
             {
-                LifeSimModel Model;
-                if (!Resources.DicWeaponModel.TryGetValue(ModelPath, out Model))
-                {
-                    string FilePath = Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", ModelPath);
-                    Model = new LifeSimModel(Device, Resources.Content, FilePath, new GltfModelImportOptions { UseRigidLighting = true, SkinnedEffectAsset = LifeSimModelLighting.ShaderAsset });
-                    Model.CharacterDraw = true;
-                    Resources.DicWeaponModel.Add(ModelPath, Model);
-                }
+                LifeSimModel Model = GetModel(Resources);
                 Model.Light = Light;
                 Model.SetOpacity(Opacity);
                 Model.Draw(View, Projection, World);
                 return;
             }
-        
-        
-            FbxModel FbxWeapon;
-            if (!Resources.DicWeaponFbxModel.TryGetValue(ModelPath, out FbxWeapon))
-            {
-                FbxWeapon = new FbxModel(Device, Resources.Content, Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", ModelPath));
-                Resources.DicWeaponFbxModel.Add(ModelPath, FbxWeapon);
-            }
+
+            FbxModel FbxWeapon = GetFbxModel(Resources);
             FbxWeapon.Light = Light;
             FbxWeapon.Opacity = Opacity;
             FbxWeapon.Draw(View, Projection, World);

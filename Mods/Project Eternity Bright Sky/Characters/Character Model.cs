@@ -79,6 +79,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Dictionary<int, System.Numerics.Matrix4x4> DicNodeTurn;
 
         /// <summary>
+        /// The frames that face the camera, by node index, whether each turns about the vertical only, and those turned for the last picture.
+        /// </summary>
+        private readonly Dictionary<int, bool> DicUprightByBillboard;
+        private readonly List<int> ListFacingNodeIndex;
+
+        /// <summary>
         /// Each node's own matrix in the file, before any motion, by node index.
         /// </summary>
         private readonly System.Numerics.Matrix4x4[] ArrayRestLocal;
@@ -255,6 +261,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListMotionDuration = new List<float>();
             ListBlendSample = new List<Animated3DModel.AnimationPoseSample>();
             DicNodeTurn = new Dictionary<int, System.Numerics.Matrix4x4>();
+            DicUprightByBillboard = new Dictionary<int, bool>();
+            ListFacingNodeIndex = new List<int>();
             DicMaterialIndexByNodeName = new Dictionary<string, List<int>>();
             SetSharedMaterialNodeName = new HashSet<string>();
             ListShrunkNodeIndex = new List<int>();
@@ -294,6 +302,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Node SceneNode = ListSceneNode[N];
                 ArrayRestLocal[N] = SceneNode.LocalMatrix;
+                if (ModelBillboards.IsBillboard(SceneNode))
+                {
+                    DicUprightByBillboard.Add(N, ModelBillboards.IsUpright(SceneNode));
+                }
+
                 ArrayParentIndex[N] = -1;
                 if (SceneNode.VisualParent != null)
                 {
@@ -720,6 +733,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Model.SetNodeTurns(DicNodeTurn);
             }
+        }
+
+        /// <summary>
+        /// GetBBoardMatrix: the frames with a billboard code turned toward the camera, for the model posed and about to be drawn at World.
+        /// </summary>
+        public void FaceCamera(Matrix World, Matrix View)
+        {
+            if (DicUprightByBillboard.Count == 0)
+            {
+                return;
+            }
+
+            foreach (int FacingNodeIndex in ListFacingNodeIndex)
+            {
+                DicNodeTurn.Remove(FacingNodeIndex);
+            }
+
+            ListFacingNodeIndex.Clear();
+            Model.SetNodeTurns(DicNodeTurn);
+            Vector3 Eye = Matrix.Invert(View).Translation;
+            Dictionary<int, System.Numerics.Matrix4x4> DicFacingTurn = new Dictionary<int, System.Numerics.Matrix4x4>();
+            foreach (KeyValuePair<int, bool> ActiveBillboard in DicUprightByBillboard)
+            {
+                Matrix NodeWorld = GetNodeMatrix(ActiveBillboard.Key) * World;
+                System.Numerics.Matrix4x4 InverseWorld;
+                if (!DicNodeTurn.ContainsKey(ActiveBillboard.Key) && System.Numerics.Matrix4x4.Invert(NodeWorld.ToNumerics(), out InverseWorld))
+                {
+                    DicFacingTurn.Add(ActiveBillboard.Key, ModelBillboards.GetFacingWorld(NodeWorld, Eye, ActiveBillboard.Value).ToNumerics() * InverseWorld);
+                }
+            }
+
+            foreach (KeyValuePair<int, System.Numerics.Matrix4x4> ActiveTurn in DicFacingTurn)
+            {
+                DicNodeTurn.Add(ActiveTurn.Key, ActiveTurn.Value);
+                ListFacingNodeIndex.Add(ActiveTurn.Key);
+            }
+
+            Model.SetNodeTurns(DicNodeTurn);
         }
 
         /// <summary>

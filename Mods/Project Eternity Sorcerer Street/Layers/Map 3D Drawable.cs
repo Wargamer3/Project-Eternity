@@ -582,12 +582,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Visible3DPosition = new Vector3(PlatformCursorPosition.X, PlatformCursorPosition.Z, PlatformCursorPosition.Y);
             }
 
-            Vector3 Position2D = GameScreen.GraphicsDevice.Viewport.Project(Visible3DPosition, PolygonEffect.Projection, PolygonEffect.View, Matrix.Identity);
+            Vector3 Position2D = GetScreenPosition(Visible3DPosition, PolygonEffect.View);
 
             BaseMenuPosition.X = (int)Position2D.X;
             BaseMenuPosition.Y = (int)Position2D.Y;
 
             return BaseMenuPosition;
+        }
+
+        private Vector3 GetScreenPosition(Vector3 WorldPosition, Matrix View)
+        {
+            Viewport ScreenViewport = new Viewport(0, 0, Constants.Width, Constants.Height);
+            return ScreenViewport.Project(WorldPosition, PolygonEffect.Projection, View, Matrix.Identity);
         }
 
         public Vector3 Get3DPositionFromMouse(int MouseX, int MouseY)
@@ -943,7 +949,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
             g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
-            foreach (SorcererStreetMutator ActiveMutator in Map.ListActiveMutator)
+            foreach (BoardMutator ActiveMutator in Map.ListActiveMutator)
             {
                 ActiveMutator.DrawBoardModels(View, PolygonEffect.Projection);
             }
@@ -1275,7 +1281,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 TerrainSorcererStreet ActiveTerrain = Map.GetTerrain(CurrentPosition);
                 CurrentPosition = ActiveTerrain.WorldPosition;
                 Vector3 Visible3DPosition = new Vector3(CurrentPosition.X + 0.7f * Map.TileSize.X, DefendingTerrain.DefendingCreature.GamePiece.Z + 1, CurrentPosition.Y + 0.7f * Map.TileSize.Y);
-                Vector3 Position2D = g.GraphicsDevice.Viewport.Project(Visible3DPosition, PolygonEffect.Projection, View, Matrix.Identity);
+                Vector3 Position2D = GetScreenPosition(Visible3DPosition, View);
                 g.DrawString(Map.fntNonDemoDamage, ActiveTerrain.CurrentToll.ToString(), new Vector2(Position2D.X, Position2D.Y), Color.White);
             }
         }
@@ -1360,7 +1366,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Vector3 Visible3DPosition = new Vector3(DamageNumber.Value.X, DamageNumber.Value.Z * Map.LayerHeight, DamageNumber.Value.Y);
                 Vector3 Position = new Vector3(Visible3DPosition.X * Map.TileSize.X, Visible3DPosition.Y + 16, Visible3DPosition.Z * Map.TileSize.Y);
 
-                Vector3 Position2D = g.GraphicsDevice.Viewport.Project(Position, PolygonEffect.Projection, View, Matrix.Identity);
+                Vector3 Position2D = GetScreenPosition(Position, View);
                 g.DrawString(Map.fntNonDemoDamage, DamageNumber.Key, new Vector2(Position2D.X, Position2D.Y), Color.White);
             }
         }

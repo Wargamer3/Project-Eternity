@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ProjectEternity.Editors.BrightSkyDungeonEditor</RootNamespace>
+    <AssemblyName>Project Eternity Bright Sky Dungeon Editor</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Editors\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Core\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
+    <ProjectReference Include="..\..\..\Mods\Project Eternity Bright Sky\Project Eternity Bright Sky.csproj" />
+    <ProjectReference Include="..\..\Project Eternity Base Editor\Project Eternity Base Editor.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared Controls\Check Row.cs" Link="Shared Controls\Check Row.cs" />
+    <Compile Include="..\Shared Controls\Choice Row.cs" Link="Shared Controls\Choice Row.cs" />
+    <Compile Include="..\Shared Controls\Content File.cs" Link="Shared Controls\Content File.cs" />
+    <Compile Include="..\Shared Controls\Element Changed Event Args.cs" Link="Shared Controls\Element Changed Event Args.cs" />
+    <Compile Include="..\Shared Controls\Element Column.cs" Link="Shared Controls\Element Column.cs" />
+    <Compile Include="..\Shared Controls\Element List.cs" Link="Shared Controls\Element List.cs" />
+    <Compile Include="..\Shared Controls\Element Page.cs" Link="Shared Controls\Element Page.cs" />
+    <Compile Include="..\Shared Controls\Element Row.cs" Link="Shared Controls\Element Row.cs" />
+    <Compile Include="..\Shared Controls\Element Section.cs" Link="Shared Controls\Element Section.cs" />
+    <Compile Include="..\Shared Controls\Element Source.cs" Link="Shared Controls\Element Source.cs" />
+    <Compile Include="..\Shared Controls\Field Context.cs" Link="Shared Controls\Field Context.cs" />
+    <Compile Include="..\Shared Controls\Field Group.cs" Link="Shared Controls\Field Group.cs" />
+    <Compile Include="..\Shared Controls\Field Page.cs" Link="Shared Controls\Field Page.cs" />
+    <Compile Include="..\Shared Controls\Field Panel.cs" Link="Shared Controls\Field Panel.cs" />
+    <Compile Include="..\Shared Controls\Field Row.cs" Link="Shared Controls\Field Row.cs" />
+    <Compile Include="..\Shared Controls\File List Row.cs" Link="Shared Controls\File List Row.cs" />
+    <Compile Include="..\Shared Controls\Flag List Row.cs" Link="Shared Controls\Flag List Row.cs" />
+    <Compile Include="..\Shared Controls\Help Label.cs" Link="Shared Controls\Help Label.cs" />
+    <Compile Include="..\Shared Controls\List Text.cs" Link="Shared Controls\List Text.cs" />
+    <Compile Include="..\Shared Controls\Model File.cs" Link="Shared Controls\Model File.cs" />
+    <Compile Include="..\Shared Controls\Motion Fields.cs" Link="Shared Controls\Motion Fields.cs" />
+    <Compile Include="..\Shared Controls\Number Array Row.cs" Link="Shared Controls\Number Array Row.cs" />
+    <Compile Include="..\Shared Controls\Number Box.cs" Link="Shared Controls\Number Box.cs" />
+    <Compile Include="..\Shared Controls\Number List Row.cs" Link="Shared Controls\Number List Row.cs" />
+    <Compile Include="..\Shared Controls\Number Row.cs" Link="Shared Controls\Number Row.cs" />
+    <Compile Include="..\Shared Controls\Property Page.cs" Link="Shared Controls\Property Page.cs" />
+    <Compile Include="..\Shared Controls\Property View.cs" Link="Shared Controls\Property View.cs" />
+    <Compile Include="..\Shared Controls\Text Row.cs" Link="Shared Controls\Text Row.cs" />
+    <Compile Include="..\Shared Controls\Texture Group Columns.cs" Link="Shared Controls\Texture Group Columns.cs" />
+    <Compile Include="..\Shared Controls\Value List Row.cs" Link="Shared Controls\Value List Row.cs" />
+    <Compile Include="Clown Item Number.cs" />
+    <Compile Include="Clown Item Number Converter.cs" />
+    <Compile Include="Dark Cloud 2 Dungeon Editor.cs" />
+    <Compile Include="Dark Cloud 2 Dungeon Editor.Designer.cs" DependentUpon="Dark Cloud 2 Dungeon Editor.cs" />
+    <Compile Include="Dark Cloud 2 Dungeon Fields.cs" />
+    <Compile Include="Dark Cloud 2 Dungeon Source.cs" />
+    <Compile Include="Dungeon Editor.cs" />
+    <Compile Include="Dungeon Editor.Designer.cs" DependentUpon="Dungeon Editor.cs" />
+    <Compile Include="Dungeon Element Source.cs" />
+    <Compile Include="Dungeon Fields.cs" />
+    <Compile Include="First Small Boxes.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+</Project>

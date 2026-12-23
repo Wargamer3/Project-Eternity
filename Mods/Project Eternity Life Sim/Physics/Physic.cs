@@ -799,6 +799,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal ParkourHit SweepParkour(PlayerCharacter Who, Vector3 Feet, Vector3 Displacement, PlayerCharacter PassThrough = null)
         {
+            return SweepBodyAbove(Who, Feet, 0f, Displacement, PassThrough);
+        }
+
+        // Sweeps the part of the body above the height, from its feet up.
+        private ParkourHit SweepBodyAbove(PlayerCharacter Who, Vector3 Feet, float SkippedHeight, Vector3 Displacement, PlayerCharacter PassThrough)
+        {
             ParkourHit Hit = new ParkourHit();
             Hit.Self = DicBodyByCharacter[Who];
             if (PassThrough != null && DicBodyByCharacter.TryGetValue(PassThrough, out BodyHandle PassThroughBody))
@@ -808,8 +814,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             // A small inset avoids treating resting contact as an initial overlap.
             // The live, full-sized cylinder still participates in the physics step.
-            Cylinder Shape = new Cylinder(CharacterRadius - 0.1f, CharacterLength - 0.2f);
-            PhysicSimulation.Sweep(Shape, new RigidPose(Feet + Vector3.UnitY * CharacterCenter), new BodyVelocity(Displacement), 1f, Pool, ref Hit);
+            float SweptLength = CharacterLength - SkippedHeight;
+            Cylinder Shape = new Cylinder(CharacterRadius - 0.1f, SweptLength - 0.2f);
+            Vector3 Center = Feet + Vector3.UnitY * (SkippedHeight + SweptLength * .5f);
+            PhysicSimulation.Sweep(Shape, new RigidPose(Center), new BodyVelocity(Displacement), 1f, Pool, ref Hit);
             return Hit;
         }
 
@@ -955,6 +963,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return new ParkourHit();
             }
             return SweepParkour(Who, GetParkourFeet(Who) + JumpOffset(Who.Position, From), Displacement, PassThrough);
+        }
+
+        // What the body meets when something moves it from a point of the ground to another, as a push: a slope or a step it could walk up doesn't stop it.
+        internal ParkourHit GetGroundTravelHit(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 From, Microsoft.Xna.Framework.Vector3 To, PlayerCharacter PassThrough)
+        {
+            Vector3 Displacement = JumpOffset(From, To);
+            if (Displacement.LengthSquared() < 0.0001f)
+            {
+                return new ParkourHit();
+            }
+
+            return SweepBodyAbove(Who, GetParkourFeet(Who) + JumpOffset(Who.Position, From), CharacterStepHeight, Displacement, PassThrough);
+        }
+
+        // Where the feet rest when the body is set down on the ground within a step of the point, as on a slope. False, and the point itself, when there is none.
+        public bool GetRestingPoint(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 Point, out Microsoft.Xna.Framework.Vector3 RestingPoint)
+        {
+            RestingPoint = Point;
+            ParkourHit Support = new ParkourHit();
+            Support.Self = DicBodyByCharacter[Who];
+            Support.StaticOnly = true;
+            Cylinder Shape = new Cylinder(CharacterRadius - 0.1f, CharacterLength - 0.2f);
+            Vector3 Start = GetParkourFeet(Who) + JumpOffset(Who.Position, Point) + Vector3.UnitY * (CharacterCenter + CharacterStepHeight);
+            PhysicSimulation.Sweep(Shape, new RigidPose(Start), new BodyVelocity(-Vector3.UnitY * (CharacterStepHeight * 2f)), 1f, Pool, ref Support);
+            if (!Support.Hit || Support.Overlap || Support.Normal.Y < .6f)
+            {
+                return false;
+            }
+
+            RestingPoint.Z += CharacterStepHeight * (1f - Support.Fraction * 2f);
+            return true;
         }
 
         internal PlayerCharacter GetCollidingCharacter(CollidableReference Collider)

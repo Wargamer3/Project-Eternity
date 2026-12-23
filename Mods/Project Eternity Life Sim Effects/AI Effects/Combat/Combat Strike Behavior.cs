@@ -14,8 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class CombatStrikeBehavior : CombatTurnBehavior
     {
-        // The share of a hostile's attack rolls, in percent, that a raised shield's +2 circumstance bonus to AC turns into misses.
-        private const int RaisedShieldMissPercent = 10;
+        // The share of a hostile's attack rolls, in percent, that each +1 to AC turns into misses.
+        private const int ArmorMissPercent = 5;
 
         public CombatStrikeBehavior()
             : base("Combat Strike", 40)
@@ -51,7 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Only the extra action of a quickened condition that allows Strikes is left: it Strikes a target in reach, or the turn ends.
             if (Owner.Combat.ActionsLeft <= 0)
             {
-                if (InStrikeRange && !Encounter.NeedsReload(Owner, StrikeWeapon))
+                if (InStrikeRange && StrikeWeapon.Load.IsReady())
                 {
                     ListSteps.Add(new CombatStrikeStep(Owner, Encounter, AITarget, StrikeWeapon));
                 }
@@ -80,6 +80,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
+            CombatCapabilityStep StrikeSpellStep = PlanAIStrikeSpell(AITarget, StrikeWeapon);
+            if (StrikeSpellStep != null)
+            {
+                ListSteps.Add(StrikeSpellStep);
+                return ListSteps;
+            }
+
+            CombatCapabilityStep WeaponStep = PlanAIWeaponCapability(AITarget, StrikeWeapon);
+            if (WeaponStep != null)
+            {
+                ListSteps.Add(WeaponStep);
+                return ListSteps;
+            }
+
             // An attack would end the invisibility cast this turn at once: it waits for the next turn, which opens with an attack on a target off-guard to it.
             if (Owner.ActiveSpells.HasOwnSpellCastThisTurnEndingOnHostileAction())
             {
@@ -100,7 +114,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
-            CombatCapabilityStep DamageStep = PlanAIDamageCapability();
+            CombatCapabilityStep DamageStep = PlanAIDamageCapability(0);
             if (DamageStep != null)
             {
                 ListSteps.Add(DamageStep);
@@ -117,6 +131,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CharacterCapability StrikePairCapability = ChooseAIStrikePair(AITarget);
             if (!InStrikeRange && StrikePairCapability == null)
             {
+                CombatStrikeStep HandThrow = PlanAIHandThrow(AITarget);
+                if (HandThrow != null)
+                {
+                    ListSteps.Add(HandThrow);
+                    return ListSteps;
+                }
+
                 CombatTurnStep BarrierStep = PlanAIBarrierStrike(AITarget);
                 if (BarrierStep != null)
                 {
@@ -134,24 +155,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // After two Strikes, another one takes the full multiple attack penalty and rarely hits. It is still worth it with a weapon that lowers that penalty,
             // such as an agile one, or against a target nearly down. Otherwise the last action steps a ranged attacker out of melee or raises a shield.
-            if (Owner.Combat.StrikesThisTurn >= 2 && !IsThirdStrikeWorthAI(Owner, StrikeWeapon, AITarget))
+            if (Owner.Combat.StrikesThisTurn >= 2 && !StrikeValueAI.IsThirdStrikeWorthAI(Owner, StrikeWeapon, AITarget))
             {
-                CombatTurnStep DefensiveStep = PlanAIDefensiveAction(StrikeWeapon);
-                if (DefensiveStep != null)
+                CombatTurnStep LastStep = PlanAIDefensiveAction(StrikeWeapon);
+                if (LastStep == null && !StrikeWeapon.Load.IsReady())
                 {
-                    ListSteps.Add(DefensiveStep);
+                    LastStep = PlanAILoading(AITarget, StrikeWeapon);
                 }
+
+                if (LastStep != null)
+                {
+                    ListSteps.Add(LastStep);
+                }
+
                 return ListSteps;
             }
 
-            if (Encounter.NeedsReload(Owner, StrikeWeapon))
+            if (!StrikeWeapon.Load.IsReady())
             {
-                ListSteps.Add(new CombatReloadStep(Owner, Encounter));
+                CombatCapabilityStep LoadingStep = PlanAILoading(AITarget, StrikeWeapon);
+                if (LoadingStep != null)
+                {
+                    ListSteps.Add(LoadingStep);
+                }
                 return ListSteps;
             }
 
             ListSteps.Add(new CombatStrikeStep(Owner, Encounter, AITarget, StrikeWeapon));
             return ListSteps;
+        }
+
+        // The action that makes the weapon ready to fire the soonest: its next loaded barrel, or a reload. Null when the owner can't load it.
+        private CombatCapabilityStep PlanAILoading(PlayerCharacter AITarget, Weapon StrikeWeapon)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            CombatCapabilityStep LoadingStep = null;
+            int FewestActions = int.MaxValue;
+            foreach (CharacterCapability EncounterCapability in Encounter.GetCapabilitiesInEncounter(Owner))
+            {
+                if (Owner.Combat.ActionsLeft < EncounterCapability.ActionCost)
+                {
+                    continue;
+                }
+
+                EncounterCapability.Init(Params);
+                AIActionPreview LoadingPreview = GetAIPreview(EncounterCapability, AITarget);
+                if (LoadingPreview.ExpectedLoadedWeapon == StrikeWeapon && LoadingPreview.ExpectedLoadingActions < FewestActions)
+                {
+                    FewestActions = LoadingPreview.ExpectedLoadingActions;
+                    LoadingStep = new CombatCapabilityStep(Owner, Encounter, EncounterCapability, AITarget, null);
+                }
+            }
+
+            return LoadingStep;
         }
 
         /// <summary>
@@ -299,50 +356,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// The multiple attack penalty of the owner's next Strike with the weapon, after the weapon's traits, such as agile, lower it.
-        /// </summary>
-        private static int GetAIStrikePenalty(PlayerCharacter Owner, Weapon StrikeWeapon, int StrikesMade)
-        {
-            int Penalty = PracticeMath.MapPenalty(StrikesMade);
-            StrikeWeapon.EnsureTraits();
-            if (StrikeWeapon.ListTraits == null)
-            {
-                return Penalty;
-            }
-
-            StrikeRoll Roll = new StrikeRoll { Who = Owner, Weapon = StrikeWeapon, StrikesAlreadyMade = StrikesMade, UntypedPenalty = Penalty };
-            LifeSimCombatOperations.RunTraits(StrikeWeapon.ListTraits, Roll);
-            return Roll.UntypedPenalty;
-        }
-
-        // A Strike after the second of the turn is worth it with a weapon that lowers the multiple attack penalty, such as an agile one, or against a target nearly down.
-        private static bool IsThirdStrikeWorthAI(PlayerCharacter Owner, Weapon StrikeWeapon, PlayerCharacter AITarget)
-        {
-            return GetAIStrikePenalty(Owner, StrikeWeapon, 2) < PracticeMath.MapPenalty(2) || IsNearlyDown(AITarget);
-        }
-
-        // How many of the actions given the owner spends on Strikes: up to the second Strike of the turn, or all of them when a third Strike is worth it.
-        private static int GetAIStrikeCount(PlayerCharacter Owner, Weapon StrikeWeapon, PlayerCharacter AITarget, int Actions)
-        {
-            if (IsThirdStrikeWorthAI(Owner, StrikeWeapon, AITarget))
-            {
-                return Actions;
-            }
-
-            return Math.Max(0, Math.Min(Actions, 2 - Owner.Combat.StrikesThisTurn));
-        }
-
-        // A quarter of its Hit Points or less.
-        private static bool IsNearlyDown(PlayerCharacter Target)
-        {
-            return Target != null && Target.CurrentHP * 4 <= Target.MaxHP;
-        }
-
-        /// <summary>
         /// The last action of a turn that has no worthwhile Strike left: a ranged attacker within a hostile's melee reach steps away from it; otherwise a Hide
-        /// when it beats a raised shield, otherwise a raised shield. Null when none applies.
+        /// when it beats a raised shield or a parry, otherwise the best of these. Null when none applies.
         /// Hidden, the owner makes the attacks of each hostile it hid from miss half the time on the DC 11 flat check: a Hide is worth half its chance to succeed.
-        /// A raised shield's +2 to AC turns about 2 attack rolls in 20 into misses.
+        /// Each +1 to AC turns about 1 attack roll in 20 into a miss, and a raised shield gives +2.
         /// </summary>
         private CombatTurnStep PlanAIDefensiveAction(Weapon StrikeWeapon)
         {
@@ -362,19 +379,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int ShieldMissPercent = 0;
             if (CanRaiseShield)
             {
-                ShieldMissPercent = RaisedShieldMissPercent;
+                ShieldMissPercent = Owner.Combat.ShieldBonus * ArmorMissPercent;
+            }
+
+            CharacterCapability ParryCapability = GetAICapability(RaiseWeaponEffect.Name);
+            int ParryMissPercent = 0;
+            if (ParryCapability != null)
+            {
+                ParryMissPercent = GetAIPreview(ParryCapability, Owner).ExpectedArmorBonus * ArmorMissPercent;
             }
 
             CharacterCapability HideCapability = GetAICapability(EncounterHideEffect.Name);
             int HideChance = GetAIHideChance();
-            if (HideCapability != null && HideChance > 0 && HideChance / 2 > ShieldMissPercent)
+            if (HideCapability != null && HideChance > 0 && HideChance / 2 > Math.Max(ShieldMissPercent, ParryMissPercent))
             {
                 return new CombatCapabilityStep(Owner, Encounter, HideCapability, null, null);
             }
 
-            if (CanRaiseShield)
+            if (CanRaiseShield && ShieldMissPercent >= ParryMissPercent)
             {
                 return new CombatRaiseShieldStep(Owner, Encounter);
+            }
+
+            if (ParryCapability != null)
+            {
+                return new CombatCapabilityStep(Owner, Encounter, ParryCapability, Owner, null);
             }
 
             return null;
@@ -598,11 +627,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int StrikesGivenUp = 0;
                 if (StrikeWeapon != null && ProtectionPreview.EndsOnTargetHostileAction)
                 {
-                    StrikesGivenUp = GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft);
+                    StrikesGivenUp = StrikeValueAI.GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft);
                 }
                 else if (StrikeWeapon != null)
                 {
-                    StrikesGivenUp = GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft) - GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft - ActionCost);
+                    StrikesGivenUp = StrikeValueAI.GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft)
+                        - StrikeValueAI.GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft - ActionCost);
                 }
 
                 int StrikeDamage = 0;
@@ -618,6 +648,163 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// A spell that adds damage to the Strikes of the owner or of an ally, such as one that puts a rune on a weapon, when what it adds, no more than the
+        /// Hit Points the hostiles have left, beats what its actions would do now: the Strikes they are given up for, or the best damage a capability deals.
+        /// Null when it has none or the estimate doesn't favor it. StrikeWeapon is null when no Strike reaches the target this turn.
+        /// </summary>
+        private CombatCapabilityStep PlanAIStrikeSpell(PlayerCharacter AITarget, Weapon StrikeWeapon)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            CombatCapabilityStep BestStrikeSpellStep = null;
+            int BestGain = 0;
+            int HostileHitPoints = GetHostileHitPoints();
+            foreach (CharacterCapability EncounterCapability in Owner.GetEncounterCapabilities())
+            {
+                int ActionCost = Owner.Combat.GetDiscountedActionCost(EncounterCapability);
+                if (Owner.Combat.ActionsLeft < ActionCost)
+                {
+                    continue;
+                }
+
+                EncounterCapability.Init(Params);
+                int DamageGivenUp = GetAIStrikeDamageGivenUp(AITarget, StrikeWeapon, ActionCost);
+                foreach (PlayerCharacter AimTarget in Encounter.Fight.Bodies)
+                {
+                    if (AimTarget.CurrentHP <= 0)
+                    {
+                        continue;
+                    }
+
+                    int AddedDamage = Math.Min(HostileHitPoints, GetAIPreview(EncounterCapability, AimTarget).ExpectedAddedStrikeDamage);
+                    if (AddedDamage - DamageGivenUp > BestGain)
+                    {
+                        BestGain = AddedDamage - DamageGivenUp;
+                        BestStrikeSpellStep = new CombatCapabilityStep(Owner, Encounter, EncounterCapability, AimTarget, null);
+                    }
+                }
+            }
+
+            // A capability that deals more is used instead.
+            if (BestStrikeSpellStep == null || PlanAIDamageCapability(BestGain) != null)
+            {
+                return null;
+            }
+
+            return BestStrikeSpellStep;
+        }
+
+        /// <summary>
+        /// An action any creature or the weapon itself gives that makes the owner's Strikes of this turn deal more, as one that sets a modular weapon to a type of damage
+        /// the target doesn't resist, or that draws a bow against a target out of its reach. Null when there is none.
+        /// </summary>
+        private CombatCapabilityStep PlanAIWeaponCapability(PlayerCharacter AITarget, Weapon StrikeWeapon)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            if (AITarget == null)
+            {
+                return null;
+            }
+
+            Weapon CurrentWeapon = StrikeWeapon;
+            if (CurrentWeapon == null)
+            {
+                CurrentWeapon = Encounter.GetAIApproachWeapon(Owner);
+            }
+
+            CombatCapabilityStep BestWeaponStep = null;
+            int BestTurnDamage = StrikeValueAI.GetAITurnDamage(Owner, AITarget, CurrentWeapon, Owner.Combat.ActionsLeft);
+            List<CharacterCapability> ListOwnCapability = new List<CharacterCapability>(Owner.GetEncounterCapabilities());
+            foreach (CharacterCapability EncounterCapability in Encounter.GetCapabilitiesInEncounter(Owner))
+            {
+                if (ListOwnCapability.Contains(EncounterCapability) || EncounterCapability.SourceItem != null || Owner.Combat.ActionsLeft < EncounterCapability.ActionCost)
+                {
+                    continue;
+                }
+
+                EncounterCapability.Init(Params);
+                AIActionPreview WeaponPreview = GetAIPreview(EncounterCapability, AITarget);
+                int ActionsAfter = Owner.Combat.ActionsLeft - EncounterCapability.ActionCost;
+                int TurnDamage = 0;
+                if (WeaponPreview.ExpectedStrikeWeapon != null)
+                {
+                    TurnDamage = StrikeValueAI.GetAITurnDamage(Owner, AITarget, WeaponPreview.ExpectedStrikeWeapon, ActionsAfter);
+                }
+                else if (WeaponPreview.ExpectedAddedStrikeDamage > 0)
+                {
+                    TurnDamage = StrikeValueAI.GetAITurnDamage(Owner, AITarget, CurrentWeapon, ActionsAfter) + WeaponPreview.ExpectedAddedStrikeDamage;
+                }
+
+                if (TurnDamage > BestTurnDamage)
+                {
+                    BestTurnDamage = TurnDamage;
+                    BestWeaponStep = new CombatCapabilityStep(Owner, Encounter, EncounterCapability, AITarget, null);
+                }
+            }
+
+            return BestWeaponStep;
+        }
+
+        /// <summary>
+        /// Throws a melee weapon in hand at a target the owner can't walk to and Strike this turn, when it has another weapon left to fight with. Null when there is none.
+        /// </summary>
+        private CombatStrikeStep PlanAIHandThrow(PlayerCharacter AITarget)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            if (AITarget == null || StrikeValueAI.GetAITurnDamage(Owner, AITarget, Encounter.GetAIApproachWeapon(Owner), Owner.Combat.ActionsLeft) > 0)
+            {
+                return null;
+            }
+
+            List<Weapon> ListHeldWeapon = Owner.Combat.GetHeldWeapons();
+            if (ListHeldWeapon.Count + CarriedWeapons.GetPutAwayWeapons(Owner).Count < 2)
+            {
+                return null;
+            }
+
+            foreach (Weapon HeldWeapon in ListHeldWeapon)
+            {
+                if (HeldWeapon.WeaponType == Weapon.WeaponTypes.Melee && HeldWeapon.CanBeThrown()
+                    && Encounter.IsStrikeTarget(Owner, AITarget, HeldWeapon, new StrikeChoice(false, string.Empty, true, false)))
+                {
+                    return new CombatStrikeStep(Owner, Encounter, AITarget, HeldWeapon, true);
+                }
+            }
+
+            return null;
+        }
+
+        // The average damage of the Strikes the owner gives up this turn when it spends the actions on something else.
+        private int GetAIStrikeDamageGivenUp(PlayerCharacter AITarget, Weapon StrikeWeapon, int ActionCost)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            if (StrikeWeapon == null)
+            {
+                return 0;
+            }
+
+            int StrikesGivenUp = StrikeValueAI.GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft)
+                - StrikeValueAI.GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft - ActionCost);
+            return StrikesGivenUp * StrikeValueAI.GetAIHitDamage(Owner, AITarget, StrikeWeapon, StrikeChoiceAI.GetAIStrikeType(Owner, StrikeWeapon, AITarget));
+        }
+
+        private int GetHostileHitPoints()
+        {
+            int HostileHitPoints = 0;
+            foreach (PlayerCharacter Combatant in Params.Owner.Combat.CombatEncounter.Fight.Bodies)
+            {
+                if (Combatant.CurrentHP > 0 && Params.Owner.Combat.CombatEncounter.Fight.Relations.IsHostile(Params.Owner, Combatant))
+                {
+                    HostileHitPoints += Combatant.CurrentHP;
+                }
+            }
+
+            return HostileHitPoints;
         }
 
         /// <summary>
@@ -646,8 +833,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            int StrikesWithoutSeek = GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft);
-            int StrikesAfterSeek = GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft - 1);
+            int StrikesWithoutSeek = StrikeValueAI.GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft);
+            int StrikesAfterSeek = StrikeValueAI.GetAIStrikeCount(Owner, StrikeWeapon, AITarget, Owner.Combat.ActionsLeft - 1);
             if (StrikesAfterSeek * (100 + GetAISeekChance(Owner, AITarget)) <= StrikesWithoutSeek * 100)
             {
                 return null;
@@ -665,14 +852,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// The capability whose AI preview deals the most damage to a hostile, such as a spell, or null when no capability previews damage.
+        /// The capability whose AI preview deals the most damage to a hostile, such as a spell, or null when none deals more than the damage given.
         /// </summary>
-        private CombatCapabilityStep PlanAIDamageCapability()
+        private CombatCapabilityStep PlanAIDamageCapability(int DamageToBeat)
         {
             PlayerCharacter Owner = Params.Owner;
             OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
             CombatCapabilityStep BestDamageStep = null;
-            int MostDamage = 0;
+            int MostDamage = DamageToBeat;
             foreach (CharacterCapability EncounterCapability in Owner.GetEncounterCapabilities())
             {
                 if (Owner.Combat.ActionsLeft < Owner.Combat.GetDiscountedActionCost(EncounterCapability))

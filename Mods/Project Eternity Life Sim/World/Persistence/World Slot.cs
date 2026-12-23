@@ -58,8 +58,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float DefaultLandmarkReach = 2400f;
         public const float TileMeters = 8f;
         // Format 18 stores the hour, day and weather each saved playtest runs in. Format 19 adds the world logic, format 20 the sea and sky looks,
-        // format 21 the world's weather forecast, format 22 the sea's own colors in place of its look.
-        public const int Format = 22;
+        // format 21 the world's weather forecast, format 22 the sea's own colors in place of its look, format 23 the damage type a dropped weapon is set to.
+        public const int Format = 23;
         internal readonly List<CatalogPlacement> CatalogPlacements;
         internal readonly List<SavedNpcPlaytest> Playtests = new List<SavedNpcPlaytest>();
         internal readonly List<CameraBookmark> ListBookmarks;
@@ -644,7 +644,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (DroppedWeapon SavedWeapon in ListSavedWeapon)
                 {
-                    Chunk.ListDroppedWeapon.Add(new DroppedWeapon(SavedWeapon.Weapon, SavedWeapon.Position));
+                    Chunk.ListDroppedWeapon.Add(new DroppedWeapon(SavedWeapon.Weapon, SavedWeapon.Position, null));
                 }
             }
         }
@@ -673,7 +673,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int W = 0; W < WeaponCount; W++)
                 {
                     Vector3 Position = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
-                    ListSavedWeapon.Add(new DroppedWeapon(CharacterSave.ReadWeapon(BR, null), Position));
+                    ListSavedWeapon.Add(new DroppedWeapon(CharacterSave.ReadWeapon(BR, null), Position, null));
                 }
                 DicDroppedWeaponsByChunk.Add(ChunkKey, ListSavedWeapon);
             }

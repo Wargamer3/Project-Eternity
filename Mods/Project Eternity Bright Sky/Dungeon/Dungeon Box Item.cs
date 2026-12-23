@@ -59,9 +59,61 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(_RefusalRate);
         }
 
+        /// <summary>
+        /// The content folder the paths of a kind are relative to. The Map and the Magical Crystal are items.
+        /// </summary>
+        public static string GetContentPath(BoxItemKinds Kind)
+        {
+            switch (Kind)
+            {
+                case BoxItemKinds.Attachment:
+                    return Attachment.ContentPath;
+
+                case BoxItemKinds.Weapon:
+                    return Weapon.ContentPath;
+
+                default:
+                    return Item.ContentPath;
+            }
+        }
+
+        public static string GetFileExtension(BoxItemKinds Kind)
+        {
+            switch (Kind)
+            {
+                case BoxItemKinds.Attachment:
+                    return Attachment.FileExtension;
+
+                case BoxItemKinds.Weapon:
+                    return Weapon.FileExtension;
+
+                default:
+                    return Item.FileExtension;
+            }
+        }
+
+        /// <summary>
+        /// Whether the item, attachment or weapon the path names is in the content.
+        /// </summary>
+        public bool IsFileFound()
+        {
+            return _Path.Length > 0 && File.Exists(GetContentPath(_Kind) + _Path + GetFileExtension(_Kind));
+        }
+
         public override string ToString()
         {
-            return _Kind + " " + _Path + " (" + _RefusalRate + ")";
+            string ItemText = _Kind + " " + _Path;
+            if (_Path.Length == 0)
+            {
+                ItemText = _Kind + " without a path";
+            }
+
+            if (_RefusalRate > 0)
+            {
+                ItemText += " (refused " + _RefusalRate + "%)";
+            }
+
+            return ItemText;
         }
 
         #region Properties
@@ -83,7 +135,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         [Category("Item"),
         Description("The item, attachment or weapon, relative to its own content folder and without the extension (Toan/Baselard for a weapon)."),
-        DefaultValue("")]
+        DefaultValue(""),
+        TypeConverter(typeof(DungeonBoxItemPathConverter))]
         public string Path
         {
             get

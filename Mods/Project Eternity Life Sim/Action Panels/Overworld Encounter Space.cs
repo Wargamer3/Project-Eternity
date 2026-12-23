@@ -7,8 +7,8 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The space the character goes to, as where its reaction teleports it or where it re-forms after dispersing, or where the zone of its spell goes, shown on the
-    // ground. Escape declines.
+    // The space the character goes to, as where its reaction teleports it or where it re-forms after dispersing, where the zone of its spell goes, or which way its spell
+    // moves a creature, shown on the ground. Escape declines.
     public sealed class ActionPanelOverworldEncounterSpace : OverworldEncounterPanel
     {
         private bool HasSpace;
@@ -48,6 +48,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (HasSpace && Choice.MovedSpell != null)
                 {
                     EncounterSpellZoneOutlines.AddMoved(Choice.MovedSpell, GetCursorGroundForCharacter(), MapManager);
+                }
+
+                if (HasSpace && Choice.MovedCreature != null)
+                {
+                    EncounterSpellZoneOutlines.AddMovement(Choice, GetCursorGroundForCharacter(), MapManager);
                 }
 
                 if (HasSpace && !PointerMiss && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed()))

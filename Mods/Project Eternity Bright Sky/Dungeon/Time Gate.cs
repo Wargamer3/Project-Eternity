@@ -26,14 +26,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// GameObjInfo's time gates, by the number of their map.
         /// </summary>
-        private static readonly int[] ArrayMapNumber = { TownRoom.VillageMap, TownRoom.MallMap, TownRoom.BalanceMap, TownRoom.TempleMap, TownRoom.VeniccioMap, TownRoom.LabMap };
-        private static readonly bool[] ArrayIsRed = { true, false, true, false, true, false };
+        private static readonly int[] ArrayMapNumber = { TownRoom.VillageMap, TownRoom.MallMap, TownRoom.BalanceMap, TownRoom.TempleMap, TownRoom.VeniccioMap, TownRoom.LabMap,
+            TownRoom.HeimRadaMap, TownRoom.WorkshopMap };
+        private static readonly bool[] ArrayIsRed = { true, false, true, false, true, false, true, false };
         private static readonly Vector3[] ArrayPosition =
         {
             new Vector3(-697.8f, 0f, -1087.4f), new Vector3(107.5f, 24.7f, 1527.8f), new Vector3(-741.2f, 1f, -709.9f), new Vector3(-620.5f, 151f, -899.2f),
-            new Vector3(-138.5f, 166f, 1863.7f), new Vector3(160.5f, 287f, 1850.2f)
+            new Vector3(-138.5f, 166f, 1863.7f), new Vector3(160.5f, 287f, 1850.2f), new Vector3(1770.9f, 1f, -417.5f), Vector3.Zero
         };
-        private static readonly float[] ArrayAngle = { 0.22f, -2.85f, -2.59f, 0.5f, -3.08f, 0.5f };
+        private static readonly float[] ArrayAngle = { 0.22f, -2.85f, -2.59f, 0.5f, -3.08f, 0.5f, -1.7f, 0f };
 
         /// <summary>
         /// The gate comes into a map that has one, before the map's script.

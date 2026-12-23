@@ -86,9 +86,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // Closes the menus down to what the player plays with: the character they control or the cursor of the world.
+        // RemoveAllSubActionPanels also closes the panel of the character, for a panel that opens another one in its place.
+        protected void CloseMenus()
+        {
+            while (ListActionMenuChoice.HasSubPanels && !(ListActionMenuChoice.Last() is ActionPanelThirdPersonControlCharacter) && !(ListActionMenuChoice.Last() is ActionPanelLifeCursor))
+            {
+                RemoveFromPanelList(ListActionMenuChoice.Last());
+            }
+        }
+
+        // The overseer that closes the panel plays the cancel sound.
         protected override void OnCancelPanel()
         {
-            MapManager.sndCancel.Play();
         }
     }
     public abstract class ActionPanelLifeSimCharacter : BattleMapActionPanel

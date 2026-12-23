@@ -56,22 +56,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void ToggleLight(CharacterCapability Capability)
         {
             PlayerCharacter LightCarrier = Params.Owner;
-            Item ToggledCopy = LightCarrier.Inventory.ToggleLight(Capability.SourceItem);
-            string Result = " puts out ";
-            if (ToggledCopy.IsLit)
-            {
-                Result = " lights ";
-            }
-
             OverworldEncounter Encounter = LightCarrier.Combat.CombatEncounter;
             if (Encounter == null)
             {
-                LightCarrier.Logs.AddLog(LightCarrier.Name + Result + ToggledCopy.Name + ".");
+                Item ToggledCopy = LightCarrier.Inventory.ToggleLight(Capability.SourceItem);
+                LightCarrier.Logs.AddLog(LightCarrier.Name + GetResultText(ToggledCopy) + ToggledCopy.Name + ".");
                 return;
             }
 
             LightCarrier.Combat.SpendEncounterActions(LightCarrier.Combat.GetDiscountedActionCost(Capability));
-            Encounter.Fight.Report(new CombatLogLine().AddCombatant(LightCarrier).AddText(Result).AddAction(ToggledCopy.Name).AddText("."));
+            Encounter.Fight.StartSequence(new ToggleItemLightAction(Encounter, LightCarrier, Capability), LightCarrier);
+        }
+
+        // What happened to the item, between the name of its carrier and its own in a log line.
+        public static string GetResultText(Item ToggledCopy)
+        {
+            if (ToggledCopy.IsLit)
+            {
+                return " lights ";
+            }
+
+            return " puts out ";
         }
     }
 }

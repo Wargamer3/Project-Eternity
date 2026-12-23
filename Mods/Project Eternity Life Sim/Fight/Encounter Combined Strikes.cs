@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterCombinedStrikes : EncounterSequence
     {
-        public enum Stages { PrepareStrike, RollStrike, ApplyMissedStrike, ApplyCombinedDamage }
+        public enum Stages { StartMotion, WaitForContact, PrepareStrike, RollStrike, ApplyMissedStrike, ApplyCombinedDamage }
 
         // The roll of every Strike that reached its damage roll, in order. Complete once IsComplete is set.
         public readonly List<StrikeRoll> ListRoll;
@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // One entry per natural roll: the Strike whose damage is still to apply, or null when nothing is left to apply.
         private readonly List<StrikeContext> ListRolledStrike;
         private Stages Stage;
+        // The moment the shots reach the target. Null outside of an encounter.
+        private StrikeContact Contact;
         private int NextNaturalIndex;
         private EncounterStrikeRolls StrikeRolls;
         private EncounterStrikeDamage MissedStrikeDamage;
@@ -53,11 +55,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListRolledStrike = new List<StrikeContext>();
             CombinedDamageReactions = new DamageReactions();
             ListFollowUpSequence = new List<EncounterSequence>();
-            Stage = Stages.PrepareStrike;
+            Stage = Stages.StartMotion;
         }
 
         public override void PlayStages()
         {
+            if (Stage == Stages.StartMotion)
+            {
+                if (Attacker.Combat.CombatEncounter != null)
+                {
+                    Contact = Attacker.Combat.CombatEncounter.StartStrikeMotion(Attacker, Target, Attack, true);
+                }
+
+                Stage = Stages.WaitForContact;
+            }
+
+            if (Stage == Stages.WaitForContact)
+            {
+                if (Contact != null && !Contact.IsReached())
+                {
+                    return;
+                }
+
+                Stage = Stages.PrepareStrike;
+            }
+
             while (Stage != Stages.ApplyCombinedDamage)
             {
                 if (Stage == Stages.PrepareStrike)
@@ -156,7 +178,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void KeepRolledStrike()
         {
             StrikeContext RolledStrike = StrikeRolls.Context;
-            if (StrikeRolls.FlatCheckFailed)
+            if (StrikeRolls.IsStrikeLost)
             {
                 EndStrike(null);
                 return;

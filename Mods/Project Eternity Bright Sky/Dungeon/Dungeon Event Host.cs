@@ -294,6 +294,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         Vector3 GetCameraLookAt();
 
         /// <summary>
+        /// MGRotTransPers2D: where the camera shows a point of the world on the 640 by 480 screen, for a speech bubble's tail.
+        /// </summary>
+        Point GetScreenPoint(Vector3 World);
+
+        /// <summary>
+        /// The speech bubble the scripts' message windows draw in, and the file window 2 of a dungeon reads (null without it).
+        /// </summary>
+        MessageBubble GetEventBubble();
+        byte[] GetLegendMessages();
+
+        /// <summary>
         /// _LOAD_SOUND_SET: the sound effects from now on are the set's (sound/set/sndN.snd).
         /// </summary>
         void SetSoundSet(int SoundSet);
@@ -461,6 +472,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The adventure's days (SaveData->GetDay), from 0.
         /// </summary>
         int GetDay();
+
+        /// <summary>
+        /// _PLAY_AMB_BGM, _SET_AMB_VOLF and _STOP_AMB_BGM: ambient sequence Track of the sound set loaded plays, at a share of its default volume.
+        /// </summary>
+        void PlayAmbientMusic(int Track);
+        void SetAmbientMusicVolume(float Volume);
+        void StopAmbientMusic();
 
         /// <summary>
         /// _SET_BGM_VOL: the music's volume as a share of full.

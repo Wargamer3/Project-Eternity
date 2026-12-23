@@ -37,21 +37,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivate(CharacterCapability Capability)
         {
-            PlayerCharacter WeaponUser = Params.Owner;
-            OverworldEncounter Encounter = WeaponUser.Combat.CombatEncounter;
-
-            return Encounter != null && Encounter.GetWeaponActionTargets(WeaponUser, Capability, CreateWeaponActionRules()).Count > 0;
+            return EncounterWeaponMenu.HasChoice(Params, Capability, CreateWeaponActionRules());
         }
 
         public override void ActivateFromMenu(CharacterCapability Capability)
         {
-            Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterWeapon(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
-                Params.Owner.Combat.CombatEncounter, Params.Owner, Capability, CreateWeaponActionRules()));
+            EncounterWeaponMenu.Open(Params, Capability, CreateWeaponActionRules());
         }
 
         /// <summary>
         /// An action on the weapons other combatants hold counts the target of the activation context as a hostile target when it can take one of them.
-        /// The outcome stays unknown for an action on the owner's own weapons or on the ground: the target does not choose the weapon.
+        /// A weapon on the ground is one the owner could Strike the target with once it has it. The outcome stays unknown for an action on the owner's own weapons.
         /// </summary>
         public override bool PreviewForAI()
         {
@@ -59,14 +55,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             OverworldEncounter Encounter = WeaponUser.Combat.CombatEncounter;
             PlayerCharacter Target = Params.ActivationContext.Target;
             EncounterWeaponAction ActionRules = CreateWeaponActionRules();
+            if (_WeaponAction == WeaponActions.PickUp)
+            {
+                EncounterWeaponActionAI.PreviewAIWeaponInHand(Params, ActionRules);
+                return true;
+            }
+
             if (ActionRules.Target != EncounterWeaponAction.Targets.Held || !Encounter.Fight.Relations.IsHostile(WeaponUser, Target))
             {
                 return false;
             }
 
-            if (GetAIWeaponTarget(Encounter, WeaponUser, Params.ActivationContext.ActivatedAction, ActionRules, Target) != null && Params.AIActionPreview.ExpectedHostileTargetCount < 1)
+            if (EncounterWeaponActionAI.GetAIWeaponTarget(Encounter, WeaponUser, Params.ActivationContext.ActivatedAction, ActionRules, Target) != null)
             {
-                Params.AIActionPreview.ExpectedHostileTargetCount = 1;
+                Params.AIActionPreview.ExpectedHostileTargetCount = Math.Max(Params.AIActionPreview.ExpectedHostileTargetCount, 1);
             }
 
             return true;
@@ -74,43 +76,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void ActivateAutomatedAction()
         {
-            PlayerCharacter WeaponUser = Params.Owner;
-            OverworldEncounter Encounter = WeaponUser.Combat.CombatEncounter;
-            CharacterCapability Capability = Params.ActivationContext.ActivatedAction;
-            EncounterWeaponAction ActionRules = CreateWeaponActionRules();
-            EncounterWeaponTarget Selection = GetAIWeaponTarget(Encounter, WeaponUser, Capability, ActionRules, Params.ActivationContext.Target);
-            if (Selection != null)
-            {
-                WeaponUser.Orders.ListCurrentAIObjectiveStep.Add(new CombatWeaponActionStep(WeaponUser, Encounter, Capability, ActionRules, Selection));
-            }
-        }
-
-        /// <summary>
-        /// A weapon the target holds for an action on held weapons, or else the first weapon the action can take, or null.
-        /// </summary>
-        private static EncounterWeaponTarget GetAIWeaponTarget(OverworldEncounter Encounter, PlayerCharacter WeaponUser, CharacterCapability Capability,
-            EncounterWeaponAction ActionRules, PlayerCharacter Target)
-        {
-            List<EncounterWeaponTarget> ListWeaponTarget = Encounter.GetWeaponActionTargets(WeaponUser, Capability, ActionRules);
-            if (ActionRules.Target != EncounterWeaponAction.Targets.Held)
-            {
-                if (ListWeaponTarget.Count == 0)
-                {
-                    return null;
-                }
-
-                return ListWeaponTarget[0];
-            }
-
-            foreach (EncounterWeaponTarget HeldWeaponTarget in ListWeaponTarget)
-            {
-                if (HeldWeaponTarget.Holder == Target)
-                {
-                    return HeldWeaponTarget;
-                }
-            }
-
-            return null;
+            EncounterWeaponActionAI.QueueAIWeaponAction(Params, CreateWeaponActionRules());
         }
 
         public override void OnEquip()
@@ -135,7 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             private readonly string DisarmTraitPath;
 
             public DisarmRules(string AthleticsProficiency, string DisarmTraitPath)
-                : base(Targets.Held)
+                : base(Targets.Held, ManeuverMotion.Disarm)
             {
                 this.AthleticsProficiency = AthleticsProficiency;
                 this.DisarmTraitPath = DisarmTraitPath;
@@ -155,29 +121,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return false;
                 }
                 return GetDisarmWeapon(Character, Target) != null || (AthleticsManeuverRules.HasFreeHand(Fight, Character)
-                    && CombatFrame.Distance(Character, Target) <= PracticeMath.ToUnits(5f + Character.Combat.ReachBonusFeet));
+                    && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null));
             }
 
             public override void Apply(OverworldEncounter Encounter, PlayerCharacter Character, EncounterWeaponTarget Selection)
             {
                 PlayerCharacter Target = Selection.Holder;
+                SpellConjuredWeapon.HurtHandler(Encounter.Fight, Character, Selection.Weapon);
                 Weapon DisarmWeapon = GetDisarmWeapon(Character, Target);
+                if (DisarmWeapon == null)
+                {
+                    WeaponGrip.FreeHand(Character);
+                }
+
                 int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, DisarmWeapon) + Target.Combat.GetWeaponGripPenalty(Selection.Weapon);
                 int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, DisarmWeapon);
-                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", RandomHelper.Next(20) + 1, Bonus, Penalty,
-                    SaveDifficulty.GetManeuverDC(Target, "Reflex"));
+                StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", RandomHelper.Next(20) + 1, Bonus, Penalty,
+                    SaveDifficulty.GetManeuverDC(Target, "Reflex", "Disarm"));
                 Character.Combat.StrikesThisTurn++;
                 Encounter.Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Disarm").AddText(" on ").AddCombatant(Target).AddText("'s ").AddAction(Selection.Weapon.Name).AddText(": ").AddDegree(Degree).AddText("."));
+                AthleticsManeuverRules.OfferTouch(Encounter.Fight, Character, Target, DisarmWeapon, Degree);
                 if (Degree == StrikeDegree.CriticalSuccess)
                 {
+                    Target.Animation.Stagger();
                     if (Encounter.DropHeldWeapon(Target, Selection.Weapon))
                     {
                         Encounter.Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" drops ").AddAction(Selection.Weapon.Name).AddText("."));
+                    }
+                    else
+                    {
+                        Encounter.Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" keeps hold of ").AddAction(Selection.Weapon.Name).AddText("."));
                     }
                 }
                 else if (Degree == StrikeDegree.Success)
                 {
                     Target.Combat.RaiseWeaponGripPenalty(Selection.Weapon, 2);
+                    Target.Animation.Flinch();
                 }
                 else if (Degree == StrikeDegree.CriticalFailure)
                 {
@@ -210,7 +189,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             private bool CanDisarmWith(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
             {
                 return Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Melee && Attack.HasTraitAsset(DisarmTraitPath)
-                    && CombatFrame.Distance(Character, Target) <= PracticeMath.WeaponReach(Attack) + PracticeMath.ToUnits(Character.Combat.ReachBonusFeet);
+                    && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, Attack);
             }
         }
 
@@ -252,13 +231,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override bool CanSelect(Skirmish Fight, PlayerCharacter Character, EncounterWeaponTarget Selection)
             {
-                int Hands = 1;
-                if (Selection.Weapon.HandType == Weapon.HandTypes.TwoHands)
-                {
-                    Hands = 2;
-                }
-                return AthleticsManeuverRules.CountFreeHands(Fight, Character) >= Hands
-                    && Vector3.Distance(Character.Position, CombatFrame.PointForCreature(Character, Selection.Drop.Position, Selection.DropChunk)) <= PracticeMath.ToUnits(5f + Character.Combat.ReachBonusFeet);
+                return AthleticsManeuverRules.CountFreeHands(Fight, Character) >= Selection.Weapon.GetRequiredHandCount()
+                    && Vector3.Distance(Character.Position, CombatFrame.PointForCreature(Character, Selection.Drop.Position, Selection.DropChunk)) <= PracticeMath.ToUnits(MeleeReach.GetFeet(Character, null));
             }
 
             public override void Apply(OverworldEncounter Encounter, PlayerCharacter Character, EncounterWeaponTarget Selection)

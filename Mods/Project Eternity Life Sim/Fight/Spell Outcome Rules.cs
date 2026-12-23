@@ -38,11 +38,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string RedirectsAttackWhen;
         // The lasting spell of the cast these rules belong to.
         public ActiveSpell SourceSpell;
+        // The spell acts at one of its moments, without an action or a reaction of its user, for whom it is no hostile action.
+        public bool ActsByItself;
         // The degree of the result at which the creature gets what the spell gives while it lasts, as a penalty only the enemies that failed their save take.
         // Empty for every creature the spell affects.
         public string LastingEffectWhen;
         // The degree of the result at which the spell ends for the creature, as a haunting it shakes off. Empty for none.
         public string EndsForCreatureWhen;
+        // The degree of the result at which the whole spell ends, its zones and barriers included, as a veil whose creature steps out of it. Empty for none.
+        public string EndsSpellWhen;
+        // The degree of the result at which the creature can't move into the zones of the spell anymore. Empty for none.
+        public string BarsZonesWhen;
+        // The conditions of the spell the creature becomes temporarily immune to once it had them, as one a swarm of fireflies can't blind again.
+        public List<SpellConditionImmunity> ListConditionImmunity;
         // The skill the creature can check instead of its save when its modifier is higher, as Acrobatics to keep its balance on grease. Empty for none.
         public string AlternativeSaveSkill;
         // The spell attack is a melee attack whatever the range of the spell, as that of a shadow beside its target.
@@ -70,6 +78,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<SpellDamageProtection> ListDamageProtection;
         // The resistances the spell gives each creature it reaches for a turn.
         public List<SpellTimedResistance> ListTimedResistance;
+        // The help it gives against persistent damage, and what it does to the afflictions of a creature, on the degree of its result.
+        public List<SpellPersistentRecovery> ListPersistentRecovery;
+        public List<SpellAfflictionChange> ListAfflictionChange;
+        // The types of affliction it draws from the creature to the spell user while it lasts, separated by |. Empty for none.
+        public string DrawnAfflictionTypes;
+        // The penalties to the save against the spell, as positive amounts, and the degrees its result goes up, or down when negative.
+        public int SaveCircumstancePenalty;
+        public int SaveStatusPenalty;
+        public int SaveDegreeChange;
+        // A creature that critically fails its save takes the damage of a failure.
+        public bool CriticalFailureTakesFullDamage;
+        // The lasting spell is Sustained without an action once the damage of the moment is dealt.
+        public bool SustainsSpell;
+        // The degree of the save on which a creature makes the zones of the spell grow. Empty for none.
+        public string ZoneGrowthWhen;
+        public int ZoneGrowthFeet;
+        public int ZoneGrowthMaximumFeet;
+        // The dice of temporary Hit Points the spell user gets for each creature the spell reaches without one of the traits, separated by |. Null for none.
+        public DamagePacket HitPointsPerCreature;
+        public string HitPointsExcludedTraitPaths;
         // What takes the hit of the attack that triggered the spell in the target's place, as a wooden double. Null for none.
         public AttackAbsorber TriggeringAttackAbsorber;
         // The spell attempts to Disarm the creature it reaches with a melee spell attack, and keeps the weapon it knocks away (ActiveSpell.StoredWeapon).
@@ -89,6 +117,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string WorseSaveTraitPaths;
         // The degree of the save at which the creature makes a Strike against itself, such as a cry that drives the creatures it confuses to lash out. Empty for none.
         public string SelfStrikeWhen;
+        // The type of the damage the spell stored that it discharges now at a creature beside the one it affects. Empty when it discharges none.
+        public string DischargedDamageType;
+        // Its user makes a melee Strike against the target as part of the cast, once what lasts has started, as a blow that carries a storm.
+        public bool MakesMeleeStrike;
+        // The unarmed attack the spell gives its user that Grapples the creature the spell acts on. Empty for none.
+        public string GrapplingAttackName;
         public List<SpellForcedMovement> ListForcedMovement;
         // The shares of the hurt the spell user would take that the creature takes instead on the degree of its save, as one that throws itself in front of the blow.
         public List<SpellHurtShare> ListHurtShare;
@@ -117,10 +151,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<SpellUserHitPointsGrant> ListSpellUserHitPoints;
         // The conditions the spell raises on the degree of the save or the attack, as fear that deepens.
         public List<SpellConditionIncrease> ListConditionIncrease;
+        // What a spell attack does once its damage is dealt (SpellAttackAftermath).
+        public List<SpellSplash> ListSplash;
+        public List<SpellAttackSave> ListAttackSave;
         // The barriers the spell raises around a creature on the degree of its save, as a cage.
         public List<SpellBarrierRaise> ListBarrierRaise;
+        // What it gives for a time on the degree of the result, as a bonus for 1 round.
+        public readonly SpellTimedOutcome TimedOutcome;
+        // The degree of the result at which the lasting spell goes on for one more round, up to that many rounds left. Empty for none.
+        public string ExtendsSpellWhen;
+        public int MaximumRoundsLeft;
+        // How long the lasting spell goes on by the degree of the result, as 1 round after a success. Empty when it lasts as its own duration says.
+        public readonly List<SpellResultDuration> ListResultDuration;
+        // The degree of the save at which the creature wastes the hostile action that made the spell ask for it, and that action. Empty and null for none.
+        public string WastesActionWhen;
+        public HostileAction WastedAction;
+        // The degree of the save at which the creature it lasts on is spared from what made the lasting spell react, and the save that creature was about to attempt. Empty
+        // and null for none.
+        public string SparesDefenderWhen;
+        public DefensiveSave SparedSave;
+        // The hurt what it gives for a time waits for, as temporary Hit Points for the creature it leaves standing. Null when that comes at once.
+        public HurtEvent GivesAfterHurt;
+        // The check the spell user makes against each foe the cast reaches, whose degree gives what depends on one. Null for a cast without a check.
+        public SpellUserCheck UserCheck;
         // The area the spell was cast in, whose origin and direction a forced movement can follow. Null for a spell without an area.
         public SpellDamageArea Area;
+        // The area a forced movement is measured from, as a pull toward its center: the area of the cast, or the zone that acts on the creature. Null for one measured
+        // from the spell user.
+        public SpellDamageArea MovementArea;
 
         public SpellOutcomeRules()
         {
@@ -130,17 +188,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AttackAgainstSave = string.Empty;
             LastingEffectWhen = string.Empty;
             EndsForCreatureWhen = string.Empty;
+            EndsSpellWhen = string.Empty;
+            BarsZonesWhen = string.Empty;
+            ZoneGrowthWhen = string.Empty;
+            HitPointsExcludedTraitPaths = string.Empty;
+            FlightIgnoresReactionsWhen = string.Empty;
+            BlocksObservationWhen = string.Empty;
+            ListConditionImmunity = new List<SpellConditionImmunity>();
             AlternativeSaveSkill = string.Empty;
             AttackMisfortuneWhen = string.Empty;
             ShelteringCompanionClassPath = string.Empty;
             WorseSaveTraitPaths = string.Empty;
             SelfStrikeWhen = string.Empty;
+            DischargedDamageType = string.Empty;
             ListForcedMovement = new List<SpellForcedMovement>();
             ListHurtShare = new List<SpellHurtShare>();
             ListMovementHindrance = new List<SpellMovementHindrance>();
             ListAttackBacklash = new List<SpellAttackBacklash>();
             ListDamageProtection = new List<SpellDamageProtection>();
             ListTimedResistance = new List<SpellTimedResistance>();
+            ListPersistentRecovery = new List<SpellPersistentRecovery>();
+            ListAfflictionChange = new List<SpellAfflictionChange>();
+            DrawnAfflictionTypes = string.Empty;
             ListZonePlacement = new List<SpellZonePlacement>();
             ListZoneChange = new List<SpellZoneCreatureChange>();
             ListFall = new List<SpellFall>();
@@ -150,7 +219,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAffliction = new List<SpellAfflictionGrant>();
             ListSpellUserHitPoints = new List<SpellUserHitPointsGrant>();
             ListConditionIncrease = new List<SpellConditionIncrease>();
+            ListSplash = new List<SpellSplash>();
+            ListAttackSave = new List<SpellAttackSave>();
             ListBarrierRaise = new List<SpellBarrierRaise>();
+            TimedOutcome = new SpellTimedOutcome();
+            ListResultDuration = new List<SpellResultDuration>();
+            ExtendsSpellWhen = string.Empty;
+            WastesActionWhen = string.Empty;
+            SparesDefenderWhen = string.Empty;
         }
 
         public void Clear()
@@ -169,8 +245,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RedirectsAttackWhen = string.Empty;
             AttackAgainstSave = string.Empty;
             SourceSpell = null;
+            ActsByItself = false;
             LastingEffectWhen = string.Empty;
             EndsForCreatureWhen = string.Empty;
+            EndsSpellWhen = string.Empty;
+            BarsZonesWhen = string.Empty;
+            ListConditionImmunity.Clear();
             AlternativeSaveSkill = string.Empty;
             AttacksInMelee = false;
             HalvesDamageOnFailedAttack = false;
@@ -183,6 +263,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ShelteringFlightFeet = 0;
             ListDamageProtection.Clear();
             ListTimedResistance.Clear();
+            ListPersistentRecovery.Clear();
+            ListAfflictionChange.Clear();
+            DrawnAfflictionTypes = string.Empty;
+            SaveCircumstancePenalty = 0;
+            SaveStatusPenalty = 0;
+            SaveDegreeChange = 0;
+            CriticalFailureTakesFullDamage = false;
+            SustainsSpell = false;
+            ZoneGrowthWhen = string.Empty;
+            ZoneGrowthFeet = 0;
+            ZoneGrowthMaximumFeet = 0;
+            HitPointsPerCreature = null;
+            HitPointsExcludedTraitPaths = string.Empty;
             TriggeringAttackAbsorber = null;
             DisarmsIntoSpell = false;
             UsesGrantedSpellAtOnce = false;
@@ -192,6 +285,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BlocksObservationWhen = string.Empty;
             WorseSaveTraitPaths = string.Empty;
             SelfStrikeWhen = string.Empty;
+            DischargedDamageType = string.Empty;
+            MakesMeleeStrike = false;
+            GrapplingAttackName = "";
             ListForcedMovement.Clear();
             ListHurtShare.Clear();
             ListMovementHindrance.Clear();
@@ -209,7 +305,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAffliction.Clear();
             ListSpellUserHitPoints.Clear();
             ListConditionIncrease.Clear();
+            ListSplash.Clear();
+            ListAttackSave.Clear();
             ListBarrierRaise.Clear();
+            TimedOutcome.Clear();
+            ListResultDuration.Clear();
+            ExtendsSpellWhen = string.Empty;
+            MaximumRoundsLeft = 0;
+            WastesActionWhen = string.Empty;
+            WastedAction = null;
+            SparesDefenderWhen = string.Empty;
+            SparedSave = null;
+            GivesAfterHurt = null;
+            UserCheck = null;
             Area = null;
         }
 
@@ -228,9 +336,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ActsOnResult()
         {
             return ListForcedMovement.Count > 0 || ListAffliction.Count > 0 || ListSpellUserHitPoints.Count > 0 || ListConditionIncrease.Count > 0 || ListFall.Count > 0 || GroundsWhen.Length > 0
-                || ListZonePlacement.Count > 0 || SelfStrikeWhen.Length > 0 || ListMovementHindrance.Count > 0 || RedirectsAttackWhen.Length > 0 || AttackMisfortuneWhen.Length > 0
-                || ListAttackBacklash.Count > 0 || ListHurtShare.Count > 0 || ListBarrierRaise.Count > 0 || LastingEffectWhen.Length > 0 || EndsForCreatureWhen.Length > 0
-                || ListZoneChange.Count > 0;
+                || ListZonePlacement.Count > 0 || SelfStrikeWhen.Length > 0 || DischargedDamageType.Length > 0 || MakesMeleeStrike || ListMovementHindrance.Count > 0 || RedirectsAttackWhen.Length > 0
+                || AttackMisfortuneWhen.Length > 0 || GrapplingAttackName.Length > 0 || ListAttackBacklash.Count > 0 || ListHurtShare.Count > 0 || ListBarrierRaise.Count > 0 || LastingEffectWhen.Length > 0 || EndsForCreatureWhen.Length > 0
+                || ListZoneChange.Count > 0 || EndsSpellWhen.Length > 0 || BarsZonesWhen.Length > 0 || ListPersistentRecovery.Count > 0 || ListAfflictionChange.Count > 0
+                || TimedOutcome.GivesSomething() || ListResultDuration.Count > 0 || ExtendsSpellWhen.Length > 0 || WastesActionWhen.Length > 0 || SparesDefenderWhen.Length > 0;
         }
 
         // The creature gets what the spell gives while it lasts, when the degree of its result says so.
@@ -242,12 +351,96 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // What the spell gives for a time on the creature's result, and the rounds it adds to itself. A spell that makes a melee Strike gives it on the degree of the Strike
+        // instead (StrikeTarget).
+        public void GiveTimedOutcome(PlayerCharacter Creature, StrikeDegree Degree, Skirmish Fight)
+        {
+            if (MakesMeleeStrike)
+            {
+                return;
+            }
+
+            if (GivesAfterHurt != null)
+            {
+                SpellTimedOutcome LateOutcome = new SpellTimedOutcome();
+                LateOutcome.AddRules(TimedOutcome);
+                GivesAfterHurt.ListLateOutcome.Add(new HurtLateOutcome(SourceSpell, LateOutcome, Creature, Degree));
+            }
+            else
+            {
+                TimedOutcome.Apply(SourceSpell, Creature, Degree, Fight);
+            }
+
+            foreach (SpellResultDuration ActiveDuration in ListResultDuration)
+            {
+                if (FightRoll.ConditionMatches(ActiveDuration.When, Degree))
+                {
+                    SourceSpell.RoundsLeft = ActiveDuration.Rounds;
+                }
+            }
+
+            if (ExtendsSpellWhen.Length > 0 && FightRoll.ConditionMatches(ExtendsSpellWhen, Degree) && SourceSpell.RoundsLeft < MaximumRoundsLeft)
+            {
+                SourceSpell.RoundsLeft++;
+                Fight.ReportOutcome(new CombatLogLine().AddAction(SourceSpell.CastSpell.Name).AddText(" goes on for another round."));
+            }
+        }
+
+        public void WasteAction(StrikeDegree Degree)
+        {
+            if (WastesActionWhen.Length > 0 && FightRoll.ConditionMatches(WastesActionWhen, Degree))
+            {
+                WastedAction.IsWasted = true;
+            }
+        }
+
+        public void SpareDefender(StrikeDegree Degree)
+        {
+            if (SparesDefenderWhen.Length > 0 && FightRoll.ConditionMatches(SparesDefenderWhen, Degree))
+            {
+                SparedSave.IsSpared = true;
+            }
+        }
+
         public void EndForCreature(PlayerCharacter Creature, StrikeDegree Degree)
         {
             if (EndsForCreatureWhen.Length > 0 && FightRoll.ConditionMatches(EndsForCreatureWhen, Degree) && SourceSpell.ListAffected.Contains(Creature))
             {
                 SourceSpell.SpellUser.ActiveSpells.EndForCreature(SourceSpell, Creature);
             }
+        }
+
+        // The whole spell ends on the result, once all the rest of it is applied.
+        public void EndSpell(StrikeDegree Degree)
+        {
+            if (EndsSpellWhen.Length > 0 && FightRoll.ConditionMatches(EndsSpellWhen, Degree) && SourceSpell.SpellUser.ActiveSpells.IsLasting(SourceSpell))
+            {
+                SourceSpell.SpellUser.ActiveSpells.EndSpell(SourceSpell);
+            }
+        }
+
+        // A creature that succeeded at its save against a spell that keeps its success succeeds again whatever it rolls later, unless it rolls better.
+        public StrikeDegree KeepSaveSuccess(PlayerCharacter Creature, StrikeDegree Degree)
+        {
+            if (Degree < StrikeDegree.Success && SourceSpell != null && SourceSpell.KeptSaveSuccess(Creature))
+            {
+                return StrikeDegree.Success;
+            }
+
+            return Degree;
+        }
+
+        public bool IsImmuneToCondition(PlayerCharacter Creature, string ConditionName)
+        {
+            foreach (SpellConditionImmunity ActiveImmunity in ListConditionImmunity)
+            {
+                if (ActiveImmunity.ConditionName == ConditionName && Creature.Combat.HasTemporaryImmunity(ActiveImmunity.Key))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The zones of the lasting spell change for the creature on its result. UsedSkill: it used the skill that can replace its save.
@@ -258,6 +451,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ActiveChange.When.Length == 0 || FightRoll.ConditionMatches(ActiveChange.When, Degree))
                 {
                     ActiveChange.ApplyTo(SourceSpell, Creature, UsedSkill, Fight);
+                }
+            }
+
+            if (BarsZonesWhen.Length > 0 && FightRoll.ConditionMatches(BarsZonesWhen, Degree))
+            {
+                foreach (SpellZone BarringZone in SourceSpell.ListZone)
+                {
+                    BarringZone.GetCreatureState(Creature).IsBarred = true;
                 }
             }
         }
@@ -320,28 +521,130 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Creature.HealthRecovery.RecoverFromMeal();
         }
 
-        // The circumstance penalty to the creature's save against the spell for its traits.
+        // The circumstance penalty to the creature's save against the spell: the one the spell gives it, or the one it has for its traits when it is worse.
         public int GetSavePenalty(PlayerCharacter Creature)
         {
             foreach (string TraitPath in SavePenaltyTraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
                 if (Creature.HasCreatureTrait(TraitPath))
                 {
-                    return SavePenalty;
+                    return Math.Max(SavePenalty, SaveCircumstancePenalty);
                 }
             }
 
-            return 0;
+            return SaveCircumstancePenalty;
+        }
+
+        // What the spell does besides to one of the creatures it reaches, prepared for it alone, joins what it does to every creature: a fall, a push, a condition that
+        // deepens. The worst of each kind of penalty is kept, and a degree given for the creature replaces the one for all.
+        public void AddCreatureRules(SpellOutcomeRules CreatureOutcome)
+        {
+            SaveCircumstancePenalty = Math.Max(SaveCircumstancePenalty, CreatureOutcome.SaveCircumstancePenalty);
+            SaveStatusPenalty = Math.Max(SaveStatusPenalty, CreatureOutcome.SaveStatusPenalty);
+            SaveDegreeChange += CreatureOutcome.SaveDegreeChange;
+            KillsAtZeroHitPoints = KillsAtZeroHitPoints || CreatureOutcome.KillsAtZeroHitPoints;
+            CriticalFailureTakesFullDamage = CriticalFailureTakesFullDamage || CreatureOutcome.CriticalFailureTakesFullDamage;
+            ListDamageMaterial.AddRange(CreatureOutcome.ListDamageMaterial);
+            ListForcedMovement.AddRange(CreatureOutcome.ListForcedMovement);
+            ListMovementHindrance.AddRange(CreatureOutcome.ListMovementHindrance);
+            ListHurtShare.AddRange(CreatureOutcome.ListHurtShare);
+            ListAffliction.AddRange(CreatureOutcome.ListAffliction);
+            ListAfflictionChange.AddRange(CreatureOutcome.ListAfflictionChange);
+            ListPersistentRecovery.AddRange(CreatureOutcome.ListPersistentRecovery);
+            ListSpellUserHitPoints.AddRange(CreatureOutcome.ListSpellUserHitPoints);
+            ListConditionIncrease.AddRange(CreatureOutcome.ListConditionIncrease);
+            ListZoneChange.AddRange(CreatureOutcome.ListZoneChange);
+            ListBarrierRaise.AddRange(CreatureOutcome.ListBarrierRaise);
+            TimedOutcome.AddRules(CreatureOutcome.TimedOutcome);
+            foreach (SpellFall CreatureFall in CreatureOutcome.ListFall)
+            {
+                AddFall(CreatureFall.When, CreatureFall.FallFeet, CreatureFall.Arrest);
+            }
+
+            if (CreatureOutcome.GroundsWhen.Length > 0)
+            {
+                GroundsWhen = CreatureOutcome.GroundsWhen;
+                GroundsGently = CreatureOutcome.GroundsGently;
+            }
+
+            if (CreatureOutcome.LastingEffectWhen.Length > 0)
+            {
+                LastingEffectWhen = CreatureOutcome.LastingEffectWhen;
+            }
+
+            if (CreatureOutcome.EndsForCreatureWhen.Length > 0)
+            {
+                EndsForCreatureWhen = CreatureOutcome.EndsForCreatureWhen;
+            }
+
+            if (CreatureOutcome.SelfStrikeWhen.Length > 0)
+            {
+                SelfStrikeWhen = CreatureOutcome.SelfStrikeWhen;
+            }
+
+            if (CreatureOutcome.BlocksObservationWhen.Length > 0)
+            {
+                BlocksObservationWhen = CreatureOutcome.BlocksObservationWhen;
+            }
+        }
+
+        // The degree of the creature's save once the spell raised or lowered it: for every creature (SaveDegreeChange), then one worse for one with a trait the spell is
+        // worse against.
+        public StrikeDegree ChangeSaveDegree(PlayerCharacter Creature, StrikeDegree Degree)
+        {
+            for (int D = 0; D < Math.Abs(SaveDegreeChange); D++)
+            {
+                if (SaveDegreeChange > 0)
+                {
+                    Degree = PracticeMath.Improve(Degree);
+                }
+                else
+                {
+                    Degree = PracticeMath.Worsen(Degree);
+                }
+            }
+
+            if (HasWorseSaveTrait(Creature))
+            {
+                Degree = PracticeMath.Worsen(Degree);
+            }
+
+            return Degree;
+        }
+
+        // What the spell does to what the creature suffers from, on the degree of its result: its help against persistent damage, and its afflictions.
+        public void HelpRecover(PlayerCharacter Creature, StrikeDegree Degree, Skirmish Fight)
+        {
+            foreach (SpellPersistentRecovery ActiveRecovery in ListPersistentRecovery)
+            {
+                if (FightRoll.ConditionMatches(ActiveRecovery.When, Degree))
+                {
+                    ActiveRecovery.ApplyTo(Creature, Fight);
+                }
+            }
+
+            foreach (SpellAfflictionChange ActiveChange in ListAfflictionChange)
+            {
+                if (FightRoll.ConditionMatches(ActiveChange.When, Degree))
+                {
+                    ActiveChange.ApplyTo(Creature, Fight);
+                }
+            }
+
+            if (DrawnAfflictionTypes.Length > 0)
+            {
+                SourceSpell.SpellUser.Afflictions.DrawFrom(Creature, DrawnAfflictionTypes, SourceSpell, Fight);
+            }
         }
 
         // A fall at a degree that already has one adds its distance to it, as the extra distance of a heightened version.
         public void AddFall(string When, int FallFeet, FallArrest Arrest)
         {
-            foreach (SpellFall ExistingFall in ListFall)
+            for (int F = 0; F < ListFall.Count; F++)
             {
-                if (ExistingFall.When == When)
+                if (ListFall[F].When == When)
                 {
-                    ExistingFall.FallFeet += FallFeet;
+                    ListFall[F] = new SpellFall(When, ListFall[F].FallFeet + FallFeet, ListFall[F].Arrest);
                     return;
                 }
             }
@@ -383,6 +686,61 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The spell lets out the damage it stored, and starts to store it again.
+        public void Discharge(PlayerCharacter Holder, Skirmish Field)
+        {
+            if (DischargedDamageType.Length > 0 && SourceSpell.StoredDamage > 0)
+            {
+                EncounterSpellDischarge SpellDischarge = new EncounterSpellDischarge(Field, SourceSpell, Holder, DischargedDamageType, SourceSpell.StoredDamage);
+                SourceSpell.StoredDamage = 0;
+                Field.StartSequence(SpellDischarge, Holder);
+            }
+        }
+
+        // The attack of the melee Strike made as part of the cast: with the melee weapon in hand, or else unarmed.
+        public static Weapon GetMeleeStrikeAttack(PlayerCharacter SpellUser)
+        {
+            Weapon HeldWeapon = SpellUser.Combat.CurrentWeapon();
+            if (HeldWeapon == null || HeldWeapon.WeaponType != Weapon.WeaponTypes.Melee)
+            {
+                return SpellUser.Combat.UnarmedAttack;
+            }
+
+            return HeldWeapon;
+        }
+
+        // The Strike is an activity of the spell's name, by which the spell tells it from the later ones.
+        public void StrikeTarget(PlayerCharacter SpellUser, PlayerCharacter Target, int Natural, Skirmish Field)
+        {
+            if (MakesMeleeStrike)
+            {
+                SpellTimedOutcome StrikeOutcome = new SpellTimedOutcome();
+                StrikeOutcome.AddRules(TimedOutcome);
+                ActiveSpell StrikingSpell = SourceSpell;
+                EncounterStrike StartedStrike = Field.Strikes.StartSubordinateStrike(SpellUser, Target, GetMeleeStrikeAttack(SpellUser), Natural, StrikingSpell.CastSpell.Name, null, false);
+                if (StartedStrike != null && StrikeOutcome.GivesSomething())
+                {
+                    Field.StartSequence(new EncounterSpellStrikeOutcome(Field, StartedStrike, StrikingSpell, StrikeOutcome), SpellUser);
+                }
+            }
+        }
+
+        // The spell user attempts a Grapple with the attack the spell gives it, as one that Sustains its tentacles. It takes the multiple attack penalty and adds to it.
+        public void GrappleTarget(PlayerCharacter SpellUser, PlayerCharacter Target, Skirmish Field)
+        {
+            foreach (GivenUnarmedAttack GivenAttack in SourceSpell.ListUnarmedAttack)
+            {
+                if (GivenAttack.Rules.Name == GrapplingAttackName)
+                {
+                    int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(SpellUser, GivenAttack.AttackWeapon);
+                    StrikeDegree Degree = AthleticsManeuverRules.Grapple(SpellUser, Target, GivenAttack.AttackWeapon, RandomHelper.Next(20) + 1, Penalty);
+                    SpellUser.Combat.StrikesThisTurn++;
+                    Field.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" used ").AddAction("Grapple").AddText(" on ").AddCombatant(Target).AddText(": ").AddDegree(Degree)
+                        .AddText("."));
+                }
+            }
+        }
+
         // The creature makes a Strike against itself at the degree given, with the weapon it holds or else its unarmed attack.
         public void StrikeItself(PlayerCharacter Target, StrikeDegree Degree, Skirmish Field)
         {
@@ -401,7 +759,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // True when the creature has a trait the spell is worse against, as the undead: its save is one degree worse.
-        public bool HasWorseSaveTrait(PlayerCharacter Creature)
+        private bool HasWorseSaveTrait(PlayerCharacter Creature)
         {
             foreach (string TraitPath in WorseSaveTraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
@@ -426,8 +784,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The creature becomes temporarily immune to the spell when the degree gives the immunity, and so does the spell user when the immunity includes it.
+        // It also becomes immune to the conditions of the spell it can't get twice.
         public void GrantImmunity(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree)
         {
+            foreach (SpellConditionImmunity ActiveImmunity in ListConditionImmunity)
+            {
+                if (FightRoll.ConditionMatches(ActiveImmunity.When, Degree) && !Creature.Combat.HasTemporaryImmunity(ActiveImmunity.Key))
+                {
+                    GrantTemporaryImmunity(Creature, ActiveImmunity.Key, ActiveImmunity.Rounds, ActiveImmunity.Hours);
+                }
+            }
+
             if (ImmunityKey.Length == 0 || ImmunityAtSpellEnd || (ImmunityWhen.Length > 0 && !FightRoll.ConditionMatches(ImmunityWhen, Degree)))
             {
                 return;
@@ -555,14 +922,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (SpellTimedResistance ActiveResistance in ListTimedResistance)
             {
-                PlayerCharacter EndTurnCreature = Fight.Acting;
+                SpellClock.ClockEnds ClockEnd = SpellClock.ClockEnds.TurnInProgressEnd;
                 if (ActiveResistance.EndsAtOwnTurnStart)
                 {
-                    EndTurnCreature = Creature;
+                    ClockEnd = SpellClock.ClockEnds.CreatureTurnStart;
                 }
 
-                Creature.ActiveSpells.AddTimedResistance(new TimedResistance(ActiveResistance.DamageTypes, ActiveResistance.Resistance, ActiveResistance.ExceptMaterial, EndTurnCreature,
-                    ActiveResistance.EndsAtOwnTurnStart));
+                SpellClock ResistanceClock = new SpellClock(ClockEnd, 1, Creature, SourceSpell.SpellUser, Fight);
+                Creature.ActiveSpells.AddTimedResistance(new TimedResistance(ActiveResistance.DamageTypes, ActiveResistance.Resistance, ActiveResistance.ExceptMaterial, ResistanceClock));
             }
         }
 
@@ -644,7 +1011,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (SpellForcedMovement ActiveMovement in ListForcedMovement)
             {
-                if (!FightRoll.ConditionMatches(ActiveMovement.When, Degree))
+                // The spell user chooses the direction once every creature saved (AddChosenMovements).
+                if (!FightRoll.ConditionMatches(ActiveMovement.When, Degree) || ActiveMovement.Direction == SpellForcedMovement.Directions.ChosenBySpellUser)
                 {
                     continue;
                 }
@@ -674,6 +1042,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The movements whose direction the spell user chooses, on the degree of the creature, join what follows the spell.
+        public void AddChosenMovements(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeRoll Roll, StrikeDegree Degree, List<EncounterSequence> ListFollowUpSequence)
+        {
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (Encounter == null)
+            {
+                return;
+            }
+
+            foreach (SpellForcedMovement ActiveMovement in ListForcedMovement)
+            {
+                if (ActiveMovement.Direction == SpellForcedMovement.Directions.ChosenBySpellUser && FightRoll.ConditionMatches(ActiveMovement.When, Degree))
+                {
+                    ListFollowUpSequence.Add(new EncounterChosenMovement(Encounter, SpellUser, Creature, ActiveMovement.DistanceFeet, new SpellMovementStopRule(SpellUser, Roll)));
+                }
+            }
+        }
+
         // The creature is afflicted with each affliction of the degree, at its stage, against the spell's DC.
         public void AfflictCreature(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree, Skirmish Fight)
         {
@@ -692,6 +1078,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Creature.Afflictions.Afflict(GrantedAffliction, AppliedGrant.Stage, AppliedGrant.DifficultyClass, IncapacitationRank, true, SpellUser, Fight);
+                if (SourceSpell.HoldsAffliction)
+                {
+                    Creature.Afflictions.TieToSpell(GrantedAffliction, SourceSpell);
+                }
+            }
+        }
+
+        // The spell user gains the temporary Hit Points of every creature the spell reached, added together.
+        public void GiveHitPointsPerCreature(PlayerCharacter SpellUser, List<PlayerCharacter> ListReachedCreature, Skirmish Fight)
+        {
+            if (HitPointsPerCreature == null)
+            {
+                return;
+            }
+
+            int Total = 0;
+            foreach (PlayerCharacter ReachedCreature in ListReachedCreature)
+            {
+                if (!CharacterActiveSpells.HasOneTrait(ReachedCreature, HitPointsExcludedTraitPaths))
+                {
+                    Total += FightRoll.PacketAmount(HitPointsPerCreature, 0, false);
+                }
+            }
+
+            if (Total > 0)
+            {
+                SpellUser.Combat.GainTemporaryHitPoints(Total, false);
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText(" gains ").AddNumber(Total).AddText(" temporary Hit Points."));
+            }
+        }
+
+        // The zones of the spell grow by a step when a creature gets the degree, as a cloud of rust fed by metal.
+        public void GrowZones(StrikeDegree Degree)
+        {
+            if (ZoneGrowthWhen.Length > 0 && FightRoll.ConditionMatches(ZoneGrowthWhen, Degree))
+            {
+                foreach (SpellZone GrowingZone in SourceSpell.ListZone)
+                {
+                    GrowingZone.GrowBy(ZoneGrowthFeet, ZoneGrowthMaximumFeet);
+                }
             }
         }
 
@@ -720,7 +1146,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 else if (Amount > 0)
                 {
                     int HitPointsBefore = SpellUser.CurrentHP;
-                    SpellUser.CurrentHP = Math.Min(SpellUser.MaxHP, SpellUser.CurrentHP + Amount);
+                    HealingSource Source = new HealingSource(SourceSpell, SourceSpell.CastSpell.ListTraitsRelativePath, SourceSpell.DifficultyClass);
+                    SpellUser.CurrentHP = Math.Min(SpellUser.MaxHP, SpellUser.CurrentHP + HealingRules.GetRestoredHitPoints(Fight, SpellUser, Amount, Source));
                     Fight.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText(" regains ").AddNumber(SpellUser.CurrentHP - HitPointsBefore).AddText(" Hit Points."));
                 }
             }
@@ -757,6 +1184,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                if (ActiveIncrease.Increase < 0)
+                {
+                    LowerCondition(Creature, ActiveIncrease, Fight);
+                    continue;
+                }
+
                 ActiveCondition HeldCondition = Creature.Combat.FindCondition(ActiveIncrease.ConditionName);
                 if (HeldCondition == null)
                 {
@@ -775,15 +1208,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // A condition the spell lowers ends once its value would be 0, as fear that confidence chases.
+        private static void LowerCondition(PlayerCharacter Creature, SpellConditionIncrease Decrease, Skirmish Fight)
+        {
+            ActiveCondition HeldCondition = Creature.Combat.FindCondition(Decrease.ConditionName);
+            if (HeldCondition == null)
+            {
+                return;
+            }
+
+            HeldCondition.Value += Decrease.Increase;
+            if (HeldCondition.Value <= 0)
+            {
+                Creature.Combat.RemoveCondition(Decrease.ConditionName);
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText(" is no longer ").AddCondition(Decrease.ConditionName.ToLowerInvariant()).AddText("."));
+                return;
+            }
+
+            Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText("'s ").AddCondition(Decrease.ConditionName.ToLowerInvariant()).AddText(" falls to ")
+                .AddNumber(HeldCondition.Value).AddText("."));
+        }
+
         // The way the creature moves, as long as the distance to the spell user or the origin of the area for a pull. Without an area, the spell user stands for its origin.
         // It is measured in the frame of the creature's chunk, where it moves.
         private Vector3 GetMovementDirection(PlayerCharacter SpellUser, PlayerCharacter Creature, SpellForcedMovement.Directions Direction)
         {
             Vector3 SpellUserPosition = CombatFrame.PositionSeenBy(Creature, SpellUser);
             Vector3 Origin = SpellUserPosition;
-            if (Area != null)
+            if (MovementArea != null)
             {
-                Origin = Area.InFrame(CombatFrame.FrameOf(Creature)).Origin;
+                Origin = MovementArea.InFrame(CombatFrame.FrameOf(Creature)).GetPieceAt(Creature.Position).Origin;
             }
 
             switch (Direction)
@@ -798,9 +1252,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return Origin - Creature.Position;
 
                 case SpellForcedMovement.Directions.AlongArea:
-                    if (Area != null && (Area.Shape == SpellDamageArea.Shapes.Line || Area.Shape == SpellDamageArea.Shapes.Cone))
+                    if (MovementArea != null && (MovementArea.Shape == SpellDamageArea.Shapes.Line || MovementArea.Shape == SpellDamageArea.Shapes.Cone))
                     {
-                        return Area.Direction;
+                        return MovementArea.Direction;
                     }
 
                     return Creature.Position - SpellUserPosition;
@@ -828,8 +1282,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.RedirectsAttackWhen = RedirectsAttackWhen;
             CopyRules.AttackAgainstSave = AttackAgainstSave;
             CopyRules.SourceSpell = SourceSpell;
+            CopyRules.ActsByItself = ActsByItself;
             CopyRules.LastingEffectWhen = LastingEffectWhen;
             CopyRules.EndsForCreatureWhen = EndsForCreatureWhen;
+            CopyRules.EndsSpellWhen = EndsSpellWhen;
+            CopyRules.BarsZonesWhen = BarsZonesWhen;
+            CopyRules.ListConditionImmunity.AddRange(ListConditionImmunity);
             CopyRules.AlternativeSaveSkill = AlternativeSaveSkill;
             CopyRules.AttacksInMelee = AttacksInMelee;
             CopyRules.HalvesDamageOnFailedAttack = HalvesDamageOnFailedAttack;
@@ -843,6 +1301,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.ShelteringFlightFeet = ShelteringFlightFeet;
             CopyRules.ListDamageProtection.AddRange(ListDamageProtection);
             CopyRules.ListTimedResistance.AddRange(ListTimedResistance);
+            CopyRules.ListPersistentRecovery.AddRange(ListPersistentRecovery);
+            CopyRules.ListAfflictionChange.AddRange(ListAfflictionChange);
+            CopyRules.DrawnAfflictionTypes = DrawnAfflictionTypes;
+            CopyRules.SaveCircumstancePenalty = SaveCircumstancePenalty;
+            CopyRules.SaveStatusPenalty = SaveStatusPenalty;
+            CopyRules.SaveDegreeChange = SaveDegreeChange;
+            CopyRules.CriticalFailureTakesFullDamage = CriticalFailureTakesFullDamage;
+            CopyRules.SustainsSpell = SustainsSpell;
+            CopyRules.ZoneGrowthWhen = ZoneGrowthWhen;
+            CopyRules.ZoneGrowthFeet = ZoneGrowthFeet;
+            CopyRules.ZoneGrowthMaximumFeet = ZoneGrowthMaximumFeet;
+            CopyRules.HitPointsPerCreature = HitPointsPerCreature;
+            CopyRules.HitPointsExcludedTraitPaths = HitPointsExcludedTraitPaths;
             CopyRules.TriggeringAttackAbsorber = TriggeringAttackAbsorber;
             CopyRules.DisarmsIntoSpell = DisarmsIntoSpell;
             CopyRules.UsesGrantedSpellAtOnce = UsesGrantedSpellAtOnce;
@@ -852,6 +1323,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.BlocksObservationWhen = BlocksObservationWhen;
             CopyRules.WorseSaveTraitPaths = WorseSaveTraitPaths;
             CopyRules.SelfStrikeWhen = SelfStrikeWhen;
+            CopyRules.DischargedDamageType = DischargedDamageType;
+            CopyRules.MakesMeleeStrike = MakesMeleeStrike;
+            CopyRules.GrapplingAttackName = GrapplingAttackName;
             CopyRules.ListForcedMovement.AddRange(ListForcedMovement);
             CopyRules.ListHurtShare.AddRange(ListHurtShare);
             CopyRules.ListAffliction.AddRange(ListAffliction);
@@ -868,8 +1342,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.SavePenalty = SavePenalty;
             CopyRules.ListSpellUserHitPoints.AddRange(ListSpellUserHitPoints);
             CopyRules.ListConditionIncrease.AddRange(ListConditionIncrease);
+            CopyRules.ListSplash.AddRange(ListSplash);
+            CopyRules.ListAttackSave.AddRange(ListAttackSave);
             CopyRules.ListBarrierRaise.AddRange(ListBarrierRaise);
+            CopyRules.TimedOutcome.AddRules(TimedOutcome);
+            CopyRules.ListResultDuration.AddRange(ListResultDuration);
+            CopyRules.ExtendsSpellWhen = ExtendsSpellWhen;
+            CopyRules.MaximumRoundsLeft = MaximumRoundsLeft;
+            CopyRules.WastesActionWhen = WastesActionWhen;
+            CopyRules.WastedAction = WastedAction;
+            CopyRules.SparesDefenderWhen = SparesDefenderWhen;
+            CopyRules.SparedSave = SparedSave;
+            CopyRules.GivesAfterHurt = GivesAfterHurt;
+            CopyRules.UserCheck = UserCheck;
             CopyRules.Area = Area;
+            CopyRules.MovementArea = MovementArea;
             return CopyRules;
         }
     }

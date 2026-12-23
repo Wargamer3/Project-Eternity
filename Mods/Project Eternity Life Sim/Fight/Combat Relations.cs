@@ -215,7 +215,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool IsAllied(PlayerCharacter First, PlayerCharacter Second)
         {
-            if (First == null || Second == null || First == Second || First.CurrentHP <= 0 || Second.CurrentHP <= 0 || ConditionRules.HasNoAllies(First))
+            if (First == null || Second == null || First == Second || First.CurrentHP <= 0 || Second.CurrentHP <= 0 || ConditionRules.TreatsNoneAsAlly(First)
+                || ConditionRules.DistrustsAsSharer(First, Second))
             {
                 return false;
             }

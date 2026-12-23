@@ -35,14 +35,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTarget = new List<PlayerCharacter>();
         }
 
-        // The panel that chooses where the spell goes: this one for a spell that targets several creatures with these actions, the maneuver panel otherwise, which also
-        // offers a point of the ground for a spell with an area.
+        // The panel that chooses where the spell goes: the one that chooses its weapon first for a spell cast on one, this one for a spell that targets several creatures with
+        // these actions, the one that draws its lines or places its areas one by one for a spell with several, the maneuver panel otherwise, which also offers a point of the
+        // ground for a spell with an area.
         public static ActionPanel CreateTargetPanel(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter,
             PlayerCharacter Character, CharacterCapability Capability, CastableSpell SpellToCast, int ActionsSpent, int ActionCost)
         {
+            if (SpellToCast.NeedsWeapon(ActionsSpent))
+            {
+                return new ActionPanelOverworldEncounterSpellWeapon(Owner, MapManager, Panels, Encounter, Character, Capability, SpellToCast, ActionsSpent, ActionCost);
+            }
+
             if (SpellToCast.GetMaxTargets(ActionsSpent) > 1)
             {
                 return new ActionPanelOverworldEncounterSpellTargets(Owner, MapManager, Panels, Encounter, Character, Capability, SpellToCast, ActionsSpent, ActionCost);
+            }
+
+            if (SpellToCast.GetAnchorLineCount(ActionsSpent) > 0)
+            {
+                return new ActionPanelOverworldEncounterSpellLines(Owner, MapManager, Panels, Encounter, Character, Capability, SpellToCast, ActionsSpent, ActionCost);
+            }
+
+            if (SpellToCast.GetAreaCount(ActionsSpent, new List<Vector3>()) > 1)
+            {
+                return new ActionPanelOverworldEncounterSpellPoint(Owner, MapManager, Panels, Encounter, Character, Capability, SpellToCast, ActionsSpent, ActionCost);
             }
 
             CastSpellManeuver SpellManeuver = new CastSpellManeuver(SpellToCast, ActionsSpent);
@@ -88,7 +104,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ToggleTarget(ListTarget[ActionMenuCursor]);
                 }
-                else if (ListChosenTarget.Count > 0)
+                else if (ListChosenTarget.Count >= SpellToCast.GetMinimumTargets(ActionsSpent))
                 {
                     CastAtChosenTargets();
                 }
@@ -103,7 +119,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ListChosenTarget.Remove(PointedTarget);
             }
-            else if (ListChosenTarget.Count < MaxTargets)
+            else if (ListChosenTarget.Count < MaxTargets && SpellToCast.FitsChosenTargets(Encounter.Fight, ListChosenTarget, PointedTarget, ActionsSpent))
             {
                 ListChosenTarget.Add(PointedTarget);
             }

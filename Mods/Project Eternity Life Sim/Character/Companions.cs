@@ -145,6 +145,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DicTraitPathsByCompanionName.TryGetValue(CompanionName, out ListTraitPath) && ListTraitPath.Contains(TraitPath);
         }
 
+        public bool HasCreature(PlayerCharacter Creature)
+        {
+            return GetCompanionName(Creature).Length > 0;
+        }
+
+        // The name of the companion the creature is. Empty when it isn't one of them.
+        public string GetCompanionName(PlayerCharacter Creature)
+        {
+            foreach (CharacterCompanion LiveCompanion in ListCompanion)
+            {
+                if (LiveCompanion.Creature == Creature)
+                {
+                    return LiveCompanion.CompanionName;
+                }
+            }
+
+            return string.Empty;
+        }
+
         public CharacterCompanion GetCompanion(string CompanionName)
         {
             foreach (CharacterCompanion LiveCompanion in ListCompanion)

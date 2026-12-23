@@ -1,60 +1,71 @@
-using System;
-using System.Collections.Generic;
+﻿using System;
 using System.Drawing;
-using System.Globalization;
 using System.Windows.Forms;
-using ProjectEternity.GameScreens.AnimationScreen;
+using ProjectEternity.Core.Scene;
 
 namespace ProjectEternity.Editors.SceneEditor
 {
     /// <summary>
-    /// The main timeline: the boxes of a scene one after the other, on as many rows as they need.
+    /// The boxes of a scene and of its answers. The mouse selects them, moves them, makes them longer or shorter, and shows their frames.
     /// </summary>
     public sealed class SceneBoxView : Control
     {
-        private const int BoxMargin = 12;
-        private const int BoxGap = 4;
-        private const int BoxHeight = 68;
-        private const int StopWidth = 142;
-        private const int ShortestWidth = 124;
-        private const int LongestWidth = 260;
+        private enum PressedActions { None, Press, Scrub, Move, Stretch }
+
         private const int EdgeWidth = 7;
-        private static readonly Color AnimationColor = Color.FromArgb(63, 72, 204);
-        private static readonly Color DialogueColor = Color.FromArgb(34, 140, 66);
-        private static readonly Color SignalColor = Color.FromArgb(178, 98, 24);
-        private readonly List<SceneBox> ListBox;
-        private readonly List<Rectangle> ListBounds;
+        // The bottom of an animation box shows its frames under the mouse; the rest takes hold of the box.
+        private const int StripHeight = 9;
+        private const int ConditionHeight = 17;
+        private const int ScrollStep = 24;
+        private const int ScrollDelay = 40;
+        private static readonly Color ConditionColor = Color.FromArgb(235, 190, 70);
+        private readonly SceneShownPath ShownPath;
         private readonly Panel ScrollPanel;
         private readonly Font TitleFont;
-        private readonly ToolTip CrossingTip;
+        private readonly ToolTip PlaceTip;
+        // Scrolls while a box is held above or below what is shown.
+        private readonly Timer ScrollTimer;
+        private SceneBoxLayout BoxLayout;
         private SceneBox _SelectedBox;
-        private int _Frame;
+        private SceneAnswer _SelectedAnswer;
+        // The box the playhead is on, and its frame.
         private SceneBox ShownBox;
-        // The box whose end the mouse holds, and its length while it does.
-        private SceneBox StretchedBox;
-        private int StretchStartX;
-        private int StretchLength;
-        private SceneBox ScrubbedBox;
+        private int _Frame;
+        private PressedActions PressedAction;
+        private Point PressLocation;
+        private int _StretchedLength;
+        // Where the moved box goes when the mouse is released: beside a place, on its right or its left; null where it can't go.
+        private SceneBoxPlace DropPlace;
+        private bool DropsAfter;
+        private string _OpenedScenePath;
 
-        public event EventHandler BoxSelected;
-        public event EventHandler BoxOpened;
+        public event EventHandler SelectionChanged;
         public event EventHandler FrameChanged;
+        public event EventHandler SelectionOpened;
+        public event EventHandler SceneOpened;
         public event EventHandler BoxStretched;
+        public event EventHandler BoxMoved;
         public event MouseEventHandler MenuRequested;
 
+        // The selected box; null when an answer is selected, or nothing.
         public SceneBox SelectedBox
         {
             get
             {
                 return _SelectedBox;
             }
-            set
+        }
+
+        // The answer whose heading is selected.
+        public SceneAnswer SelectedAnswer
+        {
+            get
             {
-                _SelectedBox = value;
-                Invalidate();
+                return _SelectedAnswer;
             }
         }
 
+        // The frame of the shown box.
         public int Frame
         {
             get
@@ -68,317 +79,529 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             get
             {
-                return StretchLength;
+                return _StretchedLength;
             }
         }
 
-        public SceneBoxView(Panel ScrollPanel)
+        public string OpenedScenePath
         {
+            get
+            {
+                return _OpenedScenePath;
+            }
+        }
+
+        // The scene or the answer the selected box was moved to, and its place among the boxes there.
+        public CinematicScene DropHolder
+        {
+            get
+            {
+                return DropPlace.Holder;
+            }
+        }
+
+        public int DropIndex
+        {
+            get
+            {
+                if (DropsAfter && DropPlace.Box != null)
+                {
+                    return DropPlace.BoxIndex + 1;
+                }
+
+                return DropPlace.BoxIndex;
+            }
+        }
+
+        public SceneBoxView(SceneShownPath ShownPath, Panel ScrollPanel)
+        {
+            this.ShownPath = ShownPath;
             this.ScrollPanel = ScrollPanel;
-            ListBox = new List<SceneBox>();
-            ListBounds = new List<Rectangle>();
+            _OpenedScenePath = string.Empty;
             TitleFont = new Font(Font, FontStyle.Bold);
-            CrossingTip = new ToolTip();
+            PlaceTip = new ToolTip();
+            ScrollTimer = new Timer();
+            ScrollTimer.Interval = ScrollDelay;
+            ScrollTimer.Tick += ScrollToMouse;
             Dock = DockStyle.Top;
             DoubleBuffered = true;
             ForeColor = Color.White;
             BackColor = Color.FromArgb(25, 33, 39);
+            PlaceBoxes();
+            ScrollPanel.ClientSizeChanged += ChangeWidth;
         }
 
-        public void ShowBoxes(SceneBoxes Boxes)
+        private void ChangeWidth(object sender, EventArgs e)
         {
-            ListBox.Clear();
-            foreach (SceneBox Box in Boxes.ListBox)
-            {
-                if (!Box.Hidden)
-                {
-                    ListBox.Add(Box);
-                }
-            }
-
-            if (!ListBox.Contains(_SelectedBox))
-            {
-                _SelectedBox = null;
-            }
-
-            ShownBox = Boxes.GetShownBox(_Frame);
             PlaceBoxes();
         }
 
-        public void ShowFrame(int Frame, SceneBoxes Boxes)
-        {
-            _Frame = Frame;
-            ShownBox = Boxes.GetShownBox(Frame);
-            Invalidate();
-        }
-
         /// <summary>
-        /// A longer part gets a wider box, within limits: a short one keeps its name readable and a long one leaves room for the others.
+        /// Puts the boxes of the scene at their places again.
         /// </summary>
-        private int GetBoxWidth(SceneBox Box)
+        public void PlaceBoxes()
         {
-            if (Box.Stop != null)
+            SceneBox StretchedBox = null;
+            if (PressedAction == PressedActions.Stretch)
             {
-                return StopWidth;
+                StretchedBox = _SelectedBox;
             }
 
-            return Math.Clamp(ShortestWidth + Box.Length / 4, ShortestWidth, LongestWidth);
-        }
-
-        private void PlaceBoxes()
-        {
-            ListBounds.Clear();
-            int X = BoxMargin;
-            int Y = BoxMargin;
-            foreach (SceneBox Box in ListBox)
-            {
-                int BoxWidth = GetBoxWidth(Box);
-                if (X > BoxMargin && X + BoxWidth > Width - BoxMargin)
-                {
-                    X = BoxMargin;
-                    Y += BoxHeight + BoxMargin;
-                }
-
-                if (Box == StretchedBox)
-                {
-                    // The box stays on its row while its end follows the mouse.
-                    BoxWidth = Math.Max(ShortestWidth / 2, BoxWidth + StretchLength - Box.Length);
-                }
-
-                ListBounds.Add(new Rectangle(X, Y, BoxWidth, BoxHeight));
-                X += BoxWidth + BoxGap;
-            }
-
-            Height = Y + BoxHeight + BoxMargin;
+            BoxLayout = new SceneBoxLayout(ShownPath, ScrollPanel.ClientSize.Width, StretchedBox, _StretchedLength);
+            Height = BoxLayout.GetHeight();
             ScrollPanel.AutoScrollMinSize = new Size(0, Height);
             Invalidate();
         }
 
-        protected override void OnResize(EventArgs e)
+        public string GetTitle(SceneBox Box)
         {
-            base.OnResize(e);
-            PlaceBoxes();
+            return BoxLayout.GetTitle(Box);
+        }
+
+        public void ShowFrame(SceneBox Box, int Frame)
+        {
+            ShownBox = Box;
+            _Frame = Frame;
+            Invalidate();
+        }
+
+        /// <summary>
+        /// Selects a box or an answer, or neither.
+        /// </summary>
+        public void Select(SceneBox Box, SceneAnswer Answer)
+        {
+            _SelectedBox = Box;
+            _SelectedAnswer = Answer;
+            Invalidate();
+        }
+
+        /// <summary>
+        /// Scrolls until the selected box or answer is shown.
+        /// </summary>
+        public void ScrollToSelection()
+        {
+            foreach (SceneBoxPlace Place in BoxLayout.ListPlace)
+            {
+                if (IsSelected(Place))
+                {
+                    int ShownY = -ScrollPanel.AutoScrollPosition.Y;
+                    int ScrollY = Math.Max(ShownY, Place.Bounds.Bottom + SceneBoxLayout.RowGap - ScrollPanel.ClientSize.Height);
+                    ScrollPanel.AutoScrollPosition = new Point(0, Math.Min(ScrollY, Place.Bounds.Y - SceneBoxLayout.RowGap));
+                }
+            }
+        }
+
+        private bool IsSelected(SceneBoxPlace Place)
+        {
+            return (Place.Box != null && Place.Box == _SelectedBox) || (Place.Answer != null && Place.Answer == _SelectedAnswer);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            for (int B = 0; B < ListBox.Count; B++)
+            DrawLinks(e.Graphics);
+            foreach (SceneBoxPlace Place in BoxLayout.ListPlace)
             {
-                if (ListBounds[B].IntersectsWith(e.ClipRectangle))
+                if (Place.Bounds.IntersectsWith(e.ClipRectangle))
                 {
-                    DrawBox(e.Graphics, ListBox[B], ListBounds[B]);
+                    DrawPlace(e.Graphics, Place);
                 }
+            }
+
+            if (PressedAction == PressedActions.Move && DropPlace != null)
+            {
+                int DropX = DropPlace.Bounds.X - 4;
+                if (DropsAfter)
+                {
+                    DropX = DropPlace.Bounds.Right + 1;
+                }
+
+                e.Graphics.FillRectangle(Brushes.White, DropX, DropPlace.Bounds.Y - 5, 3, DropPlace.Bounds.Height + 10);
             }
         }
 
-        private void DrawBox(Graphics Canvas, SceneBox Box, Rectangle Bounds)
+        /// <summary>
+        /// Links each question to its answers, that stand on the rows below it.
+        /// </summary>
+        private void DrawLinks(Graphics Canvas)
         {
-            const TextFormatFlags TextFormat = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
-            Color BoxColor = AnimationColor;
-            string Detail = Box.Detail;
-            string Duration = string.Empty;
-            if (Box.Stop is Core.Scene.SceneDialogue)
+            const int LinkOffset = 14;
+            Pen LinkPen = new Pen(Color.FromArgb(91, 106, 116), 2);
+            foreach (SceneBoxPlace Heading in BoxLayout.ListPlace)
             {
-                BoxColor = DialogueColor;
-            }
-            else if (Box.Stop != null)
-            {
-                BoxColor = SignalColor;
-            }
-            else
-            {
-                int Length = Box.Length;
-                if (Box == StretchedBox)
+                if (Heading.Answer == null)
                 {
-                    Length = StretchLength;
-                    Detail = Box.Length + " → " + Length + " frames";
+                    continue;
                 }
 
-                Duration = (Length / Timeline.FramesPerSeconds).ToString("0.0", CultureInfo.CurrentCulture) + " s";
+                CinematicScene QuestionTimeline = ShownPath.GetTimeline(ShownPath.GetQuestion(Heading.Answer));
+                foreach (SceneBoxPlace QuestionPlace in BoxLayout.ListPlace)
+                {
+                    if (QuestionPlace.Box != null && QuestionPlace.Box.Timeline == QuestionTimeline)
+                    {
+                        int StartX = QuestionPlace.Bounds.X + LinkOffset;
+                        int RowY = QuestionPlace.Bounds.Bottom + SceneBoxLayout.RowGap / 2;
+                        int LinkX = Heading.Bounds.X - LinkOffset;
+                        int EndY = Heading.Bounds.Y + Heading.Bounds.Height / 2;
+                        Canvas.DrawLines(LinkPen, new Point[] { new Point(StartX, QuestionPlace.Bounds.Bottom), new Point(StartX, RowY), new Point(LinkX, RowY), new Point(LinkX, EndY), new Point(Heading.Bounds.X, EndY) });
+                    }
+                }
             }
 
-            SolidBrush BoxBrush = new SolidBrush(BoxColor);
-            Canvas.FillRectangle(BoxBrush, Bounds);
-            BoxBrush.Dispose();
+            LinkPen.Dispose();
+        }
+
+        private void DrawPlace(Graphics Canvas, SceneBoxPlace Place)
+        {
+            const TextFormatFlags TextFormat = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            Rectangle Bounds = Place.Bounds;
+            Color PlaceColor = GetShownColor(Place, Place.Color);
+            Color TextColor = GetShownColor(Place, ForeColor);
+            Color NoteColor = GetShownColor(Place, Color.Gold);
+            FillRectangle(Canvas, PlaceColor, Bounds);
             int TextWidth = Bounds.Width - 16;
-            TextRenderer.DrawText(Canvas, Box.Title, TitleFont, new Rectangle(Bounds.X + 8, Bounds.Y + 8, TextWidth, 18), ForeColor, TextFormat);
-            TextRenderer.DrawText(Canvas, Detail, Font, new Rectangle(Bounds.X + 8, Bounds.Y + 27, TextWidth, 16), ForeColor, TextFormat);
-            TextRenderer.DrawText(Canvas, Duration, Font, new Rectangle(Bounds.X + 8, Bounds.Y + 44, TextWidth, 16), ForeColor, TextFormat);
-            if (Box.ListCrossing.Count > 0)
+            int TextY = Bounds.Y + 8;
+            if (Place.Condition.Length > 0)
             {
-                TextRenderer.DrawText(Canvas, "continues ▸", Font, new Rectangle(Bounds.X + 8, Bounds.Y + 44, TextWidth, 16), Color.Gold, TextFormat | TextFormatFlags.Right);
+                FillRectangle(Canvas, GetShownColor(Place, ConditionColor), new Rectangle(Bounds.X, Bounds.Y, Bounds.Width, ConditionHeight));
+                TextRenderer.DrawText(Canvas, Place.Condition, Font, new Rectangle(Bounds.X + 8, Bounds.Y + 1, TextWidth, ConditionHeight), Color.Black, TextFormat);
+                TextY = Bounds.Y + ConditionHeight + 4;
             }
 
-            if (Box == ShownBox)
+            TextRenderer.DrawText(Canvas, Place.Title, TitleFont, new Rectangle(Bounds.X + 8, TextY, TextWidth, 18), TextColor, TextFormat);
+            TextRenderer.DrawText(Canvas, Place.Detail, Font, new Rectangle(Bounds.X + 8, TextY + 19, TextWidth, 16), TextColor, TextFormat);
+            Rectangle LastLine = new Rectangle(Bounds.X + 8, Bounds.Y + 42, TextWidth, 16);
+            TextRenderer.DrawText(Canvas, Place.Duration, Font, LastLine, TextColor, TextFormat);
+            string Note = string.Empty;
+            if (Place.AnswerCount == 1)
+            {
+                Note = "1 answer";
+            }
+            else if (Place.AnswerCount > 1)
+            {
+                Note = Place.AnswerCount + " answers";
+            }
+            else if (Place.ListRunningCue.Count > 0)
+            {
+                Note = "continues ▸";
+            }
+
+            TextRenderer.DrawText(Canvas, Note, Font, LastLine, NoteColor, TextFormat | TextFormatFlags.Right);
+            if (Place.Box != null && Place.Stop == null)
+            {
+                FillRectangle(Canvas, GetShownColor(Place, Color.FromArgb(38, 44, 124)), GetStrip(Place));
+            }
+
+            if (Place.Box != null && Place.Box == ShownBox)
             {
                 int PlayheadX = Bounds.X;
-                if (Box.Stop == null)
+                if (Place.Stop == null)
                 {
-                    PlayheadX += (_Frame - Box.FirstFrame) * Bounds.Width / Math.Max(1, Box.GetLastFrame() - Box.FirstFrame + 1);
+                    PlayheadX += _Frame * Bounds.Width / Place.Box.Timeline.FrameCount;
                 }
 
                 Canvas.FillRectangle(Brushes.White, PlayheadX, Bounds.Y - 5, 2, Bounds.Height + 10);
             }
 
-            if (Box == _SelectedBox)
+            if (Place.Answer != null && _SelectedAnswer != null && SceneShownPath.AreLinked(Place.Answer, _SelectedAnswer))
             {
-                Pen SelectionPen = new Pen(Color.White, 2);
-                Canvas.DrawRectangle(SelectionPen, Bounds.X + 1, Bounds.Y + 1, Bounds.Width - 2, Bounds.Height - 2);
-                SelectionPen.Dispose();
+                DrawOutline(Canvas, ConditionColor, Rectangle.Inflate(Bounds, 3, 3));
+            }
+
+            if (IsSelected(Place))
+            {
+                DrawOutline(Canvas, Color.White, Bounds);
             }
         }
 
-        private int GetBoxIndexAt(Point Location)
+        private static Rectangle GetStrip(SceneBoxPlace Place)
         {
-            for (int B = 0; B < ListBounds.Count; B++)
+            return new Rectangle(Place.Bounds.X, Place.Bounds.Bottom - StripHeight, Place.Bounds.Width, StripHeight);
+        }
+
+        private static void FillRectangle(Graphics Canvas, Color FilledColor, Rectangle Bounds)
+        {
+            SolidBrush FilledBrush = new SolidBrush(FilledColor);
+            Canvas.FillRectangle(FilledBrush, Bounds);
+            FilledBrush.Dispose();
+        }
+
+        private static void DrawOutline(Graphics Canvas, Color OutlineColor, Rectangle Bounds)
+        {
+            Pen OutlinePen = new Pen(OutlineColor, 2);
+            Canvas.DrawRectangle(OutlinePen, Bounds.X + 1, Bounds.Y + 1, Bounds.Width - 2, Bounds.Height - 2);
+            OutlinePen.Dispose();
+        }
+
+        /// <summary>
+        /// A colour of a place, darker when the shown path goes through another answer.
+        /// </summary>
+        private Color GetShownColor(SceneBoxPlace Place, Color PlaceColor)
+        {
+            if (!Place.LeftOut)
             {
-                if (ListBounds[B].Contains(Location))
+                return PlaceColor;
+            }
+
+            return Color.FromArgb((PlaceColor.R + BackColor.R * 2) / 3, (PlaceColor.G + BackColor.G * 2) / 3, (PlaceColor.B + BackColor.B * 2) / 3);
+        }
+
+        private SceneBoxPlace GetPlaceAt(Point Location)
+        {
+            foreach (SceneBoxPlace Place in BoxLayout.ListPlace)
+            {
+                if (Place.Bounds.Contains(Location))
                 {
-                    return B;
+                    return Place;
                 }
             }
 
-            return -1;
+            return null;
         }
 
-        private bool IsOnEnd(int BoxIndex, int X)
+        private static bool IsOnEnd(SceneBoxPlace Place, int X)
         {
-            return ListBox[BoxIndex].Stop == null && X >= ListBounds[BoxIndex].Right - EdgeWidth;
+            return Place.Box != null && Place.Stop == null && X >= Place.Bounds.Right - EdgeWidth;
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
             Focus();
-            int BoxIndex = GetBoxIndexAt(e.Location);
-            if (BoxIndex < 0)
+            SceneBoxPlace PressedPlace = GetPlaceAt(e.Location);
+            if (PressedPlace == null || (PressedPlace.Box == null && PressedPlace.Answer == null))
             {
                 return;
             }
 
-            SceneBox PressedBox = ListBox[BoxIndex];
-            SelectedBox = PressedBox;
-            BoxSelected(this, EventArgs.Empty);
-            if (e.Button == MouseButtons.Left && IsOnEnd(BoxIndex, e.X))
+            Select(PressedPlace.Box, PressedPlace.Answer);
+            SelectionChanged(this, EventArgs.Empty);
+            if (e.Button == MouseButtons.Right)
             {
-                StretchedBox = PressedBox;
-                StretchStartX = e.X;
-                StretchLength = PressedBox.Length;
-                Capture = true;
-                return;
-            }
-
-            ScrubBox(PressedBox, e.X);
-            if (e.Button == MouseButtons.Left)
-            {
-                ScrubbedBox = PressedBox;
-                Capture = true;
-            }
-            else if (e.Button == MouseButtons.Right)
-            {
+                ScrubTo(PressedPlace, e.X);
                 MenuRequested(this, e);
+                return;
             }
+
+            if (e.Button != MouseButtons.Left || PressedPlace.Box == null)
+            {
+                return;
+            }
+
+            PressLocation = e.Location;
+            Capture = true;
+            if (IsOnEnd(PressedPlace, e.X))
+            {
+                PressedAction = PressedActions.Stretch;
+                _StretchedLength = PressedPlace.Box.Timeline.FrameCount;
+                return;
+            }
+
+            PressedAction = PressedActions.Press;
+            if (PressedPlace.Stop == null && GetStrip(PressedPlace).Contains(e.Location))
+            {
+                PressedAction = PressedActions.Scrub;
+            }
+
+            ScrubTo(PressedPlace, e.X);
         }
 
         /// <summary>
-        /// Shows the frame at that place of a box. The dialogue that ends a box has its own box.
+        /// Shows the frame at that place of a box. The heading of an answer has none.
         /// </summary>
-        private void ScrubBox(SceneBox Box, int X)
+        private void ScrubTo(SceneBoxPlace Place, int X)
         {
-            int BoxFrame = Box.Start;
-            int BoxIndex = ListBox.IndexOf(Box);
-            if (Box.Stop == null && BoxIndex >= 0)
+            if (Place.Box == null)
             {
-                Rectangle Bounds = ListBounds[BoxIndex];
-                int Part = (X - Bounds.X) * (Box.GetLastFrame() - Box.FirstFrame + 1) / Bounds.Width;
-                BoxFrame = Math.Clamp(Box.FirstFrame + Part, Box.FirstFrame, Math.Max(Box.FirstFrame, Box.End - 1));
+                return;
             }
 
-            _Frame = BoxFrame;
+            int BoxLength = Place.Box.Timeline.FrameCount;
+            ShownBox = Place.Box;
+            _Frame = Math.Clamp((X - Place.Bounds.X) * BoxLength / Place.Bounds.Width, 0, BoxLength - 1);
             FrameChanged(this, EventArgs.Empty);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (StretchedBox != null)
+            Size DragSize = SystemInformation.DragSize;
+            if (PressedAction == PressedActions.Press && (Math.Abs(e.X - PressLocation.X) >= DragSize.Width || Math.Abs(e.Y - PressLocation.Y) >= DragSize.Height))
             {
-                StretchLength = Math.Max(1, StretchedBox.Length + e.X - StretchStartX);
-                PlaceBoxes();
-                return;
+                PressedAction = PressedActions.Move;
+                ScrollTimer.Start();
             }
 
-            if (ScrubbedBox != null)
+            switch (PressedAction)
             {
-                ScrubBox(ScrubbedBox, e.X);
-                return;
-            }
+                case PressedActions.Stretch:
+                    _StretchedLength = Math.Max(1, _SelectedBox.Timeline.FrameCount + e.X - PressLocation.X);
+                    PlaceBoxes();
+                    break;
 
-            int BoxIndex = GetBoxIndexAt(e.Location);
+                case PressedActions.Scrub:
+                    foreach (SceneBoxPlace Place in BoxLayout.ListPlace)
+                    {
+                        if (Place.Box == _SelectedBox)
+                        {
+                            ScrubTo(Place, e.X);
+                        }
+                    }
+
+                    break;
+
+                case PressedActions.Move:
+                    Cursor = Cursors.SizeAll;
+                    FindDropPlace(e.Location);
+                    break;
+
+                case PressedActions.None:
+                    ShowTip(GetPlaceAt(e.Location), e.X);
+                    break;
+            }
+        }
+
+        private void ShowTip(SceneBoxPlace Place, int X)
+        {
             Cursor = Cursors.Default;
             string Tip = string.Empty;
-            if (BoxIndex >= 0)
+            if (Place != null)
             {
-                if (IsOnEnd(BoxIndex, e.X))
+                if (IsOnEnd(Place, X))
                 {
                     Cursor = Cursors.SizeWE;
                 }
 
-                if (ListBox[BoxIndex].Stop != null)
+                if (Place.Stop != null)
                 {
-                    Tip = ListBox[BoxIndex].Detail;
+                    Tip = Place.Detail;
                 }
-                else if (ListBox[BoxIndex].ListCrossing.Count > 0)
+                else if (Place.Answer != null)
                 {
-                    Tip = "Not finished at the end of this box: " + string.Join(", ", ListBox[BoxIndex].ListCrossing);
+                    Tip = Place.Condition;
+                }
+                else if (Place.ListRunningCue.Count > 0)
+                {
+                    Tip = "Goes on after this box: " + string.Join(", ", Place.ListRunningCue);
                 }
             }
 
-            if (CrossingTip.GetToolTip(this) != Tip)
+            if (PlaceTip.GetToolTip(this) != Tip)
             {
-                CrossingTip.SetToolTip(this, Tip);
+                PlaceTip.SetToolTip(this, Tip);
+            }
+        }
+
+        /// <summary>
+        /// Finds where the held box would go: beside the place nearest to the mouse. A question can't go into its own answers.
+        /// </summary>
+        private void FindDropPlace(Point Location)
+        {
+            DropPlace = null;
+            int NearestDistance = int.MaxValue;
+            foreach (SceneBoxPlace Place in BoxLayout.ListPlace)
+            {
+                int DistanceX = Math.Max(0, Math.Max(Place.Bounds.X - Location.X, Location.X - Place.Bounds.Right));
+                int DistanceY = Math.Max(0, Math.Max(Place.Bounds.Y - Location.Y, Location.Y - Place.Bounds.Bottom));
+                // The nearest row comes first, then the nearest place of the row.
+                int Distance = DistanceX + DistanceY * Width;
+                if (Distance < NearestDistance)
+                {
+                    NearestDistance = Distance;
+                    DropPlace = Place;
+                }
+            }
+
+            // Only what comes before the first box of an answer is on the right of its heading, and nothing comes after what an answer leads to.
+            DropsAfter = DropPlace.Answer != null || (DropPlace.Box != null && Location.X > DropPlace.Bounds.X + DropPlace.Bounds.Width / 2);
+            foreach (SceneAnswer HoldingAnswer in ShownPath.GetAnswersTo(DropPlace.Holder))
+            {
+                if (ShownPath.GetTimeline(ShownPath.GetQuestion(HoldingAnswer)) == _SelectedBox.Timeline)
+                {
+                    DropPlace = null;
+                    break;
+                }
+            }
+
+            Invalidate();
+        }
+
+        private void ScrollToMouse(object sender, EventArgs e)
+        {
+            Point PanelLocation = ScrollPanel.PointToClient(MousePosition);
+            int ScrolledDistance = 0;
+            if (PanelLocation.Y < 0)
+            {
+                ScrolledDistance = -ScrollStep;
+            }
+            else if (PanelLocation.Y > ScrollPanel.ClientSize.Height)
+            {
+                ScrolledDistance = ScrollStep;
+            }
+
+            if (ScrolledDistance != 0)
+            {
+                ScrollPanel.AutoScrollPosition = new Point(0, ScrolledDistance - ScrollPanel.AutoScrollPosition.Y);
+                FindDropPlace(PointToClient(MousePosition));
             }
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            ScrubbedBox = null;
-            if (StretchedBox != null)
+            PressedActions ReleasedAction = PressedAction;
+            LeaveBox();
+            Capture = false;
+            if (ReleasedAction == PressedActions.Stretch)
             {
-                bool Stretched = StretchLength != StretchedBox.Length;
-                StretchedBox = null;
                 PlaceBoxes();
-                if (Stretched)
+                if (_StretchedLength != _SelectedBox.Timeline.FrameCount)
                 {
                     BoxStretched(this, EventArgs.Empty);
                 }
             }
+            else if (ReleasedAction == PressedActions.Move && DropPlace != null)
+            {
+                BoxMoved(this, EventArgs.Empty);
+            }
+        }
 
-            Capture = false;
+        private void LeaveBox()
+        {
+            PressedAction = PressedActions.None;
+            ScrollTimer.Stop();
+            Cursor = Cursors.Default;
+            Invalidate();
         }
 
         protected override void OnMouseCaptureChanged(EventArgs e)
         {
             base.OnMouseCaptureChanged(e);
-            if (!Capture)
+            if (!Capture && PressedAction != PressedActions.None)
             {
-                ScrubbedBox = null;
-                if (StretchedBox != null)
-                {
-                    StretchedBox = null;
-                    PlaceBoxes();
-                }
+                LeaveBox();
+                PlaceBoxes();
             }
         }
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             base.OnMouseDoubleClick(e);
-            if (e.Button == MouseButtons.Left && GetBoxIndexAt(e.Location) >= 0)
+            SceneBoxPlace PressedPlace = GetPlaceAt(e.Location);
+            if (e.Button != MouseButtons.Left || PressedPlace == null)
             {
-                BoxOpened(this, EventArgs.Empty);
+                return;
+            }
+
+            LeaveBox();
+            if (PressedPlace.Box != null || PressedPlace.Answer != null)
+            {
+                SelectionOpened(this, EventArgs.Empty);
+            }
+            else if (PressedPlace.ScenePath.Length > 0)
+            {
+                _OpenedScenePath = PressedPlace.ScenePath;
+                SceneOpened(this, EventArgs.Empty);
             }
         }
 
@@ -387,7 +610,8 @@ namespace ProjectEternity.Editors.SceneEditor
             if (Disposing)
             {
                 TitleFont.Dispose();
-                CrossingTip.Dispose();
+                PlaceTip.Dispose();
+                ScrollTimer.Dispose();
             }
 
             base.Dispose(Disposing);

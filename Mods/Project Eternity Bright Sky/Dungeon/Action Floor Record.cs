@@ -16,10 +16,17 @@
         /// Whether one of the village's geostones lies on the floor.
         /// </summary>
         public bool HasGeostone;
+        public GridFloorDefinition.SealTypes SealType;
         public TaskTypes TaskType;
         public int TaskParameter;
+
+        /// <summary>
+        /// The size in centimetres of the fish that gives a medal, 0 on a floor without one.
+        /// </summary>
+        public int FishingRecord;
         public int BestTime;
         public bool IsTaskDone;
+        public bool IsFishingDone;
 
         public ActionFloorRecord(int FloorNumber)
         {
@@ -27,10 +34,13 @@
             Title = string.Empty;
             ClearTime = 0;
             HasGeostone = false;
+            SealType = GridFloorDefinition.SealTypes.None;
             TaskType = TaskTypes.None;
             TaskParameter = 0;
+            FishingRecord = 0;
             BestTime = 0;
             IsTaskDone = false;
+            IsFishingDone = false;
         }
     }
 }

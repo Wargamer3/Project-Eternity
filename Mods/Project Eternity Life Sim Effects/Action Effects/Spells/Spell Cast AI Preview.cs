@@ -71,6 +71,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool IsAimed = !SpellToCast.HasArea(ActionCost);
+            if (SpellCastContext.Outcome.MakesMeleeStrike)
+            {
+                // The Strike comes with the cast: it is worth its own damage, with what the spell adds to it.
+                PreviewMeleeStrikeAI(Params, Encounter, SpellUser, AimTarget, PreviewSpell);
+                return true;
+            }
+
+            // A condition the spell also gives an ally, as clumsy to one that grows, doesn't keep it from being weighed by what it adds to its Strikes.
+            bool WeighsStrikes = PreviewSpell.HasSkillsForStrikes() && (!GivesConditions || !Encounter.Fight.Relations.IsHostile(SpellUser, AimTarget));
+            if (AverageHealing <= 0 && AverageDamage <= 0 && WeighsStrikes)
+            {
+                PreviewStrikeSpellAI(Params, Encounter.Fight, SpellToCast, PreviewSpell, AimTarget);
+                if (Params.AIActionPreview.ExpectedAddedStrikeDamage > 0)
+                {
+                    return true;
+                }
+            }
+
             if (AverageHealing > 0)
             {
                 int ExpectedHealing = Math.Min(AimTarget.MaxHP - AimTarget.CurrentHP, AverageHealing);
@@ -117,6 +135,72 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.AIActionPreview.ExpectedHostileTargetCount = ListAffected.Count;
             Params.AIActionPreview.ExpectedDamage = ExpectedDamage;
             return true;
+        }
+
+        // What a spell that strengthens Strikes adds to those of the creature it helps: the holder of the weapon it is cast on, its user when it has no target, or the
+        // creature it is cast at when that one isn't an enemy. The foe of a spell that makes it fear the weapon is taken as failing its save.
+        private static void PreviewStrikeSpellAI(LifeSimCharacterParams Params, Skirmish Fight, CastableSpell SpellToCast, ActiveSpell PreviewSpell, PlayerCharacter AimTarget)
+        {
+            // A spell without a target is weighed once, as cast at its user.
+            if (SpellToCast.CastSpell.TargetType == Spell.TargetTypes.None && AimTarget != Params.Owner)
+            {
+                return;
+            }
+
+            PlayerCharacter Striker = AimTarget;
+            if (PreviewSpell.EnchantedWeapon != null)
+            {
+                Striker = PreviewSpell.EnchantedWeapon.Holder;
+            }
+
+            PlayerCharacter StruckCreature = AimTarget;
+            if (Fight.Relations.IsHostile(Params.Owner, AimTarget))
+            {
+                PreviewSpell.RememberSaveDegree(AimTarget, StrikeDegree.Failure);
+            }
+            else
+            {
+                StruckCreature = GetNearestAIFoe(Fight, Striker);
+            }
+
+            if (StruckCreature == null || Fight.Relations.IsHostile(Params.Owner, Striker))
+            {
+                return;
+            }
+
+            Weapon StrikeWeapon = SpellStrikeEstimate.GetAIStrongestAttack(Fight, Striker, OverworldEncounter.GetEncounterStrikeWeapon(Striker), StruckCreature);
+            int Turns = Math.Min(2, PreviewSpell.RoundsLeft);
+            int AddedDamage = SpellStrikeEstimate.GetAIGivenAttackDamage(Fight, PreviewSpell, Striker, StrikeWeapon, StruckCreature);
+            if (StrikeWeapon != null)
+            {
+                AddedDamage = Math.Max(AddedDamage, SpellStrikeEstimate.GetAIAddedTurnDamage(Fight, PreviewSpell, Striker, StrikeWeapon, StruckCreature));
+            }
+
+            Params.AIActionPreview.ExpectedAddedStrikeDamage = Turns * AddedDamage;
+        }
+
+        private static PlayerCharacter GetNearestAIFoe(Skirmish Fight, PlayerCharacter Striker)
+        {
+            PlayerCharacter NearestFoe = null;
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant.CurrentHP > 0 && Fight.Relations.IsHostile(Striker, Combatant)
+                    && (NearestFoe == null || CombatFrame.Distance(Striker, Combatant) < CombatFrame.Distance(Striker, NearestFoe)))
+                {
+                    NearestFoe = Combatant;
+                }
+            }
+
+            return NearestFoe;
+        }
+
+        private static void PreviewMeleeStrikeAI(LifeSimCharacterParams Params, OverworldEncounter Encounter, PlayerCharacter SpellUser, PlayerCharacter AimTarget, ActiveSpell PreviewSpell)
+        {
+            Weapon Attack = SpellOutcomeRules.GetMeleeStrikeAttack(SpellUser);
+            int StrikeDamage = WeaponStrikeEstimate.GetAverageHitDamage(SpellUser, Attack, 0)
+                + SpellStrikeEstimate.GetAIAddedTurnDamage(Encounter.Fight, PreviewSpell, SpellUser, Attack, AimTarget);
+            Params.AIActionPreview.ExpectedHostileTargetCount = 1;
+            Params.AIActionPreview.ExpectedDamage = FlatCheckAI.ScaleAIEstimate(Encounter.Fight, SpellUser, AimTarget, StrikeDamage);
         }
 
         // A spell whose zone moves as it is cast acts on the hostiles the best move reaches, and is worth nothing when it reaches as many creatures the AI spares.

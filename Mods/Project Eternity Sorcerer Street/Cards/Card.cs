@@ -471,13 +471,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public readonly string Path;
         public readonly string CardType;
-        public string Category;//null for any category, otherwise limit card selection to only the card from that category
+        public readonly string Category = string.Empty;//The series of the card, the first folder of its path
         public string Name;
         public string Description;
         public static DynamicText TextParser;
         public DynamicText DescriptionText;
         public string FlavorText = string.Empty;
-        public int ShopPrice;
         public CardRarities Rarity;
         public int MagicCost;
 
@@ -490,7 +489,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public List<string> ListSpellActivationAnimationPath;
         public List<ManualSkill> ListSpell;
 
-        public const int BoxWidth = 620;
+        // The card window, measured on a screen 720 pixels high.
+        public const int InfoWindowX = 698;
+        public const int InfoWindowY = 52;
+        public const int InfoWindowWidth = 470;
+        public const int InfoWindowHeight = 437;
+        public const int InfoTextWidth = 390;
+        public const int InfoDescriptionY = 168;
+        public const int InfoTypeIconY = 59;
+        public const int InfoIconX = 402;
 
         public Card()
             : this("None", "None")
@@ -501,6 +508,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             this.Path = Path;
             this.CardType = CardType;
+            string[] ArrayPathSection = Path.Split('/');
+            if (ArrayPathSection.Length > 1)
+            {
+                Category = ArrayPathSection[0];
+            }
+
             TeamTags = new TagSystem();
             Effects = new EffectHolder();
             ListActiveSkill = new List<BaseAutomaticSkill>();
@@ -539,8 +552,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Card CardTemplate = null;
 
-            string Category = Path.Split('/')[0];
-
             switch (CardType)
             {
                 case "Creature":
@@ -571,7 +582,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
             }
 
-            CardTemplate.Category = Category;
             Card LoadedCard = CardTemplate.Copy(DicRequirement, DicEffects, DicAutomaticSkillTarget, DicManualSkillTarget);
             if (Content != null)
             {
@@ -584,7 +594,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static void InitTextParser(ContentManager Content, CardSymbols Symbols, SpriteFont fntMenuText, Color TextColor)
         {
             Card.TextParser = new DynamicText();
-            Card.TextParser.TextMaxWidthInPixel = Card.BoxWidth - 100;
+            Card.TextParser.TextMaxWidthInPixel = InfoTextWidth * Constants.Height / 720f;
             Card.TextParser.LineHeight = fntMenuText.LineSpacing;
             Card.TextParser.TextColor = TextColor;
             Card.TextParser.ListProcessor.Add(new RegularTextProcessor(Card.TextParser, fntMenuText));
@@ -669,56 +679,77 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public virtual void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
         {
-            int BoxHeight = 610;
-            float InfoBoxX = Constants.Width - BoxWidth - 50 + OffsetX;
-            float InfoBoxY = 106 + OffsetY;
-            int IconWidth = 17;
-            int IconHeight = 32;
+            float Ratio = Constants.Height / 720f;
+            float WindowX = InfoWindowX * Ratio + OffsetX;
+            float WindowY = InfoWindowY * Ratio + OffsetY;
 
-            MenuHelper.DrawNamedBox(g, CardType, new Vector2(InfoBoxX, InfoBoxY), BoxWidth, BoxHeight);
+            MenuHelper.DrawNamedBox(g, CardType, new Vector2(WindowX, WindowY), Convert.ToInt32(InfoWindowWidth * Ratio), Convert.ToInt32(InfoWindowHeight * Ratio));
 
-            float CurrentX = InfoBoxX + 50;
-            float CurrentY = InfoBoxY + 10;
+            g.DrawString(fntCardInfo, Name, new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawString(fntCardInfo, AddSeries(CardType), new Vector2(WindowX + 40 * Ratio, WindowY + 60 * Ratio), SorcererStreetMap.TextColor);
 
-            g.DrawString(fntCardInfo, Name, new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-            switch (Rarity)
+            Texture2D sprRarity = GetRarityIcon(Symbols);
+            if (sprRarity != null)
             {
-                case CardRarities.Normal:
-                    g.Draw(Symbols.sprRarityN, new Vector2((int)InfoBoxX + BoxWidth - 60, (int)CurrentY), Color.White);
-                    break;
-
-                case CardRarities.Strange:
-                    g.Draw(Symbols.sprRarityS, new Vector2((int)InfoBoxX + BoxWidth - 60, (int)CurrentY), Color.White);
-                    break;
-
-                case CardRarities.Rare:
-                    g.Draw(Symbols.sprRarityR, new Vector2((int)InfoBoxX + BoxWidth - 60, (int)CurrentY), Color.White);
-                    break;
-
-                case CardRarities.Extra:
-                    g.Draw(Symbols.sprRarityE, new Vector2((int)InfoBoxX + BoxWidth - 60, (int)CurrentY), Color.White);
-                    break;
+                MenuHelper.DrawIcon(g, sprRarity, new Vector2(WindowX + InfoIconX * Ratio, WindowY + 23 * Ratio));
             }
 
-            CurrentY += 40;
-
-            g.DrawString(fntCardInfo, CardType, new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-
-            CurrentY += Constants.Height / 24;
-
-            CurrentY += 40;
-
-            g.Draw(Symbols.sprMenuG, new Rectangle((int)CurrentX, (int)CurrentY, IconWidth, IconHeight), Color.White);
-            g.DrawStringVerticallyAligned(fntCardInfo, ActivePlayer.GetFinalCardCost(this, Map).ToString(), new Vector2(CurrentX + 20, CurrentY + IconHeight / 2 + 2), SorcererStreetMap.TextColor);
-
-            CurrentY += Constants.Height / 24;
+            DrawInfoValue(g, fntCardInfo, Symbols.sprMenuG, ActivePlayer.GetFinalCardCost(this, Map), new Vector2(WindowX + 39 * Ratio, WindowY + 131 * Ratio));
 
             if (!DescriptionText.IsInit)
             {
                 DescriptionText.ParseText(Description);
             }
 
-            DescriptionText.Draw(g, new Vector2(CurrentX, CurrentY));
+            DescriptionText.Draw(g, new Vector2(WindowX + 40 * Ratio, WindowY + InfoDescriptionY * Ratio));
+        }
+
+        public string GetNameWithSeries()
+        {
+            return AddSeries(Name);
+        }
+
+        private string AddSeries(string CardText)
+        {
+            if (Category.Length == 0)
+            {
+                return CardText;
+            }
+
+            return CardText + " (" + Category + ")";
+        }
+
+        private Texture2D GetRarityIcon(CardSymbols Symbols)
+        {
+            switch (Rarity)
+            {
+                case CardRarities.Normal:
+                    return Symbols.sprRarityN;
+
+                case CardRarities.Strange:
+                    return Symbols.sprRarityS;
+
+                case CardRarities.Rare:
+                    return Symbols.sprRarityR;
+
+                case CardRarities.Extra:
+                    return Symbols.sprRarityE;
+            }
+
+            return null;
+        }
+
+        protected static void DrawInfoValue(CustomSpriteBatch g, SpriteFont fntCardInfo, Texture2D sprIcon, int Value, Vector2 Position)
+        {
+            float Ratio = Constants.Height / 720f;
+            MenuHelper.DrawIcon(g, sprIcon, Position);
+            g.DrawStringVerticallyAligned(fntCardInfo, Value.ToString(), Position + new Vector2(21, 18) * Ratio, SorcererStreetMap.TextColor);
+        }
+
+        protected static void DrawTypeIcon(CustomSpriteBatch g, Texture2D sprIcon, float OffsetX, float OffsetY)
+        {
+            float Ratio = Constants.Height / 720f;
+            MenuHelper.DrawIcon(g, sprIcon, new Vector2((InfoWindowX + InfoIconX) * Ratio + OffsetX, (InfoWindowY + InfoTypeIconY) * Ratio + OffsetY));
         }
 
         public static void DrawCardMiniature(CustomSpriteBatch g, Texture2D sprCardFront, Texture2D sprCardBack, Color CardFrontColor, float X, float Y, float ScaleX, float ScaleY, bool IsFaceDown)

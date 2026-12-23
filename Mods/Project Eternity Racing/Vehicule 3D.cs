@@ -183,7 +183,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
             float DeltaTime = (float)gameTime.ElapsedGameTime.TotalSeconds;
             ThrusterTime += DeltaTime;
             UpdateThrusterThrust(DeltaTime);
-            Simulation.EffectLayer.Update(DeltaTime);
+            if (!Simulation.IsReplayed)
+            {
+                Simulation.EffectLayer.Update(DeltaTime);
+            }
         }
 
         public override void Draw(CustomSpriteBatch g, Matrix View)

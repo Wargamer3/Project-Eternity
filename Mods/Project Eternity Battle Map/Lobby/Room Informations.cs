@@ -93,6 +93,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             ListMandatoryMutator = new List<string>();
             ListMutator = new List<Mutator>();
             ListMapTeam = new List<Color>();
+            GameMode = string.Empty;
             CurrentDifficulty = "Easy";
             IsDead = false;
             OwnerServerIP = null;
@@ -110,6 +111,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             this.RoomSubtype = RoomSubtype;
             this.CurrentDifficulty = CurrentDifficulty;
             this.MapPath = MapName;
+            GameMode = string.Empty;
             this.ListRoomPlayer = new List<OnlinePlayerBase>();
             ListRoomBot = new List<OnlinePlayerBase>();
             this.ListLocalPlayerID = ListLocalPlayerID;
@@ -143,6 +145,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             ListMandatoryMutator = new List<string>();
             ListMutator = new List<Mutator>();
             ListMapTeam = new List<Color>();
+            GameMode = string.Empty;
             CurrentDifficulty = "Easy";
             MaxSquadsPerBot = 1;
         }

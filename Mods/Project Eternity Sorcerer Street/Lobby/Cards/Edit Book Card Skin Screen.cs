@@ -11,21 +11,23 @@ using ProjectEternity.Core.Item;
 using ProjectEternity.GameScreens.BattleMapScreen;
 using Microsoft.Xna.Framework.Content.Builder;
 using System.Threading;
-using FMOD;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class EditBookCardSkinScreen : GameScreen
     {
+        private const int CardCenterX = 1650;
+        private const int CardWidth = 652;
+        private const int CardHeight = 816;
+        private const int ModelX = 2220;
+        private const int SkinNameX = 1900;
+        private const int SkinNameY = 1708;
+
         #region Ressources
 
-        protected FMODSound sndButtonOver;
-        protected FMODSound sndButtonClick;
-
+        private SpriteFont fntMenuText;
         private SpriteFont fntMenuTextBigger;
-        private SpriteFont fntArial26;
         private SpriteFont fntOxanimumBoldTitle;
-        private SpriteFont fntOxanimumLightBigger;
         private SpriteFont fntOxanimumRegular;
 
         private CardSymbols Symbols;
@@ -33,19 +35,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #endregion
 
         private readonly Player ActivePlayer;
+        private readonly LobbyKeyboard NameKeyboard;
         private CardInfo ActiveCard;
         private SorcererStreetUnit PreviewCreaturePiece;
-
-        protected TextButton CancelButton;
-        protected TextButton OKButton;
-
-        protected TextInput RoomNameInput;
-
-        private IUIElement[] ArrayMenuButton;
-
-        private const int LastMenuIndex = 3;
-
-        private int CursorIndex;
+        private LobbyMenuList MenuList;
         private bool IsChangingName;
 
         public EditBookCardSkinScreen(Player ActivePlayer, CardInfo ActiveCard)
@@ -53,38 +46,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             RequireFocus = true;
             RequireDrawFocus = true;
             this.ActivePlayer = ActivePlayer;
+            NameKeyboard = new LobbyKeyboard("Change Name", "Enter a new name");
             InitCard(ActiveCard);
         }
 
         public override void Load()
         {
-            sndButtonOver = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Over.wav");
-            sndButtonClick = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Click.wav");
-
-            fntMenuTextBigger = Content.Load<SpriteFont>("Fonts/Arial18");
-            fntArial26 = Content.Load<SpriteFont>("Fonts/Arial26");
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial18");
+            fntMenuTextBigger = Content.Load<SpriteFont>("Fonts/Arial30");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
-            fntOxanimumLightBigger = Content.Load<SpriteFont>("Fonts/Oxanium Light Bigger");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
             Symbols = CardSymbols.Symbols;
 
-            float Ratio = Constants.Height / 2160f;
-            int MenuWidth = (int)(1000 * Ratio);
-            int MenuHeight = (int)(60 * Ratio);
-            int MenuX = Constants.Width / 2 - MenuWidth / 2;
-            int MenuY = Constants.Height / 2 - MenuHeight / 2;
-
-            OKButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Bigger}{Centered}{Color:243, 243, 243, 255}OK}}", "Deathmatch/Lobby Menu/Popup/Button Small Blue", new Vector2((int)(1600 * Ratio), (int)(680 * Ratio)), 4, 1, Ratio, OnButtonOver, OnCreateARoomPressed);
-            CancelButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Bigger}{Centered}{Color:243, 243, 243, 255}Cancel}}", "Deathmatch/Lobby Menu/Popup/Button Small Grey", new Vector2((int)(2200 * Ratio), (int)(680 * Ratio)), 4, 1, Ratio, OnButtonOver, Cancel);
-
-            RoomNameInput = new TextInput(fntOxanimumLightBigger, sprPixel, sprPixel, new Vector2(1420 * Ratio, 506 * Ratio), new Vector2(MenuWidth, MenuHeight));
-
-            ArrayMenuButton = new IUIElement[]
-            {
-                RoomNameInput,
-                CancelButton, OKButton,
-            };
+            MenuList = new LobbyMenuList(Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top"), fntOxanimumRegular);
+            MenuList.ListRow.Add("Create New Skin");
+            MenuList.ListRow.Add("Change Name");
+            MenuList.ListRow.Add("Change Card Image");
+            MenuList.ListRow.Add("Change 3D Model");
+            MenuList.ListRow.Add("Return");
         }
 
         public override void Unload()
@@ -127,74 +107,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (IsChangingName)
             {
-                foreach (IUIElement ActiveButton in ArrayMenuButton)
-                {
-                    ActiveButton.Update(gameTime);
-                }
+                UpdateName();
                 return;
             }
+
+            MenuList.Update(gameTime);
 
             if (InputHelper.InputCancelPressed())
             {
                 RemoveScreen(this);
             }
-            else if (InputHelper.InputConfirmReleased())
+            else if (InputHelper.InputConfirmPressed())
             {
-                switch (CursorIndex)
-                {
-                    case 0:
-                        CreateNewSkin();
-                        break;
-
-                    case 1:
-                        if (ActiveCard.SelectedSkinIndex >= 0)
-                        {
-                            RoomNameInput.SetText(ActiveCard.CardSkin.Name);
-                            RoomNameInput.Select();
-                            IsChangingName = true;
-                        }
-                        break;
-
-                    case 2:
-                        System.Threading.Thread ChangeTextureThread = new System.Threading.Thread(ChangeTexture);
-                        ChangeTextureThread.SetApartmentState(ApartmentState.STA); //Set the thread to STA
-                        ChangeTextureThread.Start();
-                        ChangeTextureThread.Join(); //Wait for the thread to end
-                        break;
-
-                    case 3:
-                        System.Threading.Thread ChangeModelThread = new System.Threading.Thread(ChangeModel);
-                        ChangeModelThread.SetApartmentState(ApartmentState.STA); //Set the thread to STA
-                        ChangeModelThread.Start();
-                        ChangeModelThread.Join(); //Wait for the thread to end
-                        break;
-                }
+                OpenActiveRow();
             }
-            else if (InputHelper.InputUpReleased())
-            {
-                if (--CursorIndex < 0)
-                {
-                    CursorIndex = LastMenuIndex;
-                }
-            }
-            else if (InputHelper.InputDownReleased())
-            {
-                if (++CursorIndex > LastMenuIndex)
-                {
-                    CursorIndex = 0;
-                }
-            }
-            else if (KeyboardHelper.KeyReleased(Microsoft.Xna.Framework.Input.Keys.E))
-            {
-                CreateNewSkin();
-            }
-            else if (InputHelper.InputRightReleased() && ActiveCard.HasSkins())
+            else if (InputHelper.InputRightPressed() && ActiveCard.HasSkins())
             {
                 ActiveCard.ChangeSkin(1);
                 ReleasePreviewCreature();
                 ShowCreature((CreatureCard)ActiveCard.CardSkin);
             }
-            else if (InputHelper.InputLeftReleased() && ActiveCard.HasSkins())
+            else if (InputHelper.InputLeftPressed() && ActiveCard.HasSkins())
             {
                 ActiveCard.ChangeSkin(-1);
                 ReleasePreviewCreature();
@@ -202,29 +135,60 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private void OnButtonOver()
+        private void UpdateName()
         {
-            sndButtonOver.Play();
-        }
-
-        protected void OnCreateARoomPressed()
-        {
-            sndButtonClick.Play();
-
-            ActiveCard.CardSkin.Name = RoomNameInput.Text;
-            IsChangingName = false;
-        }
-
-        public void Cancel()
-        {
-            sndButtonClick.Play();
+            NameKeyboard.Update();
+            if (!NameKeyboard.IsClosed())
+            {
+                return;
+            }
 
             IsChangingName = false;
+            if (!NameKeyboard.WasCancelled())
+            {
+                ActiveCard.CardSkin.Name = NameKeyboard.GetText();
+            }
+        }
+
+        private void OpenActiveRow()
+        {
+            switch (MenuList.CursorIndex)
+            {
+                case 0:
+                    CreateNewSkin();
+                    break;
+
+                case 1:
+                    if (ActiveCard.SelectedSkinIndex >= 0)
+                    {
+                        NameKeyboard.Open(ActiveCard.CardSkin.Name);
+                        IsChangingName = true;
+                    }
+                    break;
+
+                case 2:
+                    Thread ChangeTextureThread = new Thread(ChangeTexture);
+                    ChangeTextureThread.SetApartmentState(ApartmentState.STA);
+                    ChangeTextureThread.Start();
+                    ChangeTextureThread.Join();
+                    break;
+
+                case 3:
+                    Thread ChangeModelThread = new Thread(ChangeModel);
+                    ChangeModelThread.SetApartmentState(ApartmentState.STA);
+                    ChangeModelThread.Start();
+                    ChangeModelThread.Join();
+                    break;
+
+                case 4:
+                    RemoveScreen(this);
+                    break;
+            }
         }
 
         private void CreateNewSkin()
         {
-            Card NewSkinCard = new CreatureCard((CreatureCard)ActiveCard.Card, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget);
+            Card NewSkinCard = ActiveCard.Card.Copy(PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
             ActiveCard.ListOwnedCardSkin.Add(new CardSkinInfo(ActiveCard.Card.Name, ActiveCard.Card.Name, ActiveCard.Card.Name, NewSkinCard, true));
             ActiveCard.SelectedSkinIndex = ActiveCard.ListOwnedCardSkin.Count - 1;
             ActiveCard.CardSkin = NewSkinCard;
@@ -288,6 +252,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private string GetHelpText()
+        {
+            switch (MenuList.CursorIndex)
+            {
+                case 0:
+                    return "Create a skin from this creature";
+
+                case 4:
+                    return "Return to the card";
+            }
+
+            if (ActiveCard.SelectedSkinIndex < 0)
+            {
+                return "Create or choose a skin first";
+            }
+
+            return "Left/Right Change Skin";
+        }
+
+        private string GetSkinText()
+        {
+            if (ActiveCard.SelectedSkinIndex < 0)
+            {
+                return "Current Skin: Default";
+            }
+
+            return "Current Skin " + (ActiveCard.SelectedSkinIndex + 1) + ": " + ActiveCard.CardSkin.Name;
+        }
+
         public override void BeginDraw(CustomSpriteBatch g)
         {
             SorcererStreetInventoryScreen.CubeBackground.BeginDraw(g);
@@ -296,90 +289,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 2160f;
-            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
 
             SorcererStreetInventoryScreen.CubeBackground.Draw(g, true);
 
-            int DrawX = (int)(210 * Ratio);
-            int DrawY = (int)(58 * Ratio);
-            g.DrawString(fntOxanimumBoldTitle, "CARD EDIT", new Vector2(DrawX, DrawY), ColorText);
-            g.Draw(ActiveCard.CardSkin.sprCard, new Rectangle(Constants.Width / 4, Constants.Height / 2, (int)(652 * Ratio), (int)(816 * Ratio)), null, Color.White, 0f, new Vector2(ActiveCard.CardSkin.sprCard.Width / 2, ActiveCard.CardSkin.sprCard.Height / 2), SpriteEffects.None, 0f);
-            ActiveCard.CardSkin.DrawCardInfo(g, Symbols, fntMenuTextBigger, ActivePlayer, 0, (int)(300 * Ratio));
+            g.DrawString(fntOxanimumBoldTitle, "CARD SKINS", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), ColorText);
+            MenuList.Draw(g);
 
-            int BoxWidth = (int)(700 * Ratio);
-            int BoxHeight = (int)(60 * 5 * Ratio);
-            DrawX = Constants.Width / 2 - BoxWidth / 2;
-            DrawY = (int)(380 * Ratio);
+            Rectangle CardRectangle = new Rectangle((int)((CardCenterX - CardWidth / 2) * Ratio), Constants.Height / 2 - (int)(CardHeight * Ratio / 2), (int)(CardWidth * Ratio), (int)(CardHeight * Ratio));
+            g.Draw(ActiveCard.CardSkin.sprCard, CardRectangle, Color.White);
+            SorcererStreetInventoryScreen.DrawCardInformation(g, Symbols, fntMenuTextBigger, ActivePlayer, ActiveCard.CardSkin);
 
-            if (IsChangingName)
-            {
-                BoxWidth = (int)(1200 * Ratio);
-                BoxHeight = (int)(360 * Ratio);
-                DrawX = Constants.Width / 2 - BoxWidth / 2;
-                DrawY = (int)(406 * Ratio);
-
-                MenuHelper.DrawBox(g, new Vector2(DrawX, DrawY), BoxWidth, BoxHeight);
-
-                DrawX += (int)(80 * Ratio);
-                DrawY += (int)(20 * Ratio);
-                g.DrawString(fntMenuTextBigger, "Enter a new name", new Vector2(DrawX, DrawY), SorcererStreetMap.TextColor);
-
-                DrawX += (int)(20 * Ratio);
-                DrawY += (int)(80 * Ratio);
-                BoxWidth = (int)(1000 * Ratio);
-                g.Draw(sprPixel, new Rectangle(DrawX, DrawY, BoxWidth, (int)(60 * Ratio)), Color.FromNonPremultiplied(0, 0, 0, 200));
-
-                foreach (IUIElement ActiveButton in ArrayMenuButton)
-                {
-                    ActiveButton.Draw(g);
-                }
-            }
-            else
-            {
-                MenuHelper.DrawBox(g, new Vector2(DrawX, DrawY), BoxWidth, BoxHeight);
-                DrawX = Constants.Width / 2;
-                DrawY += (int)(60 * Ratio);
-                g.DrawStringCentered(fntMenuTextBigger, "Create New Skin", new Vector2(DrawX, DrawY), SorcererStreetMap.TextColor);
-                DrawY += (int)(60 * Ratio);
-                g.DrawStringCentered(fntMenuTextBigger, "Change Name", new Vector2(DrawX, DrawY), SorcererStreetMap.TextColor);
-                DrawY += (int)(60 * Ratio);
-                g.DrawStringCentered(fntMenuTextBigger, "Change Card Image", new Vector2(DrawX, DrawY), SorcererStreetMap.TextColor);
-                DrawY += (int)(60 * Ratio);
-                g.DrawStringCentered(fntMenuTextBigger, "Change 3D Model", new Vector2(DrawX, DrawY), SorcererStreetMap.TextColor);
-
-                DrawX = Constants.Width / 2 - BoxWidth / 2;
-                DrawY = (int)(406 * Ratio);
-                g.Draw(sprPixel, new Rectangle(DrawX, DrawY + (int)(60 * Ratio * CursorIndex), BoxWidth, (int)(60 * Ratio)), Color.FromNonPremultiplied(255, 255, 255, 200));
-            }
-
-            DrawX = (int)(212 * Ratio);
-            DrawY = (int)(2008 * Ratio);
-            g.DrawString(fntOxanimumRegular, " [Left-Right] Change Skins" + " [E] Create New Skin" + " [Q] Toggle Info" + " [Z] Return", new Vector2(DrawX, DrawY), ColorText);
-
-            DrawX = Constants.Width / 2;
-            DrawY = (int)(1708 * Ratio);
-
-            if (ActiveCard.SelectedSkinIndex < 0)
-            {
-                g.DrawStringCentered(fntOxanimumRegular, "Current Skin: Default", new Vector2(DrawX, DrawY), ColorText);
-            }
-            else
-            {
-                g.DrawStringCentered(fntOxanimumRegular, "Current Skin "+ (ActiveCard.SelectedSkinIndex + 1) + ":" + ActiveCard.CardSkin.Name, new Vector2(DrawX, DrawY), ColorText);
-            }
+            g.DrawStringCentered(fntOxanimumRegular, GetSkinText(), new Vector2((int)(SkinNameX * Ratio), (int)(SkinNameY * Ratio)), ColorText);
+            g.DrawString(fntOxanimumRegular, GetHelpText(), new Vector2((int)(212 * Ratio), (int)(2008 * Ratio)), ColorText);
+            SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntMenuText, "Confirm", "Return", ColorText);
 
             g.End();
             g.Begin();
 
-            Matrix World = Matrix.CreateRotationX(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(-45)) * Matrix.CreateRotationX(MathHelper.ToRadians(
-                45)) * Matrix.CreateScale(2f) * Matrix.CreateTranslation(Constants.Width / 2, Constants.Height / 2 + 140, 0);
-            float aspectRatio = GraphicsDevice.Viewport.Width / (float)GraphicsDevice.Viewport.Height;
-            Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 600, -700);
-            if (GraphicsDevice.UseHalfPixelOffset)
-            {
-                Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
-            }
             GraphicsDevice.SamplerStates[0] = SamplerState.PointWrap;
             GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullNone;
             GameScreen.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
@@ -388,7 +315,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (PreviewCreaturePiece != null && PreviewCreaturePiece.UnitGltfModel != null)
             {
                 GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                PreviewCreaturePiece.DrawBoardModel(SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
+                PreviewCreaturePiece.DrawBoardModel(SorcererStreetGltf.Portrait(2f, ModelX * Ratio, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
             }
         }
     }

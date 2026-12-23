@@ -18,16 +18,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int MagicGoal;
         public int LowestDieRoll;
         public int HighestDieRoll;
+        public string CardSeries;
         public int NumberOfArenas;
 
         public SorcererStreetMapInfo()
             : base()
         {
+            CardSeries = string.Empty;
         }
 
         protected SorcererStreetMapInfo(string MapName, string MapModName, string MapPath)
             : base(MapName, MapModName, MapPath)
         {
+            CardSeries = string.Empty;
         }
 
         public override void ReadInfo(BinaryReader BR, string GameMode)
@@ -59,6 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MagicGoal = BR.ReadInt32();
             LowestDieRoll = BR.ReadByte();
             HighestDieRoll = BR.ReadByte();
+            CardSeries = BR.ReadString();
         }
 
         public override MapInfo Clone(string MapName, string MapModName, string MapPath)
@@ -76,6 +80,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int MagicGoal;
         public int LowestDieRoll;
         public int HighestDieRoll;
+        public string CardSeries;
         public int NumberOfArenas;
 
         public int MaxKill;
@@ -87,12 +92,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MaxKill = 20;
             MaxGameLengthInMinutes = 10;
             Forts = string.Empty;
+            CardSeries = string.Empty;
         }
 
         public SorcererStreetRoomInformations(string RoomID, string RoomName, string RoomType, string RoomSubtype, string CurrentDifficulty, string MapName, List<string> ListLocalPlayerID,
             ContentManager Content, byte[] ArrayRoomData)
             : base(RoomID, RoomName, RoomType, RoomSubtype, CurrentDifficulty, MapName, ListLocalPlayerID)
         {
+            CardSeries = string.Empty;
             using (MemoryStream MS = new MemoryStream(ArrayRoomData))
             {
                 using (BinaryReader BR = new BinaryReader(MS))
@@ -137,6 +144,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             MaxKill = 20;
             MaxGameLengthInMinutes = 10;
+            CardSeries = string.Empty;
         }
 
         public override void ReadFromMapInfo(MapInfo SelectedMapInfo)
@@ -152,6 +160,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MagicGoal = SelectedSorcererStreetMapInfo.MagicGoal;
             LowestDieRoll = SelectedSorcererStreetMapInfo.LowestDieRoll;
             HighestDieRoll = SelectedSorcererStreetMapInfo.HighestDieRoll;
+            CardSeries = SelectedSorcererStreetMapInfo.CardSeries;
             NumberOfArenas = SelectedSorcererStreetMapInfo.NumberOfArenas;
         }
 
@@ -160,6 +169,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             base.WriteSelectedMap(WriteBuffer);
 
             WriteBuffer.AppendString(Forts);
+            WriteBuffer.AppendString(CardSeries);
         }
 
         public override void ReadSelectedMap(OnlineReader Sender)
@@ -167,6 +177,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             base.ReadSelectedMap(Sender);
 
             Forts = Sender.ReadString();
+            CardSeries = Sender.ReadString();
+        }
+
+        public bool IsCardAllowed(Card BookCard)
+        {
+            foreach (SorcererStreetMutator ActiveMutator in ListMutator)
+            {
+                if (!ActiveMutator.IsCardAllowed(this, BookCard))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public override byte[] GetRoomInfo()

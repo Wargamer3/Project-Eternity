@@ -447,6 +447,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return true;
         }
 
+        public bool GetFirstEntryPosition(int CharacterId, out Vector3 Position)
+        {
+            Position = Vector3.Zero;
+            if (CharacterId == ActionCollisionPrimitive.PlayerCharacterId && Monsters.Player != null)
+            {
+                Position = Monsters.Player.GetEntryPosition(ActionEntryObject.GroupTarget);
+                return true;
+            }
+
+            ActionMonster ActiveMonster = Monsters.GetMonster(CharacterId);
+            if (ActiveMonster == null)
+            {
+                return false;
+            }
+
+            Position = ActiveMonster.GetFirstEntryPosition();
+            return true;
+        }
+
         /// <summary>
         /// Where a frame of a character's model stands (GetWorldPosition0).
         /// </summary>
@@ -466,6 +485,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Position = ActiveMonster.GetFramePosition(FrameName);
             return true;
+        }
+
+        /// <summary>
+        /// Where a frame of a character's model points, or false without that frame.
+        /// </summary>
+        public bool GetCharacterFrameDirection(int CharacterId, string FrameName, out Vector3 Direction)
+        {
+            Matrix FrameWorld = Matrix.Identity;
+            bool HasFrame = false;
+            if (CharacterId == ActionCollisionPrimitive.PlayerCharacterId && Monsters.Player != null)
+            {
+                HasFrame = Monsters.Player.GetObjectWorld(FrameName, out FrameWorld);
+            }
+            else
+            {
+                ActionMonster ActiveMonster = Monsters.GetMonster(CharacterId);
+                if (ActiveMonster != null && ActiveMonster.Model.HasNode(FrameName))
+                {
+                    FrameWorld = ActiveMonster.GetFrameWorld(FrameName);
+                    HasFrame = true;
+                }
+            }
+
+            Direction = Vector3.Normalize(FrameWorld.Backward);
+            return HasFrame;
         }
     }
 }

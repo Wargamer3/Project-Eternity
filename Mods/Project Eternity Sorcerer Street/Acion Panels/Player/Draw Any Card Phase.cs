@@ -29,7 +29,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void OnSelect()
         {
             CardBook AllCardsBook = CardBook.LoadAllCardsBook();
-            CardSelectionScreen = new EditBookCardListFilterScreen(AllCardsBook, EditBookCardListFilterScreen.Filters.Spell, null, false, Map.Params.DicUnitType, Map.Params.DicRequirement, Map.Params.DicEffect, Map.Params.DicAutomaticSkillTarget, Map.Params.DicManualSkillTarget);
+            CardSelectionScreen = new EditBookCardListFilterScreen(AllCardsBook, new CardFolderGrid(Map.Content), BookCollectionScreen.Filters.Spells, null, false,
+                Map.Params.DicUnitType, Map.Params.DicRequirement, Map.Params.DicEffect, Map.Params.DicAutomaticSkillTarget, Map.Params.DicManualSkillTarget);
+
             CardSelectionScreen.DicUnitType = SorcererStreetBattleParams.DicParams[string.Empty].DicUnitType;
             CardSelectionScreen.DicRequirement = SorcererStreetBattleParams.DicParams[string.Empty].DicRequirement;
             CardSelectionScreen.DicEffect = SorcererStreetBattleParams.DicParams[string.Empty].DicEffect;

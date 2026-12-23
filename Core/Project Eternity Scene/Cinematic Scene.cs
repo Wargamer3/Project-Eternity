@@ -57,6 +57,10 @@ namespace ProjectEternity.Core.Scene
         public readonly List<SceneDialogue> ListDialogue;
         public readonly List<SceneSection> ListSection;
         public readonly List<SceneEvent> ListCustomEvent;
+        // The boxes the scene is made of, in the order they play; empty for a scene written on a single timeline. With boxes, everything but the stage is in them.
+        public readonly List<SceneBox> ListBox;
+        // The timelines a scene built from its boxes and the player's answers follows, in order; empty for a scene as written.
+        public readonly List<SceneRoutePart> ListRoutePart;
         // Settings read before the scene is complete, until GiveKeySettings.
         private readonly List<SceneKeySetting> ListReadKeySetting;
 
@@ -100,6 +104,8 @@ namespace ProjectEternity.Core.Scene
             ListSection = new List<SceneSection>();
             ListAudio = new List<SceneAudio>();
             ListCustomEvent = new List<SceneEvent>();
+            ListBox = new List<SceneBox>();
+            ListRoutePart = new List<SceneRoutePart>();
             ListReadKeySetting = new List<SceneKeySetting>();
         }
 
@@ -116,6 +122,9 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
+            // An answer and a box hold events of every type.
+            DicSceneEventByType[SceneDialogueAnswer.EventType] = new SceneDialogueAnswer(DicSceneEventByType);
+            DicSceneEventByType[SceneBox.EventType] = new SceneBox(DicSceneEventByType);
             return DicSceneEventByType;
         }
 
@@ -186,9 +195,63 @@ namespace ProjectEternity.Core.Scene
             ListSceneEvent.AddRange(GetKeySettings());
             ListSceneEvent.AddRange(GetClipTimings());
             AddDialogueMotions(ListSceneEvent);
+            AddDialogueAnswers(ListSceneEvent);
+            ListSceneEvent.AddRange(ListBox);
             ListSceneEvent.AddRange(ListSection);
             ListSceneEvent.AddRange(ListCustomEvent);
             return ListSceneEvent;
+        }
+
+        /// <summary>
+        /// The events saved with a timeline that is part of a scene: all but those that set the stage.
+        /// </summary>
+        public List<SceneEvent> GetHeldEvents()
+        {
+            List<SceneEvent> ListHeldEvent = new List<SceneEvent>();
+            foreach (SceneEvent TimelineEvent in GetSceneEvents())
+            {
+                if (SceneDialogueAnswer.CanHold(TimelineEvent.SceneEventType))
+                {
+                    ListHeldEvent.Add(TimelineEvent);
+                }
+            }
+
+            return ListHeldEvent;
+        }
+
+        /// <summary>
+        /// Frames the scene lasts: those of its boxes when it has some.
+        /// </summary>
+        public int GetLength()
+        {
+            if (ListBox.Count == 0)
+            {
+                return FrameCount;
+            }
+
+            int BoxesLength = 0;
+            foreach (SceneBox PlayedBox in ListBox)
+            {
+                BoxesLength += PlayedBox.Timeline.FrameCount;
+            }
+
+            return BoxesLength;
+        }
+
+        /// <summary>
+        /// The timeline a box is part of: that of the scene or of one of its answers.
+        /// </summary>
+        public CinematicScene GetHoldingTimeline(SceneBox HeldBox)
+        {
+            foreach (CinematicScene SceneTimeline in GetAllTimelines())
+            {
+                if (SceneTimeline.ListBox.Contains(HeldBox))
+                {
+                    return SceneTimeline;
+                }
+            }
+
+            return null;
         }
 
         private void AddDialogueMotions(List<SceneEvent> ListSceneEvent)
@@ -209,7 +272,57 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
-        private List<SceneMovingKey> GetMovingKeys()
+        private void AddDialogueAnswers(List<SceneEvent> ListSceneEvent)
+        {
+            Dictionary<int, int> DicDialogueCountByFrame = new Dictionary<int, int>();
+            foreach (SceneDialogue Dialogue in ListDialogue)
+            {
+                int DialogueIndex;
+                DicDialogueCountByFrame.TryGetValue(Dialogue.Frame, out DialogueIndex);
+                DicDialogueCountByFrame[Dialogue.Frame] = DialogueIndex + 1;
+                for (int A = 0; A < Dialogue.ListAnswer.Count; A++)
+                {
+                    SceneAnswer DialogueAnswer = Dialogue.ListAnswer[A];
+                    ListSceneEvent.Add(new SceneDialogueAnswer(Dialogue.Frame, DialogueIndex, DialogueAnswer));
+                    if (DialogueAnswer.ConditionScene.Length > 0)
+                    {
+                        ListSceneEvent.Add(new SceneAnswerConditionScene(Dialogue.Frame, DialogueIndex, A, DialogueAnswer.ConditionScene));
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reads the events of a timeline stored inside one of the scene's own.
+        /// </summary>
+        public void ReadTimeline(BinaryReader BR, Dictionary<string, SceneEvent> DicTimelineEventByType)
+        {
+            FrameCount = BR.ReadInt32();
+            int EventCount = BR.ReadInt32();
+            for (int E = 0; E < EventCount; E++)
+            {
+                SceneEvent LoadedEvent = DicTimelineEventByType[BR.ReadString()].Copy();
+                LoadedEvent.Frame = BR.ReadInt32();
+                LoadedEvent.Load(BR);
+                LoadedEvent.AddToScene(this);
+            }
+
+            GiveKeySettings();
+        }
+
+        public void WriteTimeline(BinaryWriter BW, List<SceneEvent> ListTimelineEvent)
+        {
+            BW.Write(GetLength());
+            BW.Write(ListTimelineEvent.Count);
+            foreach (SceneEvent SavedEvent in ListTimelineEvent)
+            {
+                BW.Write(SavedEvent.SceneEventType);
+                BW.Write(SavedEvent.Frame);
+                SavedEvent.Save(BW);
+            }
+        }
+
+        public List<SceneMovingKey> GetMovingKeys()
         {
             List<SceneMovingKey> ListMovingKey = new List<SceneMovingKey>();
             ListMovingKey.AddRange(ListCameraPosition);
@@ -427,6 +540,194 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
+        /// The cues that only have a frame to play on, unlike the clips and animations, which can end on another one, and the dialogues, which hold pages.
+        /// </summary>
+        public List<SceneEvent> GetSimpleCues()
+        {
+            List<SceneEvent> ListSimpleCue = new List<SceneEvent>();
+            ListSimpleCue.AddRange(ListCameraFollow);
+            ListSimpleCue.AddRange(ListCameraFocus);
+            ListSimpleCue.AddRange(ListGesture);
+            ListSimpleCue.AddRange(ListTexture);
+            ListSimpleCue.AddRange(ListMouthKey);
+            ListSimpleCue.AddRange(ListMaterialUv);
+            ListSimpleCue.AddRange(ListOverlay);
+            ListSimpleCue.AddRange(ListVideo);
+            ListSimpleCue.AddRange(ListOpacity);
+            ListSimpleCue.AddRange(ListLight);
+            ListSimpleCue.AddRange(ListPointLight);
+            ListSimpleCue.AddRange(ListObjectFog);
+            ListSimpleCue.AddRange(ListShadow);
+            ListSimpleCue.AddRange(ListTransparency);
+            ListSimpleCue.AddRange(ListFade);
+            ListSimpleCue.AddRange(ListColorGrade);
+            ListSimpleCue.AddRange(ListShake);
+            ListSimpleCue.AddRange(ListLightingTransition);
+            ListSimpleCue.AddRange(ListSignalWait);
+            ListSimpleCue.AddRange(ListAudio);
+            ListSimpleCue.AddRange(ListCustomEvent);
+            return ListSimpleCue;
+        }
+
+        /// <summary>
+        /// Whether nothing happens on this timeline.
+        /// </summary>
+        public bool IsEmpty()
+        {
+            foreach (SceneBox PlayedBox in ListBox)
+            {
+                if (!PlayedBox.Timeline.IsEmpty())
+                {
+                    return false;
+                }
+            }
+
+            return ListDialogue.Count == 0 && ListAnimation.Count == 0 && GetMotionEvents().Count == 0 && GetSimpleCues().Count == 0;
+        }
+
+        /// <summary>
+        /// The scene, the timelines of its boxes, of its dialogue pages and of its answers, with what those hold in turn.
+        /// </summary>
+        public List<CinematicScene> GetAllTimelines()
+        {
+            List<CinematicScene> ListTimeline = new List<CinematicScene>();
+            ListTimeline.Add(this);
+            for (int T = 0; T < ListTimeline.Count; T++)
+            {
+                foreach (SceneBox PlayedBox in ListTimeline[T].ListBox)
+                {
+                    ListTimeline.Add(PlayedBox.Timeline);
+                }
+
+                foreach (SceneDialogue Dialogue in ListTimeline[T].ListDialogue)
+                {
+                    foreach (SceneDialoguePage Page in Dialogue.ListPage)
+                    {
+                        if (Page.Motion != null)
+                        {
+                            ListTimeline.Add(Page.Motion);
+                        }
+                    }
+
+                    foreach (SceneAnswer DialogueAnswer in Dialogue.ListAnswer)
+                    {
+                        ListTimeline.Add(DialogueAnswer.Timeline);
+                    }
+                }
+            }
+
+            return ListTimeline;
+        }
+
+        /// <summary>
+        /// Every answer of the scene, those asked while another answer plays included.
+        /// </summary>
+        public List<SceneAnswer> GetAllAnswers()
+        {
+            List<SceneAnswer> ListAnswer = new List<SceneAnswer>();
+            foreach (CinematicScene SceneTimeline in GetAllTimelines())
+            {
+                foreach (SceneDialogue Dialogue in SceneTimeline.ListDialogue)
+                {
+                    ListAnswer.AddRange(Dialogue.ListAnswer);
+                }
+            }
+
+            return ListAnswer;
+        }
+
+        /// <summary>
+        /// The dialogues the scene shows: only the first one of a frame, and none without a page.
+        /// </summary>
+        public List<SceneDialogue> GetShownDialogues()
+        {
+            List<SceneDialogue> ListShownDialogue = new List<SceneDialogue>();
+            HashSet<int> SetDialogueFrame = new HashSet<int>();
+            foreach (SceneDialogue Dialogue in ListDialogue)
+            {
+                if (Dialogue.Frame >= 0 && Dialogue.Frame < FrameCount && Dialogue.ListPage.Count > 0 && SetDialogueFrame.Add(Dialogue.Frame))
+                {
+                    ListShownDialogue.Add(Dialogue);
+                }
+            }
+
+            return ListShownDialogue;
+        }
+
+        /// <summary>
+        /// The first dialogue from that frame on that asks the player something; null when there is none.
+        /// </summary>
+        public SceneDialogue GetNextChoice(int FirstFrame)
+        {
+            SceneDialogue NextDialogue = null;
+            foreach (SceneDialogue Dialogue in GetShownDialogues())
+            {
+                if (Dialogue.Frame >= FirstFrame && Dialogue.AsksChoice() && (NextDialogue == null || Dialogue.Frame < NextDialogue.Frame))
+                {
+                    NextDialogue = Dialogue;
+                }
+            }
+
+            return NextDialogue;
+        }
+
+        /// <summary>
+        /// The timelines this scene follows, in order: itself alone when it is the scene as written.
+        /// </summary>
+        public List<SceneRoutePart> GetRouteParts()
+        {
+            if (ListRoutePart.Count > 0)
+            {
+                return ListRoutePart;
+            }
+
+            List<SceneRoutePart> ListOwnPart = new List<SceneRoutePart>();
+            ListOwnPart.Add(new SceneRoutePart(this, 0, 0, 0));
+            return ListOwnPart;
+        }
+
+        /// <summary>
+        /// The part of the scene that frame belongs to.
+        /// </summary>
+        public SceneRoutePart GetRoutePart(int RouteFrame)
+        {
+            SceneRoutePart FramePart = null;
+            foreach (SceneRoutePart ScenePart in GetRouteParts())
+            {
+                if (FramePart == null || ScenePart.Frame <= RouteFrame)
+                {
+                    FramePart = ScenePart;
+                }
+            }
+
+            return FramePart;
+        }
+
+        /// <summary>
+        /// The frame on which this scene shows a frame of one of its timelines; -1 when it doesn't go through it.
+        /// </summary>
+        public int GetRouteFrame(CinematicScene Timeline, int TimelineFrame)
+        {
+            List<SceneRoutePart> ListPart = GetRouteParts();
+            for (int P = 0; P < ListPart.Count; P++)
+            {
+                int EndFrame = FrameCount;
+                if (P + 1 < ListPart.Count)
+                {
+                    EndFrame = ListPart[P + 1].Frame;
+                }
+
+                int RouteFrame = ListPart[P].Frame + TimelineFrame - ListPart[P].TimelineFrame;
+                if (ListPart[P].Timeline == Timeline && TimelineFrame >= ListPart[P].TimelineFrame && RouteFrame < EndFrame)
+                {
+                    return RouteFrame;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
         /// The frame of the last motion event, or the last clip end or camera transition end after it.
         /// </summary>
         public int GetMotionLength()
@@ -486,7 +787,7 @@ namespace ProjectEternity.Core.Scene
         public void Save(string ScenePath)
         {
             using BinaryWriter BW = new BinaryWriter(File.Create(ScenePath));
-            WriteSceneEvents(BW, FrameCount, GetSceneEvents());
+            WriteSceneEvents(BW, GetLength(), GetSceneEvents());
         }
 
         public static void WriteSceneEvents(BinaryWriter BW, int FrameCount, List<SceneEvent> ListSceneEvent)
@@ -520,8 +821,24 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
+        /// <summary>
+        /// Whether every cue plays inside its timeline. A clip of a box can end in the next ones.
+        /// </summary>
         public bool CuesFitLength()
         {
+            return CuesFitLength(FrameCount);
+        }
+
+        private bool CuesFitLength(int LastEndFrame)
+        {
+            foreach (SceneBox PlayedBox in ListBox)
+            {
+                if (!PlayedBox.Timeline.CuesFitLength(int.MaxValue))
+                {
+                    return false;
+                }
+            }
+
             foreach (SceneCameraCut CameraCut in ListCameraCut)
             {
                 if (!CueFitsLength(CameraCut.Frame, -1))
@@ -569,7 +886,7 @@ namespace ProjectEternity.Core.Scene
 
             foreach (SceneModelClip ModelClipCue in ListModelClip)
             {
-                if (!CueFitsLength(ModelClipCue.Frame, ModelClipCue.EndFrame))
+                if (!CueFitsLength(ModelClipCue.Frame, ModelClipCue.EndFrame, LastEndFrame))
                 {
                     return false;
                 }
@@ -585,7 +902,7 @@ namespace ProjectEternity.Core.Scene
 
             foreach (SceneAnimation AnimationCue in ListAnimation)
             {
-                if (!CueFitsLength(AnimationCue.Frame, AnimationCue.StopFrame))
+                if (!CueFitsLength(AnimationCue.Frame, AnimationCue.StopFrame, LastEndFrame))
                 {
                     return false;
                 }
@@ -765,6 +1082,14 @@ namespace ProjectEternity.Core.Scene
                         return false;
                     }
                 }
+
+                foreach (SceneAnswer DialogueAnswer in DialogueCue.ListAnswer)
+                {
+                    if (!DialogueAnswer.Timeline.CuesFitLength())
+                    {
+                        return false;
+                    }
+                }
             }
 
             return true;
@@ -785,7 +1110,12 @@ namespace ProjectEternity.Core.Scene
 
         private bool CueFitsLength(int StartFrame, int EndFrame)
         {
-            return StartFrame >= 0 && StartFrame < FrameCount && (EndFrame == -1 || EndFrame > StartFrame && EndFrame <= FrameCount);
+            return CueFitsLength(StartFrame, EndFrame, FrameCount);
+        }
+
+        private bool CueFitsLength(int StartFrame, int EndFrame, int LastEndFrame)
+        {
+            return StartFrame >= 0 && StartFrame < FrameCount && (EndFrame == -1 || EndFrame > StartFrame && EndFrame <= LastEndFrame);
         }
 
         public bool SampleMaterialUv(string ModelName, string MaterialName, string MaterialSlot, float Frame, out Vector2 Offset)
@@ -962,7 +1292,7 @@ namespace ProjectEternity.Core.Scene
             return PreviousCoordinates;
         }
 
-        internal static Vector3 ReadVector(string Coordinates, Vector3 DefaultCoordinates)
+        public static Vector3 ReadVector(string Coordinates, Vector3 DefaultCoordinates)
         {
             string[] ArrayComponent = Coordinates.Split(',');
             if (ArrayComponent.Length == 3 && float.TryParse(ArrayComponent[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float X)
@@ -973,6 +1303,11 @@ namespace ProjectEternity.Core.Scene
             }
 
             return DefaultCoordinates;
+        }
+
+        public static string WriteVector(Vector3 Coordinates)
+        {
+            return FormattableString.Invariant($"{Coordinates.X}, {Coordinates.Y}, {Coordinates.Z}");
         }
 
         public Quaternion GetObjectRotation(string ObjectName, Quaternion InitialRotation, float Frame)
@@ -1106,6 +1441,11 @@ namespace ProjectEternity.Core.Scene
         public SceneModel()
             : base("Model")
         {
+        }
+
+        public Quaternion GetPlacedRotation()
+        {
+            return Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(_Yaw));
         }
 
         public override void Load(BinaryReader BR)
@@ -1441,6 +1781,19 @@ namespace ProjectEternity.Core.Scene
             return _FieldOfView;
         }
 
+        public override Vector4 SamplePose(SceneMotion Motion, float StoryFrame)
+        {
+            return new Vector4(Motion.GetCameraFieldOfView(_CameraName, StoryFrame), 0, 0, 0);
+        }
+
+        public override SceneMovingKey CreateKeyTo(Vector4 Pose)
+        {
+            SceneCameraLens CreatedKey = new SceneCameraLens();
+            CreatedKey.CameraName = _CameraName;
+            CreatedKey.FieldOfView = Pose.X;
+            return CreatedKey;
+        }
+
         public override void Load(BinaryReader BR)
         {
             CameraName = BR.ReadString();
@@ -1546,6 +1899,24 @@ namespace ProjectEternity.Core.Scene
         {
         }
 
+        public override string GetMovedName()
+        {
+            return _ObjectName;
+        }
+
+        public override SceneMovingKey CreateKeyTo(Vector4 Pose)
+        {
+            SceneVectorKey CreatedKey = (SceneVectorKey)Copy();
+            CreatedKey.ObjectName = _ObjectName;
+            CreatedKey.Coordinates = CinematicScene.WriteVector(new Vector3(Pose.X, Pose.Y, Pose.Z));
+            return CreatedKey;
+        }
+
+        public override Vector3 GetChange(Vector4 StartPose, Vector4 EndPose)
+        {
+            return new Vector3(EndPose.X - StartPose.X, EndPose.Y - StartPose.Y, EndPose.Z - StartPose.Z);
+        }
+
         public override void Load(BinaryReader BR)
         {
             ObjectName = BR.ReadString();
@@ -1640,6 +2011,11 @@ namespace ProjectEternity.Core.Scene
         {
         }
 
+        public override Vector4 SamplePose(SceneMotion Motion, float StoryFrame)
+        {
+            return new Vector4(Motion.GetCameraPosition(ObjectName, StoryFrame), 0);
+        }
+
         public override SceneEvent Copy()
         {
             return new SceneCameraPositionKey();
@@ -1656,6 +2032,11 @@ namespace ProjectEternity.Core.Scene
         public SceneCameraTargetKey()
             : base("CameraTarget")
         {
+        }
+
+        public override Vector4 SamplePose(SceneMotion Motion, float StoryFrame)
+        {
+            return new Vector4(Motion.GetCameraTarget(ObjectName, StoryFrame), 0);
         }
 
         public override SceneEvent Copy()
@@ -1676,6 +2057,18 @@ namespace ProjectEternity.Core.Scene
         {
         }
 
+        public override Vector4 SamplePose(SceneMotion Motion, float StoryFrame)
+        {
+            Vector3 PlacedPosition = new Vector3(float.NaN);
+            SceneModel Placement = Motion.GetPlacement(ObjectName);
+            if (Placement != null)
+            {
+                PlacedPosition = CinematicScene.ReadVector(Placement.PositionText, Vector3.Zero);
+            }
+
+            return new Vector4(Motion.GetObjectPosition(ObjectName, PlacedPosition, StoryFrame), 0);
+        }
+
         public override SceneEvent Copy()
         {
             return new ScenePositionKey();
@@ -1692,6 +2085,18 @@ namespace ProjectEternity.Core.Scene
         public SceneScaleKey()
             : base("Scale")
         {
+        }
+
+        public override Vector4 SamplePose(SceneMotion Motion, float StoryFrame)
+        {
+            Vector3 PlacedScale = new Vector3(float.NaN);
+            SceneModel Placement = Motion.GetPlacement(ObjectName);
+            if (Placement != null)
+            {
+                PlacedScale = new Vector3(Placement.Scale);
+            }
+
+            return new Vector4(Motion.GetObjectScale(ObjectName, PlacedScale, StoryFrame), 0);
         }
 
         public override SceneEvent Copy()
@@ -1771,6 +2176,24 @@ namespace ProjectEternity.Core.Scene
         public override void AddToScene(CinematicScene Scene)
         {
             Scene.ListModelClip.Add(this);
+        }
+
+        /// <summary>
+        /// The same clip on other frames.
+        /// </summary>
+        public SceneModelClip CopyTo(int CopyFrame, int CopyEndFrame)
+        {
+            SceneModelClip CopiedClip = new SceneModelClip();
+            CopiedClip.Frame = CopyFrame;
+            CopiedClip.EndFrame = CopyEndFrame;
+            CopiedClip.ModelName = ModelName;
+            CopiedClip.Clip = Clip;
+            CopiedClip.BlendFrames = BlendFrames;
+            CopiedClip.Loop = Loop;
+            CopiedClip.Speed = Speed;
+            CopiedClip.ClipStartFrame = ClipStartFrame;
+            CopiedClip.HoldDuringBlend = HoldDuringBlend;
+            return CopiedClip;
         }
 
         #region Properties
@@ -1923,6 +2346,7 @@ namespace ProjectEternity.Core.Scene
 
     public sealed class SceneRotation : SceneMovingKey
     {
+        private const double SmallestFrontLength = 0.0001;
         private int _Frame;
         private string _ObjectName = "";
         private float _Yaw;
@@ -1938,6 +2362,53 @@ namespace ProjectEternity.Core.Scene
         public Quaternion GetOrientation()
         {
             return Quaternion.CreateFromYawPitchRoll(MathHelper.ToRadians(_Yaw), MathHelper.ToRadians(_Pitch), MathHelper.ToRadians(_Roll));
+        }
+
+        private void SetOrientation(Quaternion Orientation)
+        {
+            Matrix Axes = Matrix.CreateFromQuaternion(Orientation);
+            double FrontLength = Math.Sqrt(Axes.M31 * Axes.M31 + Axes.M33 * Axes.M33);
+            _Pitch = MathHelper.ToDegrees(Convert.ToSingle(Math.Atan2(-Axes.M32, FrontLength)));
+            if (FrontLength < SmallestFrontLength)
+            {
+                // Facing straight up or down, the yaw and the roll turn around the same axis.
+                _Yaw = MathHelper.ToDegrees(Convert.ToSingle(Math.Atan2(-Axes.M13, Axes.M11)));
+                _Roll = 0;
+                return;
+            }
+
+            _Yaw = MathHelper.ToDegrees(Convert.ToSingle(Math.Atan2(Axes.M31, Axes.M33)));
+            _Roll = MathHelper.ToDegrees(Convert.ToSingle(Math.Atan2(Axes.M12, Axes.M22)));
+        }
+
+        public override string GetMovedName()
+        {
+            return _ObjectName;
+        }
+
+        public override Vector4 SamplePose(SceneMotion Motion, float StoryFrame)
+        {
+            Quaternion PlacedRotation = new Quaternion(float.NaN, float.NaN, float.NaN, float.NaN);
+            SceneModel Placement = Motion.GetPlacement(_ObjectName);
+            if (Placement != null)
+            {
+                PlacedRotation = Placement.GetPlacedRotation();
+            }
+
+            return Motion.GetObjectRotation(_ObjectName, PlacedRotation, StoryFrame).ToVector4();
+        }
+
+        public override SceneMovingKey CreateKeyTo(Vector4 Pose)
+        {
+            SceneRotation CreatedKey = new SceneRotation();
+            CreatedKey.ObjectName = _ObjectName;
+            CreatedKey.SetOrientation(new Quaternion(Pose));
+            return CreatedKey;
+        }
+
+        public override Vector3 GetChange(Vector4 StartPose, Vector4 EndPose)
+        {
+            return SceneRotationTrack.GetTurn(new Quaternion(StartPose), new Quaternion(EndPose));
         }
 
         public override void Load(BinaryReader BR)
@@ -2075,6 +2546,8 @@ namespace ProjectEternity.Core.Scene
         private string _AnimationPath = "";
         private string _PositionText = "0, 0, 0";
         private string _LightingGroup = "";
+        // The cue of the scene file this one was copied from; null for that cue itself.
+        private SceneAnimation WrittenCue;
 
         public SceneAnimation()
             : base("Animation")
@@ -2107,6 +2580,35 @@ namespace ProjectEternity.Core.Scene
         public override void AddToScene(CinematicScene Scene)
         {
             Scene.ListAnimation.Add(this);
+        }
+
+        /// <summary>
+        /// The same animation on other frames.
+        /// </summary>
+        public SceneAnimation CopyTo(int CopyFrame, int CopyStopFrame)
+        {
+            SceneAnimation CopiedAnimation = new SceneAnimation();
+            CopiedAnimation.WrittenCue = GetWrittenCue();
+            CopiedAnimation.Frame = CopyFrame;
+            CopiedAnimation.StopFrame = CopyStopFrame;
+            CopiedAnimation.Name = Name;
+            CopiedAnimation.AnimationPath = AnimationPath;
+            CopiedAnimation.PositionText = PositionText;
+            CopiedAnimation.LightingGroup = LightingGroup;
+            return CopiedAnimation;
+        }
+
+        /// <summary>
+        /// The cue of the scene file this one plays: itself, unless an answer moved it.
+        /// </summary>
+        public SceneAnimation GetWrittenCue()
+        {
+            if (WrittenCue != null)
+            {
+                return WrittenCue;
+            }
+
+            return this;
         }
 
         #region Properties
@@ -2558,11 +3060,95 @@ namespace ProjectEternity.Core.Scene
         private int _RevealFramesPerCharacter = 2;
         private int _OpeningDelay = 0;
         public readonly List<SceneDialoguePage> ListPage;
+        // What the player can answer once the last page is read; empty when the dialogue asks nothing.
+        public readonly List<SceneAnswer> ListAnswer;
 
         public SceneDialogue()
             : base("Dialogue")
         {
             ListPage = new List<SceneDialoguePage>();
+            ListAnswer = new List<SceneAnswer>();
+        }
+
+        private SceneDialogue(List<SceneDialoguePage> ListPage, List<SceneAnswer> ListAnswer)
+            : base("Dialogue")
+        {
+            this.ListPage = ListPage;
+            this.ListAnswer = ListAnswer;
+        }
+
+        /// <summary>
+        /// Whether the scene has answers to go on with once the dialogue is read.
+        /// </summary>
+        public bool AsksChoice()
+        {
+            return WaitForConfirm && ListAnswer.Count > 0;
+        }
+
+        /// <summary>
+        /// The answers that can be given after those given so far and those remembered from the scenes played before:
+        /// those the player chooses from, or the only one the scene takes by itself.
+        /// With none, the scene goes on as if the dialogue asked nothing.
+        /// </summary>
+        public List<SceneAnswer> GetOfferedAnswers(List<SceneGivenAnswer> ListGivenAnswer, List<string> ListRememberedAnswer)
+        {
+            List<SceneAnswer> ListOfferedAnswer = new List<SceneAnswer>();
+            if (!AsksChoice())
+            {
+                return ListOfferedAnswer;
+            }
+
+            foreach (SceneAnswer DialogueAnswer in ListAnswer)
+            {
+                if (!DialogueAnswer.IsOffered(ListGivenAnswer, ListRememberedAnswer))
+                {
+                    continue;
+                }
+
+                if (DialogueAnswer.Automatic)
+                {
+                    ListOfferedAnswer.Clear();
+                    ListOfferedAnswer.Add(DialogueAnswer);
+                    break;
+                }
+
+                ListOfferedAnswer.Add(DialogueAnswer);
+            }
+
+            return ListOfferedAnswer;
+        }
+
+        /// <summary>
+        /// Whether some answers given before can leave the dialogue with none to offer.
+        /// </summary>
+        public bool CanOfferNothing()
+        {
+            foreach (SceneAnswer DialogueAnswer in ListAnswer)
+            {
+                if (DialogueAnswer.Condition == SceneAnswer.Conditions.Always)
+                {
+                    return false;
+                }
+            }
+
+            return ListAnswer.Count > 0;
+        }
+
+        /// <summary>
+        /// The same dialogue on another frame, with the same pages and answers.
+        /// </summary>
+        public SceneDialogue CopyTo(int CopyFrame)
+        {
+            SceneDialogue CopiedDialogue = new SceneDialogue(ListPage, ListAnswer);
+            CopiedDialogue.Frame = CopyFrame;
+            CopiedDialogue.Duration = Duration;
+            CopiedDialogue.WaitForConfirm = WaitForConfirm;
+            CopiedDialogue.ConfirmSoundPath = ConfirmSoundPath;
+            CopiedDialogue.ConfirmSoundVolume = ConfirmSoundVolume;
+            CopiedDialogue.BoxAnimationPath = BoxAnimationPath;
+            CopiedDialogue.RevealFramesPerCharacter = RevealFramesPerCharacter;
+            CopiedDialogue.OpeningDelay = OpeningDelay;
+            return CopiedDialogue;
         }
 
         public override void Load(BinaryReader BR)

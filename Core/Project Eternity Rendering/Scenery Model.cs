@@ -108,14 +108,14 @@ namespace ProjectEternity.Core.Rendering
         private void LoadParts(GraphicsDevice GraphicsDevice, GltfSceneData ModelData, IDrawableTemplate Drawable, Dictionary<int, GltfUvAnimation> DicUVAnimationByMaterial)
         {
             Mesh DrawableMesh = ModelData.Root.LogicalMeshes[Drawable.LogicalMeshIndex];
-            IMeshDecoder<Material> MeshDecoder = DrawableMesh.Decode();
+            GltfMeshGeometry MeshGeometry = new GltfMeshGeometry(ModelData, DrawableMesh);
             for (int P = 0; P < DrawableMesh.Primitives.Count; P++)
             {
                 MeshPrimitive ActivePrimitive = DrawableMesh.Primitives[P];
                 GltfMaterialData MaterialData = ModelData.GetMaterial(ActivePrimitive.Material);
                 SceneryPart NewPart = new SceneryPart(MaterialData);
                 NewPart.Drawable = Drawable;
-                NewPart.Decoder = MeshDecoder.Primitives[P];
+                NewPart.Geometry = MeshGeometry.ListPrimitive[P];
                 NewPart.DrawOrder = ListPart.Count;
                 LoadVertices(NewPart, ModelData.GetMesh(ActivePrimitive), MaterialData.TextureCoordinate);
                 LoadMaterial(NewPart, ModelData.Root, ActivePrimitive.Material, MaterialData);
@@ -240,7 +240,7 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        // The decoder applies the drawable's node pose and morph weights.
+        // The geometry applies the drawable's node pose and morph weights.
         private void UpdatePositions(SceneryPart ActivePart)
         {
             IGeometryTransform PartTransform = DicTransformByDrawable[ActivePart.Drawable];
@@ -249,7 +249,7 @@ namespace ProjectEternity.Core.Rendering
             Vector3 Maximum = new Vector3(float.MinValue);
             for (int V = 0; V < ActivePart.ArrayVertex.Length; V++)
             {
-                System.Numerics.Vector3 SourcePosition = ActivePart.Decoder.GetPosition(ActivePart.ArraySourceIndex[V], PartTransform);
+                System.Numerics.Vector3 SourcePosition = ActivePart.Geometry.GetPosition(ActivePart.ArraySourceIndex[V], PartTransform);
                 Vector3 Position = new Vector3(SourcePosition.X, SourcePosition.Y, SourcePosition.Z);
                 ActivePart.ArrayVertex[V].Position = Position;
                 PositionSum += Position;
@@ -277,7 +277,7 @@ namespace ProjectEternity.Core.Rendering
                 Vector3 VertexColor = new Vector3(Source.X, Source.Y, Source.Z);
                 if (IsPartLit)
                 {
-                    System.Numerics.Vector3 SourceNormal = ActivePart.Decoder.GetNormal(ActivePart.ArraySourceIndex[V], PartTransform);
+                    System.Numerics.Vector3 SourceNormal = ActivePart.Geometry.GetNormal(ActivePart.ArraySourceIndex[V], PartTransform);
                     Vector3 Normal = new Vector3(SourceNormal.X, SourceNormal.Y, SourceNormal.Z);
                     VertexColor = Lighting.Apply(VertexColor, Normal, ActivePart.SelfIllumination, IsTwoSided, Vector3.Zero, Vector3.Zero);
                 }

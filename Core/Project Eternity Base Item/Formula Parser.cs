@@ -428,7 +428,8 @@ namespace ProjectEternity.Core
                 Input = RightNumber;
             }
 
-            if (!char.IsNumber(Input[0]) && Input[0] != '-')
+            bool IsNegativeVariable = Input.Length > 1 && Input[0] == '-' && char.IsLetter(Input[1]);
+            if (IsNegativeVariable || (!char.IsNumber(Input[0]) && Input[0] != '-'))
             {
                 return GenericValueFromVariable(Input);
             }
@@ -445,7 +446,13 @@ namespace ProjectEternity.Core
 
             if (Input.Length > 1 && Input[0] == '-')
             {
-                return "-" + ValueFromVariable(Input.Substring(1));
+                string Value = ValueFromVariable(Input.Substring(1));
+                if (Value.StartsWith("-"))
+                {
+                    return Value.Substring(1);
+                }
+
+                return "-" + Value;
             }
             else
             {

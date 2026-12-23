@@ -401,6 +401,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeRoll Roll = new StrikeRoll();
             Roll.Who = Who;
             Roll.Weapon = Weapon;
+            if (Weapon != null)
+            {
+                Weapon.EnsureTraits();
+                Roll.DamageType = Weapon.DamageType;
+            }
+
             Roll.StrikesAlreadyMade = StrikesAlreadyMade;
             Roll.StrikesWithThisWeapon = StrikesWithThisWeapon;
             Roll.MissedWithThisWeapon = MissedWithThisWeapon;
@@ -433,8 +439,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Roll.AttackAbility = Dexterity;
             }
-            // Printed bestiary damage already holds the ability.
-            if (Melee && (Weapon == null || !Weapon.HasPrintedAttackBonus))
+
+            // Printed bestiary damage already holds the ability. The strength of the arm adds to a weapon thrown.
+            if (Weapon == null || (Melee && !Weapon.HasPrintedAttackBonus) || Weapon.CanBeThrown())
             {
                 Roll.DamageAbility = Strength;
             }
@@ -455,6 +462,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             DamageExpression Dice = ParseDamage(SelectedText);
             Roll.DiceCount = Dice.Count;
+            Roll.WeaponDiceCount = Dice.Count;
             Roll.DiceFaces = Dice.Faces;
             Roll.FlatBonus = Dice.Bonus;
             return Roll;
@@ -476,6 +484,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void AlterDamage(StrikeRoll Roll)
         {
             EachEffect(Roll, false);
+        }
+
+        // The die that many sizes larger, up to a d12, the largest a weapon has.
+        public static int GetLargerDieFaces(int Faces, int Steps)
+        {
+            if (Faces < 4)
+            {
+                return Faces;
+            }
+
+            return System.Math.Max(Faces, System.Math.Min(12, Faces + Steps * 2));
         }
 
         public static int ResolveDamage(StrikeRoll Roll, int[] Rolls, int[] ExtraRolls)
@@ -714,17 +733,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "failure";
         }
 
-        public static string VersatileOffer(PlayerCharacter Fighter, Weapon Weapon)
+        // The types of damage the fighter can choose for a Strike with the weapon instead of its usual one.
+        public static List<string> GetVersatileTypes(PlayerCharacter Fighter, Weapon Weapon)
         {
+            List<string> ListVersatileType = new List<string>();
             if (Weapon == null)
             {
-                return null;
+                return ListVersatileType;
             }
 
             Weapon.EnsureTraits();
             StrikeRoll Roll = Prepare(Fighter, Weapon, 0, 0, false, 0f);
             AlterAttack(Roll);
-            return Roll.VersatileType;
+            foreach (string VersatileType in Roll.ListVersatileType)
+            {
+                if (VersatileType != Weapon.DamageType && !ListVersatileType.Contains(VersatileType))
+                {
+                    ListVersatileType.Add(VersatileType);
+                }
+            }
+
+            return ListVersatileType;
         }
 
         static void EachEffect(StrikeRoll Roll, bool Attack)
@@ -820,6 +849,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (TrainingRank > Best)
             {
                 Best = TrainingRank;
+            }
+
+            if (Weapon.WeaponCategory == Weapon.WeaponCategories.Martial && Who.Combat.HasFlag(ConditionRules.MartialAsSimpleFlag))
+            {
+                Proficiency.ProficiencyRanks SimpleRank = GetCategoryProficiencyRank(Who, Weapon.WeaponCategories.Simple.ToString());
+                if (SimpleRank > Best)
+                {
+                    Best = SimpleRank;
+                }
+            }
+
+            if (Who.UnarmedAttacks.UsesBestProficiency(Weapon))
+            {
+                foreach (Weapon.WeaponCategories Category in System.Enum.GetValues<Weapon.WeaponCategories>())
+                {
+                    Proficiency.ProficiencyRanks CategoryRank = GetCategoryProficiencyRank(Who, Category.ToString());
+                    if (CategoryRank > Best)
+                    {
+                        Best = CategoryRank;
+                    }
+                }
+            }
+
+            return Best;
+        }
+
+        // The creature's proficiency in a whole category of weapons, as simple ones.
+        private static Proficiency.ProficiencyRanks GetCategoryProficiencyRank(PlayerCharacter Who, string Category)
+        {
+            Proficiency.ProficiencyRanks Best = Proficiency.ProficiencyRanks.None;
+            foreach (KeyValuePair<string, ProficiencyLink> WeaponProficiencyEntry in Who.DicProficiencyLevelByName)
+            {
+                ProficiencyLink Link = WeaponProficiencyEntry.Value;
+                bool NamesCategory = NamesMatch(WeaponProficiencyEntry.Key, Category) || (Link != null && Link.LinkedProficiency != null && NamesMatch(Link.LinkedProficiency.Name, Category));
+                if (NamesCategory && Link != null && Link.ProficiencyRank > Best)
+                {
+                    Best = Link.ProficiencyRank;
+                }
             }
 
             return Best;

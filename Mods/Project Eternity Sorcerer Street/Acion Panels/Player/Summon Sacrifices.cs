@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    public sealed class ActionPanelSummonSacrifices : ActionPanelSpellChoice
+    public sealed class ActionPanelSummonSacrifices : ActionPanelSpellCardChoice
     {
         private readonly Player Summoner;
         private readonly CreatureCard Creature;
@@ -87,10 +87,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             base.OnCancelPanel();
         }
 
-        protected override string GetChoiceLabel(int ChoiceIndex)
+        protected override Card GetChoiceCard(int ChoiceIndex)
         {
-            Card ChoiceCard = ListSacrificeChoice[ChoiceIndex];
-            return ChoiceCard.Name + " [" + ChoiceCard.CardType + "]";
+            return ListSacrificeChoice[ChoiceIndex];
         }
     }
 }

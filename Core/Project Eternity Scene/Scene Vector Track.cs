@@ -10,6 +10,8 @@ namespace ProjectEternity.Core.Scene
     {
         private readonly SceneVectorKey[] ArrayKey;
         private readonly int[] ArrayFrame;
+        public readonly int FirstFrame;
+        private readonly int FirstKeyIndex;
 
         public SceneVectorTrack(List<SceneVectorKey> ListKey)
         {
@@ -32,6 +34,9 @@ namespace ProjectEternity.Core.Scene
             {
                 ArrayFrame[K] = ArrayKey[K].Frame;
             }
+
+            FirstFrame = ArrayFrame[0];
+            FirstKeyIndex = SceneKeyIndex.FindFirstKey(ArrayFrame);
         }
 
         public Vector3 Sample(Vector3 InitialCoordinates, float Frame)
@@ -111,7 +116,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public Vector3 SampleFrom(Vector3 StartCoordinates, int StartFrame, Vector3 InitialCoordinates, float Frame)
         {
-            SceneVectorKey FirstKey = ArrayKey[0];
+            SceneVectorKey FirstKey = ArrayKey[FirstKeyIndex];
             SceneKeyMovement FirstMovement = new SceneKeyMovement();
             Vector3 FirstCoordinates = CinematicScene.ReadVector(FirstKey.Coordinates, InitialCoordinates);
             if (!FirstKey.Cut)

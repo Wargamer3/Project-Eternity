@@ -7,7 +7,6 @@ using System.Security.Cryptography;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Graphics.PackedVector;
-using SharpGLTF.Runtime;
 using SharpGLTF.Transforms;
 
 namespace ProjectEternity.Core.Rendering
@@ -177,8 +176,6 @@ namespace ProjectEternity.Core.Rendering
             public readonly float[] ArraySortMorphWeight;
             public int SortMorphCount;
             public int TargetCount;
-            public bool HasMorphPositions;
-            public bool HasMorphNormals;
 
             public GpuGeometry(Effect SourceEffect)
             {
@@ -323,16 +320,15 @@ namespace ProjectEternity.Core.Rendering
                     return;
                 }
 
-                for (int V = 0; V < Part.Decoder.VertexCount; V++)
+                foreach (SparseWeight8 Weights in Part.Geometry.ArraySkinWeight)
                 {
-                    SparseWeight8 Weights = Part.Decoder.GetSkinWeights(V);
                     if (Transform is SkinnedTransform && (!FloatingPoint.IsFinite(Weights.WeightSum) || Weights.WeightSum <= 0))
                     {
                         GpuFallbackReason = "A skinned vertex has no finite positive weight sum.";
                         return;
                     }
 
-                    foreach ((int Index, float Weight) Weight in Part.Decoder.GetSkinWeights(V).GetIndexedWeights())
+                    foreach ((int Index, float Weight) Weight in Weights.GetIndexedWeights())
                     {
                         if (Weight.Weight != 0 && (Weight.Index < 0 || Weight.Index >= BoneCount))
                         {
@@ -342,13 +338,13 @@ namespace ProjectEternity.Core.Rendering
                     }
                 }
 
-                if (Part.Decoder.MorphTargetsCount > 0 && Transform is not MorphTransform)
+                if (Part.Geometry.MorphTargetCount > 0 && Transform is not MorphTransform)
                 {
                     GpuFallbackReason = "A morph primitive requires a morph-capable geometry transform.";
                     return;
                 }
 
-                if ((long)Part.Decoder.MorphTargetsCount * Part.Decoder.VertexCount > 4 * 1024 * 1024)
+                if (Part.Geometry.ArrayPositionDelta.Length > 4 * 1024 * 1024)
                 {
                     GpuFallbackReason = "Morph data exceeds the per-primitive 64 MiB GPU budget.";
                     return;
@@ -366,12 +362,12 @@ namespace ProjectEternity.Core.Rendering
 
                 UsesGpuMesh = true;
                 UpdateGpuPose();
-                // Nothing reads the decoders once the GPU has the geometry, and they keep the file's buffers and the normals they compute.
+                // Nothing reads the geometry once the GPU has it, and the morph targets take the most memory of a model.
                 foreach (AnimatedPart Part in ListAnimatedPart)
                 {
-                    Part.Decoder = null;
+                    Part.Geometry = null;
                 }
-                MeshDecoders.Clear();
+                DicGeometryByMesh.Clear();
             }
             catch
             {
@@ -392,29 +388,28 @@ namespace ProjectEternity.Core.Rendering
             GpuGeometry Gpu = new GpuGeometry(PartEffect);
             Part.Gpu = Gpu;
             Gpu.Bones = new Matrix[BoneCount];
-            int Count = Part.Decoder.VertexCount;
-            Gpu.TargetCount = Part.Decoder.MorphTargetsCount;
+            int Count = Part.Geometry.ArrayPosition.Length;
+            Gpu.TargetCount = Part.Geometry.MorphTargetCount;
             Gpu.BasePositions = new Vector3[Count];
-            Gpu.SkinWeights = new SparseWeight8[Count];
+            Gpu.SkinWeights = Part.Geometry.ArraySkinWeight;
             Gpu.SortPositions = new Vector3[Count];
             Vector3[] ArrayBaseNormals = new Vector3[Count];
             for (int V = 0; V < Count; V++)
             {
-                Gpu.BasePositions[V] = ToXna(Part.Decoder.GetPosition(V));
+                Gpu.BasePositions[V] = ToXna(Part.Geometry.ArrayPosition[V]);
                 if (Part.HasNormals)
                 {
-                    ArrayBaseNormals[V] = ToXna(Part.Decoder.GetNormal(V));
+                    ArrayBaseNormals[V] = ToXna(Part.Geometry.ArrayNormal[V]);
                 }
                 else
                 {
                     ArrayBaseNormals[V] = Vector3.Zero;
                 }
-                Gpu.SkinWeights[V] = Part.Decoder.GetSkinWeights(V);
             }
 
             if (Gpu.TargetCount > 0)
             {
-                BuildMorphTargets(Device, Part.Decoder, Gpu, KeepsPosedPositions(Part));
+                BuildMorphTargets(Device, Part.Geometry, Gpu, KeepsPosedPositions(Part));
             }
 
             GpuVertex[] ArrayVertices = new GpuVertex[Part.Vertices.Length];
@@ -477,73 +472,51 @@ namespace ProjectEternity.Core.Rendering
         }
 
         // One texture holds the positions of every target, then their normals, as 16-bit fractions of the part's range.
-        private static void BuildMorphTargets(GraphicsDevice Device, IMeshPrimitiveDecoder Decoder, GpuGeometry Gpu, bool KeepSortPositions)
+        private static void BuildMorphTargets(GraphicsDevice Device, GltfPrimitiveGeometry Geometry, GpuGeometry Gpu, bool KeepSortPositions)
         {
             int Count = Gpu.BasePositions.Length;
-            Gpu.HasMorphPositions = Decoder.GetPositionDeltas(0).Count > 0;
-            Gpu.HasMorphNormals = Decoder.GetNormalDeltas(0).Count > 0;
             Vector3 PositionMinimum = new Vector3(float.MaxValue);
             Vector3 PositionMaximum = new Vector3(float.MinValue);
             Vector3 NormalMinimum = new Vector3(float.MaxValue);
             Vector3 NormalMaximum = new Vector3(float.MinValue);
-            // The decoder's lists can share scratch storage between vertices, so each one is read before asking for the next.
-            for (int V = 0; V < Count; V++)
+            foreach (System.Numerics.Vector3 SourceDelta in Geometry.ArrayPositionDelta)
             {
-                IReadOnlyList<System.Numerics.Vector3> ListPositionDelta = Decoder.GetPositionDeltas(V);
-                for (int T = 0; T < ListPositionDelta.Count; T++)
-                {
-                    Vector3 PositionDelta = ToXna(ListPositionDelta[T]);
-                    PositionMinimum = Vector3.Min(PositionMinimum, PositionDelta);
-                    PositionMaximum = Vector3.Max(PositionMaximum, PositionDelta);
-                }
-
-                IReadOnlyList<System.Numerics.Vector3> ListNormalDelta = Decoder.GetNormalDeltas(V);
-                for (int T = 0; T < ListNormalDelta.Count; T++)
-                {
-                    Vector3 NormalDelta = ToXna(ListNormalDelta[T]);
-                    NormalMinimum = Vector3.Min(NormalMinimum, NormalDelta);
-                    NormalMaximum = Vector3.Max(NormalMaximum, NormalDelta);
-                }
+                Vector3 PositionDelta = ToXna(SourceDelta);
+                PositionMinimum = Vector3.Min(PositionMinimum, PositionDelta);
+                PositionMaximum = Vector3.Max(PositionMaximum, PositionDelta);
             }
 
-            int TargetTexels = checked(Count * Gpu.TargetCount);
-            int Texels = 0;
-            if (Gpu.HasMorphPositions)
+            foreach (System.Numerics.Vector3 SourceDelta in Geometry.ArrayNormalDelta)
             {
-                Gpu.MorphPositionMinimum = PositionMinimum;
-                Gpu.MorphPositionScale = PositionMaximum - PositionMinimum;
-                Gpu.MorphNormalOffset = TargetTexels;
-                Texels += TargetTexels;
-                if (KeepSortPositions)
-                {
-                    Gpu.ArraySortMorphPosition = new ushort[TargetTexels * 3];
-                }
+                Vector3 NormalDelta = ToXna(SourceDelta);
+                NormalMinimum = Vector3.Min(NormalMinimum, NormalDelta);
+                NormalMaximum = Vector3.Max(NormalMaximum, NormalDelta);
             }
 
-            if (Gpu.HasMorphNormals)
+            int TargetTexels = Geometry.ArrayPositionDelta.Length;
+            Gpu.MorphPositionMinimum = PositionMinimum;
+            Gpu.MorphPositionScale = PositionMaximum - PositionMinimum;
+            Gpu.MorphNormalMinimum = NormalMinimum;
+            Gpu.MorphNormalScale = NormalMaximum - NormalMinimum;
+            Gpu.MorphNormalOffset = TargetTexels;
+            if (KeepSortPositions)
             {
-                Gpu.MorphNormalMinimum = NormalMinimum;
-                Gpu.MorphNormalScale = NormalMaximum - NormalMinimum;
-                Texels += TargetTexels;
+                Gpu.ArraySortMorphPosition = new ushort[TargetTexels * 3];
             }
 
-            if (Texels == 0)
-            {
-                return;
-            }
-
+            int Texels = TargetTexels * 2;
             int Width = Math.Min(4096, Texels);
             int Height = (Texels + Width - 1) / Width;
             ushort[] ArrayFraction = new ushort[Width * Height * 4];
             for (int V = 0; V < Count; V++)
             {
-                IReadOnlyList<System.Numerics.Vector3> ListPositionDelta = Decoder.GetPositionDeltas(V);
-                for (int T = 0; T < ListPositionDelta.Count; T++)
+                for (int T = 0; T < Gpu.TargetCount; T++)
                 {
                     int Texel = T * Count + V;
-                    ushort FractionX = ToMorphFraction(ListPositionDelta[T].X, Gpu.MorphPositionMinimum.X, Gpu.MorphPositionScale.X);
-                    ushort FractionY = ToMorphFraction(ListPositionDelta[T].Y, Gpu.MorphPositionMinimum.Y, Gpu.MorphPositionScale.Y);
-                    ushort FractionZ = ToMorphFraction(ListPositionDelta[T].Z, Gpu.MorphPositionMinimum.Z, Gpu.MorphPositionScale.Z);
+                    System.Numerics.Vector3 PositionDelta = Geometry.ArrayPositionDelta[V * Gpu.TargetCount + T];
+                    ushort FractionX = ToMorphFraction(PositionDelta.X, Gpu.MorphPositionMinimum.X, Gpu.MorphPositionScale.X);
+                    ushort FractionY = ToMorphFraction(PositionDelta.Y, Gpu.MorphPositionMinimum.Y, Gpu.MorphPositionScale.Y);
+                    ushort FractionZ = ToMorphFraction(PositionDelta.Z, Gpu.MorphPositionMinimum.Z, Gpu.MorphPositionScale.Z);
                     ArrayFraction[Texel * 4] = FractionX;
                     ArrayFraction[Texel * 4 + 1] = FractionY;
                     ArrayFraction[Texel * 4 + 2] = FractionZ;
@@ -553,15 +526,12 @@ namespace ProjectEternity.Core.Rendering
                         Gpu.ArraySortMorphPosition[Texel * 3 + 1] = FractionY;
                         Gpu.ArraySortMorphPosition[Texel * 3 + 2] = FractionZ;
                     }
-                }
 
-                IReadOnlyList<System.Numerics.Vector3> ListNormalDelta = Decoder.GetNormalDeltas(V);
-                for (int T = 0; T < ListNormalDelta.Count; T++)
-                {
-                    int Texel = Gpu.MorphNormalOffset + T * Count + V;
-                    ArrayFraction[Texel * 4] = ToMorphFraction(ListNormalDelta[T].X, Gpu.MorphNormalMinimum.X, Gpu.MorphNormalScale.X);
-                    ArrayFraction[Texel * 4 + 1] = ToMorphFraction(ListNormalDelta[T].Y, Gpu.MorphNormalMinimum.Y, Gpu.MorphNormalScale.Y);
-                    ArrayFraction[Texel * 4 + 2] = ToMorphFraction(ListNormalDelta[T].Z, Gpu.MorphNormalMinimum.Z, Gpu.MorphNormalScale.Z);
+                    int NormalTexel = Gpu.MorphNormalOffset + Texel;
+                    System.Numerics.Vector3 NormalDelta = Geometry.ArrayNormalDelta[V * Gpu.TargetCount + T];
+                    ArrayFraction[NormalTexel * 4] = ToMorphFraction(NormalDelta.X, Gpu.MorphNormalMinimum.X, Gpu.MorphNormalScale.X);
+                    ArrayFraction[NormalTexel * 4 + 1] = ToMorphFraction(NormalDelta.Y, Gpu.MorphNormalMinimum.Y, Gpu.MorphNormalScale.Y);
+                    ArrayFraction[NormalTexel * 4 + 2] = ToMorphFraction(NormalDelta.Z, Gpu.MorphNormalMinimum.Z, Gpu.MorphNormalScale.Z);
                 }
             }
 
@@ -682,7 +652,7 @@ namespace ProjectEternity.Core.Rendering
                 }
 
                 Gpu.SortMorphCount = 0;
-                if (Gpu.HasMorphPositions && !MorphWeights.IsWeightless)
+                if (Gpu.TargetCount > 0 && !MorphWeights.IsWeightless)
                 {
                     AddSortMorphWeight(Gpu, MorphWeights.Index0, MorphWeights.Weight0);
                     AddSortMorphWeight(Gpu, MorphWeights.Index1, MorphWeights.Weight1);
@@ -959,8 +929,8 @@ namespace ProjectEternity.Core.Rendering
                 ShaderParameters.MorphIndices.SetValue(Gpu.MorphIndices);
                 ShaderParameters.MorphWeights.SetValue(Gpu.MorphWeights);
                 ShaderParameters.MorphEnabled.SetValue(Convert.ToSingle(Gpu.TargetCount > 0 && !Weights.IsWeightless));
-                ShaderParameters.MorphPositionEnabled.SetValue(Convert.ToSingle(Gpu.HasMorphPositions));
-                ShaderParameters.MorphNormalEnabled.SetValue(Convert.ToSingle(Gpu.HasMorphNormals));
+                ShaderParameters.MorphPositionEnabled.SetValue(Convert.ToSingle(Gpu.TargetCount > 0));
+                ShaderParameters.MorphNormalEnabled.SetValue(Convert.ToSingle(Gpu.TargetCount > 0));
                 if (Gpu.Morph != null)
                 {
                     Texture2D MorphTexture = Gpu.Morph.Texture;

@@ -155,6 +155,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public readonly CharacterRendering Rendering;
         public DungeonCharacterMind DungeonMind { get; internal set; }
+        // Set while a scene plays the character.
+        public SceneHold SceneHold { get; internal set; }
         public readonly CharacterHealthRecovery HealthRecovery;
         public readonly CharacterCompanions Companions;
         public readonly CharacterSize CreatureSize;
@@ -164,9 +166,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly KnownSpells Spells;
         public readonly StudiedSpells StudiedSpells;
         public readonly CharacterBattleForm BattleForm;
+        public readonly CharacterUnarmedAttacks UnarmedAttacks;
         public readonly CharacterActiveSpells ActiveSpells;
         public readonly CharacterAfflictions Afflictions;
         public readonly CharacterWorldRounds WorldRounds;
+        // What it spends minutes or hours on, as a Refocus.
+        public readonly CharacterTimedActivity TimedActivity;
         public readonly List<NaturalAttack> ListNaturalAttack;
         public int ExtraHitPointsPerLevel;
         internal readonly CharacterFurniturePrivacy FurniturePrivacy;
@@ -201,8 +206,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StudiedSpells = new StudiedSpells();
             BattleForm = new CharacterBattleForm(this);
             ActiveSpells = new CharacterActiveSpells(this);
+            UnarmedAttacks = new CharacterUnarmedAttacks(this);
             Afflictions = new CharacterAfflictions(this);
             WorldRounds = new CharacterWorldRounds(this);
+            TimedActivity = new CharacterTimedActivity(this);
             ListNaturalAttack = new List<NaturalAttack>();
             DicRelationshipByCharacter = new Dictionary<PlayerCharacter, CharacterRelationship>();
             ArrayBaseQuoteSet = new QuoteSet[6];
@@ -296,8 +303,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StudiedSpells = new StudiedSpells();
             BattleForm = new CharacterBattleForm(this);
             ActiveSpells = new CharacterActiveSpells(this);
+            UnarmedAttacks = new CharacterUnarmedAttacks(this);
             Afflictions = new CharacterAfflictions(this);
             WorldRounds = new CharacterWorldRounds(this);
+            TimedActivity = new CharacterTimedActivity(this);
             ListNaturalAttack = new List<NaturalAttack>();
             DicRelationshipByCharacter = new Dictionary<PlayerCharacter, CharacterRelationship>();
             ArrayBaseQuoteSet = new QuoteSet[6];
@@ -1514,6 +1523,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.Focus.AmpRefocusPoints = 0;
             Combat.UnarmedAttack = null;
             Combat.LeapHorizontalBonusFeet = 0;
+            Combat.LeapsTwiceAsFar = false;
             Combat.LeapVerticalBonusFeet = 0;
             Combat.JumpDistanceBonusFeet = 0;
             Combat.FallWallAdjacencyFeet = 0;
@@ -1523,6 +1533,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.AthleticsManeuverSizeLimit = 1;
             Combat.FirstStrikeFortuneFloor = 0;
             Combat.MovementReactionArmor = 0;
+            Combat.ExtraReactions.BeginRefresh();
             Combat.ClearWeaponTrainings();
             Combat.ClearMeleeStrikeSubstitutions();
             Combat.ClearStanceDexterityCaps();
@@ -1560,6 +1571,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ApplyPassiveSkills(OwnedFeat.ListActiveSkill);
             }
+
+            foreach (Feat GrantedFeat in ActiveSpells.GetGrantedFeats())
+            {
+                ApplyPassiveSkills(GrantedFeat.ListActiveSkill);
+            }
+
+            ActiveSpells.ApplyPassiveBonuses();
+            Combat.ExtraReactions.EndRefresh();
         }
 
         private void ApplyPassiveTraits(List<Trait> ListTraits, HashSet<Trait> AppliedTraits, HashSet<string> AppliedTraitPaths)
@@ -1585,7 +1604,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private void ApplyPassiveSkills(List<BaseAutomaticSkill> ListPassiveSkill)
+        // The skills of one source give the character their bonuses, as those of a feat or of a spell that lasts on it.
+        public void ApplyPassiveSkills(List<BaseAutomaticSkill> ListPassiveSkill)
         {
             LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
             foreach (BaseAutomaticSkill ActiveSkill in ListPassiveSkill)
@@ -1598,7 +1618,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Every automatic skill the traits and feats of the character give it. A trait the character has from two sources counts once.
+        // Every automatic skill the traits and feats of the character give it, with the feats spells grant it. A trait the character has from two sources counts once.
         public List<BaseAutomaticSkill> GetTraitSkills()
         {
             List<BaseAutomaticSkill> ListTraitSkill = new List<BaseAutomaticSkill>();
@@ -1638,10 +1658,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListTraitSkill.AddRange(OwnedFeat.ListActiveSkill);
             }
 
+            foreach (Feat GrantedFeat in ActiveSpells.GetGrantedFeats())
+            {
+                ListTraitSkill.AddRange(GrantedFeat.ListActiveSkill);
+            }
+
             return ListTraitSkill;
         }
 
-        // The reactions the character can use: the skills its traits give it, and those of the reaction spells it knows. An offer keeps the ones that act at its moment.
+        // The reactions the character can use: the skills its traits give it, those the lasting spells on it give it, and those of the reaction spells it knows.
+        // An offer keeps the ones that act at its moment.
         public List<CharacterReaction> GetReactions()
         {
             List<CharacterReaction> ListReaction = new List<CharacterReaction>();
@@ -1649,6 +1675,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ListReaction.Add(new CharacterReaction(this, TraitSkill, TraitSkill.Description, null));
             }
+
+            ActiveSpells.AddReactions(ListReaction);
 
             foreach (KnownSpell OwnedSpell in Spells.GetSpells())
             {
@@ -1687,15 +1715,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (CharacterReaction OwnedReaction in GetReactions())
             {
-                foreach (BaseSkillActivation ActiveActivation in OwnedReaction.ReactionSkill.CurrentSkillLevel.ListActivation)
+                if (LifeSimRequirement.HasRequirement(OwnedReaction.ReactionSkill, MomentRequirementName))
                 {
-                    foreach (BaseSkillRequirement ActiveRequirement in ActiveActivation.ListRequirement)
-                    {
-                        if (ActiveRequirement.SkillRequirementName == MomentRequirementName)
-                        {
-                            return true;
-                        }
-                    }
+                    return true;
                 }
             }
 
@@ -1767,9 +1789,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void Update(GameTime gameTime)
         {
             Animation.AdvanceBodyLoad();
-            Combat.Focus.UpdateRefocus(this);
-            StudiedSpells.UpdateStudy(this);
-            if (DungeonMind != null)
+            TimedActivity.Update();
+            ActiveSpells.AdvanceWorldTime();
+            if (DungeonMind != null || SceneHold != null)
             {
                 return;
             }

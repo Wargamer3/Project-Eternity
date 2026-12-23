@@ -27,9 +27,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Stages Stage;
         private EncounterSaveReactionOffer ReactionOffer;
         private DefensiveRollChoice RerollChoice;
-        // The result of a save that isn't rolled, as a willing creature that fails. Read only when HasFixedResult.
-        private readonly bool HasFixedResult;
-        private readonly SavingThrowResult FixedResult;
+        // The result of a save that isn't rolled, as a willing creature that fails, or the one a finished save keeps. Read only when HasFixedResult.
+        private bool HasFixedResult;
+        private SavingThrowResult FixedResult;
+        // What the defender saves against doesn't affect it anymore, as one whose trapped mind struck back at the source.
+        public bool IsSpared;
+        // The status bonus a spell that nudges fate gives the failed save, 0 for none.
+        private int NudgeBonus;
+        // A spell gave the defender a fortune on this save.
+        private bool UsesSpellFortune;
 
         public DefensiveSave(Skirmish Fight, SaveEffect Effect, PlayerCharacter Defender, string Save, int Natural, int Bonus, int Penalty, int DC, int EffectStatusBonus)
         {
@@ -108,6 +114,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     RerollChoice = null;
                 }
 
+                NudgeSave();
                 ReactionOffer = new EncounterSaveReactionOffer(Fight, this, EncounterSaveReactionOffer.SaveMoments.SaveResult);
                 Stage = Stages.OfferSaveResult;
             }
@@ -120,15 +127,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ReduceEffectDamage();
             ApplyPredictions();
+            KeepResult();
             IsComplete = true;
         }
 
-        // A reaction that gives the save a fortune has it rolled twice, the better kept.
+        // A failed save gains the bonus of a spell that nudges fate when it improves its degree, which ends the spell.
+        private void NudgeSave()
+        {
+            StrikeDegree RolledDegree = GetResult().Degree;
+            if (RolledDegree >= StrikeDegree.Success)
+            {
+                return;
+            }
+
+            NudgeBonus = Defender.ActiveSpells.GetRollNudge(Save);
+            if (NudgeBonus > 0 && GetResult().Degree > RolledDegree)
+            {
+                Defender.ActiveSpells.SpendRollNudge(Save);
+            }
+            else
+            {
+                NudgeBonus = 0;
+            }
+        }
+
+        // The spells that lasted until this save end: its result stays the one it had with their bonuses.
+        private void KeepResult()
+        {
+            FixedResult = GetResult();
+            HasFixedResult = true;
+            Defender.ActiveSpells.EndSpellsForRoll(Save);
+        }
+
+        // A reaction or a spell that gives the save a fortune has it rolled twice, the better kept. The spell isn't used when a reaction already gave one.
         private void RollWithFortune()
         {
             if (!Effect.Reactions.RollsTwice(Defender))
             {
-                return;
+                UsesSpellFortune = !Effect.Reactions.HasFortune(Defender) && Defender.ActiveSpells.UseRollFortune(Save, false);
+                if (!UsesSpellFortune)
+                {
+                    return;
+                }
             }
 
             int SecondNatural = RandomHelper.Next(20) + 1;
@@ -139,7 +179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool UsesFortune()
         {
-            return Effect.Reactions.HasFortune(Defender);
+            return UsesSpellFortune || Effect.Reactions.HasFortune(Defender);
         }
 
         public bool HasResult()
@@ -147,10 +187,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return IsComplete;
         }
 
-        // A spell counteracted before the save was rolled: it affects the creature in no way.
+        // A spell counteracted before the save was rolled, or an effect the creature is spared from: it affects the creature in no way.
         public bool IsNegated()
         {
-            return Effect.Spell != null && Effect.Spell.Counteracted;
+            return IsSpared || (Effect.Spell != null && Effect.Spell.Counteracted);
         }
 
         // The result of the save: the degree of its roll, or of a check a reaction rolled for it when better, changed by the effect's own rules,
@@ -171,6 +211,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SaveReactions Reactions = Effect.Reactions;
             StrikeDegree Degree = Reactions.GetBetterCheckDegree(Defender, RolledResult.Degree, DC);
             Degree = Effect.AdjustDegree(Defender, Degree, Reactions.GetIncapacitationLevels(Defender));
+            if (Degree == StrikeDegree.Success && Defender.ActiveSpells.ImprovesSaveSuccess(Effect.ListTraitPath))
+            {
+                Degree = StrikeDegree.CriticalSuccess;
+            }
+
             Degree = Reactions.ChangeDegree(Defender, Degree);
             return new SavingThrowResult(Degree, RolledResult.DamageDivisor);
         }
@@ -188,8 +233,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int ExtraStatusPenalty = Math.Max(0, Reactions.GetStatusPenalty(Defender) - Defender.Combat.GetSaveStatusPenalty(Save));
-            int StatusBonus = Math.Max(EffectStatusBonus, Reactions.GetStatusBonus(Defender));
-            return Defender.Combat.GetSaveResult(Save, RolledNatural, SaveModifier, Penalty + ExtraStatusPenalty, DC, StatusBonus, Reactions.GetCircumstanceBonus(Defender));
+            int StatusBonus = Math.Max(Math.Max(EffectStatusBonus, NudgeBonus), Reactions.GetStatusBonus(Defender));
+            StatusBonus = Math.Max(StatusBonus, Defender.ActiveSpells.GetBonusAgainst("Status", Save, Effect.Source));
+            int CircumstanceBonus = Math.Max(Reactions.GetCircumstanceBonus(Defender), Defender.ActiveSpells.GetCircumstanceDefense(Effect.ListTraitPath));
+            return Defender.Combat.GetSaveResult(Save, RolledNatural, SaveModifier, Penalty + ExtraStatusPenalty, DC, StatusBonus, CircumstanceBonus);
         }
 
         // How many of the 20 natural rolls would succeed at the save as its reactions stand now, for the AI to judge a reaction by.

@@ -363,37 +363,46 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void BeginDraw(CustomSpriteBatch g)
         {
+            BeginDrawBattle(g, Map.GlobalSorcererStreetBattleContext);
+        }
+
+        public static void BeginDrawBattle(CustomSpriteBatch g, SorcererStreetBattleContext Context)
+        {
             g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             g.GraphicsDevice.Clear(Color.Black);
-            if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation != null)
+            if (Context.InvaderCreature.Animation != null)
             {
-                Map.GlobalSorcererStreetBattleContext.InvaderCreature.Animation.BeginDraw(g);
+                Context.InvaderCreature.Animation.BeginDraw(g);
             }
 
-            if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation != null)
+            if (Context.DefenderCreature.Animation != null)
             {
-                Map.GlobalSorcererStreetBattleContext.DefenderCreature.Animation.BeginDraw(g);
+                Context.DefenderCreature.Animation.BeginDraw(g);
             }
 
-            if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.EffectAnimation != null)
+            if (Context.InvaderCreature.EffectAnimation != null)
             {
-                Map.GlobalSorcererStreetBattleContext.InvaderCreature.EffectAnimation.BeginDraw(g);
+                Context.InvaderCreature.EffectAnimation.BeginDraw(g);
             }
 
-            if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.EffectAnimation != null)
+            if (Context.DefenderCreature.EffectAnimation != null)
             {
-                Map.GlobalSorcererStreetBattleContext.DefenderCreature.EffectAnimation.BeginDraw(g);
+                Context.DefenderCreature.EffectAnimation.BeginDraw(g);
             }
 
-            Map.GlobalSorcererStreetBattleContext.AbilityPlayback.BeginDrawAnimation(g);
+            Context.AbilityPlayback.BeginDrawAnimation(g);
             g.End();
         }
 
         public override void Draw(CustomSpriteBatch g)
         {
+            DrawBattle(g, BattleAssets, Map.GlobalSorcererStreetBattleContext, Map.fntMenuText);
+        }
+
+        public static void DrawBattle(CustomSpriteBatch g, BattleContent BattleAssets, SorcererStreetBattleContext Context, SpriteFont fntAbility)
+        {
             g.GraphicsDevice.Clear(ClearOptions.DepthBuffer, Color.Black, 1, 0);
-            DrawBattleBackground(g, Map.GlobalSorcererStreetBattleContext);
-            SorcererStreetBattleContext Context = Map.GlobalSorcererStreetBattleContext;
+            DrawBattleBackground(g, Context);
             if (Context.InvaderCreature.Animation != null && Context.DefenderCreature.Animation != null)
             {
                 bool DefenderAnimated = Context.DefenderCreature.EffectAnimation != null || (Context.DefenderCreature.Animation != null && Context.DefenderCreature.Animation.IsAnimated);
@@ -412,7 +421,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Context.AbilityPlayback.DrawAnimation(g);
             RedrawCardCoveredByAbility(g, Context);
-            Context.AbilityActivationDisplay.Draw(g, Map.fntMenuText);
+            Context.AbilityActivationDisplay.Draw(g, fntAbility);
         }
 
         private static void RedrawCardCoveredByAbility(CustomSpriteBatch g, SorcererStreetBattleContext Context)
@@ -526,7 +535,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BoxWidth = Constants.Width - Constants.Width / 8;
             g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), Ratio, SpriteEffects.None, 0f);
             Y += Convert.ToInt32(Math.Truncate(23 * Ratio));
-            MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Constants.Height / 5, 1);
+            MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Constants.Height / 5);
             Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
             g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
             g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Battle.DefenderCreature.Owner.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);

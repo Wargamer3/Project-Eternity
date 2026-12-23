@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected SpellActivationContext SpellContext;
 
         protected ActionPanelSpellConfirmation(string Name, SorcererStreetMap Map, bool IsSubMenu, SpellActivationContext SpellContext)
-            : base(Name, Map, IsSubMenu)
+            : base(Name, Map, IsSubMenu && SpellContext.SpellUser.IsPlayerControlled)
         {
             this.SpellContext = SpellContext;
             SpellUser = SpellContext.SpellUser;

@@ -19,7 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A Stealth check against the observer's Perception DC. The cover bonus is the circumstance bonus the creature's cover gives it against the observer.
         public static StrikeDegree RollStealth(PlayerCharacter Creature, int Natural, int CoverBonus, PlayerCharacter Observer)
         {
-            return PracticeMath.Degree(Natural, Creature.Combat.GetStealthModifier() + CoverBonus, Creature.Combat.CircumstancePenalty("Stealth"), Observer.Combat.GetPerceptionDC());
+            return PracticeMath.Degree(Natural, Creature.Combat.GetStealthModifier() + CoverBonus, Creature.Combat.CircumstancePenalty("Stealth"),
+                Observer.Combat.GetPerceptionDC() + Observer.ActiveSpells.GetExtraStatusBonusAgainst("Perception", Creature));
         }
 
         // The modifier of the observer's Perception checks, its bonuses less its penalties.
@@ -31,7 +32,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A Perception check against the creature's Stealth DC.
         public static StrikeDegree RollPerception(PlayerCharacter Observer, int Natural, PlayerCharacter Creature)
         {
-            return PracticeMath.Degree(Natural, GetPerceptionModifier(Observer), 0, GetStealthDC(Creature));
+            int Modifier = GetPerceptionModifier(Observer) + Observer.ActiveSpells.GetExtraStatusBonusAgainst("Perception", Creature);
+            StrikeDegree Degree = PracticeMath.Degree(Natural, Modifier, 0, GetStealthDC(Creature));
+            if (Degree == StrikeDegree.Success && Observer.Combat.HasFlag(ConditionRules.SeeksCriticallyFlag))
+            {
+                return StrikeDegree.CriticalSuccess;
+            }
+
+            return Degree;
         }
 
         // A Perception check against a DC that isn't a creature's Stealth, as that of a spell hard to notice.

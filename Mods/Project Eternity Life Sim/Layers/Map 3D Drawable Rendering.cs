@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Viewport Pane = Device.Viewport;
             if (Pane.Height > 0)
             {
-                PolygonEffect.Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Pane.Width / (float)Pane.Height, 1f, 10000f);
+                PolygonEffect.Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Pane.Width / (float)Pane.Height, 1f, 10000f);
             }
 
             Device.BlendState = BlendState.AlphaBlend;
@@ -79,7 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Pane.Width / (float)Pane.Height, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Pane.Width / (float)Pane.Height, 1f, 10000f);
             Matrix View = Camera.View;
             Vector3 CameraPosition = WorldAnchor.Render(Camera.CameraPosition3D);
             if (Map.Camera3DOverride != null && !Map.IsEditor)
@@ -124,10 +124,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             g.GraphicsDevice.SamplerStates[0] = SamplerState.LinearWrap;
             g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
             Viewport Pane = g.GraphicsDevice.Viewport;
-            if (PolygonEffect != null && Pane.Height > 0)
+            if (PolygonEffect != null && Pane.Height > 0 && Camera != null)
             {
                 float AspectRatio = Pane.Width / (float)Pane.Height;
-                PolygonEffect.Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, AspectRatio, 1f, 10000f);
+                PolygonEffect.Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, AspectRatio, 1f, 10000f);
             }
             if (Camera == null || PolygonEffect == null)
             {
@@ -236,6 +236,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Costs.BeginChunkGroup(g.GraphicsDevice, "Ground props ", PieceChunk, RenderCostFrame.Categories.Pieces, "Pieces");
             PlacedBoxDraw.AimPaths(ListBuildingsBeforeSelection);
             PlacedBoxDraw.Pieces(GraphicsDeviceBeforeSelection, ListFurnitureBeforeSelection, ListBuildingsBeforeSelection, SelectedVector3BeforeSelection, HeightsBeforeSelection, Sight);
+            DroppedWeaponDraw.Draw(g.GraphicsDevice, PieceChunk, SelectedVector3BeforeSelection, Sight);
             Costs.EndPieceGroup(g.GraphicsDevice);
             Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Pieces);
             if (PieceChunk.Structures != null)

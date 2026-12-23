@@ -4,14 +4,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// Asks creatures about their reactions to what happens to one creature: the creature itself when a hurt would bring it to 0 Hit Points; the other creatures in the
-    /// fight's order once it did, when it would die, once it died and once it gained a condition; every creature, the falling one first, when it lands from a fall.
+    /// fight's order once it did, when it would die, once it died and once it gained a condition; every creature, the falling one first, when it lands from a fall, the
+    /// waking one first when it regains consciousness after dying, and the one that rolled last about a check; and the creature another one touches or grabs.
     /// Each creature is asked about its reactions in turn until it uses one or declines them all, and a reaction used is over before the next creature is asked
     /// (EncounterReactionFollowUp). What the reactions do is kept on the hurt (HurtEvent), the death (CreatureDeath) or the landing (FallLanding), and the asking stops
     /// once a reaction kept the creature from 0 Hit Points, from dying or from the fall's damage.
     /// </summary>
     public sealed class EncounterCreatureReactionOffer : EncounterSequence
     {
-        public enum CreatureMoments { WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult }
+        public enum CreatureMoments { WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult, RegainsConsciousness, Touches, Grabs }
 
         private readonly Skirmish Fight;
         private readonly CreatureMoments Moment;
@@ -63,6 +64,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        // The creature regains consciousness after it was dying.
+        public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter WakingCreature)
+            : this(Fight, CreatureMoments.RegainsConsciousness, WakingCreature, null, null, null, null, null)
+        {
+        }
+
+        // Moment: Touches or Grabs, which only the creature touched or grabbed answers.
+        public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, PlayerCharacter TouchingCreature, PlayerCharacter TouchedCreature)
+            : this(Fight, Moment, TouchingCreature, null, null, null, null, null)
+        {
+            ListReactor.Clear();
+            ListReactor.Add(TouchedCreature);
+        }
+
         private EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, PlayerCharacter Creature, HurtEvent Hurt, CreatureDeath Death, FallLanding Landing,
             ActiveCondition GainedCondition, CheckEvent Check)
         {
@@ -78,8 +93,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Trigger = new ReactionTrigger(Creature, Hurt, Death, Landing, GainedCondition, Check);
             ListReactor = new List<PlayerCharacter>();
             ListReactorReaction = new List<CharacterReaction>();
-            // The creature is asked first about a hurt that would bring it to 0 Hit Points, and only it, and first about its landing; the others about the rest.
-            if (Moment == CreatureMoments.WouldBeReducedToZeroHitPoints || Moment == CreatureMoments.LandsFromFall)
+            // The creature is asked first about a hurt that would bring it to 0 Hit Points, and only it, and first about its landing and its waking; the others about the
+            // rest, then the creature about its own check.
+            if (Moment == CreatureMoments.WouldBeReducedToZeroHitPoints || Moment == CreatureMoments.LandsFromFall || Moment == CreatureMoments.RegainsConsciousness)
             {
                 ListReactor.Add(Creature);
             }
@@ -95,6 +111,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ListReactor.Add(Body);
                 }
+            }
+
+            if (Moment == CreatureMoments.CheckResult)
+            {
+                ListReactor.Add(Creature);
             }
         }
 
@@ -119,6 +140,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case CreatureMoments.GainsCondition:
                     return LifeSimRequirement.GainsConditionRequirementName;
+
+                case CreatureMoments.RegainsConsciousness:
+                    return LifeSimRequirement.RegainsConsciousnessRequirementName;
+
+                case CreatureMoments.Touches:
+                    return LifeSimRequirement.TouchedRequirementName;
+
+                case CreatureMoments.Grabs:
+                    return LifeSimRequirement.GrabbedRequirementName;
 
                 default:
                     return LifeSimRequirement.CheckResultRequirementName;
@@ -236,6 +266,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case CreatureMoments.GainsCondition:
                     return Creature.Name + " becomes " + GainedCondition.Name.ToLowerInvariant() + ".";
 
+                case CreatureMoments.RegainsConsciousness:
+                    return Creature.Name + " regains consciousness.";
+
+                case CreatureMoments.Touches:
+                    return Creature.Name + " touches " + ListReactor[0].Name + ".";
+
+                case CreatureMoments.Grabs:
+                    return Creature.Name + " grabs " + ListReactor[0].Name + ".";
+
                 default:
                     return Creature.Name + "'s " + CheckEvent.GetRollName(Check.Kind, Check.SkillName) + " roll: " + Check.Degree + ".";
             }
@@ -245,9 +284,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The AI skips a reaction it finds not worth it.
         private void OfferReaction()
         {
-            if (!Fight.HasReaction(ActiveReactor, OfferedReaction.ReactionName) || !CanUseOfferedReaction()
+            if (!OfferedReaction.IsAvailable(Fight) || !CanUseOfferedReaction()
                 || (OverworldEncounter.GetManualUser(ActiveReactor) == null && !OfferedReaction.IsWorthAI(Fight, MomentRequirementName, Trigger)))
             {
+                return;
+            }
+
+            if (OfferedReaction.ActsWithoutReaction)
+            {
+                UseOfferedReaction(null);
                 return;
             }
 
@@ -264,11 +309,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The answer can come later: the reactor must still have the reaction and be able to use it. Once it used one, it is asked about no other.
         private void UseOfferedReaction(PlayerCharacter CastTarget)
         {
-            if (OfferedReaction.IsKept() && CanUseOfferedReaction() && Fight.SpendReaction(ActiveReactor, OfferedReaction.ReactionName))
+            if (OfferedReaction.IsKept() && CanUseOfferedReaction() && OfferedReaction.Spend(Fight))
             {
                 EncounterSequence ReactionCast = OfferedReaction.Activate(Fight, MomentRequirementName, Trigger, CastTarget);
                 ReactionFollowUp = new EncounterReactionFollowUp(Fight, OfferedReaction, CastTarget, ReactionCast);
-                NextReactionIndex = ListReactorReaction.Count;
+                if (!OfferedReaction.ActsWithoutReaction)
+                {
+                    NextReactionIndex = ListReactorReaction.Count;
+                }
             }
         }
 

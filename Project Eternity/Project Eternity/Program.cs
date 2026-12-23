@@ -14,6 +14,9 @@ namespace ProjectEternity
             AppDomain.CurrentDomain.UnhandledException +=
                 new UnhandledExceptionEventHandler(CurrentDomain_UnhandledException);
 
+            //Without this, Windows gives the game a smaller screen and enlarges the picture when the display scale is above 100%.
+            System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.SystemAware);
+
             using (Game game = new Game())
             {
                 game.Run();

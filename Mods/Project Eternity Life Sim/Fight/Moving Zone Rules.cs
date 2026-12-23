@@ -184,12 +184,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (Frame.Heights != null)
+            for (int P = 0; P < ListPoint.Count; P++)
             {
-                for (int P = 0; P < ListPoint.Count; P++)
-                {
-                    ListPoint[P] = new Vector3(ListPoint[P].X, ListPoint[P].Y, HeightField.Stand(Frame, ListPoint[P].X, ListPoint[P].Y));
-                }
+                ListPoint[P] = new Vector3(ListPoint[P].X, ListPoint[P].Y, CombatFrame.GetStandingHeight(Frame, ListPoint[P]));
             }
 
             return ListPoint;

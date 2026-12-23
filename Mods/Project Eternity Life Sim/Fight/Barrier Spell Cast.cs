@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (RangeFeet <= 5)
             {
-                return Target.GetMeleeReachError(SpellUser, 5f + SpellUser.Combat.ReachBonusFeet);
+                return Target.GetMeleeReachError(SpellUser, 5f);
             }
 
             return Target.GetRangedReachError(Fight, SpellUser, PracticeMath.ToUnits(RangeFeet + .5f));

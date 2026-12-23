@@ -74,10 +74,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             private readonly string WeaponTraitPath;
 
             public DisplacementRules(bool PushAway, string WeaponTraitPath)
-                : base(true, true)
+                : base(true, true, false, false, GetMotion(PushAway))
             {
                 this.PushAway = PushAway;
                 this.WeaponTraitPath = WeaponTraitPath;
+            }
+
+            private static ManeuverMotion GetMotion(bool PushAway)
+            {
+                if (PushAway)
+                {
+                    return ManeuverMotion.Shove;
+                }
+
+                return ManeuverMotion.Reposition;
             }
 
             public override bool CanUse(PlayerCharacter Character)
@@ -95,7 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     return true;
                 }
-                return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= HandReach(Character);
+                return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
             }
 
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
@@ -125,16 +135,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             private void ApplyAthleticsCheck(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, int Natural, int Penalty, int ExtraBonus)
             {
-                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude"));
-                int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon) + ExtraBonus;
-                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", Natural, Bonus, Penalty, DC);
-
                 string ManeuverName = "Reposition";
                 if (PushAway)
                 {
                     ManeuverName = "Shove";
                 }
+
+                if (ManeuverWeapon == null)
+                {
+                    WeaponGrip.FreeHand(Character);
+                }
+
+                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude", ManeuverName));
+                int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon) + ExtraBonus;
+                StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, Penalty, DC);
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction(ManeuverName).AddText(" on ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
+                AthleticsManeuverRules.OfferTouch(Fight, Character, Target, ManeuverWeapon, Degree);
 
                 OverworldEncounter Encounter = Character.Combat.CombatEncounter;
                 if (Degree == StrikeDegree.CriticalFailure)
@@ -145,7 +161,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     else
                     {
-                        Encounter.OfferCombatDisplacement(Target, Character, PracticeMath.ToUnits(5f), HandReach(Target));
+                        Encounter.OfferCombatDisplacement(Target, Character, PracticeMath.ToUnits(5f), OverworldEncounter.GetMeleeReachUnits(Target, Character, null));
                     }
                 }
                 else if (Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess)
@@ -177,11 +193,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     else
                     {
-                        float Reach = HandReach(Character);
-                        if (ManeuverWeapon != null)
-                        {
-                            Reach = WeaponReach(Character, ManeuverWeapon);
-                        }
+                        float Reach = OverworldEncounter.GetMeleeReachUnits(Character, Target, ManeuverWeapon);
                         Encounter.OfferCombatDisplacement(Character, Target, PracticeMath.ToUnits(5f * Steps), Reach);
                     }
                 }
@@ -194,40 +206,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return null;
                 }
 
-                foreach (Weapon StanceWeapon in Character.Combat.GetStanceWeapons())
+                foreach (Weapon DisplacingAttack in AthleticsManeuverRules.GetManeuverWeapons(Character))
                 {
-                    if (CanDisplaceWithWeapon(Character, Target, StanceWeapon))
+                    if (CanDisplaceWithWeapon(Character, Target, DisplacingAttack))
                     {
-                        return StanceWeapon;
+                        return DisplacingAttack;
                     }
                 }
-                Weapon HeldWeapon = Character.Combat.CurrentWeapon();
-                if (CanDisplaceWithWeapon(Character, Target, HeldWeapon))
-                {
-                    return HeldWeapon;
-                }
-                Weapon OtherWeapon = Character.Combat.OtherWeapon;
-                if (CanDisplaceWithWeapon(Character, Target, OtherWeapon))
-                {
-                    return OtherWeapon;
-                }
+
                 return null;
             }
 
             private bool CanDisplaceWithWeapon(PlayerCharacter Character, PlayerCharacter Target, Weapon Weapon)
             {
-                return Weapon != null && Weapon.WeaponType == Weapon.WeaponTypes.Melee && Weapon.HasTraitAsset(WeaponTraitPath)
-                    && CombatFrame.Distance(Character, Target) <= WeaponReach(Character, Weapon);
-            }
-
-            private static float HandReach(PlayerCharacter Character)
-            {
-                return PracticeMath.ToUnits(5f + Character.Combat.ReachBonusFeet);
-            }
-
-            private static float WeaponReach(PlayerCharacter Character, Weapon Weapon)
-            {
-                return PracticeMath.WeaponReach(Weapon) + PracticeMath.ToUnits(Character.Combat.ReachBonusFeet);
+                return Weapon.WeaponType == Weapon.WeaponTypes.Melee && Weapon.HasTraitAsset(WeaponTraitPath)
+                    && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, Weapon);
             }
         }
 

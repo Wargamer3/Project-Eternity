@@ -17,6 +17,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int QueensTown = 2;
         public const int MuskaRackaTown = 3;
         public const int YellowDropsTown = 4;
+        public const int DarkHeavenCastleTown = 5;
 
         /// <summary>
         /// A town's villagers (VILLAGER_INFO villagers[16]).
@@ -79,6 +80,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The step sounds of each town's grid ground (kGridFootSounds), by town number.
         /// </summary>
         private static readonly int[] ArrayGridFootSound = { 0, 1, 0, 14, 2 };
+
+        /// <summary>
+        /// EditElementData[5]: the picture and the message of each of the castle's chips.
+        /// </summary>
+        // GetNowMapTransAtraMap's towns for the maps from FirstStoryMap on (s00).
+        private const int FirstStoryMap = 11;
+        private static readonly int[] ArrayStoryMapTown = { 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 4, 3, 4, 5, 5, 5, 3, 1, 4, 4, 4, 4, 1, 3, 2, 3, 4, 5, 2, 5 };
+        private static readonly int[] ArrayCastleChipPicture = { 1, 6, 0, 3, 4, 5, 2, 7, 8, 9, 10, 20, 12, 13, 14, 15, 16, 17, 18, 19, 21, 25, 24, 27, 22, 11, 26, 23, 28 };
+        private static readonly int[] ArrayCastleChipMessage = { 1, 6, 0, 3, 4, 5, 2, 7, 8, 9, 10, 20, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 11, 26, 27, 28 };
         private const int TotemFirstPiece = 10;
         private const int TotemSecondPiece = 11;
         private const int TreePiece = 9;
@@ -122,6 +132,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// for none.
         /// </summary>
         public string ConnectorObjectName;
+
+        /// <summary>
+        /// Whether the parts are memories (Dark Heaven Castle's twelve): nothing is built with them, and Cross on a whole one plays it.
+        /// </summary>
+        public bool HasMemories;
 
         /// <summary>
         /// The step sounds of the town's grid ground.
@@ -178,6 +193,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EditStickScale = 1f;
             PlaceSound = DefaultPlaceSound;
             ConnectorObjectName = string.Empty;
+            HasMemories = false;
             this.ArrayPartData = new GeoramaPartData[GeoramaMapInfo.PlotCount];
             for (int P = 0; P < this.ArrayPartData.Length; ++P)
             {
@@ -492,6 +508,56 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MoonFactory.PlaceSound = MoonFactoryPlaceSound;
             MoonFactory.ConnectorObjectName = MoonFactoryConnectorObjectName;
             return MoonFactory;
+        }
+
+        /// <summary>
+        /// GetNowMapTransAtraMap: the town whose Atla board the town menu opens on map MapNumber (e01 is 0), Norune for those it does not list.
+        /// </summary>
+        public static int GetBoardTown(int MapNumber)
+        {
+            if (MapNumber >= 0 && MapNumber <= YellowDropsTown)
+            {
+                return MapNumber;
+            }
+
+            if (MapNumber >= FirstStoryMap && MapNumber < FirstStoryMap + ArrayStoryMapTown.Length)
+            {
+                return ArrayStoryMapTown[MapNumber - FirstStoryMap];
+            }
+
+            return NoruneTown;
+        }
+
+        /// <summary>
+        /// EditPartsData's Dark Heaven Castle block: the twelve memories of the East King, found as Atla in the Gallery of Time. The castle has no
+        /// ground, houses nor villagers.
+        /// </summary>
+        public static GeoramaTown CreateDarkHeavenCastle()
+        {
+            int[][] ArrayMemoryChip = new int[][] { new int[] { 2, 0, 6 }, new int[] { 3, 4, 5, 6, 1 }, new int[] { 2, 7, 1, 8 }, new int[] { 9, 10, 11, 0, 6 },
+                new int[] { 11, 25, 9, 4, 1 }, new int[] { 12, 25, 13, 14 }, new int[] { 15, 16, 11, 4, 1 }, new int[] { 4, 17, 3, 1, 18, 19 },
+                new int[] { 1, 20, 21 }, new int[] { 4, 22, 15 }, new int[] { 23, 24, 25 }, new int[] { 26, 27, 10, 28 } };
+            GeoramaPartData[] ArrayPartData = new GeoramaPartData[GeoramaMapInfo.PlotCount];
+            for (int P = 0; P < ArrayMemoryChip.Length; ++P)
+            {
+                GeoramaElement[] ArrayElement = new GeoramaElement[ArrayMemoryChip[P].Length];
+                for (int E = 0; E < ArrayElement.Length; ++E)
+                {
+                    ArrayElement[E] = CreateElement(ArrayMemoryChip[P][E], string.Empty, GeoramaElement.NoVillager);
+                }
+
+                ArrayPartData[P] = CreateHouse(P, 0, ArrayElement);
+            }
+
+            GeoramaTown Castle = new GeoramaTown(DarkHeavenCastleTown, ArrayPartData, 0);
+            Castle.HasMemories = true;
+            for (int C = 0; C < ArrayCastleChipPicture.Length; ++C)
+            {
+                Castle.ArrayChipPicture[C] = ArrayCastleChipPicture[C];
+                Castle.ArrayChipMessage[C] = ArrayCastleChipMessage[C];
+            }
+
+            return Castle;
         }
 
         /// <summary>

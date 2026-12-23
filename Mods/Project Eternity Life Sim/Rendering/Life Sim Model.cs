@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private float WetAmount;
         // The share of the model drawn, in a screen pattern: 1 draws all of it.
         private float BodyOpacity = 1f;
+        // The texture each part has of its own, once another one was shown on some of them.
+        private readonly Dictionary<MeshPart, Texture2D> DicOwnTextureByPart;
         // The lighting span and effect that last took the frame lighting: the model's other parts in that span keep it.
         private int AppliedLightingSpan;
         private Effect AppliedLightingEffect;
@@ -27,6 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : base(Device, Content, FilePath, CopyImportOptions(Options))
         {
             RenderResources = LifeSimRenderResources.Get(Device, Content);
+            DicOwnTextureByPart = new Dictionary<MeshPart, Texture2D>();
             bool UsesLifeSimShader = Options.SkinnedEffectAsset == null || Options.SkinnedEffectAsset == LifeSimModelLighting.ShaderAsset;
             foreach (DrawableGroup Group in RenderDetailGroups())
             {
@@ -151,6 +154,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void SetOpacity(float Opacity)
         {
             BodyOpacity = Opacity;
+        }
+
+        // The name of each material by its index in the file; empty for one without a name or that no part shows.
+        public List<string> GetMaterialNames()
+        {
+            List<string> ListMaterialName = new List<string>();
+            foreach (DrawableGroup Group in RenderDetailGroups())
+            {
+                foreach (MeshPart Part in Group.Parts)
+                {
+                    while (ListMaterialName.Count <= Part.MaterialIndex)
+                    {
+                        ListMaterialName.Add(string.Empty);
+                    }
+
+                    if (Part.MaterialIndex >= 0)
+                    {
+                        ListMaterialName[Part.MaterialIndex] = Part.Material.Name;
+                    }
+                }
+            }
+
+            return ListMaterialName;
+        }
+
+        // Shows other textures on the materials with those indexes, and their own on the others; null gives every material its own.
+        public void ShowMaterialTextures(IReadOnlyDictionary<int, Texture2D> DicTextureByMaterial)
+        {
+            foreach (DrawableGroup Group in RenderDetailGroups())
+            {
+                foreach (MeshPart Part in Group.Parts)
+                {
+                    if (!DicOwnTextureByPart.ContainsKey(Part))
+                    {
+                        DicOwnTextureByPart.Add(Part, Part.ColorMap);
+                    }
+
+                    if (DicTextureByMaterial != null && DicTextureByMaterial.TryGetValue(Part.MaterialIndex, out Texture2D ReplacementTexture))
+                    {
+                        Part.ColorMap = ReplacementTexture;
+                    }
+                    else
+                    {
+                        Part.ColorMap = DicOwnTextureByPart[Part];
+                    }
+                }
+            }
         }
 
         protected override void ApplyMaterialParameters(Effect MaterialEffect)

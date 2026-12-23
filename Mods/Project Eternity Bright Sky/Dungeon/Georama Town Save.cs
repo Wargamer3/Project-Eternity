@@ -256,6 +256,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ++Ground.Revision;
         }
 
+        /// <summary>
+        /// The Atla board away from the town (ATORA_OPEN_VIEW, the dungeon menu's): the parts found, their chips and the villagers, on a ground
+        /// without its map; the copies the town has placed stay counted.
+        /// </summary>
+        public void RestoreBoard(GeoramaGround Board)
+        {
+            for (int P = 0; P < GeoramaMapInfo.PlotCount; ++P)
+            {
+                CopyPartState(ArrayPartState[P], Board.ArrayPartState[P]);
+            }
+
+            Array.Copy(ArrayChip, Board.ArrayChip, ArrayChip.Length);
+            Array.Copy(ArrayVillagerTalk, Board.ArrayVillagerTalk, ArrayVillagerTalk.Length);
+            Array.Copy(ArrayVillagerFlags, Board.ArrayVillagerFlags, ArrayVillagerFlags.Length);
+            Board.IsRequestEventSeen = IsRequestEventSeen;
+        }
+
+        /// <summary>
+        /// ExitMenuAtora1 away from the town: the chips as the board left them, in the parts and loose.
+        /// </summary>
+        public void KeepBoard(GeoramaGround Board)
+        {
+            for (int P = 0; P < GeoramaMapInfo.PlotCount; ++P)
+            {
+                Array.Copy(Board.ArrayPartState[P].ArrayElementEnabled, ArrayPartState[P].ArrayElementEnabled, GeoramaPartData.ElementCount);
+            }
+
+            Array.Copy(Board.ArrayChip, ArrayChip, ArrayChip.Length);
+        }
+
         private static void CopyPartState(GeoramaPartState Source, GeoramaPartState Target)
         {
             Target.IsObtained = Source.IsObtained;

@@ -189,6 +189,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Target.SetMotionTime(ActiveNode.Rate);
                     return true;
 
+                case StoryEventNode.NodeKinds.SetMotionStep:
+                    Target.SetMotionStep(ActiveNode.Rate);
+                    return true;
+
                 case StoryEventNode.NodeKinds.PlaySound:
                     if (ActiveNode.Name != string.Empty)
                     {
@@ -208,9 +212,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return IsColorDone;
 
                 default:
-                    Vector4 NewScale = new Vector4(Target.Scale, 0f);
+                    Vector4 NewScale = new Vector4(Target.GetScale(), 0f);
                     bool IsScaleDone = StepValue(ActiveLane, ActiveNode, ref NewScale);
-                    Target.Scale = new Vector3(NewScale.X, NewScale.Y, NewScale.Z);
+                    Target.SetScale(new Vector3(NewScale.X, NewScale.Y, NewScale.Z));
                     return IsScaleDone;
             }
         }

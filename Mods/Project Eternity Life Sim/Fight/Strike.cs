@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal int MakeWithActionCost(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, int DieFace, int ActionCost,
             string Activity, bool Hold, bool UseLethalDamage)
         {
-            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, DieFace, ActionCost, Activity, Hold, UseLethalDamage, null, null);
+            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, DieFace, ActionCost, Activity, Hold, new StrikeChoice(UseLethalDamage, string.Empty), null, null);
             if (Context == null)
             {
                 return 0;
@@ -39,10 +39,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A Strike with a swing: its rolls are made at once, and its damage once the swing reaches the target, when the target flinches.
-        internal int MakeWithContact(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, int ActionCost, string Activity, bool UseLethalDamage,
+        internal int MakeWithContact(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, int ActionCost, string Activity, StrikeChoice Choice,
             StrikeContact Contact)
         {
-            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, ActionCost, Activity, false, UseLethalDamage, null, null);
+            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, ActionCost, Activity, false, Choice, null, null);
             if (Context == null)
             {
                 return 0;
@@ -52,9 +52,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A swung Strike at a space the attacker guessed, at the creature it can't detect found there (EncounterGuessedSpace).
-        internal int MakeAtGuessedSpace(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, bool UseLethalDamage, StrikeContact Contact)
+        internal int MakeAtGuessedSpace(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, StrikeChoice Choice, StrikeContact Contact)
         {
-            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 1, string.Empty, false, UseLethalDamage, null, null, false, null, null, 0f, 0, false, true);
+            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 1, string.Empty, false, Choice, null, null, false, null, null, 0f, 0, false, true);
             if (Context == null)
             {
                 return 0;
@@ -65,11 +65,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // A Strike at a guessed space with no creature in it: the action is spent, the Strike counts for the multiple attack penalty and as a hostile action,
         // and the attacker shows where it is. The log says only that it missed.
-        public void MissGuessedSpace(PlayerCharacter Attacker, Weapon Attack)
+        public void MissGuessedSpace(PlayerCharacter Attacker, Weapon Attack, StrikeChoice Choice)
         {
             Field.LastDamage = 0;
             Field.LastDegree = StrikeDegree.Failure;
-            Attacker.Combat.SpendStealthyEncounterActions(1, Attacker.Combat.CanSpendQuickenedStrike());
+            Attacker.Combat.SpendStealthyEncounterActions(1, Attacker.Combat.CanSpendQuickenedStrike(Attack));
             Attacker.ActiveSpells.NoteHostileAction();
             Field.Awareness.RevealActing(Field, Attacker);
             Attacker.Combat.StrikesThisTurn++;
@@ -79,12 +79,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Attacker.Combat.RecordStrikeMiss(Attack);
             }
 
-            if (Attack.WeaponType == Weapon.WeaponTypes.Range && Attack.Reload > 0)
+            if (Attack.WeaponType == Weapon.WeaponTypes.Range)
             {
-                Attacker.Combat.Loaded = false;
+                Attack.Load.Fire(Choice.FiresAllBarrels);
             }
 
             Field.Report(EncounterGuessedSpace.CreateMissLine(Attacker, Attack.Name));
+        }
+
+        // Starts a Strike whose attacker swings, shoots or throws once it is rolled: its damage lands when that reaches the target.
+        private EncounterStrike StartSwungStrike(StrikeContext Context)
+        {
+            EncounterStrike StartedStrike = new EncounterStrike(Field, Context);
+            Field.StartSequence(StartedStrike, Context.Target);
+            return StartedStrike;
         }
 
         // Plays the prepared Strike. When the target has a question to answer, the Strike stays with the target's encounter, which plays the rest once the answer is written.
@@ -104,7 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // gives it no flat check to end its confusion. Null when it cannot Strike: LastResult says why.
         public EncounterStrike StartSelfStrike(PlayerCharacter Creature, Weapon Attack, int Natural)
         {
-            StrikeContext Context = PrepareStrike(Creature, Creature, Attack, Natural, 0, 0, "", false, false, null, null);
+            StrikeContext Context = PrepareStrike(Creature, Creature, Attack, Natural, 0, 0, "", false, new StrikeChoice(), null, null);
             if (Context == null)
             {
                 return null;
@@ -119,41 +127,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// The Strike may still wait for the target: read its context once IsComplete is set.
         /// </summary>
         public EncounterStrike StartSubordinateStrike(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, string Activity,
-            StrikeAugmentation Augmentation, bool UseLethalDamage, bool TargetReactsToHit)
+            StrikeAugmentation Augmentation, bool UseLethalDamage)
         {
-            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 0, Activity, false, UseLethalDamage, Augmentation, null);
+            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 0, Activity, false, new StrikeChoice(UseLethalDamage, string.Empty), Augmentation, null);
             if (Context == null)
             {
                 return null;
             }
 
-            return StartEncounterStrike(Context, TargetReactsToHit);
+            return StartSwungStrike(Context);
         }
 
         public int ApplyWeaponImpact(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack)
         {
             StrikeRoll Roll = PracticeMath.Prepare(Attacker, Attack, 0, 0, false, CombatFrame.Distance(Attacker, Target));
             Roll.Attacker = Attacker;
-            // The Strikes a polymorph effect gives are magical.
-            Roll.IsMagical = Attacker.BattleForm.IsFormWeapon(Attack);
-            Attacker.BattleForm.AddAttackDamage(Attack, Roll.Packets);
-            Roll.StatusDamageBonus = Attacker.ActiveSpells.GetBonus("Status", "Damage");
+            Attacker.UnarmedAttacks.AddSpellDamage(Roll);
+            Roll.RaiseStatusDamageBonus(Attacker.ActiveSpells.GetBonus("Status", "Damage"));
             Roll.TargetTrait = Target.Combat.CreatureTrait;
-            FightRoll.RunTraits(Attack.ListTraits, Roll);
-            FightRoll.RunTraits(Attacker.Combat.ListCombatTrait, Roll);
-            FightRoll.RunFeats(Attacker.ListFeat, Roll);
-            FightRoll.RunTraits(Attacker.Class.ListTraits, Roll);
+            FightRoll.PlayStrikeMoment(Field, Target, Roll, LifeSimRequirement.BeforeStrikeRollRequirementName);
             if (Roll.AttackAbility != Attacker.DEX || Attacker.DEX <= Attacker.STR)
             {
                 Roll.DamageAbility -= Attacker.Combat.StatusPenalty("STR");
             }
             Roll.Hit = true;
-            FightRoll.RunDamage(Attack.ListTraits, Roll);
-            FightRoll.RunDamage(Attacker.Combat.ListCombatTrait, Roll);
-            FightRoll.RunFeatDamage(Attacker.ListFeat, Roll);
-            FightRoll.RunDamage(Attacker.Class.ListTraits, Roll);
+            FightRoll.PlayStrikeMoment(Field, Target, Roll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
             int Damage = GetHitDamage(Roll, StrikeDegree.Success, 0);
-            Damage = FightRoll.ApplyResistance(Target, Attack.DamageType, Damage, Roll.ListStrikeMaterial, 0, Roll.GetResistanceBypass(Attack.DamageType));
+            string DefenseType = FightRoll.GetWeakestDefenseType(Target, Roll);
+            Damage = FightRoll.ApplyResistance(Target, Roll.DamageType, DefenseType, Damage, Roll.ListStrikeMaterial, 0, Roll.GetResistanceBypass(Roll.DamageType));
             bool Nonlethal = Roll.NonlethalStrike || FightRoll.IsNonlethal(Roll, "Hit", null, 2);
             return Field.Hurt(Target, Damage, Nonlethal, Attacker);
         }
@@ -173,7 +174,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Attacker.Combat.StrikesThisTurn = 0;
             }
 
-            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 0, Activity, !OnOwnTurn, false, null, null, TriggeredByMovement, null, null, 0f, AttackPenalty);
+            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 0, Activity, !OnOwnTurn, new StrikeChoice(), null, null, TriggeredByMovement, null, null, 0f,
+                AttackPenalty, false, false, true);
             if (!OnOwnTurn)
             {
                 Attacker.Combat.StrikesThisTurn = PreviousStrikeCount;
@@ -207,7 +209,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public StrikeContext PrepareCombinedStrike(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, string Activity, int ExtraAttackPenalty, bool UsesFortune)
         {
-            return PrepareStrike(Attacker, Target, Attack, Natural, 0, 0, Activity, true, false, null, null, false, null, null, 0f, ExtraAttackPenalty, UsesFortune);
+            return PrepareStrike(Attacker, Target, Attack, Natural, 0, 0, Activity, true, new StrikeChoice(), null, null, false, null, null, 0f, ExtraAttackPenalty, UsesFortune);
         }
 
         /// <summary>
@@ -254,7 +256,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public StrikeContext PreparePairedStrike(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, int DieFace, string Activity, bool UseLethalDamage,
             StrikeAugmentation Augmentation, SpellResistanceBypass ResistanceBypass)
         {
-            return PrepareStrike(Attacker, Target, Attack, Natural, DieFace, 0, Activity, false, UseLethalDamage, Augmentation, null, false, ResistanceBypass);
+            return PrepareStrike(Attacker, Target, Attack, Natural, DieFace, 0, Activity, false, new StrikeChoice(UseLethalDamage, string.Empty), Augmentation, null, false, ResistanceBypass);
         }
 
         /// <summary>Applies the two hits of a Strike pair on one target. Damage of the same type is combined before the resistances of the target.</summary>
@@ -273,14 +275,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static void AddStrikeDamage(StrikeDamageByType TargetDamage, int StrikeIndex, StrikeContext Context, bool IgnoresPrecision)
         {
             StrikeRoll Roll = Context.Roll;
-            string WeaponDamageType = Context.Attack.DamageType;
+            string WeaponDamageType = Roll.DamageType;
+            string DefenseType = FightRoll.GetWeakestDefenseType(Context.Target, Roll);
             int WeaponDamage = Context.Damage;
             if (IgnoresPrecision)
             {
                 WeaponDamage = Math.Max(0, WeaponDamage - Roll.PrecisionDamage);
             }
 
-            TargetDamage.Add(StrikeIndex, WeaponDamageType, WeaponDamage, Roll.ListStrikeMaterial, Roll.GetResistanceBypass(WeaponDamageType));
+            TargetDamage.Add(StrikeIndex, WeaponDamageType, DefenseType, WeaponDamage, Roll.ListStrikeMaterial, Roll.GetResistanceBypass(WeaponDamageType));
+            if (Roll.Critical)
+            {
+                TargetDamage.RaiseResistance(WeaponDamageType, Context.Target.Combat.Resistance(DamageTypeGroups.CriticalHits));
+            }
+
+            if (!IgnoresPrecision)
+            {
+                TargetDamage.RaiseResistance(WeaponDamageType, Math.Min(Roll.PrecisionDamage, Context.Target.Combat.Resistance(DamageTypeGroups.Precision)));
+            }
+
             if (Context.AugmentedDamage != null)
             {
                 TargetDamage.Add(StrikeIndex, Context.AugmentedDamage.Type, Context.AugmentedAmount, null, Roll.GetResistanceBypass(Context.AugmentedDamage.Type));
@@ -303,6 +316,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The packets of the weapon Strike that apply on its degree, rolled, doubled on a critical hit except the ones that apply only then.
+        private static bool IsPersistentBleed(DamagePacket StrikePacket)
+        {
+            return StrikePacket.When == "Persistent" && StrikePacket.Type == "Bleed";
+        }
+
+        // The spells affecting the target can add damage to the Strike that hits it, persistent damage included.
+        private void AddStruckDamage(StrikeContext Context, int Damage, StrikeDegree Degree, int DieFace)
+        {
+            List<DamagePacket> ListStruckDamage = Context.Target.ActiveSpells.TakeStruckDamage(Context.Attacker, Damage, Context.Roll.DamageType, Field.Round);
+            foreach (DamagePacket StruckDamage in ListStruckDamage)
+            {
+                if (StruckDamage.When == "Persistent")
+                {
+                    Context.Roll.Packets.Add(StruckDamage);
+                }
+            }
+
+            AddExtraDamage(Context, ListStruckDamage, Degree, DieFace);
+        }
+
+        // The target takes the splash of the Strike with its weapon damage, of the same type. The creatures around it take it once it is hit (DamageSplash).
+        private static void AddSplashDamage(StrikeContext Context)
+        {
+            StrikeRoll Roll = Context.Roll;
+            if (Roll.SplashDamage <= 0)
+            {
+                return;
+            }
+
+            DamagePacket SplashPacket = new DamagePacket();
+            SplashPacket.Flat = Roll.SplashDamage;
+            SplashPacket.Type = Roll.DamageType;
+            Context.ListExtraDamage.Add(SplashPacket);
+            Context.ListExtraAmount.Add(Roll.SplashDamage);
+        }
+
         private static void AddExtraDamage(StrikeContext Context, List<DamagePacket> ListAddedDamage, StrikeDegree Degree, int DieFace)
         {
             foreach (DamagePacket ExtraDamage in ListAddedDamage)
@@ -360,23 +409,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool MakeSpellStrike(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, int ActionCost, string Activity, bool UseLethalDamage,
             StrikeAugmentation Augmentation, CastableSpell StrikeSpell)
         {
-            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, ActionCost, Activity, false, UseLethalDamage, Augmentation, StrikeSpell);
+            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, ActionCost, Activity, false, new StrikeChoice(UseLethalDamage, string.Empty), Augmentation, StrikeSpell);
             if (Context == null)
             {
                 return false;
             }
 
-            StartEncounterStrike(Context, true);
+            StartSwungStrike(Context);
             return true;
         }
 
-        internal bool MakeThrownStrike(EncounterWeaponFlight Flight, PlayerCharacter Target, int Natural, bool UseLethalDamage)
+        internal bool MakeThrownStrike(EncounterWeaponFlight Flight, PlayerCharacter Target, int Natural, StrikeChoice Choice)
+        {
+            return MakeThrownStrike(Flight, Target, Natural, Choice, false);
+        }
+
+        // AtGuessedSpace throws the weapon at a creature the thrower can't detect, at the space it guessed.
+        public bool MakeThrownStrike(EncounterWeaponFlight Flight, PlayerCharacter Target, int Natural, StrikeChoice Choice, bool AtGuessedSpace)
         {
             int ActionsBefore = Flight.Thrower.Combat.EncounterActionsLeft;
-            StrikeContext Context = PrepareStrike(Flight.Thrower, Target, Flight.Weapon, Natural, 0, 1, string.Empty, false, UseLethalDamage, null, null, false, null, Flight);
+            StrikeContext Context = PrepareStrike(Flight.Thrower, Target, Flight.Weapon, Natural, 0, 1, string.Empty, false, Choice, null, null, false, null, Flight, 0f, 0, false,
+                AtGuessedSpace);
             if (Context != null)
             {
-                StartEncounterStrike(Context, true);
+                StartSwungStrike(Context);
             }
 
             return Flight.Thrower.Combat.EncounterActionsLeft < ActionsBefore;
@@ -388,19 +444,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public EncounterStrike StartAreaStrike(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, string Activity, float AreaReachFeet, bool UseLethalDamage)
         {
-            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 0, Activity, true, UseLethalDamage, null, null, false, null, null, AreaReachFeet);
+            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 0, Activity, true, new StrikeChoice(UseLethalDamage, string.Empty), null, null, false, null, null,
+                AreaReachFeet);
             if (Context == null)
             {
                 return null;
             }
 
-            return StartEncounterStrike(Context, true);
+            return StartSwungStrike(Context);
+        }
+
+        /// <summary>
+        /// Starts a Strike of an action that lets its weapon reach farther than usual for this Strike, as one that stretches. Null when the Strike cannot be made:
+        /// LastResult says why.
+        /// </summary>
+        public EncounterStrike StartExtendedStrike(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, string Activity, float ReachFeet)
+        {
+            StrikeContext Context = PrepareStrike(Attacker, Target, Attack, Natural, 0, 0, Activity, false, new StrikeChoice(), null, null, false, null, null, ReachFeet);
+            if (Context == null)
+            {
+                return null;
+            }
+
+            return StartSwungStrike(Context);
         }
 
         /// <summary>Checks that the Strike can be made, spends its cost and prepares its roll. Null when the Strike cannot be made: LastResult says why.</summary>
         private StrikeContext PrepareStrike(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, int Natural, int DieFace, int ActionCost,
-            string Activity, bool Hold, bool UseLethalDamage, StrikeAugmentation Augmentation, CastableSpell StrikeSpell, bool TriggeredByMovement = false, SpellResistanceBypass ResistanceBypass = null,
-            EncounterWeaponFlight ThrownWeapon = null, float AreaReachFeet = 0f, int ExtraAttackPenalty = 0, bool UsesFortune = false, bool AtGuessedSpace = false)
+            string Activity, bool Hold, StrikeChoice Choice, StrikeAugmentation Augmentation, CastableSpell StrikeSpell, bool TriggeredByMovement = false, SpellResistanceBypass ResistanceBypass = null,
+            EncounterWeaponFlight ThrownWeapon = null, float AreaReachFeet = 0f, int ExtraAttackPenalty = 0, bool UsesFortune = false, bool AtGuessedSpace = false,
+            bool IsReaction = false)
         {
             Field.LastDamage = 0;
             Field.LastDegree = null;
@@ -419,7 +492,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // A Strike action, not one inside an activity or a spell, uses the extra action of a quickened condition that allows Strikes first.
-            bool UsesQuickenedAction = ActionCost == 1 && string.IsNullOrEmpty(Activity) && StrikeSpell == null && Attacker.Combat.CanSpendQuickenedStrike();
+            bool UsesQuickenedAction = ActionCost == 1 && string.IsNullOrEmpty(Activity) && StrikeSpell == null && Attacker.Combat.CanSpendQuickenedStrike(Attack);
             if (ActionCost > 0 && Attacker.Combat.ActionsLeft + Convert.ToInt32(UsesQuickenedAction) < ActionCost)
             {
                 Field.LastResult = "No actions left.";
@@ -445,6 +518,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Attack.EnsureTraits();
+            if (ThrownWeapon == null && WeaponThrow.IsThrow(Attacker, Attack, Choice))
+            {
+                ThrownWeapon = WeaponThrow.CreateFlight(Attacker, Attack);
+            }
+
             bool Ranged = Attack.WeaponType == Weapon.WeaponTypes.Range || ThrownWeapon != null;
             float ReachFeet = Attack.FarRange / PracticeMath.FeetToMeters;
             Vector3 Origin = Attacker.Position;
@@ -478,8 +556,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            // The same reach the encounter offers the target at, diagonal creatures and larger spaces included.
-            if (!Ranged && Distance > OverworldEncounter.GetMeleeReachUnits(Attacker, Target, Attack))
+            // The same reach the encounter offers the target at, diagonal creatures and larger spaces included. An area or a weapon that stretches reaches farther.
+            float MeleeReachUnits = OverworldEncounter.GetMeleeReachUnits(Attacker, Target, Attack);
+            if (AreaReachFeet > 0f)
+            {
+                MeleeReachUnits = Math.Max(MeleeReachUnits, OverworldEncounter.GetReachUnits(Attacker, Target, AreaReachFeet));
+            }
+
+            if (!Ranged && Distance > MeleeReachUnits)
             {
                 Field.LastResult = "Out of reach.";
                 return null;
@@ -491,9 +575,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            if (Ranged && ThrownWeapon == null && Attack.Reload > 0 && !Attacker.Combat.Loaded)
+            if (Ranged && ThrownWeapon == null && !Attack.Load.IsReady())
             {
                 Field.LastResult = "Not loaded.";
+                return null;
+            }
+
+            if (Choice.FiresAllBarrels && !Attack.Load.CanFireAllBarrels())
+            {
+                Field.LastResult = "Every barrel must be loaded.";
                 return null;
             }
 
@@ -541,6 +631,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.Who = Who;
             Roll.Attacker = Attacker;
             Roll.Weapon = Attack;
+            Roll.DamageType = Attack.DamageType;
             // What the weapon is made of counts for the Strike, as a metal blade a field of magnetism repels.
             Roll.AddStrikeMaterial(Attack.Material);
             Roll.ResistanceBypass = ResistanceBypass;
@@ -555,10 +646,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Roll.ActivityActionCost = Augmentation.ActivityActionCost;
             }
-            Roll.UseLethalDamage = UseLethalDamage;
-            // The Strikes a polymorph effect gives are magical.
-            Roll.IsMagical = Attacker.BattleForm.IsFormWeapon(Attack);
-            Attacker.BattleForm.AddAttackDamage(Attack, Roll.Packets);
+
+            Roll.UseLethalDamage = Choice.UseLethalDamage;
+            Roll.RequestedType = Choice.DamageType;
+            Roll.IsThrown = ThrownWeapon != null;
+            Roll.FiresAllBarrels = Choice.FiresAllBarrels;
+            Attacker.UnarmedAttacks.AddSpellDamage(Roll);
             Roll.TargetTrait = Target.Combat.CreatureTrait;
             Roll.Distance = Distance;
             Roll.StrikesAlreadyMade = Attacker.Combat.StrikesThisTurn;
@@ -568,6 +661,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Attacker.Combat.RecordWeaponStrike(Attack, Target, Roll);
             }
+            Attacker.Combat.RoundStrikes.Count(Roll);
+            SpellConjuredWeapon.HurtHandler(Field, Attacker, Attack);
             bool StrikeOpening = !Ranged && Target.Combat.UseStrikeOpening(Attacker, Attack);
             StrikeOpening |= EncounterSight.GetFlatCheckDifficulty(Field, Target, Attacker, true) >= EncounterSight.HiddenDifficulty;
             Roll.OffGuard = StrikeOpening || Field.TargetOffGuard(Attacker, Target, Ranged);
@@ -576,9 +671,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StrikeRoll Prepared = PracticeMath.Prepare(Who, Attack, Attacker.Combat.StrikesThisTurn, Attacker.Combat.StrikesThisTurn, false, Distance);
                 Roll.AttackAbility = Prepared.AttackAbility;
                 Roll.DamageAbility = Prepared.DamageAbility;
-                Roll.DiceCount = Prepared.DiceCount;
-                Roll.DiceFaces = Prepared.DiceFaces;
-                Roll.FlatBonus = Prepared.FlatBonus;
+                Roll.SetWeaponDice(Prepared);
                 Roll.UntypedPenalty = Prepared.UntypedPenalty;
             }
             else
@@ -595,10 +688,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Roll.AttackAbility = Attacker.DEX;
                 Roll.DamageAbility = Attacker.STR;
             }
-            FightRoll.RunTraits(Attack.ListTraits, Roll);
-            FightRoll.RunTraits(Attacker.Combat.ListCombatTrait, Roll);
-            FightRoll.RunFeats(Attacker.ListFeat, Roll);
-            FightRoll.RunTraits(Attacker.Class.ListTraits, Roll);
+            Roll.IsReaction = IsReaction;
+            FightRoll.PlayStrikeMoment(Field, Target, Roll, LifeSimRequirement.BeforeStrikeRollRequirementName);
             bool ForcesLethalStrikes = Attacker.ActiveSpells.ForcesLethalStrikes();
             if (ForcesLethalStrikes)
             {
@@ -609,8 +700,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Roll.RaiseCircumstancePenalty(Cover.ThrownWeaponPenalty);
             }
+            Roll.RaiseCircumstanceDamageBonus(Attacker.ActiveSpells.GetBonus("Circumstance", "Damage"));
             Roll.CircumstanceDamageBonus -= ConditionRules.GetCircumstancePenaltyAgainst(Attacker, Target, "Damage");
-            Roll.StatusDamageBonus = Attacker.ActiveSpells.GetBonus("Status", "Damage");
+            Roll.RaiseStatusDamageBonus(Math.Max(Attacker.ActiveSpells.GetBonus("Status", "Damage"), Attacker.ActiveSpells.GetBonusAgainst("Status", "Damage", Target)));
             Roll.RaiseCircumstanceBonus(Attacker.ActiveSpells.GetBonus("Circumstance", "Attack"));
             Roll.ApplyLethalCircumstancePenalty();
             int StatusPenalty = Math.Max(Attacker.Combat.StatusPenalty("Attack"), ConditionRules.GetStatusPenaltyAgainst(Attacker, Target, "Attack"));
@@ -630,11 +722,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StrikeContext Context = new StrikeContext(Attacker, Target, Attack, Roll);
+            Context.ThrownWeapon = ThrownWeapon;
             Context.AtGuessedSpace = AtGuessedSpace;
             Context.Natural = Natural;
             Context.DieFace = DieFace;
             Context.Hold = Hold;
-            Context.UseLethalDamage = UseLethalDamage;
+            Context.UseLethalDamage = Choice.UseLethalDamage;
             Context.Augmentation = Augmentation;
             Context.TriggeredByMovement = TriggeredByMovement;
             Context.ExtraAttackPenalty = ExtraAttackPenalty;
@@ -731,8 +824,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Bonus = PracticeMath.AttackBonus(Roll.Who, Attack, Roll.AttackAbility);
             }
 
-            Bonus += Attacker.DayAttackBonus;
-            int AttackStatusBonus = Attacker.ActiveSpells.GetAttackBonus("Status", AttackSource);
+            Bonus += Attacker.DayAttackBonus + Roll.Potency;
+            int AttackStatusBonus = Math.Max(Attacker.ActiveSpells.GetAttackBonus("Status", AttackSource), Attacker.ActiveSpells.GetBonusAgainst("Status", "Attack", Target));
+            AttackStatusBonus = Math.Max(AttackStatusBonus, Roll.StatusBonus);
             if (Augmentation != null)
             {
                 AttackStatusBonus = Math.Max(AttackStatusBonus, Augmentation.StatusBonus);
@@ -753,18 +847,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HasMisfortune = true;
             }
 
+            // A spell can have the attacker's next attack ignore its circumstance penalties, and give it a fortune, which ends the spell.
+            if (Attacker.ActiveSpells.IgnoresAttackHindrances())
+            {
+                Roll.CircumstancePenalty = 0;
+            }
+
+            bool HasSpellFortune = !Context.UsesFortune && Attacker.ActiveSpells.UseRollFortune(RollNames.Attack, HasMisfortune);
             if (HasMisfortune)
             {
-                Context.Natural = FightRoll.RollWithMisfortune(Attacker, Context.Natural, Context.RolledNatural, Context.UsesFortune);
+                Context.Natural = FightRoll.RollWithMisfortune(Attacker, Context.Natural, Context.RolledNatural, Context.UsesFortune || HasSpellFortune);
                 Context.UsesFortune = false;
             }
+            else if (HasSpellFortune)
+            {
+                Context.Natural = FightRoll.RollWithFortune(Attacker, Context.Natural);
+                Context.UsesFortune = true;
+            }
+
             Context.AttackBonus = Bonus + Roll.CircumstanceBonus;
             Context.AttackPenalty = Field.LastPenalty + Roll.CircumstancePenalty;
             Context.NaturalBeforeDefense = Context.Natural;
-            Context.Degree = PracticeMath.Degree(Context.Natural, Context.AttackBonus, Context.AttackPenalty, Context.Armor);
+            Context.Degree = Context.GetDegree();
             ConditionRules.EndConditionsAfterAttackRoll(Attacker);
             Attacker.ActiveSpells.EndSpellsForAttack(AttackSource);
+            Attacker.ActiveSpells.EndSpellsForRoll(RollNames.Attack);
             return true;
+        }
+
+        // A Strike that fails gains the bonus of a spell that nudges fate when it improves its degree, which ends the spell.
+        public void NudgeAttack(StrikeContext Context)
+        {
+            CharacterActiveSpells AttackerSpells = Context.Attacker.ActiveSpells;
+            StrikeDegree RolledDegree = Context.GetDegree();
+            int Nudge = AttackerSpells.GetRollNudge(RollNames.Attack);
+            if (RolledDegree >= StrikeDegree.Success || Nudge <= 0)
+            {
+                return;
+            }
+
+            Context.AttackBonus += Nudge;
+            if (Context.GetDegree() > RolledDegree)
+            {
+                AttackerSpells.SpendRollNudge(RollNames.Attack);
+            }
+            else
+            {
+                Context.AttackBonus -= Nudge;
+            }
         }
 
         // The Armor Class the Strike is rolled against: the target's, with the highest circumstance bonus among its defenses, the reactions used against the Strike
@@ -777,7 +907,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Defense = Math.Max(Defense, Context.CoverArmorBonus);
             }
 
-            return Field.ArmorOfStrike(Context.Target, Context.Roll.IgnoreCircumstance, Defense, Context.StrikeOpening);
+            if (Context.Ranged && DamageTypeGroups.Covers(DamageTypeGroups.Physical, Context.Roll.DamageType))
+            {
+                Defense = Math.Max(Defense, Context.Target.ActiveSpells.GetBonus("Circumstance", CharacterActiveSpells.PhysicalRangedArmorRoll));
+            }
+
+            int ExtraStatusArmor = Context.Target.ActiveSpells.GetExtraStatusBonusAgainst("AC", Context.Attacker);
+            return Field.ArmorOfStrike(Context.Target, Context.Roll.IgnoreCircumstance, Defense, Context.StrikeOpening) + ExtraStatusArmor;
         }
 
         /// <summary>Works out the Armor Class of a rolled Strike again once the reactions to its hit raised it, as a repelling field does. The damage roll reads the degree from it.</summary>
@@ -814,7 +950,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeRoll Roll = Context.Roll;
             StrikeAugmentation Augmentation = Context.Augmentation;
             int DieFace = Context.DieFace;
-            StrikeDegree Degree = PracticeMath.Degree(Context.Natural, Context.AttackBonus, Context.AttackPenalty, Context.Armor);
+            StrikeDegree Degree = Context.GetDegree();
             Field.LastDegree = Degree;
             bool Hit = Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;
             string DamageWhen = null;
@@ -828,18 +964,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Roll.Critical = Degree == StrikeDegree.CriticalSuccess;
+            Roll.Natural = Context.Natural;
             Roll.Hit = Hit;
+            Attacker.Combat.LastLandedStrike = null;
             if (!Hit && Context.OnOwnTurn)
             {
                 Attacker.Combat.RecordStrikeMiss(Attack);
             }
+            else if (Hit && Context.OnOwnTurn && !Context.Ranged)
+            {
+                Attacker.Combat.LastLandedStrike = new LandedStrike(Attack, Target);
+            }
             int Damage = 0;
             if (Hit)
             {
-                FightRoll.RunDamage(Attack.ListTraits, Roll);
-                FightRoll.RunDamage(Attacker.Combat.ListCombatTrait, Roll);
-                FightRoll.RunFeatDamage(Attacker.ListFeat, Roll);
-                FightRoll.RunDamage(Attacker.Class.ListTraits, Roll);
+                FightRoll.PlayStrikeMoment(Field, Target, Roll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
                 if (Augmentation != null)
                 {
                     FightRoll.RunDamage(Augmentation.DamageTrait, Roll);
@@ -855,12 +994,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Damage = GetHitDamage(Roll, Degree, DieFace);
                 Context.ListExtraDamage.Clear();
                 Context.ListExtraAmount.Clear();
-                if (Roll.DiceCount > 0)
+                if (!Roll.DealsOnlyPackets())
                 {
                     AddExtraDamage(Context, Roll.Packets, Degree, DieFace);
                 }
 
                 AddExtraDamage(Context, Context.ListSpellStrikeDamage, Degree, DieFace);
+                AddStruckDamage(Context, Damage, Degree, DieFace);
+                AddSplashDamage(Context);
             }
             else if (Degree == StrikeDegree.Failure)
             {
@@ -882,13 +1023,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Nonlethal = false;
             }
 
+            if (Attacker.Combat.HasFlag(ConditionRules.HarmlessStrikesFlag))
+            {
+                Nonlethal = true;
+                Roll.Packets.RemoveAll(IsPersistentBleed);
+            }
+
             Context.Degree = Degree;
             Context.Damage = Damage;
             Context.AugmentedDamage = AugmentedDamage;
             Context.AugmentedAmount = AugmentedAmount;
             Context.Nonlethal = Nonlethal;
             Context.CountStrike = !Context.Hold && !Roll.HoldPenalty;
-            Context.ExpendsLoadedShot = Context.Ranged && Attack.Reload > 0;
+            Context.ExpendsLoadedShot = Context.Ranged;
             ConditionRules.EndConditionsAfterAttackAgainst(Target);
         }
 
@@ -896,7 +1043,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // the target's resistance to its type, and its persistent packets are given after the hit.
         private static int GetHitDamage(StrikeRoll Roll, StrikeDegree Degree, int DieFace)
         {
-            if (Roll.Packets.Count > 0 && Roll.DiceCount == 0)
+            if (Roll.DealsOnlyPackets())
             {
                 return FightRoll.SumPackets(Roll, Degree, DieFace);
             }
@@ -914,8 +1061,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Context.ExpendsLoadedShot)
             {
+                WeaponLoad Load = Context.Attack.Load;
+                Load.Fire(Context.Roll.FiresAllBarrels);
                 // A reaction can load the weapon again once the shot is made, as an ally's quick reload.
-                Context.Attacker.Combat.Loaded = Context.Reactions.ReloadsWeapon();
+                if (Context.Reactions.ReloadsWeapon())
+                {
+                    Load.FinishReload();
+                }
+
                 Context.ExpendsLoadedShot = false;
             }
 
@@ -943,7 +1096,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Total = Context.Natural + Context.AttackBonus - Context.AttackPenalty;
             Field.AddResultDetail("Attack: " + Natural + " + " + Context.AttackBonus + " - " + Context.AttackPenalty + " = " + Total + " vs AC " + Context.Armor + ": "
                 + FightRoll.DegreeName(Context.Degree));
-            Field.AddResultDetail("  Bonus " + Context.AttackBonus + ": " + (Context.AttackBonus - Roll.CircumstanceBonus) + " attack, " + Roll.CircumstanceBonus + " circumstance");
+            Field.AddResultDetail("  Bonus " + Context.AttackBonus + ": " + (Context.AttackBonus - Roll.CircumstanceBonus - Roll.Potency) + " attack, " + Roll.Potency + " item, "
+                + Roll.CircumstanceBonus + " circumstance");
             Field.AddResultDetail("  Penalty " + Context.AttackPenalty + ": " + Roll.UntypedPenalty + " multiple attack (Strike " + (StrikesBefore + 1) + " this turn), " + Context.StatusPenalty + " status, "
                 + Context.ExtraAttackPenalty + " extra, " + Roll.CircumstancePenalty + " circumstance");
             if (Context.CoverArmorBonus > 0)
@@ -980,8 +1134,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeDegree Degree = Context.Degree;
             int RolledDamage = Damage;
             int HPBefore = Target.CurrentHP;
-            BlockedHit Hit = new BlockedHit(Context.Attack.DamageType, true, Context.Roll.IsMagical, !Context.Ranged, Context.Attack.WeaponCategory == Weapon.WeaponCategories.Unarmed,
-                Context.Attack.ListTraitsRelativePath);
+            BlockedHit Hit = new BlockedHit(Context.Roll.DamageType, true, Context.Roll.IsMagical, !Context.Ranged, Context.Attack.WeaponCategory == Weapon.WeaponCategories.Unarmed,
+                Context.Attack.ListTraitsRelativePath, Context.Roll.ObjectDamage);
+
             Damage = Field.OfferBlock(Target, Damage, Attacker, Hit);
             Damage = Reactions.ReduceDamage(Field, Target, Damage);
             Damage = Reactions.RedirectDamage(Field, Target, Damage);
@@ -1034,11 +1189,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Context.Roll.Hit)
             {
                 Context.Roll.DamageDealt = Damage;
-                FightRoll.RunStrikeHitEffects(Context.Attack.ListTraits, Field, Attacker, HitTaker, Context.Roll);
-                FightRoll.RunStrikeHitEffects(Attacker.Combat.ListCombatTrait, Field, Attacker, HitTaker, Context.Roll);
-                FightRoll.RunFeatStrikeHitEffects(Attacker.ListFeat, Field, Attacker, HitTaker, Context.Roll);
-                FightRoll.RunStrikeHitEffects(Attacker.Class.ListTraits, Field, Attacker, HitTaker, Context.Roll);
+                FightRoll.PlayStrikeMoment(Field, HitTaker, Context.Roll, LifeSimRequirement.AfterStrikeHitRequirementName);
                 FightRoll.RememberPersistent(HitTaker, Context.Roll, !HitTaker.Combat.Dead);
+                if (Context.Roll.Critical)
+                {
+                    StrikeDamageArc.AddArcs(Field, Context, HitTaker, Reactions.ListFollowUpSequence);
+                }
+
+                DamageSplash.AddStrikeSplash(Field, Context, HitTaker, Reactions.ListFollowUpSequence);
+
+                Attacker.ActiveSpells.AddHitFollowUps(Field, HitTaker, Context.Roll, Damage, Reactions.ListFollowUpSequence);
+                HitTaker.ActiveSpells.AddStruckFollowUps(Field, Context.Roll, Reactions.ListFollowUpSequence);
+                Attacker.UnarmedAttacks.AddHitFollowUps(Field, HitTaker, Context.Roll, Reactions.ListFollowUpSequence);
+                EncounterStrikeHitReactionOffer.AddWeaponOffers(Field, HitTaker, Context.Roll, Reactions.ListFollowUpSequence);
                 foreach (Weapon StanceWeapon in Target.Combat.GetStanceWeapons())
                 {
                     if (StanceWeapon.ListTraits != null)
@@ -1058,6 +1221,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             }
                         }
                     }
+                }
+
+                foreach (BaseAutomaticSkill ActiveSkill in HitTaker.GetTraitSkills())
+                {
+                    LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+                    BattleContext.Self = HitTaker;
+                    BattleContext.Opponent = Attacker;
+                    BattleContext.Roll = Context.Roll;
+                    BattleContext.Fight = Field;
+                    BattleContext.TraitWeapon = null;
+                    ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterStrikeReceivedRequirementName);
                 }
             }
             return Damage;

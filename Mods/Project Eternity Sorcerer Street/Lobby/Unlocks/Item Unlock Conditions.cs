@@ -258,7 +258,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             foreach (UnlockableMission ActiveMissionUnlock in SorcererStreetPlayerUnlockInventory.MissionLoader.DicUnlockableMission.Values)
             {
-                bool Valid = IsValid(ActiveMissionUnlock.UnlockConditions, ConditionsOwner);
+                // A mission the player received stays unlocked, even when a scene played again changed the answer that gave it.
+                bool Valid = ConditionsOwner.Inventory.DicOwnedMission.ContainsKey(ActiveMissionUnlock.Path) || IsValid(ActiveMissionUnlock.UnlockConditions, ConditionsOwner);
                 if (Valid)
                 {
                     if (!ConditionsOwner.UnlockInventory.ListUnlockedMission.Contains(ActiveMissionUnlock))
@@ -309,6 +310,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             }
 
                             if (!CampaignLevelFound)
+                            {
+                                AllConditionsValid = false;
+                            }
+                            break;
+
+                        case "Story Answer":
+                            if (!ConditionsOwner.Inventory.ListStoryAnswer.Contains(ActiveCondition.Item2))
                             {
                                 AllConditionsValid = false;
                             }

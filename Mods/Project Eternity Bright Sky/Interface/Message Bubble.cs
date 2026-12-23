@@ -6,8 +6,8 @@ using ProjectEternity.Core.Graphics;
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// A talk balloon (ClsMes with fukidashi, the town talk's EditMes1). MakeMesTexture sizes it to its message: 3 letters of margin on each
-    /// side of the widest line (10 letters wide at least) and 1.5 lines above and below. AutoSet places it in the best of nine places of the
+    /// A talk balloon (ClsMes with fukidashi, the town talk's EditMes1). MakeMesTexture sizes it to its message: 5 letters of margin on each
+    /// side of the widest line (14 letters wide at least; 3 and 10 in the European version) and 1.5 lines above and below. AutoSet places it in the best of nine places of the
     /// screen, the one whose middle is farthest from the speaker and the other character, and aims its tail at the speaker. Each tick it
     /// grows from its middle by 0.1 (the editor's fade_speed) until whole.
     /// Its drawing (MakeFukidashi, DrawMesWin_sub): shape 0, a fan of 14 rim points flipped across and down by the first number of
@@ -22,18 +22,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const float FadeSpeed = 0.1f;
         public const int AutoPlaceBest = 0;
         public const int AutoPlaceBottom = 8;
+        public const int DefaultTailHalfWidth = 8;
+        public const int DefaultTailLength = 0x40;
 
         private const int MinimumWidth = 0xCA;
         private const int MinimumHeight = 0x8A;
         private const int NarrowColumns = 4;
-        private const int NarrowWidthLetters = 10;
-        private const float SideMarginLetters = 3f;
+        private const int NarrowWidthLetters = 14;
+        private const float SideMarginLetters = 5f;
         private const float TopMarginLines = 1.5f;
         private const int AreaWidth = 0x260;
         private const int AreaHeight = 0x1A0;
         private const int ScreenMargin = 0x10;
-        private const int TailHalfWidth = 8;
-        private const int DefaultTailLength = 0x40;
         private const int PaperTileSize = 0x80;
         private const float MirrorRange = 4f;
         private const float DimShade = 0x60 / 128f;
@@ -74,6 +74,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int TailY;
         public int TailToX;
         public int TailLength;
+        public int TailHalfWidth;
         public int TailToY;
         public Point TailLeft;
         public Point TailRight;
@@ -117,6 +118,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TailY = 0xC8;
             TailToX = 0x140;
             TailLength = DefaultTailLength;
+            TailHalfWidth = DefaultTailHalfWidth;
             TailToY = 0xC8;
             TailLeft = Point.Zero;
             TailRight = Point.Zero;
@@ -174,11 +176,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// ClsMes::Step: the balloon grows, and its tail turns from its base toward the speaker.
+        /// ClsMes::Step: the balloon grows, and its tail turns toward the speaker.
         /// </summary>
         public void Step()
         {
             Fade = Math.Min(Fade + FadeSpeed, 1f);
+            PointTail();
+        }
+
+        /// <summary>
+        /// The tail's corners, from its base toward the speaker.
+        /// </summary>
+        public void PointTail()
+        {
             if (!IsTailOn)
             {
                 return;
@@ -211,7 +221,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// ClsMes::AutoSet: the nine places of a 0x260 by 0x1A0 area, edge ones 16 larger; the one whose middle is farthest from the nearer of
-        /// the speaker and the other character (both on the screen), the text 3 letters and 1.5 lines in, and the tail's base on the window
+        /// the speaker and the other character (both on the screen), the text 5 letters and 1.5 lines in, and the tail's base on the window
         /// toward the speaker, within its middle half.
         /// </summary>
         public void AutoSet(int SpeakerX, int SpeakerY, int OtherX, int OtherY)

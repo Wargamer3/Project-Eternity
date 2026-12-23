@@ -100,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Aspect = 1f;
             }
             Effect.View = Camera.View;
-            Effect.Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Effect.Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             Effect.World = Matrix.Identity;
             BlendState PreviousBlend = Device.BlendState;
             DepthStencilState PreviousDepth = Device.DepthStencilState;

@@ -155,6 +155,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int ThrownWeaponPenalty = 0;
             foreach (SpellBarrier StandingBarrier in Attacker.Combat.CombatEncounter.Fight.GetSpellBarriers())
             {
+                if (StandingBarrier.Shelters(Target))
+                {
+                    ArmorBonus = Math.Max(ArmorBonus, StandingBarrier.Form.ShelterCoverBonus);
+                }
+
                 Vector3 From = StandingBarrier.ToBarrierFrame(OriginPosition, OriginFrame) + SpellBarrier.LineRise;
                 Vector3 To = StandingBarrier.ToBarrierFrame(Target.Position, TargetFrame) + SpellBarrier.LineRise;
                 if (StandingBarrier == IgnoredBarrier || StandingBarrier.GetCrossedSection(From, To) == null)

@@ -9,8 +9,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly StrikeContext Context;
         private readonly Skirmish Fight;
         private readonly bool TargetReactsToHit;
+        // A Strike made as part of another action or as a reaction starts the motion of its attacker once it is rolled.
+        private readonly bool SwingsOnceRolled;
         // The moment the swing reaches the target. Null for a Strike that deals its damage as soon as it is rolled.
-        private readonly StrikeContact Contact;
+        private StrikeContact Contact;
         private readonly EncounterStrikeRolls StrikeRolls;
         private Stages Stage;
         private EncounterStrikeDamage StrikeDamage;
@@ -18,9 +20,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The damage the Strike dealt. 0 until the damage stage is played.
         public int DamageDealt;
 
-        public EncounterStrike(Skirmish Fight, StrikeContext Context, bool TargetReactsToHit)
-            : this(Fight, Context, TargetReactsToHit, null)
+        // The attacker swings once the Strike is rolled, and the target reacts to a hit.
+        public EncounterStrike(Skirmish Fight, StrikeContext Context)
+            : this(Fight, Context, true, null)
         {
+            SwingsOnceRolled = true;
         }
 
         public EncounterStrike(Skirmish Fight, StrikeContext Context, bool TargetReactsToHit, StrikeContact Contact)
@@ -43,7 +47,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                if (StrikeRolls.FlatCheckFailed)
+                if (SwingsOnceRolled)
+                {
+                    StartSwing();
+                }
+
+                // A thrown weapon still flies when the Strike is lost to a flat check.
+                if (StrikeRolls.IsStrikeLost && Context.ThrownWeapon == null)
                 {
                     IsComplete = true;
                     return;
@@ -56,6 +66,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (Contact != null && !Contact.IsReached())
                 {
+                    return;
+                }
+
+                if (StrikeRolls.IsStrikeLost)
+                {
+                    LandThrownWeapon();
+                    IsComplete = true;
                     return;
                 }
 
@@ -72,7 +89,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Context.Target.Animation.ReactToCombatHit();
                 }
 
+                LandThrownWeapon();
                 IsComplete = true;
+            }
+        }
+
+        private void LandThrownWeapon()
+        {
+            if (Context.ThrownWeapon != null)
+            {
+                Context.Attacker.Combat.CombatEncounter.LandThrownWeapon(Context.ThrownWeapon, Context.Target, !StrikeRolls.IsStrikeLost && Context.Roll.Hit);
+            }
+        }
+
+        private void StartSwing()
+        {
+            OverworldEncounter Encounter = Context.Attacker.Combat.CombatEncounter;
+            if (Encounter != null)
+            {
+                Contact = Encounter.StartStrikeMotion(Context, !StrikeRolls.IsStrikeLost && Context.Roll.Hit);
             }
         }
     }

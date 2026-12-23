@@ -183,7 +183,27 @@ namespace ProjectEternity.Core.Graphics
         {
             RuntimeOptions Options = new RuntimeOptions();
             Options.IsolateMemory = IsolateMemory;
-            return SceneTemplate.Create(SourceScene, Options);
+
+            // SharpGLTF also computes the normals and the tangents of every mesh and morph target, for the size of the scene, which nothing reads.
+            // It takes up to half a second for a creature, so the meshes are empty while it reads the nodes and their animations.
+            List<GltfPrimitiveAccessors> ListPrimitiveAccessors = new List<GltfPrimitiveAccessors>();
+            foreach (Mesh ActiveMesh in Root.LogicalMeshes)
+            {
+                foreach (MeshPrimitive ActivePrimitive in ActiveMesh.Primitives)
+                {
+                    GltfPrimitiveAccessors PrimitiveAccessors = new GltfPrimitiveAccessors(ActivePrimitive);
+                    PrimitiveAccessors.EmptyPrimitive();
+                    ListPrimitiveAccessors.Add(PrimitiveAccessors);
+                }
+            }
+
+            SceneTemplate NewTemplate = SceneTemplate.Create(SourceScene, Options);
+            foreach (GltfPrimitiveAccessors PrimitiveAccessors in ListPrimitiveAccessors)
+            {
+                PrimitiveAccessors.RestorePrimitive();
+            }
+
+            return NewTemplate;
         }
 
         public GltfMaterialData GetMaterial(Material Material)

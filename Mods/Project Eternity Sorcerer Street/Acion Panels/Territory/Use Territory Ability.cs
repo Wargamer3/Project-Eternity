@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
@@ -232,20 +233,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 720f;
-            Vector2 Position = new Vector2(Constants.Width / 2 - 240 * Ratio, Constants.Height / 3);
-            MenuHelper.DrawNamedBox(g, "Menu", Position, 480 * Constants.Height / 720, 150 * Constants.Height / 720);
-            Vector2 TextPosition = Position + new Vector2(30, 20) * Ratio;
-            g.DrawString(Map.fntMenuText, AbilityCreature.Name + ": use territory ability?", TextPosition, SorcererStreetMap.TextColor);
-            TextPosition.Y += Map.fntMenuText.LineSpacing;
+            Vector2 WindowPosition = new Vector2(Constants.Width / 2 - 240 * Ratio, 240 * Ratio);
+            MenuHelper.DrawNamedBox(g, "Menu", WindowPosition, Convert.ToInt32(480 * Ratio), Convert.ToInt32(149 * Ratio));
+            g.DrawString(Map.fntMenuText, AbilityCreature.Name + ": use territory ability?", WindowPosition + new Vector2(40, 24) * Ratio, SorcererStreetMap.TextColor);
             Color UseAbilityColor = Color.Gray;
             if (CanConfirmAbility())
             {
                 UseAbilityColor = SorcererStreetMap.TextColor;
             }
-            g.DrawString(Map.fntMenuText, "Use ability", TextPosition, UseAbilityColor);
-            TextPosition.Y += Map.fntMenuText.LineSpacing;
-            g.DrawString(Map.fntMenuText, "Return", TextPosition, SorcererStreetMap.TextColor);
-            MenuHelper.DrawFingerIcon(g, Position + new Vector2(0, 20 + Map.fntMenuText.LineSpacing * (ActionMenuCursor + 1)) * Ratio);
+            g.DrawString(Map.fntMenuText, "Use ability", WindowPosition + new Vector2(70, 60) * Ratio, UseAbilityColor);
+            g.DrawString(Map.fntMenuText, "Return", WindowPosition + new Vector2(70, 96) * Ratio, SorcererStreetMap.TextColor);
+            MenuHelper.DrawFingerIcon(g, WindowPosition + new Vector2(-26, 60 + 36 * ActionMenuCursor) * Ratio, Ratio);
             ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
             ActionPanelPlayerDefault.DrawLandInformationBottom(g, Map, ActiveTerrain);
         }

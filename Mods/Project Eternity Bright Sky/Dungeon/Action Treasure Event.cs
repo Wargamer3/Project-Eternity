@@ -202,7 +202,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private MenuMessageBank SystemMessages;
         private DarkCloud2ItemTable ItemTable;
         private string SystemBank;
-        private string BaseBank;
+        public string BaseBank;
         private int OpenSound;
 
         private CharacterModel LightModel;
@@ -281,7 +281,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// What the event shows and plays through, once the screen loaded it. OpenSound is the dungeon's sound of its base bank (func_1446c).
         /// </summary>
         public void SetInterface(ActionCommandWindow Window, ActionStatusBoard StatusBoard, MenuMessageBank Messages, MenuMessageBank SystemMessages,
-            DarkCloud2ItemTable ItemTable, string SystemBank, string BaseBank, int OpenSound)
+            DarkCloud2ItemTable ItemTable, string SystemBank, int OpenSound)
         {
             this.Window = Window;
             this.StatusBoard = StatusBoard;
@@ -289,7 +289,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.SystemMessages = SystemMessages;
             this.ItemTable = ItemTable;
             this.SystemBank = SystemBank;
-            this.BaseBank = BaseBank;
             this.OpenSound = OpenSound;
         }
 

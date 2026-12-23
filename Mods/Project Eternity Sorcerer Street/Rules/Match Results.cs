@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DateTime MatchEndTime = DateTime.Now;
             Owner.RecordRoundTotalMagic();
             Owner.UpdatePlayersRank();
-            CardRewardPool RewardPool = new CardRewardPool();
+            CardRewardPool RewardPool = new CardRewardPool(Owner.CardSeries);
 
             List<ActionPanelCardPrizePhase> ListCardPrizePanel = new List<ActionPanelCardPrizePhase>();
             foreach (Player RewardedPlayer in Owner.ListAllPlayer)

@@ -6,6 +6,7 @@ namespace ProjectEternity.Core.Graphics
     public class CustomSpriteBatch
     {
         public Matrix Scale;
+        public SamplerState DefaultSampler;
         private SpriteBatch g;
 
         public GraphicsDevice GraphicsDevice
@@ -20,16 +21,17 @@ namespace ProjectEternity.Core.Graphics
         {
             this.g = g;
             Scale = Matrix.CreateScale(1);
+            DefaultSampler = SamplerState.PointClamp;
         }
 
         public void Begin()
         {
-            g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullCounterClockwise, null, Scale);
+            g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, DefaultSampler, DepthStencilState.None, RasterizerState.CullCounterClockwise, null, Scale);
         }
 
         public void Begin(SpriteSortMode sortMode, BlendState blendState)
         {
-            g.Begin(sortMode, blendState, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullCounterClockwise, null, Scale);
+            g.Begin(sortMode, blendState, DefaultSampler, DepthStencilState.None, RasterizerState.CullCounterClockwise, null, Scale);
         }
 
         public void Begin(SpriteSortMode sortMode, BlendState blendState, SamplerState samplerState, DepthStencilState depthStencilState, RasterizerState rasterizerState)

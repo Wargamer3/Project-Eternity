@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // A status penalty to jumps alone, as on churning sand, doesn't add up with the status penalty already counted in the Athletics modifier.
-            int JumpStatusPenalty = Math.Max(0, Character.Combat.StatusPenalty("Jump") - Character.Combat.StatusPenalty("STR"));
+            int JumpStatusPenalty = Math.Max(0, Character.Combat.StatusPenalty("Jump") - Character.Combat.GetAthleticsStatusPenalty());
             int Athletics = Character.Combat.GetAthleticsModifier() - Character.Combat.CircumstancePenalty("Athletics") - JumpStatusPenalty;
             int Total = Natural + Athletics;
             StrikeDegree Degree = PracticeMath.Degree(Natural, Athletics, 0, Difficulty);
@@ -78,19 +78,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static JumpOutcome GetLeap(PlayerCharacter Character, int Speed, bool Vertical, JumpModifiers Modifiers, bool FallProne, string Result, int DistanceBonus = 0)
         {
-            if (Vertical)
+            int DistanceMultiplier = 1;
+            if (Character.Combat.LeapsTwiceAsFar)
             {
-                return new JumpOutcome(5 + Character.Combat.LeapHorizontalBonusFeet, 3 + Modifiers.VerticalFeet + Character.Combat.LeapVerticalBonusFeet + DistanceBonus, FallProne, Result);
+                DistanceMultiplier = 2;
             }
 
+            if (Vertical)
+            {
+                int Height = 3 + Modifiers.VerticalFeet + Character.Combat.LeapVerticalBonusFeet + DistanceBonus;
+                return new JumpOutcome(5 + Character.Combat.LeapHorizontalBonusFeet, DistanceMultiplier * Height, FallProne, Result);
+            }
+
+            int BonusFeet = Modifiers.HorizontalFeet + Character.Combat.LeapHorizontalBonusFeet + DistanceBonus;
             if (Speed >= 30)
             {
-                return new JumpOutcome(15 + Modifiers.HorizontalFeet + Character.Combat.LeapHorizontalBonusFeet + DistanceBonus, 0, FallProne, Result);
+                return new JumpOutcome(DistanceMultiplier * (15 + BonusFeet), 0, FallProne, Result);
             }
 
             if (Speed >= 15)
             {
-                return new JumpOutcome(10 + Modifiers.HorizontalFeet + Character.Combat.LeapHorizontalBonusFeet + DistanceBonus, 0, FallProne, Result);
+                return new JumpOutcome(DistanceMultiplier * (10 + BonusFeet), 0, FallProne, Result);
             }
 
             return new JumpOutcome(0, 0, FallProne, Result);

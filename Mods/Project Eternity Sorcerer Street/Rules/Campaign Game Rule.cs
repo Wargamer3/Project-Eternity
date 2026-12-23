@@ -11,9 +11,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class CampaignGameInfo : GameModeInfo
     {
         public const string ModeName = "Campaign";
+        public const string ModeDescription = "Story chapters. The opponents and the scenes come from the chapter.";
 
         public CampaignGameInfo(bool IsUnlocked, Texture2D sprPreview)
-            : base(ModeName, "Story chapters. The opponents and the scenes come from the chapter.", CategoryPVE, IsUnlocked, sprPreview)
+            : base(ModeName, ModeDescription, CategoryPVE, IsUnlocked, sprPreview)
         {
         }
 

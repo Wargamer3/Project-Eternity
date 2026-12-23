@@ -336,7 +336,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            return FindInnkeeper(Counter.Structure.Lot);
+            return WorkSchedule.FindWorkerOnDuty(TownPerson.Jobs.Innkeeper, Counter.Structure.Lot);
         }
 
         // Why the counter is served or not, for the editor: who serves it, whose shift it waits for, or what is missing.
@@ -352,7 +352,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return "No innkeeper: the building has no lot to work at.";
             }
-            PlayerCharacter Server = FindInnkeeper(Lot);
+            PlayerCharacter Server = WorkSchedule.FindWorkerOnDuty(TownPerson.Jobs.Innkeeper, Lot);
             if (Server != null)
             {
                 Served = true;
@@ -510,27 +510,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return Counter;
                 }
             }
-            return null;
-        }
-
-        static PlayerCharacter FindInnkeeper(BuildingZone Tavern)
-        {
-            foreach (MapInfo TavernChunk in ChunkCross.Maps)
-            {
-                if (TavernChunk.People == null)
-                {
-                    continue;
-                }
-
-                foreach (PlayerCharacter Resident in TavernChunk.People)
-                {
-                    if (WorkSchedule.IsOnDuty(Resident, TownPerson.Jobs.Innkeeper, Tavern))
-                    {
-                        return Resident;
-                    }
-                }
-            }
-
             return null;
         }
 

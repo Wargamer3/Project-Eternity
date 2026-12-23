@@ -15,6 +15,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public readonly bool IsShown;
         public string TemplateName;
+
+        /// <summary>
+        /// PARTS_GROUP: the parts a fixed camera hides together, such as the wall it looks through.
+        /// </summary>
+        public string GroupName;
         public Vector3 Position;
         public Vector3 Rotation;
         public Vector3 Scale;
@@ -24,9 +29,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.IsShown = IsShown;
             this.Name = Name;
             TemplateName = Name;
+            GroupName = string.Empty;
             Position = Vector3.Zero;
             Rotation = Vector3.Zero;
             Scale = Vector3.One;
+        }
+
+        /// <summary>
+        /// The same place under another name, such as a part of a district of the town.
+        /// </summary>
+        public GridMapPlacedPart(GridMapPlacedPart Source, string Name, string TemplateName)
+        {
+            this.Name = Name;
+            this.TemplateName = TemplateName;
+            IsShown = Source.IsShown;
+            GroupName = Source.GroupName;
+            Position = Source.Position;
+            Rotation = Source.Rotation;
+            Scale = Source.Scale;
         }
 
         public Matrix GetWorld()

@@ -36,7 +36,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Map.SymbolEconomy.Save(BW);
             Map.ShrineEventDraw.Save(BW);
-            foreach (SorcererStreetMutator ActiveMutator in Map.ListActiveMutator)
+            foreach (BoardMutator ActiveMutator in Map.ListActiveMutator)
             {
                 ActiveMutator.Save(BW);
             }
@@ -64,7 +64,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Map.SymbolEconomy.Load(BR);
             Map.ShrineEventDraw.Load(BR);
-            foreach (SorcererStreetMutator ActiveMutator in Map.ListActiveMutator)
+            foreach (BoardMutator ActiveMutator in Map.ListActiveMutator)
             {
                 ActiveMutator.Load(BR);
             }

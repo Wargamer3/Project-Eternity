@@ -7,15 +7,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public readonly Weapon Weapon;
         public readonly Vector3 Position;
+        // The character that threw it or let go of it, which a tether still ties to it. Null for one that has lain there since the world was loaded.
+        public readonly PlayerCharacter LastHolder;
         public string InteractionName => Weapon.Name;
         public float InteractionWidth => 0f;
         public float InteractionLength => 0f;
         public int InteractionFloor => BuildFloor.Index(Position.Z);
 
-        internal DroppedWeapon(Weapon Weapon, Vector3 Position)
+        internal DroppedWeapon(Weapon Weapon, Vector3 Position, PlayerCharacter LastHolder)
         {
             this.Weapon = Weapon;
             this.Position = Position;
+            this.LastHolder = LastHolder;
         }
 
         public bool TryGetInteractionPosition(MapInfo Area, out Vector3 Position)
@@ -58,27 +61,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        public abstract float GetRangeFeet(Weapon Weapon);
+        public abstract override float GetReturningThrowRangeFeet(Weapon ThrownWeapon);
     }
 
+    // A thrown weapon out of the hand of its thrower. With a returning throw stance it waits where it struck and comes back at the end of the turn; otherwise it falls to the
+    // ground there once its Strike is over.
     public sealed class EncounterWeaponFlight
     {
         internal readonly PlayerCharacter Thrower;
         internal readonly Weapon Weapon;
         internal readonly float RangeFeet;
+        public readonly bool ReturnsAtTurnEnd;
         internal Vector3 Origin;
         // The chunk whose frame Origin is in.
         internal MapInfo OriginFrame;
         internal PlayerCharacter OriginCreature;
 
-        public EncounterWeaponFlight(PlayerCharacter Thrower, Weapon Weapon, float RangeFeet)
+        public EncounterWeaponFlight(PlayerCharacter Thrower, Weapon Weapon, float RangeFeet, bool ReturnsAtTurnEnd)
         {
             this.Thrower = Thrower;
             this.Weapon = Weapon;
             this.RangeFeet = RangeFeet;
+            this.ReturnsAtTurnEnd = ReturnsAtTurnEnd;
             Origin = Thrower.Position;
             OriginFrame = CombatFrame.FrameOf(Thrower);
             OriginCreature = Thrower;
+        }
+
+        public void LeaveHand()
+        {
+            Thrower.Combat.ReleaseWeapon(Weapon);
+            CarriedWeapons.DrawNextCopy(Thrower, Weapon);
+        }
+
+        // The weapon falls to the ground where it struck.
+        public void Land()
+        {
+            DropAt(ChunkOrigin.ModelWorld(Origin, ChunkOrigin.Shift(OriginFrame)));
         }
 
         // The weapon flies back from where it struck to its thrower, who catches it; a solid on the way drops it there, in the chunk under the drop.
@@ -102,48 +121,70 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (TraversalSurfaces.Pick(ArrayChunk, ReturnPath, Distance - .1f, false, out ChunkSurfaceHit Barrier))
                 {
                     Vector3 DropPoint = ReturnPath.Position + ReturnPath.Direction * Math.Max(0f, Barrier.Distance - 1f);
-                    MapInfo DropFrame = ChunkCross.At(DropPoint.X, DropPoint.Z);
-                    if (DropFrame == null)
-                    {
-                        DropFrame = OriginFrame;
-                    }
-
-                    Vector3 Shift = ChunkOrigin.Shift(DropFrame);
-                    float DropHeight = Math.Max(0f, DropPoint.Y - Shift.Y - Height.Y);
-                    if (TraversalSurfaces.Pick(ArrayChunk, new Ray(DropPoint, Vector3.Down), 4096f, false, out ChunkSurfaceHit Ground))
-                    {
-                        DropHeight = Ground.WorldPosition.Y - Shift.Y;
-                    }
-
-                    Drop(DropFrame, new Vector3(DropPoint.X - Shift.X, DropPoint.Z - Shift.Z, DropHeight));
+                    DropAt(DropPoint - Height);
                     return;
                 }
             }
 
-            if (Thrower.Combat.CatchThrownWeapon(Weapon))
+            if (Thrower.Combat.TakeInHand(Weapon))
             {
+                Thrower.Animation.Projectiles.ReturnWeapon(Weapon, Distance);
                 return;
             }
 
             Drop(ThrowerFrame, Thrower.Position);
         }
 
+        // Drops the weapon under the absolute point, in the chunk there. The point is as high as the feet of the creatures that the weapon flew between.
+        private void DropAt(Vector3 DropPoint)
+        {
+            MapInfo DropFrame = ChunkCross.At(DropPoint.X, DropPoint.Z);
+            if (DropFrame == null)
+            {
+                DropFrame = OriginFrame;
+            }
+
+            Vector3 Shift = ChunkOrigin.Shift(DropFrame);
+            Drop(DropFrame, new Vector3(DropPoint.X - Shift.X, DropPoint.Z - Shift.Z, DropPoint.Y - Shift.Y));
+        }
+
         private void Drop(MapInfo Area, Vector3 Position)
         {
+            Thrower.Animation.Projectiles.RemoveWeapon(Weapon);
             Thrower.Combat.ListWeapon.Remove(Weapon);
-            Area.AddDroppedWeapon(Weapon, Position);
+            Area.AddDroppedWeapon(Weapon, Position, Thrower);
+            Thrower.Combat.GetActiveStance();
+            Thrower.ActiveSpells.EndSpellsOnReleasedWeapon(Weapon);
+            Thrower.Animation.PrepareWeaponClips();
             Thrower.Logs.AddLog(Weapon.Name + " falls to the ground.");
         }
     }
 
     public abstract class EncounterWeaponAction
     {
-        public enum Targets { Held, Own, Ground }
+        // What the action is taken on: a weapon another creature holds, one its user holds, one its user carries out of its hands, or one on the ground.
+        public enum Targets { Held, Own, Carried, Ground }
         public readonly Targets Target;
+        // How far on the ground the weapon can lie, 0 for within reach of a hand.
+        public readonly float GroundReachFeet;
+        // What the body does when it takes the action, null for one without a motion.
+        public readonly ManeuverMotion Motion;
 
         protected EncounterWeaponAction(Targets Target)
+            : this(Target, null)
+        {
+        }
+
+        protected EncounterWeaponAction(Targets Target, ManeuverMotion Motion)
+            : this(Target, Motion, 0f)
+        {
+        }
+
+        protected EncounterWeaponAction(Targets Target, ManeuverMotion Motion, float GroundReachFeet)
         {
             this.Target = Target;
+            this.Motion = Motion;
+            this.GroundReachFeet = GroundReachFeet;
         }
 
         public abstract bool CanUse(Skirmish Fight, PlayerCharacter Character);

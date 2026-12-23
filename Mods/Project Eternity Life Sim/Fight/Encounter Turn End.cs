@@ -7,7 +7,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// <summary>
     /// The end of the turn of the creature taking it, then of each of its minions, whose turn ends with it: for each, its saves against its conditions and afflictions
     /// (EncounterTurnEndSaves), what ends with its turn, then its persistent damage (EncounterPersistentDamage). Then the spells that last until the end of the turn
-    /// in progress end, a dispersed creature re-forming in a space it chooses (SpaceChoice). The next turn then starts.
+    /// in progress end, a dispersed creature re-forming in a space it chooses (SpaceChoice). The next turn starts once all that this started is over, such as a spell
+    /// that asks at which creature it discharges.
     /// </summary>
     public sealed class EncounterTurnEnd : EncounterSequence
     {
@@ -44,6 +45,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             if (Stage == Stages.EndSpellsWithTurn && !EndSpellsWithTurn())
+            {
+                return;
+            }
+
+            if (Who.Combat.CombatEncounter != null && Who.Combat.CombatEncounter.HasOtherActiveSequence(this))
             {
                 return;
             }
@@ -143,7 +149,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Offset.Z = 0f;
                     if (ReformChoice.HasDestination)
                     {
-                        Reformer.Movement.SetPosition(ReformChoice.Destination);
+                        Reformer.Movement.PlaceAt(ReformChoice.Destination);
                         Fight.ReportOutcome(new CombatLogLine().AddCombatant(Reformer).AddText(" re-forms ").AddNumber(Convert.ToInt32(Offset.Length() / PracticeMath.ToUnits(1f)))
                             .AddText(" feet away."));
                     }

@@ -10,20 +10,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class GridRoomPart
     {
         public readonly string Name;
+        public readonly string TemplateName;
         public readonly List<GridRoomPiece> ListPiece;
         public Vector3 Position;
         public Vector3 Rotation;
         public Vector3 Scale;
         public bool IsShown;
 
+        /// <summary>
+        /// The group of the part, and whether the fixed camera looks through it.
+        /// </summary>
+        public readonly string GroupName;
+        public bool IsInCameraWay;
+
         public GridRoomPart(GridMapPlacedPart PlacedPart)
         {
             Name = PlacedPart.Name;
+            TemplateName = PlacedPart.TemplateName;
             ListPiece = new List<GridRoomPiece>();
             Position = PlacedPart.Position;
             Rotation = PlacedPart.Rotation;
             Scale = PlacedPart.Scale;
             IsShown = PlacedPart.IsShown;
+            GroupName = PlacedPart.GroupName;
+            IsInCameraWay = false;
         }
 
         public Matrix GetWorld()

@@ -97,7 +97,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             private readonly string FlankingTripTraitPath;
 
             internal TripRules(string TripTraitPath, string FlankingTripTraitPath)
-                : base(true)
+                : base(true, false, false, false, ManeuverMotion.Trip)
             {
                 this.TripTraitPath = TripTraitPath;
                 this.FlankingTripTraitPath = FlankingTripTraitPath;
@@ -119,19 +119,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return true;
                 }
 
-                float Reach = PracticeMath.ToUnits(5f + Character.Combat.ReachBonusFeet);
+                float Reach = OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
                 return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= Reach;
             }
 
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
                 Weapon Weapon = GetTripWeapon(Fight, Character, Target);
+                if (Weapon == null)
+                {
+                    WeaponGrip.FreeHand(Character);
+                }
+
                 int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, Weapon);
 
                 Character.Combat.StrikesThisTurn++;
-                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Reflex"));
+                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Reflex", "Trip"));
                 int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, Weapon);
-                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", Natural, Bonus, Penalty, DC);
+                StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, Penalty, DC);
                 if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
                 {
                     Target.Combat.Prone = true;
@@ -145,35 +150,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Character.Combat.Prone = true;
                 }
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Trip").AddText(": ").AddDegree(Degree).AddText("."));
+                AthleticsManeuverRules.OfferTouch(Fight, Character, Target, Weapon, Degree);
             }
 
             private Weapon GetTripWeapon(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
             {
-                foreach (Weapon StanceWeapon in Character.Combat.GetStanceWeapons())
+                foreach (Weapon TrippingAttack in AthleticsManeuverRules.GetManeuverWeapons(Character))
                 {
-                    if (CanTripWith(Fight, Character, Target, StanceWeapon))
+                    if (CanTripWith(Fight, Character, Target, TrippingAttack))
                     {
-                        return StanceWeapon;
+                        return TrippingAttack;
                     }
                 }
 
-                Weapon Equipped = Character.Combat.CurrentWeapon();
-                if (CanTripWith(Fight, Character, Target, Equipped))
-                {
-                    return Equipped;
-                }
                 return null;
             }
 
             private bool CanTripWith(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon Weapon)
             {
-                if (Weapon == null || Weapon.WeaponType != Weapon.WeaponTypes.Melee)
+                if (Weapon.WeaponType != Weapon.WeaponTypes.Melee)
                 {
                     return false;
                 }
 
-                float Reach = PracticeMath.WeaponReach(Weapon) + PracticeMath.ToUnits(Character.Combat.ReachBonusFeet);
-                if (CombatFrame.Distance(Character, Target) > Reach)
+                if (CombatFrame.Distance(Character, Target) > OverworldEncounter.GetMeleeReachUnits(Character, Target, Weapon))
                 {
                     return false;
                 }
@@ -193,7 +193,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             private readonly string DeceptionProficiency;
 
             internal FeintRules(string DeceptionProficiency)
-                : base(true)
+                : base(true, false, false, false, ManeuverMotion.Feint)
             {
                 this.DeceptionProficiency = DeceptionProficiency;
             }
@@ -221,23 +221,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
             {
-                Weapon Weapon = Character.Combat.CurrentWeapon();
-                CombatStance Stance = Character.Combat.GetActiveStance();
-                if (Stance != null)
-                {
-                    Weapon StanceWeapon = Stance.GetStrikeWeapon(Character);
-                    if (StanceWeapon != null)
-                    {
-                        Weapon = StanceWeapon;
-                    }
-                }
-
-                float Reach = PracticeMath.ToUnits(5f);
-                if (Weapon != null && Weapon.WeaponType == Weapon.WeaponTypes.Melee)
-                {
-                    Reach = Math.Max(Reach, PracticeMath.WeaponReach(Weapon));
-                }
-                return CombatFrame.Distance(Character, Target) <= Reach + PracticeMath.ToUnits(Character.Combat.ReachBonusFeet);
+                return CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetReachUnits(Character, Target, MeleeReach.GetFeet(Character));
             }
 
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
@@ -245,15 +229,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Bonus = GetDeceptionModifier(Character) + Character.Combat.GetStanceFeintBonus() + Character.ActiveSpells.GetSkillBonus("Deception");
                 int Penalty = Math.Max(Character.Combat.StatusPenalty("CHA"), Character.Combat.StatusPenalty("Deception")) + Character.Combat.CircumstancePenalty("Deception");
                 int DC = Target.Combat.GetPerceptionDC();
-                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Deception", Natural, Bonus, Penalty, DC);
+                StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Deception", Natural, Bonus, Penalty, DC);
                 switch (Degree)
                 {
                     case StrikeDegree.CriticalSuccess:
                         Target.Combat.GrantStrikeOpening(Character, Character, 2, false, null);
+                        Target.Animation.Flinch();
                         break;
 
                     case StrikeDegree.Success:
                         Target.Combat.GrantStrikeOpening(Character, Character, 1, true, null);
+                        Target.Animation.Flinch();
                         break;
 
                     case StrikeDegree.CriticalFailure:
@@ -268,7 +254,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private sealed class StandRules : EncounterManeuver
         {
             internal StandRules()
-                : base(false, false, true)
+                : base(false, false, true, false, ManeuverMotion.StandUp)
             {
             }
 

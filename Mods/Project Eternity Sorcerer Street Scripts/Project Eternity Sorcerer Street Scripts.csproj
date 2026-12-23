@@ -30,6 +30,7 @@
     <Compile Include="DeckSelector.cs" />
     <Compile Include="Cutscene Scripts\Play Cinematic.cs" />
     <Compile Include="Map Conditions\Campaign Progression.cs" />
+    <Compile Include="Map Conditions\Story Answer.cs" />
     <Compile Include="Map Triggers\Add Player.cs" />
     <Compile Include="Map Triggers\Map Dialogue Page.cs" />
     <Compile Include="Map Triggers\Show Dialogue.cs" />

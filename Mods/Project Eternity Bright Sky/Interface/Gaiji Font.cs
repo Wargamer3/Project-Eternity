@@ -14,7 +14,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// A tilde followed by a hex digit sets the colour of the text after it, the way the messages' codes -0x400 to -0x3F1 do: ~0 goes back to the
     /// window's default colour, ~1 to ~F pick that entry of FontColorTbl (~3 yellow, ~4 cyan, ~7 gold).
     /// The icons (the pad's buttons and the like, codes -0x300 to -0x2E0) have no letter: a text writes one as a private-use character,
-    /// U+E000 plus its code's distance from -0x300 (GetIconLetter), and it is drawn in its own colours.
+    /// U+E000 plus its code's distance from -0x300 (GetIconLetter), and it is drawn in its own colours. A shift of 0 to 255 to the right, which draws
+    /// nothing, is U+E100 plus its width (GetShiftLetter).
     /// </summary>
     public class GaijiFont
     {
@@ -35,6 +36,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int FirstLetterCode = -0x2DF;
 
         private const char IconLetterBase = '\uE000';
+        private const char ShiftLetterBase = '\uE100';
+        private const int ShiftLetterCount = 0x100;
         private const string ColorDigits = "0123456789ABCDEF";
         private const int NarrowSetShift = 0x80;
         private const int NarrowCellWidth = 11;
@@ -69,10 +72,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static readonly GaijiTextStyle ItemStyle;
 
         /// <summary>
-        /// The character's name on the item page (AtoraNameMes after Preset(MES_PRESET_NAME)): 11 by 20 cells, the narrow set, the four-way
+        /// The names over a page (AtoraNameMes after Preset(MES_PRESET_NAME)): 11 by 20 cells, the narrow set, the four-way
         /// black outline, gold.
         /// </summary>
         public static readonly GaijiTextStyle MenuNameStyle;
+
+        /// <summary>
+        /// The character's name on the tab of its panel on the item page (CommonMenuMes3 after InitItemMode): 12 by 20 cells, the narrow set,
+        /// the four-way black outline, gold.
+        /// </summary>
+        public static readonly GaijiTextStyle TabNameStyle;
+
+        /// <summary>
+        /// The weapons' names on the weapon page (AtoraNameMes after Btl_InitWeaponSelect's Preset(MES_PRESET_NAME)): 11 by 20 cells, the narrow set with
+        /// narrow i, l and apostrophe, the four-way black outline, gold.
+        /// </summary>
+        public static readonly GaijiTextStyle WeaponNameStyle;
+
+        /// <summary>
+        /// The line under the dungeon entrance's boards (CommonMenuMes2 of MENU_MES_SET_DUNGEON_ENTER): 12 by 20 cells, the narrow set, a black
+        /// outline, white.
+        /// </summary>
+        public static readonly GaijiTextStyle EntranceStyle;
+
+        /// <summary>
+        /// The prizes' names on the fishing point exchange (AtoraNameMes after ReadyFishingExchange): 11 by 20 cells, the narrow set with narrow i, l
+        /// and apostrophe, the double shadow, white.
+        /// </summary>
+        public static readonly GaijiTextStyle PrizeNameStyle;
 
         /// <summary>
         /// The dungeon's message window (DngMes1): 11 by 22 cells, no outline, white.
@@ -100,6 +127,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public static readonly GaijiTextStyle ShopBalloonStyle;
 
+        /// <summary>
+        /// The East King's memories (EastKingMsgCls, English): 14 by 22 cells, the four-way black outline, white.
+        /// </summary>
+        public static readonly GaijiTextStyle MemoryStyle;
+
+        /// <summary>
+        /// The Manuals page (SetManualMsgBuffer, Preset(MES_PRESET_NAME)): 11 by 22 cells, the narrow set, the four-way black outline, gold.
+        /// </summary>
+        public static readonly GaijiTextStyle ManualStyle;
+
         public readonly List<GaijiGlyph> ListGlyph;
         private readonly Dictionary<char, GaijiGlyph> DicGlyphByLetter;
 
@@ -112,11 +149,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MenuStyle = new GaijiTextStyle(11, 20, true, false, GaijiTextStyle.Edges.Black, White);
             ItemStyle = new GaijiTextStyle(11, 20, true, true, GaijiTextStyle.Edges.None, White);
             MenuNameStyle = new GaijiTextStyle(11, 20, true, false, GaijiTextStyle.Edges.Table, Gold);
+            TabNameStyle = new GaijiTextStyle(12, 20, true, false, GaijiTextStyle.Edges.Table, Gold);
+            WeaponNameStyle = new GaijiTextStyle(11, 20, true, true, GaijiTextStyle.Edges.Table, Gold);
+            EntranceStyle = new GaijiTextStyle(12, 20, true, false, GaijiTextStyle.Edges.Black, White);
+            PrizeNameStyle = new GaijiTextStyle(11, 20, true, true, GaijiTextStyle.Edges.Double, White);
             MessageStyle = new GaijiTextStyle(11, 22, false, false, GaijiTextStyle.Edges.None, White);
             NameStyle = new GaijiTextStyle(11, 22, false, false, GaijiTextStyle.Edges.Table, Gold);
             EventStyle = new GaijiTextStyle(12, 20, false, false, GaijiTextStyle.Edges.None, White);
             BalloonStyle = new GaijiTextStyle(MessageBubble.CharWidth, MessageBubble.CharHeight, false, false, GaijiTextStyle.Edges.None, Brown);
             ShopBalloonStyle = new GaijiTextStyle(ShopKeeper.LetterWidth, MessageBubble.CharHeight, false, false, GaijiTextStyle.Edges.None, Brown);
+            MemoryStyle = new GaijiTextStyle(14, 22, false, false, GaijiTextStyle.Edges.Table, White);
+            ManualStyle = new GaijiTextStyle(11, 22, true, false, GaijiTextStyle.Edges.Table, Gold);
         }
 
         /// <summary>
@@ -175,6 +218,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return (char)(IconLetterBase + Code - FirstIconCode);
         }
 
+        /// <summary>
+        /// The character a text moves what follows to the right with, by Width.
+        /// </summary>
+        public static char GetShiftLetter(int Width)
+        {
+            return (char)(ShiftLetterBase + Width);
+        }
+
+        /// <summary>
+        /// The mark that sets the colour of the text after it to an entry of FontColorTbl.
+        /// </summary>
+        public static string GetColorMark(int ColorIndex)
+        {
+            return ColorMark.ToString() + ColorDigits[ColorIndex];
+        }
+
         public void Save(BinaryWriter BW)
         {
             BW.Write(ListGlyph.Count);
@@ -203,6 +262,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public int GetAdvance(char Letter, GaijiTextStyle Style)
         {
+            if (Letter >= ShiftLetterBase && Letter < ShiftLetterBase + ShiftLetterCount)
+            {
+                return Letter - ShiftLetterBase;
+            }
+
             GaijiGlyph Glyph = GetGlyph(Letter);
             if (Glyph == null)
             {
@@ -215,6 +279,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return Style.CharWidth * Glyph.Cells;
+        }
+
+        /// <summary>
+        /// The characters a message counts to size its window (NeedMesWinWH): every one of Text, a shift as one, colour marks left out.
+        /// </summary>
+        public static int CountColumns(string Text)
+        {
+            int Count = 0;
+            for (int L = 0; L < Text.Length; ++L)
+            {
+                if (IsColorMark(Text, L))
+                {
+                    ++L;
+                    continue;
+                }
+
+                ++Count;
+            }
+
+            return Count;
         }
 
         /// <summary>

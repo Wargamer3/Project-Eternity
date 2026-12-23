@@ -10,200 +10,106 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class ChooseBookCoverScreen : GameScreen
     {
+        private const int FrontSurface = 10;
+        private const int PreviewX = 2300;
+        private const int PreviewY = 400;
+        private const int PreviewWidth = 1040;
+        private const int PreviewHeight = 1300;
+
+        private SpriteFont fntOxanimumBoldTitle;
+        private SpriteFont fntOxanimumRegular;
+        private SpriteFont fntMenuText;
+
         private readonly CardBook Book;
         private readonly Player CoverOwner;
         private readonly List<BookCovers.Cover> ListUnlockedCover;
-        private readonly Texture2D[] ArrayPreview;
-        private Texture2D Pixel;
-        private SpriteFont Font;
-        public int SelectedIndex;
+        private readonly List<Texture2D> ListCoverPicture;
+        private LobbyMenuList MenuList;
 
         public ChooseBookCoverScreen(CardBook Book, Player CoverOwner)
         {
             ListUnlockedCover = BookCoverUnlocks.GetUnlockedBookCovers(CoverOwner);
-            ArrayPreview = new Texture2D[ListUnlockedCover.Count];
+            ListCoverPicture = new List<Texture2D>(ListUnlockedCover.Count);
             this.Book = Book;
             this.CoverOwner = CoverOwner;
-            SelectedIndex = 0;
-            for (int C = 0; C < ListUnlockedCover.Count; C++)
-            {
-                if (ListUnlockedCover[C].Model == Book.BookModel)
-                {
-                    SelectedIndex = C;
-                }
-            }
-
             RequireFocus = true;
-            RequireDrawFocus = false;
+            RequireDrawFocus = true;
         }
 
         public override void Load()
         {
-            Font = Content.Load<SpriteFont>("Fonts/Arial12");
-            Pixel = new Texture2D(GraphicsDevice, 1, 1);
-            Pixel.SetData(new[] { Color.White });
-            for (int P = 0; P < ArrayPreview.Length; P++)
-            {
-                ArrayPreview[P] = Content.Load<Texture2D>(ListUnlockedCover[P].SurfacePath(10));
-            }
-        }
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial18");
+            fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
+            fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
-        public void SelectIndex(int Index)
-        {
-            SelectedIndex = Index;
-        }
+            MenuList = new LobbyMenuList(Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top"), fntOxanimumRegular);
+            BookCovers.Cover EquippedCover = BookCovers.GetCover(Book.BookModel);
+            foreach (BookCovers.Cover UnlockedCover in ListUnlockedCover)
+            {
+                if (UnlockedCover.Model == EquippedCover.Model)
+                {
+                    MenuList.SetEquippedRow(MenuList.ListRow.Count);
+                    MenuList.CursorIndex = MenuList.ListRow.Count;
+                }
 
-        public void ConfirmSelection()
-        {
-            BookCovers.Select(Book, BookCovers.GetSelectedIndex(ListUnlockedCover[SelectedIndex].Model) + 1);
-            Book.LastModification = DateTime.Now;
-            CoverOwner.SaveLocally();
-            RemoveScreen(this);
-        }
+                MenuList.ListRow.Add(UnlockedCover.Name);
+                ListCoverPicture.Add(Content.Load<Texture2D>(UnlockedCover.SurfacePath(FrontSurface)));
+            }
 
-        public void CancelSelection()
-        {
-            RemoveScreen(this);
-        }
-
-        private int Gap
-        {
-            get
-            {
-                return Math.Max(8, Constants.Width / 80);
-            }
-        }
-        private int SurfaceSize
-        {
-            get
-            {
-                return Math.Max(32, Math.Min((Constants.Width - Gap * 8) / 5, (Constants.Height - 150) / 2 - 24));
-            }
-        }
-        public Rectangle CoverBounds(int Index)
-        {
-            int Left = (Constants.Width - (SurfaceSize * 5 + Gap * 4)) / 2;
-            return new Rectangle(Left + Index % 5 * (SurfaceSize + Gap), 62 + Index / 5 * (SurfaceSize + 32), SurfaceSize, SurfaceSize);
-        }
-        private Rectangle ApplyBounds
-        {
-            get
-            {
-                return new Rectangle(Constants.Width / 2 - 128, Constants.Height - 54, 120, 34);
-            }
-        }
-        private Rectangle CancelBounds
-        {
-            get
-            {
-                return new Rectangle(Constants.Width / 2 + 8, Constants.Height - 54, 120, 34);
-            }
+            MenuList.ListRow.Add("Return");
+            MenuList.SelectRow(MenuList.CursorIndex);
         }
 
         public override void Update(GameTime gameTime)
         {
-            Microsoft.Xna.Framework.Point Mouse = MouseHelper.MouseStateCurrent.Position;
-            if (MouseHelper.MouseMoved())
-            {
-                for (int P = 0; P < ArrayPreview.Length; P++)
-                {
-                    if (CoverBounds(P).Contains(Mouse))
-                    {
-                        SelectIndex(P);
-                    }
-                }
-            }
+            SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
 
-            if (MouseHelper.InputLeftButtonPressed())
-            {
-                if (ApplyBounds.Contains(Mouse))
-                {
-                    ConfirmSelection();
-                    return;
-                }
-
-                if (CancelBounds.Contains(Mouse))
-                {
-                    CancelSelection();
-                    return;
-                }
-
-                for (int P = 0; P < ArrayPreview.Length; P++)
-                {
-                    if (CoverBounds(P).Contains(Mouse))
-                    {
-                        SelectIndex(P);
-                    }
-                }
-            }
-
-            if (InputHelper.InputCancelPressed())
-            {
-                CancelSelection();
-                return;
-            }
+            MenuList.Update(gameTime);
 
             if (InputHelper.InputConfirmPressed())
             {
-                ConfirmSelection();
-                return;
-            }
+                if (MenuList.CursorIndex < ListUnlockedCover.Count)
+                {
+                    Book.BookModel = ListUnlockedCover[MenuList.CursorIndex].Model;
+                    Book.LastModification = DateTime.Now;
+                    CoverOwner.SaveLocally();
+                }
 
-            if (InputHelper.InputLeftPressed())
-            {
-                SelectIndex((SelectedIndex + ArrayPreview.Length - 1) % ArrayPreview.Length);
+                RemoveScreen(this);
             }
-            else if (InputHelper.InputRightPressed())
+            else if (InputHelper.InputCancelPressed())
             {
-                SelectIndex((SelectedIndex + 1) % ArrayPreview.Length);
-            }
-            else if (InputHelper.InputDownPressed())
-            {
-                SelectIndex((SelectedIndex + 5) % ArrayPreview.Length);
-            }
-            else if (InputHelper.InputUpPressed())
-            {
-                SelectIndex((SelectedIndex + ArrayPreview.Length - 5 % ArrayPreview.Length) % ArrayPreview.Length);
+                RemoveScreen(this);
             }
         }
 
-        private void DrawLabel(CustomSpriteBatch g, string Text, Rectangle Bounds, Color Color)
+        public override void BeginDraw(CustomSpriteBatch g)
         {
-            Vector2 Size = Font.MeasureString(Text);
-            g.DrawString(Font, Text, new Vector2(Bounds.Center.X - Size.X / 2, Bounds.Center.Y - Size.Y / 2), Color);
+            SorcererStreetInventoryScreen.CubeBackground.BeginDraw(g);
         }
 
         public override void Draw(CustomSpriteBatch g)
         {
-            g.Draw(Pixel, new Rectangle(0, 0, Constants.Width, Constants.Height), new Color(18, 22, 28, 245));
-            DrawLabel(g, "Choose book cover", new Rectangle(0, 14, Constants.Width, 30), Color.White);
-            for (int P = 0; P < ArrayPreview.Length; P++)
-            {
-                Rectangle Bounds = CoverBounds(P);
-                Color BorderColor = new Color(70, 76, 84);
-                if (P == SelectedIndex)
-                {
-                    BorderColor = Color.Gold;
-                }
+            float Ratio = Constants.Height / 2160f;
+            Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
 
-                g.Draw(Pixel, new Rectangle(Bounds.X - 3, Bounds.Y - 3, Bounds.Width + 6, Bounds.Height + 6), BorderColor);
-                g.Draw(ArrayPreview[P], Bounds, Color.White);
-                DrawLabel(g, ListUnlockedCover[P].Name, new Rectangle(Bounds.X, Bounds.Bottom + 4, Bounds.Width, 22), Color.White);
-            }
-            g.Draw(Pixel, ApplyBounds, new Color(50, 90, 120));
-            g.Draw(Pixel, CancelBounds, new Color(55, 60, 70));
-            DrawLabel(g, "Apply", ApplyBounds, Color.White);
-            DrawLabel(g, "Cancel", CancelBounds, Color.White);
-        }
+            SorcererStreetInventoryScreen.CubeBackground.Draw(g, true);
 
-        public override void Unload()
-        {
-            Array.Clear(ArrayPreview, 0, ArrayPreview.Length);
-            if (Pixel != null)
+            g.DrawString(fntOxanimumBoldTitle, "CHANGE BOOK COVER", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), ColorText);
+            SorcererStreetInventoryScreen.DrawBookIsReady(g, fntMenuText, CoverOwner.Name, Book);
+
+            MenuList.Draw(g);
+
+            string HelpText = "Return to the book menu";
+            if (MenuList.CursorIndex < ListUnlockedCover.Count)
             {
-                Pixel.Dispose();
+                HelpText = "Choose book cover";
+                Rectangle PreviewRectangle = new Rectangle((int)(PreviewX * Ratio), (int)(PreviewY * Ratio), (int)(PreviewWidth * Ratio), (int)(PreviewHeight * Ratio));
+                g.Draw(ListCoverPicture[MenuList.CursorIndex], PreviewRectangle, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.9f);
             }
-            Pixel = null;
+
+            g.DrawString(fntOxanimumRegular, HelpText, new Vector2((int)(212 * Ratio), (int)(2008 * Ratio)), ColorText);
+            SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntMenuText, "Equip", "Return", ColorText);
         }
     }
 }

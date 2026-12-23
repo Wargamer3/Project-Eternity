@@ -313,6 +313,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void LoadTemplateAssets(CreatureCard Template)
         {
+            if (Params.IsSimulation)
+            {
+                return;
+            }
+
             Microsoft.Xna.Framework.Content.ContentManager Content = GameScreen.ContentFallback;
             if (Params.Map != null && Params.Map.Content != null)
             {

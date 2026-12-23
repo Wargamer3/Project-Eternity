@@ -22,6 +22,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public string WaterModelName;
 
         /// <summary>
+        /// MASK_PARTS_NAME: the model that cuts the ground under a part of the village, empty when none does, and that part's number.
+        /// </summary>
+        public string PondMaskName;
+        public int PondPartNumber;
+
+        /// <summary>
         /// WATER_DRAW's height of the water.
         /// </summary>
         public float WaterHeight;
@@ -40,6 +46,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicRiverTemplate = new Dictionary<int, string>();
             DicRiverMask = new Dictionary<int, string>();
             WaterModelName = string.Empty;
+            PondMaskName = string.Empty;
+            PondPartNumber = 0;
             WaterHeight = 0f;
             WaterGrid = null;
             WaterMotion = null;
@@ -63,6 +71,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     case "WATER_PARTS_NAME":
                         WaterModelName = ActiveStatement.GetText(0);
+                        break;
+
+                    case "MASK_PARTS_NAME":
+                        PondMaskName = ActiveStatement.GetText(1);
+                        PondPartNumber = ActiveStatement.GetInteger(2);
                         break;
 
                     case "WATER_VERTEX":

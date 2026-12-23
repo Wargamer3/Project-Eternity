@@ -43,8 +43,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
-            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
-            fntMenuTextBigger = Content.Load<SpriteFont>("Fonts/Arial18");
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial18");
+            fntMenuTextBigger = Content.Load<SpriteFont>("Fonts/Arial30");
             fntArial26 = Content.Load<SpriteFont>("Fonts/Arial26");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
@@ -187,7 +187,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.Draw(ActiveCard.CardSkin.sprCard, new Vector2(Constants.Width / 4, Constants.Height / 2), null, Color.White, 0f, new Vector2(ActiveCard.CardSkin.sprCard.Width / 2, ActiveCard.CardSkin.sprCard.Height / 2), 0.8f, SpriteEffects.None, 0f);
             g.DrawStringCentered(fntOxanimumRegular, "Insert how many cards?", new Vector2(Constants.Width / 2, (int)(1660 * Ratio)), ColorText);
             g.DrawStringCentered(fntArial26, ActiveCard.QuantityOwned + " card(s)", new Vector2(Constants.Width / 2, (int)(1760 * Ratio)), ColorText);
-            ActiveCard.CardSkin.DrawCardInfo(g, Symbols, fntMenuTextBigger, ActivePlayer, 0, (int)(300 * Ratio));
+            SorcererStreetInventoryScreen.DrawCardInformation(g, Symbols, fntMenuTextBigger, ActivePlayer, ActiveCard.CardSkin);
 
             DrawX = (int)(212 * Ratio);
             DrawY = (int)(2008 * Ratio);

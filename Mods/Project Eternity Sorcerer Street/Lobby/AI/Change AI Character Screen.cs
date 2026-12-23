@@ -38,7 +38,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
-            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial18");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
@@ -118,11 +118,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int OffsetY = (int)(400 * Ratio);
             int InformationWidth = (int)(792 * Ratio);
 
-            g.Draw(sprExtraFrame, new Vector2(OffsetX, OffsetY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
+            SorcererStreetInventoryScreen.DrawInformationFrame(g, sprExtraFrame, fntMenuText, "Avatar");
 
             int DrawX = OffsetX;
             int DrawY = OffsetY + (int)(50 * Ratio);
-            g.DrawString(fntMenuText, "Avatar", new Vector2(DrawX + 10, DrawY - 20), ColorText);
             DrawY += (int)(20 * Ratio);
             g.DrawString(fntMenuText, ShownCharacter.Name, new Vector2(DrawX + 15, DrawY), ColorText);
             DrawX = OffsetX + (int)(82 * Ratio);

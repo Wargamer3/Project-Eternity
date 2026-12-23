@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core;
@@ -9,7 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// Aims the area of a spell at a point of the ground instead of a creature: the middle of a burst or a cube, or where a cone or a line points. The area shows on the
-    /// ground as the player points; Enter casts the spell there.
+    /// ground as the player points; Enter casts the spell there. A spell that places several areas gets them one by one: Enter places the pointed one, and the last one
+    /// casts the spell; Space casts it with fewer, and Escape takes the last one back.
     /// </summary>
     public sealed class ActionPanelOverworldEncounterSpellPoint : OverworldEncounterPanel
     {
@@ -19,6 +21,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly int ActionsSpent;
         private readonly int ActionCost;
         private bool HasPoint;
+        // The points of the areas already placed, in the frame of the spell user's chunk, and how many the spell places with them.
+        private readonly List<Vector3> ListPlacedPoint;
+        private int AreaCount;
 
         public ActionPanelOverworldEncounterSpellPoint(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
             CharacterCapability Capability, CastableSpell SpellToCast, int ActionsSpent, int ActionCost)
@@ -28,21 +33,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;
             this.ActionCost = ActionCost;
+            ListPlacedPoint = new List<Vector3>();
         }
 
         public override void OnSelect()
         {
             HasPoint = false;
-            Encounter.Fight.LastResult = "Choose the point to cast " + SpellToCast.CastSpell.Name + " at.";
+            ListPlacedPoint.Clear();
+            AskNextPoint();
+        }
+
+        private void AskNextPoint()
+        {
+            AreaCount = SpellToCast.GetAreaCount(ActionsSpent, ListPlacedPoint);
+            if (AreaCount > 1)
+            {
+                Encounter.Fight.ShowPrompt("Place area " + (ListPlacedPoint.Count + 1) + " of " + AreaCount + " of " + SpellToCast.CastSpell.Name + ".");
+            }
+            else
+            {
+                Encounter.Fight.ShowPrompt("Choose the point to cast " + SpellToCast.CastSpell.Name + " at.");
+            }
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!IsCurrent() || Owner.CancelPressed())
+            bool TakesBack = Owner.CancelPressed();
+            if (!IsCurrent() || (TakesBack && ListPlacedPoint.Count == 0))
             {
                 RemoveFromPanelList(this);
                 Owner.EndKeys();
                 return;
+            }
+
+            if (TakesBack)
+            {
+                ListPlacedPoint.RemoveAt(ListPlacedPoint.Count - 1);
+                AskNextPoint();
             }
 
             Owner.Session.WatchFight(Character);
@@ -51,28 +78,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HasPoint = true;
             }
 
+            List<Vector3> ListPoint = new List<Vector3>(ListPlacedPoint);
             if (HasPoint)
             {
-                CastableSpell AimedSpell = SpellToCast.CreateAimedAt(GetCursorGroundForCharacter());
-                EncounterSpellZoneOutlines.AddAimed(AimedSpell.GetAimedArea(ActionsSpent), MapManager);
-                if (!PointerMiss && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed()))
-                {
-                    CastAimed(AimedSpell);
-                }
+                ListPoint.Add(SpellToCast.GetAlignedPoint(ActionsSpent, ListPlacedPoint, GetCursorGroundForCharacter()));
+            }
+
+            if (ListPoint.Count > 0)
+            {
+                EncounterSpellZoneOutlines.AddAimed(SpellToCast.CreateAimedAt(ListPoint).GetAimedArea(ActionsSpent), MapManager);
+            }
+
+            if (ListPlacedPoint.Count > 0 && Owner.KeyPressed(Keys.Space))
+            {
+                CastAimed(SpellToCast.CreateAimedAt(ListPlacedPoint));
+            }
+            else if (HasPoint && !PointerMiss && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed()))
+            {
+                PlaceArea(ListPoint);
             }
 
             Owner.EndKeys();
         }
 
-        private void CastAimed(CastableSpell AimedSpell)
+        // Places the area at the last of the points, and casts the spell once it was the last one.
+        private void PlaceArea(List<Vector3> ListPoint)
         {
+            CastableSpell AimedSpell = SpellToCast.CreateAimedAt(ListPoint);
             string AimError = AimedSpell.GetAimError(ActionsSpent);
             if (AimError.Length > 0)
             {
-                Encounter.Fight.LastResult = AimError;
+                Encounter.Fight.ShowPrompt(AimError);
                 return;
             }
 
+            ListPlacedPoint.Add(ListPoint[ListPoint.Count - 1]);
+            AreaCount = SpellToCast.GetAreaCount(ActionsSpent, ListPlacedPoint);
+            if (ListPlacedPoint.Count >= AreaCount)
+            {
+                CastAimed(AimedSpell);
+            }
+            else
+            {
+                MapManager.sndConfirm.Play();
+                AskNextPoint();
+            }
+        }
+
+        private void CastAimed(CastableSpell AimedSpell)
+        {
             RemoveFromPanelList(this);
             AddToPanelListAndSelect(new ActionPanelOverworldEncounterManeuver(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Capability,
                 new CastSpellManeuver(AimedSpell, ActionsSpent), ActionCost));
@@ -81,7 +135,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Draw(CustomSpriteBatch g)
         {
             TextHelper.DrawText(g, Encounter.Fight.LastResult, new Vector2(40, 48), Color.LightGray);
-            TextHelper.DrawText(g, "Point at the ground. Enter casts; Escape returns.", new Vector2(40, 76), Color.LightGray);
+            string KeyHelp = "Point at the ground. Enter casts; Escape returns.";
+            if (AreaCount > 1)
+            {
+                KeyHelp = "Point at the ground. Enter places an area; Space casts with those placed; Escape takes back.";
+            }
+
+            TextHelper.DrawText(g, KeyHelp, new Vector2(40, 76), Color.LightGray);
         }
 
         public override void DoRead(ByteReader BR)

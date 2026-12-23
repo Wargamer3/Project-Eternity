@@ -77,6 +77,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public EncounterChoiceCard CreateCard()
         {
+            if (SustainedSpell.SustainRules.ChangesOption)
+            {
+                return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Change " + SustainedSpell.CastSpell.Name + " to " + SustainChoice + ".");
+            }
+
             string Text = "Keep " + SustainedSpell.CastSpell.Name + " until the end of your next turn.";
             if (!SustainedSpell.CastSpell.IsSustained)
             {

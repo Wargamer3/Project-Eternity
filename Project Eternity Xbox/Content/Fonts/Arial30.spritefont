@@ -41,7 +41,7 @@ with.
     If you uncomment this line, the default character will be substituted if you draw
     or measure text that contains characters which were not included in the font.
     -->
-    <!-- <DefaultCharacter>*</DefaultCharacter> -->
+    <DefaultCharacter>?</DefaultCharacter>
 
     <!--
     CharacterRegions control what letters are available in the font. Every
@@ -54,6 +54,38 @@ with.
       <CharacterRegion>
         <Start>&#32;</Start>
         <End>&#126;</End>
+      </CharacterRegion>
+      <CharacterRegion>
+        <Start>&#160;</Start>
+        <End>&#255;</End>
+      </CharacterRegion>
+      <CharacterRegion>
+        <Start>&#338;</Start>
+        <End>&#339;</End>
+      </CharacterRegion>
+      <CharacterRegion>
+        <Start>&#376;</Start>
+        <End>&#376;</End>
+      </CharacterRegion>
+      <CharacterRegion>
+        <Start>&#8211;</Start>
+        <End>&#8212;</End>
+      </CharacterRegion>
+      <CharacterRegion>
+        <Start>&#8216;</Start>
+        <End>&#8217;</End>
+      </CharacterRegion>
+      <CharacterRegion>
+        <Start>&#8220;</Start>
+        <End>&#8221;</End>
+      </CharacterRegion>
+      <CharacterRegion>
+        <Start>&#8230;</Start>
+        <End>&#8230;</End>
+      </CharacterRegion>
+      <CharacterRegion>
+        <Start>&#8364;</Start>
+        <End>&#8364;</End>
       </CharacterRegion>
     </CharacterRegions>
   </Asset>

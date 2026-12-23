@@ -142,7 +142,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Weapon Attack = Defender.Combat.GetStanceStrikeWeapon(StancePath);
                 if (Defender.CurrentHP > 0 && Attacker.CurrentHP > 0 && Attack != null && Defender.Combat.AllowsStrike(Attack)
-                    && CombatFrame.Distance(Defender, Attacker) <= PracticeMath.WeaponReach(Attack) + PracticeMath.ToUnits(Defender.Combat.ReachBonusFeet)
+                    && CombatFrame.Distance(Defender, Attacker) <= OverworldEncounter.GetMeleeReachUnits(Defender, Attacker, Attack)
                     && Fight.HasLineOfEffect(Defender, Attacker))
                 {
                     return Attack;

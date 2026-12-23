@@ -63,6 +63,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsModelUnlit;
 
         /// <summary>
+        /// The frames of its model the script hides (_CHR_SET_FRAME_SHOW).
+        /// </summary>
+        public readonly List<string> ListHiddenNode;
+
+        /// <summary>
         /// Where the model and the sprites are drawn from (_SET_ORIGIN), and whether that follows the target character, or a frame of its
         /// model (_AUTO_SET_OFFSET).
         /// </summary>
@@ -144,6 +149,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ModelColor = new Vector3(CharacterModel.FullIntensity);
             ModelColorAlpha = CharacterModel.FullIntensity;
             IsModelUnlit = false;
+            ListHiddenNode = new List<string>();
             Origin = Vector3.Zero;
             IsAutoOffset = false;
             OffsetFrame = string.Empty;
@@ -494,11 +500,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     break;
 
+                case 233: // _SCN_GET_CHR_FRM_ROT(character, frame, out): the angles of the way the frame points
+                    Vector3 FrameDirection;
+                    if (Manager.GetCharacterFrameDirection(Machine.GetInteger(A), Machine.GetString(A + 1), out FrameDirection))
+                    {
+                        float Flat = new Vector2(FrameDirection.X, FrameDirection.Z).Length();
+                        float Pitch = -(float)Math.Atan2(FrameDirection.Y, Flat);
+                        SetVector(Machine, A + 2, new Vector3(Pitch, (float)Math.Atan2(FrameDirection.X, FrameDirection.Z), 0f));
+                    }
+
+                    break;
+
                 case 231: // _SCN_GET_CHR_ENTOBJ_POS(character, group, out)
                     Vector3 EntryPosition;
                     if (ArgumentCount == 5 && Manager.GetCharacterEntryPosition(Machine.GetInteger(A), Machine.GetInteger(A + 1), out EntryPosition))
                     {
                         SetVector(Machine, A + 2, EntryPosition);
+                    }
+
+                    break;
+
+                case 234: // _SCN_GET_ENTRY_OBJ_POS(character, 0, out): the first entry object, whatever its group
+                    Vector3 FirstEntryPosition;
+                    if (Manager.GetFirstEntryPosition(Machine.GetInteger(A), out FirstEntryPosition))
+                    {
+                        SetVector(Machine, A + 2, FirstEntryPosition);
                     }
 
                     break;
@@ -524,6 +550,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (Primitive != null)
                     {
                         Machine.SetInteger(A, Primitive.HitNumber);
+                    }
+
+                    break;
+
+                case 215: // _COLPRIM_GET_HIT_POS(&x, &y, &z): where the shell struck
+                    if (Primitive != null)
+                    {
+                        SetVector(Machine, A, Primitive.HitPosition);
                     }
 
                     break;
@@ -652,6 +686,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 230: // _SET_LIGHT_FLAG
                     IsLit = Machine.GetInteger(A) != 0;
+                    break;
+
+                case 109: // _CHR_SET_MOT_STEP(speed)
+                    if (Motion != null)
+                    {
+                        Motion.StepRate = Machine.GetFloat(A);
+                    }
+
+                    break;
+
+                case 133: // _CHR_GET_MOT_WAIT(&progress)
+                    if (Motion != null)
+                    {
+                        Machine.SetFloat(A, Motion.FrameRatio);
+                    }
+
+                    break;
+
+                case 252: // _CHR_SET_FRAME_SHOW(frame, shown, attributes): the frame's drawing, the only attribute a script names
+                    ListHiddenNode.Remove(Machine.GetString(A));
+                    if (Machine.GetInteger(A + 1) == 0)
+                    {
+                        ListHiddenNode.Add(Machine.GetString(A));
+                    }
+
                     break;
 
                 case 253: // _CHR_CHK_MOT_END: whether the effect's model reached the end of its motion; nothing without a model

@@ -43,6 +43,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
         private readonly List<float> ListImpactImpulse;
         private readonly CollidableProperty<float> DicFrictionByCollidable;
         private readonly ShipContactLog ContactLog;
+        /// <summary>
+        /// The body that collides with nothing, the time attack's ghost.
+        /// </summary>
+        public readonly ShipIgnoredBody IgnoredBody;
         private readonly Dictionary<StaticHandle, SceneryPhysicalMaterial> DicPhysicalMaterialByStatic;
         private readonly List<StaticHandle> ListSceneryStatic;
         private readonly List<TypedIndex> ListSceneryShape;
@@ -79,6 +83,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
             ListImpactImpulse = new List<float>();
             DicFrictionByCollidable = new CollidableProperty<float>(Pool);
             ContactLog = new ShipContactLog();
+            IgnoredBody = new ShipIgnoredBody();
             DicPhysicalMaterialByStatic = new Dictionary<StaticHandle, SceneryPhysicalMaterial>();
             ListSceneryStatic = new List<StaticHandle>();
             ListSceneryShape = new List<TypedIndex>();
@@ -88,7 +93,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
             DicHullCenterByTriggerHull = new Dictionary<TriggerHull, Vector3>();
 
             WorldGravity = ShipSimulationSpace.ToWorldUnits(new Vector3(0f, 0f, GravityZ));
-            PhysicsSimulation = Simulation.Create(Pool, new ShipNarrowPhaseCallbacks(DicFrictionByCollidable, ContactLog), new ShipPoseIntegratorCallbacks(WorldGravity), new SolveDescription(8, 1));
+            PhysicsSimulation = Simulation.Create(Pool, new ShipNarrowPhaseCallbacks(DicFrictionByCollidable, ContactLog, IgnoredBody), new ShipPoseIntegratorCallbacks(WorldGravity), new SolveDescription(8, 1));
         }
 
         public void Add(Vehicule Ship, RacingVehicle Vehicle, RacingCraft Craft)

@@ -91,6 +91,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "Emanation " + ZoneRadiusFeet + " feet";
             }
 
+            SpellAim ZoneAim = LastingSpell.SourceCastableSpell.Aim;
+            if (ZoneAim != null && ZoneAim.Lines != null)
+            {
+                LastingSpell.ListZone.Add(new SpellZone(LastingSpell, new SpellAnchorLines(ZoneAim.Lines), Rules));
+                return "Zone of lines";
+            }
+
             // The cast is checked before its target is chosen, such as to list its options: the area has no place yet.
             PlayerCharacter ZoneTarget = SpellCastContext.Target;
             if (SpellCastContext.Area == Spell.Areas.Emanation)
@@ -100,7 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // An area aimed at a point of the ground has no creature either.
-            bool IsAimedAtPoint = LastingSpell.SourceCastableSpell.AimPoint != null && !_CoversTargetSpace;
+            bool IsAimedAtPoint = ZoneAim != null && !_CoversTargetSpace;
             if (ZoneTarget == null && !IsAimedAtPoint)
             {
                 return "Zone";

@@ -28,7 +28,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// four it takes.
         /// </summary>
         private const float PointLightRate = 0.4f;
-        private const int PointLightNumber = 4;
+        public const int PointLightNumber = 4;
 
         public Color BackColor;
 
@@ -86,6 +86,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case "BGCOLOR2":
                     SkyFootColor = new Color(ActiveStatement.GetInteger(0), ActiveStatement.GetInteger(1), ActiveStatement.GetInteger(2));
+                    if (SkyFootColor == Color.Black)
+                    {
+                        SkyFootColor = BackColor;
+                    }
+
                     break;
 
                 case "AMBIENT":

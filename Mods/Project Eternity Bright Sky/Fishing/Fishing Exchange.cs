@@ -27,11 +27,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int PointWordV = 0xEC;
         private const int PointWordWidth = 0x20;
         private const int PointWordHeight = 0x14;
-        private const int TitleX = 0x50;
-        private const int TitleY = 0x32;
-        private const int TitleV = 0xD0;
         private const int TitleWidth = 0xF0;
-        private const int TitleHeight = 0x28;
         private const int BarU = 0xF0;
         private const int BarV = 0xD0;
         private const int BarTop = 0x28;
@@ -39,7 +35,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float BarFullLength = 630f;
         private const float BarCaps = 8f;
         private const int PointsX = 0x46;
-        private const int PointsY = 0x140;
+
+        /// <summary>
+        /// CommonMenuMes3 at 0x140, its two lines in the middle of 4 rows.
+        /// </summary>
+        private const int PointsY = 0x140 + 20;
         private const int AnswerX = 0x110;
         private const int AnswerY = 0x102;
         private const int AnswerU = 0x1A0;
@@ -53,8 +53,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float HelpWindowRows = 2.7f;
         private const int HelpTextX = HelpWindowX + 20;
         private const int HelpTextY = HelpWindowY + 12;
-        private const int HelpTextWidth = 250;
-        private const int HelpLines = 2;
         private const int RefusalDim = 0x40;
 
         /// <summary>
@@ -186,7 +184,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Color SheetColor = BrightSkyInterface.GetAlpha(Alpha);
-            Interface.DrawSprite(g, Sheet, TitleX, TitleY, 0, TitleV, TitleWidth, TitleHeight, SheetColor);
+            DrawTitle(g, Sheet, TitleWidth, SheetColor);
             Interface.DrawSprite(g, Sheet, BoardX, BoardY, 0, 0, BoardWidth, BoardHeight, SheetColor);
             DrawScrollBar(g, Sheet, (int)(BoardY + BarTop + Top * (BarTravel / LastPrize)), BarFullLength / LastPrize - BarCaps, BarU, BarV, Alpha);
             for (int R = 0; R < VisibleRows; ++R)
@@ -195,7 +193,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DrawHelp(g, Alpha);
-            FishingMessages.DrawFramed(g, Interface, GetPointsMessage(), PointsX, PointsY, Alpha);
+            FishingMessages.DrawFramed(g, Interface, GetPointsMessage(), PointsX, PointsY, GaijiFont.MenuNameStyle, Alpha);
             if (State == BoardStates.Confirm || State == BoardStates.Refused)
             {
                 Interface.FillBox(g, 0, 0, BrightSkyInterface.ScreenWidth, BrightSkyInterface.ScreenHeight, BrightSkyInterface.GetColor(0, 0, 0, RefusalDim));
@@ -353,7 +351,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Goods != null)
             {
                 Goods.DrawIcon(g, Interface, X, Y, Alpha);
-                Interface.DrawText(g, Goods.Name, X + 0x24, Y + 4, GaijiFont.ItemStyle, Alpha);
+                Interface.DrawText(g, Goods.Name, X + 0x24, Y + 4, GaijiFont.PrizeNameStyle, Alpha);
             }
 
             Interface.DrawSprite(g, Sheet, X + 0x104, Y + 8, PointWordU, PointWordV, PointWordWidth, PointWordHeight, SheetColor);
@@ -369,13 +367,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            GaijiTextStyle Style = GaijiFont.ItemStyle;
-            Interface.DrawText(g, Goods.Name, HelpTextX, HelpTextY, Style, GaijiFont.Gold, Alpha);
-            List<string> ListLine = Interface.Font.FitToWidth(Goods.Description, HelpTextWidth, Style);
-            for (int L = 0; L < ListLine.Count && L < HelpLines; ++L)
-            {
-                Interface.DrawText(g, ListLine[L], HelpTextX, HelpTextY + (L + 1) * Style.CharHeight, Style, Alpha);
-            }
+            Interface.DrawHelpLines(g, MenuMessages.GetDescriptionLines(Interface, Goods.Name, 0, Goods.Description), HelpTextX, HelpTextY, Alpha);
         }
     }
 }

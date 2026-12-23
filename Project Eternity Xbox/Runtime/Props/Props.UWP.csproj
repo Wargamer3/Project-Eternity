@@ -15,6 +15,7 @@
     <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Unit\Unit.UWP.csproj"><Name>Unit.UWP</Name></ProjectReference>
     <Compile Include="$(RuntimeSource)3D Model.cs"><Link>Shared\3D Model.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Platform.cs"><Link>Shared\Platform.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rotating Model.cs"><Link>Shared\Rotating Model.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
   </ItemGroup>

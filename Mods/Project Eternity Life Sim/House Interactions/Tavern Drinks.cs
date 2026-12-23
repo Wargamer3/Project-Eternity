@@ -46,7 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AtCounter = true;
-            if (Innkeeper.Orders.TopObjective() != null)
+            if (Innkeeper.Orders.TopObjective() != null || Innkeeper.SceneHold != null)
             {
                 return true;
             }

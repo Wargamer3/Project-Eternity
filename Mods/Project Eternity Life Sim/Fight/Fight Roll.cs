@@ -30,6 +30,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FightRoll.RunTraits(ListTrait, Roll);
         }
 
+        // A separate weapon with the same properties, to try a change on it, as another grip.
+        public static Weapon CopyWeapon(Weapon Source)
+        {
+            return FightRoll.CopyWeapon(Source);
+        }
+
         // The natural a creature's check keeps, its misfortune applied (FightRoll.RollCheckNatural).
         public static int RollCheckNatural(PlayerCharacter Creature, CheckEvent.CheckKinds Kind, string SkillName, int Natural)
         {
@@ -40,6 +46,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static StrikeDegree RollCheck(PlayerCharacter Creature, CheckEvent.CheckKinds Kind, string SkillName, int Natural, int Bonus, int Penalty, int DC)
         {
             return FightRoll.RollCheck(Creature, Kind, SkillName, Natural, Bonus, Penalty, DC);
+        }
+
+        // A creature's skill check against one opponent: a spell that marks that opponent can give it a bonus.
+        public static StrikeDegree RollSkillCheckAgainst(PlayerCharacter Creature, PlayerCharacter Opponent, string SkillName, int Natural, int Bonus, int Penalty, int DC)
+        {
+            int MarkedBonus = Bonus + Creature.ActiveSpells.GetExtraSkillBonusAgainst(SkillName, Opponent);
+            return FightRoll.RollCheck(Creature, CheckEvent.CheckKinds.Skill, SkillName, Natural, MarkedBonus, Penalty, DC);
         }
 
         // The creatures are asked about the result of a check rolled against several DCs, its worst degree (FightRoll.OfferCheckResult).
@@ -127,6 +140,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     internal static class FightRoll
     {
+        // The flat check DC that ends persistent damage.
+        private const int PersistentCheckDifficulty = 15;
+
         internal static bool FailsFlatCheck(Skirmish Field, PlayerCharacter Attacker, PlayerCharacter Target, bool IgnoreConcealment = false)
         {
             if (Field == null || Attacker == null || Target == null)
@@ -148,6 +164,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int DC = Math.Max(EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoreConcealment), BattleCondition.GetSightCheck(Attacker.Combat.Conditions, IgnoreConcealment));
+            // A spell can have the attacker's next attack ignore them all.
+            if (Attacker.ActiveSpells.IgnoresAttackHindrances())
+            {
+                return false;
+            }
+
             return FailsFlatCheckAgainst(Field, Attacker, Math.Max(DC, Target.ActiveSpells.GetAttackFlatCheck(IsRanged)));
         }
 
@@ -230,12 +252,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 RollCondition Condition = Roll.Conditions[C];
                 // A condition under the Persistent clock comes with the persistent damage it lasts with.
-                if (!ConditionMatches(Condition.When, Degree) || Condition.Clock == "Persistent")
+                if (!ConditionMatches(Condition.When, Degree) || Condition.Clock == "Persistent" || Roll.SpellOutcome.IsImmuneToCondition(Target, Condition.Name))
                 {
                     continue;
                 }
 
                 Target.Combat.TakeCondition(Condition, Source);
+                if (Roll.Save.Length > 0)
+                {
+                    Target.ActiveSpells.EndRelievingSpells(Condition.Name, Degree);
+                }
             }
         }
 
@@ -378,19 +404,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             bool Basic = HasBasic(Roll);
             StrikeDegree Degree = SaveResult.Degree;
+            // The degree the damage rolled for every creature counts, as a critical failure that takes no more than a failure.
+            StrikeDegree DamageDegree = Degree;
+            if (Degree == StrikeDegree.CriticalFailure && Roll.SpellOutcome.CriticalFailureTakesFullDamage)
+            {
+                DamageDegree = StrikeDegree.Failure;
+            }
+
             Dictionary<string, int> DicSavedDamage = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
             {
                 int Damage = ActiveDamage.Value;
                 if (Basic)
                 {
-                    Damage = BasicAmount(Damage, Degree);
+                    Damage = BasicAmount(Damage, DamageDegree);
                 }
-                else if (Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess)
+                else if (DamageDegree == StrikeDegree.Success || DamageDegree == StrikeDegree.CriticalSuccess)
                 {
                     Damage = 0;
                 }
-                else if (Degree == StrikeDegree.CriticalFailure)
+                else if (DamageDegree == StrikeDegree.CriticalFailure)
                 {
                     Damage *= 2;
                 }
@@ -448,17 +481,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Rolled damage by type, the damage of each type once. Damage dealt without a roll of its own, as a spell's that hits automatically, rolls its packets here.
+        // Persistent damage deals nothing yet.
         // StatusBonus: the status bonus to damage of the creature that deals it, which counts once.
         internal static Dictionary<string, int> RollDamageByType(List<DamagePacket> ListDamage, int StatusBonus)
         {
             Dictionary<string, int> DicDamageByType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (DamagePacket ActivePacket in ListDamage)
             {
+                if (ActivePacket.When == "Persistent")
+                {
+                    continue;
+                }
+
                 AddDamage(DicDamageByType, ActivePacket.Type, PacketAmount(ActivePacket, 0, false) + StatusBonus);
                 StatusBonus = 0;
             }
 
             return DicDamageByType;
+        }
+
+        // True when some of the damage isn't persistent.
+        public static bool DealsDamageAtOnce(List<DamagePacket> ListDamage)
+        {
+            foreach (DamagePacket ActivePacket in ListDamage)
+            {
+                if (ActivePacket.When != "Persistent")
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         internal static void AddDamage(Dictionary<string, int> DicDamageByType, string Type, int Damage)
@@ -475,9 +528,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The damage the creature takes once its defenses count: its immunities, weaknesses and resistances to each type, which the reactions to the effect
         // can raise, and at least ReactionResistance, as a reaction's against an area. The reactions record what each type left and keep what their resistance prevented.
+        // A resistance against spells counts for each type a spell deals, and a weakness to a trait, as water, once for the whole damage.
         public static int ApplyDamageDefenses(PlayerCharacter Target, Dictionary<string, int> DicDamageByType, StrikeRoll Roll, DamageReactions Reactions, int ReactionResistance)
         {
-            int Total = 0;
+            int Total = GetTraitWeakness(Target, DicDamageByType, Roll);
+            if (Roll.DealsSpellDamage)
+            {
+                int SpellResistance = Math.Max(Target.Combat.Resistance(DamageTypeGroups.Spells), Target.ActiveSpells.GetTimedResistance(DamageTypeGroups.Spells, Roll.ListStrikeMaterial));
+                ReactionResistance = Math.Max(ReactionResistance, SpellResistance);
+            }
+
             foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
             {
                 int Resistance = Math.Max(ReactionResistance, Reactions.GetResistance(Target, ActiveDamage.Key));
@@ -487,6 +547,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Math.Max(0, Total);
+        }
+
+        // The target's highest weakness to a trait of the spell that hurts it, as water or holy, when that trait isn't itself a type of damage. A trait the damage counts
+        // as made of is a material's weakness (ApplyResistance). 0 when nothing hurts it.
+        private static int GetTraitWeakness(PlayerCharacter Target, Dictionary<string, int> DicDamageByType, StrikeRoll Roll)
+        {
+            int DamageBeforeDefenses = 0;
+            foreach (int TypeDamage in DicDamageByType.Values)
+            {
+                DamageBeforeDefenses += TypeDamage;
+            }
+
+            if (DamageBeforeDefenses <= 0)
+            {
+                return 0;
+            }
+
+            int Highest = 0;
+            foreach (string SpellTraitPath in Roll.ListSpellTraitPath)
+            {
+                string TraitName = SaveEffect.GetTraitName(SpellTraitPath);
+                bool IsMaterial = Roll.ListStrikeMaterial != null && Roll.ListStrikeMaterial.Contains(TraitName);
+                if (!IsMaterial && !DamageTypeGroups.IsDamageType(TraitName))
+                {
+                    Highest = Math.Max(Highest, Target.Combat.Weakness(TraitName));
+                }
+            }
+
+            return Highest;
         }
 
         internal static int PacketAmount(DamagePacket Packet, int DieFace, bool Double)
@@ -633,17 +722,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creature takes a persistent damage against its defenses and the reactions to it. Returns the Hit Points it lost.
         public static int ApplyPersistentDamage(PlayerCharacter Who, DamagePacket Packet, Dictionary<string, int> DicDamageByType, DamageReactions Reactions, Skirmish Fight)
         {
-            int Amount = ApplyDamageDefenses(Who, DicDamageByType, new StrikeRoll(), Reactions, 0);
+            StrikeRoll PersistentRoll = new StrikeRoll();
+            PersistentRoll.DealsSpellDamage = Packet.IsSpellDamage;
+            PersistentRoll.IgnoresResistance = Packet.IgnoresResistance;
+            int Amount = ApplyDamageDefenses(Who, DicDamageByType, PersistentRoll, Reactions, 0);
             Amount = Reactions.ReduceDamage(Fight, Who, Amount);
             Amount = Reactions.RedirectDamage(Fight, Who, Amount);
+            // Out of an encounter, no sequence holds the damage for the reactions to it.
+            if (Fight == null)
+            {
+                return Hurt(Who, Amount, Packet.Nonlethal, Packet.Source);
+            }
+
             return Reactions.Hurt(Fight, new HurtEvent(Who, Packet.Source, Amount, Packet.Nonlethal, 1, 1, true, false));
         }
 
-        // A flat check of 15 or more ends the persistent damage once the creature took it. The countdown of a creature left without any stops.
+        // A flat check of 15 or more, or of the lower DC a spell gives the creature, ends the persistent damage once the creature took it.
         public static void EndPersistentDamageOnRecovery(PlayerCharacter Who, DamagePacket Packet, int Check)
         {
+            if (Check >= Who.ActiveSpells.GetPersistentCheckDifficulty(Packet.Type, PersistentCheckDifficulty))
+            {
+                EndPersistentDamage(Who, Packet);
+            }
+        }
+
+        // The worst persistent damage the creature takes among the types, separated by |, by its average each turn. Null for none.
+        public static DamagePacket GetWorstPersistentDamage(PlayerCharacter Who, string DamageTypes)
+        {
+            DamagePacket WorstDamage = null;
+            int WorstDoubleAverage = 0;
+            foreach (DamagePacket ActivePacket in Who.Combat.Persistent)
+            {
+                int DoubleAverage = (ActivePacket.Count * (ActivePacket.Faces + 1) + ActivePacket.Flat * 2) * ActivePacket.Multiplier / ActivePacket.Divisor;
+                if (DamageTypeGroups.CoversAny(DamageTypes, ActivePacket.Type) && (WorstDamage == null || DoubleAverage > WorstDoubleAverage))
+                {
+                    WorstDamage = ActivePacket;
+                    WorstDoubleAverage = DoubleAverage;
+                }
+            }
+
+            return WorstDamage;
+        }
+
+        // The persistent damage ends for the creature. The countdown of a creature left without any stops.
+        public static void EndPersistentDamage(PlayerCharacter Who, DamagePacket Packet)
+        {
             int PacketIndex = Who.Combat.Persistent.IndexOf(Packet);
-            if (Check >= 15 && PacketIndex >= 0)
+            if (PacketIndex >= 0)
             {
                 Who.Combat.RemovePersistentDamageAt(PacketIndex);
             }
@@ -671,18 +796,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // from a reaction or to all damage. Resistance to all damage reduces each type of a hit separately, so callers pass each type of damage on its own.
         public static int ApplyResistance(PlayerCharacter Target, string Type, int Damage, List<string> ListStrikeMaterial, int ReactionResistance, int ResistanceBypass)
         {
+            return ApplyResistance(Target, Type, Type, Damage, ListStrikeMaterial, ReactionResistance, ResistanceBypass);
+        }
+
+        // DefenseType is the type whose immunity and resistance of the target count, its own or another one the damage also is (GetWeakestDefenseType).
+        public static int ApplyResistance(PlayerCharacter Target, string Type, string DefenseType, int Damage, List<string> ListStrikeMaterial, int ReactionResistance,
+            int ResistanceBypass)
+        {
             if (Target == null || Damage <= 0)
             {
                 return Damage;
             }
 
-            if (Target.Combat.IsImmune(Type))
+            if (Target.Combat.IsImmune(DefenseType))
             {
                 return 0;
             }
 
             Damage += Target.Combat.Weakness(Type);
-            int Resistance = Math.Max(ReactionResistance, Target.Combat.Resistance(Type));
+            int Resistance = Math.Max(ReactionResistance, Target.Combat.Resistance(DefenseType));
             if (ListStrikeMaterial != null)
             {
                 foreach (string ActiveMaterial in ListStrikeMaterial)
@@ -702,8 +834,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Resistance = Math.Max(Resistance, Target.Combat.GetStanceResistance());
-            Resistance = Math.Max(Resistance, Target.ActiveSpells.GetTimedResistance(Type, ListStrikeMaterial));
+            Resistance = Math.Max(Resistance, Target.ActiveSpells.GetTimedResistance(DefenseType, ListStrikeMaterial));
+            Resistance -= Target.ActiveSpells.GetPenalty("Untyped", CharacterActiveSpells.ResistancesRoll);
             return Math.Max(0, Damage - Math.Max(0, Resistance - ResistanceBypass));
+        }
+
+        // The type whose immunity and resistance of the target count against the weapon damage of the roll: its own type, or the one of its other defense types
+        // that protects the target least.
+        public static string GetWeakestDefenseType(PlayerCharacter Target, StrikeRoll Roll)
+        {
+            string WeakestType = Roll.DamageType;
+            int LowestProtection = GetTypeProtection(Target, WeakestType, Roll.ListStrikeMaterial);
+            foreach (string DefenseType in Roll.ListDefenseType)
+            {
+                int Protection = GetTypeProtection(Target, DefenseType, Roll.ListStrikeMaterial);
+                if (Protection < LowestProtection)
+                {
+                    WeakestType = DefenseType;
+                    LowestProtection = Protection;
+                }
+            }
+
+            return WeakestType;
+        }
+
+        // The resistance of the target to damage of the type. An immunity protects more than any resistance.
+        private static int GetTypeProtection(PlayerCharacter Target, string DamageType, List<string> ListStrikeMaterial)
+        {
+            if (Target.Combat.IsImmune(DamageType))
+            {
+                return int.MaxValue;
+            }
+
+            return Math.Max(Target.Combat.Resistance(DamageType), Target.ActiveSpells.GetTimedResistance(DamageType, ListStrikeMaterial));
         }
 
         internal static void TryPersistentRecovery(PlayerCharacter Who, string Types, int Flat)
@@ -764,6 +927,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DamagePacket Packet = Roll.Packets[P];
                 if (Packet.When == "Persistent")
                 {
+                    Packet.IgnoresResistance = Roll.ListIgnoredResistanceType.Contains(Packet.Type);
                     AddPersistentPacket(Target, Packet, Roll.IsMagical, Roll.Who);
                 }
             }
@@ -774,6 +938,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // under the Persistent clock last as long as the first persistent damage attached.
         public static void RememberSpellPersistent(PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree, string DefaultWhen)
         {
+            foreach (DamagePacket InflictedPacket in Roll.Packets)
+            {
+                InflictedPacket.IsSpellDamage = true;
+            }
+
             List<RollCondition> ListLinkedCondition = new List<RollCondition>();
             foreach (RollCondition LinkedCondition in Roll.Conditions)
             {
@@ -867,7 +1036,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListLinkedCondition.Add(Packet.LinkedCondition);
             }
 
-            return AddPersistentPacket(Target, Packet, IsMagical, 1, 1, ListLinkedCondition, Source);
+            if (AddPersistentPacket(Target, Packet, IsMagical, 1, 1, ListLinkedCondition, Source))
+            {
+                return true;
+            }
+
+            // The creature inflicts again a damage it already inflicted: the condition lasts as long as that one.
+            foreach (DamagePacket ExistingPacket in Target.Combat.Persistent)
+            {
+                if (Packet.LinkedCondition != null && ExistingPacket.Type == Packet.Type && ExistingPacket.Source == Source)
+                {
+                    Target.Combat.TakeCondition(Packet.LinkedCondition, Source, ExistingPacket);
+                }
+            }
+
+            return false;
         }
 
         // The persistent damage replaces a smaller one of its type, and is refused when one as large is there. Its damage each turn is multiplied, then divided;
@@ -904,6 +1087,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Divisor = Divisor,
                 LastsWithCondition = Packet.LastsWithCondition,
                 Source = Source,
+                IsSpellDamage = Packet.IsSpellDamage,
+                IgnoresResistance = Packet.IgnoresResistance,
             };
             Target.Combat.Persistent.Add(Stored);
             foreach (RollCondition LinkedCondition in ListLinkedCondition)
@@ -951,27 +1136,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         /// <summary>
         /// The natural a creature's check keeps: a condition that gives misfortune on that roll (RollName: Attack, Perception or a skill, CheckEvent.GetRollName) has it
-        /// roll a second d20 and keep the worse (RollWithMisfortune).
+        /// roll a second d20 and keep the worse (RollWithMisfortune). A spell that gives it fortune has it keep the better, or cancels the misfortune.
         /// </summary>
         public static int RollCheckNatural(PlayerCharacter Creature, string RollName, int Natural)
         {
-            if (!EndMisfortuneConditions(Creature, RollName))
+            bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
+            bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
+            if (HasMisfortune)
             {
-                return Natural;
+                return RollWithMisfortune(Creature, Natural, Natural, HasFortune);
             }
 
-            return RollWithMisfortune(Creature, Natural, Natural, false);
+            if (HasFortune)
+            {
+                return RollWithFortune(Creature, Natural);
+            }
+
+            return Natural;
+        }
+
+        // The natural a roll keeps under the fortune of a spell: a second roll is made and the better one kept.
+        public static int RollWithFortune(PlayerCharacter Creature, int Natural)
+        {
+            int SecondNatural = RandomHelper.Next(20) + 1;
+            ReportFortune(Creature, new CombatLogLine().AddAction("Fortune").AddText(": ").AddCombatant(Creature).AddText(" rolls ").AddNumber(Natural).AddText(" and ")
+                .AddNumber(SecondNatural).AddText(" and keeps the better."));
+            return Math.Max(Natural, SecondNatural);
         }
 
         // Ends the conditions that give the creature misfortune on the roll until its next such roll; one can last for all its rolls. Returns whether one gave it.
         public static bool EndMisfortuneConditions(PlayerCharacter Creature, string RollName)
         {
-            bool IsSkill = RollName != "Attack" && RollName != "Perception";
             bool HasMisfortune = false;
             for (int C = Creature.Combat.Conditions.Count - 1; C >= 0; C--)
             {
                 ActiveCondition HeldCondition = Creature.Combat.Conditions[C];
-                if (BattleCondition.Listed(HeldCondition.Misfortune, RollName) || (IsSkill && BattleCondition.Listed(HeldCondition.Misfortune, "Skill")))
+                if (RollNames.Includes(HeldCondition.Misfortune, RollName))
                 {
                     HasMisfortune = true;
                     if (!HeldCondition.MisfortuneLasts)
@@ -992,18 +1192,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (UsesFortune)
             {
-                ReportMisfortune(Creature, new CombatLogLine().AddAction("Misfortune").AddText(" cancels ").AddCombatant(Creature).AddText("'s fortune."));
+                ReportFortune(Creature, new CombatLogLine().AddAction("Misfortune").AddText(" cancels ").AddCombatant(Creature).AddText("'s fortune."));
                 return RolledNatural;
             }
 
             int SecondNatural = RandomHelper.Next(20) + 1;
-            ReportMisfortune(Creature, new CombatLogLine().AddAction("Misfortune").AddText(": ").AddCombatant(Creature).AddText(" rolls ").AddNumber(Natural).AddText(" and ")
+            ReportFortune(Creature, new CombatLogLine().AddAction("Misfortune").AddText(": ").AddCombatant(Creature).AddText(" rolls ").AddNumber(Natural).AddText(" and ")
                 .AddNumber(SecondNatural).AddText(" and keeps the worse."));
             return Math.Min(Natural, SecondNatural);
         }
 
-        // In a fight, its log tells the misfortune. A check rolled outside a fight, as studying a spell, tells nothing.
-        private static void ReportMisfortune(PlayerCharacter Creature, CombatLogLine Line)
+        // In a fight, its log tells the fortune or the misfortune. A check rolled outside a fight, as studying a spell, tells nothing.
+        public static void ReportFortune(PlayerCharacter Creature, CombatLogLine Line)
         {
             if (Creature.Combat.CombatEncounter != null)
             {
@@ -1019,13 +1219,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             int KeptNatural = RollCheckNatural(Creature, CheckEvent.GetRollName(Kind, SkillName), Natural);
             StrikeDegree Degree = PracticeMath.Degree(KeptNatural, Bonus, Penalty, DC);
+            if (Kind == CheckEvent.CheckKinds.Skill && Degree < StrikeDegree.Success)
+            {
+                StrikeDegree NudgedDegree = PracticeMath.Degree(KeptNatural, Bonus + Creature.ActiveSpells.GetRollNudge(SkillName), Penalty, DC);
+                if (NudgedDegree > Degree)
+                {
+                    Degree = NudgedDegree;
+                    Creature.ActiveSpells.SpendRollNudge(SkillName);
+                }
+            }
+
             OfferCheckResult(new CheckEvent(Creature, Kind, SkillName, Degree));
             return Degree;
         }
 
-        // In a fight, the other creatures are asked about the result of the creature's check (Check Result).
+        // In a fight, the creatures are asked about the result of the creature's check (Check Result). The spells that lasted until that check end.
         public static void OfferCheckResult(CheckEvent Check)
         {
+            Check.Creature.ActiveSpells.EndSpellsForRoll(CheckEvent.GetRollName(Check.Kind, Check.SkillName));
             if (Check.Creature.Combat.CombatEncounter != null)
             {
                 Check.Creature.Combat.CombatEncounter.Fight.OfferCheckResult(Check);
@@ -1195,6 +1406,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int DyingAfterHurt = GetDyingAfterHurt(Target, Hurt.DyingIncrease, WasAlive);
             Target.Combat.EndConditionsOnDamage(Hurt.AllowsDamageFlatCheck);
             Hurt.DamageDealt = Damage;
+            if (Hurt.Source != null && Damage > 0)
+            {
+                Hurt.Source.Combat.NoteHurt(Target);
+            }
+
             if (Hurt.DeathCause == CreatureDeath.DeathCauses.MassiveDamage)
             {
                 Target.Combat.TempHP = 0;
@@ -1213,7 +1429,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (WasAlive && Hurt.MinimumHitPoints > 0)
             {
-                Left = Math.Max(0, Math.Min(Left, Target.CurrentHP - Hurt.MinimumHitPoints));
+                int DamageLimit = Math.Max(0, Target.CurrentHP - Hurt.MinimumHitPoints);
+                Hurt.AbsorbedDamage = Math.Max(0, Left - DamageLimit);
+                Left = Math.Min(Left, DamageLimit);
             }
 
             if (Hurt.Nonlethal && WasAlive && Left >= Target.CurrentHP)
@@ -1247,6 +1465,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Target.Combat.DyingValue = DyingAfterHurt;
+            Target.Combat.HasBeenDying = true;
             Target.Orders.EnterIncapacitated();
         }
 
@@ -1261,6 +1480,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Target.Combat.DyingValue = GetMaximumDying(Target);
+            Target.Combat.HasBeenDying = true;
             Target.Combat.DyingRecoveryRemaining = 0;
             Target.Orders.EnterIncapacitated();
         }
@@ -1393,14 +1613,61 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ActivateStrikeSkills(DamageTrait.ListActiveSkill, Roll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
         }
 
-        internal static void RunFeatDamage(List<Feat> ListFeat, StrikeRoll Roll)
+        // Runs every skill that acts on a Strike at one of its moments: those of the weapon's traits, of the attacker's combat traits, feats and class, of the spells
+        // that affect the attacker, then of the traits the Strike got since, as the runes one of those spells put on the weapon.
+        // Target is the creature the Strike is made at, or the one that took its hit. Null for a Strike at a thing.
+        public static void PlayStrikeMoment(Skirmish Fight, PlayerCharacter Target, StrikeRoll Roll, string MomentRequirementName)
         {
-            foreach (Feat ActiveFeat in ListFeat)
+            PlayerCharacter Attacker = Roll.Who;
+            PlayTraitStrikeMoment(Roll.Weapon.ListTraits, Fight, Target, Roll, MomentRequirementName);
+            PlayTraitStrikeMoment(Attacker.Combat.ListCombatTrait, Fight, Target, Roll, MomentRequirementName);
+            foreach (Feat ActiveFeat in Attacker.ListFeat)
             {
-                ActivateStrikeSkills(ActiveFeat.ListActiveSkill, Roll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
+                ActivateStrikeMomentSkills(ActiveFeat.ListActiveSkill, Fight, Target, Roll, MomentRequirementName);
+            }
+
+            foreach (Feat GrantedFeat in Attacker.ActiveSpells.GetGrantedFeats())
+            {
+                ActivateStrikeMomentSkills(GrantedFeat.ListActiveSkill, Fight, Target, Roll, MomentRequirementName);
+            }
+
+            PlayTraitStrikeMoment(Attacker.Class.ListTraits, Fight, Target, Roll, MomentRequirementName);
+            Attacker.ActiveSpells.PlayStrikeMoment(Fight, Target, Roll, MomentRequirementName);
+            PlayTraitStrikeMoment(Roll.ListAddedTrait, Fight, Target, Roll, MomentRequirementName);
+        }
+
+        public static void PlayTraitStrikeMoment(List<Trait> ListTrait, Skirmish Fight, PlayerCharacter Target, StrikeRoll Roll, string MomentRequirementName)
+        {
+            if (ListTrait == null)
+            {
+                return;
+            }
+
+            foreach (Trait ActiveTrait in ListTrait)
+            {
+                if (ActiveTrait != null)
+                {
+                    ActivateStrikeMomentSkills(ActiveTrait.ListActiveSkill, Fight, Target, Roll, MomentRequirementName);
+                }
             }
         }
 
+        // The skills of one source act at a moment of a Strike, for the attacker and against its target.
+        public static void ActivateStrikeMomentSkills(List<BaseAutomaticSkill> ListStrikeSkill, Skirmish Fight, PlayerCharacter Target, StrikeRoll Roll, string MomentRequirementName)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            foreach (BaseAutomaticSkill ActiveSkill in ListStrikeSkill)
+            {
+                // Written before each skill: an effect can start another strike.
+                BattleContext.Self = Roll.Who;
+                BattleContext.Opponent = Target;
+                BattleContext.Roll = Roll;
+                BattleContext.Fight = Fight;
+                ActiveSkill.AddSkillEffectsToTarget(MomentRequirementName);
+            }
+        }
+
+        // The skills of a weapon's traits on their own, for a roll with no fight around it.
         private static void ActivateStrikeSkills(List<BaseAutomaticSkill> ListStrikeSkill, StrikeRoll Roll, string RequirementName)
         {
             LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
@@ -1411,46 +1678,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BattleContext.Opponent = null;
                 BattleContext.Roll = Roll;
                 ActiveSkill.AddSkillEffectsToTarget(RequirementName);
-            }
-        }
-
-        internal static void RunStrikeHitEffects(List<Trait> ListTrait, Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, StrikeRoll Roll)
-        {
-            if (ListTrait == null)
-            {
-                return;
-            }
-
-            foreach (Trait ActiveTrait in ListTrait)
-            {
-                if (ActiveTrait == null)
-                {
-                    continue;
-                }
-
-                ActivateStrikeHitSkills(ActiveTrait.ListActiveSkill, Fight, Attacker, Target, Roll);
-            }
-        }
-
-        internal static void RunFeatStrikeHitEffects(List<Feat> ListFeat, Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, StrikeRoll Roll)
-        {
-            foreach (Feat ActiveFeat in ListFeat)
-            {
-                ActivateStrikeHitSkills(ActiveFeat.ListActiveSkill, Fight, Attacker, Target, Roll);
-            }
-        }
-
-        private static void ActivateStrikeHitSkills(List<BaseAutomaticSkill> ListStrikeHitSkill, Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, StrikeRoll Roll)
-        {
-            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
-            foreach (BaseAutomaticSkill ActiveSkill in ListStrikeHitSkill)
-            {
-                // Written before each skill: an effect can start another strike.
-                BattleContext.Self = Attacker;
-                BattleContext.Opponent = Target;
-                BattleContext.Roll = Roll;
-                BattleContext.Fight = Fight;
-                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterStrikeHitRequirementName);
             }
         }
 
@@ -1473,14 +1700,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal static void RunFeats(List<Feat> ListFeat, StrikeRoll Roll)
-        {
-            foreach (Feat ActiveFeat in ListFeat)
-            {
-                ActivateStrikeSkills(ActiveFeat.ListActiveSkill, Roll, LifeSimRequirement.BeforeStrikeRollRequirementName);
-            }
-        }
-
         internal static Weapon CopyWeapon(Weapon Source)
         {
             if (Source == null)
@@ -1492,6 +1711,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Copy.Name = Source.Name;
             Copy.Damage = Source.Damage;
             Copy.DamageType = Source.DamageType;
+            Copy.ConfiguredDamageType = Source.ConfiguredDamageType;
             Copy.WeaponType = Source.WeaponType;
             Copy.WeaponCategory = Source.WeaponCategory;
             Copy.WeaponGroup = Source.WeaponGroup;

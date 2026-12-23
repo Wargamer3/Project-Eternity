@@ -31,6 +31,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int TypeGeoramaMaterial = 20;
         public const int TypeGiftBox = 28;
         public const int TypeFish = 30;
+        public const int TypeLure = 32;
         public const int TypeMonsterDrop = 34;
         public const int TypeBoiled = 35;
 
@@ -38,6 +39,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// ITEM_ATTRIBUTE_TRUSH: the item can be thrown away; ITEM_ATTRIBUTE_UNIQUE: an item held no more than max_num times, picked up or not.
         /// </summary>
         public const int AttributeTrush = 0x1;
+        public const int AttributeBait = 0x4;
         public const int AttributeUnique = 0x40;
 
         /// <summary>

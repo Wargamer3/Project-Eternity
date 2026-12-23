@@ -138,7 +138,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawString(fntText, ListChoice[C], new Vector2(Box.X + ChoiceTextX * Ratio, ChoiceY + ChoiceHeight * Ratio / 2 - fntText.LineSpacing / 2), ColorText);
             }
 
-            MenuHelper.DrawFingerIcon(g, new Vector2(Box.X + CursorX * Ratio, FirstChoiceY + (CursorOffsetY + CursorIndex * ChoiceHeight) * Ratio));
+            MenuHelper.DrawFingerIcon(g, new Vector2(Box.X + CursorX * Ratio, FirstChoiceY + (CursorOffsetY + CursorIndex * ChoiceHeight) * Ratio), 2 * Ratio);
         }
     }
 }

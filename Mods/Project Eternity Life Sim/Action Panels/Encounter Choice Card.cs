@@ -45,15 +45,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A Strike with Attack: one action, the weapon's damage, how far it reaches and its traits.
-        public static EncounterChoiceCard CreateStrike(OverworldEncounter Encounter, PlayerCharacter Character, Weapon Attack, string Description)
+        public static EncounterChoiceCard CreateStrike(OverworldEncounter Encounter, PlayerCharacter Character, Weapon Attack, StrikeChoice Choice, string Description)
         {
             if (Attack == null)
             {
                 return CreatePlain(Costs.Actions, 1, Description);
             }
 
-            string Reach = Math.Round(Encounter.GetStrikeRange(Character, Attack) / PracticeMath.ToUnits(1f)) + " ft";
-            return new EncounterChoiceCard(Costs.Actions, 1, Attack.Damage, Reach, JoinTraits(Attack.ListTraits), Description);
+            string Reach = Math.Round(Encounter.GetStrikeRange(Character, Attack, Choice) / PracticeMath.ToUnits(1f)) + " ft";
+            string ShotsLeft = Attack.Load.GetDescription();
+            if (ShotsLeft.Length > 0)
+            {
+                ShotsLeft = " " + ShotsLeft;
+            }
+
+            return new EncounterChoiceCard(Costs.Actions, 1, GetDamageText(Character, Attack, Choice), Reach, JoinTraits(Attack.ListTraits), Description + ShotsLeft);
+        }
+
+        // The damage of the weapon, with the die its traits give it now, as the larger one of a bastard sword held in both hands.
+        private static string GetDamageText(PlayerCharacter Character, Weapon Attack, StrikeChoice Choice)
+        {
+            StrikeRoll Roll = PracticeMath.Prepare(Character, Attack, 0, 0, false, 0f);
+            Roll.FiresAllBarrels = Choice.FiresAllBarrels;
+            int WeaponDie = Roll.DiceFaces;
+            LifeSimCombatOperations.RunTraits(Attack.ListTraits, Roll);
+            if (Roll.DiceFaces == WeaponDie)
+            {
+                return Attack.Damage;
+            }
+
+            return Attack.Damage.Replace("d" + WeaponDie, "d" + Roll.DiceFaces);
         }
 
         public static string JoinTraits(List<Trait> ListTrait)

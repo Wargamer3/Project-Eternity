@@ -36,10 +36,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Companion.Movement.SetPosition(Landing);
+            Companion.Movement.PlaceAt(Landing);
             LastingSpell.CarriedCompanion = Companion;
             LastingSpell.Carrier = Creature;
             LastingSpell.CarrierPosition = Creature.Position;
+            LastingSpell.CarrierFrame = CombatFrame.FrameOf(Creature);
             Encounter.Fight.ReportOutcome(new CombatLogLine().AddCombatant(Companion).AddText(" flies to ").AddCombatant(Creature).AddText(" and lands on its back."));
         }
 
@@ -50,14 +51,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (ActiveSpell AffectingSpell in Carrier.ActiveSpells.GetAffectingSpells())
                 {
-                    if (AffectingSpell.Carrier != Carrier || AffectingSpell.CarriedCompanion.CurrentHP <= 0 || Carrier.Position == AffectingSpell.CarrierPosition)
+                    if (AffectingSpell.Carrier != Carrier || AffectingSpell.CarriedCompanion.CurrentHP <= 0)
+                    {
+                        continue;
+                    }
+
+                    Vector3 PreviousPosition = CombatFrame.PointForCreature(Carrier, AffectingSpell.CarrierPosition, AffectingSpell.CarrierFrame);
+                    if (Carrier.Position == PreviousPosition)
                     {
                         continue;
                     }
 
                     PlayerCharacter Companion = AffectingSpell.CarriedCompanion;
-                    Companion.Movement.SetPosition(Companion.Position + Carrier.Position - AffectingSpell.CarrierPosition);
+                    Companion.Movement.PlaceAt(Companion.Position + Carrier.Position - PreviousPosition);
                     AffectingSpell.CarrierPosition = Carrier.Position;
+                    AffectingSpell.CarrierFrame = CombatFrame.FrameOf(Carrier);
                 }
             }
         }

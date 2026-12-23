@@ -481,7 +481,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private static void DrawBar(CustomSpriteBatch g, BrightSkyInterface Interface, int Shift)
         {
-            Interface.FillBox(g, Shift, BarY, ScreenWidth, BarHeight, BrightSkyInterface.GetColor(0, 0x28, 0xA0, 0x40));
+            Interface.FillBox(g, Shift, BarY, ScreenWidth, BarHeight, BrightSkyInterface.GetPlainColor(0, 0x28, 0xA0, 0x40));
             Interface.FillBox(g, Shift + LeftEdgeX, BarY, LeftEdgeWidth, BarHeight, BrightSkyInterface.GetColor(0xFF, 0xFF, 0xFF, 0x20));
             Interface.FillBox(g, Shift + RightEdgeX, BarY, RightEdgeWidth, BarHeight, BrightSkyInterface.GetColor(0xFF, 0xFF, 0xFF, 0x20));
         }

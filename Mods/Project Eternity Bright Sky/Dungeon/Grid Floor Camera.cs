@@ -52,8 +52,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float FarHeight = 10f;
         private const float MaximumHeight = 40f;
         private const float FirstMinimumHeight = -15f;
-        private const float RestMaximumHeight = 20f;
+        private const float FirstRestMaximumHeight = 20f;
         private const float GroundSpace = 25f;
+        private const float FrontTargetHeight = 15f;
+        private const float FrontRise = 5f;
 
         /// <summary>
         /// DNG_BATTLE_AREA::camera_mode (_SET_CAMERA_MODE): the usual camera, one that keeps the boss in the picture behind the player, and the usual one
@@ -155,6 +157,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The least height the player may lower the eye to, which is also the least it rests at.
         /// </summary>
         private float MinimumHeight;
+        private float NearRise;
+        private float FarRise;
+        private float HighestHeight;
+        private float RestMaximumHeight;
+
+        /// <summary>
+        /// The camera parameters of the place while the fishing has its own (CameraInfo).
+        /// </summary>
+        private bool IsViewChanged;
+        private float KeptMinimumDistance;
+        private float KeptMaximumDistance;
+        private float KeptMinimumHeight;
+        private float KeptHeight;
+
+        /// <summary>
+        /// CAMERA_ROT_CANCEL_AUTO_MOVE, and no_check: the eye stays where it is sent, whatever stands before it.
+        /// </summary>
+        public bool IsAutoMoveCancelled;
+        private bool IsCheckCancelled;
 
         /// <summary>
         /// The eye's height over the point it looks at, which the controller raises and lowers (CameraCtrlParam's height).
@@ -212,6 +233,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.MaximumDistance = MaximumDistance;
             this.AspectRatio = AspectRatio;
             MinimumHeight = FirstMinimumHeight;
+            IsViewChanged = false;
+            IsAutoMoveCancelled = false;
+            SetRises(NearHeight, FarHeight, MaximumHeight, FirstRestMaximumHeight);
             ActiveNearPlane = NearPlane;
             ActiveFarPlane = FarPlane;
             SetProjection(ProjectionScale);
@@ -246,7 +270,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Reset(PlayerPosition, 0f);
             NextPosition = NextTarget + new Vector3((float)Math.Sin(Angle) * Distance, FollowHeight, (float)Math.Cos(Angle) * Distance);
             Position = NextPosition;
-            Height = MathHelper.Clamp(FollowHeight, MinimumHeight, MaximumHeight);
+            Height = MathHelper.Clamp(FollowHeight, MinimumHeight, HighestHeight);
             View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
         }
 
@@ -265,7 +289,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Position = NextPosition;
             Target = NextTarget;
             MinimumHeight = FirstMinimumHeight;
-            Height = MathHelper.Clamp(NextPosition.Y - NextTarget.Y, MinimumHeight, MaximumHeight);
+            Height = MathHelper.Clamp(NextPosition.Y - NextTarget.Y, MinimumHeight, HighestHeight);
             IsRotatingBack = false;
             RotBackAngle = 0f;
             View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
@@ -372,6 +396,95 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void LowerHeights()
         {
             MinimumHeight = LowMinimumHeight;
+        }
+
+        private void SetRises(float NewNearRise, float NewFarRise, float NewHighestHeight, float NewRestMaximumHeight)
+        {
+            NearRise = NewNearRise;
+            FarRise = NewFarRise;
+            HighestHeight = NewHighestHeight;
+            RestMaximumHeight = NewRestMaximumHeight;
+            IsCheckCancelled = false;
+        }
+
+        private void KeepView()
+        {
+            if (IsViewChanged)
+            {
+                return;
+            }
+
+            IsViewChanged = true;
+            KeptMinimumDistance = MinimumDistance;
+            KeptMaximumDistance = MaximumDistance;
+            KeptMinimumHeight = MinimumHeight;
+            KeptHeight = Height;
+        }
+
+        /// <summary>
+        /// The fishing's view: the eye at one distance of what it follows, that much over it.
+        /// </summary>
+        public void SetView(float Distance, float Rise)
+        {
+            KeepView();
+            MinimumDistance = Distance;
+            MaximumDistance = Distance;
+            NearRise = Rise;
+            FarRise = Rise;
+        }
+
+        /// <summary>
+        /// SetFixDist, SetFixHeight and no_check: the float seen from over it.
+        /// </summary>
+        public void SetFixedView(float Distance, float FixedHeight)
+        {
+            KeepView();
+            MinimumDistance = Distance;
+            MaximumDistance = Distance;
+            MinimumHeight = FixedHeight;
+            SetRises(FixedHeight, FixedHeight, FixedHeight, FixedHeight);
+            IsCheckCancelled = true;
+        }
+
+        /// <summary>
+        /// The parameters the place had back.
+        /// </summary>
+        public void ResetView()
+        {
+            if (!IsViewChanged)
+            {
+                return;
+            }
+
+            IsViewChanged = false;
+            MinimumDistance = KeptMinimumDistance;
+            MaximumDistance = KeptMaximumDistance;
+            MinimumHeight = KeptMinimumHeight;
+            Height = KeptHeight;
+            SetRises(NearHeight, FarHeight, MaximumHeight, FirstRestMaximumHeight);
+        }
+
+        /// <summary>
+        /// Rotate: turns where the eye is going around what it looks at.
+        /// </summary>
+        public void TurnBy(float Angle)
+        {
+            Rotate(Angle);
+        }
+
+        /// <summary>
+        /// The eye at once in front of the character, a little over its chest, as far as it stood (FalseLoop and SuccessLoop).
+        /// </summary>
+        public void ShowFront(Vector3 PlayerPosition, float Angle)
+        {
+            LastPlayerPosition = PlayerPosition;
+            IsRotatingBack = false;
+            NextTarget = PlayerPosition + new Vector3(0f, FrontTargetHeight, 0f);
+            NextPosition.Y = NextTarget.Y + FrontRise;
+            SetRotate(Angle);
+            Position = NextPosition;
+            Target = NextTarget;
+            View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
         }
 
         /// <summary>
@@ -569,7 +682,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Rotate(ScaledTurn);
             }
 
-            Height = MathHelper.Clamp(Height + Rise, MinimumHeight, MaximumHeight);
+            Height = MathHelper.Clamp(Height + Rise, MinimumHeight, HighestHeight);
             if (Rise == 0f)
             {
                 if (MinimumHeight > Height)
@@ -583,8 +696,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            float Ratio = (Distance - MinimumDistance) / (MaximumDistance - MinimumDistance);
-            Correction.Y = NearHeight + Ratio * (FarHeight - NearHeight);
+            float Ratio = 0f;
+            if (MaximumDistance > MinimumDistance)
+            {
+                Ratio = (Distance - MinimumDistance) / (MaximumDistance - MinimumDistance);
+            }
+
+            Correction.Y = NearRise + Ratio * (FarRise - NearRise);
             NextPosition.Y = NextTarget.Y + Height;
             NextPosition += Correction;
 
@@ -598,9 +716,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            if (IsCheckCancelled)
+            {
+                return;
+            }
+
             CheckGround();
             CheckCollision();
-            if (ScaledTurn == 0f)
+            if (ScaledTurn == 0f && !IsAutoMoveCancelled)
             {
                 AutoMove();
             }
@@ -668,7 +791,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void CheckGround()
         {
             Vector3 CheckTarget = GetCheckTarget();
-            Vector3 LineHigh = new Vector3(NextPosition.X, CheckTarget.Y + MaximumHeight + GroundProbeRise, NextPosition.Z);
+            Vector3 LineHigh = new Vector3(NextPosition.X, CheckTarget.Y + HighestHeight + GroundProbeRise, NextPosition.Z);
             Vector3 LineLow = new Vector3(NextPosition.X, CheckTarget.Y + MinimumHeight - GroundSpace, NextPosition.Z);
             float Top = LineHigh.Y;
             float Bottom = LineLow.Y;

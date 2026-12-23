@@ -63,7 +63,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Cedric's shop is entered in the morning, the hour its first scene sets.
         /// </summary>
         private const int MorningHour = 7;
-        private const int TownCellCount = 40;
+        private const int TownCellCount = 56;
         private const float TownDrawDistance = 100000f;
         private const string TrainFolder = "map/cmn/trn";
         private const string TrainName = "train";
@@ -156,23 +156,68 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string VeniccioName = "Veniccio";
 
         /// <summary>
-        /// Those of the stations who take the party away, Borneo, and the flags of the story that let the train go and that tell it left.
+        /// Heim Rada: its station, the ship over it, the village with the way to Mount Gundor, and what a hundred years make of it, the Gundorada Workshop
+        /// with its three shops and its Operations Room, and Paznos, whose bridge the scripts call by a second name too.
+        /// </summary>
+        public const int HeimRadaStationMap = 87;
+        public const int HeimRadaMap = 3;
+        public const int HeimRadaSceneMap = 85;
+        public const int WorkshopMap = 102;
+        public const int WorkshopWeaponsMap = 143;
+        public const int WorkshopPartsMap = 144;
+        public const int WorkshopToolsMap = 156;
+        public const int OperationsRoomMap = 107;
+        public const int PaznosBridgeMap = 105;
+        private const int PaznosDeckMap = 104;
+        private const int PaznosBattleMap = 153;
+        private const int HeimRadaVillageEvent = 550;
+        public const string PaznosBridgeName = "s30";
+        public const string PaznosBridgeOtherName = "f30";
+        private const string WorkshopAmbience = "SR_255";
+        private const int WorkshopMusic = 154;
+        private const string HeimRadaAmbience = "SR_250";
+        private const int HeimRadaMusic = 4;
+        private const string HeimRadaName = "Heim Rada";
+        public const int HeimRadaArrivalFlag = 500;
+
+        /// <summary>
+        /// What Ixion, the train of time, goes to: the stonehenge of Kazarov, the stop of the Moon Flower Palace in the present, in the past and once it is
+        /// restored, the palace the party builds and its foyer, the first floor of the dungeon. Its own two cars are maps too.
+        /// </summary>
+        public const int StonehengeMap = 103;
+        public const int PalaceYardMap = 187;
+        public const int PalaceStopMap = 72;
+        public const int PastPalaceStopMap = 76;
+        public const int RestoredPalaceStopMap = 155;
+        public const int PalaceMap = 4;
+        public const int FoyerMap = 109;
+        public const int IxionEngineMap = 108;
+        public const int IxionGuestMap = 120;
+        private const string IxionFolder = "map/cmn/trn2";
+        private const string IxionName = "s36";
+        private const int PalaceMusic = 21;
+
+        /// <summary>
+        /// The finished rooms of the palace's floors.
+        /// </summary>
+        public const int GardenMap = 127;
+        public const int ChamberDoorMap = 128;
+        public const int AlexandraRoomMap = 129;
+
+        /// <summary>
+        /// Those of the stations who take the party away, Borneo, and the flags of the story that let the train go and that tell it left,
+        /// for every station but the last.
         /// </summary>
         public const int BorneoAtSindain = 8;
         public const int BorneoAtBalance = 24;
-        private static readonly int[] ArrayStationMap = { SindainMap, BalanceStationMap, VeniccioStationMap };
+        private static readonly int[] ArrayStationMap = { SindainMap, BalanceStationMap, VeniccioStationMap, HeimRadaStationMap };
         private static readonly int[] ArrayTrainReadyFlag = { 280, 372, 448 };
         private static readonly int[] ArrayTrainGoneFlag = { 283, 360, 452 };
 
         /// <summary>
-        /// The flag of the arrival at each station, which the train goes to from then on.
-        /// </summary>
-        private static readonly int[] ArrayArrivalFlag = { 283, BalanceArrivalFlag, 400 };
-
-        /// <summary>
         /// The last station the game has a way on from here.
         /// </summary>
-        private const int LastStationMap = VeniccioStationMap;
+        private const int LastStationMap = HeimRadaStationMap;
 
         /// <summary>
         /// Who keeps the Chinese Stand of Balance Valley.
@@ -199,6 +244,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int WoodFloorMap = 57;
         private const int CanyonFloorMap = 58;
         private const int CaveFloorMap = 64;
+        private const int VolcanoFloorMap = 79;
+        private const int PalaceFloorMap = 97;
+        private const int MineFloorMap = 160;
 
         /// <summary>
         /// The program of a map when the party only walks in it, which a way into it without a program starts.
@@ -246,7 +294,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The rooms with event boxes in a .cfg beside their .map.
         /// </summary>
         private static readonly int[] ArrayEventFileMap = { ShopMap, ReservoirMap, SwampMap, SindainMap, VillageMap, BalanceStationMap, BalanceMap, LinHouseMap, MoonPalaceMap,
-            VeniccioMap };
+            VeniccioMap, HeimRadaStationMap, HeimRadaMap, WorkshopMap, PaznosBridgeMap, PastPalaceStopMap, FoyerMap, PalaceMap,
+            TownMap, PalmBrinksRoom.StationMap, 28, 30, 31, 32, 36, 37, 38, 44, 48, 49, 50, 51 };
 
         public readonly int MapNumber;
 
@@ -328,6 +377,91 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             new TownRoom(SecondLabMap, LabFolder, "f03i0302", new string[] { "f03i0302" }, LabAmbience, LabMusic, string.Empty, string.Empty, NoonHour, EveryEvent, "Lab 2"),
             new TownRoom(ThirdLabMap, LabFolder, "f03i0303", new string[] { "f03i0303" }, LabAmbience, LabMusic, string.Empty, string.Empty, NoonHour, EveryEvent, "Lab 3"),
             new TownRoom(FourthLabMap, LabFolder, "f03i0304", new string[] { "f03i0304" }, LabAmbience, LabMusic, string.Empty, string.Empty, NoonHour, EveryEvent, "Lab 4"),
+            new TownRoom(HeimRadaStationMap, "map/s/s10", "s10", new string[] { "s10" }, HeimRadaAmbience, HeimRadaMusic, TrainFolder, TrainName, NoonHour,
+                HeimRadaVillageEvent, "Heim Rada Stop"),
+            new TownRoom(HeimRadaMap, "map/g/g04", "g04", new string[] { "g04" }, HeimRadaAmbience, HeimRadaMusic, VillageCommonFolder, VillageCommonName, NoonHour,
+                EveryEvent, HeimRadaName),
+            new TownRoom(HeimRadaSceneMap, "map/s/s41", "s41", new string[] { "s41" }, HeimRadaAmbience, ActionMusic.NoMusic, "map/cmn/bs", "battleship01", NoonHour,
+                NoEvent, HeimRadaName),
+            new TownRoom(WorkshopMap, "map/f/f04", "f04", new string[] { "f04" }, WorkshopAmbience, WorkshopMusic, string.Empty, string.Empty, NoonHour, EveryEvent,
+                "Gundorada Workshop"),
+            new TownRoom(WorkshopWeaponsMap, "map/f/f04/i03", "f04i03", new string[] { "f04i03" }, WorkshopAmbience, WorkshopMusic, string.Empty, string.Empty,
+                NoonHour, EveryEvent, "G-WEAPONS"),
+            new TownRoom(WorkshopPartsMap, "map/f/f04/i04", "f04i04", new string[] { "f04i04" }, WorkshopAmbience, WorkshopMusic, string.Empty, string.Empty,
+                NoonHour, EveryEvent, "G-PARTS"),
+            new TownRoom(WorkshopToolsMap, "map/f/f04/i05", "f04i05", new string[] { "f04i05" }, WorkshopAmbience, WorkshopMusic, string.Empty, string.Empty,
+                NoonHour, EveryEvent, "G-TOOLS"),
+            new TownRoom(OperationsRoomMap, "map/s/s39", "s39", new string[] { "s39" }, "SR_256", WorkshopMusic, string.Empty, string.Empty, NoonHour, EveryEvent,
+                "Operations Room"),
+            new TownRoom(PaznosBridgeMap, "map/s/s30", PaznosBridgeName, new string[] { PaznosBridgeName }, "SR_258", WorkshopMusic, string.Empty, string.Empty,
+                NoonHour, EveryEvent, "Paznos (Bridge)"),
+            new TownRoom(PaznosDeckMap, "map/s/s29", "s29", new string[] { "s29" }, "SR_257", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour, NoEvent,
+                "Paznos (Observatory)"),
+            new TownRoom(PaznosBattleMap, "map/s/s55", "s55", new string[] { "s55" }, string.Empty, ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Paznos"),
+            new TownRoom(PalaceMap, "map/g/g05", "g05", new string[] { "g05" }, "SR_270", 6, string.Empty, string.Empty, NoonHour,
+                EveryEvent, "Moon Flower Palace"),
+            new TownRoom(StonehengeMap, "map/s/s11", "s11", new string[] { "s11" }, "SR_160", 5, IxionFolder, IxionName, NoonHour,
+                EveryEvent, "Kazarov Stonehenge"),
+            new TownRoom(PalaceStopMap, "map/s/s12", "s12", new string[] { "s12" }, "SR_272", PalaceMusic, IxionFolder, IxionName, NoonHour,
+                EveryEvent, "Moon Flower Palace Stop"),
+            new TownRoom(PastPalaceStopMap, "map/s/s31", "s31", new string[] { "s31" }, "SR_271", PalaceMusic, IxionFolder, IxionName, NoonHour,
+                EveryEvent, "Moon Flower Palace Stop"),
+            new TownRoom(RestoredPalaceStopMap, "map/s/s34", "s34", new string[] { "s34" }, "SR_273", PalaceMusic, IxionFolder, IxionName, NoonHour,
+                EveryEvent, "Moon Flower Palace Stop"),
+            new TownRoom(188, "map/s/s71", "s71", new string[] { "s71" }, "SR_272", ActionMusic.NoMusic, IxionFolder, IxionName, NoonHour,
+                NoEvent, "Moon Flower Palace Stop"),
+            new TownRoom(78, "map/s/s35", "s35", new string[] { "s35" }, "SR_273", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Moon Flower Palace Surfacing"),
+            new TownRoom(IxionEngineMap, "map/s/s37", "s37", new string[] { "s37" }, "SR_310", 55, string.Empty, string.Empty, NoonHour,
+                EveryEvent, "Ixion (Engine Room)"),
+            new TownRoom(IxionGuestMap, "map/s/s38", "s38", new string[] { "s38" }, "SR_310", 55, string.Empty, string.Empty, NoonHour,
+                EveryEvent, "Ixion (Guest Room)"),
+            new TownRoom(131, "map/s/s53", "s53", new string[] { "s53" }, "SR_248", ActionMusic.NoMusic, IxionFolder, IxionName, NoonHour,
+                NoEvent, "Central Lab (Event)"),
+            new TownRoom(158, "map/s/s58", "s58", new string[] { "s58" }, "SR_311", ActionMusic.NoMusic, IxionFolder, IxionName, NoonHour,
+                NoEvent, "Subdimension"),
+            new TownRoom(159, "map/s/s59", "s59", new string[] { "s59" }, "SR_245", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Luna Lab"),
+            new TownRoom(FoyerMap, "map/d/d06/e01", "d06e01", new string[] { "d06e01" }, "SR_170", PalaceMusic, string.Empty, string.Empty, NoonHour,
+                EveryEvent, "Flower Palace Foyer"),
+            new TownRoom(126, "map/s/s44", "s44", new string[] { "s44" }, string.Empty, ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Moon Flower Palace"),
+            new TownRoom(150, "map/s/s32", "s32", new string[] { "s32" }, string.Empty, ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Moon Flower Palace vs Paznos"),
+            new TownRoom(177, "map/s/s65", "s65", new string[] { "s65" }, "SR_270", 6, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Moon Flower Palace"),
+            new TownRoom(179, "map/s/s66", "s66", new string[] { "s66" }, "SR_160", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Kazarov Stonehenge"),
+            new TownRoom(180, "map/s/s67", "s67", new string[] { "s67" }, "SR_176", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Palace Terrace"),
+            new TownRoom(186, "map/s/s68", "s68", new string[] { "s68" }, "SR_272", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Moon Flower Palace"),
+            new TownRoom(PalaceYardMap, "map/s/s70", "s70", new string[] { "s70" }, "SR_272", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Moon Flower Palace"),
+            PalmBrinksRoom.CreateTown(),
+            new PalmBrinksRoom(28, "map/i/i01/h02", "i01h02", PalmBrinksRoom.HouseMusic, "Polly's Bakery"),
+            new PalmBrinksRoom(30, "map/i/i01/h04", "i01h04", PalmBrinksRoom.HouseMusic, "Weapon Shop"),
+            new PalmBrinksRoom(31, "map/i/i01/h05", "i01h05", PalmBrinksRoom.HouseMusic, "Morton's Sundries"),
+            new PalmBrinksRoom(32, "map/i/i01/h06", "i01h06", PalmBrinksRoom.HouseMusic, "Police Station"),
+            new PalmBrinksRoom(33, "map/i/i01/h07", "i01h07", PalmBrinksRoom.ChurchMusic, "Church"),
+            new PalmBrinksRoom(36, "map/i/i02/h03", "i02h03", PalmBrinksRoom.HouseMusic, "Bar"),
+            new PalmBrinksRoom(37, "map/i/i03/h01", "i03h01", PalmBrinksRoom.HouseMusic, "City Hall Lobby"),
+            new PalmBrinksRoom(42, "map/i/i04/h01", "i04h01a", PalmBrinksRoom.HouseMusic, "Maximilian's House"),
+            new PalmBrinksRoom(44, "map/i/i04/h01", "i04h01c", PalmBrinksRoom.HouseMusic, "Kitchen"),
+            new PalmBrinksRoom(45, "map/i/i04/h01", "i04h01d", PalmBrinksRoom.HouseMusic, "Gerald's Room"),
+            new PalmBrinksRoom(46, "map/i/i04/h01", "i04h01e", PalmBrinksRoom.HouseMusic, "Servant's Room"),
+            new PalmBrinksRoom(47, "map/i/i04/h01", "i04h01f", PalmBrinksRoom.HouseMusic, "Hallway Room"),
+            new PalmBrinksRoom(48, "map/i/i04/h02", "i04h02", PalmBrinksRoom.HouseMusic, "Claire's House"),
+            new PalmBrinksRoom(49, "map/i/i04/h02", "i04h02a", PalmBrinksRoom.HouseMusic, "Claire's Room"),
+            new PalmBrinksRoom(50, "map/i/i04/h02", "i04h02b", PalmBrinksRoom.HouseMusic, "Claire's Dad's Room"),
+            new PalmBrinksRoom(51, "map/i/i05/h01", "i05h01", PalmBrinksRoom.HouseMusic, "Dell Clinic"),
+            new PalmBrinksRoom(52, "map/i/i04/h03", "i04h03", PalmBrinksRoom.HouseMusic, "Parn's Studio"),
+            new PalmBrinksRoom(89, "map/i/i04/h05", "i04h05", PalmBrinksRoom.HouseMusic, "Morton's House"),
+            new TownRoom(PalmBrinksRoom.EntranceMap, "map/d/d01/e01", "d01e01", new string[] { "d01e01" }, "SR_110", 15, string.Empty, string.Empty, NoonHour,
+                NoEvent, "Channel Entrance"),
+            new TownRoom(172, "map/s/s60", "s60", new string[] { "s60" }, "SR_050", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour, NoEvent,
+                PalmBrinksName),
             new VillageHouseRoom(VillageHouseRoom.FirstStrawHouseMap, StrawHouseFolder, "a01ia"),
             new VillageHouseRoom(VillageHouseRoom.FirstStrawHouseMap + 1, StrawHouseFolder, "a01ib"),
             new VillageHouseRoom(VillageHouseRoom.FirstStrawHouseMap + 2, StrawHouseFolder, "a01ic"),
@@ -357,11 +491,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// A town of several districts.
+        /// </summary>
+        protected TownRoom(int MapNumber, string Folder, string Name, string[] ArrayScriptName, string AmbienceBank, int Music, string[] ArrayDistrictFolder, int ShownHour,
+            int CellCount, string PlaceName)
+            : base(Folder, Name, ArrayScriptName, Array.IndexOf(ArrayEventFileMap, MapNumber) >= 0, AmbienceBank, Music, string.Empty, string.Empty, ArrayDistrictFolder,
+                ShownHour, CellCount, TownDrawDistance)
+        {
+            this.MapNumber = MapNumber;
+            this.PlaceName = PlaceName;
+            WalkEvent = NoEvent;
+        }
+
+        /// <summary>
         /// The event boxes that answer while the party walks in the room.
         /// </summary>
-        public bool HasOpenBox(int EventNumber)
+        public bool HasOpenBox(GridMapEvent Box, StoryEventPlayer StoryEvents)
         {
-            return WalkEvent == EveryEvent || WalkEvent == EventNumber || (MapNumber == SindainMap && EventNumber == SindainMapEvent);
+            if (PalmBrinksRoom.IsOpen(StoryEvents) && PalmBrinksRoom.IsOpenBox(MapNumber, Box))
+            {
+                return true;
+            }
+
+            return WalkEvent == EveryEvent || WalkEvent == Box.EventNumber || (MapNumber == SindainMap && Box.EventNumber == SindainMapEvent);
         }
 
         /// <summary>
@@ -394,7 +546,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return ArrayStandTalker;
             }
 
-            if (MapNumber == VeniccioStationMap)
+            if (MapNumber == VeniccioStationMap || MapNumber == HeimRadaStationMap || MapNumber == PaznosBridgeMap)
             {
                 return ArraySindainTalker;
             }
@@ -428,46 +580,51 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The stations the train already came to.
+        /// A map whose doors lead to maps of their own: those of the future with their shops, and Palm Brinks.
         /// </summary>
-        public static List<TownRoom> GetKnownStations(StoryEventPlayer StoryEvents)
+        public bool HasShopDoors()
         {
-            List<TownRoom> ListStation = new List<TownRoom>();
-            for (int S = 0; S < ArrayStationMap.Length; ++S)
-            {
-                if (StoryEvents.GetFlag(ArrayArrivalFlag[S]) != 0)
-                {
-                    ListStation.Add(GetRoom(ArrayStationMap[S]));
-                }
-            }
-
-            return ListStation;
+            return MapNumber == TempleMap || MapNumber == WorkshopMap || MapNumber == TownMap;
         }
 
         /// <summary>
-        /// A shop of the temple, whose door leads back to it.
+        /// The map a shop of the future or a house of Palm Brinks leads back to, NoMap for any other map.
         /// </summary>
-        public static bool IsTempleInterior(int MapNumber)
+        public static int GetShopStreet(int MapNumber, StoryEventPlayer StoryEvents)
         {
-            return MapNumber == BistroMap || MapNumber == TempleItemsMap || MapNumber == TempleWeaponsMap;
+            if (PalmBrinksRoom.IsHouse(MapNumber) && PalmBrinksRoom.IsOpen(StoryEvents))
+            {
+                return TownMap;
+            }
+
+            switch (MapNumber)
+            {
+                case BistroMap:
+                case TempleItemsMap:
+                case TempleWeaponsMap:
+                    return TempleMap;
+
+                case WorkshopWeaponsMap:
+                case WorkshopPartsMap:
+                case WorkshopToolsMap:
+                    return WorkshopMap;
+
+                default:
+                    return NoMap;
+            }
         }
 
         /// <summary>
         /// The map the way out of an interior leads to, a house's to the village it stands in; NoMap for a map that is no interior.
         /// </summary>
-        public static int GetOuterMap(int MapNumber, int VillageNumber)
+        public static int GetOuterMap(int MapNumber, int VillageNumber, StoryEventPlayer StoryEvents)
         {
             if (VillageHouseRoom.IsHouse(MapNumber))
             {
                 return VillageNumber;
             }
 
-            if (IsTempleInterior(MapNumber))
-            {
-                return TempleMap;
-            }
-
-            return NoMap;
+            return GetShopStreet(MapNumber, StoryEvents);
         }
 
         /// <summary>
@@ -493,6 +650,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return VillageHouseMapType;
             }
 
+            if (PalmBrinksRoom.IsHouse(MapNumber) && MapNumber != PalmBrinksRoom.StationMap)
+            {
+                return HouseMapType;
+            }
+
             switch (MapNumber)
             {
                 case SwampMap:
@@ -500,7 +662,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case WoodFloorMap:
                 case CanyonFloorMap:
                 case CaveFloorMap:
+                case VolcanoFloorMap:
+                case PalaceFloorMap:
+                case MineFloorMap:
+                case GardenMap:
+                case AlexandraRoomMap:
                     return ForestMapType;
+
+                case ChamberDoorMap:
+                    return TownMapType;
 
                 case ShiguraMap:
                     return BossMapType;
@@ -508,6 +678,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case VillageMap:
                 case BalanceMap:
                 case VeniccioMap:
+                case HeimRadaMap:
+                case PalaceMap:
+                case PaznosBattleMap:
                     return VillageMapType;
 
                 case FirbitsHouseMap:
@@ -520,6 +693,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case TempleMap:
                 case LabMap:
                 case CentralLabMap:
+                case WorkshopMap:
+                case OperationsRoomMap:
+                case PaznosBridgeMap:
+                case PaznosDeckMap:
                     return FutureMapType;
 
                 case BistroMap:
@@ -529,6 +706,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case SecondLabMap:
                 case ThirdLabMap:
                 case FourthLabMap:
+                case WorkshopWeaponsMap:
+                case WorkshopPartsMap:
+                case WorkshopToolsMap:
                     return FutureInteriorMapType;
 
                 default:
@@ -561,11 +741,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return CaveFloorMap;
             }
 
+            if (DungeonNumber == GridDungeon.MountGundor)
+            {
+                return VolcanoFloorMap;
+            }
+
+            if (DungeonNumber == GridDungeon.MoonFlowerPalace)
+            {
+                return PalaceFloorMap;
+            }
+
+            if (DungeonNumber == GridDungeon.ZelmiteMine)
+            {
+                return MineFloorMap;
+            }
+
             return ChannelFloorMap;
         }
 
         /// <summary>
-        /// The map a dungeon past the first one is entered from.
+        /// The map a dungeon is entered from, the first one only once the party can come back to it.
         /// </summary>
         public static int GetDungeonMap(int DungeonNumber)
         {
@@ -579,14 +774,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return VeniccioMap;
             }
 
+            if (DungeonNumber == GridDungeon.MountGundor)
+            {
+                return HeimRadaMap;
+            }
+
+            if (DungeonNumber == GridDungeon.MoonFlowerPalace)
+            {
+                return FoyerMap;
+            }
+
+            if (DungeonNumber == GridDungeon.ZelmiteMine)
+            {
+                return TownMap;
+            }
+
+            if (DungeonNumber == GridDungeon.FirstDungeon)
+            {
+                return PalmBrinksRoom.EntranceMap;
+            }
+
             return SindainMap;
         }
 
         /// <summary>
-        /// The room a _GOTO_EDIT goes to: the town's own programs only show it for a frame before they enter the shop.
+        /// The room a _GOTO_EDIT goes to. Before the last chapter, the town's own programs only show it for a frame before they enter the shop.
         /// </summary>
-        public static TownRoom GetEventRoom(int MapNumber)
+        public static TownRoom GetEventRoom(int MapNumber, StoryEventPlayer StoryEvents)
         {
+            if (PalmBrinksRoom.IsDistrict(MapNumber) && PalmBrinksRoom.IsOpen(StoryEvents))
+            {
+                return GetRoom(TownMap);
+            }
+
             if (MapNumber == TownMap)
             {
                 return GetRoom(ShopMap);
@@ -598,8 +818,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The program of the room a _GOTO_EDIT starts.
         /// </summary>
-        public static int GetRoomEvent(int MapNumber, int EventNumber)
+        public static int GetRoomEvent(int MapNumber, int EventNumber, StoryEventPlayer StoryEvents)
         {
+            if (PalmBrinksRoom.IsOpen(StoryEvents))
+            {
+                return EventNumber;
+            }
+
             if (MapNumber == TownMap && EventNumber == TownShopEvent)
             {
                 return ShopEvent;

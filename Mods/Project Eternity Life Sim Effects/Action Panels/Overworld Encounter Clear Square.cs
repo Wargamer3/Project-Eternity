@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
             {
-                SpellZoneClearing.ClearWithInteract(Encounter.Fight, Character, ListTarget[ActionMenuCursor], ActionCost);
+                SpellZoneClearing.ClearWithInteract(Encounter, Character, Capability, ListTarget[ActionMenuCursor], ActionCost);
                 MapManager.sndConfirm.Play();
                 CloseChoice();
             }

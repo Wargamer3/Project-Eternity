@@ -28,7 +28,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private double PanSeconds;
 
         public ActionPanelCreatureMovement(SorcererStreetMap Map)
-            : base("Creature Movement", Map, true)
+            : base("Creature Movement", Map, false)
         {
             DestinationMessage = new SystemMessage();
             DestinationMessage.AddLine("Choose destination");

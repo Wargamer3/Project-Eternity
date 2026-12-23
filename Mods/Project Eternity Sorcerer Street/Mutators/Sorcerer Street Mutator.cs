@@ -1,23 +1,19 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
-using ProjectEternity.Core.Graphics;
 using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
+    /// <summary>
+    /// A mutator of the room. Use it for the rules of the books, and BoardMutator for what happens during the match.
+    /// </summary>
     public abstract class SorcererStreetMutator : Mutator
     {
-        public readonly string CommandCardPath;
-        public Texture2D CommandCard { get; private set; }
-
-        protected SorcererStreetMutator(string Name, string Description, string CommandCardPath)
+        protected SorcererStreetMutator(string Name, string Description)
             : base(Name, Description)
         {
-            this.CommandCardPath = CommandCardPath;
         }
 
         public static List<SorcererStreetMutator> LoadAvailableMutators()
@@ -37,28 +33,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListAvailableMutator;
         }
 
-        public abstract SorcererStreetMutator CreateForMap(SorcererStreetMap Map);
-
-        public virtual void LoadContent(SorcererStreetMap Map)
+        /// <summary>Tells if the books of the room can hold this card.</summary>
+        public virtual bool IsCardAllowed(SorcererStreetRoomInformations Room, Card BookCard)
         {
-            CommandCard = Map.Content.Load<Texture2D>(CommandCardPath);
+            return true;
         }
 
-        /// <summary>Writes what the mutator keeps from one turn to the next, for a match that is suspended at the start of a turn.</summary>
-        public abstract void Save(BinaryWriter BW);
-
-        /// <summary>Reads what Save wrote. The players and the creatures are already on the board.</summary>
-        public abstract void Load(BinaryReader BR);
-
-        public abstract bool CanUseCommand(int ActivePlayerIndex);
-        public abstract ActionPanelSorcererStreet OpenCommand(int ActivePlayerIndex);
-        public abstract void StartPlayerTurn(int ActivePlayerIndex);
-        public abstract void OnCreatureSummoned(TerrainSorcererStreet Territory);
-        public abstract void UpdateBoard(GameTime gameTime);
-        public virtual void DrawBoardModels(Matrix View, Matrix Projection)
+        /// <summary>Tells the player which cards are allowed when IsCardAllowed refuses one.</summary>
+        public virtual string GetAllowedCardsText(SorcererStreetRoomInformations Room)
         {
+            return Description;
         }
 
-        public abstract void DrawBoard(CustomSpriteBatch g);
+        /// <summary>Adds the mutator to a match that is about to load. A mutator that only checks the books has nothing to add.</summary>
+        public virtual void AddToMap(SorcererStreetMap Map)
+        {
+        }
     }
 }

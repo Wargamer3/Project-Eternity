@@ -25,6 +25,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int FlagTwoItems = 0x80;
         public const int FlagMimic = 0x100;
         public const int FlagEmpty = 0x200;
+        public const int NoItem = -1;
 
         public States State;
         public Vector3 Position;

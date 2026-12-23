@@ -126,9 +126,13 @@
     <Compile Include="Sorcerer Street Tests\Map Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Cinematic Scene Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Scene Timeline Selection Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Scene Box Edit Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Cinematic World Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Cinematic Camera Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Cinematic Gesture Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic Choice Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic Box Tests.cs" />
+    <Compile Include="Sorcerer Street Tests\Cinematic Box Splitter Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Cinematic Page Motion Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Cinematic Clip Timing Tests.cs" />
     <Compile Include="Sorcerer Street Tests\Cinematic Face And Smooth Key Tests.cs" />
@@ -228,6 +232,11 @@
     <Compile Include="Life Sim Jumping Tests.cs" />
     <Compile Include="Life Sim Start Stop Tests.cs" />
     <Compile Include="Life Sim Weapon Locomotion Tests.cs" />
+    <Compile Include="Life Sim Ranged Strike Motion Tests.cs" />
+    <Compile Include="Life Sim Dropped Weapon Tests.cs" />
+    <Compile Include="Life Sim Magic Weapon Tests.cs" />
+    <Compile Include="Life Sim Weapon Rune Tests.cs" />
+    <Compile Include="Life Sim Second Weapon Tests.cs" />
     <Compile Include="Life Sim Drink Animation Tests.cs" />
     <Compile Include="Life Sim Scroll Animation Tests.cs" />
     <Compile Include="Life Sim Throw Animation Tests.cs" />
@@ -247,6 +256,7 @@
     <Compile Include="Life Sim Speaking Animation Tests.cs" />
     <Compile Include="Life Sim Listening Animation Tests.cs" />
     <Compile Include="Life Sim Agree Animation Tests.cs" />
+    <Compile Include="Life Sim Scene Tests.cs" />
     <Compile Include="Life Sim Refuse Animation Tests.cs" />
     <Compile Include="Life Sim Point Animation Tests.cs" />
     <Compile Include="Life Sim Threat Animation Tests.cs" />
@@ -291,6 +301,7 @@
     <Compile Include="Life Sim Injured Idle Animation Tests.cs" />
     <Compile Include="Life Sim Injured Walk Animation Tests.cs" />
     <Compile Include="Life Sim Pain Flinch Animation Tests.cs" />
+    <Compile Include="Life Sim Melee Strike Animation Tests.cs" />
     <Compile Include="Life Sim Weapon Flinch Animation Tests.cs" />
     <Compile Include="Life Sim Heavy Stagger Animation Tests.cs" />
     <Compile Include="Life Sim Stunned Idle Animation Tests.cs" />
@@ -313,6 +324,8 @@
     <Compile Include="Life Sim Bestiary Tests.cs" />
     <Compile Include="Life Sim Gear Tests.cs" />
     <Compile Include="Life Sim Hero Tests.cs" />
+    <Compile Include="Life Sim Combat Maneuver Motion Tests.cs" />
+    <Compile Include="Life Sim Spell Cast Motion Tests.cs" />
     <Compile Include="Life Sim Spell Tests.cs" />
     <Compile Include="Life Sim Goblin Pack Tests.cs" />
     <Compile Include="Life Sim Feat Tests.cs" />

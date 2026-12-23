@@ -95,7 +95,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
                 Weapon Attack = UnarmedStrikeActionEffect.GetManeuverAttack(Character);
-                EncounterStrike DisruptingStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, "Disrupt Qi", null, false, false);
+                EncounterStrike DisruptingStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, "Disrupt Qi", null, false);
                 if (DisruptingStrike != null)
                 {
                     Fight.StartSequence(new DisruptQiPersistentDamage(Fight, DisruptingStrike, UndeadTraitPath, ConstructTraitPath, ArrayLivingConstructTraitPath), Character);

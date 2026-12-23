@@ -11,32 +11,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     class PlayerPreparationDefaultActionPanel : ActionPanel
     {
-        private SpriteFont fntText;
-
-        private Texture2D sprArrowDown;
-        private Texture2D sprIconHuman;
-        private Texture2D sprIconBot;
-
+        private readonly LobbyQuestionBox SeatQuestion;
         protected readonly RoomInformations Room;
         private readonly GameScreen Owner;
         private readonly int BoxWidth;
-        private readonly int BoxHeight;
         private int DrawY = 120;
         private int SelectedPlayerIndex = -1;
 
-        public PlayerPreparationDefaultActionPanel(ActionPanelHolder ListActionMenuChoice, SpriteFont fntText, RoomInformations Room, GameScreen Owner)
+        public PlayerPreparationDefaultActionPanel(ActionPanelHolder ListActionMenuChoice, LobbyQuestionBox SeatQuestion, RoomInformations Room, GameScreen Owner)
             : base("Player Preparation Default", ListActionMenuChoice, false)
         {
-            this.fntText = fntText;
+            this.SeatQuestion = SeatQuestion;
             this.Room = Room;
             this.Owner = Owner;
 
-            sprArrowDown = SorcererStreetGamePreparationScreen.sprArrowDown;
-            sprIconHuman = SorcererStreetGamePreparationScreen.sprIconHuman;
-            sprIconBot = SorcererStreetGamePreparationScreen.sprIconBot;
-
             BoxWidth = SorcererStreetGamePreparationScreen.BoxWidth;
-            BoxHeight = SorcererStreetGamePreparationScreen.BoxHeight;
         }
 
         public override void OnSelect()
@@ -57,30 +46,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     if (MouseHelper.InputLeftButtonPressed() && Room.ListRoomBot.Count > 0)
                     {//Change player type to Bot/Closed/Open
-                        ListActionMenuChoice.AddToPanelListAndSelect(new GamePreparationChangePlayerTypePopup(ListActionMenuChoice, fntText, Room, SelectedPlayerIndex));
+                        ListActionMenuChoice.AddToPanelListAndSelect(new GamePreparationChangePlayerTypePopup(ListActionMenuChoice, SeatQuestion, Room, SelectedPlayerIndex));
                     }
                 }
-                else if (Room.ListRoomPlayer[P] != null && MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
+                else if (IsSeatTaken(P) && MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
                     && MouseHelper.MouseStateCurrent.Y >= DrawY + 240 && MouseHelper.MouseStateCurrent.Y < DrawY + 265)
                 {
                     SelectedPlayerIndex = P;
 
                     if (MouseHelper.InputLeftButtonPressed())
                     {//Configure team
-                        ListActionMenuChoice.AddToPanelListAndSelect(new GamePreparationChangePlayerTeamPopup(ListActionMenuChoice, fntText, Room, SelectedPlayerIndex));
+                        ListActionMenuChoice.AddToPanelListAndSelect(new GamePreparationChangePlayerTeamPopup(ListActionMenuChoice, SeatQuestion, Room, SelectedPlayerIndex));
                     }
                 }
-                else if (Room.ListRoomPlayer[P] != null && MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
+                else if (IsSeatTaken(P) && MouseHelper.MouseStateCurrent.X >= X && MouseHelper.MouseStateCurrent.X <= X + BoxWidth - 20
                     && MouseHelper.MouseStateCurrent.Y >= DrawY + 265 && MouseHelper.MouseStateCurrent.Y < DrawY + 290)
                 {
                     SelectedPlayerIndex = P;
 
                     if (MouseHelper.InputLeftButtonPressed())
                     {//Configure player
-                        ListActionMenuChoice.AddToPanelListAndSelect(new GamePreparationConfigurePlayerPopup(ListActionMenuChoice, fntText, Room, SelectedPlayerIndex, Owner));
+                        ListActionMenuChoice.AddToPanelListAndSelect(new GamePreparationConfigurePlayerPopup(ListActionMenuChoice, SeatQuestion, Room, SelectedPlayerIndex, Owner));
                     }
                 }
             }
+        }
+
+        private bool IsSeatTaken(int SeatIndex)
+        {
+            return Room.ListRoomPlayer[SeatIndex] != null && Room.ListRoomPlayer[SeatIndex].OnlinePlayerType != OnlinePlayerBase.PlayerTypeNA;
         }
 
         public override void DoRead(ByteReader BR)
@@ -112,7 +106,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override ActionPanel Copy()
         {
-            return new PlayerPreparationDefaultActionPanel(ListActionMenuChoice, fntText, Room, Owner);
+            return new PlayerPreparationDefaultActionPanel(ListActionMenuChoice, SeatQuestion, Room, Owner);
         }
 
         protected override void OnCancelPanel()

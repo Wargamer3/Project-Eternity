@@ -448,50 +448,55 @@ namespace ProjectEternity.GUI
 
         private TreeNode SearchNodeByPath(TreeNodeCollection SearchingNode, string SearchPath)
         {
-            TreeNode ReturnNode = null;
-
-            if (SearchPath != string.Empty)
+            for (int N = 0; N < SearchingNode.Count; N++)
             {
-                for (int N = 0; N < SearchingNode.Count && ReturnNode == null; N++)
+                TreeNode SearchedNode = SearchingNode[N];
+                if (SearchedNode.Text == SearchPath)
                 {
-                    if (SearchingNode[N].FullPath == SearchPath)
+                    return SearchedNode;
+                }
+                else if (IsInsideNode(SearchedNode, SearchPath))
+                {
+                    TreeNode ChildNode = SearchNodeByPath(SearchedNode.Nodes, SearchPath.Substring(SearchedNode.Text.Length + PathSeprator.Length));
+                    if (ChildNode != null)
                     {
-                        return SearchingNode[N];
-                    }
-                    else
-                    {
-                        ReturnNode = SearchNodeByPath(SearchingNode[N].Nodes, SearchPath);
+                        return ChildNode;
                     }
                 }
             }
-            else
-                MessageBox.Show("Enter Name");
 
-            return ReturnNode;
+            return null;
         }
 
         private TreeNode SearchFolderNodeByPath(TreeNodeCollection SearchingNode, string SearchPath)
         {
-            TreeNode ReturnNode = null;
-
-            if (SearchPath != string.Empty)
+            for (int N = 0; N < SearchingNode.Count; N++)
             {
-                for (int N = 0; N < SearchingNode.Count && ReturnNode == null; N++)
+                TreeNode SearchedNode = SearchingNode[N];
+                if (SearchedNode.Text == SearchPath && SearchedNode.Nodes.Count > 0)
                 {
-                    if (SearchingNode[N].FullPath == SearchPath && SearchingNode[N].Nodes.Count > 0)
+                    return SearchedNode;
+                }
+                else if (IsInsideNode(SearchedNode, SearchPath))
+                {
+                    TreeNode ChildNode = SearchFolderNodeByPath(SearchedNode.Nodes, SearchPath.Substring(SearchedNode.Text.Length + PathSeprator.Length));
+                    if (ChildNode != null)
                     {
-                        return SearchingNode[N];
-                    }
-                    else
-                    {
-                        ReturnNode = SearchFolderNodeByPath(SearchingNode[N].Nodes, SearchPath);
+                        return ChildNode;
                     }
                 }
             }
-            else
-                MessageBox.Show("Enter Name");
 
-            return ReturnNode;
+            return null;
+        }
+
+        /// <summary>
+        /// Checks if a path, relative to the parent of the node, leads to something under the node.
+        /// </summary>
+        private bool IsInsideNode(TreeNode ParentNode, string SearchPath)
+        {
+            string ParentName = ParentNode.Text;
+            return SearchPath.StartsWith(ParentName, StringComparison.Ordinal) && string.CompareOrdinal(SearchPath, ParentName.Length, PathSeprator, 0, PathSeprator.Length) == 0;
         }
 
         private void RenameFolderNode(TreeNode ActiveNode, string NewKey)

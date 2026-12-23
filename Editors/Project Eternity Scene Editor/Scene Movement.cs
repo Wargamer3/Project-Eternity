@@ -3,21 +3,10 @@ using ProjectEternity.Core.Scene;
 namespace ProjectEternity.Editors.SceneEditor
 {
     /// <summary>
-    /// An object or a camera that goes from one key to the next one of its track.
+    /// What moves an object or a camera from one key to the next one of its track.
     /// </summary>
-    public sealed class SceneMovement
+    public static class SceneMovement
     {
-        public readonly string ObjectName;
-        public readonly int StartFrame;
-        public readonly int EndFrame;
-
-        public SceneMovement(string ObjectName, int StartFrame, int EndFrame)
-        {
-            this.ObjectName = ObjectName;
-            this.StartFrame = StartFrame;
-            this.EndFrame = EndFrame;
-        }
-
         /// <summary>
         /// Whether something changes between two keys that follow each other. An object that waits on its place doesn't move.
         /// </summary>
@@ -54,6 +43,25 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             return ((SceneCameraValueKey)MovingKey).CameraName;
+        }
+
+        /// <summary>
+        /// Moves an entry some frames later, with the frame a clip ends on.
+        /// </summary>
+        public static void MoveEvent(SceneEvent MovedEvent, int AddedFrames)
+        {
+            MovedEvent.Frame += AddedFrames;
+            SceneModelClip ModelClip = MovedEvent as SceneModelClip;
+            if (ModelClip != null && ModelClip.EndFrame >= 0)
+            {
+                ModelClip.EndFrame += AddedFrames;
+            }
+
+            SceneAnimation AnimationClip = MovedEvent as SceneAnimation;
+            if (AnimationClip != null && AnimationClip.StopFrame >= 0)
+            {
+                AnimationClip.StopFrame += AddedFrames;
+            }
         }
 
         public static int CompareFrames(SceneEvent FirstEvent, SceneEvent SecondEvent)

@@ -143,7 +143,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PassTimings.BeginPass(LifeSimPassTimings.Passes.Reflection);
                 Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
                 Viewport ReflectionPane = g.GraphicsDevice.Viewport;
-                Matrix ReflectionProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, ReflectionPane.Width / (float)Math.Max(1, ReflectionPane.Height), 1f, 10000f);
+                Matrix ReflectionProjection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, ReflectionPane.Width / (float)Math.Max(1, ReflectionPane.Height), 1f, 10000f);
                 WaterReflection.Prepare(g.GraphicsDevice, Viewer, Camera.View, ReflectionProjection, ListUpdatedMap);
                 WakeMap.Prepare(g.GraphicsDevice, Camera.View);
                 Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Water);
@@ -157,7 +157,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Camera != null)
             {
                 Viewport Pane = g.GraphicsDevice.Viewport;
-                Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Pane.Width / (float)Math.Max(1, Pane.Height), 1f, 10000f);
+                Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Pane.Width / (float)Math.Max(1, Pane.Height), 1f, 10000f);
                 // The baked houses go first: the real-time lamp list leaves out the lamps they already hold.
                 PassTimings.BeginPass(LifeSimPassTimings.Passes.HouseLight);
                 LifeSimRenderResources.Get(g.GraphicsDevice).HouseLight.Gather(g.GraphicsDevice, ListUpdatedMap, Look);
@@ -300,7 +300,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 // The towns the horizon drew go back in the depth with the scene's projection, so the trees behind them stay hidden.
                 PassTimings.BeginPass(LifeSimPassTimings.Passes.Towns);
                 Viewport HorizonPane = g.GraphicsDevice.Viewport;
-                Matrix SceneProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, HorizonPane.Width / (float)Math.Max(1, HorizonPane.Height), 1f, 10000f);
+                Matrix SceneProjection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, HorizonPane.Width / (float)Math.Max(1, HorizonPane.Height), 1f, 10000f);
                 LifeSimRenderResources.Get(g.GraphicsDevice).Shadows.DrawFarTownDepth(g.GraphicsDevice, Camera.View, SceneProjection);
                 Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Horizon);
                 PassTimings.EndPass();
@@ -359,7 +359,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 g.End();
                 Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
                 Viewport DecalPane = g.GraphicsDevice.Viewport;
-                Matrix DecalProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, DecalPane.Width / (float)Math.Max(1, DecalPane.Height), 1f, 10000f);
+                Matrix DecalProjection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, DecalPane.Width / (float)Math.Max(1, DecalPane.Height), 1f, 10000f);
                 WorldDecals.Draw(g.GraphicsDevice, Camera.View, DecalProjection);
                 Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
                 g.Begin();
@@ -397,7 +397,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PassTimings.BeginPass(LifeSimPassTimings.Passes.Effects);
                 Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
                 Viewport Pane = g.GraphicsDevice.Viewport;
-                Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Pane.Width / (float)Math.Max(1, Pane.Height), 1f, 10000f);
+                Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Pane.Width / (float)Math.Max(1, Pane.Height), 1f, 10000f);
                 Effects.Draw(g.GraphicsDevice, Camera.View, Projection);
                 Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
                 PassTimings.EndPass();
@@ -408,7 +408,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 g.End();
                 Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
                 Viewport BurstPane = g.GraphicsDevice.Viewport;
-                Matrix BurstProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, BurstPane.Width / (float)Math.Max(1, BurstPane.Height), 1f, 10000f);
+                Matrix BurstProjection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, BurstPane.Width / (float)Math.Max(1, BurstPane.Height), 1f, 10000f);
                 WorldBursts.Draw(g.GraphicsDevice, LifeSimRenderResources.Get(g.GraphicsDevice).Content, Camera.View, BurstProjection);
                 Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Effects);
                 g.Begin();
@@ -464,7 +464,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float Aspect = Pane.Width / (float)Pane.Height;
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             Matrix View = Camera.View;
             bool Watching = Vector3.DistanceSquared(Camera.LookAtTarget, Camera.CameraPosition3D) > 4f;
             Vector3 Focus;
@@ -596,6 +596,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlacedBoxDraw.AimPaths(ChunkToDraw.LooseBuildings);
                 PlacedBoxDraw.Pieces(Device, ChunkToDraw.LooseFurniture, ChunkToDraw.LooseBuildings, ChunkOrigin.Near(ChunkToDraw), ChunkToDraw.Heights, Sight);
                 PlacedBoxDraw.ResourceNodes(Device, ChunkToDraw, ChunkOrigin.Near(ChunkToDraw), Sight);
+                DroppedWeaponDraw.Draw(Device, ChunkToDraw, ChunkOrigin.Near(ChunkToDraw), Sight);
                 Costs.EndPieceGroup(Device);
             }
 
@@ -686,7 +687,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float Aspect = Pane.Width / (float)Pane.Height;
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             Matrix View = Camera.View;
             Vector3 Eye = Matrix.Invert(View).Translation;
             GraphicsDevice Device = g.GraphicsDevice;
@@ -787,7 +788,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float Aspect = Device.Viewport.Width / Convert.ToSingle(Device.Viewport.Height);
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             BlendState PreviousBlend = Device.BlendState;
             DepthStencilState PreviousDepth = Device.DepthStencilState;
             RasterizerState PreviousRasterizer = Device.RasterizerState;
@@ -840,7 +841,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float Aspect = Device.Viewport.Width / Convert.ToSingle(Device.Viewport.Height);
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             BlendState PreviousBlend = Device.BlendState;
             DepthStencilState PreviousDepth = Device.DepthStencilState;
             RasterizerState PreviousRasterizer = Device.RasterizerState;
@@ -882,7 +883,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.DepthStencilState = DepthStencilState.DepthRead;
             Device.RasterizerState = RasterizerState.CullNone;
             CursorEffect.View = Camera.View;
-            CursorEffect.Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            CursorEffect.Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             foreach (GroundPath ActivePath in ListGroundPath)
             {
                 Vector3 Origin = ActivePath.ListPoint[0];
@@ -968,7 +969,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             float Aspect = Device.Viewport.Width / (float)Device.Viewport.Height;
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             Matrix View = Camera.View;
 
             if (CursorEffect == null)
@@ -1361,7 +1362,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Aspect = 1.6f;
             }
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, DrawReach() + 512f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, DrawReach() + 512f);
             return new BoundingFrustum(Camera.View * Projection);
         }
 

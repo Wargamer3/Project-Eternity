@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly int DistanceFeet;
         private readonly bool IgnoresThreatReactions;
         private bool Started;
-        private EncounterMovementReactions OpeningReactions;
+        private EncounterWatcherReactions OpeningReactions;
 
         public EncounterSpellUserFlight(OverworldEncounter Encounter, PlayerCharacter Flyer, PlayerCharacter Threat, int DistanceFeet, bool IgnoresThreatReactions)
         {

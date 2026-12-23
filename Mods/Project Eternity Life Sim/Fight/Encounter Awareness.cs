@@ -90,6 +90,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return DetectionStates.Observed;
             }
 
+            return SenseRules.GetSensedState(Observer, Creature, GetSeenState(Fight, Observer, Creature));
+        }
+
+        // How the observer detects the creature with its sight alone.
+        private static DetectionStates GetSeenState(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
+        {
             bool IsUnseen = IsUnseenBy(Observer, Creature);
             DetectionStates DetectionState = DetectionStates.Observed;
             CreatureDetection Detection;
@@ -158,10 +164,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ConditionRules.IsInvisible(Creature) && !SeesThroughInvisibility(Observer, Creature);
         }
 
-        // An observer whose spell lets it see invisible creatures, or the glow of a revealing light, sees an invisible creature; so do those its own spell makes invisible with it.
+        // An observer whose spell lets it see invisible creatures, or the glow of a revealing light, sees an invisible creature; so does the one that marked it, and so do
+        // those its own spell makes invisible with it.
         public static bool SeesThroughInvisibility(PlayerCharacter Observer, PlayerCharacter Creature)
         {
-            return Observer.ActiveSpells.SeesInvisible() || Creature.Combat.HasFlag(EncounterSight.RevealedFlag) || SharesInvisibility(Observer, Creature);
+            return Observer.ActiveSpells.SeesInvisible() || Creature.Combat.HasFlag(EncounterSight.RevealedFlag)
+                || Creature.Combat.HasFlagFrom(ConditionRules.SeenBySourceFlag, Observer) || SharesInvisibility(Observer, Creature);
         }
 
         // True when one spell makes both creatures invisible, such as shared invisibility: they see each other.
@@ -207,6 +215,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 else
                 {
                     Detection.DicUnseenStateByObserver[Observer] = DetectionStates.Undetected;
+                }
+            }
+        }
+
+        // The creature comes to the fight, already invisible for some: it is undetected by the enemies that can't see it, and those that aren't its enemies know its space.
+        public void NoteInvisibleArrival(Skirmish Fight, PlayerCharacter Creature)
+        {
+            if (!ConditionRules.IsInvisible(Creature))
+            {
+                return;
+            }
+
+            NoteBecomingInvisible(Fight, Creature);
+            foreach (PlayerCharacter Observer in Fight.Bodies)
+            {
+                if (Observer != Creature && !Fight.Relations.IsHostile(Observer, Creature))
+                {
+                    NoteFound(Observer, Creature, DetectionStates.Hidden);
                 }
             }
         }

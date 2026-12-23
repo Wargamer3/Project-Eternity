@@ -82,11 +82,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ScrollBarWidth = 8;
         private const int ScrollBarSourceHeight = 0xC;
 
-        /// <summary>
-        /// The width the description is broken to, as eventuse.bin breaks its lines.
-        /// </summary>
-        private const int MessageWidth = 22 * 11;
-
         private readonly BrightSkyInterface Interface;
         private readonly Texture2D EventBoardSheet;
         private readonly Texture2D BaitBoardSheet;
@@ -278,7 +273,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (State == WindowStates.Refused)
             {
-                FishingMessages.DrawFramed(g, Interface, FishingMessages.Create(ArrayMessage, RefusalMessage, string.Empty, new int[0]), RefusalX, RefusalY, Alpha);
+                FishingMessages.DrawFramed(g, Interface, FishingMessages.Create(ArrayMessage, RefusalMessage, string.Empty, new int[0]), RefusalX, RefusalY, GaijiFont.MenuStyle, Alpha);
             }
         }
 
@@ -405,7 +400,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// DrawEventItemBoard: five cells of the board sheet, cut to the rows shown.
+        /// DrawEventItemBoard: five cells of the board sheet, cut to the rows shown. The game draws them one line lower, which its halved lines hide:
+        /// here they start a line sooner, so that nothing shows between the board and them.
         /// </summary>
         private void DrawCellRow(CustomSpriteBatch g, int X, int Y, int ClipTop, int ClipBottom, int Alpha)
         {
@@ -420,7 +416,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DungeonEntranceMenu.Clip(ref ClipY, ref ClipV, ref ClipHeight, ClipTop, ClipBottom);
             for (int C = 0; C < Columns; ++C)
             {
-                Interface.DrawSprite(g, BoardSheet, X + C * CellWidth, ClipY + 1, CellU, ClipV, CellSize, ClipHeight, BrightSkyInterface.GetAlpha(Alpha));
+                Interface.DrawStretchedSprite(g, BoardSheet, new Rectangle(X + C * CellWidth, ClipY, CellSize, ClipHeight + 1), CellU, ClipV, CellSize, ClipHeight,
+                    BrightSkyInterface.GetAlpha(Alpha));
             }
         }
 
@@ -482,7 +479,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// CommonMenuMes2 at (left + 16, top + 146): the item's quoted name, then its description broken as eventuse.bin breaks it.
+        /// CommonMenuMes2 at (left + 16, top + 146): the item's quoted name, then its description, whose line breaks are eventuse.bin's too.
         /// </summary>
         private void DrawMessage(CustomSpriteBatch g, Item ShownItem, int Alpha)
         {
@@ -490,7 +487,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int X = BoardX + MessageX;
             int Y = BoardY + MessageY;
             Interface.DrawText(g, "\"" + ShownItem.Name + "\"", X, Y, Style, Alpha);
-            List<string> ListLine = Interface.Font.FitToWidth(ShownItem.Description, MessageWidth, Style);
+            List<string> ListLine = Interface.GetDescriptionLines(ShownItem.Description, MenuMessages.HelpWidth, Style);
             for (int L = 0; L < ListLine.Count; ++L)
             {
                 Interface.DrawText(g, ListLine[L], X, Y + (L + 1) * Style.CharHeight, Style, Alpha);

@@ -31,6 +31,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.C = C;
             this.Area = Area;
         }
+
+        // The four triangles between its corners and the middles of its sides.
+        public List<NavTriangle> CreateQuarters()
+        {
+            Vector3 MiddleAB = (A + B) / 2f;
+            Vector3 MiddleBC = (B + C) / 2f;
+            Vector3 MiddleCA = (C + A) / 2f;
+            List<NavTriangle> ListQuarter = new List<NavTriangle>();
+            ListQuarter.Add(new NavTriangle(A, MiddleAB, MiddleCA, Area));
+            ListQuarter.Add(new NavTriangle(MiddleAB, B, MiddleBC, Area));
+            ListQuarter.Add(new NavTriangle(MiddleCA, MiddleBC, C, Area));
+            ListQuarter.Add(new NavTriangle(MiddleAB, MiddleBC, MiddleCA, Area));
+            return ListQuarter;
+        }
     }
 
     public class NavCut
@@ -43,11 +57,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // for a creature to stand: walkable ground left under it would split the stair from the ground. The circle is unused then.
         public bool IsUnderCeiling;
         public BoxVolume Ceiling;
+        // An area a zone keeps the walker out of, as hazards it believes in. The circle is unused then. Null for another cut.
+        public SpellDamageArea BarredArea;
 
-        // True when the cut removes the ground triangle: a circle, the triangle whose center is in it; a ceiling, the triangle that reaches under it anywhere.
+        // True when the cut removes the ground triangle: a circle or a barred area, the triangle whose center is in it; a ceiling, the triangle that reaches under it anywhere.
         public bool Removes(NavTriangle Triangle)
         {
             Vector3 TriangleCenter = (Triangle.A + Triangle.B + Triangle.C) / 3f;
+            if (BarredArea != null)
+            {
+                return BarredArea.Contains(TriangleCenter);
+            }
+
             if (IsUnderCeiling)
             {
                 return IsUnderCeilingPoint(TriangleCenter) || IsUnderCeilingPoint(Triangle.A) || IsUnderCeilingPoint(Triangle.B) || IsUnderCeilingPoint(Triangle.C);
@@ -62,6 +83,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float DX = TriangleCenter.X - Center.X;
             float DY = TriangleCenter.Y - Center.Y;
             return DX * DX + DY * DY <= CutRadius * CutRadius;
+        }
+
+        // True when the edge of the barred area can pass through the ground triangle, and the triangle is still coarser than the mesh.
+        public bool SplitsGround(NavTriangle Triangle)
+        {
+            if (BarredArea == null)
+            {
+                return false;
+            }
+
+            Vector3 Lowest = Vector3.Min(Vector3.Min(Triangle.A, Triangle.B), Triangle.C);
+            Vector3 Highest = Vector3.Max(Vector3.Max(Triangle.A, Triangle.B), Triangle.C);
+            if (Highest.X - Lowest.X <= NavMeshLimits.CellSize && Highest.Y - Lowest.Y <= NavMeshLimits.CellSize)
+            {
+                return false;
+            }
+
+            Vector3 Reach = new Vector3(BarredArea.Size + BarredArea.HalfWidth);
+            Vector3 AreaLowest = BarredArea.Origin - Reach;
+            Vector3 AreaHighest = BarredArea.Origin + Reach;
+            if (Highest.X < AreaLowest.X || Highest.Y < AreaLowest.Y || Highest.Z < AreaLowest.Z || Lowest.X > AreaHighest.X || Lowest.Y > AreaHighest.Y || Lowest.Z > AreaHighest.Z)
+            {
+                return false;
+            }
+
+            return !BarredArea.Contains(Triangle.A) || !BarredArea.Contains(Triangle.B) || !BarredArea.Contains(Triangle.C);
         }
 
         private bool IsUnderCeilingPoint(Vector3 Point)

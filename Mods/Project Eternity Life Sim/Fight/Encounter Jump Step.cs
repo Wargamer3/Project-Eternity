@@ -9,7 +9,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class EncounterJumpStep : AutomatedAction
     {
-        const string LeapClip = "Leap";
         private readonly OverworldEncounter Encounter;
         private readonly EncounterJump Jump;
         private readonly FollowPath RunUp;
@@ -23,6 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerOverseer StrikeChooser;
         private readonly JumpLandingProtection LandingProtection;
         private bool Walking;
+        private bool Crouching;
         private bool Flying;
         private bool AirEndpoint;
         private bool StrikeDeclined;
@@ -31,6 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Vector3 PreviousPosition;
         private float Arc;
         private float Duration;
+        private float CrouchSeconds;
         private float Elapsed;
         private float StalledFor;
         private JumpOutcome Outcome;
@@ -75,7 +76,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            BeginJump(0f);
+            Vector3 Here = CombatFrame.PositionIn(Owner, Frame);
+            FaceJump(Target - Here);
+            Crouching = true;
+            Owner.Animation.Leap.Crouch();
         }
 
         public override bool Update(GameTime Time)
@@ -96,6 +100,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            if (Crouching)
+            {
+                CrouchSeconds += Seconds;
+                if (CrouchSeconds < LeapMotion.TakeoffSeconds)
+                {
+                    return true;
+                }
+
+                Crouching = false;
+                BeginJump(0f);
+                return Flying;
+            }
+
             if (!Flying)
             {
                 return false;
@@ -108,7 +125,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DeclineStrike();
                     return false;
                 }
-                Owner.Movement.Physics.MoveTraversalBody(Owner, CombatFrame.PointForCreature(Owner, Landing, Frame));
+                HoldLanding();
                 if (GetStrikeTargets().Count > 0)
                 {
                     return true;
@@ -118,6 +135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Elapsed = Math.Min(Elapsed + Seconds, Duration);
+            Owner.Animation.Leap.Fly(Elapsed / Duration);
             Vector3 Point = CombatFrame.PointForCreature(Owner, ArcPoint(Elapsed / Duration), Frame);
             PhysicsManager Physics = Owner.Movement.Physics;
             if (!Physics.IsTraversalStepClear(Owner, Owner.Position, Point))
@@ -184,7 +202,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return false;
                 }
                 WaitingForStrike = false;
-                EncounterStrike LandingStrike = Encounter.Fight.Strikes.StartSubordinateStrike(Owner, Target, Attack, RandomHelper.Next(20) + 1, ActionName, null, false, true);
+                EncounterStrike LandingStrike = Encounter.Fight.Strikes.StartSubordinateStrike(Owner, Target, Attack, RandomHelper.Next(20) + 1, ActionName, null, false);
                 if (LandingStrike == null)
                 {
                     FinishJump(false);
@@ -199,6 +217,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FinishJump();
             }
             return true;
+        }
+
+        // Keeps the body where the jump ended while its Strike is chosen and made, as one that ended in the air.
+        public void HoldLanding()
+        {
+            Owner.Movement.Physics.MoveTraversalBody(Owner, CombatFrame.PointForCreature(Owner, Landing, Frame));
         }
 
         /// <summary>Ends the jump once the Strike made at its landing is over.</summary>
@@ -283,16 +307,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            Duration = Math.Clamp(Vector3.Distance(Start, Landing) / 260f, .28f, .9f);
-            Vector3 Direction = Landing - Start;
+            Duration = Math.Clamp(Vector3.Distance(Start, Landing) / 200f, .45f, .9f);
+            FaceJump(Landing - Start);
+            Flying = true;
+            Owner.Animation.Leap.TakeOff();
+            Owner.Combat.Fall.BeginTraversal(Owner, Start.Z, LandingProtection);
+            Owner.Movement.CurrentPose = Pose.MidAir;
+            Owner.Combat.GetActiveStance();
+        }
+
+        private void FaceJump(Vector3 Direction)
+        {
             if (Direction.X * Direction.X + Direction.Y * Direction.Y > .01f)
             {
                 Owner.RotationMatrix = Matrix.CreateRotationY(MathF.Atan2(Direction.X, Direction.Y));
             }
-            Flying = true;
-            Owner.Combat.Fall.BeginTraversal(Owner, Start.Z, LandingProtection);
-            Owner.Movement.CurrentPose = Pose.MidAir;
-            Owner.Combat.GetActiveStance();
         }
 
         private bool FindLanding(bool AllowShorter)
@@ -406,6 +435,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Owner.Movement.CurrentPose = Pose.Stand;
             }
+
+            if (Flying && !AirEndpoint)
+            {
+                Owner.Animation.Leap.Land();
+            }
+            else
+            {
+                Owner.Animation.Leap.End();
+            }
             if (Outcome.FallProne)
             {
                 Owner.Combat.Prone = true;
@@ -425,18 +463,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal override void PrepareClips()
         {
-            Owner.Animation.BodyModel.PrepareAnimation(LeapClip);
-        }
-
-        // The leap clip shows from takeoff to landing.
-        internal override string HeldClip()
-        {
-            if (Flying)
-            {
-                return LeapClip;
-            }
-
-            return null;
+            Owner.Animation.Leap.PrepareClips();
         }
 
         public override void OnCancel()
@@ -446,12 +473,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RunUp.OnCancel();
             }
             Walking = false;
+            Crouching = false;
             if (Flying)
             {
                 Owner.Combat.Fall.EndTraversal();
             }
             Flying = false;
             WaitingForStrike = false;
+            Owner.Animation.Leap.End();
         }
 
         protected override AutomatedAction Copy()

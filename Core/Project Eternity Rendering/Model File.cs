@@ -9,7 +9,7 @@ using SharpGLTF.Schema2;
 namespace ProjectEternity.Core.Rendering
 {
     /// <summary>
-    /// A model file read in the background: the parsed file, its scene, its decoded meshes, its effect definition and its decoded pictures.
+    /// A model file read in the background: the parsed file, its scene, the geometry of its meshes, its effect definition and its decoded pictures.
     /// Every model made from it gets its own GPU resources and its own animation, and the file is read only once.
     /// </summary>
     public sealed class ModelFile
@@ -25,7 +25,7 @@ namespace ProjectEternity.Core.Rendering
         internal VisualEffectAnimation Definition;
         // The pictures by their index in the definition.
         internal GltfPreparedImage[] ArrayImage;
-        internal readonly Dictionary<int, IMeshDecoder<Material>> DicMeshDecoder;
+        internal readonly Dictionary<int, GltfMeshGeometry> DicGeometryByMesh;
 
         /// <summary>
         /// Starts reading the file. The files sharing a DiskLock come off the disk one after the other: a hard disk reading several at once spends its time moving between them.
@@ -36,7 +36,7 @@ namespace ProjectEternity.Core.Rendering
             this.DiskLock = DiskLock;
             WriteTime = File.GetLastWriteTimeUtc(FilePath);
             ReadLock = new object();
-            DicMeshDecoder = new Dictionary<int, IMeshDecoder<Material>>();
+            DicGeometryByMesh = new Dictionary<int, GltfMeshGeometry>();
             ThreadPool.QueueUserWorkItem(Read);
         }
 
@@ -95,7 +95,7 @@ namespace ProjectEternity.Core.Rendering
 
             foreach (Mesh ModelMesh in Scene.Root.LogicalMeshes)
             {
-                DicMeshDecoder.Add(ModelMesh.LogicalIndex, ModelMesh.Decode());
+                DicGeometryByMesh.Add(ModelMesh.LogicalIndex, new GltfMeshGeometry(Scene, ModelMesh));
             }
 
             ArrayImage = new GltfPreparedImage[Definition.Images.Count];

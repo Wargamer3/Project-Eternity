@@ -720,6 +720,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Who.Movement.OneHandedMovement.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
                 Who.Movement.TwoHandedMovement.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
                 Who.Movement.ShieldMovement.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
+                Who.Animation.SecondWeapon.PoseBody(Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
                 Who.Movement.TraversalEquipment.PoseBody(Who, Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
                 FootPlant.Apply(Who, ChunkOrigin.Shift(Here), (X, Y) => DungeonContact(Under, X, Y));
                 Who.Movement.WallBrace.PoseBody(Who);

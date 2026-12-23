@@ -16,6 +16,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
         public const int CharacterCount = 6;
         public const string CharacterFolder = "dun/mainchara/";
         public const string ShotFolder = "dun/mainchara/wep_eff/";
+
+        /// <summary>
+        /// The figures of the item page, one pack a character.
+        /// </summary>
+        public const string MenuFigureFolder = "commenu/dungeon";
         public const string ModelConfigName = "base.cfg";
 
         /// <summary>
@@ -112,7 +117,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private static readonly string[] ArrayModelName;
         private static readonly float[] ArrayAttackEndKeys;
         private static readonly float[,] ArrayBoxWeaponPose;
+        private static readonly float[,] ArrayMenuWeaponPlace;
+        private static readonly string[] ArrayMenuFigureName;
+        private static readonly float[,] ArrayMenuFigurePlace;
+        public static readonly string[] ArrayMenuShadowName;
         private static readonly int[] ArrayStartingHP;
+        private static readonly int[] ArrayMaximumHPLimit;
+        private static readonly string[] ArrayFavouriteFood;
         private static readonly int[] ArrayStartingDefense;
         private static readonly float[] ArrayHeight;
         private static readonly float[] ArrayLockOnReach;
@@ -146,8 +157,35 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 { -90f, 180f, 0f, 2.5f, 1f },
             };
 
+            // MenuWepPolyOffset's place and size of each character's weapons on the weapon page, and BtlWeaponDraw's
+            // outline behind the weapon the character holds.
+            ArrayMenuWeaponPlace = new float[,]
+            {
+                { 0f, 0f, 1f },
+                { -0.3f, 0.5f, 1.4f },
+                { 0f, 0f, 0.8f },
+                { -1.4f, 2.1f, 4.2f },
+                { -0.8f, 0.7f, 0.7f },
+                { -0.4f, 0.5f, 1f },
+            };
+            // MenuCharaMDSBuild2's figures of the item page, c01model.pak to c06model.pak: their models, places and sizes.
+            ArrayMenuFigureName = new string[] { "c01d", "c04b", "c06a", "c05a", "c10a", "c18a" };
+            ArrayMenuFigurePlace = new float[,]
+            {
+                { -4.8f, -13f, 1f },
+                { -5.2f, -12.8f, 1f },
+                { -5f, -11.4f, 1f },
+                { -5f, -15f, 1f },
+                { -5f, -16f, 0.9f },
+                { -5f, -15f, 0.9f },
+            };
+            ArrayMenuShadowName = new string[] { "kagetoan", "kagesyao", "kagegoro", "kageruby", "kageunga", "kageozu" };
+
             // start_hp and start_defense of CUserStatus's start, CharaHeight's chara_height and CharaRangeRate's range_rate.
             ArrayStartingHP = new int[] { 70, 60, 100, 90, 110, 100 };
+            // The fruit's limits and the favourite foods of ItemUseFunc: item 136 is the first character's, 137 the second's and so on.
+            ArrayMaximumHPLimit = new int[] { 170, 140, 170, 140, 180, 160 };
+            ArrayFavouriteFood = new string[] { "Fluffy Doughnut", "Fish Candy", "Grass Cake", "Witch Parfait", "Scorpion Jerky", "Carrot Cookie" };
             ArrayStartingDefense = new int[] { 3, 1, 12, 23, 38, 46 };
             ArrayHeight = new float[] { 16f, 14f, 16f, 16f, 18f, 15f };
             ArrayLockOnReach = new float[] { 1.2f, 1.4f, 1.1f, 1.5f, 1.0f, 1.8f };
@@ -198,9 +236,19 @@ namespace ProjectEternity.Editors.BrightSkyImport
             NewCharacter.BoxWeaponTurnZ = ArrayBoxWeaponPose[CharacterIndex, 2];
             NewCharacter.BoxWeaponShift = ArrayBoxWeaponPose[CharacterIndex, 3];
             NewCharacter.BoxWeaponScale = ArrayBoxWeaponPose[CharacterIndex, 4];
+            NewCharacter.MenuWeaponX = ArrayMenuWeaponPlace[CharacterIndex, 0];
+            NewCharacter.MenuWeaponY = ArrayMenuWeaponPlace[CharacterIndex, 1];
+            NewCharacter.MenuWeaponScale = ArrayMenuWeaponPlace[CharacterIndex, 2];
+            NewCharacter.MenuFigurePath = MenuFigureFolder + "/c0" + (CharacterIndex + 1) + "model.pak__" + ArrayMenuFigureName[CharacterIndex] + ".mds";
+            NewCharacter.MenuFigureX = ArrayMenuFigurePlace[CharacterIndex, 0];
+            NewCharacter.MenuFigureY = ArrayMenuFigurePlace[CharacterIndex, 1];
+            NewCharacter.MenuFigureScale = ArrayMenuFigurePlace[CharacterIndex, 2];
+            NewCharacter.MenuShadowSheetPath = ArrayMenuShadowName[CharacterIndex];
             NewCharacter.AttackEndKeys = ArrayAttackEndKeys[CharacterIndex];
             NewCharacter.ModelPath = CharacterFolder + ArrayModelName[CharacterIndex];
             NewCharacter.MaximumHP = ArrayStartingHP[CharacterIndex];
+            NewCharacter.MaximumHPLimit = ArrayMaximumHPLimit[CharacterIndex];
+            NewCharacter.FavouriteFoodPath = ArrayFavouriteFood[CharacterIndex];
             NewCharacter.Defense = ArrayStartingDefense[CharacterIndex];
             NewCharacter.MaximumWater = StartingWater;
             NewCharacter.Height = ArrayHeight[CharacterIndex];

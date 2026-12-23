@@ -6,8 +6,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool CanTargetNonHostile;
         public readonly bool CanTargetSelf;
         public readonly bool ProvokesMovementReactions;
+        // The maneuver casts a spell, whose cast has its own manipulate action (EncounterSpellCast).
+        public readonly bool CastsSpell;
         // The maneuver targets a corpse, as a spell that raises a ghost from it.
         public readonly bool TargetsCorpse;
+        // What the body does when it makes the maneuver, null for one that has its own motion, as a Strike or a spell, or none.
+        public readonly ManeuverMotion Motion;
 
         protected EncounterManeuver(bool NeedsTarget)
             : this(NeedsTarget, false)
@@ -27,10 +31,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ProvokesMovementReactions = ProvokesMovementReactions;
         }
 
-        protected EncounterManeuver(bool NeedsTarget, bool CanTargetNonHostile, bool ProvokesMovementReactions, bool CanTargetSelf, bool TargetsCorpse)
+        protected EncounterManeuver(bool NeedsTarget, bool CanTargetNonHostile, bool CastsSpell, bool CanTargetSelf, bool TargetsCorpse)
+            : this(NeedsTarget, CanTargetNonHostile, false, CanTargetSelf)
+        {
+            this.CastsSpell = CastsSpell;
+            this.TargetsCorpse = TargetsCorpse;
+        }
+
+        protected EncounterManeuver(bool NeedsTarget, bool CanTargetNonHostile, bool ProvokesMovementReactions, bool CanTargetSelf, ManeuverMotion Motion)
             : this(NeedsTarget, CanTargetNonHostile, ProvokesMovementReactions, CanTargetSelf)
         {
-            this.TargetsCorpse = TargetsCorpse;
+            this.Motion = Motion;
         }
 
         public abstract bool CanUse(PlayerCharacter Character);

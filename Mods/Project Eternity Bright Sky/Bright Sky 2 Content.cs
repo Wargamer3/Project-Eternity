@@ -138,6 +138,41 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string ShopSoundBank = "SP_042";
 
         /// <summary>
+        /// The invention menu (CMenuInvent): its forms, the recipes, the names of the ideas and the notes of the scoops in Data/menu, its pictures in
+        /// Textures/menu, the camera's view in Textures/interface, Max in the menu with his motions, and the light over him.
+        /// </summary>
+        public const string InventionMenuScriptName = "invent.cfg";
+        public const string MapTitlesPath = "map1.cfg";
+        public const string InventionRecipeName = "inv6.lst";
+        public const string InventionIdeaName = "neta2.lst";
+        public const string ScoopNoteName = "scoop.cfg";
+        public const string InventionPictureName = "inv0";
+        public const string InventionSecondPictureName = "inv1";
+        public const string InventionBackPictureName = "inv_bg";
+        public const string InventionCloudPictureName = "fuki0";
+        public const string InventionLightCloudPictureName = "fuki1";
+        public const string ScoopMemoPictureName = "memonpc";
+        public const string CameraViewPicture = "camera";
+        public const string MenuCharacterFolder = "menu/chara4/";
+        public const string InventionThinkPackPath = "menu/chara4/c01b_think.chr";
+        public const string InventionSuccessPackPath = "menu/chara4/c01_success.chr";
+        public const string InventionRegretPackPath = "menu/chara4/c01_regret.chr";
+        public const string InventionFailurePackPath = "menu/chara4/c01_failure.chr";
+        public const string PhotoMenuPackPath = "menu/chara4/c01b_menu.chr";
+        public const string PhotoMotionPackPath = "menu/chara4/c01_camera.chr";
+        public static readonly string[] ArrayInventionPackPath = { InventionThinkPackPath, InventionSuccessPackPath, InventionRegretPackPath,
+            InventionFailurePackPath, PhotoMenuPackPath, PhotoMotionPackPath };
+        public const string MenuCostumeModelEnd = "__c01fuku3.chr__sh001.chr__ha001.chr";
+        public const string PhotoCameraModelPath = "menu/chara4/camera.pac__camera.chr/camera.mds";
+        public const string InventionEffectPackPath = "menu/inventsub.pac";
+        public const string InventionSuccessLightPath = "menu/inventsub.pac__inv_ok.mds";
+        public const string InventionFailureLightPath = "menu/inventsub.pac__inv_ng.mds";
+        public const string InventionThinkSoundBank = "SP_003";
+        public const string InventionFailureSoundBank = "SP_008";
+        public const string InventionSuccessSoundBank = "SP_009";
+        public const string InventionMakeSoundBank = "SP_001";
+
+        /// <summary>
         /// The save menu's picture in Textures/menu, and the title's in Textures/title: its logo and its texts.
         /// </summary>
         public const string SaveMenuPictureName = "save";
@@ -226,6 +261,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const string FloorClearBankPath = "dungeon/image/senmetsu/usa/finish.img";
         public const string EventTextureFolder = "event";
+
+        /// <summary>
+        /// The embers and the steam of Heim Rada (InitFirePowder, InitGeyserEffect).
+        /// </summary>
+        public const string EmberPicturePath = "effect/firerain.img";
+        public const string EmberPicture = "firerain";
+        public const string GeyserPicturePath = "effect/geyser.img";
+        public const string GeyserPicture = "geyser_eff";
         public const string FloorClearPicture = "senmetu";
         public const string FloorClearSoundBank = "SP_000";
 
@@ -244,7 +287,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The motion packs of the dungeons' locked doors (c01d02gkey.chr), loaded the same way.
         /// </summary>
         public const string DoorMotionFolder = "event/dng_inout/";
-        private const string CanyonDoorMotionEnd = "d03gkey.chr";
+        private const string WoodDoorMotionEnd = "d02gkey.chr";
 
         /// <summary>
         /// GetItemFilePath: the folders of the items' own models, and what follows a weapon's name (wep_t/wm001_item.chr).
@@ -290,7 +333,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             "event/e400/e400", "event/e400/e402", "event/e400/e404", "event/e400/e406", "event/e400/e408", "event/e400/e410", "event/e400/e412",
             "event/e400/e414", "event/e400/e416", "event/e400/e420", "event/e400/e428", "event/e400/e432", "event/e400/e434", "event/e400/e436",
             "event/e400/e438", "event/e400/e440", "event/e400/e444", "event/e400/e448", "event/e400/e452", "event/e400/e456", "event/e400/e460",
-            "event/e400/e464", "event/e400/e468", "event/e400/boss", "event/e400/d04b01", "event/e400/s27", "event/e600/e632", "event/e200/e283" };
+            "event/e400/e464", "event/e400/e468", "event/e400/boss", "event/e400/d04b01", "event/e400/s27", "event/e600/e632", "event/e200/e283",
+            "event/e500/e504", "event/e500/e508", "event/e500/e512", "event/e500/e516", "event/e500/e520", "event/e500/e524", "event/e500/e526",
+            "event/e500/e528", "event/e500/e532", "event/e500/e536", "event/e500/e540", "event/e500/e548", "event/e500/e552", "event/e500/e556",
+            "event/e500/e560", "event/e600/e636",
+            "event/e600/e600", "event/e600/e604", "event/e600/e608", "event/e600/e610", "event/e600/e612", "event/e600/e616", "event/e600/e640",
+            "event/e600/e648", "event/e700/e700", "event/e700/e702", "event/e700/e704", "event/e700/e708", "event/e700/e712", "event/e700/e716",
+            "event/e700/e720", "event/e700/e724", "event/e700/e728", "event/e700/e732", "event/e700/e736", "event/e700/e744", "event/e700/e748",
+            "event/e800/e800", "event/e800/e804", "event/e800/e808", "event/e800/e812", "event/e800/e816", "event/e800/e820", "event/e800/e824",
+            "event/e800/d07domari", "event/etc", "event/dng_inout" };
 
         /// <summary>
         /// The packs of an item's model, the ones the scenes hand over, the townspeople who stand in the scenes' maps and the sky of the day.
@@ -303,10 +354,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             "dungeon/monster/b02a1.chr", "dungeon/monster/b02a2.chr", "dungeon/monster/b02a3.chr", "dungeon/monster/b02a4.chr", "dungeon/monster/b02a5.chr",
             "dungeon/monster/b02a6.chr", "dungeon/monster/b02a7.chr", "chara/b04a.chr", "event/nanahige/p02_07a.chr", "item/f_rod.chr", "chara/p00_31a.chr",
             "chara/p01_06a.chr", "chara/p01_07a.chr", ActionGeoStone.PackPath, "dungeon/chara/c01_gio.chr", "dungeon/chara/c02_gio.chr",
-            "mainchr/wg010.chr", "mainchr/wm004.chr", SavePointPackPath, SaveBookPackPath, RedGatePackPath, RedGateLightPackPath, BlueGatePackPath, BlueGateLightPackPath,
+            "mainchr/wg001.chr", "mainchr/wg010.chr", "mainchr/wm001.chr", "mainchr/wm004.chr", "mainchr/ws001.chr", "mainchr/ws012.chr", "mainchr/ws042.chr",
+            "dungeon/robo/arm10.chr", SavePointPackPath, SaveBookPackPath, RedGatePackPath, RedGateLightPackPath, BlueGatePackPath, BlueGateLightPackPath,
             "dungeon/monster/e220a.chr", "dungeon/monster/e253e.chr", "dungeon/sphida/bball.chr",
             "dungeon/sphida/rball.chr", "dungeon/sphida/bgool.chr", "dungeon/sphida/bgool2.chr", "dungeon/sphida/rgool.chr", "dungeon/sphida/rgool2.chr",
-            "dungeon/sphida/gool_end.chr", "event/dng_inout/c01d03gkey.chr", "event/dng_inout/c02d03gkey.chr" };
+            "dungeon/sphida/gool_end.chr", "event/dng_inout/c01d03gkey.chr", "event/dng_inout/c02d03gkey.chr", "dungeon/monster/b07a.chr",
+            "dungeon/monster/e54e.chr", "dungeon/monster/e117e.chr", "dungeon/monster/e117f.chr", "dungeon/monster/e117g.chr", "dungeon/monster/e214e.chr",
+            "dungeon/monster/e219e.chr", "dungeon/monster/e220e.chr", "dungeon/monster/e40e.chr", "event/dng_inout/magumarock.chr",
+            "event/dng_inout/whitewind.chr", "event/dng_inout/c01d04gkey.chr", "event/dng_inout/c02d04gkey.chr", "event/dng_inout/c01d05gkey.chr",
+            "event/dng_inout/c02d05gkey.chr", "dungeon/monster/e202d.chr", "dungeon/monster/e212d.chr", "dungeon/monster/e216d.chr" };
 
         /// <summary>
         /// The time gates of the villages and of their futures, each with the light under it.
@@ -331,25 +387,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             "chara/p01_31a.chr", "chara/p01_32a.chr", "chara/p00_13a.chr" };
 
         /// <summary>
-        /// The people of Jurak Mall, of the Starlight Temple and of the Luna Lab.
+        /// The people of Jurak Mall, of the Starlight Temple, of the Luna Lab, of the Gundorada Workshop and of Palm Brinks.
         /// </summary>
-        public static readonly string[] ArrayFuturePackPath = { "chara/p03_01a.chr", "chara/p03_02a.chr", "chara/p03_03a.chr", "chara/p03_04a.chr", "chara/p00_19a.chr",
+        public static readonly string[] ArrayMapPersonPackPath = { "chara/p03_01a.chr", "chara/p03_02a.chr", "chara/p03_03a.chr", "chara/p03_04a.chr", "chara/p00_19a.chr",
             "chara/p00_16a.chr", "chara/p03_07a.chr", "chara/p03_08a.chr", "chara/p03_37a.chr", "chara/p01_20a.chr", "chara/p00_25a.chr", "chara/p03_20a.chr", "chara/p03_22a.chr",
             "chara/p03_24a.chr", "chara/p03_38a.chr", "chara/p03_39a.chr", "chara/p03_11a.chr", "chara/p03_34a.chr", "chara/p03_35a.chr", "chara/p03_36a.chr",
-            "chara/p00_32a.chr" };
+            "chara/p00_32a.chr", "chara/p00_05a.chr", "chara/p00_29a.chr", "chara/p03_05a.chr", "chara/p03_06a.chr", "chara/p01_19a.chr", "chara/p01_21a.chr",
+            "chara/p01_22a.chr", "chara/p01_23a.chr", "chara/p01_24a.chr", "chara/p01_26a.chr", "chara/p03_26a.chr", "chara/p03_27a.chr", "chara/p03_28a.chr",
+            "chara/p03_30a.chr", "chara/p03_32a.chr", "chara/p03_33a.chr", "chara/p03_40a.chr", "chara/p03_42a.chr" };
 
         /// <summary>
         /// The skies of the day, the evening, the night and the morning, and their suns and moon.
         /// </summary>
-        public static readonly string[] ArraySkyModelPath =
-        {
-            "map/def.sky__sky0.mds", "map/def.sky__sky1.mds", "map/def.sky__sky2.mds", "map/def.sky__sky3.mds",
-        };
-        public static readonly string[] ArraySunModelPath =
-        {
-            "map/def.sky__sky0_1.mds", "map/def.sky__sky1_1.mds", "map/def.sky__sky2_1.mds", "map/def.sky__sky3_1.mds",
-        };
+        public const string SkyExtension = ".sky";
+
+        /// <summary>
+        /// The sky of the maps that have none of their own.
+        /// </summary>
+        public const string DefaultSkyPath = "map/def" + SkyExtension;
         public const string StoryTextEnd = "_1.txt";
+        private const string TalkTextPathStart = "event/talk/npc_talk_c";
+
+        /// <summary>
+        /// The last chapter, the only one the party walks in Palm Brinks in.
+        /// </summary>
+        public const int TalkTextChapter = 8;
         public const string DefeatTextPath = "event/boss_btl_lose_1.txt";
         public const string DefeatPicturePath = "dungeon/image/gameover.img";
 
@@ -364,7 +426,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string BalanceValleyLayoutPath = "map/g/g02/g02.cfg";
         public const string VeniccioPartPath = "map/g/g03/g031.gpi";
         public const string VeniccioLayoutPath = "map/g/g03/g03.cfg";
+        public const string HeimRadaPartPath = "map/g/g04/g041.gpi";
+        public const string HeimRadaLayoutPath = "map/g/g04/g04.cfg";
+        public const string MoonPalacePartPath = "map/g/g05/g051.gpi";
+        public const string MoonPalaceLayoutPath = "map/g/g05/g05.cfg";
         public const string VillageConditionPath = "geo1.cfg";
+
+        /// <summary>
+        /// The end of the names of the models that cut a hole in the ground of a village.
+        /// </summary>
+        public const string GroundMaskEnd = "_r-m.mds";
 
         /// <summary>
         /// The picture the scripts show as the party walks into a dungeon (_IMG_SET_NAME "logo_d01"), the first dungeon's being logo_d00.
@@ -378,6 +449,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const string EventCostumePath = "mainchr/c01fuku3.chr";
         public const string MonicaCostumePath = "mainchr/c02fuku1.chr";
+        /// <summary>
+        /// The packs whose export is used for a costume a scene gives no motions of its own.
+        /// </summary>
+        private const string MaxPlainCostumePath = "event/basic_evmot/mints_set.chr";
+        private const string MonicaPlainCostumePath = "event/basic_evmot/monica_set.chr";
+
         private const string EventCostumeModelEnd = "__c01b.mds__c01fuku3.chr__sh001.chr__ha001.chr";
         private const string MonicaCostumeModelEnd = "__c02a.mds__c02fuku1.chr__bo001.chr__ac000.chr";
 
@@ -403,7 +480,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The sounds of the menus and of the messages.
         /// </summary>
         public const string SystemSoundBank = "SY_000";
-        public const string BaseSoundBank = "BS_110";
+
+        /// <summary>
+        /// The base banks: the steps on each ground, the doors and the boxes of each place. snd2/MAP_index.txt gives a map the bank of the place its ambience is
+        /// of: SR_231 of Balance Valley goes with BS_230.
+        /// </summary>
+        public const string BaseSoundBankStart = "BS_";
+        public const string PalmBrinksBaseSoundBank = "BS_000";
+        private const string TrainBaseSoundBank = "BS_300";
+        private const string GundorBaseSoundBank = "BS_150";
+        private const string MoonPalaceBaseSoundBank = "BS_170";
+        public static readonly string[] ArrayBaseSoundBank = { PalmBrinksBaseSoundBank, "BS_110", "BS_120", "BS_130", "BS_140", GundorBaseSoundBank, "BS_160",
+            MoonPalaceBaseSoundBank, "BS_180", "BS_220", "BS_230", "BS_240", "BS_250", "BS_270", TrainBaseSoundBank };
+        private const int AmbiencePlaceStart = 3;
+        private const int AmbiencePlaceLength = 2;
 
         /// <summary>
         /// The quick change's strip (change_logo of the English img/esystem1.img, a 256 by 64 row for each character) in Textures/menu.
@@ -435,6 +525,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return BodyModelPath.Substring(0, BodyModelPath.IndexOf(PackSeparator, StringComparison.Ordinal) + PackSeparator.Length) + ShadowModelName;
         }
 
+        /// <summary>
+        /// What the people of the maps say in a chapter.
+        /// </summary>
+        /// <summary>
+        /// The base bank that goes with an ambience.
+        /// </summary>
+        public static string GetBaseSoundBank(string AmbienceBank)
+        {
+            switch (AmbienceBank)
+            {
+                case "SR_050":
+                    return PalmBrinksBaseSoundBank;
+
+                case "SR_051":
+                    return MoonPalaceBaseSoundBank;
+
+                case "SR_052":
+                    return GundorBaseSoundBank;
+
+                case "SR_310":
+                case "SR_311":
+                    return TrainBaseSoundBank;
+
+                default:
+                    return BaseSoundBankStart + AmbienceBank.Substring(AmbiencePlaceStart, AmbiencePlaceLength) + "0";
+            }
+        }
+
+        public static string GetTalkTextPath(int Chapter)
+        {
+            return TalkTextPathStart + Chapter + StoryTextEnd;
+        }
+
         public static string GetMonsterTalkPath(int DungeonNumber)
         {
             return MonsterTalkPathStart + (DungeonNumber - GridDungeon.FirstDungeon) + StoryTextEnd;
@@ -463,6 +586,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return EventCostumeModelEnd;
         }
 
+        public static string GetPlainCostumeModelPath(int CharacterNumber)
+        {
+            if (CharacterNumber == ActionCharacter.CharacterMonica)
+            {
+                return MonicaPlainCostumePath + MonicaCostumeModelEnd;
+            }
+
+            return MaxPlainCostumePath + EventCostumeModelEnd;
+        }
+
         public static int GetEventMotionCount(int CharacterNumber)
         {
             if (CharacterNumber == ActionCharacter.CharacterMonica)
@@ -479,7 +612,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static bool IsPartyMotionPack(string PackPath)
         {
             return (PackPath.StartsWith(ExtraMotionFolder, StringComparison.Ordinal) && !PackPath.EndsWith(GeostoneMotionEnd, StringComparison.Ordinal))
-                || (PackPath.StartsWith(DoorMotionFolder, StringComparison.Ordinal) && !PackPath.EndsWith(CanyonDoorMotionEnd, StringComparison.Ordinal));
+                || (PackPath.StartsWith(DoorMotionFolder, StringComparison.Ordinal) && PackPath.EndsWith(WoodDoorMotionEnd, StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -551,6 +684,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The script of a sky pack such as map/g/g03/g03.sky: Data/map/g/g03/g03.sky__info.cfg.
+        /// </summary>
+        public static string GetSkyScriptPath(string SkyPath)
+        {
+            return DataPath + SkyPath + PackSeparator + PackInfoName;
+        }
+
+        /// <summary>
         /// The model pack of a dungeon floor, such as map/d/d01/f01/d01f01.mpk, as the paths above take it.
         /// </summary>
         public static string GetFloorModelPackPath(string FloorFolder, string FloorName)
@@ -564,6 +705,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static string GetRoomScriptPath(string RoomScriptName)
         {
             return DataPath + RoomScriptFolder + RoomScriptName + RoomScriptExtension;
+        }
+
+        public static string GetFloorTaskPath(int Dungeon)
+        {
+            return DataPath + MenuDataFolder + FloorTaskFileStart + (Dungeon - 1) + ".cfg";
+        }
+
+        public static string GetFloorTitlePath(int Dungeon)
+        {
+            return DataPath + MenuDataFolder + FloorTitleFileStart + (Dungeon - 1) + ".txt";
         }
 
         /// <summary>
@@ -707,6 +858,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static string GetTexturePath(string TextureFolder, string PictureName)
         {
             return TexturesPath + TextureFolder + "/" + PictureName + PictureExtension;
+        }
+
+        /// <summary>
+        /// The texture folder of a picture bank with a folder of its own: its path without the extension.
+        /// </summary>
+        public static string GetPictureBankFolder(string BankPath)
+        {
+            return BankPath.Replace(".img", string.Empty);
         }
 
         /// <summary>

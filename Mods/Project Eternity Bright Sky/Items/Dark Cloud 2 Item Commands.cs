@@ -31,9 +31,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int RepairRidepod = 21;
         public const int Recharge = 22;
         public const int BuildUp = 23;
+        public const int SetBait = 24;
+        public const int SetLure = 25;
         public const int Rename = 26;
+        public const int RemoveBait = 27;
+        public const int RemoveLure = 28;
+        public const int InsideScoops = 38;
         public const int EscapeDungeon = 43;
         public const int BreakSeal = 44;
+        public const int ViewRod = 46;
+
+        private const int RodGroup = 14;
 
         /// <summary>
         /// ItemCmdMsgTbl: each group's commands.
@@ -51,7 +59,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The commands kept but refused: the mod has no screen for them.
         /// </summary>
-        private static readonly int[] ArrayMissingCommand = { 9, 11, 12, 23, 24, 25, 27, 28, 29, 30, 31, 32, 33, 36, 37, 38, 42, 44, 45, 46, 47, 48 };
+        private static readonly int[] ArrayMissingCommand = { 9, 11, 12, 23, 29, 30, 31, 32, 33, 36, 37, 42, 45, 47, 48 };
 
         private const int ItemMonsterNotes = 0xAC;
         private const int ItemSealScroll = 0xAE;
@@ -122,7 +130,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case DarkCloud2ItemInfo.TypeFish:
                     return 12;
 
-                case 32:
+                case DarkCloud2ItemInfo.TypeLure:
                     return 15;
 
                 case DarkCloud2ItemInfo.TypeBoiled:
@@ -186,12 +194,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The commands of a bag weapon or ridepod part (Info its item, null when the table has none) on the board of Member.
+        /// The commands of a bag weapon or ridepod part (Info its item, null when the table has none) on the board of Member. A rod may only be
+        /// equipped where fishing is allowed, and gives back the bait or the lure it has.
         /// </summary>
-        public static List<DarkCloud2ItemCommand> GetWeaponCommands(OwnedWeapon BagWeapon, DarkCloud2ItemInfo Info, ActionPartyMember Member, PartyBag Bag)
+        public static List<DarkCloud2ItemCommand> GetWeaponCommands(OwnedWeapon BagWeapon, DarkCloud2ItemInfo Info, ActionPartyMember Member, PartyBag Bag,
+            bool IsFishingAllowed)
         {
             int Group = 0;
-            if (BagWeapon.Definition.RidepodPart == Weapon.RidepodParts.Arm)
+            bool IsRod = DarkCloud2FishingRod.IsRod(BagWeapon);
+            if (IsRod)
+            {
+                Group = RodGroup;
+            }
+            else if (BagWeapon.Definition.RidepodPart == Weapon.RidepodParts.Arm)
             {
                 Group = 22;
             }
@@ -228,6 +243,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     NewCommand.IsGrey = true;
                 }
 
+                if (Number == Equip && IsRod && !IsFishingAllowed)
+                {
+                    NewCommand.IsGrey = true;
+                }
+
                 if (Number == Repair && (BagWeapon.WHP >= BagWeapon.MaximumWHP || Bag.GetCount(DarkCloud2ItemUse.GetRepairItem(Member, BagWeapon)) <= 0))
                 {
                     NewCommand.IsGrey = true;
@@ -241,6 +261,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ListCommand.Add(NewCommand);
             }
 
+            if (IsRod)
+            {
+                bool IsLureRod = new DarkCloud2FishingRod(BagWeapon).IsLureRod;
+                if (IsLureRod && !Bag.Fishing.ArrayBait[DarkCloud2PartyFishing.RodLure].IsEmpty)
+                {
+                    ListCommand.Add(new DarkCloud2ItemCommand(RemoveLure));
+                }
+                else if (!IsLureRod && !Bag.Fishing.ArrayBait[DarkCloud2PartyFishing.RodBait].IsEmpty)
+                {
+                    ListCommand.Add(new DarkCloud2ItemCommand(RemoveBait));
+                }
+            }
+
             return ListCommand;
         }
 
@@ -252,7 +285,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// for the ridepod; Discard removed for the items that are no rubbish; Escape dungeon greyed while items are over.
         /// </summary>
         public static List<DarkCloud2ItemCommand> GetItemCommands(PartyBagSlot Slot, DarkCloud2ItemInfo Info, ActionPartyMember Member, ActionPartyMember Max,
-            ActionPartyMember Monica, ActionPartyMember Ridepod, PartyBag Bag, DarkCloud2ItemTable ItemTable, System.Random UseRandom)
+            ActionPartyMember Monica, ActionPartyMember Ridepod, PartyBag Bag, DarkCloud2ItemTable ItemTable, System.Random UseRandom,
+            ActionFloorTask FloorTask)
         {
             List<int> ListNumber = new List<int>(ArrayGroup[GetGroup(Info.Type, Info.ItemNumber)]);
             int Character = Member.Character.Number;
@@ -281,6 +315,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ListNumber.Add(ThrowAway);
             }
 
+            bool HasBaitRod = false;
+            bool HasLureRod = false;
+            if (Max != null && DarkCloud2FishingRod.IsRod(Max.HeldMainWeapon))
+            {
+                HasLureRod = new DarkCloud2FishingRod(Max.HeldMainWeapon).IsLureRod;
+                HasBaitRod = !HasLureRod;
+            }
+
+            if (HasBaitRod && (Info.Attribute & DarkCloud2ItemInfo.AttributeBait) != 0)
+            {
+                ListNumber.Insert(0, SetBait);
+            }
+
+            if (!HasLureRod)
+            {
+                ListNumber.Remove(SetLure);
+            }
+
             List<DarkCloud2ItemCommand> ListCommand = new List<DarkCloud2ItemCommand>();
             for (int C = 0; C < ListNumber.Count; ++C)
             {
@@ -306,7 +358,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     int Sound;
                     NewCommand.IsGrey = DarkCloud2ItemUse.Use(Slot, ItemTable, DarkCloud2ItemUse.Targets.Character, Target, null, Max, Monica, false, UseRandom,
-                        null, out Sound) == 0;
+                        FloorTask, out Sound) == 0;
                     if (Info.ItemNumber == ItemHeartThrobCherry && !Target.Status.Has(ActionCharacterStatus.Stop))
                     {
                         NewCommand.IsGrey = true;
@@ -336,7 +388,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
                 else if (Number == Recharge)
                 {
-                    NewCommand.IsGrey = Ridepod == null || Ridepod.HP >= Ridepod.MaximumHP;
+                    NewCommand.IsGrey = Ridepod == null || Ridepod.HP >= Ridepod.MaximumHP || FloorTask.IsHealingSealed();
                 }
                 else if (Number == ThrowAway)
                 {
@@ -355,6 +407,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 else if (Number == EscapeDungeon)
                 {
                     NewCommand.IsGrey = Bag.GetOverflowCount() > 0;
+                }
+                else if (Number == BreakSeal)
+                {
+                    NewCommand.IsGrey = FloorTask.Seals == 0;
                 }
                 else if (Number == GiftBoxContents)
                 {

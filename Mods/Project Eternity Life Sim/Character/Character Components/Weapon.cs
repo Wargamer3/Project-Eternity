@@ -25,9 +25,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public string Damage;
         public string DamageType = "Slashing";
+        // The type of damage its holder set the weapon to, as a modular one, which replaces the usual one. Empty when it was never set.
+        public string ConfiguredDamageType;
         public string Bulk;
 
+        // How it is held now. Only a weapon with a choice of grip changes it.
         public HandTypes HandType;
+        // Its holder chooses to hold it in one hand or in both, as a bastard sword.
+        public bool HasGripChoice;
+        // It is worn on the hand and leaves it free, as a gauntlet.
+        public bool IsWornOnHand;
         public WeaponTypes WeaponType;
         public WeaponCategories WeaponCategory;
         public WeaponGroups WeaponGroup;
@@ -36,12 +43,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string Range;
         public float NearRange = 2f;
         public float FarRange = 2f;
+        // The range increment of the weapon when it is thrown, 0 for one that isn't made to be.
         public float ThrownRangeFeet;
+        // Thrown and missed, the weapon comes back to the hand, as a boomerang.
+        public bool ReturnsAfterMiss;
+        // Thrown, the weapon always comes back to the hand once its Strike is over.
+        public bool ReturnsAfterThrow;
+        // Its holder draws the next copy it carries as part of the Strike that throws one, as with shuriken.
+        public bool IsDrawnWithStrike;
+        // Its holder is quickened, with an extra action that only Strikes with the weapon.
+        public bool GivesQuickenedStrike;
         public float MaximumStrikeRangeFeet;
         public bool IgnoresCover;
         public bool IgnoresConcealment;
         public int DamageAmount;
+        // The actions it takes to load a shot again, 0 for a weapon whose shot is drawn with the Strike.
         public byte Reload;
+        public readonly WeaponLoad Load;
         // What the weapon, or the projectile it fires, is made of, as Steel for a sword or an arrow or Wood for a club, which joins the materials of its Strikes.
         // Empty for an attack of the body, as a fist or jaws.
         public string Material;
@@ -52,12 +70,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public CharacterCapability[] ArrayCapability;
         public string[] ArrayCapabilityPath;
+        // The other use of a combination weapon, once something asked for it.
+        private Weapon OtherUse;
+        private bool HasReadGroupVisual;
+        private WeaponVisual GroupVisual;
 
         public Weapon()
         {
             Name = string.Empty;
             Description = string.Empty;
             Material = string.Empty;
+            ConfiguredDamageType = string.Empty;
+            Load = new WeaponLoad(this);
 
             ListTraitsRelativePath = new List<string>();
         }
@@ -65,6 +89,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Weapon(string WeaponPath, ContentManager Content)
         {
             RelativePath = WeaponPath;
+            ConfiguredDamageType = string.Empty;
+            Load = new WeaponLoad(this);
             using FileStream FS = new FileStream("Content/Life Sim/Weapons/" + WeaponPath + ".pew", FileMode.Open, FileAccess.Read);
             using BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
         
@@ -144,7 +170,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
+
+            if (ConfiguredDamageType.Length > 0)
+            {
+                DamageType = ConfiguredDamageType;
+            }
+
             TraitsReady = true;
+        }
+
+        // What it looks like in a hand, in the air and on the ground: its own model, or a common one of its group. Null for what has neither, as an attack of the body.
+        public WeaponVisual GetShownVisual()
+        {
+            if (Visual != null && !string.IsNullOrWhiteSpace(Visual.ModelPath))
+            {
+                return Visual;
+            }
+
+            if (!HasReadGroupVisual)
+            {
+                HasReadGroupVisual = true;
+                GroupVisual = WeaponGroupLook.CreateVisual(this);
+            }
+
+            return GroupVisual;
+        }
+
+        public void ConfigureDamageType(string ChosenType)
+        {
+            ConfiguredDamageType = ChosenType;
+            DamageType = ChosenType;
         }
 
         public bool HasTraitAsset(string RelativePath)
@@ -162,6 +217,150 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             return false;
+        }
+
+        // The other use of a combination weapon, as the pistol of a dagger pistol. Each use keeps its own shots.
+        public Weapon GetOtherUse(string OtherUsePath)
+        {
+            if (OtherUse == null)
+            {
+                OtherUse = new Weapon(OtherUsePath, null);
+                OtherUse.OtherUse = this;
+            }
+
+            return OtherUse;
+        }
+
+        // The very same weapon in the hand of its holder, whichever of its uses is ready.
+        public bool IsSameObjectAs(Weapon OtherWeapon)
+        {
+            return OtherWeapon == this || (OtherUse != null && OtherWeapon == OtherUse);
+        }
+
+        public void RefillShots()
+        {
+            Load.Refill();
+            if (OtherUse != null)
+            {
+                OtherUse.Load.Refill();
+            }
+        }
+
+        public bool GivesCapability(CharacterCapability Capability)
+        {
+            if (ArrayCapabilityPath == null)
+            {
+                return false;
+            }
+
+            foreach (string CapabilityPath in ArrayCapabilityPath)
+            {
+                if (string.Equals(CapabilityPath, Capability.RelativePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // One of its traits gives its holder a capability, after the ones the weapon has already.
+        public void AddCapability(CharacterCapability AddedCapability)
+        {
+            if (GivesCapability(AddedCapability))
+            {
+                return;
+            }
+
+            List<CharacterCapability> ListCapability = new List<CharacterCapability>();
+            List<string> ListCapabilityPath = new List<string>();
+            if (ArrayCapability != null)
+            {
+                ListCapability.AddRange(ArrayCapability);
+                ListCapabilityPath.AddRange(ArrayCapabilityPath);
+            }
+
+            ListCapability.Add(AddedCapability);
+            ListCapabilityPath.Add(AddedCapability.RelativePath);
+            ArrayCapability = ListCapability.ToArray();
+            ArrayCapabilityPath = ListCapabilityPath.ToArray();
+        }
+
+        // Another copy of the same weapon, as each of a pair of twin blades. An attack without a file is of no type.
+        public bool IsSameTypeAs(Weapon OtherWeapon)
+        {
+            return RelativePath.Length > 0 && string.Equals(RelativePath, OtherWeapon.RelativePath, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // The traits of a weapon are read by EnsureTraits.
+        public bool HasTraitNamed(string TraitName)
+        {
+            if (ListTraits == null)
+            {
+                return false;
+            }
+
+            foreach (Trait ActiveTrait in ListTraits)
+            {
+                if (ActiveTrait.Name == TraitName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The printed strikes of a creature already count what a throw adds, and never run out.
+        public bool CanBeThrown()
+        {
+            EnsureTraits();
+            return ThrownRangeFeet > 0f && !HasPrintedAttackBonus;
+        }
+
+        public bool IsRangedStrike(StrikeChoice Choice)
+        {
+            return WeaponType == WeaponTypes.Range || Choice.ThrowsWeapon;
+        }
+
+        // The printed strikes of a creature already count how it holds its weapons.
+        public bool CanChangeGrip()
+        {
+            EnsureTraits();
+            return HasGripChoice && !HasPrintedAttackBonus;
+        }
+
+        // The hands it takes to pick it up and hold it.
+        public int GetRequiredHandCount()
+        {
+            EnsureTraits();
+            if (IsWornOnHand)
+            {
+                return 0;
+            }
+
+            if (CanChangeGrip())
+            {
+                return 1;
+            }
+
+            if (HandType == HandTypes.TwoHands)
+            {
+                return 2;
+            }
+
+            return 1;
+        }
+
+        // How far it is thrown or shot without a penalty.
+        public float GetRangeIncrementFeet()
+        {
+            if (ThrownRangeFeet > 0f)
+            {
+                return ThrownRangeFeet;
+            }
+
+            return FarRange / PracticeMath.FeetToMeters;
         }
 
         public void Init(LifeSimCharacterParams Params)

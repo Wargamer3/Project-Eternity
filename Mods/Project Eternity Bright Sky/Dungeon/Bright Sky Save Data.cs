@@ -5,7 +5,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// How the save file writes each part of the game it keeps (CSaveData's dng_status, stock_item, georama, elem_data, game flags): items
-    /// and attachments by their path, weapons with their growth and attachments, the pack, the weapon stocks, the storage, each dungeon's
+    /// and attachments by their path, a SynthSphere with its values, weapons with their growth and attachments, the pack, the weapon stocks, the storage, each dungeon's
     /// record and drawn limited zones, and each town's georama. Readers fill the game's own objects in place.
     /// </summary>
     public static class BrightSkySaveData
@@ -42,6 +42,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (SavedAttachment != null)
             {
                 BW.Write(SavedAttachment.RelativePath);
+                SynthesisSphere SavedSphere = SavedAttachment as SynthesisSphere;
+                BW.Write(SavedSphere != null);
+                if (SavedSphere != null)
+                {
+                    SavedSphere.SaveSphere(BW);
+                }
             }
         }
 
@@ -52,11 +58,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return null;
             }
 
-            return new Attachment(BR.ReadString());
+            Attachment Definition = new Attachment(BR.ReadString());
+            if (BR.ReadBoolean())
+            {
+                return new SynthesisSphere(Definition, BR);
+            }
+
+            return Definition;
         }
 
         /// <summary>
-        /// WEAPON_HAVE: the weapon's file, whether it is the broken one, its level, ABS, WHP, grown stats, attributes and attachments.
+        /// WEAPON_HAVE: the weapon's file, whether it is the broken one, its level, ABS, WHP, grown stats, abilities, chosen element, attributes and attachments.
         /// </summary>
         public static void WriteWeapon(BinaryWriter BW, OwnedWeapon SavedWeapon)
         {
@@ -77,11 +89,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(SavedWeapon.Speed);
             BW.Write(SavedWeapon.Magic);
             BW.Write(SavedWeapon.SynthPoints);
+            BW.Write((int)SavedWeapon.Abilities);
+            BW.Write(SavedWeapon.Element);
             SavedWeapon.Attributes.Save(BW);
             BW.Write(SavedWeapon.ListAttachment.Count);
             foreach (Attachment ActiveAttachment in SavedWeapon.ListAttachment)
             {
-                BW.Write(ActiveAttachment.RelativePath);
+                WriteAttachment(BW, ActiveAttachment);
             }
         }
 
@@ -120,11 +134,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LoadedWeapon.Speed = BR.ReadInt32();
             LoadedWeapon.Magic = BR.ReadInt32();
             LoadedWeapon.SynthPoints = BR.ReadInt32();
+            LoadedWeapon.Abilities = (Weapon.WeaponAbilities)BR.ReadInt32();
+            LoadedWeapon.Element = BR.ReadInt32();
             LoadedWeapon.Attributes.CopyFrom(new WeaponAttributes(BR));
             int AttachmentCount = BR.ReadInt32();
             for (int A = 0; A < AttachmentCount; ++A)
             {
-                LoadedWeapon.ListAttachment.Add(new Attachment(BR.ReadString()));
+                LoadedWeapon.ListAttachment.Add(ReadAttachment(BR));
             }
 
             return LoadedWeapon;

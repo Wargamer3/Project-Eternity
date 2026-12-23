@@ -43,8 +43,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ModelBillboards Billboards = new ModelBillboards();
             foreach (Node ActiveNode in Root.LogicalNodes)
             {
-                JsonObject Extras = ActiveNode.Extras as JsonObject;
-                if (Extras == null || Extras[BillboardName] == null)
+                if (!IsBillboard(ActiveNode))
                 {
                     continue;
                 }
@@ -60,7 +59,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 Billboards.ListNodeIndex.Add(ActiveNode.LogicalIndex);
-                Billboards.ListIsUpright.Add(Extras[BillboardName].ToString() == UprightKind);
+                Billboards.ListIsUpright.Add(IsUpright(ActiveNode));
                 Billboards.ListChainIndex.Add(ListIndex);
                 Billboards.ListChainLocal.Add(ListLocal);
             }
@@ -69,6 +68,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 TableBillboardByModel.AddOrUpdate(Model, Billboards);
             }
+        }
+
+        public static bool IsBillboard(Node ActiveNode)
+        {
+            JsonObject Extras = ActiveNode.Extras as JsonObject;
+            return Extras != null && Extras[BillboardName] != null;
+        }
+
+        /// <summary>
+        /// Whether a billboard turns about the vertical only.
+        /// </summary>
+        public static bool IsUpright(Node Billboard)
+        {
+            JsonObject Extras = Billboard.Extras as JsonObject;
+            return Extras[BillboardName].ToString() == UprightKind;
         }
 
         /// <summary>

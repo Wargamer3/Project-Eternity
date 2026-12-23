@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerCharacter Target;
         public readonly Weapon Attack;
         public readonly StrikeRoll Roll;
+        // The weapon the Strike throws, which falls beside the target or comes back to its thrower later. Null for any other Strike.
+        public EncounterWeaponFlight ThrownWeapon;
 
         // What the Strike was asked with.
         public int DieFace;
@@ -70,6 +72,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListSpellStrikeDamage = new List<DamagePacket>();
             ListExtraDamage = new List<DamagePacket>();
             ListExtraAmount = new List<int>();
+        }
+
+        // The degree of the attack roll as it stands, once a fortune, a defensive reroll or a raised Armor Class changed it.
+        public StrikeDegree GetDegree()
+        {
+            return Roll.GetDegree(Natural, AttackBonus, AttackPenalty, Armor);
         }
     }
 }

@@ -96,7 +96,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
                 Weapon Attack = GetStanceAttack(Character);
-                EncounterStrike StanceStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, Attack.Name, Augmentation, false, false);
+                EncounterStrike StanceStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, Attack.Name, Augmentation, false);
                 if (KnockProne && StanceStrike != null)
                 {
                     Fight.StartSequence(new StanceStrikeKnockdown(Fight, StanceStrike), Character);

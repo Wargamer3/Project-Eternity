@@ -8,8 +8,8 @@ namespace ProjectEternity.Core.Rendering
     public sealed class SceneryPart
     {
         public IDrawableTemplate Drawable;
-        public IMeshPrimitiveDecoder Decoder;
-        // The decoder's vertex index of each drawn vertex.
+        public GltfPrimitiveGeometry Geometry;
+        // The index in the geometry of each drawn vertex.
         public int[] ArraySourceIndex;
         public System.Numerics.Vector4[] ArraySourceColor;
         public Vector2[] ArraySourceUV;

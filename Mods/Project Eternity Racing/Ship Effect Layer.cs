@@ -63,6 +63,16 @@ namespace ProjectEternity.GameScreens.RacingScreen
             Animation = PanTime;
         }
 
+        /// <summary>
+        /// A replay shows the glow as it was recorded, its fade and its map panning included.
+        /// </summary>
+        public void SetReplayed(Layers ReplayedLayer, float ReplayedFade, float ReplayedAnimation)
+        {
+            ShownLayer = ReplayedLayer;
+            Fade = ReplayedFade;
+            Animation = ReplayedAnimation;
+        }
+
         public void Clear()
         {
             LayerTime = 0f;

@@ -138,7 +138,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             return Owner.Animation.BodyModel != null && !Owner.Movement.HandingItem && !Owner.Movement.Pickup.Active && !Owner.Movement.Seating.Active && !Owner.Movement.BedRest.Active && !Owner.Movement.Swimming.Active && !Owner.Combat.KnockedOut
                 && !Owner.Combat.Dying && !Owner.Combat.IsInCombat && !Owner.Life.Away.Busy && !Owner.Movement.OnBike && Owner.Movement.CurrentPose == Pose.Stand && (Owner.MaxHP == 0 || Owner.CurrentHP > 0)
-                && (Owner.Movement.Parkour == null || !Owner.Movement.Parkour.IsActive) && Owner.Movement.MovementSpeed.LengthSquared() < .01f;
+                && Owner.SceneHold == null && (Owner.Movement.Parkour == null || !Owner.Movement.Parkour.IsActive) && Owner.Movement.MovementSpeed.LengthSquared() < .01f;
         }
 
         static bool Carrying(PlayerCharacter Owner, ItemInfo Item)

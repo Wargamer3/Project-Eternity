@@ -19,7 +19,7 @@ namespace ProjectEternity.Core.Item
         public readonly string Name;
         protected readonly List<ActionPanel> ListNextChoice;//Array of choices to display.
         public int ActionMenuCursor;
-        private readonly bool CanCancel;
+        public readonly bool CanCancel;
         public bool IsEnabled;
         public bool SendBackToSender;
 

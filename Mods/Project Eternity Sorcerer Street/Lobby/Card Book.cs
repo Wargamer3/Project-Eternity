@@ -39,6 +39,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class CardBook
     {
         public const int PlayableCardCount = 50;
+        public const byte MaximumCopyCount = 99;
 
         public string BookName;
         public string BookModel;

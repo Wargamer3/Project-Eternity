@@ -39,7 +39,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         static DarkCloudAssetCopy()
         {
             ArrayModelFolder = new string[] { "dun/mpd_pack", "dun/mainchara", "dun/monstor", "dun/effect", "dun/item/main_wep", "dun/item/main_data", "dun/pack", "dun/ex",
-                "dun/d01/event", "dun/d02/event", "dun/etc", "commenu/weapon", "gedit/s97/chara", "gedit/s99/chara", "gedit/s87/chara",
+                "dun/d01/event", "dun/d02/event", "dun/etc", "commenu/weapon", "commenu/effect", DarkCloudCharacters.MenuFigureFolder, "gedit/s97/chara", "gedit/s99/chara", "gedit/s87/chara",
                 "gedit/s95/chara", "gedit/s34", "gedit/s35", "gedit/s09", "gedit/s79/chara", "gedit/s93/chara", "gedit/s92/chara", "gedit/s32", "gedit/e04", "gedit/system", "commenu/shopchara", "chara",
                 WorldMapModelFolder, "dun/d05", "gedit/s90/chara", "gedit/s91/chara", "gedit/e05", "gedit/s13", "gedit/s31", "gedit/s27",
                 "gedit/s38", "dun/d06", "gedit/s88/chara", "gedit/s77/chara", "gedit/s28", "gedit/s30", "gedit/s37", "gedit/s40", "gedit/s15", "gedit/s16",

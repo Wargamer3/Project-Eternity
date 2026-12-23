@@ -5,66 +5,6 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal static class AthleticsManeuverRules
-    {
-        internal static bool IsWithinSizeLimit(PlayerCharacter Character, PlayerCharacter Target)
-        {
-            return Convert.ToInt32(Target.CreatureSize.GetSize()) - Convert.ToInt32(Character.CreatureSize.GetSize()) <= Character.Combat.AthleticsManeuverSizeLimit;
-        }
-
-        internal static bool HasFreeHand(Skirmish Fight, PlayerCharacter Character)
-        {
-            return CountFreeHands(Fight, Character) > 0;
-        }
-
-        internal static int CountFreeHands(Skirmish Fight, PlayerCharacter Character)
-        {
-            int FreeHands = Character.Combat.GetFreeHandCount();
-            foreach (PlayerCharacter Combatant in Fight.Bodies)
-            {
-                if (Combatant.Combat.IsHeldByHand(Character))
-                {
-                    FreeHands--;
-                }
-            }
-            return Math.Max(0, FreeHands);
-        }
-
-        internal static int GetAthleticsModifier(PlayerCharacter Character, Weapon ManeuverWeapon)
-        {
-            int Penalty = Math.Max(Character.Combat.CircumstancePenalty("Athletics"), Character.Combat.GetWeaponGripPenalty(ManeuverWeapon));
-            return Character.Combat.GetAthleticsModifier() - Penalty;
-        }
-
-        internal static int GetMultipleAttackPenalty(PlayerCharacter Character, Weapon Weapon)
-        {
-            int Previous = Character.Combat.ManeuverAttackCount;
-            int Penalty = PracticeMath.MapPenalty(Previous);
-            if (Weapon == null || Weapon.ListTraits == null)
-            {
-                return Penalty;
-            }
-            StrikeRoll Roll = new StrikeRoll { Who = Character, Weapon = Weapon, StrikesAlreadyMade = Previous, UntypedPenalty = Penalty };
-            LifeSimCombatOperations.RunTraits(Weapon.ListTraits, Roll);
-            return Roll.UntypedPenalty;
-        }
-
-        internal static StrikeDegree GetGrappleDegree(PlayerCharacter Character, PlayerCharacter Target, Weapon GripWeapon, int Natural, int AttackPenalty)
-        {
-            int DC = SaveDifficulty.GetManeuverDC(Target, "Fortitude");
-            return LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", Natural, GetAthleticsModifier(Character, GripWeapon) + Character.Combat.GetStanceGrappleBonus(), AttackPenalty, DC);
-        }
-
-        internal static void ApplyGrappleFailure(PlayerCharacter Character, PlayerCharacter Target, StrikeDegree Degree)
-        {
-            Target.Combat.ReleaseGrapple(Character);
-            if (Degree == StrikeDegree.CriticalFailure)
-            {
-                Character.Combat.Prone = true;
-            }
-        }
-    }
-
     public sealed class EncounterGrappleEffect : ActionEffect
     {
         public enum SuccessDamageModes { None, Lethal, Nonlethal }
@@ -135,7 +75,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             private readonly SuccessDamageModes SuccessDamageMode;
 
             internal GrappleRules(string WeaponTraitPath, SuccessDamageModes SuccessDamageMode)
-                : base(true)
+                : base(true, false, false, false, ManeuverMotion.Grapple)
             {
                 this.WeaponTraitPath = WeaponTraitPath;
                 this.SuccessDamageMode = SuccessDamageMode;
@@ -156,77 +96,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     return true;
                 }
-                return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= GetHandReach(Character);
+                return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
             }
 
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
                 Weapon GripWeapon = GetGrappleWeapon(Character, Target);
                 int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, GripWeapon);
-                StrikeDegree Degree = AthleticsManeuverRules.GetGrappleDegree(Character, Target, GripWeapon, Natural, Penalty);
+                StrikeDegree Degree = AthleticsManeuverRules.Grapple(Character, Target, GripWeapon, Natural, Penalty);
                 Character.Combat.StrikesThisTurn++;
-                if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
+                if ((Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success) && SuccessDamageMode != SuccessDamageModes.None)
                 {
-                    float Reach = GetHandReach(Character);
-                    if (GripWeapon != null)
-                    {
-                        Reach = GetWeaponReach(Character, GripWeapon);
-                    }
-                    Target.Combat.HoldWithGrapple(Character, Degree == StrikeDegree.CriticalSuccess, Reach, GripWeapon == null);
-                    if (SuccessDamageMode != SuccessDamageModes.None)
-                    {
-                        LifeSimCombatOperations.ApplyDamage(Target, "Bludgeoning", Math.Max(0, Character.STR), SuccessDamageMode == SuccessDamageModes.Nonlethal);
-                    }
-                }
-                else
-                {
-                    AthleticsManeuverRules.ApplyGrappleFailure(Character, Target, Degree);
+                    LifeSimCombatOperations.ApplyDamage(Target, "Bludgeoning", Math.Max(0, Character.STR), SuccessDamageMode == SuccessDamageModes.Nonlethal);
                 }
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Grapple").AddText(" on ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
+                AthleticsManeuverRules.OfferGrapple(Fight, Character, Target, GripWeapon, Degree);
             }
 
             private Weapon GetGrappleWeapon(PlayerCharacter Character, PlayerCharacter Target)
             {
-                foreach (Weapon StanceAttack in Character.Combat.GetStanceWeapons())
+                foreach (Weapon GrapplingAttack in AthleticsManeuverRules.GetManeuverWeapons(Character))
                 {
-                    if (CanGrappleUsing(Character, Target, StanceAttack))
+                    if (CanGrappleUsing(Character, Target, GrapplingAttack))
                     {
-                        return StanceAttack;
+                        return GrapplingAttack;
                     }
                 }
 
-                Weapon HeldWeapon = Character.Combat.CurrentWeapon();
-                if (CanGrappleUsing(Character, Target, HeldWeapon))
-                {
-                    return HeldWeapon;
-                }
-                Weapon OtherWeapon = Character.Combat.OtherWeapon;
-                if (CanGrappleUsing(Character, Target, OtherWeapon))
-                {
-                    return OtherWeapon;
-                }
                 return null;
             }
 
             private bool CanGrappleUsing(PlayerCharacter Character, PlayerCharacter Target, Weapon Weapon)
             {
-                if (Weapon == null || Weapon.WeaponType != Weapon.WeaponTypes.Melee
-                    || !Weapon.HasTraitAsset(WeaponTraitPath) || CombatFrame.Distance(Character, Target) > GetWeaponReach(Character, Weapon))
+                if (Weapon.WeaponType != Weapon.WeaponTypes.Melee || !Weapon.HasTraitAsset(WeaponTraitPath)
+                    || CombatFrame.Distance(Character, Target) > OverworldEncounter.GetMeleeReachUnits(Character, Target, Weapon))
                 {
                     return false;
                 }
                 Weapon.EnsureTraits();
                 return true;
-            }
-
-            private static float GetHandReach(PlayerCharacter Character)
-            {
-                return PracticeMath.ToUnits(5f + Character.Combat.ReachBonusFeet);
-            }
-
-            private static float GetWeaponReach(PlayerCharacter Character, Weapon Weapon)
-            {
-                return PracticeMath.WeaponReach(Weapon) + PracticeMath.ToUnits(Character.Combat.ReachBonusFeet);
             }
         }
 

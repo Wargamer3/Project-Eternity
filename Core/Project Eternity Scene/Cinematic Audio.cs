@@ -45,22 +45,19 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public void LoadSounds(CinematicScene Scene)
         {
-            LoadCueSounds(Scene.ListAudio);
-
-            foreach (SceneDialogue DialogueCue in Scene.ListDialogue)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                GetLoadedSound(DialogueCue.ConfirmSoundPath);
-                foreach (SceneDialoguePage DialoguePage in DialogueCue.ListPage)
+                LoadCueSounds(SceneTimeline.ListAudio);
+                foreach (SceneDialogue DialogueCue in SceneTimeline.ListDialogue)
                 {
-                    GetLoadedSound(DialoguePage.VoicePath);
-                    if (Scene.ListMouthTexture.Count > 0)
+                    GetLoadedSound(DialogueCue.ConfirmSoundPath);
+                    foreach (SceneDialoguePage DialoguePage in DialogueCue.ListPage)
                     {
-                        GetMouthMovement(DialoguePage.VoicePath);
-                    }
-
-                    if (DialoguePage.HasMotion())
-                    {
-                        LoadCueSounds(DialoguePage.Motion.ListAudio);
+                        GetLoadedSound(DialoguePage.VoicePath);
+                        if (Scene.ListMouthTexture.Count > 0)
+                        {
+                            GetMouthMovement(DialoguePage.VoicePath);
+                        }
                     }
                 }
             }

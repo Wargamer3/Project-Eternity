@@ -70,7 +70,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int NumberHeight = 14;
         private const int NumberU = 0x40;
         private const int NumberV = 0x88;
-        private const int NumberOverlap = 1;
         private const int StatusDigitV = 176;
         private const int LowStatusDigitV = 188;
         private const int StatusDigitSize = 12;
@@ -86,18 +85,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int NameStep = 0x14;
         private const int NameLettersPerRow = 10;
         private const int NameShadow = 10;
-        private const int AilmentWidth = 0x44;
-        private const int AilmentHeight = 0x24;
-        private const int AilmentScreenHeight = 0x23;
-        private const int AilmentBob = 4;
-        private const float AilmentBobStep = MathHelper.Pi / 50f;
-        private const int NoAilmentIcon = -1;
-        private const int StaminaIcon = 1;
-        private const int CurseIcon = 2;
-        private const int FreezeIcon = 3;
-        private const int PoisonIcon = 4;
-        private const int GooIcon = 5;
-        private const int FallenIcon = 0;
         private const int SmallBarLength = 52;
         private const int SmallBarLowLength = 15;
         private const int SmallBackWidth = 58;
@@ -116,6 +103,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int NoticeY = 0x156;
 
         private readonly BrightSkyInterface Interface;
+        private readonly AilmentLabel Label;
         private int[] ArrayPlace;
         private float[] ArraySlotX;
         private float[] ArraySlotY;
@@ -131,7 +119,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float ChangeRadius;
         private float HandX;
         private int BracketPhase;
-        private float AilmentPhase;
         private string Notice;
 
         public PageStates State;
@@ -149,6 +136,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public AlliesMenu(BrightSkyInterface Interface)
         {
             this.Interface = Interface;
+            Label = new AilmentLabel(Interface);
             SetSlotCount(MinimumSlotCount);
             ArrayMember = new DungeonPartyMember[0];
             State = PageStates.Open;
@@ -405,7 +393,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Interface.DrawAdditiveSprite(g, Interface.RingSheet, new Rectangle(RingX, RingY, RingSize, RingSize), 0, 0, RingTextureSize, RingTextureSize,
                 RingAlpha * RingAlphaScale / BrightSkyInterface.FullIntensity);
 
-            AilmentPhase += AilmentBobStep;
+            Label.Step();
             for (int S = 0; S < SlotCount; ++S)
             {
                 DrawSlot(g, S, Bright);
@@ -543,15 +531,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 --BarY;
             }
 
-            Color BackColor = BrightSkyInterface.GetColor(0x14, 0x14, 0x14, Alpha);
-            Color TroughColor = BrightSkyInterface.GetColor(0x4F, 0x4F, 0x4F, Alpha);
+            Color BackColor = BrightSkyInterface.GetPlainColor(0x14, 0x14, 0x14, Alpha);
+            Color TroughColor = BrightSkyInterface.GetPlainColor(0x4F, 0x4F, 0x4F, Alpha);
 
             float MaximumHP = Math.Max(1f, Member.MaximumHP);
             int HPLength = (int)(SmallBarLength * Member.HP / MaximumHP);
-            Color HPColor = BrightSkyInterface.GetColor(0x4D, 0xE7, 0xA5, Alpha);
+            Color HPColor = BrightSkyInterface.GetPlainColor(0x4D, 0xE7, 0xA5, Alpha);
             if (HPLength <= SmallBarLowLength)
             {
-                HPColor = BrightSkyInterface.GetColor(0xD6, 0x76, 0xEA, Alpha);
+                HPColor = BrightSkyInterface.GetPlainColor(0xD6, 0x76, 0xEA, Alpha);
             }
 
             Interface.FillBox(g, BarX - 3, ((BarY - 2) >> 1) * 2, SmallBackWidth, 6, BackColor);
@@ -562,13 +550,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int WHPLength = (int)(SmallBarLength * Member.Weapon.WHP / MaximumWHP);
             Interface.FillBox(g, BarX + 1, ((BarY + 4) >> 1) * 2, SmallBackWidth, 6, BackColor);
             Interface.FillBox(g, BarX + 4, ((BarY + 6) >> 1) * 2, SmallBarLength, 4, TroughColor);
-            Interface.FillBox(g, BarX + 4, ((BarY + 6) >> 1) * 2, WHPLength, 4, BrightSkyInterface.GetColor(0xFF, 0xB1, 0x49, Alpha));
+            Interface.FillBox(g, BarX + 4, ((BarY + 6) >> 1) * 2, WHPLength, 4, BrightSkyInterface.GetPlainColor(0xFF, 0xB1, 0x49, Alpha));
 
             int MaximumWater = Math.Max(1, (int)Member.MaximumWater);
             int WaterLength = (int)Member.Water * SmallBarLength / MaximumWater;
             Interface.FillBox(g, BarX + 5, ((BarY + 10) >> 1) * 2, SmallBackWidth, 8, BackColor);
             Interface.FillBox(g, BarX + 8, ((BarY + 12) >> 1) * 2, SmallBarLength, 4, TroughColor);
-            Interface.FillBox(g, BarX + 8, ((BarY + 12) >> 1) * 2, WaterLength, 4, BrightSkyInterface.GetColor(0xC8, 0xEF, 0xF2, Alpha));
+            Interface.FillBox(g, BarX + 8, ((BarY + 12) >> 1) * 2, WaterLength, 4, BrightSkyInterface.GetPlainColor(0xC8, 0xEF, 0xF2, Alpha));
         }
 
         /// <summary>
@@ -588,7 +576,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             float Top = Y + 1f;
             int PanelY = (int)(Top - 24f);
             Interface.DrawSprite(g, Interface.CharacterStatusSheet, PanelX, PanelY - 1, 0, 0, 0x100, 0x88, PanelColor);
-            DrawMenuNumber(g, Interface.CharacterStatusSheet, Status.Defense, PanelX + 0x5E, PanelY + 0x72, NumberU, NumberV, NumberWidth, NumberHeight, PanelColor);
+            Interface.DrawMenuNumber(g, Interface.CharacterStatusSheet, Status.Defense, PanelX + 0x5E, PanelY + 0x72, NumberU, NumberV, NumberWidth, NumberHeight, PanelColor);
 
             DrawCommonStatus(g, (int)(X - 132f), (int)(Y + 10f), Status, Alpha);
             DrawName(g, (int)(X - 110f), (int)(Top - 18f), Member.Name, Alpha);
@@ -600,11 +588,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Interface.DrawSprite(g, Interface.WeaponIconSheet, WeaponX + 2, WeaponY + 2, (IconIndex % BrightSkyInterface.IconsPerRow) * BrightSkyInterface.IconSize,
                     (IconIndex / BrightSkyInterface.IconsPerRow) * BrightSkyInterface.IconSize, BrightSkyInterface.IconSize, BrightSkyInterface.IconSize, PanelColor);
-                DrawMenuNumber(g, Interface.CharacterStatusSheet, Status.Weapon.GetTotalAttack(), WeaponX + 0x20, WeaponY + 0x14, NumberU, NumberV, NumberWidth,
+                Interface.DrawMenuNumber(g, Interface.CharacterStatusSheet, Status.Weapon.GetTotalAttack(), WeaponX + 0x20, WeaponY + 0x14, NumberU, NumberV, NumberWidth,
                     NumberHeight, PanelColor);
             }
 
-            DrawAilmentLabel(g, (int)(X - 40f), (int)(Y + 68f), Status, Alpha);
+            Label.Draw(g, (int)(X - 40f), (int)(Y + 68f), Status, Alpha);
         }
 
         /// <summary>
@@ -637,25 +625,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 float Value = Status.HP;
                 float Maximum = MaximumHP;
                 float Full = FullHP;
-                Color LeftColor = BrightSkyInterface.GetColor(0x40, 0xC1, 0x82, Alpha);
-                Color RightColor = BrightSkyInterface.GetColor(0x00, 0x81, 0xFF, Alpha);
+                Color LeftColor = BrightSkyInterface.GetPlainColor(0x40, 0xC1, 0x82, Alpha);
+                Color RightColor = BrightSkyInterface.GetPlainColor(0x00, 0x81, 0xFF, Alpha);
                 if (R == 1)
                 {
                     Value = Status.Weapon.WHP;
                     Maximum = MaximumWHP;
                     Full = FullWHP;
-                    LeftColor = BrightSkyInterface.GetColor(0xFF, 0x80, 0x00, Alpha);
-                    RightColor = BrightSkyInterface.GetColor(0xFF, 0x20, 0x00, Alpha);
+                    LeftColor = BrightSkyInterface.GetPlainColor(0xFF, 0x80, 0x00, Alpha);
+                    RightColor = BrightSkyInterface.GetPlainColor(0xFF, 0x20, 0x00, Alpha);
                 }
                 else if (Value < VeryLowRatio * Maximum)
                 {
-                    LeftColor = BrightSkyInterface.GetColor(0xFF, 0x00, 0x00, Alpha);
-                    RightColor = BrightSkyInterface.GetColor(0x3F, 0x00, 0x00, Alpha);
+                    LeftColor = BrightSkyInterface.GetPlainColor(0xFF, 0x00, 0x00, Alpha);
+                    RightColor = BrightSkyInterface.GetPlainColor(0x3F, 0x00, 0x00, Alpha);
                 }
                 else if (Value < LowRatio * Maximum)
                 {
-                    LeftColor = BrightSkyInterface.GetColor(0xFF, 0x00, 0xC6, Alpha);
-                    RightColor = BrightSkyInterface.GetColor(0x3F, 0x00, 0x31, Alpha);
+                    LeftColor = BrightSkyInterface.GetPlainColor(0xFF, 0x00, 0xC6, Alpha);
+                    RightColor = BrightSkyInterface.GetPlainColor(0x3F, 0x00, 0x31, Alpha);
                 }
 
                 int Length = (int)(StatusBarLength * Maximum / Full);
@@ -674,9 +662,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     DigitV = LowStatusDigitV;
                 }
 
-                int End = DrawMenuNumber(g, Interface.StayFrameSheet, ShownMaximum, NumberX, Y + 6, 0, DigitV, StatusDigitSize, StatusDigitSize + 1, SheetColor);
+                int End = Interface.DrawMenuNumber(g, Interface.StayFrameSheet, ShownMaximum, NumberX, Y + 6, 0, DigitV, StatusDigitSize, StatusDigitSize + 1, SheetColor);
                 Interface.DrawSprite(g, Interface.StayFrameSheet, End - 11, Y + 6, StatusSlashU, DigitV, StatusDigitSize, StatusDigitSize, SheetColor);
-                DrawMenuNumber(g, Interface.StayFrameSheet, ShownValue, End - 11, Y + 6, 0, DigitV, StatusDigitSize, StatusDigitSize + 1, SheetColor);
+                Interface.DrawMenuNumber(g, Interface.StayFrameSheet, ShownValue, End - 11, Y + 6, 0, DigitV, StatusDigitSize, StatusDigitSize + 1, SheetColor);
                 Y += 0x10;
             }
 
@@ -738,53 +726,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// CharaStatusMsgDraw: the label of the battle status sheet for the member's ailment, bobbing 4 up and down; when several apply the
-        /// last of goo, curse, poison, stamina and freeze wins, and a fallen member shows "knocked out".
-        /// </summary>
-        private void DrawAilmentLabel(CustomSpriteBatch g, int X, int Y, DungeonPlayer Status, int Alpha)
-        {
-            int Icon = NoAilmentIcon;
-            if (Status.HasAilment(DungeonPlayer.Ailments.Goo))
-            {
-                Icon = GooIcon;
-            }
-
-            if (Status.HasAilment(DungeonPlayer.Ailments.Curse))
-            {
-                Icon = CurseIcon;
-            }
-
-            if (Status.HasAilment(DungeonPlayer.Ailments.Poison))
-            {
-                Icon = PoisonIcon;
-            }
-
-            if (Status.HasAilment(DungeonPlayer.Ailments.Stamina))
-            {
-                Icon = StaminaIcon;
-            }
-
-            if (Status.HasAilment(DungeonPlayer.Ailments.Freeze))
-            {
-                Icon = FreezeIcon;
-            }
-
-            if (Status.HP <= 0)
-            {
-                Icon = FallenIcon;
-            }
-
-            if (Icon == NoAilmentIcon)
-            {
-                return;
-            }
-
-            int BobY = Y + (int)(AilmentBob * Math.Sin(AilmentPhase));
-            Interface.DrawStretchedSprite(g, Interface.BattleStatusSheet, new Rectangle(X, BobY, AilmentWidth, AilmentScreenHeight), (Icon / 3) * AilmentWidth + 0x78,
-                (Icon % 3) * AilmentHeight + 0x14, AilmentWidth, AilmentHeight, BrightSkyInterface.GetAlpha(Alpha));
-        }
-
-        /// <summary>
         /// The brackets around the front member's panel (or the empty place) and the hand easing beside them.
         /// </summary>
         private void DrawBracketsAndHand(CustomSpriteBatch g, int VibeTicks)
@@ -803,17 +744,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BracketPhase = (BracketPhase + 1) % BrightSkyInterface.BracketCycle;
             HandX += (TargetX - HandX) / HandEase;
             Interface.DrawHand(g, (int)HandX, HandY, VibeTicks, BrightSkyInterface.PointingHandU);
-        }
-
-        /// <summary>
-        /// DrawMenuNumber with its overlap of 1, returning where its leftmost digit starts.
-        /// </summary>
-        private int DrawMenuNumber(CustomSpriteBatch g, Texture2D Sheet, int Value, int RightX, int Y, int U, int V, int Width,
-            int Height, Color DigitColor)
-        {
-            Interface.DrawNumber(g, Sheet, Value, RightX + NumberOverlap, Y, U, V, Width, Height, NumberOverlap, DigitColor);
-            int DigitCount = Math.Max(1, Math.Max(0, Value).ToString().Length);
-            return RightX - DigitCount * (Width - NumberOverlap);
         }
     }
 }

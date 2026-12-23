@@ -38,6 +38,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Texture2D FaceSheet;
         public DungeonPlayer Player;
 
+        /// <summary>
+        /// MenuCharaKage: the character's outline behind the weapon it holds on the weapon page, or null without one.
+        /// </summary>
+        public Texture2D ShadowSheet;
+
+        /// <summary>
+        /// The weapons the character carries, given by the screen.
+        /// </summary>
+        public WeaponStock Stock;
+
         public DungeonPartyMember(PlayerCharacter Character, CharacterModel Model, Weapon StartingWeapon, Weapon BrokenWeapon)
         {
             this.Character = Character;
@@ -51,6 +61,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ShadowMesh = null;
             FaceSheet = null;
             Player = null;
+            ShadowSheet = null;
+            Stock = null;
         }
 
         /// <summary>

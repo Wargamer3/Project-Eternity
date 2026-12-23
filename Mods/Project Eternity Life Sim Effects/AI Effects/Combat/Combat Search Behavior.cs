@@ -49,7 +49,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Vector3 GuessedSpace = EncounterGuessedSpace.GetAIGuessedSpace(Encounter.Fight, Owner, LostHostile);
             Weapon StrikeWeapon = OverworldEncounter.GetEncounterStrikeWeapon(Owner);
-            if (Owner.Combat.HasStrikeAction() && Owner.Combat.StrikesThisTurn == 0 && StrikeWeapon != null && Encounter.IsSpaceWithinStrikeReach(Owner, StrikeWeapon, GuessedSpace))
+            if (Owner.Combat.HasStrikeAction() && Owner.Combat.StrikesThisTurn == 0 && StrikeWeapon != null
+                && Encounter.IsSpaceWithinStrikeReach(Owner, StrikeWeapon, GuessedSpace, new StrikeChoice()))
             {
                 ListSteps.Add(new CombatStrikeSpaceStep(Owner, Encounter, GuessedSpace, StrikeWeapon));
                 return ListSteps;
@@ -121,7 +122,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override bool UseTurnAction()
         {
-            return Encounter.StrikeGuessedSpace(Owner, GuessedSpace, StrikeWeapon, false);
+            return Encounter.StrikeGuessedSpace(Owner, GuessedSpace, StrikeWeapon, new StrikeChoice());
         }
 
         protected override AutomatedAction Copy()

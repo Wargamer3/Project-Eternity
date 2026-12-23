@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int NumberCode = 0xFBFA;
         private const int EventNameCode = 0xFBFE;
         private const int SecondNameCode = 0xFBFD;
+        private const int EventSecondNameCode = 0xFAF8;
+        private const int ThirdNameCode = 0xFAF7;
         private const int SecondNumberCode = 0xFBF9;
         private const int NoticeCode = 0xFD1A;
 
@@ -99,9 +101,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     Text.Append(ActionCommandWindow.NamePlace);
                 }
-                else if (Code == SecondNameCode)
+                else if (Code == SecondNameCode || Code == EventSecondNameCode)
                 {
                     Text.Append(ActionCommandWindow.SecondNamePlace);
+                }
+                else if (Code == ThirdNameCode)
+                {
+                    Text.Append(ActionCommandWindow.ThirdNamePlace);
                 }
                 else if (Code == NumberCode)
                 {

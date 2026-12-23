@@ -6,16 +6,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Armor Class of the squares.
     public static class SquareAttack
     {
-        public static void Strike(Skirmish Fight, PlayerCharacter Attacker, SpellZoneSquareTarget Target, Weapon Attack, float Distance, int Natural)
+        // True when the attack hits.
+        public static bool Strike(Skirmish Fight, PlayerCharacter Attacker, SpellZoneSquareTarget Target, Weapon Attack, StrikeChoice Choice, float Distance, int Natural)
         {
             SpellZone AttackedZone = Target.Zone;
-            Attacker.Combat.SpendStealthyEncounterActions(1, Attacker.Combat.CanSpendQuickenedStrike());
+            Attacker.Combat.SpendStealthyEncounterActions(1, Attacker.Combat.CanSpendQuickenedStrike(Attack));
             Fight.Awareness.RevealActing(Fight, Attacker);
-            ObjectStrike SquareStrike = new ObjectStrike(Attacker, Attack, Distance);
-            if (SquareStrike.RollAttack(Fight, AttackedZone.SourceSpell.CastSpell.Name, AttackedZone.Squares.Rules.ArmorClass, Natural))
+            ObjectStrike SquareStrike = new ObjectStrike(Fight, Attacker, Attack, Choice, Distance);
+            if (!SquareStrike.RollAttack(AttackedZone.SourceSpell.CastSpell.Name, AttackedZone.Squares.Rules.ArmorClass, Natural))
             {
-                SpellZoneClearing.DamageSquare(Fight, Target, SquareStrike.RollDamage(false, false));
+                return false;
             }
+
+            SpellZoneClearing.DamageSquare(Fight, Target, SquareStrike.RollDamage(false, false));
+            return true;
         }
 
         // The spell attack counts for the multiple attack penalty and as a hostile action, as one at a creature.

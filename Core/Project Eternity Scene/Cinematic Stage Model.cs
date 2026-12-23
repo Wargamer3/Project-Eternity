@@ -11,7 +11,12 @@ namespace ProjectEternity.Core.Scene
     public sealed class CinematicStageModel
     {
         public readonly SceneModel Placement;
-        public readonly Animated3DModel Model;
+        // What the scene poses and dresses.
+        public readonly IPosedModel Model;
+        // The same model for the scene to draw; null for one the game world lent, which the world draws.
+        public readonly Animated3DModel DrawnModel;
+        // The name of each material of the model, in the order the textures and samples below number them.
+        public readonly List<string> ListMaterialName;
         // The character this model belongs to when the game world lent it; null for a model the stage loaded itself.
         public readonly CinematicWorldCharacter WorldCharacter;
         private readonly bool HasTextureCue;
@@ -36,10 +41,12 @@ namespace ProjectEternity.Core.Scene
         // The models giving this one's shadow its shape, playing the same clips; empty when it casts its own.
         public readonly Dictionary<string, CinematicStageModel> DicShadowModelByPath;
 
-        public CinematicStageModel(SceneModel Placement, Animated3DModel Model, CinematicScene Scene, List<SceneModelClip> ListOrderedClip, List<SceneGesture> ListOrderedGesture, bool HasStoryPlayerModel)
+        public CinematicStageModel(SceneModel Placement, Animated3DModel DrawnModel, CinematicScene Scene, List<SceneModelClip> ListOrderedClip, List<SceneGesture> ListOrderedGesture, bool HasStoryPlayerModel)
         {
             this.Placement = Placement;
-            this.Model = Model;
+            this.DrawnModel = DrawnModel;
+            Model = DrawnModel;
+            ListMaterialName = Model.GetMaterialNames();
             IdleClip = Placement.IdleClip;
             this.HasStoryPlayerModel = HasStoryPlayerModel;
             ModelUnitScale = Matrix.Identity;
@@ -59,25 +66,19 @@ namespace ProjectEternity.Core.Scene
             ListGesture = new List<SceneGesture>();
             ListGestureLayer = new List<ModelAnimationLayer>();
             DicShadowModelByPath = new Dictionary<string, CinematicStageModel>();
-            foreach (SceneModelClip ScheduledClip in ListOrderedClip)
-            {
-                if (ScheduledClip.ModelName == Placement.Name)
-                {
-                    ListClip.Add(ScheduledClip);
-                }
-            }
-
+            AddClips(ListOrderedClip);
             AddGestures(ListOrderedGesture);
             ListMouthTexture = GetMouthTextures(Scene, Placement.Name);
             Model.SetMaterialTextures(DicTextureByMaterial);
             Model.SetAnimationLayers(ListGestureLayer);
         }
 
-        public CinematicStageModel(SceneWorldModel WorldModel, CinematicWorldCharacter WorldCharacter, CinematicScene Scene, List<SceneTexture> ListStoryTexture, List<SceneModelClip> ListOrderedClip, List<SceneGesture> ListOrderedGesture)
+        public CinematicStageModel(SceneWorldModel WorldModel, CinematicWorldCharacter WorldCharacter, CinematicScene Scene, List<SceneModelClip> ListOrderedClip, List<SceneGesture> ListOrderedGesture)
         {
             this.WorldCharacter = WorldCharacter;
             Placement = WorldModel.CreatePreviewPlacement();
             Model = WorldCharacter.Model;
+            ListMaterialName = Model.GetMaterialNames();
             IdleClip = Placement.IdleClip;
             ModelUnitScale = Matrix.Identity;
             DicTextureByMaterial = new Dictionary<int, Texture2D>();
@@ -87,6 +88,53 @@ namespace ProjectEternity.Core.Scene
             ListGesture = new List<SceneGesture>();
             ListGestureLayer = new List<ModelAnimationLayer>();
             DicShadowModelByPath = new Dictionary<string, CinematicStageModel>();
+            AddClips(ListOrderedClip);
+            AddGestures(ListOrderedGesture);
+            ListMouthTexture = GetMouthTextures(Scene, Placement.Name);
+            HasTextureCue = ListMouthTexture.Count > 0;
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
+            {
+                HasTextureCue |= HasTextureCueOf(SceneTimeline, Placement.Name);
+                HasMaterialSampleCue |= HasMaterialSampleCueOf(SceneTimeline, Placement.Name);
+            }
+        }
+
+        private static bool HasTextureCueOf(CinematicScene SceneTimeline, string ModelName)
+        {
+            foreach (SceneTexture TextureCue in SceneTimeline.ListTexture)
+            {
+                if (TextureCue.ModelName == ModelName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool HasMaterialSampleCueOf(CinematicScene SceneTimeline, string ModelName)
+        {
+            foreach (SceneMaterialUvKey UvKey in SceneTimeline.ListMaterialUv)
+            {
+                if (UvKey.ModelName == ModelName)
+                {
+                    return true;
+                }
+            }
+
+            foreach (SceneOpacity OpacityCue in SceneTimeline.ListOpacity)
+            {
+                if (OpacityCue.ObjectName == ModelName && OpacityCue.Material.Length > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void AddClips(List<SceneModelClip> ListOrderedClip)
+        {
             foreach (SceneModelClip ScheduledClip in ListOrderedClip)
             {
                 if (ScheduledClip.ModelName == Placement.Name)
@@ -94,32 +142,22 @@ namespace ProjectEternity.Core.Scene
                     ListClip.Add(ScheduledClip);
                 }
             }
+        }
 
+        /// <summary>
+        /// Takes the clips and gestures of the scene as an answer of the player changed it.
+        /// </summary>
+        public void ReplaceClips(List<SceneModelClip> ListOrderedClip, List<SceneGesture> ListOrderedGesture)
+        {
+            ListClip.Clear();
+            AddClips(ListOrderedClip);
+            ListGesture.Clear();
+            ListGestureLayer.Clear();
             AddGestures(ListOrderedGesture);
-            ListMouthTexture = GetMouthTextures(Scene, Placement.Name);
-            HasTextureCue = ListMouthTexture.Count > 0;
-            foreach (SceneTexture TextureCue in ListStoryTexture)
+            Model.SetAnimationLayers(ListGestureLayer);
+            foreach (CinematicStageModel ShadowObject in DicShadowModelByPath.Values)
             {
-                if (TextureCue.ModelName == Placement.Name)
-                {
-                    HasTextureCue = true;
-                }
-            }
-
-            foreach (SceneMaterialUvKey UvKey in Scene.ListMaterialUv)
-            {
-                if (UvKey.ModelName == Placement.Name)
-                {
-                    HasMaterialSampleCue = true;
-                }
-            }
-
-            foreach (SceneOpacity OpacityCue in Scene.ListOpacity)
-            {
-                if (OpacityCue.ObjectName == Placement.Name && OpacityCue.Material.Length > 0)
-                {
-                    HasMaterialSampleCue = true;
-                }
+                ShadowObject.ReplaceClips(ListOrderedClip, ListOrderedGesture);
             }
         }
 
@@ -228,7 +266,7 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
-        private static bool HasClip(Animated3DModel Model, string Clip)
+        private static bool HasClip(IPosedModel Model, string Clip)
         {
             foreach (string AvailableClip in Model.AnimationNames)
             {

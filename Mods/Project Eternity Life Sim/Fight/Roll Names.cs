@@ -1,0 +1,41 @@
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // The names the rolls of a creature go by in the content: Attack, which includes Spell Attack, Perception, the saves, which Save includes, and the skills, which
+    // Skill includes.
+    public static class RollNames
+    {
+        public const string Attack = "Attack";
+        public const string SpellAttack = "Spell Attack";
+        public const string Perception = "Perception";
+        public const string Save = "Save";
+        public const string Skill = "Skill";
+        public const string Initiative = "Initiative";
+
+        // True when the list, separated by commas, has the roll or the group it belongs to.
+        public static bool Includes(string Rolls, string RollName)
+        {
+            return BattleCondition.Listed(Rolls, RollName) || BattleCondition.Listed(Rolls, GetGroup(RollName));
+        }
+
+        public static string GetGroup(string RollName)
+        {
+            switch (RollName)
+            {
+                case Attack:
+                case SpellAttack:
+                    return Attack;
+
+                case Perception:
+                    return Perception;
+
+                case "Fortitude":
+                case "Reflex":
+                case "Will":
+                    return Save;
+
+                default:
+                    return Skill;
+            }
+        }
+    }
+}

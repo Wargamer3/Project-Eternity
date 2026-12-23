@@ -18,16 +18,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         const int LogHeight = 480;
 
-        private readonly EncounterOption Option;
-        private readonly Weapon StanceWeapon;
+        private readonly EncounterStrikeVariant StrikeVariant;
         private readonly List<PlayerCharacter> ListTarget;
 
         public ActionPanelOverworldEncounterStrikeTarget(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
-            EncounterOption Option, Weapon StanceWeapon)
+            EncounterStrikeVariant StrikeVariant)
             : base("OverworldEncounterStrikeTarget", Owner, MapManager, Panels, Encounter, Character)
         {
-            this.Option = Option;
-            this.StanceWeapon = StanceWeapon;
+            this.StrikeVariant = StrikeVariant;
             ListTarget = new List<PlayerCharacter>();
         }
 
@@ -50,20 +48,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ActionMenuCursor = 0;
-            Weapon Attack = GetAttack();
+            Weapon Attack = StrikeVariant.GetWeapon(Character);
             for (int T = 0; T < ListTarget.Count; T++)
             {
-                if (Encounter.IsStrikeTarget(Character, ListTarget[T], Attack))
+                if (Encounter.IsStrikeTarget(Character, ListTarget[T], Attack, StrikeVariant.Choice))
                 {
                     ActionMenuCursor = T;
                     break;
                 }
             }
-        }
-
-        private Weapon GetAttack()
-        {
-            return new EncounterStrikeVariant(Option, StanceWeapon).GetWeapon(Character);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -76,10 +69,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Owner.Session.WatchFight(Character);
-            Weapon Attack = GetAttack();
+            Weapon Attack = StrikeVariant.GetWeapon(Character);
             if (Attack != null)
             {
-                MapManager.AddGroundRing(ActionPanelOverworldEncounter.GetRingCenter(Character), Encounter.GetStrikeRange(Character, Attack), 3f, new Color(255, 80, 60, 200));
+                MapManager.AddGroundRing(ActionPanelOverworldEncounter.GetRingCenter(Character), Encounter.GetStrikeRange(Character, Attack, StrikeVariant.Choice), 3f, new Color(255, 80, 60, 200));
             }
             PlayerCharacter PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner);
             bool PointedTarget = PointedHostile != null && ListTarget.Contains(PointedHostile);
@@ -123,32 +116,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void Strike(PlayerCharacter Target)
         {
-            if (Option == EncounterOption.EquippedStrike || Option == EncounterOption.LethalEquippedStrike)
-            {
-                Encounter.UseEquippedStrike(Character, Target, Option == EncounterOption.LethalEquippedStrike);
-            }
-            else if (Option == EncounterOption.StanceStrike || Option == EncounterOption.LethalStanceStrike)
-            {
-                Encounter.UseStanceStrike(Character, Target, StanceWeapon, Option == EncounterOption.LethalStanceStrike);
-            }
-            else
-            {
-                Encounter.TryStrike(Character, Target, Option == EncounterOption.LethalStrike);
-            }
+            StrikeVariant.Strike(Encounter, Character, Target);
             MapManager.sndConfirm.Play();
         }
 
         public override void Draw(CustomSpriteBatch g)
         {
             TextHelper.DrawText(g, "Click the enemy to strike, or Up/Down and Enter. Escape or right click returns.", new Vector2(40, 48), Color.LightGray);
-            Weapon Attack = GetAttack();
+            Weapon Attack = StrikeVariant.GetWeapon(Character);
             for (int T = 0; T < ListTarget.Count; T++)
             {
                 PlayerCharacter Target = ListTarget[T];
                 float DistanceFeet = CombatFrame.Distance(Character, Target) / PracticeMath.ToUnits(1f);
                 string Line = Encounter.GetTurnName(Target) + "    " + Target.CurrentHP + "/" + Target.MaxHP + " HP    " + DistanceFeet.ToString("0.0") + " ft";
                 Color LineColor = Color.White;
-                if (!Encounter.IsStrikeTarget(Character, Target, Attack))
+                if (!Encounter.IsStrikeTarget(Character, Target, Attack, StrikeVariant.Choice))
                 {
                     Line += "    out of reach";
                     LineColor = Color.Gray;
@@ -169,7 +151,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner);
             if (PointedHostile != null)
             {
-                ActionPanelOverworldEncounter.DrawPointedHostile(g, Encounter, Character, PointedHostile, Owner.Camera, MapManager, Attack);
+                ActionPanelOverworldEncounter.DrawPointedHostile(g, Encounter, Character, PointedHostile, Owner.Camera, MapManager, Attack, StrikeVariant.Choice);
             }
             EncounterLogText.Draw(g, Encounter.Fight, 80 + ListTarget.Count * 24, LogHeight);
         }
@@ -184,7 +166,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelOverworldEncounterStrikeTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, StanceWeapon);
+            return new ActionPanelOverworldEncounterStrikeTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, StrikeVariant);
         }
 
         public override string ToString()

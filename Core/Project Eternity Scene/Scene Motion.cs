@@ -8,37 +8,91 @@ namespace ProjectEternity.Core.Scene
     /// Where the cameras and objects of a scene are at any moment, dialogue page timelines included. A moment is a story frame: the scene
     /// frame plus the length of the page timelines played before it. In a scene without page timelines, story and scene frames are the same.
     /// Each segment starts from the pose the one before it ends on, so a key after a dialogue moves from where its pages left the object.
+    /// What an answer of the player shows plays the same way: it holds the scene on its dialogue, then the scene goes on. The boxes of a scene follow one another likewise.
     /// </summary>
     public sealed class SceneMotion
     {
+        // The scene being played, answers included.
+        private readonly CinematicScene Scene;
         // The scene until its first moving dialogue, the page timelines of that dialogue, the scene until the next one, and so on.
         private readonly List<SceneMotionSegment> ListSegment;
         public readonly int StoryLength;
 
         public SceneMotion(CinematicScene Scene)
         {
+            this.Scene = Scene;
             ListSegment = new List<SceneMotionSegment>();
-            ListSegment.Add(new SceneMotionSegment(Scene, null, 0, 0, 0));
+            List<SceneDialogue> ListMovingDialogue = GetMovingDialogues(Scene);
+            List<SceneRoutePart> ListPart = Scene.GetRouteParts();
             int StoryOffset = 0;
-            foreach (SceneDialogue MovingDialogue in GetMovingDialogues(Scene))
+            for (int P = 0; P < ListPart.Count; P++)
             {
-                int StoryEnd = MovingDialogue.Frame + StoryOffset;
-                foreach (SceneDialoguePage Page in MovingDialogue.ListPage)
+                SceneRoutePart ScenePart = ListPart[P];
+                int LastFrame = int.MaxValue;
+                if (P + 1 < ListPart.Count)
                 {
-                    if (Page.HasMotion())
+                    LastFrame = ListPart[P + 1].Frame - 1;
+                }
+
+                List<SceneDialogue> ListPartDialogue = new List<SceneDialogue>();
+                foreach (SceneDialogue MovingDialogue in ListMovingDialogue)
+                {
+                    if (MovingDialogue.Frame >= ScenePart.Frame && MovingDialogue.Frame <= LastFrame)
                     {
-                        // A page starts one story frame after the previous one, so their cues never share a frame.
-                        SceneMotionSegment PageSegment = new SceneMotionSegment(Page.Motion, Page, MovingDialogue.Frame, StoryEnd + 1, Page.Motion.GetMotionLength());
-                        ListSegment.Add(PageSegment);
-                        StoryEnd = PageSegment.StoryStart + PageSegment.Length;
+                        ListPartDialogue.Add(MovingDialogue);
                     }
                 }
 
-                ListSegment.Add(new SceneMotionSegment(Scene.CreateMotionAfter(MovingDialogue.Frame), null, MovingDialogue.Frame, StoryEnd, 0));
-                StoryOffset = StoryEnd - MovingDialogue.Frame;
+                int LastTimelineFrame = GetLastTimelineFrame(ScenePart, ListPartDialogue, 0, LastFrame);
+                if (ScenePart.TimelineFrame == 0)
+                {
+                    ListSegment.Add(new SceneMotionSegment(ScenePart, ScenePart.Frame + StoryOffset, LastTimelineFrame));
+                }
+                else
+                {
+                    ListSegment.Add(new SceneMotionSegment(ScenePart.Timeline, ScenePart.Frame - 1, ScenePart.Frame - 1 + StoryOffset, ScenePart.TimelineFrame - 1, LastTimelineFrame));
+                }
+
+                for (int D = 0; D < ListPartDialogue.Count; D++)
+                {
+                    int DialogueFrame = ListPartDialogue[D].Frame;
+                    int StoryEnd = DialogueFrame + StoryOffset;
+                    foreach (SceneDialoguePage Page in ListPartDialogue[D].ListPage)
+                    {
+                        if (Page.HasMotion())
+                        {
+                            // A page starts one story frame after the previous one, so their cues never share a frame.
+                            SceneMotionSegment PageSegment = new SceneMotionSegment(Page, DialogueFrame, StoryEnd + 1);
+                            ListSegment.Add(PageSegment);
+                            StoryEnd = PageSegment.StoryStart + PageSegment.Length;
+                        }
+                    }
+
+                    LastTimelineFrame = GetLastTimelineFrame(ScenePart, ListPartDialogue, D + 1, LastFrame);
+                    ListSegment.Add(new SceneMotionSegment(ScenePart.Timeline, DialogueFrame, StoryEnd, ScenePart.GetTimelineFrame(DialogueFrame), LastTimelineFrame));
+                    StoryOffset = StoryEnd - DialogueFrame;
+                }
             }
 
             StoryLength = Math.Max(0, Scene.FrameCount) + StoryOffset;
+        }
+
+        /// <summary>
+        /// The frame of its own timeline a part stops on: that of its next moving dialogue, or its last one.
+        /// </summary>
+        private static int GetLastTimelineFrame(SceneRoutePart ScenePart, List<SceneDialogue> ListPartDialogue, int NextDialogueIndex, int LastFrame)
+        {
+            if (NextDialogueIndex < ListPartDialogue.Count)
+            {
+                return ScenePart.GetTimelineFrame(ListPartDialogue[NextDialogueIndex].Frame);
+            }
+
+            if (LastFrame == int.MaxValue)
+            {
+                return int.MaxValue;
+            }
+
+            return ScenePart.GetTimelineFrame(LastFrame);
         }
 
         /// <summary>
@@ -47,12 +101,9 @@ namespace ProjectEternity.Core.Scene
         private static List<SceneDialogue> GetMovingDialogues(CinematicScene Scene)
         {
             List<SceneDialogue> ListMovingDialogue = new List<SceneDialogue>();
-            HashSet<int> SetDialogueFrame = new HashSet<int>();
-            foreach (SceneDialogue Dialogue in Scene.ListDialogue)
+            foreach (SceneDialogue Dialogue in Scene.GetShownDialogues())
             {
-                // Only the first dialogue of a frame is shown.
-                bool Shown = Dialogue.Frame >= 0 && Dialogue.Frame < Scene.FrameCount && Dialogue.ListPage.Count > 0 && SetDialogueFrame.Add(Dialogue.Frame);
-                if (Shown && Dialogue.WaitForConfirm && HasPageMotion(Dialogue))
+                if (Dialogue.WaitForConfirm && HasPageMotion(Dialogue))
                 {
                     ListMovingDialogue.Add(Dialogue);
                 }
@@ -78,6 +129,22 @@ namespace ProjectEternity.Core.Scene
         private static int CompareDialogueFrames(SceneDialogue FirstDialogue, SceneDialogue SecondDialogue)
         {
             return FirstDialogue.Frame.CompareTo(SecondDialogue.Frame);
+        }
+
+        /// <summary>
+        /// The model the scene places under that name; null for anything else.
+        /// </summary>
+        public SceneModel GetPlacement(string ObjectName)
+        {
+            foreach (SceneModel Placement in Scene.ListModel)
+            {
+                if (Placement.Name == ObjectName)
+                {
+                    return Placement;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>
@@ -140,11 +207,11 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public List<SceneModelClip> GetOrderedClips()
         {
-            List<SceneModelClip> ListOrderedClip = new List<SceneModelClip>(ListSegment[0].Timeline.ListModelClip);
+            List<SceneModelClip> ListOrderedClip = new List<SceneModelClip>(Scene.ListModelClip);
             if (ListSegment.Count > 1)
             {
                 ListOrderedClip.Clear();
-                foreach (SceneModelClip SceneClip in ListSegment[0].Timeline.ListModelClip)
+                foreach (SceneModelClip SceneClip in Scene.ListModelClip)
                 {
                     int EndFrame = SceneClip.EndFrame;
                     if (EndFrame >= 0)
@@ -152,7 +219,7 @@ namespace ProjectEternity.Core.Scene
                         EndFrame += GetStoryOffset(EndFrame);
                     }
 
-                    ListOrderedClip.Add(CreateStoryClip(SceneClip, SceneClip.Frame + GetStoryOffset(SceneClip.Frame), EndFrame));
+                    ListOrderedClip.Add(SceneClip.CopyTo(SceneClip.Frame + GetStoryOffset(SceneClip.Frame), EndFrame));
                 }
 
                 foreach (SceneMotionSegment Segment in ListSegment)
@@ -178,7 +245,7 @@ namespace ProjectEternity.Core.Scene
                     EndFrame += PageSegment.StoryStart;
                 }
 
-                ListOrderedClip.Add(CreateStoryClip(PageClip, PageClip.Frame + PageSegment.StoryStart, EndFrame));
+                ListOrderedClip.Add(PageClip.CopyTo(PageClip.Frame + PageSegment.StoryStart, EndFrame));
             }
         }
 
@@ -188,7 +255,7 @@ namespace ProjectEternity.Core.Scene
         public List<SceneCameraFollow> GetOrderedFollows()
         {
             List<SceneCameraFollow> ListOrderedFollow = new List<SceneCameraFollow>();
-            foreach (SceneCameraFollow SceneFollow in ListSegment[0].Timeline.ListCameraFollow)
+            foreach (SceneCameraFollow SceneFollow in Scene.ListCameraFollow)
             {
                 ListOrderedFollow.Add(SceneFollow.CopyTo(SceneFollow.Frame + GetStoryOffset(SceneFollow.Frame)));
             }
@@ -214,7 +281,7 @@ namespace ProjectEternity.Core.Scene
         public List<SceneCameraFocus> GetOrderedFocuses()
         {
             List<SceneCameraFocus> ListOrderedFocus = new List<SceneCameraFocus>();
-            foreach (SceneCameraFocus SceneFocusCue in ListSegment[0].Timeline.ListCameraFocus)
+            foreach (SceneCameraFocus SceneFocusCue in Scene.ListCameraFocus)
             {
                 ListOrderedFocus.Add(SceneFocusCue.CopyTo(SceneFocusCue.Frame + GetStoryOffset(SceneFocusCue.Frame)));
             }
@@ -240,7 +307,7 @@ namespace ProjectEternity.Core.Scene
         public List<SceneGesture> GetOrderedGestures()
         {
             List<SceneGesture> ListOrderedGesture = new List<SceneGesture>();
-            foreach (SceneGesture StageGesture in ListSegment[0].Timeline.ListGesture)
+            foreach (SceneGesture StageGesture in Scene.ListGesture)
             {
                 ListOrderedGesture.Add(StageGesture.CopyTo(StageGesture.Frame + GetStoryOffset(StageGesture.Frame)));
             }
@@ -266,7 +333,7 @@ namespace ProjectEternity.Core.Scene
         public List<SceneColorGrade> GetOrderedColorGrades()
         {
             List<SceneColorGrade> ListOrderedGrade = new List<SceneColorGrade>();
-            foreach (SceneColorGrade SceneGrade in ListSegment[0].Timeline.ListColorGrade)
+            foreach (SceneColorGrade SceneGrade in Scene.ListColorGrade)
             {
                 ListOrderedGrade.Add(SceneGrade.CopyTo(SceneGrade.Frame + GetStoryOffset(SceneGrade.Frame)));
             }
@@ -291,7 +358,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public List<SceneAudio> GetStoryAudio()
         {
-            List<SceneAudio> ListSceneAudio = ListSegment[0].Timeline.ListAudio;
+            List<SceneAudio> ListSceneAudio = Scene.ListAudio;
             if (ListSegment.Count == 1)
             {
                 return ListSceneAudio;
@@ -322,7 +389,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public List<SceneTexture> GetStoryTextures()
         {
-            List<SceneTexture> ListSceneTexture = ListSegment[0].Timeline.ListTexture;
+            List<SceneTexture> ListSceneTexture = Scene.ListTexture;
             if (ListSegment.Count == 1)
             {
                 return ListSceneTexture;
@@ -366,21 +433,6 @@ namespace ProjectEternity.Core.Scene
         private static int CompareGestureFrames(SceneGesture FirstGesture, SceneGesture SecondGesture)
         {
             return FirstGesture.Frame.CompareTo(SecondGesture.Frame);
-        }
-
-        private static SceneModelClip CreateStoryClip(SceneModelClip Clip, int StoryFrame, int StoryEndFrame)
-        {
-            SceneModelClip StoryClip = new SceneModelClip();
-            StoryClip.Frame = StoryFrame;
-            StoryClip.EndFrame = StoryEndFrame;
-            StoryClip.ModelName = Clip.ModelName;
-            StoryClip.Clip = Clip.Clip;
-            StoryClip.BlendFrames = Clip.BlendFrames;
-            StoryClip.Loop = Clip.Loop;
-            StoryClip.Speed = Clip.Speed;
-            StoryClip.ClipStartFrame = Clip.ClipStartFrame;
-            StoryClip.HoldDuringBlend = Clip.HoldDuringBlend;
-            return StoryClip;
         }
 
         private static int CompareClipFrames(SceneModelClip FirstClip, SceneModelClip SecondClip)
@@ -442,8 +494,14 @@ namespace ProjectEternity.Core.Scene
             while (SegmentIndex > 0)
             {
                 SceneMotionSegment Segment = ListSegment[SegmentIndex];
-                // The scene leaves the last page on the first moment after it; the page's own last frame still belongs to the page.
-                if (Segment.StoryStart < StoryFrame || (Segment.Page != null && Segment.StoryStart == StoryFrame))
+                if (Segment.Page != null)
+                {
+                    if (Segment.StoryStart <= StoryFrame)
+                    {
+                        return SegmentIndex;
+                    }
+                }
+                else if (GetFrameBefore(Segment) < StoryFrame)
                 {
                     return SegmentIndex;
                 }
@@ -455,7 +513,21 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// The frame a segment's timeline is on at that moment. An object no later segment moves still follows the scene's clock.
+        /// The last story frame of what plays before a segment, which starts on the first moment after it: a box or an answer starts on a frame of its own,
+        /// while a timeline that goes on after a dialogue leaves the frame it goes on from to what played before.
+        /// </summary>
+        private static int GetFrameBefore(SceneMotionSegment Segment)
+        {
+            if (Segment.StartsTimeline)
+            {
+                return Segment.StoryStart - 1;
+            }
+
+            return Segment.StoryStart;
+        }
+
+        /// <summary>
+        /// The frame a segment's timeline is on at that moment. An object no later segment moves still follows the clock of its timeline, which stops during the pages and answers.
         /// </summary>
         private float GetSegmentFrame(int SegmentIndex, float StoryFrame)
         {
@@ -465,124 +537,206 @@ namespace ProjectEternity.Core.Scene
                 return Math.Min(StoryFrame - Segment.StoryStart, Segment.Length);
             }
 
-            SceneMotionSegment CurrentSegment = ListSegment[GetSegmentIndex(StoryFrame)];
-            if (CurrentSegment.Page != null)
+            int ClockIndex = GetSegmentIndex(StoryFrame);
+            while (ListSegment[ClockIndex].Clock != Segment.Clock)
             {
-                return CurrentSegment.SceneFrame;
+                ClockIndex--;
             }
 
-            return CurrentSegment.SceneFrame + (StoryFrame - CurrentSegment.StoryStart);
+            SceneMotionSegment ClockSegment = ListSegment[ClockIndex];
+            return Math.Min(ClockSegment.TimelineFrame + (StoryFrame - ClockSegment.StoryStart), ClockSegment.LastTimelineFrame);
         }
 
         private Vector3 SampleVector(int SegmentIndex, SceneKeyIndex.VectorTracks Track, string ObjectName, Vector3 InitialCoordinates, float StoryFrame)
         {
-            while (SegmentIndex > 0 && !SegmentMovesVector(SegmentIndex, Track, ObjectName))
+            Vector3 StartCoordinates = InitialCoordinates;
+            if (SegmentIndex > 0)
             {
-                SegmentIndex--;
+                SceneMotionStart ObjectStart = GetVectorStart(SegmentIndex, Track, ObjectName, InitialCoordinates);
+                SegmentIndex = ObjectStart.SegmentIndex;
+                StartCoordinates = new Vector3(ObjectStart.StartPose.X, ObjectStart.StartPose.Y, ObjectStart.StartPose.Z);
             }
 
             SceneMotionSegment Segment = ListSegment[SegmentIndex];
             SceneVectorTrack ObjectTrack = Segment.KeyIndex.GetVectorTrack(Track, ObjectName);
-            if (SegmentIndex == 0)
-            {
-                if (ObjectTrack == null)
-                {
-                    return InitialCoordinates;
-                }
-
-                return ObjectTrack.Sample(InitialCoordinates, GetSegmentFrame(0, StoryFrame));
-            }
-
-            Vector3 StartCoordinates = SampleVector(SegmentIndex - 1, Track, ObjectName, InitialCoordinates, Segment.StoryStart);
             if (ObjectTrack == null)
             {
                 return StartCoordinates;
             }
 
             float SegmentFrame = GetSegmentFrame(SegmentIndex, StoryFrame);
+            if (SegmentIndex == 0)
+            {
+                return ObjectTrack.Sample(InitialCoordinates, SegmentFrame);
+            }
+
             if (Segment.Page != null)
             {
                 return ObjectTrack.SampleFrom(StartCoordinates, 0, StartCoordinates, SegmentFrame);
             }
 
-            return ObjectTrack.SampleFrom(StartCoordinates, Segment.SceneFrame, InitialCoordinates, SegmentFrame);
+            int StartFrame = GetStartFrame(Segment, ObjectTrack.FirstFrame);
+            return ObjectTrack.SampleFrom(StartCoordinates, StartFrame, InitialCoordinates, Math.Max(StartFrame, SegmentFrame));
         }
 
         private Quaternion SampleRotation(int SegmentIndex, string ObjectName, Quaternion InitialRotation, float StoryFrame)
         {
-            while (SegmentIndex > 0 && !SegmentMovesRotation(SegmentIndex, ObjectName))
+            Quaternion StartRotation = InitialRotation;
+            if (SegmentIndex > 0)
             {
-                SegmentIndex--;
+                SceneMotionStart ObjectStart = GetRotationStart(SegmentIndex, ObjectName, InitialRotation);
+                SegmentIndex = ObjectStart.SegmentIndex;
+                StartRotation = new Quaternion(ObjectStart.StartPose);
             }
 
             SceneMotionSegment Segment = ListSegment[SegmentIndex];
             SceneRotationTrack ObjectTrack = Segment.KeyIndex.GetRotationTrack(ObjectName);
-            if (SegmentIndex == 0)
-            {
-                if (ObjectTrack == null)
-                {
-                    return InitialRotation;
-                }
-
-                return ObjectTrack.Sample(InitialRotation, GetSegmentFrame(0, StoryFrame));
-            }
-
-            Quaternion StartRotation = SampleRotation(SegmentIndex - 1, ObjectName, InitialRotation, Segment.StoryStart);
             if (ObjectTrack == null)
             {
                 return StartRotation;
             }
 
-            return ObjectTrack.SampleFrom(StartRotation, GetStartFrame(Segment), GetSegmentFrame(SegmentIndex, StoryFrame));
+            float SegmentFrame = GetSegmentFrame(SegmentIndex, StoryFrame);
+            if (SegmentIndex == 0)
+            {
+                return ObjectTrack.Sample(InitialRotation, SegmentFrame);
+            }
+
+            int StartFrame = GetStartFrame(Segment, ObjectTrack.FirstFrame);
+            return ObjectTrack.SampleFrom(StartRotation, StartFrame, Math.Max(StartFrame, SegmentFrame));
         }
 
         private float SampleCameraValue(int SegmentIndex, SceneKeyIndex.CameraValues Value, string CameraName, float InitialValue, float StoryFrame)
         {
-            while (SegmentIndex > 0 && !SegmentMovesCameraValue(SegmentIndex, Value, CameraName))
+            float StartValue = InitialValue;
+            if (SegmentIndex > 0)
             {
-                SegmentIndex--;
+                SceneMotionStart CameraStart = GetCameraValueStart(SegmentIndex, Value, CameraName, InitialValue);
+                SegmentIndex = CameraStart.SegmentIndex;
+                StartValue = CameraStart.StartPose.X;
             }
 
             SceneMotionSegment Segment = ListSegment[SegmentIndex];
             SceneCameraValueTrack CameraTrack = Segment.KeyIndex.GetCameraValueTrack(Value, CameraName);
-            if (SegmentIndex == 0)
-            {
-                if (CameraTrack == null)
-                {
-                    return InitialValue;
-                }
-
-                return CameraTrack.Sample(InitialValue, GetSegmentFrame(0, StoryFrame));
-            }
-
-            float StartValue = SampleCameraValue(SegmentIndex - 1, Value, CameraName, InitialValue, Segment.StoryStart);
             if (CameraTrack == null)
             {
                 return StartValue;
             }
 
-            return CameraTrack.SampleFrom(StartValue, GetStartFrame(Segment), GetSegmentFrame(SegmentIndex, StoryFrame));
+            float SegmentFrame = GetSegmentFrame(SegmentIndex, StoryFrame);
+            if (SegmentIndex == 0)
+            {
+                return CameraTrack.Sample(InitialValue, SegmentFrame);
+            }
+
+            int StartFrame = GetStartFrame(Segment, CameraTrack.FirstFrame);
+            return CameraTrack.SampleFrom(StartValue, StartFrame, Math.Max(StartFrame, SegmentFrame));
         }
 
-        private static int GetStartFrame(SceneMotionSegment Segment)
+        /// <summary>
+        /// The frame of a segment its first movement leaves from. An answer shows where everything was left on its first frame: a key on that very frame is reached
+        /// during the frame that leads to it.
+        /// </summary>
+        private static int GetStartFrame(SceneMotionSegment Segment, int FirstKeyFrame)
         {
             if (Segment.Page != null)
             {
                 return 0;
             }
 
-            return Segment.SceneFrame;
+            return Math.Min(Segment.StartFrame, FirstKeyFrame - 1);
         }
 
-        // The scene after a dialogue moves on from its pages only for what those pages moved; the rest keeps the motion it already had.
+        private SceneMotionStart GetVectorStart(int SegmentIndex, SceneKeyIndex.VectorTracks Track, string ObjectName, Vector3 InitialCoordinates)
+        {
+            Dictionary<string, SceneMotionStart> DicObjectStart = ListSegment[SegmentIndex].GetVectorStarts(Track);
+            Vector4 InitialPose = new Vector4(InitialCoordinates, 0);
+            SceneMotionStart ObjectStart;
+            if (DicObjectStart.TryGetValue(ObjectName, out ObjectStart) && ObjectStart.InitialPose == InitialPose)
+            {
+                return ObjectStart;
+            }
+
+            int MovingIndex = SegmentIndex;
+            while (MovingIndex > 0 && !SegmentMovesVector(MovingIndex, Track, ObjectName))
+            {
+                MovingIndex--;
+            }
+
+            Vector3 StartCoordinates = InitialCoordinates;
+            if (MovingIndex > 0)
+            {
+                StartCoordinates = SampleVector(MovingIndex - 1, Track, ObjectName, InitialCoordinates, ListSegment[MovingIndex].StoryStart);
+            }
+
+            ObjectStart = new SceneMotionStart(MovingIndex, InitialPose, new Vector4(StartCoordinates, 0));
+            DicObjectStart[ObjectName] = ObjectStart;
+            return ObjectStart;
+        }
+
+        private SceneMotionStart GetRotationStart(int SegmentIndex, string ObjectName, Quaternion InitialRotation)
+        {
+            Dictionary<string, SceneMotionStart> DicObjectStart = ListSegment[SegmentIndex].DicRotationStart;
+            Vector4 InitialPose = InitialRotation.ToVector4();
+            SceneMotionStart ObjectStart;
+            if (DicObjectStart.TryGetValue(ObjectName, out ObjectStart) && ObjectStart.InitialPose == InitialPose)
+            {
+                return ObjectStart;
+            }
+
+            int MovingIndex = SegmentIndex;
+            while (MovingIndex > 0 && !SegmentMovesRotation(MovingIndex, ObjectName))
+            {
+                MovingIndex--;
+            }
+
+            Quaternion StartRotation = InitialRotation;
+            if (MovingIndex > 0)
+            {
+                StartRotation = SampleRotation(MovingIndex - 1, ObjectName, InitialRotation, ListSegment[MovingIndex].StoryStart);
+            }
+
+            ObjectStart = new SceneMotionStart(MovingIndex, InitialPose, StartRotation.ToVector4());
+            DicObjectStart[ObjectName] = ObjectStart;
+            return ObjectStart;
+        }
+
+        private SceneMotionStart GetCameraValueStart(int SegmentIndex, SceneKeyIndex.CameraValues Value, string CameraName, float InitialValue)
+        {
+            Dictionary<string, SceneMotionStart> DicCameraStart = ListSegment[SegmentIndex].GetCameraValueStarts(Value);
+            Vector4 InitialPose = new Vector4(InitialValue, 0, 0, 0);
+            SceneMotionStart CameraStart;
+            if (DicCameraStart.TryGetValue(CameraName, out CameraStart) && CameraStart.InitialPose == InitialPose)
+            {
+                return CameraStart;
+            }
+
+            int MovingIndex = SegmentIndex;
+            while (MovingIndex > 0 && !SegmentMovesCameraValue(MovingIndex, Value, CameraName))
+            {
+                MovingIndex--;
+            }
+
+            float StartValue = InitialValue;
+            if (MovingIndex > 0)
+            {
+                StartValue = SampleCameraValue(MovingIndex - 1, Value, CameraName, InitialValue, ListSegment[MovingIndex].StoryStart);
+            }
+
+            CameraStart = new SceneMotionStart(MovingIndex, InitialPose, new Vector4(StartValue, 0, 0, 0));
+            DicCameraStart[CameraName] = CameraStart;
+            return CameraStart;
+        }
+
+        // The scene after a dialogue moves on from its pages, and from the answer given, only for what those moved; the rest keeps the motion it already had.
         private bool SegmentMovesVector(int SegmentIndex, SceneKeyIndex.VectorTracks Track, string ObjectName)
         {
-            if (ListSegment[SegmentIndex].Page != null)
+            if (ListSegment[SegmentIndex].StartsTimeline)
             {
                 return ListSegment[SegmentIndex].KeyIndex.GetVectorTrack(Track, ObjectName) != null;
             }
 
-            for (int S = SegmentIndex - 1; ListSegment[S].Page != null; S--)
+            for (int S = SegmentIndex - 1; ListSegment[S].Clock != ListSegment[SegmentIndex].Clock; S--)
             {
                 if (ListSegment[S].KeyIndex.GetVectorTrack(Track, ObjectName) != null)
                 {
@@ -595,12 +749,12 @@ namespace ProjectEternity.Core.Scene
 
         private bool SegmentMovesRotation(int SegmentIndex, string ObjectName)
         {
-            if (ListSegment[SegmentIndex].Page != null)
+            if (ListSegment[SegmentIndex].StartsTimeline)
             {
                 return ListSegment[SegmentIndex].KeyIndex.GetRotationTrack(ObjectName) != null;
             }
 
-            for (int S = SegmentIndex - 1; ListSegment[S].Page != null; S--)
+            for (int S = SegmentIndex - 1; ListSegment[S].Clock != ListSegment[SegmentIndex].Clock; S--)
             {
                 if (ListSegment[S].KeyIndex.GetRotationTrack(ObjectName) != null)
                 {
@@ -613,12 +767,12 @@ namespace ProjectEternity.Core.Scene
 
         private bool SegmentMovesCameraValue(int SegmentIndex, SceneKeyIndex.CameraValues Value, string CameraName)
         {
-            if (ListSegment[SegmentIndex].Page != null)
+            if (ListSegment[SegmentIndex].StartsTimeline)
             {
                 return ListSegment[SegmentIndex].KeyIndex.GetCameraValueTrack(Value, CameraName) != null;
             }
 
-            for (int S = SegmentIndex - 1; ListSegment[S].Page != null; S--)
+            for (int S = SegmentIndex - 1; ListSegment[S].Clock != ListSegment[SegmentIndex].Clock; S--)
             {
                 if (ListSegment[S].KeyIndex.GetCameraValueTrack(Value, CameraName) != null)
                 {

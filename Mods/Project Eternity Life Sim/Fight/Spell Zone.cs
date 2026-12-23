@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -59,6 +60,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The option of the spell its user Sustains it with for the zone to grow, and how many times it grew. Empty for a zone that grows at each Sustain.
         public string GrowthChoice;
         private int GrowthCount;
+        // What the creatures it hurt added to its size.
+        private int AddedRadiusFeet;
+        // The creature an emanation stands around and moves with, and whether the zone holds that creature too. The spell user, held when the spell's area includes it,
+        // unless the spell says another, as its target.
+        public PlayerCharacter CenterCreature;
+        public bool IncludesCenter;
+        // The creatures standing in the zone when it appears count as entering it, as those an aura of perfume surrounds.
+        public bool ActsWhenPlaced;
+        // The lines a spell draws from creature to creature, in the place of an area: the zone doesn't hold the creatures they connect. Null for another zone.
+        public readonly SpellAnchorLines Lines;
         // The sections of the spell's barrier the zone follows, and how far it reaches past their foot. None for a zone that doesn't follow a barrier.
         public readonly BarrierParts AlongBarrier;
         private readonly float BarrierReachUnits;
@@ -98,9 +109,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Trail = Trail;
         }
 
+        // The lines a spell draws from creature to creature, which follow them.
+        public SpellZone(ActiveSpell SourceSpell, SpellAnchorLines Lines, SpellZoneRules Rules)
+            : this(SourceSpell, Rules)
+        {
+            this.Lines = Lines;
+        }
+
         private SpellZone(ActiveSpell SourceSpell, SpellZoneRules Rules)
         {
             this.SourceSpell = SourceSpell;
+            CenterCreature = SourceSpell.SpellUser;
+            IncludesCenter = SourceSpell.CastSpell.AreaIncludesSpellUser;
             ExtraStrideCost = Rules.ExtraStrideCost;
             AffectsCreaturesInside = Rules.AffectsCreaturesInside;
             Conceals = Rules.Conceals;
@@ -128,9 +148,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SourceSpell.ListBarrier[0];
         }
 
+        // True for an emanation, which moves with the creature at its center.
+        public bool FollowsCreature()
+        {
+            return PlacedArea == null && AlongBarrier == BarrierParts.None && Trail == null && Lines == null;
+        }
+
         public bool FollowsSpellUser()
         {
-            return PlacedArea == null && AlongBarrier == BarrierParts.None && Trail == null;
+            return FollowsCreature() && CenterCreature == SourceSpell.SpellUser;
         }
 
         // The zone stays where it was placed until its user moves it.
@@ -156,8 +182,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The size of the zone. It grows each time the spell user Sustains the spell, or an emanation alternates between its two sizes.
+        // The zone grows by some feet, up to a size.
+        public void GrowBy(int Feet, int MaximumFeet)
+        {
+            AddedRadiusFeet += Math.Max(0, Math.Min(Feet, MaximumFeet - GetRadiusFeet()));
+        }
+
+        // The size of the zone, with what the creatures it hurt added to it.
         public int GetRadiusFeet()
+        {
+            return AddedRadiusFeet + GetSustainedRadiusFeet();
+        }
+
+        // It grows each time the spell user Sustains the spell, or an emanation alternates between its two sizes.
+        private int GetSustainedRadiusFeet()
         {
             if (RadiusIncreasePerSustainFeet > 0)
             {
@@ -189,13 +227,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return RadiusIncreasePerSustainFeet > 0 && (MaxRadiusFeet == 0 || GetRadiusFeet() < MaxRadiusFeet);
         }
 
-        // The area of the zone in the frame of the map given. An emanation stands around the spell user where it is now.
+        // The area of the zone in the frame of the map given. An emanation stands around the creature at its center where it is now.
         public SpellDamageArea GetArea(MapInfo Frame)
         {
+            if (Lines != null)
+            {
+                return Lines.GetArea(Frame);
+            }
+
             if (PlacedArea == null)
             {
-                return new SpellDamageArea(Frame, CombatFrame.PositionIn(SourceSpell.SpellUser, Frame),
-                    OverworldEncounter.GetEmanationUnits(SourceSpell.SpellUser, GetRadiusFeet()));
+                return new SpellDamageArea(Frame, CombatFrame.PositionIn(CenterCreature, Frame), OverworldEncounter.GetEmanationUnits(CenterCreature, GetRadiusFeet()));
             }
 
             return GetPlacedArea().InFrame(Frame);
@@ -223,8 +265,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ChunkOrigin.Rebase(Position, Frame, PlacedArea.Frame);
         }
 
-        // True when the living creature stands in the zone. An emanation leaves out the creatures the spell user has no line of effect to,
-        // and the spell user unless the spell affects it.
+        // True when the living creature stands in the zone. An emanation leaves out the creatures the one at its center has no line of effect to, and that one unless
+        // the spell affects it. Lines leave out the creatures they connect.
         public bool Contains(Skirmish Fight, PlayerCharacter Creature)
         {
             if (Creature.CurrentHP <= 0 || Creature.Combat.Dead)
@@ -237,23 +279,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (!FollowsSpellUser())
+            if (Lines != null)
+            {
+                return !Lines.HasAnchor(Creature);
+            }
+
+            if (!FollowsCreature())
             {
                 return true;
             }
 
-            if (Creature == SourceSpell.SpellUser)
+            if (Creature == CenterCreature)
             {
-                return SourceSpell.CastSpell.AreaIncludesSpellUser;
+                return IncludesCenter;
             }
 
-            return Fight.HasLineOfEffect(SourceSpell.SpellUser, Creature);
+            return Fight.HasLineOfEffect(CenterCreature, Creature);
         }
 
         // True when the living creature stands in the area of the zone, whatever the spell can affect, as smoke that hides the spell user too.
         public bool Covers(PlayerCharacter Creature)
         {
             return Creature.CurrentHP > 0 && !Creature.Combat.Dead && ContainsPoint(Creature.Position, CombatFrame.FrameOf(Creature));
+        }
+
+        // True when the creature stands within the distance of the middle of the zone, measured along the ground.
+        public bool IsNearCenter(PlayerCharacter Creature, float RangeFeet)
+        {
+            if (!IsPlaced())
+            {
+                return false;
+            }
+
+            Vector3 PlacedPosition = GetPlacedPosition(Creature.Position, CombatFrame.FrameOf(Creature));
+            Vector2 GroundOffset = new Vector2(PlacedPosition.X - PlacedArea.Origin.X, PlacedPosition.Y - PlacedArea.Origin.Y);
+            return GroundOffset.Length() <= PracticeMath.ToUnits(RangeFeet);
+        }
+
+        // True when the zone is all of its area right now: not a trail, lines, the squares left of it, or the ground along a barrier.
+        public bool CoversWholeArea()
+        {
+            if (WhileChoice.Length > 0 && SourceSpell.LastChoice != WhileChoice)
+            {
+                return false;
+            }
+
+            return Trail == null && Lines == null && Squares == null && Ground == null && AlongBarrier == BarrierParts.None;
         }
 
         // True when the point, in the frame of the map given, lies in the zone: in its area, on the trail it is, or near enough to the sections of the barrier it follows.
@@ -325,7 +396,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ExtraCost = MoverState.StrideCost;
             }
 
-            if (ExtraCost == 0 || !Terrain.Slows(SourceSpell.SpellUser, Mover, IsFlying) || !ContainsPoint(Position, Frame))
+            if (ExtraCost == 0 || !Terrain.Slows(SourceSpell.SpellUser, CenterCreature, Mover, IsFlying) || !ContainsPoint(Position, Frame))
             {
                 return 0;
             }
@@ -349,6 +420,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return CreatureState;
+        }
+
+        // True when the creature can't move into the zone, as one that believes in the dangers it sees there. One already inside can leave.
+        public bool Bars(PlayerCharacter Creature)
+        {
+            SpellZoneCreatureState CreatureState;
+            return DicStateByCreature.TryGetValue(Creature, out CreatureState) && CreatureState.IsBarred;
         }
 
         public bool SparesUntilTurnEnd(PlayerCharacter Creature)

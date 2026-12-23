@@ -1,0 +1,840 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+using ProjectEternity.Core.Scene;
+
+namespace ProjectEternity.Editors.SceneEditor
+{
+    /// <summary>
+    /// The main timeline: the boxes of the scene and of its answers with what can be done to them, and beside them the settings of the selected answer with what it shows.
+    /// </summary>
+    public sealed class SceneBoxTab : TabPage
+    {
+        private const int PanelWidth = 400;
+        private const int CaptionWidth = 74;
+        private readonly SceneShownPath ShownPath;
+        private readonly SceneBoxView BoxView;
+        private readonly SceneAnswerNames OtherSceneNames;
+        // The answers of other scenes the conditions ask for, each with a box that tells whether the player is supposed to have given it.
+        private readonly FlowLayoutPanel StoryBar;
+        private readonly List<string> ListStoryName;
+        private readonly List<CheckBox> ListStoryBox;
+        private readonly ContextMenuStrip BoxMenu;
+        private readonly ToolStripMenuItem OpenMenuItem;
+        private readonly ToolStripMenuItem OpenTracksMenuItem;
+        private readonly ToolStripMenuItem CutMenuItem;
+        private readonly ToolStripMenuItem JoinMenuItem;
+        private readonly ToolStripMenuItem AddAnswerMenuItem;
+        private readonly Button OpenButton;
+        private readonly Button CutButton;
+        private readonly Button JoinButton;
+        private readonly Button AddAnswerButton;
+        private readonly Button CopyButton;
+        private readonly Button DeleteButton;
+        private readonly Panel AnswerScroll;
+        private readonly TableLayoutPanel AnswerPanel;
+        private readonly TextBox AnswerText;
+        private readonly ComboBox AnswerDestination;
+        private readonly Button ChooseSceneButton;
+        private readonly ComboBox AnswerCondition;
+        private readonly ComboBox ConditionAnswer;
+        private readonly CheckBox AutomaticAnswer;
+        // The earlier answers a condition can ask for, as the box lists them. The way to those of other scenes comes last.
+        private readonly List<SceneAnswer> ListConditionAnswer;
+        // The conditions on the answers of other scenes, listed after them: another one can ask for the same.
+        private readonly List<SceneAnswer> ListStoryCondition;
+        private readonly Label LengthText;
+        private readonly Label ContentText;
+        private readonly Label NextText;
+        private readonly Label EndText;
+        private readonly Label WarningText;
+        private readonly Button MoveUpButton;
+        private readonly Button MoveDownButton;
+        // The answer the text box writes to; null while it is being filled.
+        private SceneAnswer TypedAnswer;
+
+        public event EventHandler SelectionChanged;
+        public event EventHandler FrameChanged;
+        public event EventHandler BoxOpened;
+        public event EventHandler TracksOpened;
+        public event EventHandler BoxStretched;
+        public event EventHandler BoxesEdited;
+        public event EventHandler CopyRequested;
+        public event EventHandler PasteRequested;
+        public event EventHandler SceneOpened;
+        public event EventHandler AnswerRequested;
+        public event EventHandler SceneRequested;
+        public event EventHandler StoryAnswerRequested;
+        public event EventHandler StoryChanged;
+        public event EventHandler AnswersEdited;
+        public event EventHandler AnswerTyped;
+
+        // The selected box; null when an answer is selected, or nothing.
+        public SceneBox SelectedBox
+        {
+            get
+            {
+                return BoxView.SelectedBox;
+            }
+        }
+
+        public SceneAnswer SelectedAnswer
+        {
+            get
+            {
+                return BoxView.SelectedAnswer;
+            }
+        }
+
+        // The frame of the selected box that is shown.
+        public int Frame
+        {
+            get
+            {
+                return BoxView.Frame;
+            }
+        }
+
+        // The length the mouse gave to the selected box.
+        public int StretchedLength
+        {
+            get
+            {
+                return BoxView.StretchedLength;
+            }
+        }
+
+        public string OpenedScenePath
+        {
+            get
+            {
+                return BoxView.OpenedScenePath;
+            }
+        }
+
+        public bool BoxesFocused
+        {
+            get
+            {
+                return BoxView.Focused;
+            }
+        }
+
+        public SceneBoxTab(SceneShownPath ShownPath)
+            : base("Main Timeline")
+        {
+            this.ShownPath = ShownPath;
+            ListConditionAnswer = new List<SceneAnswer>();
+            ListStoryCondition = new List<SceneAnswer>();
+            OtherSceneNames = new SceneAnswerNames();
+            ListStoryName = new List<string>();
+            ListStoryBox = new List<CheckBox>();
+            Panel BoxScroll = SceneWorkbench.CreateTimelineScroll();
+            BoxScroll.BackColor = Color.FromArgb(25, 33, 39);
+            BoxView = new SceneBoxView(ShownPath, BoxScroll);
+            BoxView.SelectionChanged += ChangeSelection;
+            BoxView.FrameChanged += ChangeFrame;
+            BoxView.SelectionOpened += OpenSelection;
+            BoxView.SceneOpened += OpenScene;
+            BoxView.BoxStretched += StretchBox;
+            BoxView.BoxMoved += MoveBox;
+            BoxView.MenuRequested += ShowMenu;
+            BoxScroll.Controls.Add(BoxView);
+            Controls.Add(BoxScroll);
+
+            BoxMenu = new ContextMenuStrip();
+            OpenMenuItem = AddMenuItem("Open", OpenSelection);
+            OpenTracksMenuItem = AddMenuItem("Open its tracks", OpenTracks);
+            CutMenuItem = AddMenuItem(string.Empty, CutBox);
+            JoinMenuItem = AddMenuItem("Join with next", JoinNextBox);
+            AddMenuItem("Copy", RequestCopy);
+            AddMenuItem("Paste after", RequestPaste);
+            AddMenuItem("Add box after", AddBox);
+            AddMenuItem("Add dialogue after", AddDialogue);
+            AddAnswerMenuItem = AddMenuItem("Add answer", RequestAnswer);
+            AddMenuItem("Delete", DeleteSelection);
+
+            StoryBar = SceneWorkbench.CreateCommandBar();
+            StoryBar.Visible = false;
+            Controls.Add(StoryBar);
+
+            FlowLayoutPanel BoxCommands = SceneWorkbench.CreateCommandBar();
+            OpenButton = SceneWorkbench.AddButton(BoxCommands, "Open", OpenSelection);
+            CutButton = SceneWorkbench.AddButton(BoxCommands, "Cut here", CutBox);
+            JoinButton = SceneWorkbench.AddButton(BoxCommands, "Join with next", JoinNextBox);
+            SceneWorkbench.AddButton(BoxCommands, "Add box", AddBox);
+            SceneWorkbench.AddButton(BoxCommands, "Add dialogue", AddDialogue);
+            AddAnswerButton = SceneWorkbench.AddButton(BoxCommands, "Add answer", RequestAnswer);
+            CopyButton = SceneWorkbench.AddButton(BoxCommands, "Copy", RequestCopy);
+            SceneWorkbench.AddButton(BoxCommands, "Paste", RequestPaste);
+            DeleteButton = SceneWorkbench.AddButton(BoxCommands, "Delete", DeleteSelection);
+            Controls.Add(BoxCommands);
+
+            AnswerScroll = new Panel();
+            AnswerScroll.Dock = DockStyle.Right;
+            AnswerScroll.Width = PanelWidth;
+            AnswerScroll.AutoScroll = true;
+            // As high as its rows, so none of them stretches to fill the tab.
+            AnswerPanel = new TableLayoutPanel();
+            AnswerPanel.Dock = DockStyle.Top;
+            AnswerPanel.AutoSize = true;
+            AnswerPanel.Padding = new Padding(4, 2, 4, 0);
+            AnswerPanel.ColumnCount = 2;
+            AnswerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, CaptionWidth));
+            AnswerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            FlowLayoutPanel AnswerCommands = SceneWorkbench.CreateCommandBar();
+            MoveUpButton = SceneWorkbench.AddButton(AnswerCommands, "Move up", MoveAnswerUp);
+            MoveDownButton = SceneWorkbench.AddButton(AnswerCommands, "Move down", MoveAnswerDown);
+            AnswerText = new TextBox();
+            AnswerText.TextChanged += TypeText;
+            AddRow("Text shown", AnswerText);
+            AnswerDestination = CreateList(new string[] { "The rest of the scene", "Another scene", "The end" }, ChangeDestination);
+            AddRow("Leads to", AnswerDestination);
+            ChooseSceneButton = new Button();
+            ChooseSceneButton.Text = "Choose scene";
+            ChooseSceneButton.Click += RequestScene;
+            AddRow(string.Empty, ChooseSceneButton);
+            AnswerCondition = CreateList(new string[] { "Always", "Only after an earlier answer", "Only without an earlier answer" }, ChangeCondition);
+            AddRow("Offered", AnswerCondition);
+            ConditionAnswer = CreateList(Array.Empty<string>(), ChangeConditionAnswer);
+            AddRow(string.Empty, ConditionAnswer);
+            AutomaticAnswer = new CheckBox();
+            AutomaticAnswer.Text = "Plays by itself, without asking";
+            AutomaticAnswer.Click += ChangeAutomatic;
+            AddRow(string.Empty, AutomaticAnswer);
+            LengthText = AddTextRow("Length");
+            ContentText = AddTextRow("Holds");
+            NextText = AddTextRow("Then");
+            EndText = AddTextRow("At the end");
+            WarningText = CreateRowLabel();
+            WarningText.BackColor = Color.Gold;
+            WarningText.ForeColor = Color.Black;
+            WarningText.Padding = new Padding(3);
+            AnswerPanel.Controls.Add(WarningText, 0, AnswerPanel.RowStyles.Count);
+            AnswerPanel.SetColumnSpan(WarningText, 2);
+            AnswerScroll.Controls.Add(AnswerPanel);
+            AnswerScroll.Controls.Add(AnswerCommands);
+            Controls.Add(AnswerScroll);
+            ShowAnswer();
+            ShowCommands();
+        }
+
+        private ToolStripMenuItem AddMenuItem(string Caption, EventHandler Click)
+        {
+            ToolStripMenuItem MenuItem = new ToolStripMenuItem(Caption);
+            MenuItem.Click += Click;
+            BoxMenu.Items.Add(MenuItem);
+            return MenuItem;
+        }
+
+        private static ComboBox CreateList(string[] ArrayChoice, EventHandler ChoiceChanged)
+        {
+            ComboBox ChoiceList = new ComboBox();
+            ChoiceList.DropDownStyle = ComboBoxStyle.DropDownList;
+            ChoiceList.Items.AddRange(ArrayChoice);
+            ChoiceList.SelectionChangeCommitted += ChoiceChanged;
+            return ChoiceList;
+        }
+
+        /// <summary>
+        /// A text as wide as its row, on as many lines as it needs.
+        /// </summary>
+        private static Label CreateRowLabel()
+        {
+            Label RowLabel = new Label();
+            RowLabel.AutoSize = true;
+            RowLabel.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            RowLabel.UseMnemonic = false;
+            RowLabel.Margin = new Padding(3, 2, 3, 2);
+            return RowLabel;
+        }
+
+        /// <summary>
+        /// Adds a setting under the others, with its caption on the left. A hidden one keeps its row, without any height.
+        /// </summary>
+        private void AddRow(string Caption, Control Setting)
+        {
+            int Row = AnswerPanel.RowStyles.Count;
+            AnswerPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            if (Caption.Length > 0)
+            {
+                Label CaptionLabel = CreateRowLabel();
+                CaptionLabel.Text = Caption;
+                AnswerPanel.Controls.Add(CaptionLabel, 0, Row);
+            }
+
+            Setting.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            Setting.Margin = new Padding(3, 2, 3, 2);
+            AnswerPanel.Controls.Add(Setting, 1, Row);
+        }
+
+        private Label AddTextRow(string Caption)
+        {
+            Label RowText = CreateRowLabel();
+            AddRow(Caption, RowText);
+            return RowText;
+        }
+
+        /// <summary>
+        /// Shows the boxes of the scene as an edit left them. What an answer shows is only looked at while the tab is shown.
+        /// </summary>
+        public void ShowScene()
+        {
+            ForgetLostSelection();
+            BoxView.PlaceBoxes();
+            ShowCommands();
+            if (Visible)
+            {
+                ShowStory();
+                ShowAnswer();
+            }
+        }
+
+        public string GetTitle(SceneBox Box)
+        {
+            return BoxView.GetTitle(Box);
+        }
+
+        /// <summary>
+        /// Puts the playhead on a frame of a box.
+        /// </summary>
+        public void ShowFrame(SceneBox Box, int Frame)
+        {
+            BoxView.ShowFrame(Box, Frame);
+            ShowCommands();
+        }
+
+        /// <summary>
+        /// Shows which answers of other scenes the path supposes given.
+        /// </summary>
+        private void ShowStory()
+        {
+            ListStoryCondition.Clear();
+            ListStoryCondition.AddRange(ShownPath.GetStoryConditions());
+            bool ListsSameNames = ListStoryCondition.Count == ListStoryName.Count;
+            for (int S = 0; S < ListStoryCondition.Count && ListsSameNames; S++)
+            {
+                ListsSameNames = ListStoryCondition[S].ConditionAnswer == ListStoryName[S];
+            }
+
+            if (!ListsSameNames)
+            {
+                FillStoryBar();
+            }
+
+            List<string> ListStoryAnswer = ShownPath.GetStoryAnswers();
+            for (int S = 0; S < ListStoryBox.Count; S++)
+            {
+                ListStoryBox[S].Checked = ListStoryAnswer.Contains(ListStoryName[S]);
+            }
+        }
+
+        private void FillStoryBar()
+        {
+            StoryBar.SuspendLayout();
+            while (StoryBar.Controls.Count > 0)
+            {
+                StoryBar.Controls[0].Dispose();
+            }
+
+            ListStoryName.Clear();
+            ListStoryBox.Clear();
+            StoryBar.Controls.Add(SceneWorkbench.CreateBarLabel("Preview as if already given:", 0));
+            foreach (SceneAnswer StoryCondition in ListStoryCondition)
+            {
+                CheckBox StoryBox = new CheckBox();
+                StoryBox.Text = SceneShownPath.DescribeStoryAnswer(StoryCondition);
+                StoryBox.UseMnemonic = false;
+                StoryBox.AutoSize = true;
+                StoryBox.Padding = new Padding(6, 3, 0, 0);
+                StoryBox.Click += ChangeStory;
+                StoryBar.Controls.Add(StoryBox);
+                ListStoryName.Add(StoryCondition.ConditionAnswer);
+                ListStoryBox.Add(StoryBox);
+            }
+
+            StoryBar.Visible = ListStoryCondition.Count > 0;
+            StoryBar.ResumeLayout();
+        }
+
+        /// <summary>
+        /// The answers of other scenes whose box is checked.
+        /// </summary>
+        public List<string> GetCheckedStoryAnswers()
+        {
+            List<string> ListCheckedName = new List<string>();
+            for (int S = 0; S < ListStoryBox.Count; S++)
+            {
+                if (ListStoryBox[S].Checked)
+                {
+                    ListCheckedName.Add(ListStoryName[S]);
+                }
+            }
+
+            return ListCheckedName;
+        }
+
+        private void ChangeStory(object sender, EventArgs e)
+        {
+            StoryChanged(this, e);
+        }
+
+        /// <summary>
+        /// Leaves the selected box or answer when the scene no longer has it.
+        /// </summary>
+        private void ForgetLostSelection()
+        {
+            bool LostBox = SelectedBox != null && !ShownPath.Holds(SelectedBox);
+            bool LostAnswer = SelectedAnswer != null && !ShownPath.Holds(SelectedAnswer);
+            if (LostBox || LostAnswer)
+            {
+                BoxView.Select(null, null);
+            }
+        }
+
+        /// <summary>
+        /// Selects a box or an answer, or neither.
+        /// </summary>
+        public void Select(SceneBox Box, SceneAnswer Answer)
+        {
+            BoxView.Select(Box, Answer);
+            ShowCommands();
+            ShowAnswer();
+            BoxView.ScrollToSelection();
+        }
+
+        /// <summary>
+        /// Selects a new answer, ready to be given its text.
+        /// </summary>
+        public void SelectNewAnswer(SceneAnswer Answer)
+        {
+            Select(null, Answer);
+            AnswerText.Focus();
+            AnswerText.SelectAll();
+        }
+
+        private void ShowAnswer()
+        {
+            SceneAnswer ShownAnswer = SelectedAnswer;
+            AnswerScroll.Visible = ShownAnswer != null;
+            if (ShownAnswer == null)
+            {
+                return;
+            }
+
+            List<SceneAnswer> ListQuestionAnswer = ShownPath.GetQuestion(ShownAnswer).ListAnswer;
+            MoveUpButton.Enabled = ListQuestionAnswer.IndexOf(ShownAnswer) > 0;
+            MoveDownButton.Enabled = ListQuestionAnswer.IndexOf(ShownAnswer) < ListQuestionAnswer.Count - 1;
+            if (AnswerText.Text != ShownAnswer.Text)
+            {
+                TypedAnswer = null;
+                AnswerText.Text = ShownAnswer.Text;
+            }
+
+            TypedAnswer = ShownAnswer;
+            AnswerDestination.SelectedIndex = Convert.ToInt32(ShownAnswer.Destination);
+            ChooseSceneButton.Visible = ShownAnswer.Destination == SceneAnswer.Destinations.AnotherScene;
+            ShowCondition(ShownAnswer);
+            SceneAnswerSummary Summary = new SceneAnswerSummary(ShownPath, OtherSceneNames, ShownAnswer);
+            LengthText.Text = Summary.Length;
+            ContentText.Text = Summary.Content;
+            NextText.Text = Summary.Next;
+            EndText.Text = Summary.End;
+            WarningText.Text = Summary.Warning;
+            WarningText.Visible = Summary.Warning.Length > 0;
+        }
+
+        private void ShowCondition(SceneAnswer ShownAnswer)
+        {
+            ListConditionAnswer.Clear();
+            ConditionAnswer.Items.Clear();
+            int SelectedIndex = -1;
+            HashSet<string> SetListedName = new HashSet<string>();
+            foreach (SceneAnswer EarlierAnswer in ShownPath.GetEarlierAnswers(ShownAnswer))
+            {
+                if (EarlierAnswer.Name.Length > 0 && !SetListedName.Add(EarlierAnswer.Name))
+                {
+                    continue;
+                }
+
+                if (EarlierAnswer.Name.Length > 0 && EarlierAnswer.Name == ShownAnswer.ConditionAnswer && ShownAnswer.ConditionScene.Length == 0)
+                {
+                    SelectedIndex = ListConditionAnswer.Count;
+                }
+
+                ListConditionAnswer.Add(EarlierAnswer);
+                ConditionAnswer.Items.Add("“" + EarlierAnswer.Text + "”, asked at frame " + ShownPath.GetHolderFrame(ShownPath.GetQuestion(EarlierAnswer)));
+            }
+
+            foreach (SceneAnswer StoryCondition in ListStoryCondition)
+            {
+                if (StoryCondition.ConditionAnswer == ShownAnswer.ConditionAnswer && ShownAnswer.ConditionScene.Length > 0)
+                {
+                    SelectedIndex = ConditionAnswer.Items.Count;
+                }
+
+                ConditionAnswer.Items.Add(SceneShownPath.DescribeStoryAnswer(StoryCondition));
+            }
+
+            ConditionAnswer.Items.Add("Answer of another scene…");
+            bool HasCondition = ShownAnswer.Condition != SceneAnswer.Conditions.Always;
+            AnswerCondition.SelectedIndex = Convert.ToInt32(ShownAnswer.Condition);
+            ConditionAnswer.Visible = HasCondition;
+            ConditionAnswer.SelectedIndex = SelectedIndex;
+            AutomaticAnswer.Checked = ShownAnswer.Automatic;
+        }
+
+        /// <summary>
+        /// Only offers what can be done to the selected box or answer.
+        /// </summary>
+        private void ShowCommands()
+        {
+            SceneBox Box = SelectedBox;
+            bool PlaysBox = Box != null && SceneBoxEdit.GetStop(Box) == null;
+            bool CanCut = PlaysBox && BoxView.Frame > 0 && BoxView.Frame < Box.Timeline.FrameCount;
+            bool CanJoin = false;
+            if (PlaysBox && ShownPath.Holds(Box))
+            {
+                List<SceneBox> ListHoldingBox = ShownPath.GetHolder(Box.Timeline).ListBox;
+                int NextIndex = ListHoldingBox.IndexOf(Box) + 1;
+                CanJoin = NextIndex < ListHoldingBox.Count && SceneBoxEdit.GetStop(ListHoldingBox[NextIndex]) == null;
+            }
+
+            bool CanAnswer = SelectedAnswer != null || (Box != null && SceneBoxEdit.GetStop(Box) is SceneDialogue);
+            OpenButton.Enabled = Box != null || SelectedAnswer != null;
+            CutButton.Enabled = CanCut;
+            JoinButton.Enabled = CanJoin;
+            AddAnswerButton.Enabled = CanAnswer;
+            CopyButton.Enabled = Box != null;
+            DeleteButton.Enabled = Box != null || SelectedAnswer != null;
+            OpenMenuItem.Visible = Box == null || !(SceneBoxEdit.GetStop(Box) is SceneSignalWait);
+            OpenTracksMenuItem.Visible = Box != null && !PlaysBox;
+            CutMenuItem.Visible = CanCut;
+            CutMenuItem.Text = "Cut at frame " + BoxView.Frame;
+            JoinMenuItem.Visible = CanJoin;
+            AddAnswerMenuItem.Visible = CanAnswer;
+        }
+
+        private void ShowMenu(object sender, MouseEventArgs e)
+        {
+            BoxMenu.Show(BoxView, e.Location);
+        }
+
+        private void ChangeSelection(object sender, EventArgs e)
+        {
+            ShowCommands();
+            ShowAnswer();
+            BoxView.ScrollToSelection();
+            SelectionChanged(this, e);
+        }
+
+        private void ChangeFrame(object sender, EventArgs e)
+        {
+            FrameChanged(this, e);
+        }
+
+        /// <summary>
+        /// Opens the selected box, or the first one of the selected answer.
+        /// </summary>
+        private void OpenSelection(object sender, EventArgs e)
+        {
+            if (SelectedAnswer != null)
+            {
+                Select(SelectedAnswer.Timeline.ListBox[0], null);
+                SelectionChanged(this, e);
+            }
+
+            BoxOpened(this, e);
+        }
+
+        private void OpenTracks(object sender, EventArgs e)
+        {
+            TracksOpened(this, e);
+        }
+
+        private void OpenScene(object sender, EventArgs e)
+        {
+            SceneOpened(this, e);
+        }
+
+        private void StretchBox(object sender, EventArgs e)
+        {
+            BoxStretched(this, e);
+        }
+
+        private void MoveBox(object sender, EventArgs e)
+        {
+            if (SceneBoxEdit.Move(ShownPath.GetHolder(SelectedBox.Timeline), SelectedBox, BoxView.DropHolder, BoxView.DropIndex))
+            {
+                ShowEditedBox(SelectedBox, 0);
+            }
+        }
+
+        private void CutBox(object sender, EventArgs e)
+        {
+            CinematicScene Holder = ShownPath.GetHolder(SelectedBox.Timeline);
+            int BoxIndex = Holder.ListBox.IndexOf(SelectedBox);
+            SceneBoxEdit.Cut(ShownPath.Scene, SelectedBox, BoxView.Frame);
+            ShowEditedBox(Holder.ListBox[BoxIndex + 1], 0);
+        }
+
+        private void JoinNextBox(object sender, EventArgs e)
+        {
+            SceneBoxSplitter.JoinNextBox(ShownPath.Scene, SelectedBox);
+            ShowEditedBox(SelectedBox, BoxView.Frame);
+        }
+
+        private void AddBox(object sender, EventArgs e)
+        {
+            InsertBox(SceneBoxEdit.CreateBox());
+        }
+
+        private void AddDialogue(object sender, EventArgs e)
+        {
+            InsertBox(SceneBoxEdit.CreateDialogueBox());
+        }
+
+        /// <summary>
+        /// Puts a box after the selected one, before the others of the selected answer, or at the end of the scene.
+        /// </summary>
+        public void InsertBox(SceneBox NewBox)
+        {
+            CinematicScene Holder = ShownPath.Scene;
+            int BoxIndex = Holder.ListBox.Count;
+            if (SelectedAnswer != null)
+            {
+                Holder = SelectedAnswer.Timeline;
+                BoxIndex = 0;
+            }
+            else if (SelectedBox != null)
+            {
+                Holder = ShownPath.GetHolder(SelectedBox.Timeline);
+                BoxIndex = Holder.ListBox.IndexOf(SelectedBox) + 1;
+            }
+
+            SceneBoxEdit.Insert(Holder, BoxIndex, NewBox);
+            ShowEditedBox(NewBox, 0);
+        }
+
+        /// <summary>
+        /// Deletes the selected box, or the selected answer with its boxes.
+        /// </summary>
+        public void DeleteSelection(object sender, EventArgs e)
+        {
+            if (SelectedAnswer != null)
+            {
+                RemoveAnswer();
+                return;
+            }
+
+            if (SelectedBox == null)
+            {
+                return;
+            }
+
+            CinematicScene Holder = ShownPath.GetHolder(SelectedBox.Timeline);
+            int BoxIndex = Holder.ListBox.IndexOf(SelectedBox);
+            SceneBoxEdit.Remove(Holder, SelectedBox);
+            ShowEditedBox(Holder.ListBox[Math.Min(BoxIndex, Holder.ListBox.Count - 1)], 0);
+        }
+
+        /// <summary>
+        /// Selects what an edit leaves to go on with, and announces the edit.
+        /// </summary>
+        private void ShowEditedBox(SceneBox Box, int Frame)
+        {
+            BoxView.Select(Box, null);
+            BoxView.ShowFrame(Box, Frame);
+            BoxesEdited(this, EventArgs.Empty);
+            BoxView.ScrollToSelection();
+        }
+
+        private void RequestCopy(object sender, EventArgs e)
+        {
+            CopyRequested(this, e);
+        }
+
+        private void RequestPaste(object sender, EventArgs e)
+        {
+            PasteRequested(this, e);
+        }
+
+        private void RequestAnswer(object sender, EventArgs e)
+        {
+            AnswerRequested(this, e);
+        }
+
+        private void RequestScene(object sender, EventArgs e)
+        {
+            SceneRequested(this, e);
+        }
+
+        private void TypeText(object sender, EventArgs e)
+        {
+            if (TypedAnswer != null)
+            {
+                TypedAnswer.Text = AnswerText.Text;
+                BoxView.PlaceBoxes();
+                AnswerTyped(this, e);
+            }
+        }
+
+        private void ChangeDestination(object sender, EventArgs e)
+        {
+            switch (AnswerDestination.SelectedIndex)
+            {
+                case 1:
+                    SelectedAnswer.Destination = SceneAnswer.Destinations.AnotherScene;
+                    break;
+
+                case 2:
+                    SelectedAnswer.Destination = SceneAnswer.Destinations.EndScene;
+                    break;
+
+                default:
+                    SelectedAnswer.Destination = SceneAnswer.Destinations.ContinueScene;
+                    break;
+            }
+
+            AnswersEdited(this, e);
+            if (SelectedAnswer.Destination == SceneAnswer.Destinations.AnotherScene && SelectedAnswer.NextScenePath.Length == 0)
+            {
+                SceneRequested(this, e);
+            }
+        }
+
+        private void ChangeCondition(object sender, EventArgs e)
+        {
+            switch (AnswerCondition.SelectedIndex)
+            {
+                case 1:
+                    SelectedAnswer.Condition = SceneAnswer.Conditions.AnswerGiven;
+                    break;
+
+                case 2:
+                    SelectedAnswer.Condition = SceneAnswer.Conditions.AnswerNotGiven;
+                    break;
+
+                default:
+                    SelectedAnswer.Condition = SceneAnswer.Conditions.Always;
+                    SelectedAnswer.ConditionAnswer = string.Empty;
+                    SelectedAnswer.ConditionScene = string.Empty;
+                    break;
+            }
+
+            if (SelectedAnswer.Condition != SceneAnswer.Conditions.Always && SelectedAnswer.ConditionAnswer.Length == 0 && ListConditionAnswer.Count > 0)
+            {
+                AskForAnswer(ListConditionAnswer[ListConditionAnswer.Count - 1]);
+            }
+
+            ShowChangedCondition();
+            if (SelectedAnswer.Condition != SceneAnswer.Conditions.Always && SelectedAnswer.ConditionAnswer.Length == 0)
+            {
+                // Nothing comes before it in this scene.
+                StoryAnswerRequested(this, e);
+            }
+        }
+
+        private void ChangeConditionAnswer(object sender, EventArgs e)
+        {
+            int StoryIndex = ConditionAnswer.SelectedIndex - ListConditionAnswer.Count;
+            if (StoryIndex < 0)
+            {
+                AskForAnswer(ListConditionAnswer[ConditionAnswer.SelectedIndex]);
+                ShowChangedCondition();
+            }
+            else if (StoryIndex < ListStoryCondition.Count)
+            {
+                AskForStoryAnswer(ListStoryCondition[StoryIndex].ConditionScene, ListStoryCondition[StoryIndex].ConditionAnswer);
+            }
+            else
+            {
+                StoryAnswerRequested(this, e);
+                // The list goes back to the answer asked for when no other one was picked.
+                ShowAnswer();
+            }
+        }
+
+        private void AskForAnswer(SceneAnswer EarlierAnswer)
+        {
+            EarlierAnswer.Name = ShownPath.GetAnswerName(EarlierAnswer);
+            SelectedAnswer.ConditionAnswer = EarlierAnswer.Name;
+            SelectedAnswer.ConditionScene = string.Empty;
+        }
+
+        /// <summary>
+        /// Makes the condition of the selected answer ask for that of another scene.
+        /// </summary>
+        public void AskForStoryAnswer(string ScenePath, string AnswerName)
+        {
+            SelectedAnswer.ConditionAnswer = AnswerName;
+            SelectedAnswer.ConditionScene = ScenePath;
+            ShowChangedCondition();
+        }
+
+        private void ChangeAutomatic(object sender, EventArgs e)
+        {
+            SelectedAnswer.Automatic = AutomaticAnswer.Checked;
+            ShowChangedCondition();
+        }
+
+        /// <summary>
+        /// Selects the answer again, for the path to go through the answers its condition asks for.
+        /// </summary>
+        private void ShowChangedCondition()
+        {
+            AnswersEdited(this, EventArgs.Empty);
+            SelectionChanged(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// Removes the selected answer. The one that takes its place gets selected, or the box of the question after the last one.
+        /// </summary>
+        private void RemoveAnswer()
+        {
+            SceneDialogue Question = ShownPath.GetQuestion(SelectedAnswer);
+            SceneBox QuestionBox = ShownPath.GetBox(ShownPath.GetTimeline(Question));
+            int AnswerIndex = Question.ListAnswer.IndexOf(SelectedAnswer);
+            Question.ListAnswer.RemoveAt(AnswerIndex);
+            BoxView.Select(QuestionBox, null);
+            if (Question.ListAnswer.Count > 0)
+            {
+                BoxView.Select(null, Question.ListAnswer[Math.Min(AnswerIndex, Question.ListAnswer.Count - 1)]);
+            }
+
+            AnswersEdited(this, EventArgs.Empty);
+            SelectionChanged(this, EventArgs.Empty);
+        }
+
+        private void MoveAnswerUp(object sender, EventArgs e)
+        {
+            MoveAnswer(-1);
+        }
+
+        private void MoveAnswerDown(object sender, EventArgs e)
+        {
+            MoveAnswer(1);
+        }
+
+        private void MoveAnswer(int Step)
+        {
+            SceneAnswer MovedAnswer = SelectedAnswer;
+            List<SceneAnswer> ListQuestionAnswer = ShownPath.GetQuestion(MovedAnswer).ListAnswer;
+            int AnswerIndex = ListQuestionAnswer.IndexOf(MovedAnswer);
+            ListQuestionAnswer.RemoveAt(AnswerIndex);
+            ListQuestionAnswer.Insert(AnswerIndex + Step, MovedAnswer);
+            AnswersEdited(this, EventArgs.Empty);
+        }
+
+        protected override void Dispose(bool Disposing)
+        {
+            if (Disposing)
+            {
+                BoxMenu.Dispose();
+            }
+
+            base.Dispose(Disposing);
+        }
+    }
+}

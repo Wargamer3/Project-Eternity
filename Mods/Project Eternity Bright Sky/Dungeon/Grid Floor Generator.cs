@@ -170,6 +170,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             GridRoomLayout Layout = RoomScript.ListLayout[LayoutIndex];
             CreateGrid(Layout.Width, Layout.Height);
             CopyLayout(Layout, 0, 0, 0);
+            FindLayoutWayIn();
+        }
+
+        /// <summary>
+        /// The way in a layout brings with it: the one of a preset floor, or of a first room such as the beach of the Ocean's Roar Cave.
+        /// </summary>
+        private void FindLayoutWayIn()
+        {
             for (int C = 0; C < ArrayCell.Length; ++C)
             {
                 GridFloorCell ActiveCell = ArrayCell[C];
@@ -274,6 +282,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if ((GenerationFlags & FlagNoWayIn) == 0)
             {
                 SetWayIn();
+            }
+            else
+            {
+                FindLayoutWayIn();
             }
 
             LockDoorRoom();
@@ -924,6 +936,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArrayCell[LockedCell].Kind |= GridPartsInfo.KindClosed;
                 LockedRoom = ArrayCell[LockedCell].Room;
             }
+        }
+
+        /// <summary>
+        /// Gives a locked entrance its open part back.
+        /// </summary>
+        public void UnlockRoom(GridFloorCell LockedCell)
+        {
+            LockedCell.Part -= ClosedDoorOffset;
+            LockedCell.Kind &= ~GridPartsInfo.KindClosed;
+            LockedRoom = -1;
         }
 
         private int GetCellRoomOfWayIn()

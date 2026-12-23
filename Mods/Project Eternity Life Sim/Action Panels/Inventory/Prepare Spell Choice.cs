@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Graphics;
@@ -41,7 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (ActiveInputManager.InputConfirmPressed())
+            if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
             {
                 if (ActionMenuCursor < ListPreparableSpell.Count)
                 {

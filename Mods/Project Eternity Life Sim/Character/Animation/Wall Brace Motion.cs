@@ -105,7 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
         
-            if (Owner.Combat.CarriedShieldVisual() != null)
+            if (Owner.Combat.CarriedShieldVisual() != null || Owner.Animation.SecondWeapon.HoldsWeapon())
             {
                 return false;
             }
@@ -456,9 +456,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             Weapon Held = Owner.Combat.CurrentWeapon();
-            if (LeftHand && Held != null && Held.Visual != null)
+            if (LeftHand && Held != null && Held.GetShownVisual() != null)
             {
-                PoseWeaponAway(Owner, Armature, ListNodes, Held.Visual, Normal, Weight);
+                PoseWeaponAway(Owner, Armature, ListNodes, Held.GetShownVisual(), Normal, Weight);
             }
         
             foreach (Chain Leg in ListLegs)

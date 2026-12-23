@@ -40,6 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly CardBook WorkingBook;
 
         private LobbyCardGrid CardGrid;
+        private CardFolderGrid CollectionCardGrid;
         private LobbyQuestionBox QuestionBox;
         private FinishSteps FinishStep;
         private bool ShowsInformation = true;
@@ -58,7 +59,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
-            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial18");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
@@ -67,6 +68,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CardGrid = new LobbyCardGrid();
             CardGrid.CellCount = FirstBookCardCell + WorkingBook.ListCard.Count;
+            CollectionCardGrid = new CardFolderGrid(Content);
             QuestionBox = new LobbyQuestionBox(sprFrameTop, fntOxanimumRegular);
         }
 
@@ -122,7 +124,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (CardGrid.CursorIndex < EndTileIndex)
                 {
                     BookCollectionScreen.Filters ChosenFilter = (BookCollectionScreen.Filters)CardGrid.CursorIndex;
-                    PushScreen(new BookCollectionScreen(Symbols, Icons, ActivePlayer, WorkingBook, ChosenFilter, GetCellHelp(CardGrid.CursorIndex)));
+                    PushScreen(new BookCollectionScreen(Symbols, Icons, ActivePlayer, WorkingBook, CollectionCardGrid, ChosenFilter, GetCellHelp(CardGrid.CursorIndex)));
                 }
                 else if (CardGrid.CursorIndex == EndTileIndex)
                 {
@@ -217,7 +219,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 default:
                     if (CellIndex >= FirstBookCardCell)
                     {
-                        return WorkingBook.ListCard[CellIndex - FirstBookCardCell].Card.Name;
+                        return WorkingBook.ListCard[CellIndex - FirstBookCardCell].Card.GetNameWithSeries();
                     }
 
                     return string.Empty;

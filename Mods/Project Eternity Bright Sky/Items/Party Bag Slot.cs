@@ -5,7 +5,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// <summary>
     /// A cell of the bag or an active item slot (CGameDataUsed of an item): which item and how many of it, up to its stack_num. A Gift
     /// Capsule keeps the three items put into it (data.gift, 0 for an empty place); an attachment made in a menu (the Monster Drop of a class
-    /// change) keeps its own values (data.attach: spectol_value and its ten status values).
+    /// change) keeps its own values (data.attach: spectol_value and its ten status values), and a fish is one of its own (data.fish).
     /// </summary>
     public class PartyBagSlot
     {
@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly int[] ArrayGiftItem;
         public readonly int[] ArrayAttachStatus;
+        public readonly DarkCloud2Fish Fish;
         public int SpectrumValue;
         public int ItemNumber;
         public int Count;
@@ -22,6 +23,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             ArrayGiftItem = new int[GiftItemCount];
             ArrayAttachStatus = new int[AttachStatusCount];
+            Fish = new DarkCloud2Fish();
             Clear();
         }
 
@@ -38,6 +40,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ItemNumber = 0;
             Count = 0;
             SpectrumValue = 0;
+            Fish.Clear();
             for (int G = 0; G < GiftItemCount; ++G)
             {
                 ArrayGiftItem[G] = 0;
@@ -63,6 +66,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 BW.Write(ActiveStatus);
             }
+
+            Fish.Save(BW);
         }
 
         public void Load(BinaryReader BR)
@@ -79,6 +84,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ArrayAttachStatus[A] = BR.ReadInt32();
             }
+
+            Fish.Load(BR);
         }
 
         /// <summary>
@@ -148,6 +155,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArrayGiftItem[G] = OtherGift;
             }
 
+            DarkCloud2Fish OtherFish = new DarkCloud2Fish();
+            OtherFish.Copy(Other.Fish);
+            Other.Fish.Copy(Fish);
+            Fish.Copy(OtherFish);
             int OtherSpectrum = Other.SpectrumValue;
             Other.SpectrumValue = SpectrumValue;
             SpectrumValue = OtherSpectrum;

@@ -34,6 +34,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int WindowCornerHeight = 14;
         private const int WindowMiddleWidth = 32;
         private const int WindowMiddleHeight = 36;
+        private const int NumberOverlap = 1;
+
+        /// <summary>
+        /// DrawAtraBuildNum's digits and slash on the frame sheet, and how far each part of the count stands from the one at its right.
+        /// </summary>
+        private const int PartCountOffsetX = 8;
+        private const int PartCountOffsetY = 5;
+        private const int PartDigitSize = 12;
+        private const int PartDigitV = 212;
+        private const int PartSlashU = 120;
+        private const int PartSlashShift = 10;
+        private const int PartLeftShift = 7;
+
         private const int BracketSize = 16;
         private const int BracketU = 74;
         private const int BracketV = 72;
@@ -48,6 +61,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float HandSwayY = 5f;
         private const float HandSwayRateX = 0.08055366f;
         private const float HandSwayRateY = 0.11635529f;
+        private const int HelpTextRows = 4;
         private const int HelpEdgeWidth = 24;
         private const int HelpEdgeHeight = 22;
         private const float HelpColumnWidth = 16f;
@@ -63,9 +77,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int HoldingHandU = 0x80;
 
         /// <summary>
+        /// The hand about to pick up what is under it.
+        /// </summary>
+        public const int OpenHandU = 0x60;
+
+        /// <summary>
         /// DrawMenuWaku counts its calls from 0 to 29: the brackets close in by a fifth of a texel each time, then jump back out.
         /// </summary>
         public const int BracketCycle = 30;
+
+        private const float ArrowBob = 4f;
+        private const int ArrowBobTicks = 79;
+        private const int FadeColumnWidth = 2;
+        private const int SceneFadeBrightness = 0x40;
+
+        /// <summary>
+        /// DrawAttachNumberOrWeapon: the +1 to +3 of an attachment that raises a weapon's values.
+        /// </summary>
+        private const int ValueMarkU = 0x84;
+        private const int ValueMarkV = 0xB0;
+        private const int ValueMarkWidth = 0x12;
+        private const int ValueMarkHeight = 0x14;
+        private const int ValueMarkCount = 3;
 
         public readonly Texture2D ItemPackSheet;
         public readonly Texture2D StayFrameSheet;
@@ -74,6 +107,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly Texture2D StatusSheet;
         public readonly Texture2D PersonalBoardSheet;
         public readonly Texture2D BattleStatusSheet;
+
+        /// <summary>
+        /// The weapon page's sheet (wepstatus of the dungeon menu's btlmenu.img): the three boards of a weapon's values, its command buttons,
+        /// the sockets, the name plate and the small digits.
+        /// </summary>
+        public readonly Texture2D WeaponStatusSheet;
         public readonly Texture2D AttackGaugeSheet;
         public readonly Texture2D PauseSheet;
         public readonly Texture2D CursorSheet;
@@ -129,6 +168,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly Texture2D QuickChangeSheet;
         public readonly GaijiFont Font;
 
+        /// <summary>
+        /// The party, whose names the descriptions show.
+        /// </summary>
+        public DungeonPartyMember[] ArrayMember;
+
         private readonly Texture2D PixelTexture;
         private readonly Dictionary<string, Texture2D> DicCharacterSheetByName;
 
@@ -146,6 +190,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StatusSheet = LoadSheet(Device, "status", ListLoadError);
             PersonalBoardSheet = LoadSheet(Device, "perbrd", ListLoadError);
             BattleStatusSheet = LoadSheet(Device, "btstatus2", ListLoadError);
+            WeaponStatusSheet = LoadSheet(Device, "wepstatus", ListLoadError);
             AttackGaugeSheet = LoadSheet(Device, "wepready", ListLoadError);
             PauseSheet = LoadSheet(Device, "pause", ListLoadError);
             CursorSheet = LoadSheet(Device, "d01e04", ListLoadError);
@@ -223,6 +268,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static Color GetColor(int Red, int Green, int Blue, int Alpha)
         {
             return Color.FromNonPremultiplied(GetChannel(Red), GetChannel(Green), GetChannel(Blue), GetChannel(Alpha));
+        }
+
+        /// <summary>
+        /// The colour of a shape drawn without a texture, which the PS2 shows as it is, 0xFF being full; only its alpha is on the scale where 0x80 is 1.
+        /// </summary>
+        public static Color GetPlainColor(int Red, int Green, int Blue, int Alpha)
+        {
+            return Color.FromNonPremultiplied(Red, Green, Blue, GetChannel(Alpha));
         }
 
         private static int GetChannel(int Value)
@@ -338,6 +391,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// DrawMenuNumber with its overlap of 1, returning where its leftmost digit starts.
+        /// </summary>
+        public int DrawMenuNumber(CustomSpriteBatch g, Texture2D Sheet, int Value, int RightX, int Y, int U, int V, int Width, int Height, Color DigitColor)
+        {
+            DrawNumber(g, Sheet, Value, RightX + NumberOverlap, Y, U, V, Width, Height, NumberOverlap, DigitColor);
+            int DigitCount = Math.Max(0, Value).ToString().Length;
+            return RightX - DigitCount * (Width - NumberOverlap);
+        }
+
+        /// <summary>
+        /// DrawAtraBuildNum: a town part's copies left, a slash, its copies in all, in 12-texel digits 5 below Y.
+        /// </summary>
+        public void DrawPartCount(CustomSpriteBatch g, int X, int Y, int Left, int All, Color DigitColor)
+        {
+            int RightX = X + PartCountOffsetX + GetPartDigitsWidth(Left) + GetPartDigitsWidth(All);
+            int SlashX = DrawMenuNumber(g, StayFrameSheet, All, RightX, Y + PartCountOffsetY, 0, PartDigitV, PartDigitSize, PartDigitSize, DigitColor);
+            DrawSprite(g, StayFrameSheet, SlashX - PartSlashShift, Y + PartCountOffsetY, PartSlashU, PartDigitV, PartDigitSize, PartDigitSize, DigitColor);
+            DrawMenuNumber(g, StayFrameSheet, Left, SlashX - PartLeftShift, Y + PartCountOffsetY, 0, PartDigitV, PartDigitSize, PartDigitSize, DigitColor);
+        }
+
+        private static int GetPartDigitsWidth(int Value)
+        {
+            if (Value >= 10)
+            {
+                return PartDigitSize * 2;
+            }
+
+            return PartDigitSize;
+        }
+
+        /// <summary>
         /// DrawIconParts: a 32 by 32 icon cell, 8 to a row, with a faint black shadow 2 to the right and 1 down.
         /// </summary>
         public void DrawIcon(CustomSpriteBatch g, Texture2D Sheet, int IconIndex, int X, int Y, int Size, int Alpha)
@@ -368,6 +452,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void DrawAttachmentIcon(CustomSpriteBatch g, Attachment Definition, int X, int Y, int Size, int Alpha)
         {
             DrawIcon(g, WeaponIconSheet, Definition.IconIndex, X, Y, Size, Alpha);
+
+            int Mark = Math.Min(ValueMarkCount, Definition.ValueMark);
+            if (Mark > 0)
+            {
+                DrawSprite(g, StayFrameSheet, X + 12, Y + 10, (Mark - 1) * ValueMarkWidth + ValueMarkU, ValueMarkV, ValueMarkWidth, ValueMarkHeight, GetAlpha(Alpha));
+            }
+
+            //DrawAttachNumberOrWeapon: a SynthSphere shows the weapon it was made from.
+            SynthesisSphere Sphere = Definition as SynthesisSphere;
+            if (Sphere != null)
+            {
+                DrawIcon(g, WeaponIconSheet, Sphere.SourceWeapon.IconIndex, X, Y, Size, Alpha);
+            }
         }
 
         /// <summary>
@@ -414,10 +511,48 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void DrawHand(CustomSpriteBatch g, int X, int Y, int VibeTicks, int HandU)
         {
-            int SwayX = (int)(X + HandSwayX * Math.Cos(HandSwayRateX * VibeTicks)) - X;
-            int SwayY = (int)(Y + HandSwayY * Math.Sin(HandSwayRateY * VibeTicks)) - Y;
-            DrawSprite(g, StayFrameSheet, X + 5 + SwayX, Y + 3 + SwayY, HandU, HandV, IconSize, IconSize, GetColor(0, 0, 0, HandShadowAlpha));
-            DrawSprite(g, StayFrameSheet, X + SwayX, Y + SwayY, HandU, HandV, IconSize, IconSize);
+            Point HandPosition = GetHandPosition(X, Y, VibeTicks);
+            DrawSprite(g, StayFrameSheet, HandPosition.X + 5, HandPosition.Y + 3, HandU, HandV, IconSize, IconSize, GetColor(0, 0, 0, HandShadowAlpha));
+            DrawSprite(g, StayFrameSheet, HandPosition.X, HandPosition.Y, HandU, HandV, IconSize, IconSize);
+        }
+
+        /// <summary>
+        /// Where the hand set at X, Y is in its sway, for what it holds to follow it.
+        /// </summary>
+        public static Point GetHandPosition(int X, int Y, int VibeTicks)
+        {
+            return new Point((int)(X + HandSwayX * Math.Cos(HandSwayRateX * VibeTicks)), (int)(Y + HandSwayY * Math.Sin(HandSwayRateY * VibeTicks)));
+        }
+
+        /// <summary>
+        /// DrawBtlMenuLRCursor: the L and R arrows, the second one Width further, bobbing 4 lines together.
+        /// </summary>
+        public void DrawPageArrows(CustomSpriteBatch g, int X, int Y, int Width, int Ticks, int Alpha)
+        {
+            int BobY = Y + (int)(ArrowBob * Math.Sin(Math.PI * (Ticks % ArrowBobTicks - 40) / 40));
+            DrawSprite(g, PersonalBoardSheet, X, BobY, 0x62, 0x14, 0x1A, 0x18, GetAlpha(Alpha));
+            DrawSprite(g, PersonalBoardSheet, X + Width, BobY, 0x7C, 0x14, 0x1A, 0x18, GetAlpha(Alpha));
+        }
+
+        /// <summary>
+        /// FadeTexX: the picture under the menu, at the menu's half brightness, laid over from X on with an opacity that goes from LeftAlpha to
+        /// RightAlpha. Scene is the size of the whole picture whatever the device's.
+        /// </summary>
+        public void DrawSceneFade(CustomSpriteBatch g, Texture2D Scene, int X, int Width, int LeftAlpha, int RightAlpha)
+        {
+            if (Scene == null)
+            {
+                return;
+            }
+
+            for (int C = 0; C < Width; C += FadeColumnWidth)
+            {
+                int ColumnWidth = Math.Min(FadeColumnWidth, Width - C);
+                int Alpha = LeftAlpha + (RightAlpha - LeftAlpha) * C / Width;
+                Rectangle SourceRectangle = new Rectangle((X + C) * Scene.Width / ScreenWidth, 0, Math.Max(1, ColumnWidth * Scene.Width / ScreenWidth), Scene.Height);
+                g.Draw(Scene, new Rectangle(X + C, 0, ColumnWidth, ScreenHeight), SourceRectangle,
+                    GetColor(SceneFadeBrightness, SceneFadeBrightness, SceneFadeBrightness, Alpha));
+            }
         }
 
         /// <summary>
@@ -459,7 +594,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            DungeonEventMessage Message = new DungeonEventMessage(ArrayCode, ValueText, new string[0]);
+            DungeonEventMessage Message = new DungeonEventMessage(ArrayCode, ValueText, CharacterNameTag.GetNames(ArrayMember));
             if (Message.ListPage.Count == 0)
             {
                 return false;
@@ -470,7 +605,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int Widest = 0;
             foreach (DungeonEventLine ActiveLine in ListLine)
             {
-                Widest = Math.Max(Widest, Font.MeasureWidth(ActiveLine.Text, Style));
+                Widest = Math.Max(Widest, Font.MeasureWidth(ActiveLine.MarkedText, Style));
             }
 
             int Width = Widest + CentredWindowMarginX;
@@ -480,11 +615,73 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DrawWindow(g, X, Y, Width, Height, Alpha);
             for (int L = 0; L < ListLine.Count; ++L)
             {
-                int LineWidth = Font.MeasureWidth(ListLine[L].Text, Style);
-                DrawText(g, ListLine[L].Text, ScreenWidth / 2 - LineWidth / 2, Y + CentredWindowMarginY / 2 + L * Style.CharHeight, Style, Alpha);
+                int LineWidth = Font.MeasureWidth(ListLine[L].MarkedText, Style);
+                DrawText(g, ListLine[L].MarkedText, ScreenWidth / 2 - LineWidth / 2, Y + CentredWindowMarginY / 2 + L * Style.CharHeight, Style, Alpha);
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// A description with the characters' current names, cut into lines no wider than Width.
+        /// </summary>
+        public List<string> GetDescriptionLines(string Description, int Width, GaijiTextStyle Style)
+        {
+            return Font.FitToWidth(CharacterNameTag.WriteNames(Description, ArrayMember), Width, Style);
+        }
+
+        /// <summary>
+        /// Lines of a menu message (ClsMes), one under the other from X, Y.
+        /// </summary>
+        public void DrawLines(CustomSpriteBatch g, List<string> ListLine, int X, int Y)
+        {
+            for (int L = 0; L < ListLine.Count; ++L)
+            {
+                DrawText(g, ListLine[L], X, Y + L * GaijiFont.MenuStyle.CharHeight, GaijiFont.MenuStyle, FullIntensity);
+            }
+        }
+
+        /// <summary>
+        /// Lines of a menu message with the system window around them.
+        /// </summary>
+        public void DrawFramedLines(CustomSpriteBatch g, List<string> ListLine, int X, int Y)
+        {
+            DrawWindow(g, X - CentredWindowMarginX / 2, Y - CentredWindowMarginY / 2, GetWidestLine(ListLine) + CentredWindowMarginX,
+                ListLine.Count * GaijiFont.MenuStyle.CharHeight + CentredWindowMarginY, FullIntensity);
+            DrawLines(g, ListLine, X, Y);
+        }
+
+        /// <summary>
+        /// DrawFramedLines in the middle of the screen.
+        /// </summary>
+        public void DrawCentredLines(CustomSpriteBatch g, List<string> ListLine)
+        {
+            DrawFramedLines(g, ListLine, ScreenWidth / 2 - GetWidestLine(ListLine) / 2, CentredWindowY - ListLine.Count * GaijiFont.MenuStyle.CharHeight / 2);
+        }
+
+        private int GetWidestLine(List<string> ListLine)
+        {
+            int Widest = 0;
+            foreach (string ActiveLine in ListLine)
+            {
+                Widest = Math.Max(Widest, Font.MeasureWidth(ActiveLine, GaijiFont.MenuStyle));
+            }
+
+            return Widest;
+        }
+
+        /// <summary>
+        /// The text of a menu's help window (CommonMenuMes2), which its 4 rows keep in their middle.
+        /// </summary>
+        public void DrawHelpLines(CustomSpriteBatch g, List<string> ListLine, int X, int Y, int Alpha)
+        {
+            GaijiTextStyle Style = GaijiFont.MenuStyle;
+            int LineCount = Math.Min(ListLine.Count, HelpTextRows);
+            int CentreY = Style.CharHeight * (HelpTextRows - LineCount) / 2;
+            for (int L = 0; L < LineCount; ++L)
+            {
+                DrawText(g, ListLine[L], X, Y + CentreY + L * Style.CharHeight, Style, Alpha);
+            }
         }
 
         /// <summary>

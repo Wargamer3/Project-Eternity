@@ -14,8 +14,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Floor = Floor;
             this.RoomPiece = RoomPiece;
-            Scale = RoomPiece.Scale;
-            IsShown = RoomPiece.IsShown;
         }
 
         public override Vector3 GetPosition()
@@ -38,14 +36,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             RoomPiece.Rotation = NewRotation;
         }
 
+        public override Vector3 GetScale()
+        {
+            return RoomPiece.Scale;
+        }
+
+        public override void SetScale(Vector3 NewScale)
+        {
+            RoomPiece.Scale = NewScale;
+        }
+
+        public override void SetShown(bool IsNowShown)
+        {
+            RoomPiece.IsShown = IsNowShown;
+        }
+
         /// <summary>
         /// Puts the map's piece where the event left it.
         /// </summary>
+        public override void Place()
+        {
+            Floor.PlaceRoomPiece(RoomPiece);
+        }
+
         public override void Step(ActionSounds Sounds)
         {
-            RoomPiece.Scale = Scale;
-            RoomPiece.IsShown = IsShown;
-            Floor.PlaceRoomPiece(RoomPiece);
+            Place();
         }
     }
 }

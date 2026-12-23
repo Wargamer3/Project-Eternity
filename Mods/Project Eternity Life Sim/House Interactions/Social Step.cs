@@ -87,7 +87,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static bool Available(PlayerCharacter Who)
         {
-            return !Who.Combat.Dead && !Who.Combat.Dying && !Who.Combat.KnockedOut && !Who.Combat.IsInCombat && (Who.CurrentHP > 0 || Who.MaxHP <= 0) && (Who.Life == null || !Who.Life.Away.Busy);
+            return Who.SceneHold == null && !Who.Combat.Dead && !Who.Combat.Dying && !Who.Combat.KnockedOut && !Who.Combat.IsInCombat
+                && (Who.CurrentHP > 0 || Who.MaxHP <= 0) && (Who.Life == null || !Who.Life.Away.Busy);
         }
 
         public static bool InReach(PlayerCharacter Who, PlayerCharacter Other)

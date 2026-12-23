@@ -26,6 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SpriteFont fntOxanimumBold;
         private SpriteFont fntOxanimumBoldTitle;
         private SpriteFont fntMenuText;
+        private SpriteFont fntHint;
 
         private TextButton ReturnToLobbyButton;
         private DropDownButton PlayerControlDropDown;
@@ -127,6 +128,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
+            fntHint = Content.Load<SpriteFont>("Fonts/Arial18");
             fntOxanimumBold = Content.Load<SpriteFont>("Fonts/Oxanium Bold");
             fntOxanimumBoldTitle = Content.Load<SpriteFont>("Fonts/Oxanium Bold Title");
             sprSelectAUnitToBuy = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Frame Outline");
@@ -438,7 +440,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Color TextColor = Color.FromNonPremultiplied(65, 70, 65, 255);
             float Ratio = Constants.Height / 2160f;
             g.DrawString(fntOxanimumBoldTitle, "CHARACTER", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), TextColor);
-            g.DrawStringMiddleAligned(fntMenuText, ActivePlayer.Name, new Vector2(Constants.Width / 2, Y), Color.White);
 
             Y = CharacterMenuY;
 
@@ -480,7 +481,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.Draw(PortraitCharacter.Character.SpriteShop, new Vector2(FinalX + (BoxWidth - SpriteBoxWidth) / 2 + 3, FinalY + 7), Color.White);
                 if (PortraitCharacter == ActivePlayer.Inventory.Character)
                 {
-                    MenuHelper.DrawFingerIcon(g, new Vector2(FinalX - 100 * Ratio, FinalY + 160 * Ratio));
+                    MenuHelper.DrawFingerIcon(g, new Vector2(FinalX - 100 * Ratio, FinalY + 160 * Ratio), 2 * Ratio);
                 }
                 if (P == CursorPortraitIndex)
                 {
@@ -505,7 +506,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.Draw(GameScreen.sprPixel, new Rectangle(X - CharacterModelBoxWidth / 2, 200, CharacterModelBoxWidth, 550), Color.FromNonPremultiplied(Lobby.BackgroundColor.R, Lobby.BackgroundColor.G, Lobby.BackgroundColor.B, 50));
             DrawEmptyBox(g, new Vector2(X - CharacterModelBoxWidth / 2, 200), CharacterModelBoxWidth, 550);
 
-            g.DrawStringCentered(fntMenuText, "Select a skin", new Vector2(X, Y), Color.White);
+            g.DrawStringCentered(fntHint, "Select a skin", new Vector2(X, Y), TextColor);
 
             int SkinCount = CharacterToDraw.ListOwnedUnitSkin.Count;
             int TotalSkinSize = SkinCount * (SkinBoxWidth + 5);
@@ -543,7 +544,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActiveButton.Draw(g);
             }
 
-            SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntMenuText, "Select", "Return", TextColor);
+            SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntHint, "Select", "Return", TextColor);
 
             Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 300, -300);
             if (g.GraphicsDevice.UseHalfPixelOffset)

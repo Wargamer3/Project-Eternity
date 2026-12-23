@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string DoubledFallDamageFlag = "DoubledFallDamage";
         // An action spent at recovering from the condition succeeds without a roll, as stuffed sickness that goes away when the creature tries.
         public const string AutomaticActionRecoveryFlag = "AutomaticActionRecovery";
+        // An Interact action lowers the condition by 1 instead of ending it, as coral scraped off piece by piece.
+        public const string InteractionLowersValueFlag = "InteractionLowersValue";
         // The creature becomes sickened, at the condition's value, each time it damages the creature that gave the condition, as a patron's warning.
         public const string SickenedOnDamagingSourceFlag = "SickenedOnDamagingSource";
         // A creature dispersed into air: it can't be attacked or targeted, it doesn't take up space, and its auras and emanations are suppressed.
@@ -30,6 +32,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string SuppressesEmanationsFlag = "SuppressesEmanations";
         // The creature isn't off-guard to the condition's source, as eyes that steal an attacker's power.
         public const string NotOffGuardToSourceFlag = "NotOffGuardToSource";
+        // The creature trusts no one: it treats no other creature as its ally, but isn't hostile to its friends for that.
+        public const string TrustsNoOneFlag = "TrustsNoOne";
+        // The creature makes no sound: it can't cast a spell that doesn't have the subtle trait.
+        public const string SilencedFlag = "Silenced";
+        // Followed by a tradition, as Divine: the creature can't cast the spells of that tradition.
+        public const string CannotCastFlag = "CannotCast";
+        // The creature's frightened value doesn't go down while one of its allies is within 10 feet.
+        public const string FearsAlliesFlag = "FearsAllies";
+        private const string FrightenedName = "Frightened";
+        private const float FearedAllyFeet = 10f;
+        // The creature can't be flanked, is off-guard to the source of the condition, or gets nothing from flanking it.
+        public const string NeverFlankedFlag = "NeverFlanked";
+        public const string OffGuardToSourceFlag = "OffGuardToSource";
+        public const string CannotFlankSourceFlag = "CannotFlankSource";
+        // A creature that succeeds at a check to Seek critically succeeds.
+        public const string SeeksCriticallyFlag = "SeeksCritically";
+        // The creature uses martial weapons with its proficiency in simple ones, when it is better.
+        public const string MartialAsSimpleFlag = "MartialAsSimple";
+        // The creature Escapes without a check, except from a spell of a higher rank than the one that gave it the condition.
+        public const string EscapesFreelyFlag = "EscapesFreely";
+        // The source of the condition sees the creature through its invisibility, as one whose mark only it can see.
+        public const string SeenBySourceFlag = "SeenBySource";
+        // The Strikes of the creature are nonlethal and make nothing bleed.
+        public const string HarmlessStrikesFlag = "HarmlessStrikes";
+        // The creature doesn't treat the other creatures under the same condition from the same spell as allies.
+        public const string DistrustsSharersFlag = "DistrustsSharers";
 
         private static readonly PlayerCharacter.CharacterStats[] ArrayAttribute = { PlayerCharacter.CharacterStats.STR, PlayerCharacter.CharacterStats.DEX, PlayerCharacter.CharacterStats.CON,
             PlayerCharacter.CharacterStats.INT, PlayerCharacter.CharacterStats.WIS, PlayerCharacter.CharacterStats.CHA };
@@ -118,6 +146,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // True when the creature treats no other creature as its ally, whether or not it is hostile to all of them.
+        public static bool TreatsNoneAsAlly(PlayerCharacter Creature)
+        {
+            return HasNoAllies(Creature) || Creature.Combat.HasFlag(TrustsNoOneFlag);
+        }
+
+        // True when a condition keeps the creature from casting a spell with these traits, as a silenced creature that can't say the words of a spell that isn't subtle.
+        public static bool SilencesSpell(PlayerCharacter Creature, List<string> ListSpellTrait)
+        {
+            return Creature.Combat.HasFlag(SilencedFlag) && !SaveEffect.HasTraitName(ListSpellTrait, "Subtle");
+        }
+
+        // A condition can keep the creature from casting the spells of one tradition, as a faith that wavers from casting divine ones.
+        public static bool PreventsTradition(PlayerCharacter Creature, string Tradition)
+        {
+            return Tradition.Length > 0 && Creature.Combat.HasFlag(CannotCastFlag + Tradition);
+        }
+
         // The weakness the creature's conditions give it to the damage type: the highest value of a condition weak to it, such as a spell's weakness to fire. 0 for none.
         public static int GetWeakness(PlayerCharacter Creature, string Type)
         {
@@ -194,7 +240,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
             {
                 if (HeldCondition.PenaltiesAgainstSourceOnly && HeldCondition.StatusPenaltyTraitPaths.Length == 0 && HeldCondition.OriginCreature == Target
-                    && BattleCondition.Listed(HeldCondition.Status, Roll))
+                    && BattleCondition.AffectsRoll(HeldCondition.Status, Roll))
                 {
                     Worst = Math.Max(Worst, HeldCondition.GetStatusPenalty());
                 }
@@ -282,7 +328,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                bool CountsForSave = BattleCondition.Listed(HeldCondition.Status, Save) || BattleCondition.Listed(HeldCondition.Status, "Save");
+                bool CountsForSave = BattleCondition.AffectsRoll(HeldCondition.Status, Save) || BattleCondition.Listed(HeldCondition.Status, "Save");
                 bool CountsForSource = !HeldCondition.PenaltiesAgainstSourceOnly || HeldCondition.OriginCreature == EffectSource;
                 if (CountsForSave && CountsForSource && HasPenaltyTrait(HeldCondition, ListEffectTraitPath))
                 {
@@ -438,8 +484,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListConditionName.Add(HeldCondition.Name);
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Creature);
-            return new SaveEffect(HeldCondition.OriginCreature, HeldCondition.Name, ListTraitPath, ListConditionName, false, false, ListTarget, HeldCondition.RecoveryIncapacitationRank,
-                null, null, false, null);
+            return new SaveEffect(HeldCondition.OriginCreature, HeldCondition.Name, ListTraitPath, ListConditionName, false, false, ListTarget,
+                HeldCondition.RecoveryIncapacitationRank * 2, null, null, false, null);
         }
 
         // A condition the creature saved against ends.
@@ -524,20 +570,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
-            if (AnchoredSpell.Form.HasSize && Encounter != null)
+            if (AnchoredSpell.Form.HasSize && !SpellGrowth.MakeRoom(Creature, AnchoredSpell.Form.Size, AnchoredSpell.CastSpell.Name))
             {
-                Vector3 GrownPosition;
-                if (!Encounter.FindRoomForSize(Creature, AnchoredSpell.Form.Size, out GrownPosition))
-                {
-                    Creature.Combat.Conditions.Remove(FindSpellCondition(Creature, AnchoredSpell));
-                    AnchoredSpell.ListAnchored.Remove(Creature);
-                    AnchoredSpell.SpellUser.ActiveSpells.EndForCreature(AnchoredSpell, Creature);
-                    Encounter.Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" has no room to take the form of ").AddAction(AnchoredSpell.CastSpell.Name).AddText("."));
-                    return;
-                }
-
-                Creature.Movement.SetPosition(GrownPosition);
+                Creature.Combat.Conditions.Remove(FindSpellCondition(Creature, AnchoredSpell));
+                AnchoredSpell.ListAnchored.Remove(Creature);
+                AnchoredSpell.SpellUser.ActiveSpells.EndForCreature(AnchoredSpell, Creature);
+                return;
             }
 
             Creature.BattleForm.Start(AnchoredSpell);
@@ -629,7 +667,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
+            if (HeldCondition.Name == FrightenedName && Bearer.Combat.HasFlag(FearsAlliesFlag) && HasAllyWithin(Bearer, FearedAllyFeet))
+            {
+                return Math.Max(HeldCondition.Floor, HeldCondition.Value);
+            }
+
             return HeldCondition.Floor;
+        }
+
+        private static bool HasAllyWithin(PlayerCharacter Creature, float RangeFeet)
+        {
+            OverworldEncounter Encounter = Creature.Combat.CombatEncounter;
+            if (Encounter == null)
+            {
+                return false;
+            }
+
+            foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
+            {
+                if (Encounter.Fight.Relations.IsAllied(Creature, Combatant) && CombatFrame.Distance(Creature, Combatant) <= PracticeMath.ToUnits(RangeFeet))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when the creature doesn't treat the other as an ally because the same spell set them against each other.
+        public static bool DistrustsAsSharer(PlayerCharacter Creature, PlayerCharacter Other)
+        {
+            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            {
+                if (HeldCondition.OriginSpell != null && BattleCondition.Listed(HeldCondition.Flag, DistrustsSharersFlag) && HeldCondition.OriginSpell.RemembersSaveDegree(Other))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // True when the creature holds the invisible condition, or a spell keeps it invisible until it moves and it hasn't moved on its own turn yet.

@@ -1,18 +1,19 @@
 ﻿using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// The sky of a map in the open (CMapSky, map/def.sky): a ring of colour around the camera, from the light's BGCOLOR at its top to its BGCOLOR2 at
+    /// The sky of a map in the open (CMapSky, the map's own .sky or map/def.sky): a ring of colour around the camera, from the light's BGCOLOR at its top to its BGCOLOR2 at
     /// the horizon, then the stars of the night, the sun or the moon, and the clouds of the hour, which turn slowly. All are drawn again upside down
     /// under the horizon, before anything else.
     /// </summary>
     public class GridSky
     {
         /// <summary>
-        /// MAP_TIME_BAND, the numbers of def.sky's models.
+        /// MAP_TIME_BAND, the numbers of a .sky's models.
         /// </summary>
         public enum DayBands { Day, Evening, Night, Morning }
 
@@ -38,34 +39,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float RingNearPlane = 10f;
         private const float RingFarPlane = 40000f;
 
-        /// <summary>
-        /// SKY_ANIME: the turn of the clouds in a tick, in degrees.
-        /// </summary>
-        private const float CloudTurn = 0.023f;
-        private const string LowCloudNode = "kumo0";
-        private const string HighCloudNode = "kumo1";
-
-        /// <summary>
-        /// The PS2's full colour, 128: a brighter one saturates.
-        /// </summary>
-        private const float ColorScale = 255f / 128f;
-
         private readonly VertexPositionColor[] ArrayVertex;
         private readonly BasicEffect RingEffect;
-        private readonly CharacterModel[] ArraySkyModel;
-        private readonly CharacterModel[] ArraySunModel;
-        private readonly GridMapScript Map;
-        private float CloudAngle;
+        private readonly GridSkyScript SkyScript;
 
         /// <summary>
-        /// The sky and the sun models are those of the day, the evening, the night and the morning.
+        /// By part of the day, null where the sky has none.
         /// </summary>
-        public GridSky(GraphicsDevice g, CharacterModel[] ArraySkyModel, CharacterModel[] ArraySunModel, GridMapScript Map)
+        private readonly CharacterModel[] ArraySkyModel;
+        private readonly CharacterModel[] ArrayBackModel;
+        private readonly CharacterModel[] ArraySunModel;
+        private readonly GridMapScript Map;
+        private int Age;
+
+        public GridSky(GraphicsDevice g, GridSkyScript SkyScript, CharacterModel[] ArraySkyModel, CharacterModel[] ArrayBackModel, CharacterModel[] ArraySunModel,
+            GridMapScript Map)
         {
+            this.SkyScript = SkyScript;
             this.ArraySkyModel = ArraySkyModel;
+            this.ArrayBackModel = ArrayBackModel;
             this.ArraySunModel = ArraySunModel;
             this.Map = Map;
-            CloudAngle = 0f;
+            Age = 0;
             RingEffect = new BasicEffect(g);
             RingEffect.VertexColorEnabled = true;
             RingEffect.LightingEnabled = false;
@@ -74,12 +69,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The ring in the colours of the light the map has now.
+        /// The ring in the colours of the light the map has now. It has no texture, so its colours are the screen's own and its top meets the cleared
+        /// background without a seam.
         /// </summary>
         private void SetRing()
         {
-            Color TopColor = GetBrightColor(Map.Light.BackColor);
-            Color FootColor = GetBrightColor(Map.Light.SkyFootColor);
+            Color TopColor = Map.Light.BackColor;
+            Color FootColor = Map.Light.SkyFootColor;
             for (int S = 0; S <= SideCount; ++S)
             {
                 float Angle = S * MathHelper.TwoPi / SideCount;
@@ -87,11 +83,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ArrayVertex[S * 2] = new VertexPositionColor(Foot, FootColor);
                 ArrayVertex[S * 2 + 1] = new VertexPositionColor(Foot + new Vector3(0f, RingHeight, 0f), TopColor);
             }
-        }
-
-        private static Color GetBrightColor(Color MapColor)
-        {
-            return new Color(MapColor.ToVector3() * ColorScale);
         }
 
         public static DayBands GetDayBand(int Hour)
@@ -116,7 +107,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public void Step()
         {
-            CloudAngle = MathHelper.WrapAngle(CloudAngle + MathHelper.ToRadians(CloudTurn));
+            ++Age;
         }
 
         /// <summary>
@@ -139,33 +130,47 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ModelEffect.FogEnabled = false;
             int ShownHour = Map.GetShownHour(Hour);
             DayBands Band = GetDayBand(ShownHour);
-            CharacterModel SkyModel = ArraySkyModel[(int)Band];
-            if (Band == DayBands.Night)
+            CharacterModel BackModel = ArrayBackModel[(int)Band];
+            if (BackModel != null)
             {
-                DrawModel(g, gameTime, ModelEffect, View, SkyProjection, SkyModel, Place);
-                DrawModel(g, gameTime, ModelEffect, View, SkyProjection, SkyModel, MirroredPlace);
+                Matrix Turn = Matrix.CreateRotationY(GetTurnAngle(SkyScript.ArrayBackSpeed[(int)Band]));
+                TurnClouds(BackModel, SkyScript.ListBackTurn, Band);
+                DrawModel(g, gameTime, ModelEffect, View, SkyProjection, BackModel, Turn * Place);
+                DrawModel(g, gameTime, ModelEffect, View, SkyProjection, BackModel, Turn * MirroredPlace);
+            }
+
+            if (ArraySunModel[(int)Band] != null)
+            {
                 DrawSun(g, gameTime, ModelEffect, View, SkyProjection, Center, ShownHour, Band);
             }
-            else
-            {
-                DrawSun(g, gameTime, ModelEffect, View, SkyProjection, Center, ShownHour, Band);
-                Matrix Turn = Matrix.Identity;
-                if (Band == DayBands.Day)
-                {
-                    SkyModel.SetNodeTurn(LowCloudNode, new Vector3(0f, CloudAngle, 0f));
-                    SkyModel.SetNodeTurn(HighCloudNode, new Vector3(0f, -CloudAngle, 0f));
-                }
-                else
-                {
-                    Turn = Matrix.CreateRotationY(CloudAngle);
-                }
 
+            CharacterModel SkyModel = ArraySkyModel[(int)Band];
+            if (SkyModel != null)
+            {
+                Matrix Turn = Matrix.CreateRotationY(GetTurnAngle(SkyScript.ArraySkySpeed[(int)Band]));
+                TurnClouds(SkyModel, SkyScript.ListSkyTurn, Band);
                 DrawModel(g, gameTime, ModelEffect, View, SkyProjection, SkyModel, Turn * Place);
                 DrawModel(g, gameTime, ModelEffect, View, SkyProjection, SkyModel, Turn * MirroredPlace);
             }
 
             g.Clear(ClearOptions.DepthBuffer, Color.Black, 1f, 0);
             g.DepthStencilState = DepthStencilState.Default;
+        }
+
+        private float GetTurnAngle(float Speed)
+        {
+            return MathHelper.WrapAngle(Age * Speed);
+        }
+
+        private void TurnClouds(CharacterModel LayerModel, List<GridSkyTurn> ListTurn, DayBands Band)
+        {
+            foreach (GridSkyTurn ActiveTurn in ListTurn)
+            {
+                if (ActiveTurn.Band == (int)Band)
+                {
+                    LayerModel.SetNodeTurn(ActiveTurn.NodeName, new Vector3(0f, GetTurnAngle(ActiveTurn.Speed), 0f));
+                }
+            }
         }
 
         private static void DrawModel(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix SkyProjection, CharacterModel DrawnModel,
@@ -182,14 +187,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void DrawSun(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix SkyProjection, Vector3 Center, int ShownHour,
             DayBands Band)
         {
-            Matrix HourTurn = Matrix.CreateRotationZ(ShownHour * MathHelper.TwoPi / HoursPerDay) * Matrix.CreateRotationY(Map.SunAngle);
-            Vector3 Place = SunDistance * Vector3.Normalize(Vector3.Transform(new Vector3(0f, -SunHeight, SunSide), HourTurn));
-            Place.Y += Center.Y;
-            if (Band == DayBands.Night)
-            {
-                Place.Y = -Place.Y;
-            }
-
+            Vector3 Place = GetSunOffset(Center, ShownHour, Band);
             if (Place.Y <= Center.Y)
             {
                 return;
@@ -206,6 +204,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 DrawModel(g, gameTime, ModelEffect, View, SkyProjection, SunModel,
                     Facing * Matrix.CreateTranslation(Center.X + Place.X, Center.Y - Place.Y, Center.Z + Place.Z));
             }
+        }
+
+        /// <summary>
+        /// Where the sun or the moon stands from the camera, its height being the world's.
+        /// </summary>
+        private Vector3 GetSunOffset(Vector3 Center, int ShownHour, DayBands Band)
+        {
+            Matrix HourTurn = Matrix.CreateRotationZ(ShownHour * MathHelper.TwoPi / HoursPerDay) * Matrix.CreateRotationY(Map.SunAngle);
+            Vector3 Place = SunDistance * Vector3.Normalize(Vector3.Transform(new Vector3(0f, -SunHeight, SunSide), HourTurn));
+            Place.Y += Center.Y;
+            if (Band == DayBands.Night)
+            {
+                Place.Y = -Place.Y;
+            }
+
+            return Place;
+        }
+
+        public DayBands GetShownBand(int Hour)
+        {
+            return GetDayBand(Map.GetShownHour(Hour));
+        }
+
+        /// <summary>
+        /// Where the sun or the moon of the hour is in the world. False when the sky shows none.
+        /// </summary>
+        public bool GetSunPlace(Vector3 CameraPosition, int Hour, out Vector3 Place)
+        {
+            DayBands Band = GetShownBand(Hour);
+            Vector3 Center = new Vector3(CameraPosition.X, Map.SkyHeight, CameraPosition.Z);
+            Vector3 Offset = GetSunOffset(Center, Map.GetShownHour(Hour), Band);
+            Place = new Vector3(Center.X + Offset.X, Offset.Y, Center.Z + Offset.Z);
+            return ArraySunModel[(int)Band] != null && Offset.Y > Center.Y;
         }
 
         private void DrawRing(GraphicsDevice g, Matrix World)

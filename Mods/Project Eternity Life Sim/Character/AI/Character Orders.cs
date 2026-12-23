@@ -168,6 +168,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Drops everything the character was doing, and gets it up from its seat.
+        internal void EndAllOrders()
+        {
+            while (TopObjective() != null)
+            {
+                PopTopObjective();
+            }
+
+            if (Character.Movement.Seating.Active)
+            {
+                Character.Movement.Seating.Cancel(Character);
+            }
+        }
+
         internal void WatchCommittedPlan(GameTime gameTime)
         {
             AIObjective Top = TopObjective();

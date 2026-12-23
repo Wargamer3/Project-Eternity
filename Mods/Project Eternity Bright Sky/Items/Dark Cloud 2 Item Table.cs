@@ -34,6 +34,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int ItemMap = 0x131;
         public const int ItemMagicCrystal = 0x132;
         public const int ItemBadgeBox = 0x134;
+        public const int ItemFishingRod = 0x12E;
+        public const int ItemAquarium = 0x135;
 
         /// <summary>
         /// The Medal Holder, whose count is the number of medals.
@@ -44,6 +46,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int ItemTreasureChestKey = 0x129;
         public const int ItemMagicRepair = 0x160;
         public const int ItemScoopMemo = 0x163;
+        public const int ItemPhotoAlbum = 0x165;
+        public const int ItemCamera = 0x171;
         public const int ItemCookingStove = 0x166;
         public const int ItemStarglass = 0x173;
         public const int ItemRidepodFuel = 0x17D;
@@ -196,6 +200,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return null;
+        }
+
+        public List<DarkCloud2ItemInfo> GetInfos()
+        {
+            return new List<DarkCloud2ItemInfo>(DicInfoByItem.Values);
         }
 
         /// <summary>

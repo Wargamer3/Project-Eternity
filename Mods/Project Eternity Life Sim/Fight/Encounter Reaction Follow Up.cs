@@ -11,12 +11,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creature the reaction did a favor to. Null when it did none.
         private readonly EncounterBenefitReactionOffer BenefitOffer;
 
-        /// <param name="ReactionCast">The cast of the reaction spell. Null for a reaction a trait gives, or a spell that wasn't cast.</param>
+        /// <param name="ReactionCast">The cast of the reaction spell, or what a lasting spell's reaction starts. Null for a trait's, or a spell that wasn't cast.</param>
         public EncounterReactionFollowUp(Skirmish Fight, CharacterReaction UsedReaction, PlayerCharacter CastTarget, EncounterSequence ReactionCast)
         {
             this.ReactionCast = ReactionCast;
             PlayerCharacter Reactor = UsedReaction.Reactor;
-            if (ReactionCast != null && UsedReaction.ReactionSpell.CastSpell.Defense == Spell.Defenses.None && CastTarget != null && CastTarget != Reactor
+            if (ReactionCast != null && UsedReaction.ReactionSpell != null && UsedReaction.ReactionSpell.CastSpell.Defense == Spell.Defenses.None && CastTarget != null && CastTarget != Reactor
                 && !Fight.Relations.IsHostile(Reactor, CastTarget))
             {
                 BenefitOffer = new EncounterBenefitReactionOffer(Fight, Reactor, CastTarget);

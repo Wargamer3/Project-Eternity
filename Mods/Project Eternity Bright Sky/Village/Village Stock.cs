@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private readonly VillagePlace Village;
         private readonly List<VillagePlace> ListVillage;
-        private readonly PartyBag Bag;
+        public readonly PartyBag Bag;
         private readonly DarkCloud2ItemTable ItemTable;
         private readonly Dictionary<int, int> DicMadeCount;
         private readonly List<int> ListGeostone;
@@ -176,7 +176,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (Village.RiverView != null)
             {
-                PolygonCount += Village.Map.River.GetCellCount() * Village.Map.GetPart(VillagePart.River).PolygonCount;
+                PolygonCount += Village.Map.River.GetCellCount() * Village.Map.GetRiverPart().PolygonCount;
             }
 
             return Village.MaximumPolygonCount - PolygonCount;

@@ -74,6 +74,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new MapInfo[] { Here, There };
         }
 
+        // How high a creature stands on the open ground at the point, in the frame of the chunk: on the ground of the next chunk when the point lies past the border.
+        // The point's own height where there is no such ground, as in a room or past the edge of the world.
+        public static float GetStandingHeight(MapInfo Frame, Vector3 Point)
+        {
+            MapInfo GroundChunk = Frame;
+            if (ChunkCross.Outside(Frame, Point.X, Point.Y))
+            {
+                Vector3 Shift = ChunkOrigin.Shift(Frame);
+                GroundChunk = ChunkCross.At(Point.X + Shift.X, Point.Y + Shift.Z);
+            }
+
+            if (GroundChunk == null || GroundChunk.Heights == null)
+            {
+                return Point.Z;
+            }
+
+            Vector3 GroundPoint = ChunkOrigin.Rebase(Point, Frame, GroundChunk);
+            return HeightField.Stand(GroundChunk, GroundPoint.X, GroundPoint.Y);
+        }
+
         // The distance between the two creatures, whichever chunks they stand in.
         public static float Distance(PlayerCharacter From, PlayerCharacter To)
         {

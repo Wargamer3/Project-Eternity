@@ -1,18 +1,30 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // A spell that lasts on the creatures it affects, such as a flight on its user or a bonus on an ally. The effects of the Spell Cast moment say what it gives each of them while it lasts.
-    // Its user keeps it: its rounds pass on the turns of its user, and it ends for every creature at once.
+    // Its user keeps it: its rounds pass on the turns of its user, or with the time of the world outside a fight, and it ends for every creature at once.
     // A sustained spell also ends at the end of a turn of its user in which it was neither cast nor Sustained.
     public class ActiveSpell
     {
+        private const int RoundsPerMinute = 10;
+
         // The spell as its user cast it, from its spellcasting source. Sustaining the spell runs its Spell Sustain moment through it.
         public readonly CastableSpell SourceCastableSpell;
         public readonly PlayerCharacter SpellUser;
         public readonly Spell CastSpell;
         public readonly int CastRank;
+        // The weapon the spell was cast on, whose Strikes alone it acts on. Null for a spell that isn't cast on a weapon.
+        public readonly EnchantedWeapon EnchantedWeapon;
+        // The spell ends once the creature it affects no longer holds the weapon. A weapon thrown to come back is still its own.
+        public bool EndsWhenWeaponReleased;
+        // The weapon can't leave the hand of the creature, as metal welded to it.
+        public bool KeepsWeaponInHand;
+        // The creature the spell was cast at, the first of its targets. Null for a spell cast at none.
+        public PlayerCharacter CastTarget;
         // The DC of the spell user's spells when it cast the spell, which a counteract check is against. 0 for a spell user without a spellcasting source.
         public int DifficultyClass;
         // The option chosen when the spell was cast, such as a damage type. Empty for a spell without options.
@@ -24,7 +36,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int RangeFeet;
         // The spell was cast with its amp: its later moments, such as a Sustain, act as amped.
         public readonly bool Amped;
+        // The actions the spell was cast with.
+        public int ActionsSpent;
         public int RoundsLeft;
+        private readonly WorldRoundCounter RoundCounter;
         // The spell ends at the end of its user's turn in its last round instead of at the start of the next, as one that lasts until the end of the next turn.
         public bool EndsAtTurnEnd;
         // The creatures that get what the spell gives: its target, the creatures in its area, or its user.
@@ -46,12 +61,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ActsOnDamageDealtByTarget;
         public bool ActsOnDamageDealtByUser;
         public bool ActsOnUserCast;
+        // Its skills act on the Strikes of the creatures it affects, as the skills of their own feats do: before the roll, before the damage and after a hit.
+        public bool ActsOnTargetStrikes;
+        // The skills of the spell act on the creatures damaged by the Strikes of the creatures it affects, as a wisp that flies at one its user struck.
+        public bool ActsOnTargetStrikeDamage;
+        // The spell user can Dismiss the spell as a free action when it hits a creature, which the spell then acts on.
+        public bool CanBeDismissedOnHit;
+        // Its skills change the bonuses the creatures it affects have on their own while it lasts, as a proficiency with a weapon (PlayerCharacter.RefreshPassiveBonuses).
+        public bool ChangesPassiveBonuses;
+        // The spell acts on a creature whose Strike hits one it affects.
+        public bool ActsOnStrikeReceived;
+        // The creatures it was cast on that it can't change: they have no room to grow, or it failed to counteract the polymorph effect they are under.
+        public readonly List<PlayerCharacter> ListUnchangedCreature;
         // Its Sustain acts on a creature chosen then, as an attack made again each turn, and the spell ends after that many Sustains. 0 for no such limit.
         public bool SustainChoosesTarget;
         public int MaxSustains;
         public readonly SpellSustainRules SustainRules;
         // Its skills act on the creatures in its zone at the end of its user's turn, as a sanctified rain.
         public bool ActsOnUserTurnEnd;
+        // The same at the start of its user's turn, as blossoms that ease the pains of those among them.
+        public bool ActsOnUserTurnStart;
         // The creatures that got a condition that ends with the spell, those it doesn't affect otherwise included, as one caught at the end of its turn in a zone.
         public readonly List<PlayerCharacter> ListConditionBearer;
         // True when the spell gave a condition that ends with it, or that keeps a floor while it lasts.
@@ -64,6 +93,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterFlightRule FlightRule;
         // The battle form the spell gives the creatures it affects. Null for a spell that gives none.
         public BattleForm Form;
+        // The unarmed attacks the spell gives them outside a battle form, as claws.
+        public readonly List<GivenUnarmedAttack> ListUnarmedAttack;
+        // How much farther they reach.
+        public readonly List<SpellReach> ListReach;
+        // They grow to this size when they are smaller.
+        public bool GivesSize;
+        public CharacterAncestry.CharacterSizes Size;
+        // What they are immune to: types of damage, conditions, and effects with a trait of that name, as Poison or Fascinated.
+        public readonly List<string> ListImmunity;
         // The condition the spell is anchored to, such as rooted for a curse that turns a creature into a tree: it affects a creature, and gives it its battle form,
         // only while the creature holds that condition from it. Empty for a spell that affects its creatures for its whole duration.
         public string AnchorCondition = "";
@@ -79,13 +117,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ActsOnBarrierUserTurnStart;
         // Its skills act on each creature it affects as it ends for it, as ground that crushes the creature it still holds.
         public bool ActsOnEnd;
+        // The skills of the spell act on the creatures it affects when its user Dismisses it, as a mark that bursts.
+        public bool ActsOnDismiss;
         // The creatures that got the anchor condition, whose spell ends once they lose it.
         public readonly List<PlayerCharacter> ListAnchored;
         // Casting the spell again ends it, as loose rubble that settles once more is strewn elsewhere.
         public bool EndsEarlierCast;
         // A creature saves against the spell only once: the result holds at each later moment of the spell, without another roll.
         public bool KeepsSaveResults;
+        // A creature that succeeded at its save against the spell succeeds again at each later one unless it rolls better, and one that critically succeeded isn't affected
+        // anymore, as hazards it sees through.
+        public bool KeepsSaveSuccess;
         private readonly Dictionary<PlayerCharacter, StrikeDegree> DicSaveDegreeByCreature;
+        // The marks the spell keeps on creatures for its own skills to read, as one that its flash can't blind again this turn.
+        private readonly List<CreatureMark> ListMark;
         // The spell user can Dismiss the spell, ending it.
         public bool CanBeDismissed;
         // The spell summons a creature, and the creatures it summoned. They are banished when it ends.
@@ -104,7 +149,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public SpellArmor Armor;
         public readonly List<ActiveSpellResistance> ListResistance;
         public readonly List<ActiveSpellSaveModifier> ListSaveModifier;
+        // The circumstance bonuses to AC and saves the creatures it affects get against the effects with a trait, as auditory ones.
+        public readonly List<ActiveSpellSaveModifier> ListCircumstanceDefense;
         public readonly List<ActiveSpellModifier> ListModifier;
+        // The bonuses the creatures it affects get only against the creatures with some traits.
+        public readonly List<ActiveSpellTraitModifier> ListTraitModifier;
+        // The feats whose skills it gives each creature it affects while it lasts, as Reactive Strike. What a feat unlocks isn't given.
+        public readonly List<Feat> ListGrantedFeat;
+        // Its skills act at the moments reactions are offered at (CharacterReaction): it gives a reaction, or an answer without one, while it lasts.
+        public bool GivesReactions;
+        // The bonuses other creatures get against those the spell affects, and the damage it adds to the Strikes that hit them.
+        public readonly List<ActiveSpellMarkModifier> ListMarkModifier;
+        public readonly List<ActiveSpellStruckDamage> ListStruckDamage;
+        // The bonuses the spell user and its allies get against the other creatures the spell affects, as a ward against one enemy.
+        public readonly List<ActiveSpellModifier> ListWardModifier;
+        public readonly List<ActiveSpellSense> ListSense;
+        public readonly List<ActiveSpellConditionRelief> ListConditionRelief;
+        // The traits the spells listed with them treat the creatures as having, as undead for one that heals the undead.
+        public readonly List<ActiveSpellAddedTrait> ListAddedTrait;
+        // The die rolled once for the whole cast, as the one that picks the color of a splash. 0 before a condition of the spell needs it.
+        public int CastDieResult;
+        // What it changes of the healing the creatures it affects receive.
+        public readonly List<ActiveSpellHealingBonus> ListHealingBonus;
+        public readonly List<ActiveSpellHealingReduction> ListHealingReduction;
+        public readonly List<ActiveSpellHealingCheck> ListHealingCheck;
+        // The flat checks that end persistent damage it makes easier for the creatures it affects.
+        public readonly List<ActiveSpellPersistentCheck> ListPersistentCheck;
+        // The fortune it gives the creatures it affects on their next roll of a kind.
+        public readonly List<ActiveSpellRollFortune> ListRollFortune;
+        // The effects a success against becomes a critical success for the creatures it affects: those with one of these traits.
+        public readonly List<string> ListImprovedSaveTraitPath;
+        // The spell ends for a creature it affects once the creature made one of these rolls (RollNames), as a bonus to its next attack. Empty for a spell that stays.
+        public string EndsAfterRolls;
+        // The attack rolls of the creatures it affects ignore circumstance penalties and the flat checks against concealed or hidden creatures.
+        public bool IgnoresAttackHindrances;
+        // An affliction the spell gave ends with it, or one it draws to its user comes back to its owner.
+        public bool HoldsAffliction;
         // Temporary Hit Points each affected creature gains, and loses when the spell ends.
         public int TemporaryHitPoints;
         public Vector3 GlowColor;
@@ -130,6 +210,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerCharacter CarriedCompanion;
         public PlayerCharacter Carrier;
         public Vector3 CarrierPosition;
+        // The chunk whose frame that position is in.
+        public MapInfo CarrierFrame;
         // The damage a reaction's resistance prevented, kept as a charge for an attack later, as a bottled storm's. 0 for none.
         public int StoredDamage;
         // The spell its user can cast while this one lasts, without a slot, as a breath of smoke after eating fire (CastSpellEffect). Empty for none.
@@ -148,6 +230,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterSequence DelayedConsequence;
         // A weapon the spell took from its holder and keeps aside, which falls at the spell user's feet when the spell ends. Null for none.
         public Weapon StoredWeapon;
+        // The spell lasts on its user even when it is cast at a creature, as a crown of snakes that spit at it.
+        public bool LastsOnSpellUser;
+        // The weapon the spell makes for the creatures it affects, which vanishes with it. Null for none.
+        public SpellConjuredWeapon ConjuredWeapon;
         // The creatures the spell affects seem to have fallen dead: their enemies don't look for them while it lasts.
         public bool FeignsDeath;
         // The spell ends at the end of the turn in progress, whoever's it is, as a creature dispersed into air until then (EncounterTurnEnd).
@@ -159,6 +245,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The round and the turn in which the spell last gained a charge (StoredDamage), for one that gains it at most once a turn.
         public int ChargedRound = -1;
         public int ChargedTurn = -1;
+        // The part of the damage of the creatures it affects its user takes instead. Null for none.
+        public SpellDamageShare DamageShare;
+        // The status bonus it adds to a roll of these a creature it affects failed, when that improves its degree, which ends it: rolls (RollNames), as Attack,Skill,Save.
+        // Empty and 0 for none.
+        public string NudgedRolls;
+        public int RollNudge;
+        // The spell ends at the end of its user's turn unless a creature has this mark of it, as a ward that lasts while its user keeps striking. Empty for none.
+        public string KeepingMark;
         // The spell ends once its user falls unconscious, as fire it ate (CharacterActiveSpells.EndSpellsOnUnconscious).
         public bool EndsWhenUserUnconscious;
         // The light the spell sheds or takes away. Null for a spell that changes no light.
@@ -173,27 +267,262 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellUser = SourceCastableSpell.SpellUser;
             CastSpell = SourceCastableSpell.CastSpell;
             this.CastRank = CastRank;
+            EnchantedWeapon = SourceCastableSpell.ChosenWeapon;
             Choice = SourceCastableSpell.Choice;
             LastChoice = Choice;
             SustainRules = new SpellSustainRules();
             Amped = SourceCastableSpell.Amped;
             this.RoundsLeft = RoundsLeft;
+            RoundCounter = new WorldRoundCounter(SpellUser.SimHour);
             ListStrikeDamage = new List<DamagePacket>();
             ListZone = new List<SpellZone>();
             ListBarrier = new List<SpellBarrier>();
             ListResistance = new List<ActiveSpellResistance>();
             ListSaveModifier = new List<ActiveSpellSaveModifier>();
+            ListCircumstanceDefense = new List<ActiveSpellSaveModifier>();
             ListAffected = new List<PlayerCharacter>();
+            ListUnarmedAttack = new List<GivenUnarmedAttack>();
+            ListReach = new List<SpellReach>();
+            ListUnchangedCreature = new List<PlayerCharacter>();
+            NudgedRolls = string.Empty;
+            KeepingMark = string.Empty;
+            ListImmunity = new List<string>();
             ListEffectBearer = new List<PlayerCharacter>();
             ListConditionBearer = new List<PlayerCharacter>();
             ListUntrainedSkill = new List<string>();
             ListModifier = new List<ActiveSpellModifier>();
+            ListTraitModifier = new List<ActiveSpellTraitModifier>();
+            ListMarkModifier = new List<ActiveSpellMarkModifier>();
+            ListStruckDamage = new List<ActiveSpellStruckDamage>();
+            ListWardModifier = new List<ActiveSpellModifier>();
+            ListSense = new List<ActiveSpellSense>();
+            ListConditionRelief = new List<ActiveSpellConditionRelief>();
+            ListAddedTrait = new List<ActiveSpellAddedTrait>();
+            ListHealingBonus = new List<ActiveSpellHealingBonus>();
+            ListHealingReduction = new List<ActiveSpellHealingReduction>();
+            ListHealingCheck = new List<ActiveSpellHealingCheck>();
+            ListPersistentCheck = new List<ActiveSpellPersistentCheck>();
+            ListRollFortune = new List<ActiveSpellRollFortune>();
+            ListImprovedSaveTraitPath = new List<string>();
+            EndsAfterRolls = string.Empty;
             ListSummoned = new List<PlayerCharacter>();
             ListAnchored = new List<PlayerCharacter>();
             DicSaveDegreeByCreature = new Dictionary<PlayerCharacter, StrikeDegree>();
+            ListMark = new List<CreatureMark>();
+            ListGrantedFeat = new List<Feat>();
             AttackSource = string.Empty;
             GrantedSpellPath = string.Empty;
             GrantedCapabilityPath = string.Empty;
+        }
+
+        // The creature whose turns the rounds of the spell pass on: its user, or a creature it affects while its user takes no turns, as an ally that fights on its own.
+        // Null while none of them takes turns.
+        public PlayerCharacter GetTurnKeeper()
+        {
+            if (TakesTurns(SpellUser))
+            {
+                return SpellUser;
+            }
+
+            foreach (PlayerCharacter AffectedCreature in ListAffected)
+            {
+                if (TakesTurns(AffectedCreature))
+                {
+                    return AffectedCreature;
+                }
+            }
+
+            return null;
+        }
+
+        // In a fight, a creature that died or was knocked out without dying is skipped.
+        private static bool TakesTurns(PlayerCharacter Creature)
+        {
+            return Creature.Combat.CombatEncounter != null && !Creature.Combat.Dead && (Creature.CurrentHP > 0 || Creature.Combat.DyingValue > 0);
+        }
+
+        private bool IsInFight()
+        {
+            if (SpellUser.Combat.CombatEncounter != null)
+            {
+                return true;
+            }
+
+            foreach (PlayerCharacter AffectedCreature in ListAffected)
+            {
+                if (AffectedCreature.Combat.CombatEncounter != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The world is at that hour: outside a fight, the time gone by since the last count takes its rounds from the spell. In a fight turns count instead.
+        // Its user and the creatures it affects all call it, so that the spell ends in time when one of them is away.
+        public void CountWorldTime(double WorldHour)
+        {
+            if (IsInFight())
+            {
+                RoundCounter.SkipTo(WorldHour);
+                return;
+            }
+
+            int PassedRounds = RoundCounter.CountRounds(WorldHour, RoundsLeft);
+            if (PassedRounds > 0)
+            {
+                RoundsLeft -= PassedRounds;
+                SustainedThisTurn = false;
+            }
+        }
+
+        // True for a spell that goes on after a fight for the time it has left. One that is Sustained, one without a set time, and one that leaves something on the field,
+        // holds something aside or gives another body end with the fight.
+        public bool OutlastsFight()
+        {
+            if (CastSpell.IsSustained || CastSpell.Duration == Spell.Durations.Unlimited || CastSpell.Duration == Spell.Durations.Varies || EndsWithTurnInProgress || KeepingMark.Length > 0)
+            {
+                return false;
+            }
+
+            bool LeavesSomething = SummonsCreature || ListZone.Count > 0 || ListBarrier.Count > 0 || PlacesZonesOnResult || PlacesBarriersOnResult;
+            bool HoldsSomething = StoredWeapon != null || ConjuredWeapon != null || CarriedCompanion != null || DelayedConsequence != null;
+            bool GivesBody = Form != null || GivesSize || FlightRule != null;
+            return !LeavesSomething && !HoldsSomething && !GivesBody;
+        }
+
+        // How long the spell still lasts, for the character page.
+        public string GetTimeLeftText()
+        {
+            if (CastSpell.Duration == Spell.Durations.UntilDailyPreparations)
+            {
+                return "until daily preparations";
+            }
+
+            if (RoundsLeft == 1)
+            {
+                return "1 round left";
+            }
+
+            if (RoundsLeft < RoundsPerMinute)
+            {
+                return RoundsLeft + " rounds left";
+            }
+
+            return WorldTimeText.GetText(RoundsLeft * WorldRoundCounter.HoursPerRound) + " left";
+        }
+
+        // The temporary Hit Points of the creature are what is left of those the spell gave it.
+        public bool HoldsTemporaryHitPointsOf(PlayerCharacter AffectedCreature)
+        {
+            return TemporaryHitPoints > 0 && AffectedCreature.Combat.TempHP <= TemporaryHitPoints;
+        }
+
+        public List<CreatureMark> GetMarks()
+        {
+            return new List<CreatureMark>(ListMark);
+        }
+
+        public bool HasMarks()
+        {
+            return ListMark.Count > 0;
+        }
+
+        // Once a fight is over, the marks that last until a turn of a combatant count the rounds of the spell user.
+        public void CountMarksOnUserTurns()
+        {
+            foreach (CreatureMark ActiveMark in ListMark)
+            {
+                ActiveMark.Clock.CountOnTurnsOf(SpellUser);
+            }
+        }
+
+        // The die of the cast, rolled the first time a condition of the spell needs it.
+        public int GetCastDie(int Faces)
+        {
+            if (CastDieResult == 0)
+            {
+                CastDieResult = RandomHelper.Next(Faces) + 1;
+            }
+
+            return CastDieResult;
+        }
+
+        public void AddMark(CreatureMark AddedMark)
+        {
+            ListMark.Add(AddedMark);
+        }
+
+        public bool HasMark(PlayerCharacter Creature, string MarkName)
+        {
+            foreach (CreatureMark ActiveMark in ListMark)
+            {
+                if (ActiveMark.Creature == Creature && ActiveMark.MarkName == MarkName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when a creature has the mark.
+        private bool HasMarkedCreature(string MarkName)
+        {
+            foreach (CreatureMark ActiveMark in ListMark)
+            {
+                if (ActiveMark.MarkName == MarkName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when the spell ends with the turn of its user: its last round is over, no creature has the mark that keeps it, or the creature whose damage it shares is
+        // too far.
+        public bool EndsWithUserTurn()
+        {
+            return (EndsAtTurnEnd && RoundsLeft <= 1) || (KeepingMark.Length > 0 && !HasMarkedCreature(KeepingMark)) || (DamageShare != null && DamageShare.IsBroken(this));
+        }
+
+        // True when a mark of the spell keeps the attacker from attacking those it affects.
+        public bool BarsAttacksOf(PlayerCharacter Attacker)
+        {
+            foreach (CreatureMark ActiveMark in ListMark)
+            {
+                if (ActiveMark.Creature == Attacker && ActiveMark.BarsAttacks)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void RemoveMark(PlayerCharacter Creature, string MarkName)
+        {
+            for (int M = ListMark.Count - 1; M >= 0; M--)
+            {
+                if (ListMark[M].Creature == Creature && ListMark[M].MarkName == MarkName)
+                {
+                    ListMark.RemoveAt(M);
+                }
+            }
+        }
+
+        // The creature's turn starts or ends: the marks that last until then go away.
+        public void EndTimedMarks(PlayerCharacter TurnCreature, bool AtTurnStart)
+        {
+            for (int M = ListMark.Count - 1; M >= 0; M--)
+            {
+                if (ListMark[M].Clock.AdvanceTurn(TurnCreature, AtTurnStart))
+                {
+                    ListMark.RemoveAt(M);
+                }
+            }
         }
 
         // True when the creature already saved against a spell that keeps its result (GetSaveDegree).
@@ -202,14 +531,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return KeepsSaveResults && DicSaveDegreeByCreature.ContainsKey(Creature);
         }
 
+        // True when the creature saved against the spell, whether or not the spell keeps that result for its later saves.
+        public bool RemembersSaveDegree(PlayerCharacter Creature)
+        {
+            return DicSaveDegreeByCreature.ContainsKey(Creature);
+        }
+
         public StrikeDegree GetSaveDegree(PlayerCharacter Creature)
         {
             return DicSaveDegreeByCreature[Creature];
         }
 
+        // True when the creature saved against the spell with one of the results, separated by | (FightRoll.ConditionMatches).
+        public bool HasSaveResult(PlayerCharacter Creature, string Results)
+        {
+            return RemembersSaveDegree(Creature) && FightRoll.ConditionMatches(Results, GetSaveDegree(Creature));
+        }
+
         public void RememberSaveDegree(PlayerCharacter Creature, StrikeDegree Degree)
         {
             DicSaveDegreeByCreature[Creature] = Degree;
+        }
+
+        // True when the creature already succeeded at its save against a spell that keeps its success.
+        public bool KeptSaveSuccess(PlayerCharacter Creature)
+        {
+            return KeepsSaveSuccess && DicSaveDegreeByCreature.ContainsKey(Creature) && DicSaveDegreeByCreature[Creature] >= StrikeDegree.Success;
+        }
+
+        // True when the creature critically succeeded at its save against a spell that keeps its success: the spell does nothing more to it.
+        public bool IsShakenOffBy(PlayerCharacter Creature)
+        {
+            return KeptSaveSuccess(Creature) && DicSaveDegreeByCreature[Creature] == StrikeDegree.CriticalSuccess;
         }
 
         // The spell goes on with the option its user Sustained it with. One that is kept also replaces the type of the damage it adds to Strikes.
@@ -274,22 +627,106 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // True when the spell lessened the condition a save gave and ends at the degree of that save.
+        public bool EndsAfterRelief(string ConditionName, StrikeDegree Degree)
+        {
+            foreach (ActiveSpellConditionRelief ConditionRelief in ListConditionRelief)
+            {
+                if (ConditionRelief.EndsSpellWhen.Length > 0 && ConditionRelief.Relieves(ConditionName) && FightRoll.ConditionMatches(ConditionRelief.EndsSpellWhen, Degree))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // True when the effects of the spell gave it something that lasts. A spell without them ends once it is cast.
         public bool HasLastingEffects()
         {
             bool ChangesSight = InvisibleUntilMoveAction || ConcealedWhileMoving || ConcealedOutsideBrightLight || Conceals || Light != null || Vision != CreatureVision.Visions.Normal
-                || SeesInvisible || GlowColor != Vector3.Zero;
+                || SeesInvisible || ListSense.Count > 0 || GlowColor != Vector3.Zero;
             bool ChangesDefenses = Shield != null || Armor != null || ListResistance.Count > 0 || ListSaveModifier.Count > 0 || TemporaryHitPoints > 0 || MeleeAttackFlatCheck > 0
-                || RangedAttackFlatCheck > 0;
-            bool ChangesActions = FlightRule != null || Form != null || ListStrikeDamage.Count > 0 || ForcesLethalStrikes || ListModifier.Count > 0 || ListUntrainedSkill.Count > 0
-                || GrantedSpellPath.Length > 0;
+                || RangedAttackFlatCheck > 0 || ListCircumstanceDefense.Count > 0 || ListTraitModifier.Count > 0 || ListImprovedSaveTraitPath.Count > 0 || ListImmunity.Count > 0;
+            bool ChangesBody = Form != null || ListUnarmedAttack.Count > 0 || ListReach.Count > 0 || GivesSize || ConjuredWeapon != null;
+            bool ChangesFoes = ListMarkModifier.Count > 0 || ListStruckDamage.Count > 0 || ListWardModifier.Count > 0 || ListConditionRelief.Count > 0 || ListAddedTrait.Count > 0;
+            bool ChangesRecovery = ListHealingBonus.Count > 0 || ListHealingReduction.Count > 0 || ListHealingCheck.Count > 0 || ListPersistentCheck.Count > 0 || HoldsAffliction;
+            bool ChangesActions = FlightRule != null || ListStrikeDamage.Count > 0 || ForcesLethalStrikes || ListModifier.Count > 0 || ListUntrainedSkill.Count > 0
+                || GrantedSpellPath.Length > 0 || ListRollFortune.Count > 0 || IgnoresAttackHindrances || GivesReactions || ListGrantedFeat.Count > 0
+                || DamageShare != null || RollNudge > 0;
             bool LeavesSomething = SummonsCreature || ListZone.Count > 0 || ListBarrier.Count > 0 || PlacesZonesOnResult || PlacesBarriersOnResult || HoldsConditions;
-            bool ActsLater = RepeatsOnSustain || ActsOnUserTurnEnd || ActsOnTurns || ActsOnEnd || ActsOnDamageDealtByTarget || ActsOnDamageDealtByUser || ActsOnUserCast;
-            return ChangesSight || ChangesDefenses || ChangesActions || LeavesSomething || ActsLater || DelaysTriggeringAttack || FeignsDeath || EndsWithTurnInProgress;
+            bool ActsLater = RepeatsOnSustain || ActsOnUserTurnEnd || ActsOnUserTurnStart || ActsOnTurns || ActsOnEnd || ActsOnDamageDealtByTarget || ActsOnDamageDealtByUser
+                || ActsOnUserCast || ActsOnDismiss || ActsOnTargetStrikes || ActsOnTargetStrikeDamage || ActsOnStrikeReceived || CanBeDismissedOnHit || ChangesPassiveBonuses || KeepsWeaponInHand;
+            bool ChangesCreature = ChangesSight || ChangesDefenses || ChangesBody || ChangesRecovery || ChangesActions;
+            return ChangesCreature || ChangesFoes || LeavesSomething || ActsLater || DelaysTriggeringAttack || FeignsDeath || EndsWithTurnInProgress;
         }
 
-        // A spell can be Sustained once per turn, the turn it is cast included, when its duration is sustained, when its skills act when it is Sustained,
-        // or when Sustaining it changes the size of its emanation, and not past the number of Sustains it has.
+        // True for a spell that strengthens the Strikes of the creature it affects or gives it an attack, known before it is cast.
+        public bool HasSkillsForStrikes()
+        {
+            if (ListUnarmedAttack.Count > 0 || ConjuredWeapon != null)
+            {
+                return true;
+            }
+
+            foreach (ActiveSpellModifier SpellModifier in ListModifier)
+            {
+                if (BattleCondition.Listed(SpellModifier.Rolls, "Damage"))
+                {
+                    return true;
+                }
+            }
+
+            return SourceCastableSpell.HasSkillsForMoment(LifeSimRequirement.BeforeStrikeRollRequirementName)
+                || SourceCastableSpell.HasSkillsForMoment(LifeSimRequirement.BeforeStrikeDamageRequirementName)
+                || SourceCastableSpell.HasSkillsForMoment(LifeSimRequirement.SpellTargetStrikeDamageRequirementName);
+        }
+
+        // A creature is under one polymorph effect at a time (CastableSpell.CounteractPolymorphs).
+        public bool IsPolymorph()
+        {
+            return Form != null || SaveEffect.HasTraitName(CastSpell.ListTraitsRelativePath, "Polymorph");
+        }
+
+        // True when one of the attacks it gives takes the place of the creature's fist.
+        public bool ReplacesFist()
+        {
+            foreach (GivenUnarmedAttack GivenAttack in ListUnarmedAttack)
+            {
+                if (GivenAttack.Rules.ReplacesFist)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True for the attacks the spell acts on: those with the weapon it is cast on or the one it made, or any for a spell without either.
+        public bool ActsOnStrikesWith(Weapon Attack)
+        {
+            if (ConjuredWeapon != null)
+            {
+                return ConjuredWeapon.HasMade(Attack);
+            }
+
+            return EnchantedWeapon == null || EnchantedWeapon.IsUsedBy(Attack);
+        }
+
+        // True for a spell cast on this very weapon.
+        public bool IsOnWeapon(Weapon SpellWeapon)
+        {
+            return EnchantedWeapon != null && EnchantedWeapon.HeldWeapon != null && EnchantedWeapon.HeldWeapon.IsSameObjectAs(SpellWeapon);
+        }
+
+        // Both spells are cast on weapons, each on its own.
+        public bool IsOnAnotherWeapon(ActiveSpell OtherSpell)
+        {
+            return EnchantedWeapon != null && OtherSpell.EnchantedWeapon != null && !EnchantedWeapon.IsSameWeapon(OtherSpell.EnchantedWeapon);
+        }
+
+        // A spell can be Sustained once per turn, the turn it is cast included, when its duration is sustained, when its skills act or its zone moves when it is
+        // Sustained, or when Sustaining it changes one of its options or the size of its emanation, and not past the number of Sustains it has.
         public bool CanSustain()
         {
             if (SustainedThisTurn || (MaxSustains > 0 && SustainCount >= MaxSustains))
@@ -297,7 +734,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (CastSpell.IsSustained || RepeatsOnSustain)
+            if (CastSpell.IsSustained || RepeatsOnSustain || SustainRules.ZoneMoveFeet > 0 || SustainRules.ChangesOption)
             {
                 return true;
             }

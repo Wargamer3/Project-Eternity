@@ -56,6 +56,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The floors a list is for, as the editor shows them.
+        /// </summary>
+        public static string GetFloorsText(BoxItemSetFloors Floors)
+        {
+            switch (Floors)
+            {
+                case BoxItemSetFloors.EarlyFloors:
+                    return "Early floors";
+
+                case BoxItemSetFloors.LateFloors:
+                    return "Late floors";
+
+                default:
+                    return "One floor";
+            }
+        }
+
         public override string ToString()
         {
             if (_Floors == BoxItemSetFloors.OneFloor)
@@ -63,7 +81,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return "Floor " + _Floor + ", " + _ListItem.Count + " items";
             }
 
-            return _Floors + ", " + _ListItem.Count + " items";
+            return GetFloorsText(_Floors) + ", " + _ListItem.Count + " items";
         }
 
         #region Properties
@@ -98,7 +116,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Items"),
+        [Browsable(false),
+        DisplayName("Items"),
         Category("Items"),
         Description("The items, attachments and weapons a box can hold. A small box draws among the items and attachments, a large box among the weapons.")]
         public List<DungeonBoxItem> ListItem

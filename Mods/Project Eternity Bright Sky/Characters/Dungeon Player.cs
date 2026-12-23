@@ -127,10 +127,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public static readonly Vector3 FlashBaseAmbient = new Vector3(64f, 64f, 64f);
 
-        /// <summary>
-        /// Fruits of Eden raise Toan's maximum HP up to 170.
-        /// </summary>
-        public const int MaximumHPLimit = 170;
         public const int MaximumDefense = 99;
 
         private const float StanceKeySpeed = 0.5f;
@@ -2031,7 +2027,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (ShotStep.GaugeDrain > 0f && ShotStep.FitsGun(Weapon.Definition.GunKind))
                 {
-                    Gauge -= ShotStep.GaugeDrain - ShotStep.GaugeDrainPerSpeed * Weapon.Speed;
+                    Gauge -= ShotStep.GaugeDrain - ShotStep.GaugeDrainPerSpeed * Weapon.GetTotalSpeed();
                     break;
                 }
             }
@@ -2488,7 +2484,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (Source == PlayerShotStep.DamageSources.AttackAndMagic)
             {
-                int MeanDamage = (int)((Weapon.GetTotalAttack() / 2 + Weapon.Magic / 2) * Multiplier);
+                int MeanDamage = (int)((Weapon.GetTotalAttack() / 2 + Weapon.GetTotalMagic() / 2) * Multiplier);
                 if (HasAilment(Ailments.Stamina))
                 {
                     MeanDamage *= 2;
@@ -3022,7 +3018,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             HealWeaponTicksPassed = 0;
-            if (Weapon.Definition.Heal && HP > 0)
+            if (Weapon.HasAbility(global::ProjectEternity.GameScreens.BrightSkyScreen.Weapon.WeaponAbilities.Heal) && HP > 0)
             {
                 Heal(1);
             }
@@ -3054,12 +3050,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Drain *= DungeonLimitZone.ThirstMultiplier;
             }
 
-            if (Weapon.Definition.Quench)
+            if (Weapon.HasAbility(global::ProjectEternity.GameScreens.BrightSkyScreen.Weapon.WeaponAbilities.Quench))
             {
                 Drain *= 0.8f;
             }
 
-            if (Weapon.Definition.Thirst)
+            if (Weapon.HasAbility(global::ProjectEternity.GameScreens.BrightSkyScreen.Weapon.WeaponAbilities.Thirst))
             {
                 Drain *= 2f;
             }
@@ -3180,7 +3176,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private float GetGaugeGain()
         {
-            float Gain = Weapon.Speed / 30f;
+            float Gain = Weapon.GetTotalSpeed() / 30f;
             if (HasAilment(Ailments.Goo))
             {
                 Gain *= GooGaugeRate;

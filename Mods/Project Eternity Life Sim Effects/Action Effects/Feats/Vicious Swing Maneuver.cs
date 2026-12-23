@@ -36,7 +36,7 @@
         {
             Character.Combat.FlourishUsed = true;
             StrikeAugmentation ExtraDice = new StrikeAugmentation(ExtraWeaponDice, ActionsSpent);
-            EncounterStrike Swing = Fight.Strikes.StartSubordinateStrike(Character, Target, WeaponStrikeEstimate.GetMeleeWeapon(Character), Natural, ActivityName, ExtraDice, false, true);
+            EncounterStrike Swing = Fight.Strikes.StartSubordinateStrike(Character, Target, WeaponStrikeEstimate.GetMeleeWeapon(Character), Natural, ActivityName, ExtraDice, false);
             if (Swing != null)
             {
                 // The Strike counts itself once it is made; it counts as two attacks.

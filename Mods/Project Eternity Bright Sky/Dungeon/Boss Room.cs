@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int ClearProgram = 1500;
         public const int NoFlag = -1;
         private const int RoomCellCount = 16;
-        private const int WideRoomCellCount = 40;
+        private const int WideRoomCellCount = 56;
 
         /// <summary>
         /// The open rooms of the forest are seen whole: their pieces have no FAR_CLIP, or one past the end of the room.
@@ -52,8 +52,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The rooms whose number among the game's maps the scripts ask for (map1.cfg).
         /// </summary>
-        private static readonly int[] ArrayNumberedMap = { 62, 84, TownRoom.ShiguraMap, 147 };
-        private static readonly string[] ArrayNumberedRoomName = { ShipBattleRoomName, "s19", ShiguraVillageName, "s15" };
+        private static readonly int[] ArrayNumberedMap = { 62, 84, TownRoom.ShiguraMap, 147, 88, 92, 148, TownRoom.GardenMap, TownRoom.AlexandraRoomMap,
+            TownRoom.ChamberDoorMap, 124, 125, 170, 152, 161, 171, 173, 174, 175, 185 };
+        private static readonly string[] ArrayNumberedRoomName = { ShipBattleRoomName, "s19", ShiguraVillageName, "s15", PeakName, "d05b01", "s16", "s21", "s50",
+            "s23", "d06b01", "d06b02", "d06b03", "s54", "d07b01", "s52", "s61", "s62", "s63", "s69" };
+
+        /// <summary>
+        /// The peak of the volcano, whose event boxes are in a .cfg beside its .map.
+        /// </summary>
+        private const string PeakName = "s20";
+
+        /// <summary>
+        /// The foyer of the palace, its first floor, and the stop before it: battles or scenes of the dungeon's script, and maps to walk in. Their event
+        /// boxes are in a .cfg too.
+        /// </summary>
+        private const string FoyerName = "d06e01";
+        private const string PalaceStopName = "s31";
+        private static readonly string[] ArrayEventFileName = { PeakName, FoyerName, PalaceStopName };
 
         /// <summary>
         /// Barga's Valley, between Monica's lesson of Spheda and the shot that ends it: the player has no shot of his own, she takes it when asked.
@@ -109,9 +124,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             new BossRoom(3, ShipFloor, "map/s/s56", "s56", "SR_131", ActionMusic.NoMusic),
             new BossRoom(3, ShipFloor, "map/d/d03/b01", ShipWonRoomName, "SR_132", ShipFolder, "battleship01"),
             new BossRoom(3, ShipFloor, "map/d/d03/b02", ShipBattleRoomName, "SR_133", ShipFolder, "battleship02"),
-            new BossRoom(GridDungeon.OceanCave, 10, "map/s/s19", "s19", "SR_142", 167),
-            new BossRoom(GridDungeon.OceanCave, 15, "map/s/s15", "s15", "SR_144", ActionMusic.NoMusic),
-            new BossRoom(GridDungeon.OceanCave, 21, "map/d/d04/b01", ShiguraVillageName, "SR_245", ShipFolder, "battleship01")
+            new BossRoom(GridDungeon.OceanCave, 9, "map/s/s19", "s19", "SR_142", 167),
+            new BossRoom(GridDungeon.OceanCave, 14, "map/s/s15", "s15", "SR_144", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.OceanCave, 20, "map/d/d04/b01", ShiguraVillageName, "SR_245", ShipFolder, "battleship01"),
+            new BossRoom(GridDungeon.MountGundor, 8, "map/s/s16", "s16", "SR_154", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.MountGundor, 16, "map/s/s20", PeakName, "SR_152", ShipFolder, "battleship01"),
+            new BossRoom(GridDungeon.MountGundor, 22, "map/d/d05/b01", "d05b01", "SR_153", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.MountGundor, 22, "map/s/s49", "s49", "SR_052", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.MoonFlowerPalace, 0, "map/d/d06/e01", FoyerName, "SR_179", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.MoonFlowerPalace, 11, "map/s/s21", "s21", "SR_274", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.MoonFlowerPalace, 21, "map/s/s50", "s50", "SR_173", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.MoonFlowerPalace, 27, "map/s/s23", "s23", "SR_170", 21),
+            new BossRoom(GridDungeon.MoonFlowerPalace, 27, "map/d/d06/b01", "d06b01", "SR_175", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.MoonFlowerPalace, 27, "map/s/s64", "s64", "SR_051", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.MoonFlowerPalace, 27, "map/s/s31", PalaceStopName, "SR_271", "map/cmn/trn2", "s36"),
+            new BossRoom(GridDungeon.MoonFlowerPalace, 27, "map/d/d06/b02", "d06b02", "SR_176", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.MoonFlowerPalace, 27, "map/d/d06/b03", "d06b03", "SR_176", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.ZelmiteMine, 5, "map/s/s52", "s52", "SR_180", 22),
+            new BossRoom(GridDungeon.ZelmiteMine, 10, "map/s/s61", "s61", "SR_180", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.ZelmiteMine, 16, "map/s/s62", "s62", "SR_180", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.ZelmiteMine, 21, "map/s/s63", "s63", "SR_180", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.ZelmiteMine, 26, "map/s/s69", "s69", "SR_180", ActionMusic.NoMusic),
+            new BossRoom(GridDungeon.ZelmiteMine, 27, "map/s/s54", "s54", "SR_180", 22),
+            new BossRoom(GridDungeon.ZelmiteMine, 38, "map/d/d07/b01", "d07b01", "SR_181", 22)
         };
 
         public BossRoom(int DungeonNumber, int FloorNumber, string Folder, string Name, string[] ArrayScriptName, bool HasEventFile, string AmbienceBank, int Music,
@@ -145,7 +180,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         private BossRoom(int DungeonNumber, int FloorNumber, string Folder, string Name, string AmbienceBank, int Music, string AddedMapFolder, string AddedMapName)
-            : base(Folder, Name, new string[] { Name }, false, AmbienceBank, Music, AddedMapFolder, AddedMapName, GridFloor.DefaultHour, WideRoomCellCount,
+            : base(Folder, Name, new string[] { Name }, Array.IndexOf(ArrayEventFileName, Name) >= 0, AmbienceBank, Music, AddedMapFolder, AddedMapName, GridFloor.DefaultHour, WideRoomCellCount,
                 OpenDrawDistance)
         {
             this.DungeonNumber = DungeonNumber;
@@ -219,11 +254,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Shigura Village without its battle is a map of the town: the cave's script leaves the floor for it (_GOTO_EDIT).
+        /// Shigura Village without its battle is a map of the town: the cave's script leaves the floor for it (_GOTO_EDIT). So is the foyer of the palace,
+        /// whose battle is only started by the story.
         /// </summary>
         public bool IsWalkedRoom(StoryEventPlayer StoryEvents)
         {
-            return Name == ShiguraVillageName && (StoryEvents.GetFlag(ShiguraCureFlag) == 0 || StoryEvents.GetFlag(ShiguraVictoryFlag) != 0);
+            return Name == FoyerName || Name == ShiguraVillageName && (StoryEvents.GetFlag(ShiguraCureFlag) == 0 || StoryEvents.GetFlag(ShiguraVictoryFlag) != 0);
         }
 
         /// <summary>

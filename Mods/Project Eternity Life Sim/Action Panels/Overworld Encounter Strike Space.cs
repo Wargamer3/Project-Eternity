@@ -56,7 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Weapon Attack = ChosenStrike.GetWeapon(Character);
             if (Attack != null)
             {
-                MapManager.AddGroundRing(ActionPanelOverworldEncounter.GetRingCenter(Character), Encounter.GetStrikeRange(Character, Attack), 3f, new Color(255, 80, 60, 200));
+                MapManager.AddGroundRing(ActionPanelOverworldEncounter.GetRingCenter(Character), Encounter.GetStrikeRange(Character, Attack, ChosenStrike.Choice), 3f, new Color(255, 80, 60, 200));
             }
 
             if (PointCursor())
@@ -66,7 +66,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (HasPoint && Attack != null && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed()))
             {
-                if (Encounter.StrikeGuessedSpace(Character, GetCursorGroundForCharacter(), Attack, ChosenStrike.IsLethal()))
+                if (Encounter.StrikeGuessedSpace(Character, GetCursorGroundForCharacter(), Attack, ChosenStrike.Choice))
                 {
                     RemoveFromPanelList(this);
                 }

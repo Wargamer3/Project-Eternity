@@ -37,6 +37,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            Fight.StartSequence(new EncounterPointOutAction(Encounter, User, Capability, Target), User);
+            return true;
+        }
+
+        // What the action does once nobody stopped it.
+        public static void InformAllies(Skirmish Fight, PlayerCharacter User, CharacterCapability Capability, PlayerCharacter Target)
+        {
             Fight.Report(new CombatLogLine().AddCombatant(User).AddText(" used ").AddAction(Capability.Name).AddText(" on ").AddCombatant(Target).AddText("."));
             foreach (PlayerCharacter Ally in Fight.Bodies)
             {
@@ -45,8 +52,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Fight.Awareness.NoteFound(Ally, Target, EncounterAwareness.DetectionStates.Hidden);
                 }
             }
-
-            return true;
         }
 
         private static bool HasInformedAlly(Skirmish Fight, PlayerCharacter User, PlayerCharacter Target)

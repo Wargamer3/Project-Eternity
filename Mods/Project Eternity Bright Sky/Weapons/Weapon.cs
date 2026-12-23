@@ -289,6 +289,49 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return AbsNeeded;
         }
 
+        /// <summary>
+        /// The kinds of the six sockets, None where the weapon has none.
+        /// </summary>
+        public SlotKinds[] GetSlots()
+        {
+            SlotKinds[] ArraySlotCopy = new SlotKinds[SlotCount];
+            ArraySlot.CopyTo(ArraySlotCopy, 0);
+            return ArraySlotCopy;
+        }
+
+        /// <summary>
+        /// Every special ability of the weapon at once (WEAPON_DATA's option flags), which each owned copy starts with.
+        /// </summary>
+        public WeaponAbilities GetAbilities()
+        {
+            return _Abilities;
+        }
+
+        /// <summary>
+        /// CheckWeaponOptionStatus: two opposite abilities on one weapon take each other away: Big Bucks and Poor, Quench and Thirst, Fragile and
+        /// Durable, Drain and Heal.
+        /// </summary>
+        public static WeaponAbilities RemoveOpposites(WeaponAbilities Abilities)
+        {
+            WeaponAbilities[] ArrayPair = new WeaponAbilities[]
+            {
+                WeaponAbilities.BigBucks | WeaponAbilities.Poor,
+                WeaponAbilities.Quench | WeaponAbilities.Thirst,
+                WeaponAbilities.Fragile | WeaponAbilities.Durable,
+                WeaponAbilities.Drain | WeaponAbilities.Heal,
+            };
+
+            foreach (WeaponAbilities ActivePair in ArrayPair)
+            {
+                if ((Abilities & ActivePair) == ActivePair)
+                {
+                    Abilities = Abilities & ~ActivePair;
+                }
+            }
+
+            return Abilities;
+        }
+
         private void SetAbility(WeaponAbilities Ability, bool HasAbility)
         {
             if (HasAbility)

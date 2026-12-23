@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // What the Athletics maneuvers share, as a Grapple or a Trip, whether an action, a spell or an attack makes them.
+    public static class AthleticsManeuverRules
+    {
+        public static bool IsWithinSizeLimit(PlayerCharacter Character, PlayerCharacter Target)
+        {
+            return Convert.ToInt32(Target.CreatureSize.GetSize()) - Convert.ToInt32(Character.CreatureSize.GetSize()) <= Character.Combat.AthleticsManeuverSizeLimit;
+        }
+
+        public static bool HasFreeHand(Skirmish Fight, PlayerCharacter Character)
+        {
+            return CountFreeHands(Fight, Character) > 0;
+        }
+
+        // The hands a maneuver or another action can use: a second hand on a weapon that can be held in one lets go of it for that.
+        public static int CountFreeHands(Skirmish Fight, PlayerCharacter Character)
+        {
+            int FreeHands = WeaponGrip.CountUsableHands(Character);
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant.Combat.IsHeldByHand(Character))
+                {
+                    FreeHands--;
+                }
+            }
+            return Math.Max(0, FreeHands);
+        }
+
+        // The weapons and attacks a creature can use for a maneuver whose trait they have, in the order it picks them: those of its stance, those it holds or those of its
+        // battle form, then the other attacks of its body.
+        public static List<Weapon> GetManeuverWeapons(PlayerCharacter Character)
+        {
+            List<Weapon> ListWeapon = new List<Weapon>(Character.Combat.GetStanceWeapons());
+            if (Character.Combat.CurrentWeapon() != null)
+            {
+                ListWeapon.Add(Character.Combat.CurrentWeapon());
+            }
+
+            if (Character.Combat.OtherWeapon != null)
+            {
+                ListWeapon.Add(Character.Combat.OtherWeapon);
+            }
+
+            ListWeapon.AddRange(Character.BattleForm.GetWeapons());
+            ListWeapon.AddRange(Character.UnarmedAttacks.GetWeapons());
+            return ListWeapon;
+        }
+
+        public static int GetAthleticsModifier(PlayerCharacter Character, Weapon ManeuverWeapon)
+        {
+            int Penalty = Math.Max(Character.Combat.CircumstancePenalty("Athletics"), Character.Combat.GetWeaponGripPenalty(ManeuverWeapon));
+            return Character.Combat.GetAthleticsModifier() - Penalty;
+        }
+
+        public static int GetMultipleAttackPenalty(PlayerCharacter Character, Weapon ManeuverWeapon)
+        {
+            int Previous = Character.Combat.ManeuverAttackCount;
+            int Penalty = PracticeMath.MapPenalty(Previous);
+            if (ManeuverWeapon == null || ManeuverWeapon.ListTraits == null)
+            {
+                return Penalty;
+            }
+
+            StrikeRoll Roll = new StrikeRoll { Who = Character, Weapon = ManeuverWeapon, DamageType = ManeuverWeapon.DamageType, StrikesAlreadyMade = Previous, UntypedPenalty = Penalty };
+            LifeSimCombatOperations.RunTraits(ManeuverWeapon.ListTraits, Roll);
+            return Roll.UntypedPenalty;
+        }
+
+        public static StrikeDegree GetGrappleDegree(PlayerCharacter Character, PlayerCharacter Target, Weapon GripWeapon, int Natural, int AttackPenalty)
+        {
+            int DC = SaveDifficulty.GetManeuverDC(Target, "Fortitude", "Grapple");
+            return LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, GetAthleticsModifier(Character, GripWeapon) + Character.Combat.GetStanceGrappleBonus(), AttackPenalty, DC);
+        }
+
+        // A Grapple with the attack, or with a free hand when it is null: the target is held as far as it reaches, or restrained, or the character lets go of it.
+        public static StrikeDegree Grapple(PlayerCharacter Character, PlayerCharacter Target, Weapon GripWeapon, int Natural, int AttackPenalty)
+        {
+            if (GripWeapon == null)
+            {
+                WeaponGrip.FreeHand(Character);
+            }
+
+            StrikeDegree Degree = GetGrappleDegree(Character, Target, GripWeapon, Natural, AttackPenalty);
+            if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
+            {
+                float Reach = OverworldEncounter.GetMeleeReachUnits(Character, Target, GripWeapon);
+                Target.Combat.HoldWithGrapple(Character, Degree == StrikeDegree.CriticalSuccess, Reach, GripWeapon == null);
+                OverworldEncounter.FaceStrikeTarget(Target, Character);
+            }
+            else
+            {
+                ApplyGrappleFailure(Character, Target, Degree);
+            }
+
+            return Degree;
+        }
+
+        // A maneuver that succeeds with the body, a hand or an unarmed attack, touches its target. One with a weapon doesn't.
+        public static void OfferTouch(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, StrikeDegree Degree)
+        {
+            if (Degree >= StrikeDegree.Success && (ManeuverWeapon == null || ManeuverWeapon.WeaponCategory == Weapon.WeaponCategories.Unarmed))
+            {
+                Fight.OfferTouch(Character, Target);
+            }
+        }
+
+        // The same for a Grapple, which also holds its target.
+        public static void OfferGrapple(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon GripWeapon, StrikeDegree Degree)
+        {
+            OfferTouch(Fight, Character, Target, GripWeapon, Degree);
+            if (Degree >= StrikeDegree.Success)
+            {
+                Fight.OfferGrab(Character, Target);
+            }
+        }
+
+        public static void ApplyGrappleFailure(PlayerCharacter Character, PlayerCharacter Target, StrikeDegree Degree)
+        {
+            Target.Combat.ReleaseGrapple(Character);
+            if (Degree == StrikeDegree.CriticalFailure)
+            {
+                Character.Combat.Prone = true;
+            }
+        }
+    }
+}

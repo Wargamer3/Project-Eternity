@@ -64,6 +64,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private static readonly string[] ArrayCharacterFormName = new string[] { "form_view00", "form_view01" };
         private const string WeaponFormName = "form_view1";
+        private const string RodFormName = "form_view4";
+        private const int RodAbilityCount = 5;
+
+        /// <summary>
+        /// Where the hand points an ability of the rod's page from, and no page.
+        /// </summary>
+        private const int AbilityHandX = -44;
+        private const int AbilityHandY = -4;
+        public const int NoAbility = -1;
         private const string InAction = "中へ";
         private const string OutAction = "外へ";
         private const string BackgroundSheetName = "bg16";
@@ -146,6 +155,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsOnEquipment;
         public int EquipmentCursor;
 
+        public bool IsOnActiveSlot
+        {
+            get
+            {
+                return IsOnEquipment && EquipmentCursor >= EquipmentFirstActive;
+            }
+        }
+
+        /// <summary>
+        /// The rod's ability the hand is on while its points are given (NoAbility outside), and the text told then.
+        /// </summary>
+        public int RodAbility;
+        public string RodText;
+
         /// <summary>
         /// have_item: the bag slot of the pile carried on the cursor (-1 for none) and its item, whose icon the hand holds; the pile stays in its slot,
         /// faded, until it is put down.
@@ -213,6 +236,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LensReference = new Vector3(0f, 0f, -100f);
             LensWeaponPosition = new Vector3(-16f, 7.5f, -10f);
             CharacterFormName = ArrayCharacterFormName[0];
+            RodAbility = NoAbility;
+            RodText = string.Empty;
             Close();
         }
 
@@ -494,7 +519,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// The cursor on the character's panel: up and down between its weapons and its active slots, left and right along them, right off
-        /// the last back to the board; Square on an active slot takes its item back.
+        /// the last back to the board; Square on an active slot takes its item back, and on a rod
+        /// its bait.
         /// </summary>
         private MenuResults UpdateEquipment(bool HasActiveSlots, bool IsLeftPressed, bool IsRightPressed, bool IsUpPressed, bool IsDownPressed,
             bool IsConfirmPressed, bool IsSquarePressed, MenuResults Result)
@@ -565,7 +591,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return MenuResults.Place;
                 }
 
-                if (IsOnActive)
+                if (IsOnActive || EquipmentCursor == EquipmentMainWeapon)
                 {
                     return MenuResults.TakeBack;
                 }
@@ -647,17 +673,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicNumberByPart["num"] = Bag.Money;
             DrawForm(g, Layout.GetForm(MoneyFormName), MoneyFormPosition);
             SetCharacterValues(Life, MaximumLife, Defence, MainWeapon, SubWeapon);
+            SetFishingValues(MainWeapon, Bag, ItemTable, CharacterNumber);
             SetActiveItems(Bag.GetActiveItems(CharacterNumber), ItemTable);
             DrawForm(g, Layout.GetForm(CharacterFormName), CharacterFormPosition);
             OwnedWeapon ShownWeapon = GetShownWeapon(MainWeapon, SubWeapon, ListBag);
             if (!IsOnEquipment && ShownWeapon != null)
             {
-                SetWeaponValues(ShownWeapon);
-                DrawForm(g, Layout.GetForm(WeaponFormName), WeaponFormPosition);
+                if (DarkCloud2FishingRod.IsRod(ShownWeapon))
+                {
+                    SetRodValues(ShownWeapon);
+                    DrawForm(g, Layout.GetForm(RodFormName), WeaponFormPosition);
+                }
+                else
+                {
+                    SetWeaponValues(ShownWeapon);
+                    DrawForm(g, Layout.GetForm(WeaponFormName), WeaponFormPosition);
+                }
             }
 
             DrawCursor(g);
             g.End();
+
+            if (RodAbility != NoAbility)
+            {
+                DrawWeaponName(g, RodText);
+                return;
+            }
 
             if (ShownWeapon != null)
             {
@@ -938,6 +979,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Point Offset;
             Vector2 Target;
+            if (RodAbility != NoAbility)
+            {
+                MenuFormPart AbilityPart = Layout.GetForm(RodFormName).GetPart("index" + RodAbility);
+                return WeaponFormPosition + new Vector2(AbilityPart.X + AbilityHandX, AbilityPart.Y + AbilityHandY);
+            }
+
             if (IsOnEquipment)
             {
                 Layout.DicEtcByName.TryGetValue(EquipmentCursorOffsetName, out Offset);
@@ -1012,8 +1059,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// MenuItemCharaViewCheck and MenuItemCharaActWepInfoDraw: life, defence and the character's two weapons with their WHP and ABS (Max's
-        /// panel also has the fishing bait, not ported).
+        /// MenuItemCharaViewCheck and MenuItemCharaActWepInfoDraw: life, defence and the character's two weapons with their WHP and ABS.
         /// </summary>
         private void SetCharacterValues(int Life, int MaximumLife, int Defence, OwnedWeapon MainWeapon, OwnedWeapon SubWeapon)
         {
@@ -1029,9 +1075,56 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicNumberByPart["DEF"] = Defence;
             SetHeldWeapon(MainWeapon, "0", "wep0", "batu0");
             SetHeldWeapon(SubWeapon, "1", "wep1", "batu1");
+        }
 
-            string[] ArrayFishingPart = { "エサ板", "エサ", "ルアー", "esa0" };
-            ListHiddenPart.AddRange(ArrayFishingPart);
+        /// <summary>
+        /// The bait or the lure of Max's panel, only while he holds a rod.
+        /// </summary>
+        private void SetFishingValues(OwnedWeapon MainWeapon, PartyBag Bag, DarkCloud2ItemTable ItemTable, int CharacterNumber)
+        {
+            if (CharacterNumber != ActionCharacter.CharacterMax || !DarkCloud2FishingRod.IsRod(MainWeapon))
+            {
+                string[] ArrayFishingPart = { "エサ板", "エサ", "ルアー", "esa0" };
+                ListHiddenPart.AddRange(ArrayFishingPart);
+                return;
+            }
+
+            PartyBagSlot Bait = Bag.Fishing.ArrayBait[DarkCloud2PartyFishing.RodBait];
+            if (new DarkCloud2FishingRod(MainWeapon).IsLureRod)
+            {
+                Bait = Bag.Fishing.ArrayBait[DarkCloud2PartyFishing.RodLure];
+                ListHiddenPart.Add("エサ");
+            }
+            else
+            {
+                ListHiddenPart.Add("ルアー");
+            }
+
+            if (Bait.IsEmpty)
+            {
+                ListHiddenPart.Add("esa0");
+                return;
+            }
+
+            DicIconByPart["esa0"] = ItemTable.GetIcon(Bait.ItemNumber);
+            DicIconSheetByPart["esa0"] = Interface.ItemIconSheet;
+            DicNumberByPart["esanum"] = Bait.Count;
+        }
+
+        /// <summary>
+        /// MenuPosFormValueSetFishingRod: the rod's abilities and its fishing points.
+        /// </summary>
+        private void SetRodValues(OwnedWeapon ShownRod)
+        {
+            DicNumberByPart.Clear();
+            DicWidthByPart.Clear();
+            ListHiddenPart.Clear();
+            for (int A = 0; A < RodAbilityCount; ++A)
+            {
+                DicNumberByPart["fps" + A] = ShownRod.Attributes.GetValue(A);
+            }
+
+            DicNumberByPart["funum"] = ShownRod.SynthPoints;
         }
 
         private void SetHeldWeapon(OwnedWeapon HeldWeapon, string Slot, string IconPart, string BrokenPart)

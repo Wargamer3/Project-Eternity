@@ -17,6 +17,7 @@
     <ProjectReference Include="..\BattleMap\BattleMap.UWP.csproj"><Name>BattleMap.UWP</Name></ProjectReference>
     <ProjectReference Include="..\SorcererStreet\SorcererStreet.UWP.csproj"><Name>SorcererStreet.UWP</Name></ProjectReference>
     <ProjectReference Include="..\SorcererEffects\SorcererEffects.UWP.csproj"><Name>SorcererEffects.UWP</Name></ProjectReference>
+    <Compile Include="$(RuntimeSource)Recommended Cards\Recommended Cards Mutator.cs"><Link>Shared\Recommended Cards\Recommended Cards Mutator.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Throw Bomb\Throw Bomb Mutator.cs"><Link>Shared\Throw Bomb\Throw Bomb Mutator.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Throw Bomb\Throw Bomb Target.cs"><Link>Shared\Throw Bomb\Throw Bomb Target.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Throw Bomb\Thrown Bomb.cs"><Link>Shared\Throw Bomb\Thrown Bomb.cs</Link></Compile>

@@ -41,6 +41,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListCastWay;
         }
 
+        // The ways to cast the spell of the item outside a fight, for each way to pay for it.
+        private List<OutsideSpellCast> GetOutsideCastWays(CharacterCapability Capability)
+        {
+            List<OutsideSpellCast> ListOutsideWay = new List<OutsideSpellCast>();
+            foreach (CastableSpell CastWay in CreateCastWays(Capability))
+            {
+                ListOutsideWay.AddRange(OutsideSpellCast.GetCastWays(Params.RootMapContainer, CastWay));
+            }
+
+            return ListOutsideWay;
+        }
+
         private static int GetLeastActions(CharacterCapability Capability)
         {
             return Capability.SourceItemSpell.MinActions;
@@ -50,10 +62,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PlayerCharacter SpellUser = Params.Owner;
             // A reaction spell is cast when its trigger happens, which an item's spell doesn't offer.
-            if (Capability.SourceItem == null || Capability.SourceItemSpell == null || SpellUser.Combat.CombatEncounter == null || !Capability.SourceItem.CanBeActivatedToday()
+            if (Capability.SourceItem == null || Capability.SourceItemSpell == null || !Capability.SourceItem.CanBeActivatedToday()
                 || Capability.SourceItemSpell.CastingTime == Spell.CastingTimes.Reaction)
             {
                 return false;
+            }
+
+            if (SpellUser.Combat.CombatEncounter == null)
+            {
+                return GetOutsideCastWays(Capability).Count > 0;
             }
 
             foreach (CastableSpell CastWay in CreateCastWays(Capability))
@@ -72,6 +89,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter SpellUser = Params.Owner;
             OverworldEncounter Encounter = SpellUser.Combat.CombatEncounter;
             Spell StoredSpell = Capability.SourceItemSpell;
+            bool Overcharges = Capability.SourceItem.NeedsOvercharge();
+            string Prompt = Capability.Name + "    Choose how to cast it";
+            if (Overcharges)
+            {
+                Prompt = "Overcharge " + Capability.SourceItem.Name + ": it breaks, or is destroyed on a failed DC 10 flat check";
+            }
+
+            if (Encounter == null)
+            {
+                ActionPanelSpellCastOutsideEncounter.OpenCastWays(Params.User, Params.RootMapContainer, Prompt, Overcharges, GetOutsideCastWays(Capability));
+                return;
+            }
+
             List<CastableSpell> ListCastWay = CreateCastWays(Capability);
             CastableSpell SpellToCast = ListCastWay[0];
             if (SpellToCast.NeedsPlacement())
@@ -82,7 +112,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<string> ListCastChoice = SpellToCast.GetCastChoices();
-            bool Overcharges = Capability.SourceItem.NeedsOvercharge();
             if (ListCastChoice.Count == 0 && StoredSpell.MinActions == StoredSpell.MaxActions && !Overcharges && ListCastWay.Count == 1
                 && !SpellToCast.CanCastAtGuessedSpace(StoredSpell.MinActions))
             {
@@ -118,12 +147,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
                     }
                 }
-            }
-
-            string Prompt = Capability.Name + "    Choose how to cast it";
-            if (Overcharges)
-            {
-                Prompt = "Overcharge " + Capability.SourceItem.Name + ": it breaks, or is destroyed on a failed DC 10 flat check";
             }
 
             Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder,

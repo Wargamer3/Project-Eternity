@@ -8,10 +8,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string BeforeStrikeDamageRequirementName = "Life Sim Before Strike Damage";
         public const string RefreshPassiveBonusesRequirementName = "Life Sim Refresh Passive Bonuses";
         public const string AfterStrikeHitRequirementName = "Life Sim After Strike Hit";
+        public const string StrikeHitReactionRequirementName = "Life Sim Strike Hit Reaction";
         public const string AfterStrikeReceivedRequirementName = "Life Sim After Strike Received";
         public const string AfterStanceUseRequirementName = "Life Sim After Stance Use";
         public const string AfterStrikePairRequirementName = "Life Sim After Strike Pair";
         public const string DefensiveRollRequirementName = "Life Sim Defensive Roll";
+        public const string TargetedByHostileActionRequirementName = "Life Sim Targeted By Hostile Action";
         public const string BeforeTargetedByAttackRequirementName = "Life Sim Before Targeted By Attack";
         public const string TargetedAttackWouldHitRequirementName = "Life Sim Targeted Attack Would Hit";
         public const string AfterTargetedAttackMissedRequirementName = "Life Sim After Targeted Attack Missed";
@@ -31,9 +33,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string LandsFromFallRequirementName = "Life Sim Lands From A Fall";
         public const string GainsConditionRequirementName = "Life Sim Gains Condition";
         public const string CheckResultRequirementName = "Life Sim Check Result";
+        public const string RegainsConsciousnessRequirementName = "Life Sim Regains Consciousness";
+        public const string TouchedRequirementName = "Life Sim Touched";
+        public const string GrabbedRequirementName = "Life Sim Grabbed";
         public const string BarrierStruckRequirementName = "Life Sim Barrier Struck";
+        public const string BarrierSectionDestroyedRequirementName = "Life Sim Barrier Section Destroyed";
         public const string BarrierUserTurnStartRequirementName = "Life Sim Barrier User Turn Start";
         public const string OpponentMovementRequirementName = "Life Sim Opponent Movement";
+        public const string OpponentOpeningRequirementName = "Life Sim Opponent Opening";
         public const string AfterMovementReactionStrikeRequirementName = "Life Sim After Movement Reaction Strike";
         public const string TurnEndRequirementName = "Life Sim Turn End";
         public const string BeforeAreaDamageRequirementName = "Life Sim Before Area Damage";
@@ -54,14 +61,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string SpellZoneMoveStartRequirementName = "Life Sim Spell Zone Move Start";
         public const string SpellZoneMovedRequirementName = "Life Sim Spell Zone Moved";
         public const string SpellUserTurnEndRequirementName = "Life Sim Spell User Turn End";
+        public const string SpellUserTurnStartRequirementName = "Life Sim Spell User Turn Start";
         public const string SpellEndRequirementName = "Life Sim Spell End";
+        public const string SpellDismissRequirementName = "Life Sim Spell Dismiss";
         public const string SpellZoneTurnStartRequirementName = "Life Sim Spell Zone Turn Start";
         public const string SpellZoneTurnEndRequirementName = "Life Sim Spell Zone Turn End";
         public const string SpellTargetTurnStartRequirementName = "Life Sim Spell Target Turn Start";
         public const string SpellTargetTurnEndRequirementName = "Life Sim Spell Target Turn End";
         public const string SpellTargetDealtDamageRequirementName = "Life Sim Spell Target Dealt Damage";
+        public const string SpellTargetStrikeDamageRequirementName = "Life Sim Spell Target Strike Damage";
+        public const string SpellDismissedOnHitRequirementName = "Life Sim Spell Dismissed On Hit";
         public const string SpellUserDealtDamageRequirementName = "Life Sim Spell User Dealt Damage";
         public const string SpellUserCastsSpellRequirementName = "Life Sim Spell User Casts Spell";
+        public const string ActsWithoutReactionRequirementName = "Life Sim Acts Without Reaction";
+        public const string SpellUserReactsRequirementName = "Life Sim Spell User Reacts";
 
         protected readonly LifeSimCharacterParams Params;
 
@@ -69,6 +82,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : base(EffectTypeName)
         {
             this.Params = Params;
+        }
+
+        // True when one of the skill's activations has the requirement, such as the moment it acts at.
+        public static bool HasRequirement(BaseAutomaticSkill Skill, string RequirementName)
+        {
+            foreach (BaseSkillActivation ActiveActivation in Skill.CurrentSkillLevel.ListActivation)
+            {
+                foreach (BaseSkillRequirement ActiveRequirement in ActiveActivation.ListRequirement)
+                {
+                    if (ActiveRequirement.SkillRequirementName == RequirementName)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         public override bool CanActivatePassive()

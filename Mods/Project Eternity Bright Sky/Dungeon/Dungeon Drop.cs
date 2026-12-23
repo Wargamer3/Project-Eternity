@@ -204,12 +204,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (CanDropMoney && DropRandom.Next(100) < Definition.MoneyChance)
             {
                 int Money = Definition.Money + (int)(Definition.Money * DropRandom.NextDouble() * 0.5);
-                if (Weapon.Definition.BigBucks)
+                if (Weapon.HasAbility(global::ProjectEternity.GameScreens.BrightSkyScreen.Weapon.WeaponAbilities.BigBucks))
                 {
                     Money *= 2;
                 }
 
-                if (Weapon.Definition.Poor && Money >= 2)
+                if (Weapon.HasAbility(global::ProjectEternity.GameScreens.BrightSkyScreen.Weapon.WeaponAbilities.Poor) && Money >= 2)
                 {
                     Money /= 2;
                 }

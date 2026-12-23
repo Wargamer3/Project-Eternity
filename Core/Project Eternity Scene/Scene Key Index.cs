@@ -134,6 +134,20 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
+        /// The key a track starts with: the last of those on its first frame.
+        /// </summary>
+        public static int FindFirstKey(int[] ArrayFrame)
+        {
+            int FirstIndex = 0;
+            while (FirstIndex + 1 < ArrayFrame.Length && ArrayFrame[FirstIndex + 1] == ArrayFrame[0])
+            {
+                FirstIndex++;
+            }
+
+            return FirstIndex;
+        }
+
+        /// <summary>
         /// The last key on the frame before that of a key; -1 when there is none.
         /// </summary>
         public static int FindKeyBefore(int[] ArrayFrame, int KeyIndex)

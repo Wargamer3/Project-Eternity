@@ -440,6 +440,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             ActiveSorcererStreetMap.MagicGoal = (int)PropertiesEditor.txtMagicGoal.Value;
             ActiveSorcererStreetMap.LowestDieRoll = (int)PropertiesEditor.txtLowestDieRoll.Value;
             ActiveSorcererStreetMap.HighestDieRoll = (int)PropertiesEditor.txtHighestDieRoll.Value;
+            ActiveSorcererStreetMap.CardSeries = PropertiesEditor.cbCardSeries.Text;
             ActiveSorcererStreetMap.Lighting = PropertiesEditor.Lighting;
             ActiveSorcererStreetMap.UpdateModelLighting();
             ActiveSorcererStreetMap.LayerManager.UpdateTileLighting();

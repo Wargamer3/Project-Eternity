@@ -94,7 +94,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const int SoundListNameLength = 9;
         private const int SoundBankLetterIndex = 5;
         private const int FullSequenceVolume = 127;
-        private const int ImportedTrack = 0;
+        public const int ImportedTrack = 0;
+
+        /// <summary>
+        /// The ending over Norune (s41): its map's SOUND_SET and the ambient sequence its script plays (_PLAY_AMB_BGM(3)).
+        /// </summary>
         private const char MusicBankLetter = 'a';
         private const char AmbientBankLetter = 'e';
         private const int StereoChannels = 2;
@@ -108,6 +112,9 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const int StoneDamage = 8;
         private const int FruitDamage = 2;
         private const int FirstDungeonThrowDamage = 30;
+        private const int FlappingFishItem = 226;
+        private const int FirstIceItem = 245;
+        private const int LastIceItem = 247;
         private const int GemTicks = 10;
         private const int GemWait = 5;
         private const int HolyWaterTicks = Item.NoThrowTicks;
@@ -119,6 +126,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const int MonsterNameMessageOffset = 3000;
         private const int BuildUpLowMaskLastPosition = 20;
         private const int DungeonCount = 7;
+        private const int EnemyLayoutPointersAddress = 0x002917B0;
+        private const int BackFloorEnemyLayoutPointersAddress = 0x002917D0;
+        public const int EnemyLayoutSize = 0x0C;
+        public const int EnemyLayoutCount = 9;
+        public const int EnemyFloorSize = 0x70;
+        private const int EnemyLayoutEnd = -1;
         private const int ItemPutListPointersAddress = 0x002763D0;
         private const int ItemSetRatePointersAddress = 0x00279D30;
         private const int ItemFreeAreaPointersAddress = 0x00279D50;
@@ -387,6 +400,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private readonly Languages Language;
         private readonly List<string> ListReport;
         private readonly List<string> ListRenamedPath;
+        private readonly List<string> ListMonsterPathByNumber;
 
         private DarkCloudExecutable Executable;
         private List<List<string>> ListCharacterWeaponPath;
@@ -427,6 +441,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.Language = Language;
             ListReport = new List<string>();
             ListRenamedPath = new List<string>();
+            ListMonsterPathByNumber = new List<string>();
             ListCharacterWeaponPath = new List<List<string>>();
             DicBoxItemByItemNumber = new Dictionary<int, DungeonBoxItem>();
             ListTownBoxItemNumber = new List<int>();
@@ -536,7 +551,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         }
 
         /// <summary>
-        /// The description of an item message: the lines after its name, joined by spaces.
+        /// The description of an item message: the lines after its name, broken where the game breaks them.
         /// </summary>
         public static string GetItemDescription(string ItemMessage)
         {
@@ -546,7 +561,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 return string.Empty;
             }
 
-            return ItemMessage.Substring(NewLineIndex + 1).Replace('\n', ' ').Trim();
+            string[] ArrayLine = ItemMessage.Substring(NewLineIndex + 1).Trim().Split('\n');
+            for (int L = 0; L < ArrayLine.Length; ++L)
+            {
+                ArrayLine[L] = ArrayLine[L].TrimEnd();
+            }
+
+            return string.Join("\n", ArrayLine);
         }
 
         private string GetExecutablePath()
@@ -883,6 +904,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 NewItem.SpecialEffect = GetSpecialEffect(ItemNumber);
                 SetThrowEffect(ItemNumber, NewItem);
                 SetBurstMotion(ItemNumber, NewItem, ListBurstKey);
+                SetAging(ItemNumber, NewItem);
                 NewItem.IconIndex = Executable.ReadInt16(InfoAddress + 4);
                 NewItem.BuyPrice = ReadBuyPrice(ItemNumber);
                 NewItem.SellPrice = ReadSellPrice(ItemNumber);
@@ -899,14 +921,14 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
         /// <summary>
         /// The pictures the HUD and the item menu draw, written as PNG files named after the game's textures: the HUD sheets (itempack, stayframe),
-        /// the item and weapon icons, the menu sheets (perbrd, btstatus2, status), the attack gauge, the pause plate, the lock-on cursor (d01e04)
+        /// the item and weapon icons, the menu sheets (perbrd, btstatus2, wepstatus, status), the attack gauge, the pause plate, the lock-on cursor (d01e04)
         /// and the hit mark sheet (basefx00). The torches' textures come from the fire bank of the cave's map pack, the one the dungeon loads:
         /// the flame shapes (d01e02, 16 cells of 64 in a 4 by 4 sheet), the flame colours (d01e03), the glow (lightling) and the soft mask of the
         /// heat shimmer above them (alpha01). The message font's sheet (gaiji) comes from meswin/mes_tex.pak, the page arrow (syst04) from meswin/syst04.img. The Allies page's ring, faces, status
         /// panel, empty places and name letters (dgring, charaface, charastb, nonchara, nonchara2, alphabet) come from charatex.img. Xiao's
         /// stones (basefx01) come from dun/effect, Osmond's flame (c05w_h) from his own pack, c18a.chr. Each dungeon's mini map tiles (minimap1 to
         /// minimap7) come from its first map pack. The event battle's sheets (ebat, ebat2) come from img/ebat.pak, the event item window's board
-        /// (eventmnu) from the menu language's eventmnu2.pak, the floor exit window's town pictures (d01o to d07o) from commenu.
+        /// (eventmnu) from the menu language's eventmnu2.pak, the outlines behind the held weapon on the weapon page (kagetoan to kageozu) and the floor exit window's town pictures (d01o to d07o) from commenu.
         /// </summary>
         private void ImportInterfaceTextures()
         {
@@ -921,7 +943,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
             ExportInterfaceTextures(ReadFile(Path.Combine(MenuFolder, "wepchara.img"), ListMissingSource), new string[] { "status" }, ListWrittenName);
             ExportInterfaceTextures(ReadFile(Path.Combine(MenuFolder, "charatex.img"), ListMissingSource),
                 new string[] { "dgring", "charaface", "charastb", "nonchara", "nonchara2", "alphabet" }, ListWrittenName);
-            ExportInterfaceTextures(ReadPackMember(GetMenuPackPath(), "btlmenu.img", ListMissingSource), new string[] { "perbrd", "btstatus2" }, ListWrittenName);
+            ExportInterfaceTextures(ReadPackMember(GetMenuPackPath(), "btlmenu.img", ListMissingSource), new string[] { "perbrd", "btstatus2", "wepstatus" }, ListWrittenName);
+            foreach (string ShadowName in DarkCloudCharacters.ArrayMenuShadowName)
+            {
+                ExportInterfaceTextures(ReadFile(Path.Combine(UnpackedFolder, "commenu", ShadowName + ".img"), ListMissingSource), new string[] { ShadowName }, ListWrittenName);
+            }
+
             ExportInterfaceTextures(ReadPackMember(DungeonTexturePackPath, "wepready.img", ListMissingSource), new string[] { "wepready" }, ListWrittenName);
             ExportInterfaceTextures(ReadPackMember(DungeonTexturePackPath, "pause.img", ListMissingSource), new string[] { "pause" }, ListWrittenName);
             ExportInterfaceTextures(ReadPackMember(DungeonTexturePackPath, "cursor.img", ListMissingSource), new string[] { "d01e04" }, ListWrittenName);
@@ -957,6 +984,9 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     GeoramaMenuFiles.ArrayBoardTextureName, BoardName + "_", ListWrittenName);
             }
 
+            ImportMemories(MenuFolder, ListWrittenName, ListMissingSource);
+            ImportManual(MenuFolder, ListWrittenName, ListMissingSource);
+
             //InitMenuSave: the save board's sheet and the name letters (save and alphabet of saveimg.img in the language's savetex.pak), prefixed.
             ExportPrefixedInterfaceTextures(ReadPackMember(Path.Combine(MenuFolder, "savetex.pak"), "saveimg.img", ListMissingSource),
                 SaveBoardMenu.ArrayTextureName, SaveBoardMenu.TexturePrefix, ListWrittenName);
@@ -968,6 +998,18 @@ namespace ProjectEternity.Editors.BrightSkyImport
             //InitMenuOption: the Options screen's sheet (option2 of option.img in the language's option.pac).
             ExportInterfaceTextures(ReadPackMember(Path.Combine(MenuFolder, "option.pac"), "option.img", ListMissingSource), new string[] { OptionMenu.SheetName },
                 ListWrittenName);
+
+            //GameInit: the messages of the dungeon's window 2, in the language of the disc.
+            string LegendMessagePath = Path.Combine(UnpackedFolder, "dun", "message", "ww_mes", "font18_" + GetLanguageIndex() + ".mes");
+            if (File.Exists(LegendMessagePath))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(BrightSkyContent.DataPath + DungeonMessageWindowSetting.LegendMessagePath));
+                File.Copy(LegendMessagePath, BrightSkyContent.DataPath + DungeonMessageWindowSetting.LegendMessagePath, true);
+            }
+            else
+            {
+                ListMissingSource.Add(DungeonMessageWindowSetting.LegendMessagePath);
+            }
 
             string SystemMessagePath = Path.Combine(UnpackedFolder, GeoramaMenuFiles.SystemMessagePath);
             if (File.Exists(SystemMessagePath))
@@ -1088,9 +1130,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
             ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "system", "esys_2.pak"), DungeonDayBanner.PictureName + ".img",
                 ListMissingSource), new string[] { DungeonDayBanner.PictureName }, ListWrittenName);
 
-            //ParamDraw: the building mode's cursor and the plate under a part's name (syst08 and pnplate of the same esys, in its system.img).
+            //ParamDraw and EdDrawClock: the building mode's cursor, the plate under a part's name and the towns' clock (syst08, pnplate and dayclock of the
+            //same esys, in its system.img).
             ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "system", "esys_2.pak"), "system.img", ListMissingSource),
-                new string[] { GeoramaNamePlate.CursorSheetName, GeoramaNamePlate.PlateSheetName }, ListWrittenName);
+                new string[] { GeoramaNamePlate.CursorSheetName, GeoramaNamePlate.PlateSheetName, TownClock.PictureName }, ListWrittenName);
 
             //EdDrawLensFlare: the towns' lens flare picture (lensfler, which every town's img.pak carries; Queens East Harbor's is taken).
             ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "s09", "img.pak"), "lensfler.img", ListMissingSource),
@@ -1340,11 +1383,69 @@ namespace ProjectEternity.Editors.BrightSkyImport
         }
 
         /// <summary>
+        /// InitEastKingEvent: the paintings of the East King's twelve memories (st, and the third's st1, of st.img in the language's eastk/st{n}.pak)
+        /// and their messages, the same in every pack.
+        /// </summary>
+        private void ImportMemories(string MenuFolder, List<string> ListWrittenName, List<string> ListMissingSource)
+        {
+            for (int M = 0; M < MemoryScene.MemoryCount; ++M)
+            {
+                ExportPrefixedInterfaceTextures(ReadPackMember(GetMemoryPackPath(MenuFolder, M), "st.img", ListMissingSource),
+                    new string[] { GeoramaMenuFiles.MemoryTextureName, GeoramaMenuFiles.SecondMemoryTextureName }, GeoramaMenuFiles.GetMemoryTextureName(M, string.Empty),
+                    ListWrittenName);
+            }
+
+            CopyPackMember(GetMemoryPackPath(MenuFolder, 0), "eastking.bin", BrightSkyContent.DataPath + GeoramaMenuFiles.MemoryMessagePath, ListMissingSource);
+        }
+
+        /// <summary>
+        /// InitMenuManual and ManualImgLoad: the Manuals page's arrows and messages (the language's manual/mndata.pak), and the pictures of every
+        /// entry (manual/m{n}.pac, those from the fourth on in m{n}b.pac), prefixed.
+        /// </summary>
+        private void ImportManual(string MenuFolder, List<string> ListWrittenName, List<string> ListMissingSource)
+        {
+            string ManualFolder = Path.Combine(MenuFolder, "manual");
+            string DataPackPath = Path.Combine(ManualFolder, "mndata.pak");
+            ExportInterfaceTextures(ReadPackMember(DataPackPath, "mncursor.img", ListMissingSource), new string[] { ManualPage.CursorSheetName }, ListWrittenName);
+            CopyPackMember(DataPackPath, "manual.bin", BrightSkyContent.DataPath + ManualPage.MessagePath, ListMissingSource);
+
+            for (int C = 0; C < ManualPage.CategoryCount; ++C)
+            {
+                for (int E = 0; E < ManualPage.GetEntryCount(C); ++E)
+                {
+                    int PictureCount = ManualPage.GetPictureCount(C, E);
+                    string[] ArrayPictureName = new string[PictureCount];
+                    for (int P = 0; P < PictureCount; ++P)
+                    {
+                        ArrayPictureName[P] = ManualPage.GetPictureName(C, E, P);
+                    }
+
+                    string PackName = "m" + ((C + 1) * 10 + E);
+                    string BankName = (C + 1) + "_" + (E + 1);
+                    ExportPrefixedInterfaceTextures(ReadPackMember(Path.Combine(ManualFolder, PackName + ".pac"), BankName + ".img", ListMissingSource),
+                        ArrayPictureName, ManualPage.PicturePrefix, ListWrittenName);
+                    if (PictureCount > ManualPage.FirstPackPictureCount)
+                    {
+                        ExportPrefixedInterfaceTextures(ReadPackMember(Path.Combine(ManualFolder, PackName + "b.pac"), BankName + "b.img", ListMissingSource),
+                            ArrayPictureName, ManualPage.PicturePrefix, ListWrittenName);
+                    }
+                }
+            }
+        }
+
+        private static string GetMemoryPackPath(string MenuFolder, int MemoryNumber)
+        {
+            return Path.Combine(MenuFolder, "eastk", "st" + (MemoryNumber + 1) + ".pak");
+        }
+
+        /// <summary>
         /// The music of the Divine Beast Cave, the Wise Owl Forest and the Shipwreck, one looping stereo WAV file per sequence: sequence 0 of each
         /// music set of ArrayImportedMusicSet (sound/bgm/bgmN.snd, the floors' music, Dran's, Masterutan's and the Ice Queen's, the event battles' 20, and the
         /// Divine Beast Cave's floor 8 duel's 105 and its end's 35) and sequence 0 of the ambient port of each set of
-        /// ArrayBattleMusicSoundSet (the battle music the game lays over the floors' music, and the attract movie's ambience). A set's list names its bank and its sequences in order; a sequence plays with the bank of the same sixth
-        /// letter, at the default volume sound/tbl/sqtbl.txt gives its name. A sequence the table does not name is not counted, as the game skips it.
+        /// ArrayBattleMusicSoundSet (the battle music the game lays over the floors' music, and the attract movie's ambience). The towns' ambience is the
+        /// ambient port of their SOUND_SET, one sequence per part of the day (EdAmbientPlay); the ending closes on Norune's night. A set's list names its bank and its sequences in order; a
+        /// sequence plays with the bank of the same sixth letter, at the default volume sound/tbl/sqtbl.txt gives its name. A sequence the table
+        /// does not name is not counted, as the game skips it.
         /// </summary>
         private void ImportMusic()
         {
@@ -1361,8 +1462,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
             int WrittenCount = 0;
             float Peak = 0f;
 
-            // The towns the player walks in play their own music (their cfg's BGM_NO), such as Muska Racka's 4.
+            // The towns the player walks in play their own music (their cfg's BGM_NO), such as Muska Racka's 4, over the ambience of the hour. A map
+            // whose clock stands only plays the day's.
             List<int> ListMusicSet = new List<int>(ArrayImportedMusicSet);
+            List<string> ListAmbientPath = new List<string>();
             foreach (DungeonFloorSetup ActiveSetup in DungeonFloorSetup.CreateDungeons())
             {
                 foreach (DungeonSceneMap ActiveSceneMap in ActiveSetup.ListSceneMap)
@@ -1373,10 +1476,32 @@ namespace ProjectEternity.Editors.BrightSkyImport
                         continue;
                     }
 
-                    int TownMusicSet = new DungeonPartSet(SceneConfigPath).MusicNumber;
+                    DungeonPartSet TownPartSet = new DungeonPartSet(SceneConfigPath);
+                    int TownMusicSet = TownPartSet.MusicNumber;
                     if (TownMusicSet != DungeonPartSet.NoMusic && !ListMusicSet.Contains(TownMusicSet))
                     {
                         ListMusicSet.Add(TownMusicSet);
+                    }
+
+                    if (TownPartSet.SoundSetNumber == DungeonPartSet.NoSoundSet || TownPartSet.IsAmbientOff)
+                    {
+                        continue;
+                    }
+
+                    for (int T = 0; T < DungeonPartSet.PeriodCount; ++T)
+                    {
+                        string AmbientPath = BrightSkyContent.GetAmbientMusicPath(TownPartSet.SoundSetNumber, T);
+                        if ((TownPartSet.IsTimeStopped && T != TownPartSet.GetAmbientTrack()) || ListAmbientPath.Contains(AmbientPath))
+                        {
+                            continue;
+                        }
+
+                        ListAmbientPath.Add(AmbientPath);
+                        byte[] ArrayTownPack = ReadFile(Path.Combine(SoundFolder, "set", "snd" + TownPartSet.SoundSetNumber + ".snd"), ListMissingSource);
+                        if (ExportMusic(ArrayTownPack, "snd" + TownPartSet.SoundSetNumber, AmbientBankLetter, DicSequenceVolume, T, AmbientPath, ref Peak))
+                        {
+                            ++WrittenCount;
+                        }
                     }
                 }
             }
@@ -1384,7 +1509,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
             foreach (int ActiveMusicSet in ListMusicSet)
             {
                 byte[] ArrayPack = ReadFile(Path.Combine(SoundFolder, "bgm", "bgm" + ActiveMusicSet + ".snd"), ListMissingSource);
-                if (ExportMusic(ArrayPack, "bgm" + ActiveMusicSet, MusicBankLetter, DicSequenceVolume, BrightSkyContent.GetMusicPath(ActiveMusicSet, ImportedTrack), ref Peak))
+                if (ExportMusic(ArrayPack, "bgm" + ActiveMusicSet, MusicBankLetter, DicSequenceVolume, ImportedTrack,
+                    BrightSkyContent.GetMusicPath(ActiveMusicSet, ImportedTrack), ref Peak))
                 {
                     ++WrittenCount;
                 }
@@ -1393,7 +1519,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             foreach (int BattleMusicSoundSet in ArrayBattleMusicSoundSet)
             {
                 byte[] ArraySoundPack = ReadFile(Path.Combine(SoundFolder, "set", "snd" + BattleMusicSoundSet + ".snd"), ListMissingSource);
-                if (ExportMusic(ArraySoundPack, "snd" + BattleMusicSoundSet, AmbientBankLetter, DicSequenceVolume,
+                if (ExportMusic(ArraySoundPack, "snd" + BattleMusicSoundSet, AmbientBankLetter, DicSequenceVolume, ImportedTrack,
                     BrightSkyContent.GetAmbientMusicPath(BattleMusicSoundSet, ImportedTrack), ref Peak))
                 {
                     ++WrittenCount;
@@ -1408,24 +1534,26 @@ namespace ProjectEternity.Editors.BrightSkyImport
         }
 
         /// <summary>
-        /// Plays sequence ImportedTrack of the set's list with the bank of BankLetter and writes it to MusicPath at the sequence's default volume.
+        /// Plays sequence Track of the set's list with the bank of BankLetter and writes it to MusicPath at the sequence's default volume.
         /// Peak keeps the loudest sample written, as a share of full scale. False when the set, its bank or that sequence is missing.
         /// </summary>
-        private static bool ExportMusic(byte[] ArrayPack, string SetName, char BankLetter, Dictionary<string, int> DicSequenceVolume, string MusicPath, ref float Peak)
+        private static bool ExportMusic(byte[] ArrayPack, string SetName, char BankLetter, Dictionary<string, int> DicSequenceVolume, int Track, string MusicPath,
+            ref float Peak)
         {
             if (ArrayPack == null)
             {
                 return false;
             }
 
-            return WriteMusic(ArrayPack, SetName, BankLetter, DicSequenceVolume, ReadSoundReverb(DarkCloudPack.GetMember(ArrayPack, SetName + ".cfg")), MusicPath, ref Peak);
+            return WriteMusic(ArrayPack, SetName, BankLetter, DicSequenceVolume, ReadSoundReverb(DarkCloudPack.GetMember(ArrayPack, SetName + ".cfg")), Track, MusicPath,
+                ref Peak);
         }
 
         /// <summary>
         /// ExportMusic with the reverb given, for the opening's lists, whose code sets it.
         /// </summary>
         public static bool WriteMusic(byte[] ArrayPack, string SetName, char BankLetter, Dictionary<string, int> DicSequenceVolume, DarkCloudReverb SetReverb,
-            string MusicPath, ref float Peak)
+            int Track, string MusicPath, ref float Peak)
         {
             if (ArrayPack == null)
             {
@@ -1460,12 +1588,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 }
             }
 
-            if (Bank == null || !Bank.IsValid || ListSequenceName.Count <= ImportedTrack)
+            if (Bank == null || !Bank.IsValid || ListSequenceName.Count <= Track)
             {
                 return false;
             }
 
-            string SequenceName = ListSequenceName[ImportedTrack];
+            string SequenceName = ListSequenceName[Track];
             List<DarkCloudSequence> ListSequence = DarkCloudSequence.ReadSequences(DarkCloudPack.GetMember(ArrayPack, SequenceName));
             if (ListSequence.Count == 0)
             {
@@ -2031,6 +2159,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private int ImportMonsters()
         {
             ListRenamedPath.Clear();
+            ListMonsterPathByNumber.Clear();
             HashSet<string> SetUsedPath = new HashSet<string>();
 
             for (int M = 0; M < MonsterCount; ++M)
@@ -2113,6 +2242,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 }
 
                 string MonsterPath = GetUniquePath(SetUsedPath, string.Empty, FileName, M);
+                ListMonsterPathByNumber.Add(MonsterPath);
                 WriteFile(Monster.ContentPath + MonsterPath + Monster.FileExtension, NewMonster);
             }
 
@@ -2378,18 +2508,49 @@ namespace ProjectEternity.Editors.BrightSkyImport
         }
 
         /// <summary>
+        /// A dungeon's enemy layout (BT_ENEMY_FLOOR): for each floor, the numbers of up to nine monsters, ended by -1. The game reads neither the
+        /// value before a number nor the one after it (which adds up to 100 on a floor): it draws the monsters with even odds.
+        /// </summary>
+        public static List<DungeonMonsterSet> ReadMonsterSets(DarkCloudExecutable Executable, int LayoutAddress, int FloorCount, int MonsterCount,
+            List<string> ListMonsterPathByNumber)
+        {
+            List<DungeonMonsterSet> ListMonsterSet = new List<DungeonMonsterSet>();
+            for (int F = 0; F < FloorCount; ++F)
+            {
+                DungeonMonsterSet NewSet = new DungeonMonsterSet(F + 1, MonsterCount);
+                for (int M = 0; M < EnemyLayoutCount; ++M)
+                {
+                    int MonsterNumber = Executable.ReadInt32(LayoutAddress + F * EnemyFloorSize + M * EnemyLayoutSize + 4);
+                    if (MonsterNumber == EnemyLayoutEnd)
+                    {
+                        break;
+                    }
+
+                    NewSet.ListMonster.Add(new DungeonMonsterChoice(ListMonsterPathByNumber[MonsterNumber]));
+                }
+
+                ListMonsterSet.Add(NewSet);
+            }
+
+            return ListMonsterSet;
+        }
+
+        /// <summary>
         /// The seven dungeons' treasure box tables: the item lists of their front floors (ItemPutListPtr 0 to 6, a list per floor or for the
         /// floors before or from floorNum, ended by floor -1) and of their back floors (ItemPutListPtr 7 to 13), each item's refusal chance (ItemSetRateTbl, by item number), the Map and the
         /// Magical Crystal the first two small boxes hold (buildEventData), and where boxes and monsters stand on each map part
         /// (ItemFreeAreaAll, ended by part -1, at a tenth of world scale). Items the import did not write are reported and left out.
         /// Each dungeon also gets its event script (dun/script/d0N/event, which the asset copy copies), the Happy Clown's two sets
         /// (PieroItemListPtr, the early and the late floors), the items its script names by number (the Treasure Chest Key and the clown's)
-        /// and the characters of dun/ex its script loads.
+        /// and the characters of dun/ex its script loads, and the monsters of its floors and back floors (BtEnemyLayoutList, BtUraEnemyLayoutList).
+        /// The monsters must be imported first.
         /// </summary>
         private int ImportDungeons()
         {
             HashSet<int> SetMissingItem = new HashSet<int>();
             List<DungeonEventModel> ListEventModel = ReadEventModels();
+
+            List<DungeonFloorSetup> ListDungeonSetup = DungeonFloorSetup.CreateDungeons();
 
             ReadTownBoxItems();
             for (int D = 0; D < DungeonCount; ++D)
@@ -2438,6 +2599,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 ImportShops(NewDungeon, SetMissingItem);
                 ImportAtla(NewDungeon, D);
                 ImportTrapCircle(NewDungeon);
+
+                int FloorCount = ListDungeonSetup[D].FloorCount;
+                NewDungeon.ListFloorMonsterSet.AddRange(ReadMonsterSets(Executable, Executable.ReadInt32(EnemyLayoutPointersAddress + D * 4), FloorCount,
+                    DungeonMonsterSet.DefaultMonsterCount, ListMonsterPathByNumber));
+                NewDungeon.ListBackFloorMonsterSet.AddRange(ReadMonsterSets(Executable, Executable.ReadInt32(BackFloorEnemyLayoutPointersAddress + D * 4), FloorCount,
+                    DungeonMonsterSet.BackFloorMonsterCount, ListMonsterPathByNumber));
 
                 WriteFile(DungeonDefinition.ContentPath + NewDungeon.Name + DungeonDefinition.FileExtension, NewDungeon);
             }
@@ -3552,7 +3719,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
         /// <summary>
         /// The items the game handles by number rather than by their flags: the amulets 132 to 135 (Anti-Freeze, Anti-Curse, Anti-Goo, Antidote),
-        /// and Toan's doughnut, his only favourite food and the only one he eats.
+        /// and the characters' favourite foods 136 to 141, from Toan's doughnut to Osmond's cookie.
         /// </summary>
         private static Item.SpecialEffects GetSpecialEffect(int ItemNumber)
         {
@@ -3571,6 +3738,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     return Item.SpecialEffects.PoisonAmulet;
 
                 case 136:
+                case 137:
+                case 138:
+                case 139:
+                case 140:
+                case 141:
                     return Item.SpecialEffects.FavouriteFood;
 
                 case 170:
@@ -3615,7 +3787,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         /// their use flags hold. Holy Water and the gems start the Atlamillia effect of their element (MasekiEffect): Holy Water has no life and
         /// hits every 3 ticks as long as it shows, only Undead monsters; a gem hits every 6 ticks for 10 ticks. Every other thrown item explodes
         /// like the Bomb.
-        /// The game makes the explosion and the effects 30 times the dungeon's number; Bright Sky's only dungeon is the first.
+        /// The game makes the explosion and the effects 30 times the dungeon's number, counted from 1; the item keeps the first dungeon's.
         /// </summary>
         /// <summary>
         /// The effect model and motion a gem or Holy Water shows (MasekiEffect from dun/effect/maseki_ex.chr): gems 161 to 165 take the effects
@@ -3644,6 +3816,32 @@ namespace ProjectEternity.Editors.BrightSkyImport
             NewItem.ThrowModelPath = EffectFolder + BurstModelName;
             NewItem.ThrowMotionIndex = Motion;
             NewItem.ThrowMotion = new MonsterMotion(BurstKey.Start, BurstKey.End, BurstKey.Speed);
+        }
+
+        /// <summary>
+        /// The items CMenuItemStep::CheckItemVolume wears: the fish 226 becomes 227, each of the ices 245 to 247 the next, and nothing is left of the last.
+        /// </summary>
+        private void SetAging(int ItemNumber, Item NewItem)
+        {
+            if (ItemNumber == FlappingFishItem)
+            {
+                NewItem.AgingRule = Item.AgingRules.Rots;
+                NewItem.AgedItemPath = GetImportedItemName(ItemNumber + 1);
+            }
+            else if (ItemNumber >= FirstIceItem && ItemNumber <= LastIceItem)
+            {
+                NewItem.AgingRule = Item.AgingRules.Melts;
+                if (ItemNumber < LastIceItem)
+                {
+                    NewItem.AgedItemPath = GetImportedItemName(ItemNumber + 1);
+                }
+            }
+        }
+
+        private string GetImportedItemName(int ItemNumber)
+        {
+            int InfoAddress = ItemInfoAddress + (ItemNumber - FirstAttachmentItem) * ItemInfoSize;
+            return GetItemName(MenuMessages.GetMessage(Executable.ReadInt16(InfoAddress + 6) + ItemNameMessageOffset));
         }
 
         private static void SetThrowEffect(int ItemNumber, Item NewItem)

@@ -28,20 +28,21 @@ namespace ProjectEternity.Editors.BrightSkyCharacterEditor
         /// </summary>
         private void InitializeComponent()
         {
-            this.pgCharacter = new System.Windows.Forms.PropertyGrid();
+            this.tcCharacter = new System.Windows.Forms.TabControl();
             this.mnuToolBar = new System.Windows.Forms.MenuStrip();
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuToolBar.SuspendLayout();
             this.SuspendLayout();
             //
-            // pgCharacter
+            // tcCharacter
             //
-            this.pgCharacter.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.pgCharacter.LineColor = System.Drawing.SystemColors.ControlDark;
-            this.pgCharacter.Location = new System.Drawing.Point(0, 24);
-            this.pgCharacter.Name = "pgCharacter";
-            this.pgCharacter.Size = new System.Drawing.Size(464, 637);
-            this.pgCharacter.TabIndex = 1;
+            this.tcCharacter.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tcCharacter.Location = new System.Drawing.Point(0, 24);
+            this.tcCharacter.Multiline = true;
+            this.tcCharacter.Name = "tcCharacter";
+            this.tcCharacter.SelectedIndex = 0;
+            this.tcCharacter.Size = new System.Drawing.Size(1084, 637);
+            this.tcCharacter.TabIndex = 1;
             //
             // mnuToolBar
             //
@@ -49,7 +50,7 @@ namespace ProjectEternity.Editors.BrightSkyCharacterEditor
             this.tsmSave});
             this.mnuToolBar.Location = new System.Drawing.Point(0, 0);
             this.mnuToolBar.Name = "mnuToolBar";
-            this.mnuToolBar.Size = new System.Drawing.Size(464, 24);
+            this.mnuToolBar.Size = new System.Drawing.Size(1084, 24);
             this.mnuToolBar.TabIndex = 0;
             this.mnuToolBar.Text = "menuStrip1";
             //
@@ -64,8 +65,8 @@ namespace ProjectEternity.Editors.BrightSkyCharacterEditor
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(464, 661);
-            this.Controls.Add(this.pgCharacter);
+            this.ClientSize = new System.Drawing.Size(1084, 661);
+            this.Controls.Add(this.tcCharacter);
             this.Controls.Add(this.mnuToolBar);
             this.MainMenuStrip = this.mnuToolBar;
             this.Name = "PlayerCharacterEditor";
@@ -79,7 +80,7 @@ namespace ProjectEternity.Editors.BrightSkyCharacterEditor
 
         #endregion
 
-        private System.Windows.Forms.PropertyGrid pgCharacter;
+        private System.Windows.Forms.TabControl tcCharacter;
         private System.Windows.Forms.MenuStrip mnuToolBar;
         private System.Windows.Forms.ToolStripMenuItem tsmSave;
     }

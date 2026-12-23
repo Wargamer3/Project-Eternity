@@ -75,7 +75,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
             {
                 Weapon Attack = GetStanceAttack(Character);
-                return Attack != null && (Attack.Reload <= 0 || Character.Combat.Loaded)
+                return Attack != null && Attack.Load.IsReady()
                     && CombatFrame.Distance(Character, Target) <= Fight.GetRangeIncrement(Character, Attack)
                     && Character.Combat.CombatEncounter.IsStrikeTarget(Character, Target, Attack);
             }
@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
                 Weapon Attack = GetStanceAttack(Character);
-                Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, "Focused Shot", new StrikeAugmentation(true, true), false, false);
+                Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, "Focused Shot", new StrikeAugmentation(true, true), false);
             }
 
             private Weapon GetStanceAttack(PlayerCharacter Character)

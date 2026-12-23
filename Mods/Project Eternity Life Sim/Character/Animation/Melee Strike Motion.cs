@@ -1,0 +1,187 @@
+﻿namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // The body motion of a melee Strike: its clip, and when the blow reaches the target in it.
+    // The contact seconds are the ones the clips are authored with, in Tools/Blender/create_weapon_strikes.py.
+    public sealed class MeleeStrikeMotion
+    {
+        private static readonly MeleeStrikeMotion UnarmedStrike = new MeleeStrikeMotion("Unarmed Strike", .36f);
+        // The attacks of a body: jaws or horns, claws, and a tail, a hoof or a heavy limb, and the kick of a character. These are in create_creature_attacks.py.
+        private static readonly MeleeStrikeMotion Bite = new MeleeStrikeMotion("Bite", .40f);
+        private static readonly MeleeStrikeMotion ClawSwipe = new MeleeStrikeMotion("Claw Swipe", .38f);
+        private static readonly MeleeStrikeMotion HeavySlam = new MeleeStrikeMotion("Heavy Slam", .58f);
+        private static readonly MeleeStrikeMotion Kick = new MeleeStrikeMotion("Unarmed Kick", .42f);
+        private static readonly MeleeStrikeMotion OneHandedSwing = new MeleeStrikeMotion("Standing Melee Attack Horizontal", 1.08f);
+        private static readonly MeleeStrikeMotion OneHandedThrust = new MeleeStrikeMotion("One Handed Thrust", .48f);
+        private static readonly MeleeStrikeMotion OneHandedOverhead = new MeleeStrikeMotion("One Handed Overhead", .58f);
+        private static readonly MeleeStrikeMotion TwoHandedSwing = new MeleeStrikeMotion("Two Handed Swing", .64f);
+        private static readonly MeleeStrikeMotion TwoHandedThrust = new MeleeStrikeMotion("Two Handed Thrust", .54f);
+        private static readonly MeleeStrikeMotion TwoHandedOverhead = new MeleeStrikeMotion("Two Handed Overhead", .68f);
+        // Against a body on the ground: a stomp and two low chops, in create_combat_maneuvers.py. The other Strikes pass over it.
+        private static readonly MeleeStrikeMotion DownwardUnarmed = new MeleeStrikeMotion("Strike Down Unarmed", .50f);
+        private static readonly MeleeStrikeMotion DownwardOneHanded = new MeleeStrikeMotion("Strike Down One Handed", .60f);
+        private static readonly MeleeStrikeMotion DownwardTwoHanded = new MeleeStrikeMotion("Strike Down Two Handed", .70f);
+        // From the ground, propped on the left hand: these are in create_prone_clips.py.
+        private static readonly MeleeStrikeMotion ProneUnarmed = new MeleeStrikeMotion("Prone Strike Unarmed", .36f);
+        private static readonly MeleeStrikeMotion ProneOneHanded = new MeleeStrikeMotion("Prone Strike One Handed", .42f);
+        private static readonly MeleeStrikeMotion ProneTwoHanded = new MeleeStrikeMotion("Prone Strike Two Handed", .42f);
+
+        public readonly string ClipName;
+        public readonly float ContactSeconds;
+
+        private MeleeStrikeMotion(string ClipName, float ContactSeconds)
+        {
+            this.ClipName = ClipName;
+            this.ContactSeconds = ContactSeconds;
+        }
+
+        // The body strikes the way its attack is made, and with the weapon in one or two hands the way its group and its damage type are used.
+        public static MeleeStrikeMotion GetMotion(Weapon StrikeWeapon)
+        {
+            if (IsBodyAttack(StrikeWeapon))
+            {
+                return GetBodyMotion(StrikeWeapon);
+            }
+
+            // The arm that wears its weapon punches with it.
+            if (StrikeWeapon.GetShownVisual() != null && StrikeWeapon.GetShownVisual().IsWorn())
+            {
+                return UnarmedStrike;
+            }
+
+            bool TwoHanded = StrikeWeapon.HandType == Weapon.HandTypes.TwoHands;
+            if (IsSwungOverhead(StrikeWeapon.WeaponGroup))
+            {
+                if (TwoHanded)
+                {
+                    return TwoHandedOverhead;
+                }
+                return OneHandedOverhead;
+            }
+
+            // The traits give the weapon its damage type.
+            StrikeWeapon.EnsureTraits();
+            if (StrikeWeapon.WeaponGroup == Weapon.WeaponGroups.Spear || StrikeWeapon.DamageType == "Piercing")
+            {
+                if (TwoHanded)
+                {
+                    return TwoHandedThrust;
+                }
+                return OneHandedThrust;
+            }
+
+            if (TwoHanded)
+            {
+                return TwoHandedSwing;
+            }
+            return OneHandedSwing;
+        }
+
+        // A creature bites with what pierces and slams with what is heavy, where a character kicks. A gauntlet and a light blow are a punch.
+        private static MeleeStrikeMotion GetBodyMotion(Weapon StrikeWeapon)
+        {
+            // The traits give the attack its damage type.
+            StrikeWeapon.EnsureTraits();
+            bool IsCreatureAttack = StrikeWeapon.HasPrintedAttackBonus;
+            if (StrikeWeapon.DamageType == "Slashing")
+            {
+                return ClawSwipe;
+            }
+
+            if (IsCreatureAttack && StrikeWeapon.DamageType == "Piercing")
+            {
+                return Bite;
+            }
+
+            if (StrikeWeapon.DamageType != "Bludgeoning" || StrikeWeapon.HasTraitNamed("Agile"))
+            {
+                return UnarmedStrike;
+            }
+
+            if (IsCreatureAttack)
+            {
+                return HeavySlam;
+            }
+
+            // A weapon worn on the hand strikes with that hand.
+            if (StrikeWeapon.WeaponCategory != Weapon.WeaponCategories.Unarmed)
+            {
+                return UnarmedStrike;
+            }
+
+            return Kick;
+        }
+
+        // At the end of a leap the body strikes feet first. A weapon is used as on the ground.
+        public static MeleeStrikeMotion GetLeapingMotion(Weapon StrikeWeapon)
+        {
+            if (IsBodyAttack(StrikeWeapon))
+            {
+                return Kick;
+            }
+
+            return GetMotion(StrikeWeapon);
+        }
+
+        // A creature that lies on the ground is struck there.
+        public static MeleeStrikeMotion GetDownwardMotion(Weapon StrikeWeapon)
+        {
+            if (IsBodyAttack(StrikeWeapon))
+            {
+                return DownwardUnarmed;
+            }
+
+            if (StrikeWeapon.HandType == Weapon.HandTypes.TwoHands)
+            {
+                return DownwardTwoHanded;
+            }
+            return DownwardOneHanded;
+        }
+
+        // A creature knocked prone strikes without standing up.
+        public static MeleeStrikeMotion GetProneMotion(Weapon StrikeWeapon)
+        {
+            if (IsBodyAttack(StrikeWeapon))
+            {
+                return ProneUnarmed;
+            }
+
+            if (StrikeWeapon.HandType == Weapon.HandTypes.TwoHands)
+            {
+                return ProneTwoHanded;
+            }
+            return ProneOneHanded;
+        }
+
+        // What a prone creature does with its hands to reach someone, whatever it does there.
+        public static MeleeStrikeMotion GetProneReach(string HandsName)
+        {
+            switch (HandsName)
+            {
+                case "One Handed":
+                    return ProneOneHanded;
+
+                case "Two Handed":
+                    return ProneTwoHanded;
+
+                default:
+                    return ProneUnarmed;
+            }
+        }
+
+        // A fist, a stance's attack or a gauntlet. A bestiary strike has no category or group of its own, and one of the body, as jaws, has no material.
+        private static bool IsBodyAttack(Weapon StrikeWeapon)
+        {
+            if (StrikeWeapon.WeaponCategory == Weapon.WeaponCategories.Unarmed || StrikeWeapon.WeaponGroup == Weapon.WeaponGroups.Brawling)
+            {
+                return true;
+            }
+
+            return StrikeWeapon.HasPrintedAttackBonus && string.IsNullOrEmpty(StrikeWeapon.Material);
+        }
+
+        private static bool IsSwungOverhead(Weapon.WeaponGroups WeaponGroup)
+        {
+            return WeaponGroup == Weapon.WeaponGroups.Axe || WeaponGroup == Weapon.WeaponGroups.Hammer || WeaponGroup == Weapon.WeaponGroups.Pick || WeaponGroup == Weapon.WeaponGroups.Club;
+        }
+    }
+}

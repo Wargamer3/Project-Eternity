@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Linq;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -233,7 +232,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public void UpdateMutators()
         {
-            ListAvailableMutators = BattleMap.DicBattmeMapType[Room.MapModName].Params.DicMutator.Values.ToList();
             Room.ListMutator.Clear();
 
             foreach (string ActiveMutatorName in Room.ListMandatoryMutator)
@@ -243,7 +241,20 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 if (BattleMap.DicBattmeMapType[Room.MapModName].Params.DicMutator.TryGetValue(ActiveMutatorName, out FoundMutator))
                 {
                     Room.ListMutator.Add(FoundMutator);
-                    ListAvailableMutators.Remove(FoundMutator);
+                }
+            }
+
+            UpdateAvailableMutators();
+        }
+
+        public void UpdateAvailableMutators()
+        {
+            ListAvailableMutators.Clear();
+            foreach (Mutator AvailableMutator in BattleMap.DicBattmeMapType[Room.MapModName].Params.DicMutator.Values)
+            {
+                if (!Room.ListMutator.Contains(AvailableMutator))
+                {
+                    ListAvailableMutators.Add(AvailableMutator);
                 }
             }
 

@@ -15,11 +15,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string StrikeSparks = "Strike Sparks";
         public const string FootstepDust = "Footstep Dust";
         public const string WaterSplash = "Water Splash";
+        // Its +Y is along the barrel.
+        public const string GunFlash = "Gun Flash";
+        public const string GunSmoke = "Gun Smoke";
 
         // Bursts past the oldest leave when the list is full.
         const int MaximumBursts = 256;
         // Bursts farther than this from the eye are not drawn.
-        const float DrawReach = 120f;
+        const float DrawReach = 120f * PracticeMath.UnitsPerMeter;
+        // The widest one, a cloud of gun smoke, stays within this of its center.
+        const float LargestRadius = 1.5f * PracticeMath.UnitsPerMeter;
 
         static readonly List<WorldBurst> ListBursts = new List<WorldBurst>();
         static readonly List<WorldBurst> ListVisible = new List<WorldBurst>();
@@ -37,6 +42,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Add(string AnimationName, Vector3 WorldPosition)
         {
+            Add(AnimationName, WorldPosition, Matrix.Identity);
+        }
+
+        // Turn: how the effect is turned and how big it is, 1 for its own size.
+        public static void Add(string AnimationName, Vector3 WorldPosition, Matrix Turn)
+        {
             if (SetMissingAnimation.Contains(AnimationName))
             {
                 return;
@@ -47,7 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListBursts.RemoveAt(0);
             }
 
-            WorldBurst NewBurst = new WorldBurst(AnimationName, WorldPosition);
+            WorldBurst NewBurst = new WorldBurst(AnimationName, WorldPosition, Turn);
             NewBurst.Born = SkyDraw.CloudClock;
             ListBursts.Add(NewBurst);
         }
@@ -74,7 +85,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Vector3 Center = RenderCenter(ActiveBurst);
-                if (Vector3.Distance(Center, Eye) > DrawReach || Sight.Contains(Center) == ContainmentType.Disjoint)
+                if (Vector3.Distance(Center, Eye) > DrawReach || Sight.Contains(new BoundingSphere(Center, LargestRadius)) == ContainmentType.Disjoint)
                 {
                     continue;
                 }
@@ -83,13 +94,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListVisible.Sort(CompareBirth);
-            // One animation unit is 1/32 m, as for the fires the furniture holds.
-            Matrix AnimationScale = Matrix.CreateScale(1f / PracticeMath.UnitsPerMeter);
+            // One animation unit is one world unit, 1/32 m.
             foreach (WorldBurst VisibleBurst in ListVisible)
             {
                 WorldAnimation Animation = DicAnimationByName[VisibleBurst.AnimationName];
                 Animation.AdvanceLoopTo(Math.Max(0f, Now - VisibleBurst.Born));
-                Animation.Draw(Device, AnimationScale * Matrix.CreateTranslation(RenderCenter(VisibleBurst)), View, Projection);
+                Animation.Draw(Device, VisibleBurst.Turn * Matrix.CreateTranslation(RenderCenter(VisibleBurst)), View, Projection);
             }
         }
 

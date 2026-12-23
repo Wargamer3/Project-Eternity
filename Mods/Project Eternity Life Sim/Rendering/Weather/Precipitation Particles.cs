@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Ensure(Device);
             Viewport Pane = Device.Viewport;
             float Aspect = Pane.Width / (float)Math.Max(1, Pane.Height);
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 1f, 10000f);
             Matrix CameraWorld = Matrix.Invert(Camera.View);
             Vector3 Eye = Camera.CameraPosition3D;
             ParticleEffect.CurrentTechnique = ParticleEffect.Techniques[Technique];
@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ParticleEffect.Parameters["Time"].SetValue(SkyDraw.CloudClock % ClockPeriod);
             ParticleEffect.Parameters["Velocity"].SetValue(Velocity);
             ParticleEffect.Parameters["Amount"].SetValue(MathHelper.Clamp(Amount, 0f, 1f));
-            ParticleEffect.Parameters["PixelAngle"].SetValue(2f * MathF.Tan(MathHelper.PiOver4 * 0.5f) / Math.Max(1, Pane.Height));
+            ParticleEffect.Parameters["PixelAngle"].SetValue(2f * MathF.Tan(Camera.FieldOfView * 0.5f) / Math.Max(1, Pane.Height));
             ParticleEffect.Parameters["FogStart"].SetValue(SkyDraw.FogStart);
             ParticleEffect.Parameters["FogSpan"].SetValue(SkyDraw.FogSpan);
             ParticleEffect.Parameters["FogColor"].SetValue(SkyDraw.FogColor);

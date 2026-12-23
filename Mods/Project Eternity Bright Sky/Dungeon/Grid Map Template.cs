@@ -5,7 +5,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// A PARTS template of a Dark Cloud 2 map file: the pieces one floor cell places, by the name the parts table gives it, its event boxes, its
-    /// sound sources, its healing springs (the "pos" points named kaifuku) and its other named places.
+    /// sound sources, its healing springs (the "pos" points named kaifuku), its other named places and what Max's camera takes ideas from.
     /// </summary>
     public class GridMapTemplate
     {
@@ -23,6 +23,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<GridMapSound> ListSound;
         public readonly List<Vector3> ListHealingPoint;
         public readonly List<GridMapPoint> ListPoint;
+        public readonly List<GridMapSubject> ListSubject;
         public int MoveFlag;
 
         public GridMapTemplate(string Name)
@@ -33,6 +34,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListSound = new List<GridMapSound>();
             ListHealingPoint = new List<Vector3>();
             ListPoint = new List<GridMapPoint>();
+            ListSubject = new List<GridMapSubject>();
             MoveFlag = 0;
         }
 

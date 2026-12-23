@@ -144,6 +144,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private PlayerCharacter PointedHostile;
         // The lines that open a list of their own. They stay the same while the menu is open, so each list keeps its cursor.
+        private readonly ActionPanelOverworldEncounterGroup UnarmedGroup;
         private readonly ActionPanelOverworldEncounterGroup SpellGroup;
         private readonly ActionPanelOverworldEncounterGroup ManeuverGroup;
         private readonly ActionPanelOverworldEncounterGroup SustainGroup;
@@ -151,6 +152,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public ActionPanelOverworldEncounter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character)
             : base("OverworldEncounter", Owner, MapManager, Panels, Encounter, Character)
         {
+            UnarmedGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Unarmed Strikes", "Strike with one of the attacks of your body.");
             SpellGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Spells", "Cast one of the spells you can cast now.");
             ManeuverGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Maneuvers", "Use one of your other actions, such as Grapple, Seek or Step.");
             SustainGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Sustain", "Keep one of your spells going, or use it again.");
@@ -165,36 +167,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ClearChoices();
+            UnarmedGroup.ClearChoices();
             SpellGroup.ClearChoices();
             ManeuverGroup.ClearChoices();
             SustainGroup.ClearChoices();
             if (Character.Combat.ChoosingQuickenedActionLoss)
             {
-                AddOption(EncounterOption.KeepRegularAction, null);
-                AddOption(EncounterOption.KeepQuickenedAction, null);
+                AddOption(EncounterOption.KeepRegularAction);
+                AddOption(EncounterOption.KeepQuickenedAction);
                 ActionMenuCursor = 0;
                 KeepCursorReadable();
                 return;
             }
             bool AllowsOtherActions = Encounter.Fight.AllowsOtherAction(Character);
             List<EncounterStrikeVariant> ListStrikeVariant = GetStrikeVariants(Encounter, Character);
+            List<Weapon> ListUnarmedAttack = Character.UnarmedAttacks.GetWeapons();
             foreach (EncounterStrikeVariant StrikeVariant in ListStrikeVariant)
             {
-                AddOption(StrikeVariant.Option, StrikeVariant.StanceWeapon);
+                ActionPanelOverworldEncounterStrike StrikeLine = new ActionPanelOverworldEncounterStrike(Owner, MapManager, ListActionMenuChoice, Encounter, Character, StrikeVariant);
+                if (ListUnarmedAttack.Contains(StrikeVariant.NamedAttack))
+                {
+                    UnarmedGroup.AddDescribedChoice(StrikeLine, StrikeLine.CreateCard());
+                }
+                else
+                {
+                    AddDescribedChoice(StrikeLine, StrikeLine.CreateCard());
+                }
             }
+
+            AddGroup(UnarmedGroup);
 
             if (ListStrikeVariant.Count > 0)
             {
-                AddOption(EncounterOption.StrikeSpace, null);
+                AddOption(EncounterOption.StrikeSpace);
             }
 
             if (Encounter.CanUseStride(Character))
             {
-                AddOption(EncounterOption.Stride, null);
+                AddOption(EncounterOption.Stride);
             }
             if (Encounter.CanFly(Character))
             {
-                AddOption(EncounterOption.Fly, null);
+                AddOption(EncounterOption.Fly);
             }
 
             AddCapabilityChoices(Encounter.GetCapabilitiesInEncounter(Character));
@@ -211,7 +225,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AddGroup(SustainGroup);
             if (Character.Combat.ActionsLeft > 0 && AllowsOtherActions && Character.Combat.GetActiveStance() != null)
             {
-                AddOption(EncounterOption.DismissStance, null);
+                AddOption(EncounterOption.DismissStance);
             }
             foreach (ActiveSpell DismissibleSpell in Character.ActiveSpells.GetDismissibleSpells())
             {
@@ -224,19 +238,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Character.Combat.ActionsLeft > 0 && AllowsOtherActions && Character.Combat.HasShield)
             {
-                AddOption(EncounterOption.RaiseShield, null);
-            }
-            if (Character.Combat.ActionsLeft > 0 && AllowsOtherActions && Encounter.NeedsReload(Character, Character.Combat.CurrentWeapon()))
-            {
-                AddOption(EncounterOption.Reload, null);
+                AddOption(EncounterOption.RaiseShield);
             }
             if (Encounter.HasCriticalSpecialization(Character))
             {
-                AddOption(EncounterOption.CriticalSpecialization, null);
+                AddOption(EncounterOption.CriticalSpecialization);
             }
             if (Character.Combat.HasStrikeFortune())
             {
-                AddOption(EncounterOption.StrikeFortune, null);
+                AddOption(EncounterOption.StrikeFortune);
             }
             PlayerCharacter UncommandedMinion = Encounter.GetUncommandedMinion(Character);
             if (UncommandedMinion != null)
@@ -252,7 +262,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             AddPinnedChoice(new ActionPanelViewLogs(Owner, MapManager, ListActionMenuChoice, Character, Encounter.Fight.Record, null, ActionPanelViewLogs.LogViews.Results),
                 EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "Read every roll and result of this fight so far."));
-            ActionPanelOverworldEncounterOption EndTurnChoice = CreateOption(EncounterOption.EndTurn, null);
+            ActionPanelOverworldEncounterOption EndTurnChoice = new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterOption.EndTurn);
             AddPinnedChoice(EndTurnChoice, EndTurnChoice.CreateCard());
 
             // Lines come and go above a list the player just used: the cursor stays on its line.
@@ -289,8 +299,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The Strikes the character can make now, as the turn menu lists them: the basic Strike and its lethal version, the other attacks of a battle form,
-        // the other attacks of a stance and their lethal versions, then the weapon in hand when the stance has another attack.
+        // The Strikes the character can make now, as the turn menu lists them: the basic Strike, the other attacks of a battle form, the other attacks of a stance, the weapon
+        // in hand when the stance has another attack, the weapon in the other hand, then the attacks of its body. Each is followed by the versions the character can choose.
         public static List<EncounterStrikeVariant> GetStrikeVariants(OverworldEncounter Encounter, PlayerCharacter Character)
         {
             List<EncounterStrikeVariant> ListStrikeVariant = new List<EncounterStrikeVariant>();
@@ -299,11 +309,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListStrikeVariant;
             }
 
-            ListStrikeVariant.Add(new EncounterStrikeVariant(EncounterOption.Strike, null));
-            if (Encounter.HasNonlethalStrike(Character))
-            {
-                ListStrikeVariant.Add(new EncounterStrikeVariant(EncounterOption.LethalStrike, null));
-            }
+            Weapon BasicAttack = OverworldEncounter.GetEncounterStrikeWeapon(Character);
+            AddVariants(ListStrikeVariant, Character, EncounterStrikeVariant.StrikeSources.Basic, null, BasicAttack, false);
 
             // A battle form's attacks are the only ones the character can Strike with: its first one is the Strike, the others are listed.
             if (Character.BattleForm.HasForm())
@@ -311,18 +318,93 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 List<Weapon> ListFormWeapon = Character.BattleForm.GetWeapons();
                 for (int W = 1; W < ListFormWeapon.Count; W++)
                 {
-                    ListStrikeVariant.Add(new EncounterStrikeVariant(EncounterOption.StanceStrike, ListFormWeapon[W]));
+                    if (Character.Combat.HasStrikeAction(ListFormWeapon[W]))
+                    {
+                        ListStrikeVariant.Add(new EncounterStrikeVariant(EncounterStrikeVariant.StrikeSources.Named, ListFormWeapon[W], new StrikeChoice()));
+                    }
                 }
 
                 return ListStrikeVariant;
             }
 
             CombatStance Stance = Character.Combat.GetActiveStance();
-            if (Stance == null)
+            if (Stance != null)
             {
-                return ListStrikeVariant;
+                AddStanceVariants(ListStrikeVariant, Character, Stance);
             }
 
+            Weapon OtherWeapon = Character.Combat.OtherWeapon;
+            if (Character.Combat.IsHoldingWeapon(OtherWeapon) && OtherWeapon != BasicAttack && OtherWeapon != Character.Combat.CurrentWeapon()
+                && Character.Combat.AllowsStrike(OtherWeapon) && !HasNamedAttack(ListStrikeVariant, OtherWeapon))
+            {
+                AddVariants(ListStrikeVariant, Character, EncounterStrikeVariant.StrikeSources.Named, OtherWeapon, OtherWeapon, false);
+            }
+
+            // A melee weapon in hand that can be thrown is thrown only when the character chooses to.
+            foreach (Weapon HeldWeapon in Character.Combat.GetHeldWeapons())
+            {
+                if (HeldWeapon.WeaponType == Weapon.WeaponTypes.Melee && HeldWeapon.CanBeThrown() && Character.Combat.AllowsStrike(HeldWeapon))
+                {
+                    AddVariants(ListStrikeVariant, Character, EncounterStrikeVariant.StrikeSources.Named, HeldWeapon, HeldWeapon, true);
+                }
+            }
+
+            // The attacks of the character's body, but the one its basic Strike or its stance already makes.
+            foreach (Weapon UnarmedAttack in Character.UnarmedAttacks.GetWeapons())
+            {
+                if (UnarmedAttack != BasicAttack && !HasNamedAttack(ListStrikeVariant, UnarmedAttack))
+                {
+                    AddVariants(ListStrikeVariant, Character, EncounterStrikeVariant.StrikeSources.Named, UnarmedAttack, UnarmedAttack, false);
+                }
+            }
+
+            return ListStrikeVariant;
+        }
+
+        // The Strike or the throw with the attack, then the versions the character can choose instead: to fire all its barrels, to kill with an attack that usually knocks out,
+        // and each other type of damage of a versatile weapon. None when the only action left can't Strike with the attack, as that of another weapon that is swift.
+        private static void AddVariants(List<EncounterStrikeVariant> ListStrikeVariant, PlayerCharacter Character, EncounterStrikeVariant.StrikeSources Source, Weapon NamedAttack,
+            Weapon Attack, bool ThrowsWeapon)
+        {
+            if (!Character.Combat.HasStrikeAction(Attack))
+            {
+                return;
+            }
+
+            List<string> ListDamageType = new List<string>();
+            ListDamageType.Add(string.Empty);
+            ListDamageType.AddRange(PracticeMath.GetVersatileTypes(Character, Attack));
+            bool IsNonlethal = OverworldEncounter.IsNonlethalAttack(Character, Attack);
+            foreach (string DamageType in ListDamageType)
+            {
+                ListStrikeVariant.Add(new EncounterStrikeVariant(Source, NamedAttack, new StrikeChoice(false, DamageType, ThrowsWeapon, false)));
+                if (Attack != null && !ThrowsWeapon && Attack.Load.CanFireAllBarrels())
+                {
+                    ListStrikeVariant.Add(new EncounterStrikeVariant(Source, NamedAttack, new StrikeChoice(false, DamageType, false, true)));
+                }
+
+                if (IsNonlethal)
+                {
+                    ListStrikeVariant.Add(new EncounterStrikeVariant(Source, NamedAttack, new StrikeChoice(true, DamageType, ThrowsWeapon, false)));
+                }
+            }
+        }
+
+        private static bool HasNamedAttack(List<EncounterStrikeVariant> ListStrikeVariant, Weapon Attack)
+        {
+            foreach (EncounterStrikeVariant ListedVariant in ListStrikeVariant)
+            {
+                if (ListedVariant.NamedAttack == Attack)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void AddStanceVariants(List<EncounterStrikeVariant> ListStrikeVariant, PlayerCharacter Character, CombatStance Stance)
+        {
             if (Stance.ListComponent != null)
             {
                 Weapon DefaultAttack = Stance.GetStrikeWeapon(Character);
@@ -330,11 +412,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (StanceWeapon != DefaultAttack)
                     {
-                        ListStrikeVariant.Add(new EncounterStrikeVariant(EncounterOption.StanceStrike, StanceWeapon));
-                        if (OverworldEncounter.IsNonlethalAttack(Character, StanceWeapon))
-                        {
-                            ListStrikeVariant.Add(new EncounterStrikeVariant(EncounterOption.LethalStanceStrike, StanceWeapon));
-                        }
+                        AddVariants(ListStrikeVariant, Character, EncounterStrikeVariant.StrikeSources.Named, StanceWeapon, StanceWeapon, false);
                     }
                 }
             }
@@ -342,24 +420,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Weapon Equipped = Character.Combat.CurrentWeapon();
             if (!Stance.RestrictsStrikes && Equipped != null && Equipped != Stance.GetStrikeWeapon(Character))
             {
-                ListStrikeVariant.Add(new EncounterStrikeVariant(EncounterOption.EquippedStrike, null));
-                if (OverworldEncounter.IsNonlethalAttack(Character, Equipped))
-                {
-                    ListStrikeVariant.Add(new EncounterStrikeVariant(EncounterOption.LethalEquippedStrike, null));
-                }
+                AddVariants(ListStrikeVariant, Character, EncounterStrikeVariant.StrikeSources.Equipped, null, Equipped, false);
             }
-
-            return ListStrikeVariant;
         }
 
-        private ActionPanelOverworldEncounterOption CreateOption(EncounterOption Option, Weapon StanceWeapon)
+        private void AddOption(EncounterOption Option)
         {
-            return new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, null, StanceWeapon);
-        }
-
-        private void AddOption(EncounterOption Option, Weapon StanceWeapon)
-        {
-            ActionPanelOverworldEncounterOption Choice = CreateOption(Option, StanceWeapon);
+            ActionPanelOverworldEncounterOption Choice = new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option);
             AddDescribedChoice(Choice, Choice.CreateCard());
         }
 
@@ -406,7 +473,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (PointedHostile != null && MouseHelper.InputLeftButtonPressed())
             {
                 // Clicking a hostile strikes it with the basic Strike, as the Strike line of the menu does.
-                Encounter.TryStrike(Character, PointedHostile, false);
+                Encounter.TryStrike(Character, PointedHostile);
                 MapManager.sndConfirm.Play();
                 OnSelect();
             }
@@ -443,7 +510,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DrawTurn(g, this, Prompt);
             if (PointedHostile != null && Owner.Camera != null)
             {
-                DrawPointedHostile(g, Encounter, Character, PointedHostile, Owner.Camera, MapManager, OverworldEncounter.GetEncounterStrikeWeapon(Character));
+                DrawPointedHostile(g, Encounter, Character, PointedHostile, Owner.Camera, MapManager, OverworldEncounter.GetEncounterStrikeWeapon(Character),
+                    new StrikeChoice());
             }
         }
 
@@ -508,13 +576,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // A column under the hostile the mouse points at and, beside the mouse, what a click does to it.
         public static void DrawPointedHostile(CustomSpriteBatch g, OverworldEncounter Encounter, PlayerCharacter Character, PlayerCharacter Target, Camera3D Camera, NavMapGameManager MapManager,
-            Weapon Attack)
+            Weapon Attack, StrikeChoice Choice)
         {
             MapManager.DrawCursorColumn(g, Camera, GetRingCenter(Target));
             float DistanceFeet = CombatFrame.Distance(Character, Target) / PracticeMath.ToUnits(1f);
             string Line = "Strike " + Encounter.GetTurnName(Target) + "    " + Target.CurrentHP + "/" + Target.MaxHP + " HP    " + DistanceFeet.ToString("0.0") + " ft";
             Color LineColor = Color.Yellow;
-            if (!Encounter.IsStrikeTarget(Character, Target, Attack))
+            if (!Encounter.IsStrikeTarget(Character, Target, Attack, Choice))
             {
                 Line = Encounter.GetTurnName(Target) + " is out of reach (" + DistanceFeet.ToString("0.0") + " ft). Stride closer first.";
                 LineColor = Color.OrangeRed;
@@ -526,30 +594,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public enum EncounterOption
     {
-        Strike, Stride, RaiseShield, EndTurn, LethalStrike, CriticalSpecialization, StrikeFortune,
-        DismissStance, EquippedStrike, LethalEquippedStrike, Fly, FreeStance, KeepRegularAction, KeepQuickenedAction,
-        StanceStrike, LethalStanceStrike, Reload, StrikeSpace
+        Stride, RaiseShield, EndTurn, CriticalSpecialization, StrikeFortune, DismissStance, Fly, FreeStance, KeepRegularAction, KeepQuickenedAction, StrikeSpace
     }
 
     public class ActionPanelOverworldEncounterOption : OverworldEncounterPanel
     {
         private readonly EncounterOption Option;
         private readonly CharacterCapability Capability;
-        private readonly Weapon StanceWeapon;
 
         public ActionPanelOverworldEncounterOption(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
             EncounterOption Option, CharacterCapability Capability = null)
-            : this(Owner, MapManager, Panels, Encounter, Character, Option, Capability, null)
-        {
-        }
-
-        public ActionPanelOverworldEncounterOption(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
-            EncounterOption Option, CharacterCapability Capability, Weapon StanceWeapon)
             : base("OverworldEncounterOption", Owner, MapManager, Panels, Encounter, Character)
         {
             this.Option = Option;
             this.Capability = Capability;
-            this.StanceWeapon = StanceWeapon;
         }
 
         public override void OnSelect()
@@ -606,14 +664,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Option == EncounterOption.Strike || Option == EncounterOption.LethalStrike || Option == EncounterOption.EquippedStrike || Option == EncounterOption.LethalEquippedStrike
-                || Option == EncounterOption.StanceStrike || Option == EncounterOption.LethalStanceStrike)
-            {
-                AddToPanelListAndSelect(new ActionPanelOverworldEncounterStrikeTarget(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, StanceWeapon));
-                RemoveFromPanelList(this);
-                return;
-            }
-
             if (Option == EncounterOption.StrikeSpace)
             {
                 AddToPanelListAndSelect(new ActionPanelOverworldEncounterStrikeSpace(Owner, MapManager, ListActionMenuChoice, Encounter, Character));
@@ -624,10 +674,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Option == EncounterOption.RaiseShield)
             {
                 Encounter.TryRaiseShield(Character);
-            }
-            else if (Option == EncounterOption.Reload)
-            {
-                Encounter.ReloadWeapon(Character);
             }
             else if (Option == EncounterOption.CriticalSpecialization)
             {
@@ -659,32 +705,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, Capability, StanceWeapon);
+            return new ActionPanelOverworldEncounterOption(Owner, MapManager, ListActionMenuChoice, Encounter, Character, Option, Capability);
         }
 
         // What the option costs and does, for the bottom of the turn menu.
         public EncounterChoiceCard CreateCard()
         {
-            const string LethalText = "Strike to kill with a weapon that usually knocks out instead. The attack takes a circumstance penalty.";
             switch (Option)
             {
-                case EncounterOption.LethalStrike:
-                    return EncounterChoiceCard.CreateStrike(Encounter, Character, OverworldEncounter.GetEncounterStrikeWeapon(Character), LethalText);
-
-                case EncounterOption.EquippedStrike:
-                    return EncounterChoiceCard.CreateStrike(Encounter, Character, Character.Combat.CurrentWeapon(), "Strike with the weapon in your hands instead of the attack your stance gives.");
-
-                case EncounterOption.LethalEquippedStrike:
-                    return EncounterChoiceCard.CreateStrike(Encounter, Character, Character.Combat.CurrentWeapon(), LethalText);
-
-                case EncounterOption.StanceStrike:
-                    return EncounterChoiceCard.CreateStrike(Encounter, Character, StanceWeapon, "Strike with an attack your stance gives.");
-
-                case EncounterOption.LethalStanceStrike:
-                    return EncounterChoiceCard.CreateStrike(Encounter, Character, StanceWeapon, LethalText);
-
                 case EncounterOption.StrikeSpace:
-                    return EncounterChoiceCard.CreateStrike(Encounter, Character, OverworldEncounter.GetEncounterStrikeWeapon(Character),
+                    return EncounterChoiceCard.CreateStrike(Encounter, Character, OverworldEncounter.GetEncounterStrikeWeapon(Character), new StrikeChoice(),
                         "Strike the space where you think a creature you can't detect is. A wrong space, the DC 11 flat check or the roll all read as a miss.");
 
                 case EncounterOption.Stride:
@@ -697,9 +727,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case EncounterOption.RaiseShield:
                     return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Raise your shield: its bonus adds to your AC until the start of your next turn.");
 
-                case EncounterOption.Reload:
-                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Load " + Character.Combat.CurrentWeapon().Name + " so it can be used again.");
-
                 case EncounterOption.DismissStance:
                     return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Leave your current stance and the attacks it gives.");
 
@@ -708,9 +735,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case EncounterOption.StrikeFortune:
                     return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "When on, a low die roll on the first Strike of your turn is raised.");
-
-                case EncounterOption.EndTurn:
-                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "End your turn. Actions you have not used are lost.");
 
                 case EncounterOption.KeepRegularAction:
                     return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "You lost actions: keep a regular action, which any action can use.");
@@ -726,8 +750,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, Capability.Description);
 
                 default:
-                    return EncounterChoiceCard.CreateStrike(Encounter, Character, OverworldEncounter.GetEncounterStrikeWeapon(Character),
-                        "Attack a creature within reach. Clicking an enemy does the same.");
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "End your turn. Actions you have not used are lost.");
             }
         }
 
@@ -764,12 +787,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case EncounterOption.StrikeSpace:
                     return "Strike a Space";
 
-                case EncounterOption.Reload:
-                    return "Reload " + Character.Combat.CurrentWeapon().Name;
-
-                case EncounterOption.EndTurn:
-                    return "End Turn";
-
                 case EncounterOption.CriticalSpecialization:
                     if (Character.Combat.UseCriticalSpecialization)
                     {
@@ -785,7 +802,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return "Strike Fortune Off";
 
                 default:
-                    return new EncounterStrikeVariant(Option, StanceWeapon).GetName(Character);
+                    return "End Turn";
             }
         }
 

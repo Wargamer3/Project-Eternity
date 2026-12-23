@@ -15,12 +15,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivate(CharacterCapability Capability)
         {
-            return Params.Owner.Combat.Focus.CanBeginRefocus(Params.Owner);
+            return Params.Owner.Combat.Focus.HasPointToRecover() && Params.Owner.TimedActivity.CanBegin();
         }
 
         public override void ActivateFromMenu(CharacterCapability Capability)
         {
-            Params.Owner.Combat.Focus.BeginRefocus(Params.Owner, _Minutes);
+            Params.Owner.TimedActivity.Begin(new RefocusActivity(_Minutes));
         }
 
         public override void ActivateAutomatedAction()

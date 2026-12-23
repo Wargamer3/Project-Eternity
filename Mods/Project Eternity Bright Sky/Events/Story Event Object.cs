@@ -65,6 +65,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Rotation = NewRotation;
         }
 
+        public virtual Vector3 GetScale()
+        {
+            return Scale;
+        }
+
+        public virtual void SetScale(Vector3 NewScale)
+        {
+            Scale = NewScale;
+        }
+
+        /// <summary>
+        /// _EOH_SET_SHOW. Two handles may hold the same piece of the map: what one hides, the other shows again.
+        /// </summary>
+        public virtual void SetShown(bool IsNowShown)
+        {
+            IsShown = IsNowShown;
+        }
+
+        /// <summary>
+        /// _EOH_SET_TRANSLATE: where a frame stands in its parent.
+        /// </summary>
+        public virtual void SetTranslation(Vector3 Translation)
+        {
+        }
+
+        /// <summary>
+        /// Puts what the object moves where the script left it. The handle of a piece of the map does it as it is given to something else.
+        /// </summary>
+        public virtual void Place()
+        {
+        }
+
         /// <summary>
         /// The object's place and angles as the scene's script counts them (CalcPosWorldCoord).
         /// </summary>
@@ -114,6 +146,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _OBJS_SET_MOTION_NOW_TIME: the playing motion goes on from this many key frames after its first.
         /// </summary>
         public virtual void SetMotionTime(float Time)
+        {
+        }
+
+        /// <summary>
+        /// _OBJS_SET_STEP: how many key frames the playing motion goes on by each tick.
+        /// </summary>
+        public virtual void SetMotionStep(float StepRate)
         {
         }
 
@@ -190,6 +229,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public virtual Matrix GetNodeWorld(string NodeName)
         {
             return GetWorld();
+        }
+
+        public virtual bool HasMotion(string MotionName)
+        {
+            return false;
+        }
+
+        public virtual float GetBodyHeight()
+        {
+            return 0f;
+        }
+
+        /// <summary>
+        /// GetEntryObjectPos(0): the middle of the body, or false for an object that names none.
+        /// </summary>
+        public virtual bool GetTargetPosition(out Vector3 TargetPosition)
+        {
+            TargetPosition = GetPosition();
+            return false;
         }
 
         /// <summary>

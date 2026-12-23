@@ -27,6 +27,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const int SoundSnap = 0x15;
         private const int SoundPlace = 0x14;
+
+        /// <summary>
+        /// Where the dust of a stopped geyser rises, around it.
+        /// </summary>
+        private static readonly Vector3[] ArrayPlugDustOffset = { Vector3.Zero, new Vector3(50f, 0f, 0f), new Vector3(-24f, 0f, -30f), new Vector3(-36f, 0f, 40f) };
         private const int SoundPaint = 22;
         private const int SoundRemove = 0x17;
         private const int SoundDig = 0x22;
@@ -169,6 +174,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// What the tick asks of the screen, which empties it.
         /// </summary>
         public readonly List<int> ListSound;
+
+        /// <summary>
+        /// Where dust rises since the last tick.
+        /// </summary>
+        public readonly List<Vector3> ListDustPosition;
+
+        /// <summary>
+        /// The geyser under the mud pile the party holds, or null.
+        /// </summary>
+        private VillagePlacedPart PluggedGeyser;
         public readonly List<VillagePlacedPart> ListRemovedPart;
         public VillagePlacedPart NewPart;
         public ToolMotions ToolMotion;
@@ -183,6 +198,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Stock = Stock;
             Check = new VillagePlaceCheck();
             ListSound = new List<int>();
+            ListDustPosition = new List<Vector3>();
+            PluggedGeyser = null;
             ListRemovedPart = new List<VillagePlacedPart>();
             CameraDistance = StartCameraDistance;
             IsSnapEnabled = true;
@@ -224,6 +241,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void ClearRequests()
         {
             ListSound.Clear();
+            ListDustPosition.Clear();
             ListRemovedPart.Clear();
             NewPart = null;
             ToolMotion = ToolMotions.None;
@@ -618,6 +636,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 CursorTurn = PlaceTurn;
             }
 
+            PluggedGeyser = null;
+            if (HeldPart.Number == VillagePart.MudPile)
+            {
+                float Top;
+                VillagePlacedPart PointedPart = Map.Rules.GetPartAt(CursorPosition, RemoveRadius, out Top);
+                IsPlaceAllowed = PointedPart != null && PointedPart.Part.Number == VillagePart.Geyser;
+                if (IsPlaceAllowed)
+                {
+                    PluggedGeyser = PointedPart;
+                    PlacePosition = CursorPosition;
+                    PlacePosition.Y = FloorHeight;
+                }
+            }
+
             HeldPosition = PlacePosition;
             CursorPosition.Y = PlacePosition.Y;
             if (!IsPlaceAllowed)
@@ -690,7 +722,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            if (!HeldPart.IsRiver)
+            if (PluggedGeyser != null)
+            {
+                PlugGeyser(PlacePosition);
+            }
+            else if (!HeldPart.IsRiver)
             {
                 Place(PlacePosition, PlaceTurn);
             }
@@ -746,6 +782,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// DeleteKanketuParts: the mud pile stops the geyser up, and both are gone.
+        /// </summary>
+        private void PlugGeyser(Vector3 PlugPosition)
+        {
+            Map.RemovePart(PluggedGeyser, ListRemovedPart);
+            Stock.TakeBack(ListRemovedPart);
+            ListRemovedPart.Clear();
+            PluggedGeyser = null;
+            ListDustPosition.Clear();
+            foreach (Vector3 ActiveOffset in ArrayPlugDustOffset)
+            {
+                ListDustPosition.Add(PlugPosition + ActiveOffset);
+            }
+
+            ListSound.Add(SoundPlace);
+            IsChanged = true;
+            Stock.AddMade(HeldPart, -1);
+            --RemainingCount;
+            if (RemainingCount <= 0)
+            {
+                RemainingCount = 0;
+                HeldPart = null;
+            }
+
+            IsPlaceAllowed = false;
+        }
+
+        /// <summary>
         /// UndoPlaceParts: the last part comes back on the cursor.
         /// </summary>
         private void Undo()
@@ -788,7 +852,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Map.RemoveRiver(Column, Row, ListRemovedPart);
             Stock.TakeBack(ListRemovedPart);
-            Stock.AddMade(Map.GetPart(VillagePart.River), 1);
+            Stock.AddMade(Map.GetRiverPart(), 1);
             IsChanged = true;
             return true;
         }

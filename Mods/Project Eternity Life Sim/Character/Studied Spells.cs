@@ -1,21 +1,15 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
-using Microsoft.Xna.Framework;
-using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The spells the character learned with Learn a Spell, the spells it failed to learn at a level, and the study it is spending hours on.
+    // The spells the character learned with Learn a Spell, and the spells it failed to learn at a level.
     // The learned spells stay through the unlocks: each pass, a prepared source knows them again, and a spontaneous source can choose them when it learns spells.
     public sealed class StudiedSpells
     {
         private readonly List<StudiedSpell> ListStudiedSpell;
         private readonly List<FailedSpellStudy> ListFailedStudy;
-        private SpellStudy CurrentStudy;
-        private Vector3 StudyPosition;
-        private MapInfo StudyMap;
-        private double StudyEndHour;
 
         public StudiedSpells()
         {
@@ -67,60 +61,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Student.Spells.Learn(OwnedStudiedSpell.LearnedSpell, OwnedStudiedSpell.SourceName, 0);
                 }
             }
-        }
-
-        public bool CanBeginStudy(PlayerCharacter Student)
-        {
-            return CurrentStudy == null && Student.Combat.CombatEncounter == null && Student.CurrentHP > 0 && !Student.Life.Away.Busy;
-        }
-
-        public void BeginStudy(PlayerCharacter Student, SpellStudy Study)
-        {
-            CurrentStudy = Study;
-            StudyPosition = Student.Position;
-            StudyMap = Student.SharedMapContex.CurrentMapInfo;
-            StudyEndHour = Student.SimHour + Study.Hours;
-            if (Study.Hours == 1)
-            {
-                Student.Logs.AddLog("Learning " + Study.StudiedSpell.Name + " for 1 hour.");
-            }
-            else
-            {
-                Student.Logs.AddLog("Learning " + Study.StudiedSpell.Name + " for " + Study.Hours + " hours.");
-            }
-        }
-
-        // The study stops when the character fights, leaves, moves or no longer has the writing. At the end of its hours, the character attempts the skill check.
-        public void UpdateStudy(PlayerCharacter Student)
-        {
-            if (CurrentStudy == null)
-            {
-                return;
-            }
-
-            if (Student.Combat.CombatEncounter != null || Student.CurrentHP <= 0 || Student.Life.Away.Busy || Student.SharedMapContex.CurrentMapInfo != StudyMap
-                || Vector3.DistanceSquared(StudyPosition, Student.Position) > 1f || !Student.Inventory.CarriesItem(CurrentStudy.SourceWriting))
-            {
-                Student.Logs.AddLog("Learning " + CurrentStudy.StudiedSpell.Name + " interrupted.");
-                CurrentStudy = null;
-                return;
-            }
-
-            if (Student.SimHour < StudyEndHour)
-            {
-                return;
-            }
-
-            SpellStudy CompletedStudy = CurrentStudy;
-            CurrentStudy = null;
-            if (Student.Inventory.GetCarriedCoins() < CompletedStudy.Price)
-            {
-                Student.Logs.AddLog("Could not learn " + CompletedStudy.StudiedSpell.Name + ": the materials cost " + CompletedStudy.Price + " coins.");
-                return;
-            }
-
-            StrikeDegree CheckDegree = FightRoll.RollCheck(Student, CheckEvent.CheckKinds.Skill, CompletedStudy.SkillProficiency, RandomHelper.Next(20) + 1, CompletedStudy.GetCheckModifier(Student), 0, CompletedStudy.Difficulty);
-            ApplyStudyDegree(Student, CompletedStudy, CheckDegree);
         }
 
         // A critical success spends half the materials and a success all of them to learn the spell. A failure spends none and a critical failure half of them,

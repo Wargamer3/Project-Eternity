@@ -12,6 +12,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int ButterflyWood = 2;
         public const int StarlightCanyon = 3;
         public const int OceanCave = 4;
+        public const int MountGundor = 5;
+        public const int MoonFlowerPalace = 6;
+        public const int ZelmiteMine = 7;
         public const int NoFloor = -1;
         public const int NoProgram = -1;
         public const string MapFileStart = "dmap";
@@ -85,12 +88,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }, 8, 17, 22, 37, NoFloor, 1010),
             new GridDungeon(OceanCave, "Ocean's Roar Cave", new GridFloorGroup[]
                 {
-                    new GridFloorGroup(1, 2, "map/d/d04/f00", "d04f00", "d04f00", string.Empty, 1500f, "SR_140", BeachFlags),
-                    new GridFloorGroup(3, 6, "map/d/d04/f02", "d04f02", "d04f02", "d04f02r", 1500f, "SR_140", ShoreFlags),
-                    new GridFloorGroup(12, 14, "map/d/d04/f01", "d01f01", "d04f01s", string.Empty, 1500f, "SR_140", 0),
-                    new GridFloorGroup(7, 17, "map/d/d04/f01", "d01f01", "d04f01", string.Empty, 1500f, "SR_140", 0),
-                    new GridFloorGroup(18, LastFloorOfAll, "map/d/d04/f02", "d04f02", "d04f02", "d04f02r", 1500f, "SR_140", ShoreFlags),
-                }, 8, 18, 20, 37, NoFloor, 1010),
+                    new GridFloorGroup(1, 1, "map/d/d04/f00", "d04f00", "d04f00", string.Empty, 1500f, "SR_140", BeachFlags),
+                    new GridFloorGroup(2, 5, "map/d/d04/f02", "d04f02", "d04f02", "d04f02r", 1500f, "SR_140", ShoreFlags),
+                    new GridFloorGroup(11, 13, "map/d/d04/f01", "d01f01", "d04f01s", string.Empty, 1500f, "SR_140", 0),
+                    new GridFloorGroup(6, 16, "map/d/d04/f01", "d01f01", "d04f01", string.Empty, 1500f, "SR_140", 0),
+                    new GridFloorGroup(17, LastFloorOfAll, "map/d/d04/f02", "d04f02", "d04f02", "d04f02r", 1500f, "SR_140", ShoreFlags),
+                }, 8, 18, 19, 37, NoFloor, 1010),
+            new GridDungeon(MountGundor, "Mount Gundor", new GridFloorGroup[]
+                {
+                    new GridFloorGroup(5, 7, "map/d/d05/f01", "d05f01", "d05f01s", string.Empty, 2300f, "SR_150", 0),
+                    new GridFloorGroup(1, 16, "map/d/d05/f01", "d05f01", "d05f01", "d05f01r", 2300f, "SR_150", 0),
+                    new GridFloorGroup(17, LastFloorOfAll, "map/d/d05/f02", "d05f01", "d05f02", string.Empty, 1800f, "SR_151", 0),
+                }, 8, 19, 21, 37, NoFloor, 1010),
+            new GridDungeon(MoonFlowerPalace, "Moon Flower Palace", new GridFloorGroup[]
+                {
+                    new GridFloorGroup(5, 10, "map/d/d06/f02", "d06f02", "d06f02", string.Empty, 2100f, "SR_170", 0),
+                    new GridFloorGroup(1, 20, "map/d/d06/f01", "d06f01", "d06f01", string.Empty, 2100f, "SR_170", 0),
+                    new GridFloorGroup(21, LastFloorOfAll, "map/d/d06/f03", "d06f03", "d06f03", string.Empty, 2100f, "SR_170", 0),
+                }, 0, 21, 26, 37, NoFloor, 1010),
+            new GridDungeon(ZelmiteMine, "Zelmite Mine", new GridFloorGroup[]
+                {
+                    new GridFloorGroup(1, LastFloorOfAll, "map/d/d07/f01", "d07f01", "d07f01", string.Empty, 2000f, "SR_180", 0),
+                }, 0, 22, 37, 37, NoFloor, 1010),
         };
 
         public GridDungeon(int Number, string Title, GridFloorGroup[] ArrayFloorGroup, int RainPeriod, int Music, int CalmFloorNumber, int CalmFloorMusic,

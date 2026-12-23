@@ -28,6 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creature takes the hurt of the damage in the fight, with the reactions to it (Skirmish.Hurt). Returns the damage it deals.
         public int Hurt(Skirmish Fight, HurtEvent TakenHurt)
         {
+            TakenHurt.DicDamageByType = GetDamageTakenByType(TakenHurt.Target);
             ListStartedHurt.Add(Fight.Hurt(TakenHurt));
             return TakenHurt.GetDamageDealt();
         }

@@ -140,6 +140,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public FMOD.FMODSound sndCreatureBattleTheme;
         public int LowestDieRoll;
         public int HighestDieRoll;
+        public string CardSeries;//Series of the cards given after the match and recommended for the books, empty for every series
         public BoardLighting Lighting;
         public BoardCardReward CardReward;
         private readonly SceneLighting BoardModelLighting;
@@ -214,7 +215,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public readonly List<SorcererStreetMutator> ListActiveMutator;
+        public readonly List<BoardMutator> ListActiveMutator;
         private readonly List<SpellCreatureResult> ListPendingCreatureHPChange;
 
         public TerritoryAbilitySource PendingTerritoryAbility;
@@ -235,7 +236,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             : base()
         {
             PendingArrivalAnimationPath = string.Empty;
-            ListActiveMutator = new List<SorcererStreetMutator>();
+            ListActiveMutator = new List<BoardMutator>();
             ListPendingCreatureHPChange = new List<SpellCreatureResult>();
             SpellVisuals = new SpellVisuals(this);
             WorldAnimations = new WorldAnimationPool(this);
@@ -253,6 +254,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             LowestDieRoll = 1;
             HighestDieRoll = 6;
+            CardSeries = string.Empty;
             Lighting = new BoardLighting();
             CardReward = new BoardCardReward();
             BoardModelLighting = new SceneLighting();
@@ -353,6 +355,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(MagicGoal);
             BW.Write((byte)LowestDieRoll);
             BW.Write((byte)HighestDieRoll);
+            BW.Write(CardSeries);
             Lighting.Save(BW);
 
             MapScript.SaveMapScripts(BW, ListMapScript);
@@ -410,7 +413,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!IsServer)
             {
                 ChatInput = new TextInput(fntMenuText, sprPixel, sprPixel, new Vector2(15, Constants.Height - 26), new Vector2(470, 20), SendMessage);
-                ShakingRenderTraget = new RenderTarget2D(GraphicsDevice, Constants.Width, Constants.Height, false, GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24);
                 BattleBackground = new Rendering.BattleBackground(GraphicsDevice);
             }
 
@@ -420,7 +422,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             LoadMapAssets();
             if (!IsServer)
             {
-                foreach (SorcererStreetMutator ActiveMutator in ListActiveMutator)
+                foreach (BoardMutator ActiveMutator in ListActiveMutator)
                 {
                     ActiveMutator.LoadContent(this);
                 }
@@ -524,11 +526,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 sprPlayerBlue2 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Blue 2");
                 sprPlayerRed1 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Red 1");
                 sprPlayerRed2 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Red 2");
-                sprDirectionNorth = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/South Black");
+                sprDirectionNorth = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/North Black");
                 sprDirectionWest = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/West Black");
                 sprDirectionEast = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/East Black");
                 sprDirectionSouth = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/South Black");
-                sprDirectionNorthFilled = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/South White");
+                sprDirectionNorthFilled = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/North White");
                 sprDirectionWestFilled = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/West White");
                 sprDirectionEastFilled = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/East White");
                 sprDirectionSouthFilled = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/South White");
@@ -663,7 +665,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MapName = Path.GetFileNameWithoutExtension(BattleMapPath);
 
             LoadProperties(BR);
-            SorcererStreetAudio.Load(this);
+            if (!IsAPlatform)
+            {
+                SorcererStreetAudio.Load(this);
+            }
 
             MagicAtStart = BR.ReadInt32();
             MagicGainPerLap = BR.ReadInt32();
@@ -671,6 +676,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MagicGoal = BR.ReadInt32();
             LowestDieRoll = BR.ReadByte();
             HighestDieRoll = BR.ReadByte();
+            CardSeries = BR.ReadString();
             Lighting = new BoardLighting(BR);
             UpdateModelLighting();
 
@@ -985,7 +991,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (ActiveTerrain.DefendingCreature == SummonedCreature)
             {
-                foreach (SorcererStreetMutator ActiveMutator in ListActiveMutator)
+                foreach (BoardMutator ActiveMutator in ListActiveMutator)
                 {
                     ActiveMutator.OnCreatureSummoned(ActiveTerrain);
                 }
@@ -1282,7 +1288,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.GraphicsDevice.SetRenderTarget(null);
             if (GlobalSorcererStreetBattleContext.Background != null)
             {
-                GlobalSorcererStreetBattleContext.Background.Prepare(Constants.Width, Constants.Height);
+                GlobalSorcererStreetBattleContext.Background.Prepare(GraphicsDevice.PresentationParameters.BackBufferWidth, GraphicsDevice.PresentationParameters.BackBufferHeight);
             }
             g.BeginUnscaled(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             GraphicsDevice.Clear(Color.Black);
@@ -1321,6 +1327,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (IsShaking)
             {
                 g.End();
+                ResizeShakingRenderTarget();
                 GraphicsDevice.SetRenderTarget(ShakingRenderTraget);
                 g.Begin();
             }
@@ -1382,7 +1389,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
-                g.Draw(ShakingRenderTraget, Translation, null, Color.White, 0.0f, Vector2.Zero, 1.0f, SpriteEffects.None, 0.9f);
+                Vector2 ShakenScale = new Vector2(Constants.Width / Convert.ToSingle(ShakingRenderTraget.Width), Constants.Height / Convert.ToSingle(ShakingRenderTraget.Height));
+                g.Draw(ShakingRenderTraget, Translation, null, Color.White, 0.0f, Vector2.Zero, ShakenScale, SpriteEffects.None, 0.9f);
             }
 
         #endregion
@@ -1392,6 +1400,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.Draw(sprPixel, new Rectangle(0, 0, Constants.Width, Constants.Height), Color.FromNonPremultiplied(0, 0, 0, (int)FadeAlpha));
             }
         #endregion
+        }
+
+        private void ResizeShakingRenderTarget()
+        {
+            int ScreenWidth = GraphicsDevice.PresentationParameters.BackBufferWidth;
+            int ScreenHeight = GraphicsDevice.PresentationParameters.BackBufferHeight;
+            if (ShakingRenderTraget != null)
+            {
+                if (ShakingRenderTraget.Width == ScreenWidth && ShakingRenderTraget.Height == ScreenHeight)
+                {
+                    return;
+                }
+
+                ShakingRenderTraget.Dispose();
+            }
+
+            ShakingRenderTraget = new RenderTarget2D(GraphicsDevice, ScreenWidth, ScreenHeight, false, GraphicsDevice.PresentationParameters.BackBufferFormat, DepthFormat.Depth24);
         }
 
         public void WriteTerritory(ByteWriter BW, MovementAlgorithmTile Territory)
@@ -1860,7 +1885,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.Begin();
             }
 
-            foreach (SorcererStreetMutator ActiveMutator in ListActiveMutator)
+            foreach (BoardMutator ActiveMutator in ListActiveMutator)
             {
                 ActiveMutator.DrawBoard(g);
             }
@@ -1991,7 +2016,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             OnNewTurn();
             SorcererStreetAudio.PlayBoardMusic(this);
-            SorcererStreetAudio.PlayYourTurn(this);
+            SorcererStreetAudio.PlayTurnStart(this);
             UpdateMapEvent(EventTypeMatchStart, 0);
         }
 
@@ -2374,7 +2399,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSpellCardSelectionPhase(this, ActivePlayerIndex));
             SorcererStreetAudio.PlayBoardMusic(this);
-            SorcererStreetAudio.PlayYourTurn(this);
+            SorcererStreetAudio.PlayTurnStart(this);
             return this;
         }
 
@@ -2423,7 +2448,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void UpdateMutators(GameTime gameTime)
         {
-            foreach (SorcererStreetMutator ActiveMutator in ListActiveMutator)
+            foreach (BoardMutator ActiveMutator in ListActiveMutator)
             {
                 ActiveMutator.UpdateBoard(gameTime);
             }
@@ -2457,7 +2482,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListActiveMutator.Clear();
             foreach (SorcererStreetMutator SelectedMutator in ListMutator)
             {
-                ListActiveMutator.Add(SelectedMutator.CreateForMap(this));
+                SelectedMutator.AddToMap(this);
             }
         }
 
@@ -2868,7 +2893,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SpellVisuals.Unload();
             WorldAnimations.Unload();
             QuotePortraits.Unload();
-            ShakingRenderTraget.Dispose();
+            if (ShakingRenderTraget != null)
+            {
+                ShakingRenderTraget.Dispose();
+            }
             LayerManager.Unload();
 
             foreach (Player BoardPlayer in ListPlayer)

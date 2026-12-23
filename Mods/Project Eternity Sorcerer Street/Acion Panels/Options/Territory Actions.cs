@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
@@ -248,74 +249,66 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
+            ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
+            ActionPanelPlayerDefault.DrawLandInformationBottom(g, Map, ActiveTerrain);
+
             float Ratio = Constants.Height / 720f;
+            float WindowX = 691 * Ratio;
+            float WindowY = 52 * Ratio;
+            float RowX = WindowX + 70 * Ratio;
+            float LimitIconX = WindowX + 440 * Ratio;
+            int ReturnRowY = 204;
+            if (HasTerritoryAbility)
+            {
+                ReturnRowY += 36;
+            }
 
-            int BoxWidth = (int)(456 * Ratio);
-            int BoxHeight = (int)(210 * Ratio);
-            int InfoBoxX = 1075;
-            int InfoBoxY = 108;
+            MenuHelper.DrawNamedBox(g, "Menu", new Vector2(WindowX, WindowY), Convert.ToInt32(493 * Ratio), Convert.ToInt32((ReturnRowY + 53) * Ratio));
+            g.DrawString(Map.fntMenuText, "What would you like to do?", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), SorcererStreetMap.TextColor);
 
-            int IconWidth = (int)(32 * Ratio);
-            int IconHeight = (int)(32 * Ratio);
-            int LineHeight = (int)(33 * Ratio);
-
-            MenuHelper.DrawNamedBox(g, "Menu", new Vector2(InfoBoxX, InfoBoxY), BoxWidth, BoxHeight);
-
-            int CurrentX = InfoBoxX + (int)(40 * Ratio);
-            int CurrentY = InfoBoxY + (int)(10 * Ratio);
-
-            g.DrawString(Map.fntMenuText, "What would you like to do?", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-            CurrentX += 50;
-            CurrentY += LineHeight;
+            Color LevelUpColor = SorcererStreetMap.TextColor;
             if (!ActionPanelTerrainLevelUpCommands.CanUpgrade(ActivePlayer, ActiveTerrain))
             {
-                g.DrawString(Map.fntMenuText, "Land Level Up", new Vector2(CurrentX, CurrentY), Color.Gray);
-                g.Draw(IconHolder.Icons.sprMenuLimitLand, new Rectangle(CurrentX + (int)(180 * Ratio), CurrentY, IconWidth, IconHeight), Color.White);
+                LevelUpColor = Color.Gray;
+                MenuHelper.DrawIcon(g, IconHolder.Icons.sprMenuLimitLand, new Vector2(LimitIconX, WindowY + 59 * Ratio));
             }
-            else
-            {
-                g.DrawString(Map.fntMenuText, "Land Level Up", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-            }
-            CurrentY += LineHeight;
+            g.DrawString(Map.fntMenuText, "Land Level Up", new Vector2(RowX, WindowY + 60 * Ratio), LevelUpColor);
+
             Color TerrainChangeColor = Color.Gray;
             if (ActionPanelTerrainChange.CanChangeTerrain(Map, ActivePlayer, ActiveTerrain))
             {
                 TerrainChangeColor = SorcererStreetMap.TextColor;
             }
-            g.DrawString(Map.fntMenuText, "Terrain Change", new Vector2(CurrentX, CurrentY), TerrainChangeColor);
-            CurrentY += LineHeight;
-            g.DrawString(Map.fntMenuText, "Creature Movement", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, "Terrain Change", new Vector2(RowX, WindowY + 96 * Ratio), TerrainChangeColor);
+
+            g.DrawString(Map.fntMenuText, "Creature Movement", new Vector2(RowX, WindowY + 132 * Ratio), SorcererStreetMap.TextColor);
             if (ActiveTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).IsDefensive)
             {
-                g.DrawString(Map.fntMenuText, "X", new Vector2(CurrentX + 150, CurrentY), SorcererStreetMap.TextColor);
+                g.DrawString(Map.fntMenuText, "X", new Vector2(LimitIconX + 8 * Ratio, WindowY + 132 * Ratio), SorcererStreetMap.TextColor);
             }
-            CurrentY += LineHeight;
+
             Color ExchangeColor = Color.Gray;
             if (HasCreatureExchange)
             {
                 ExchangeColor = SorcererStreetMap.TextColor;
             }
-            g.DrawString(Map.fntMenuText, "Creature Exchange", new Vector2(CurrentX + 10, CurrentY), ExchangeColor);
+            g.DrawString(Map.fntMenuText, "Creature Exchange", new Vector2(RowX, WindowY + 168 * Ratio), ExchangeColor);
 
             if (HasTerritoryAbility)
             {
-                CurrentY += LineHeight;
                 Color AbilityTextColor = Color.Gray;
                 if (ActionPanelUseTerritoryAbility.CanUseTerritoryAbility(Map, ActivePlayer, ActiveTerrain))
                 {
                     AbilityTextColor = SorcererStreetMap.TextColor;
                 }
 
-                g.DrawString(Map.fntMenuText, "Creature Ability (" + TerritoryAbilityCost + "G)", new Vector2(CurrentX + 10, CurrentY), AbilityTextColor);
+                g.DrawString(Map.fntMenuText, "Creature Ability", new Vector2(RowX, WindowY + 204 * Ratio), AbilityTextColor);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuG, new Vector2(WindowX + 325 * Ratio, WindowY + 203 * Ratio));
+                g.DrawString(Map.fntMenuText, TerritoryAbilityCost.ToString(), new Vector2(WindowX + 346 * Ratio, WindowY + 204 * Ratio), AbilityTextColor);
             }
 
-            CurrentY += LineHeight;
-            g.DrawString(Map.fntMenuText, "Return", new Vector2(CurrentX + 10, CurrentY), SorcererStreetMap.TextColor);
-
-            MenuHelper.DrawFingerIcon(g, new Vector2(InfoBoxX, InfoBoxY + (int)(50 * Ratio) + LineHeight * ActionMenuCursor));
-
-            ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
-            ActionPanelPlayerDefault.DrawLandInformationBottom(g, Map, ActiveTerrain);
+            g.DrawString(Map.fntMenuText, "Return", new Vector2(RowX, WindowY + ReturnRowY * Ratio), SorcererStreetMap.TextColor);
+            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * ActionMenuCursor) * Ratio), Ratio);
         }
     }
 }

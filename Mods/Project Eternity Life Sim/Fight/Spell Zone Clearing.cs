@@ -63,7 +63,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SquaredZone.Squares.ClearSquare(EnteredSquare);
             }
 
-            SourceCastableSpell.ApplyMoment(Fight, SquaredZone.SourceSpell, Creature, LifeSimRequirement.SpellZoneSquareEnterRequirementName, false);
+            SourceCastableSpell.ApplyZoneMoment(Fight, SquaredZone, Creature, LifeSimRequirement.SpellZoneSquareEnterRequirementName);
         }
 
         private static void EndClearedSpell(Skirmish Fight, SpellZone SquaredZone)
@@ -99,9 +99,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListTarget;
         }
 
-        public static void ClearWithInteract(Skirmish Fight, PlayerCharacter Creature, SpellZoneSquareTarget Target, int ActionCost)
+        public static void ClearWithInteract(OverworldEncounter Encounter, PlayerCharacter Creature, CharacterCapability Capability, SpellZoneSquareTarget Target, int ActionCost)
         {
             Creature.Combat.SpendEncounterActions(ActionCost);
+            Encounter.Fight.StartSequence(new EncounterClearSquareAction(Encounter, Creature, Capability, Target), Creature);
+        }
+
+        public static void ClearByHand(Skirmish Fight, PlayerCharacter Creature, SpellZoneSquareTarget Target)
+        {
             Target.Zone.Squares.ClearSquare(Target.Square);
             Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" clears a square of ").AddAction(Target.Zone.SourceSpell.CastSpell.Name).AddText("."));
             EndClearedSpell(Fight, Target.Zone);

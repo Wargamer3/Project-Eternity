@@ -7,7 +7,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class MatchCardReward
     {
         private const byte MatchesBeforeUnownedCard = 2;
-        private const byte MaximumCopyCount = 99;
 
         private readonly SorcererStreetInventory RewardedInventory;
         private readonly BoardCardReward BoardReward;
@@ -73,7 +72,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void GiveCategoryCard(BoardCardReward.RewardCategories RewardCategory)
         {
-            List<Card> ListCategoryCard = RewardPool.DicListRewardCardByCategory[RewardCategory];
+            List<Card> ListCategoryCard;
+            if (!RewardPool.DicListRewardCardByCategory.TryGetValue(RewardCategory, out ListCategoryCard))
+            {//The series of the board has no such card, GiveCards draws another category.
+                return;
+            }
+
             Card RewardCard = ListCategoryCard[RandomHelper.Next(ListCategoryCard.Count)];
             while (ListGivenCard.Contains(RewardCard))
             {
@@ -118,7 +122,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             CardInfo OwnedCard = Collection.DicCardsByType[RewardCard.CardType][RewardCard.Path];
-            if (OwnedCard.QuantityOwned >= MaximumCopyCount)
+            if (OwnedCard.QuantityOwned >= CardBook.MaximumCopyCount)
             {
                 return;
             }

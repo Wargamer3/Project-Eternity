@@ -7,6 +7,8 @@ namespace ProjectEternity.Core.Graphics
     public sealed class GltfMaterialData
     {
         public readonly int Index = -1;
+        // Empty for a material without a name.
+        public readonly string Name = string.Empty;
         public readonly System.Numerics.Vector4 Color = System.Numerics.Vector4.One;
         public readonly SharpGLTF.Schema2.Texture Texture;
         public readonly int TextureCoordinate;
@@ -25,6 +27,11 @@ namespace ProjectEternity.Core.Graphics
                 return;
             }
             Index = Material.LogicalIndex;
+            if (Material.Name != null)
+            {
+                Name = Material.Name;
+            }
+
             Alpha = Material.Alpha;
             AlphaCutoff = Material.AlphaCutoff;
             DoubleSided = Material.DoubleSided;

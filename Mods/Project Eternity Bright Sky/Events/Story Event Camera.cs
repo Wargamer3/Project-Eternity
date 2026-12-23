@@ -230,6 +230,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case StoryEventNode.NodeKinds.Move:
                     return StepMove(ActiveLane, ActiveNode);
 
+                case StoryEventNode.NodeKinds.MoveReference:
+                    return StepMoveReference(ActiveLane, ActiveNode);
+
                 case StoryEventNode.NodeKinds.MoveEased:
                     Vector4 Advance;
                     Vector4 ReferenceAdvance;
@@ -410,6 +413,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else
             {
                 Position += GetVector(ActiveLane.Speed);
+                Reference += GetVector(ActiveLane.SecondSpeed);
+            }
+
+            ++ActiveLane.Tick;
+            return false;
+        }
+
+        /// <summary>
+        /// _CMRS_MOVE_REF: the camera stays where it is and turns to another point at an even speed.
+        /// </summary>
+        private bool StepMoveReference(StoryEventLane ActiveLane, StoryEventNode ActiveNode)
+        {
+            if (ActiveLane.Tick >= ActiveNode.TickCount)
+            {
+                Reference = GetVector(ActiveNode.Reference);
+                ActiveLane.Tick = 0;
+                return true;
+            }
+
+            if (ActiveLane.Tick == 0)
+            {
+                ActiveLane.SecondSpeed = (ActiveNode.Reference - new Vector4(Reference, 0f)) / ActiveNode.TickCount;
+            }
+            else
+            {
                 Reference += GetVector(ActiveLane.SecondSpeed);
             }
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Graphics;
@@ -54,7 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     WearableCursor = System.Math.Min(ListWearable.Count - 1, WearableCursor + 1);
                 }
-                else if (ActiveInputManager.InputConfirmPressed())
+                else if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
                 {
                     ActiveCharacter.Inventory.ToggleWornItem(ListWearable[WearableCursor]);
                 }

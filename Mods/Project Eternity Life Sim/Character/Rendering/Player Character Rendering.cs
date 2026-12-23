@@ -40,6 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Place.Y -= GetGroundClearance();
             Matrix Facing = Character.ScaleMatrix * Character.RotationMatrix;
             Place += Vector3.TransformNormal(Character.Animation.LadderRootOffset(), Facing);
+            Place += Character.Animation.GetSlideOffset();
             return Facing * Matrix.CreateTranslation(Place);
         }
 
@@ -59,7 +60,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A jump stays airborne: only the standing skin is removed, and never more than that skin.
         float GetGroundClearance()
         {
-            if (Character.Movement.WasInWater)
+            // A scene places the feet themselves.
+            if (Character.SceneHold != null || Character.Movement.WasInWater)
             {
                 return 0f;
             }
@@ -103,6 +105,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            if (Character.SceneHold != null)
+            {
+                BodyOpacity *= Character.SceneHold.Opacity;
+                if (BodyOpacity <= 0f)
+                {
+                    return;
+                }
+            }
+
             if (Character.Movement.OnBike && !Character.Movement.DungeonPose)
             {
                 RideBike.Draw(GraphicsDevice, Character, View, Projection, ChunkShift);
@@ -131,7 +142,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Character.Animation.CopyShownWeapons(ListShownWeapon, Shield);
                 foreach (Weapon ShownWeapon in ListShownWeapon)
                 {
-                    ShownWeapon.Visual.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, ShownWeapon.Visual, Character.WorldMatrix), Character.Animation.BodyModel.Light, BodyOpacity);
+                    Matrix WeaponWorld = Character.Animation.GetWeaponWorld(ShownWeapon);
+                    if (Character.Animation.BowDraw.HasArrow(ShownWeapon))
+                    {
+                        Character.Animation.BowDraw.Draw(RenderResources, ShownWeapon, WeaponWorld, View, Projection, Character.Animation.BodyModel.Light, BodyOpacity);
+                        continue;
+                    }
+
+                    WeaponWorld = Character.Animation.BowDraw.GetLooseWorld(ShownWeapon, WeaponWorld);
+                    Character.Animation.GetHeldVisual(ShownWeapon).DrawAt(RenderResources, View, Projection, WeaponWorld, Character.Animation.BodyModel.Light, BodyOpacity);
                 }
 
                 if (Shield != null)
@@ -139,10 +158,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Shield.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, Shield, Character.WorldMatrix), Character.Animation.BodyModel.Light, BodyOpacity);
                 }
 
-                foreach (ArrowFlight ShotArrow in Character.Animation.ListArrowFlight)
-                {
-                    ShotArrow.Draw(Character, RenderResources, View, Projection, Character.Animation.BodyModel.Light);
-                }
+                Character.Animation.Projectiles.Draw(RenderResources, View, Projection, Character.Animation.BodyModel.Light);
 
                 return;
             }

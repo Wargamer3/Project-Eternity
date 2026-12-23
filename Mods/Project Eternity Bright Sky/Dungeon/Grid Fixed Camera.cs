@@ -10,12 +10,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class GridFixedCamera
     {
         public Vector3 Position;
+
+        /// <summary>
+        /// FIX_CAMERA_OFF_GROUP: the parts that are in the way of the camera.
+        /// </summary>
+        public readonly List<string> ListHiddenGroup;
         private readonly List<BoundingBox> ListBox;
         private readonly List<Matrix> ListBoxInverse;
 
         public GridFixedCamera()
         {
             Position = Vector3.Zero;
+            ListHiddenGroup = new List<string>();
             ListBox = new List<BoundingBox>();
             ListBoxInverse = new List<Matrix>();
         }

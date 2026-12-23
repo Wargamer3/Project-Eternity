@@ -1,146 +1,151 @@
 ﻿using System;
-using FMOD;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
-using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.ControlHelper;
+using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class ShopConfirmBuyCardScreen : GameScreen
     {
-        private TextButton BuyButton;
-        private TextButton CancelButton;
+        private const int CardWidth = 816;
+        private const int CardHeight = 1020;
 
-        private IUIElement[] ArrayUIElement;
+        #region Ressources
 
-        private FMODSound sndButtonOver;
-        private FMODSound sndButtonClick;
+        private SpriteFont fntOxanimumBoldTitle;
+        private SpriteFont fntOxanimumRegular;
+        private SpriteFont fntQuantity;
+        private SpriteFont fntCardInfo;
+        private SpriteFont fntMenuText;
 
-        private SpriteFont fntArial12;
-        private SpriteFont fntFinlanderFont;
-        private SpriteFont fntOxanimumBold;
-        private SpriteFont fntOxanimumBoldBig;
-        private SpriteFont fntOxanimumBoldBigger;
-        private SpriteFont fntOxanimumLightBigger;
+        #endregion
 
-        private Texture2D sprFrameBuy;
+        private readonly Player ActivePlayer;
+        private readonly ShopMoney Money;
+        private readonly Card SoldCard;
+        private readonly uint Price;
+        private readonly byte OwnedQuantity;
+        private byte Quantity;
 
-        private Texture2D sprLand;
-        private Texture2D sprSea;
-        private Texture2D sprSky;
-        private Texture2D sprSpace;
-
-        private SorcererStreetInventory Inventory;
-        private UnlockableCard CardToBuy;
-
-        private double AnimationProgression;
-
-        int DrawX;
-        int DrawY;
-
-        public ShopConfirmBuyCardScreen(SorcererStreetInventory Inventory, UnlockableCard CardToBuy)
+        public ShopConfirmBuyCardScreen(Player ActivePlayer, ShopMoney Money, Card SoldCard, uint Price)
         {
-            this.Inventory = Inventory;
-            this.CardToBuy = CardToBuy;
-
+            RequireFocus = true;
+            RequireDrawFocus = true;
+            this.ActivePlayer = ActivePlayer;
+            this.Money = Money;
+            this.SoldCard = SoldCard;
+            this.Price = Price;
+            OwnedQuantity = ShopStock.GetOwnedQuantity(ActivePlayer, SoldCard);
+            if (CanAddCopy())
+            {
+                Quantity = 1;
+            }
         }
 
         public override void Load()
         {
-            fntArial12 = Content.Load<SpriteFont>("Fonts/Arial12");
-            fntFinlanderFont = Content.Load<SpriteFont>("Fonts/Finlander Font");
-            fntOxanimumBold = Content.Load<SpriteFont>("Fonts/Oxanium Bold");
-            fntOxanimumBoldBig = Content.Load<SpriteFont>("Fonts/Oxanium Bold Big");
-            fntOxanimumBoldBigger = Content.Load<SpriteFont>("Fonts/Oxanium Bold Bigger");
-            fntOxanimumLightBigger = Content.Load<SpriteFont>("Fonts/Oxanium Light Bigger");
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial18");
+            fntCardInfo = Content.Load<SpriteFont>("Fonts/Arial30");
+            fntQuantity = Content.Load<SpriteFont>("Fonts/Arial26");
+            fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
+            fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
+        }
 
-            sprFrameBuy = Content.Load<Texture2D>("Menus/Lobby/Shop/Frame Confirm Buy");
-
-            sprLand = Content.Load<Texture2D>("Menus/Status Screen/Ground");
-            sprSea = Content.Load<Texture2D>("Menus/Status Screen/Sea");
-            sprSky = Content.Load<Texture2D>("Menus/Status Screen/Sky");
-            sprSpace = Content.Load<Texture2D>("Menus/Status Screen/Space");
-
-            sndButtonOver = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Over.wav");
-            sndButtonClick = new FMODSound(FMODSystem, "Content/Triple Thunder/Menus/SFX/Button Click.wav");
-
-            float Ratio = Constants.Height / 2160f;
-            int DrawX = (int)(Constants.Width / 2 - 300 * Ratio);
-            int DrawY = Constants.Height / 2 - (int)(sprFrameBuy.Height * Ratio / 2) + (int)(750 * Ratio);
-            BuyButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Bigger}{Centered}{Color:65,70,65,255}Buy}}", "Menus/Lobby/Button Color", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, BuyCard);
-
-            DrawX = (int)(Constants.Width / 2 + 300 * Ratio);
-            CancelButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Bigger}{Centered}{Color:243, 243, 243, 255}Cancel}}", "Menus/Lobby/Button Close", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, Cancel);
-
-            DrawX = Constants.Width / 2 - sprFrameBuy.Width / 2;
-            DrawY = sprFrameBuy.Height / 2;
-
-            ArrayUIElement = new IUIElement[]
-            {
-                BuyButton, CancelButton,
-            };
+        private bool CanAddCopy()
+        {
+            return OwnedQuantity + Quantity < CardBook.MaximumCopyCount && Money.CanPay(Price * (Quantity + 1u));
         }
 
         public override void Update(GameTime gameTime)
         {
-            AnimationProgression += gameTime.ElapsedGameTime.TotalSeconds * 2d;
-            foreach (IUIElement ActiveButton in ArrayUIElement)
-            {
-                ActiveButton.Update(gameTime);
-            }
-        }
+            SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
 
-        private void OnButtonOver()
-        {
-            sndButtonOver.Play();
+            if (InputHelper.InputUpPressed() && CanAddCopy())
+            {
+                ++Quantity;
+            }
+            else if (InputHelper.InputDownPressed() && Quantity > 1)
+            {
+                --Quantity;
+            }
+            else if (InputHelper.InputConfirmPressed())
+            {
+                if (Quantity > 0)
+                {
+                    BuyCard();
+                }
+
+                RemoveScreen(this);
+            }
+            else if (InputHelper.InputCancelPressed())
+            {
+                RemoveScreen(this);
+            }
         }
 
         private void BuyCard()
         {
-            sndButtonClick.Play();
-            Inventory.GlobalBook.AddCopies(CardToBuy.CardToBuy, 1);
+            CardBook GlobalBook = ActivePlayer.Inventory.GlobalBook;
+            Card BoughtCard = SoldCard;
+            if (GlobalBook.GetCard(SoldCard) == null)
+            {
+                BoughtCard = Card.FromType(SoldCard.CardType, SoldCard.Path, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
+            }
 
-            RemoveScreen(this);
+            GlobalBook.AddCopies(BoughtCard, Quantity);
+            Money.Pay(Price * Quantity);
         }
 
-
-        private void Cancel()
+        private string GetPriceText()
         {
-            sndButtonClick.Play();
-            RemoveScreen(this);
+            if (OwnedQuantity >= CardBook.MaximumCopyCount)
+            {
+                return "You can't own more of this card.";
+            }
+
+            if (Quantity == 0)
+            {
+                return "Costs " + Price + " cr: not enough money";
+            }
+
+            return "Total: " + Price * Quantity + " cr";
         }
 
+        public override void BeginDraw(CustomSpriteBatch g)
+        {
+            SorcererStreetInventoryScreen.CubeBackground.BeginDraw(g);
+        }
 
         public override void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 2160f;
-            Color HeaderColor = Color.FromNonPremultiplied(243, 243, 243, 255);
-            Color TextColor = Color.FromNonPremultiplied(74, 79, 74, 255);
+            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
+            Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
+            int CenterX = Convert.ToInt32(1860 * Ratio);
 
-            int DrawX = Constants.Width / 2 - (int)(sprFrameBuy.Width * Ratio / 2);
-            int DrawY = Constants.Height / 2 - (int)(sprFrameBuy.Height * Ratio / 2);
+            SorcererStreetInventoryScreen.CubeBackground.Draw(g, true);
 
-            g.Draw(sprPixel, new Rectangle(0, 0, Constants.Width, Constants.Height), Color.FromNonPremultiplied(255, 255, 255, 50));
+            g.DrawString(fntOxanimumBoldTitle, "BUY A CARD", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), ColorText);
+            Money.Draw(g);
 
-            g.Draw(sprFrameBuy, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
+            int DrawnCardWidth = Convert.ToInt32(CardWidth * Ratio);
+            int DrawnCardHeight = Convert.ToInt32(CardHeight * Ratio);
+            g.Draw(SoldCard.sprCard, new Rectangle(CenterX / 2 - DrawnCardWidth / 2, Constants.Height / 2 - DrawnCardHeight / 2, DrawnCardWidth, DrawnCardHeight), Color.White);
+            SorcererStreetInventoryScreen.DrawCardInformation(g, CardSymbols.Symbols, fntCardInfo, ActivePlayer, SoldCard);
 
-            g.DrawStringCentered(fntOxanimumBoldBigger, "BUY A UNIT", new Vector2(Constants.Width / 2, DrawY + 120 * Ratio), Color.White);
+            int BoxWidth = (int)(1000 * Ratio);
+            g.Draw(sprPixel, new Rectangle(CenterX - BoxWidth / 2, (int)(1430 * Ratio), BoxWidth, (int)(440 * Ratio)), ColorBox);
 
+            g.DrawStringCentered(fntOxanimumRegular, "Buy how many cards?", new Vector2(CenterX, (int)(1510 * Ratio)), ColorText);
+            g.DrawStringCentered(fntQuantity, Quantity + " card(s)", new Vector2(CenterX, (int)(1610 * Ratio)), ColorText);
+            g.DrawStringCentered(fntOxanimumRegular, GetPriceText(), new Vector2(CenterX, (int)(1710 * Ratio)), ColorText);
+            g.DrawStringCentered(fntOxanimumRegular, OwnedQuantity + " card(s) in possession", new Vector2(CenterX, (int)(1810 * Ratio)), ColorText);
 
-            g.DrawStringCentered(fntOxanimumLightBigger, "Do you want to buy", new Vector2(Constants.Width / 2, DrawY + 300 * Ratio), TextColor);
-            g.DrawStringCentered(fntOxanimumBold, CardToBuy.CardToBuy.Name.ToUpper(), new Vector2(Constants.Width / 2, DrawY + 435 * Ratio), TextColor);
-
-            int TextWidth = (int)(fntOxanimumLightBigger.MeasureString("For ").X + fntOxanimumBold.MeasureString(CardToBuy.CardToBuy.ShopPrice + " cr ?").X);
-
-            g.DrawString(fntOxanimumLightBigger, "For ", new Vector2(Constants.Width / 2 - TextWidth / 2, DrawY + 570 * Ratio), TextColor);
-            g.DrawString(fntOxanimumBold, CardToBuy.CardToBuy.ShopPrice + " cr ?", new Vector2(Constants.Width / 2 - TextWidth / 2 + fntOxanimumLightBigger.MeasureString("For ").X, DrawY + 560 * Ratio), TextColor);
-
-            foreach (IUIElement ActiveButton in ArrayUIElement)
-            {
-                ActiveButton.Draw(g);
-            }
+            g.DrawString(fntOxanimumRegular, "Up/Down Adjust Card Count", new Vector2((int)(212 * Ratio), (int)(2008 * Ratio)), ColorText);
+            SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntMenuText, "Buy", "Return", ColorText);
         }
     }
 }

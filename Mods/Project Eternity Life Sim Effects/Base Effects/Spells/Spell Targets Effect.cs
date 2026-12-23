@@ -40,6 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             Params.SpellCastContext.MaxTargets = _MaxTargets;
+            Params.SpellCastContext.TargetsCreatures = true;
             return "Up to " + _MaxTargets + " targets";
         }
 

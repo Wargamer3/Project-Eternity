@@ -249,7 +249,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return CodeStart >= 0 && ActiveMaterial.Name.IndexOf(Mark, CodeStart, System.StringComparison.Ordinal) >= 0;
         }
 
-        private static BoundingSphere GetBounds(ModelRoot Root)
+        /// <summary>
+        /// The sphere that holds the model whichever way its nodes turn on themselves.
+        /// </summary>
+        public static BoundingSphere GetBounds(ModelRoot Root)
         {
             bool HasMesh = false;
             BoundingSphere ModelBounds = new BoundingSphere(Vector3.Zero, 0f);

@@ -33,35 +33,17 @@ namespace ProjectEternity.Core.Scene
         {
             DialogueIndex = BR.ReadInt32();
             PageIndex = BR.ReadInt32();
-            Motion.FrameCount = BR.ReadInt32();
-            Dictionary<string, SceneEvent> DicMotionEventByType = CreateMotionEventTypes();
-            int EventCount = BR.ReadInt32();
-            for (int E = 0; E < EventCount; E++)
-            {
-                SceneEvent LoadedEvent = DicMotionEventByType[BR.ReadString()].Copy();
-                LoadedEvent.Frame = BR.ReadInt32();
-                LoadedEvent.Load(BR);
-                LoadedEvent.AddToScene(Motion);
-            }
-
-            Motion.GiveKeySettings();
+            Motion.ReadTimeline(BR, CreateMotionEventTypes());
         }
 
         public override void Save(BinaryWriter BW)
         {
             BW.Write(DialogueIndex);
             BW.Write(PageIndex);
-            BW.Write(Motion.FrameCount);
             List<SceneEvent> ListMotionEvent = Motion.GetMotionEvents();
             ListMotionEvent.AddRange(Motion.GetKeySettings());
             ListMotionEvent.AddRange(Motion.GetClipTimings());
-            BW.Write(ListMotionEvent.Count);
-            foreach (SceneEvent SavedEvent in ListMotionEvent)
-            {
-                BW.Write(SavedEvent.SceneEventType);
-                BW.Write(SavedEvent.Frame);
-                SavedEvent.Save(BW);
-            }
+            Motion.WriteTimeline(BW, ListMotionEvent);
         }
 
         /// <summary>

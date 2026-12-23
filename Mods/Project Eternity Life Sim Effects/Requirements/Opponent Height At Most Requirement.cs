@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             MapInfo Frame = CombatFrame.FrameOf(Opponent);
-            return Opponent.Position.Z - HeightField.Stand(Frame, Opponent.Position.X, Opponent.Position.Y) <= PracticeMath.ToUnits(_HeightFeet + .5f);
+            return Opponent.Position.Z - CombatFrame.GetStandingHeight(Frame, Opponent.Position) <= PracticeMath.ToUnits(_HeightFeet + .5f);
         }
 
         public override BaseSkillRequirement Copy()

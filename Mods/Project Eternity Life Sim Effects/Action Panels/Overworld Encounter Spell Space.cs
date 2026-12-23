@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void OnSelect()
         {
             HasPoint = false;
-            Encounter.Fight.LastResult = "Choose the space to cast " + SpellToCast.CastSpell.Name + " at.";
+            Encounter.Fight.ShowPrompt("Choose the space to cast " + SpellToCast.CastSpell.Name + " at.");
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -65,7 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    Encounter.Fight.LastResult = "Choose a space within range that you can see.";
+                    Encounter.Fight.ShowPrompt("Choose a space within range that you can see.");
                 }
             }
 

@@ -8,6 +8,7 @@
         public static int GetAverageHitDamage(PlayerCharacter Attacker, Weapon StrikeWeapon, int ExtraWeaponDice)
         {
             StrikeRoll Roll = PracticeMath.Prepare(Attacker, StrikeWeapon, 0, 0, false, 0f);
+            LifeSimCombatOperations.RunTraits(StrikeWeapon.ListTraits, Roll);
 
             return (Roll.DiceCount + ExtraWeaponDice) * (Roll.DiceFaces + 1) / 2 + Roll.DamageAbility + Roll.FlatBonus;
         }

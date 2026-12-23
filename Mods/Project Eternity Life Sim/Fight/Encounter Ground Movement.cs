@@ -7,7 +7,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// <summary>
     /// The path of a move action on the ground. What happens to its mover on the way can end it early: one that can't walk anymore, as stuck in a web or knocked prone,
     /// stops where it is, one whose Speed drops goes only as far as a move at that Speed would, and one whose way is blocked, as by a wall raised in front of it, stops
-    /// there. A jump or a climb goes on to its end first.
+    /// there. One that a zone keeps out from now on, as hazards it believes in, stops too, at the edge of the zone it was walking into. A jump or a climb goes on to its
+    /// end first.
     /// </summary>
     public sealed class EncounterGroundMovement : FollowPath
     {
@@ -25,6 +26,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Where the walker last made headway, and the time since.
         private Vector3 HeadwayPosition;
         private float SecondsWithoutHeadway;
+        // The zones that kept the mover out when it set off: the path goes around those.
+        private readonly List<SpellZone> ListKnownBarringZone;
+        // Where the walker last stood outside each zone, in the world. A zone it walked in from the start of its move has none.
+        private readonly Dictionary<SpellZone, Vector3> DicOutsidePositionByZone;
 
         public EncounterGroundMovement(Skirmish Fight, PlayerCharacter Owner, List<PathSegment> Segments, MapInfo Frame, float SpeedDistance)
             : base(Owner, Segments, Frame, true)
@@ -33,6 +38,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SpeedDistance = SpeedDistance;
             PlannedFrame = Frame;
             PlannedSpeed = PracticeMath.StrideUnits(Owner);
+            ListKnownBarringZone = new List<SpellZone>();
+            foreach (SpellZone ActiveZone in Fight.GetSpellZones())
+            {
+                if (ActiveZone.Bars(Owner))
+                {
+                    ListKnownBarringZone.Add(ActiveZone);
+                }
+            }
+
+            DicOutsidePositionByZone = new Dictionary<SpellZone, Vector3>();
             ListPlannedSegment = new List<PathSegment>();
             foreach (PathSegment PlannedSegment in Segments)
             {
@@ -55,7 +70,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (SegmentIndex < Segments.Count)
             {
                 KeepFrame();
-                if (Owner.CurrentHP <= 0 || Owner.Combat.Prone || Owner.Combat.Immobilized)
+                NoteOutsidePositions();
+                SpellZone NewBarringZone = GetNewBarringZone();
+                if (NewBarringZone != null)
+                {
+                    StopAtEdge(NewBarringZone);
+                }
+                else if (Owner.CurrentHP <= 0 || Owner.Combat.Prone || Owner.Combat.Immobilized)
                 {
                     StopWalking();
                 }
@@ -67,6 +88,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return base.Update(gameTime);
+        }
+
+        private void NoteOutsidePositions()
+        {
+            foreach (SpellZone ActiveZone in Fight.GetSpellZones())
+            {
+                if (!ActiveZone.ContainsPoint(Owner.Position, Frame))
+                {
+                    DicOutsidePositionByZone[ActiveZone] = ChunkOrigin.ModelWorld(Owner.Position, ChunkOrigin.Shift(Frame));
+                }
+            }
+        }
+
+        // The zone that keeps the mover out since it set off. Null when there is none.
+        private SpellZone GetNewBarringZone()
+        {
+            foreach (SpellZone ActiveZone in Fight.GetSpellZones())
+            {
+                if (ActiveZone.Bars(Owner) && !ListKnownBarringZone.Contains(ActiveZone))
+                {
+                    return ActiveZone;
+                }
+            }
+
+            return null;
+        }
+
+        // Ends the walk of a creature that a zone started to keep out as it walked in: it stands where it last was outside, not in the zone, which it could leave by the
+        // other side. One that was in the zone from the start stops where it is.
+        private void StopAtEdge(SpellZone BarringZone)
+        {
+            bool WalkedIn = IsWalking() && DicOutsidePositionByZone.ContainsKey(BarringZone) && BarringZone.ContainsPoint(Owner.Position, Frame);
+            StopWalking();
+            if (WalkedIn)
+            {
+                Vector3 OutsidePosition = DicOutsidePositionByZone[BarringZone];
+                ChunkCross.Settle(Owner, OutsidePosition.X, OutsidePosition.Z, OutsidePosition.Y);
+                Owner.Movement.SetPosition(Owner.Position);
+            }
         }
 
         // Ends the walk of a creature that pushes against something the path didn't know of, as a wall raised on the way, or a house a broken bridge passed over.

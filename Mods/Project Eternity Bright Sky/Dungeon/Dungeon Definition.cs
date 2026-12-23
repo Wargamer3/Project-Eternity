@@ -17,6 +17,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// the floors noEntryTbl names.
     /// Its random floors may hold trap circles, drawn as trap01.chr of dun/pack/maindat.pac, whose texture animations (TEX_ANIME of its info.cfg)
     /// come with the dungeon.
+    /// Each floor, and each back floor, has the list of the monsters it can hold (BtEnemyLayoutList, BtUraEnemyLayoutList); the boss's floor
+    /// takes its own from DungeonBossFloor.
     /// </summary>
     public class DungeonDefinition
     {
@@ -42,6 +44,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private List<MonsterTextureGroup> _ListTrapCircleTextureGroup;
         private List<DungeonBoxItemSet> _ListBackFloorBoxItemSet;
         private List<DungeonShop> _ListShop;
+        private List<DungeonMonsterSet> _ListFloorMonsterSet;
+        private List<DungeonMonsterSet> _ListBackFloorMonsterSet;
 
         public DungeonDefinition()
         {
@@ -63,6 +67,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _ListTrapCircleTextureGroup = new List<MonsterTextureGroup>();
             _ListBackFloorBoxItemSet = new List<DungeonBoxItemSet>();
             _ListShop = new List<DungeonShop>();
+            _ListFloorMonsterSet = new List<DungeonMonsterSet>();
+            _ListBackFloorMonsterSet = new List<DungeonMonsterSet>();
         }
 
         /// <summary>
@@ -82,6 +88,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _ListTrapCircleTextureGroup = new List<MonsterTextureGroup>();
             _ListBackFloorBoxItemSet = new List<DungeonBoxItemSet>();
             _ListShop = new List<DungeonShop>();
+            _ListFloorMonsterSet = new List<DungeonMonsterSet>();
+            _ListBackFloorMonsterSet = new List<DungeonMonsterSet>();
 
             FileStream FS = new FileStream(ContentPath + DungeonPath + FileExtension, FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
@@ -104,6 +112,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _ListTrapCircleTextureGroup = new List<MonsterTextureGroup>();
             _ListBackFloorBoxItemSet = new List<DungeonBoxItemSet>();
             _ListShop = new List<DungeonShop>();
+            _ListFloorMonsterSet = new List<DungeonMonsterSet>();
+            _ListBackFloorMonsterSet = new List<DungeonMonsterSet>();
             Load(BR);
         }
 
@@ -182,6 +192,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 _ListShop.Add(new DungeonShop(BR));
             }
+
+            int ListFloorMonsterSetCount = BR.ReadInt32();
+            for (int S = 0; S < ListFloorMonsterSetCount; ++S)
+            {
+                _ListFloorMonsterSet.Add(new DungeonMonsterSet(BR));
+            }
+
+            int ListBackFloorMonsterSetCount = BR.ReadInt32();
+            for (int S = 0; S < ListBackFloorMonsterSetCount; ++S)
+            {
+                _ListBackFloorMonsterSet.Add(new DungeonMonsterSet(BR));
+            }
         }
 
         public void Save(BinaryWriter BW)
@@ -259,6 +281,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ActiveShop.Save(BW);
             }
+
+            BW.Write(_ListFloorMonsterSet.Count);
+            foreach (DungeonMonsterSet ActiveSet in _ListFloorMonsterSet)
+            {
+                ActiveSet.Save(BW);
+            }
+
+            BW.Write(_ListBackFloorMonsterSet.Count);
+            foreach (DungeonMonsterSet ActiveSet in _ListBackFloorMonsterSet)
+            {
+                ActiveSet.Save(BW);
+            }
         }
 
         /// <summary>
@@ -327,6 +361,57 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The monsters a floor counted from 1 can hold, or null when the dungeon lists none for it.
+        /// </summary>
+        public DungeonMonsterSet GetFloorMonsterSet(int FloorNumber)
+        {
+            return GetMonsterSet(_ListFloorMonsterSet, FloorNumber);
+        }
+
+        /// <summary>
+        /// The same for the floor's back floor.
+        /// </summary>
+        public DungeonMonsterSet GetBackFloorMonsterSet(int FloorNumber)
+        {
+            return GetMonsterSet(_ListBackFloorMonsterSet, FloorNumber);
+        }
+
+        private static DungeonMonsterSet GetMonsterSet(List<DungeonMonsterSet> ListSet, int FloorNumber)
+        {
+            foreach (DungeonMonsterSet ActiveSet in ListSet)
+            {
+                if (ActiveSet.Floor == FloorNumber)
+                {
+                    return ActiveSet;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Every monster of the dungeon's floors, then of its back floors, each once.
+        /// </summary>
+        public List<string> GetAllMonsterPaths()
+        {
+            List<string> ListMonsterPath = new List<string>();
+            List<DungeonMonsterSet> ListAllSet = new List<DungeonMonsterSet>(_ListFloorMonsterSet);
+            ListAllSet.AddRange(_ListBackFloorMonsterSet);
+            foreach (DungeonMonsterSet ActiveSet in ListAllSet)
+            {
+                foreach (DungeonMonsterChoice ActiveMonster in ActiveSet.ListMonster)
+                {
+                    if (!ListMonsterPath.Contains(ActiveMonster.Path))
+                    {
+                        ListMonsterPath.Add(ActiveMonster.Path);
+                    }
+                }
+            }
+
+            return ListMonsterPath;
+        }
+
+        /// <summary>
         /// The clown's set for a floor counted from 1: the early one before the dividing floor, the late one from it on. Null when the dungeon
         /// has none.
         /// </summary>
@@ -350,9 +435,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The item the event script names by its game number, or null.
-        /// </summary>
-        /// <summary>
         /// The item shop of a number, or null.
         /// </summary>
         public DungeonShop GetShop(int Number)
@@ -368,6 +450,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return null;
         }
 
+        /// <summary>
+        /// The item the event script names by its game number, or null.
+        /// </summary>
         public DungeonBoxItem GetScriptItem(int ItemNumber)
         {
             foreach (DungeonScriptItem ActiveItem in _ListScriptItem)
@@ -375,6 +460,43 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (ActiveItem.Number == ItemNumber)
                 {
                     return ActiveItem.Item;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// An item of that kind and path in one of the dungeon's lists, which tells the model the game shows for it, or null.
+        /// </summary>
+        public DungeonBoxItem GetItemOfPath(DungeonBoxItem.BoxItemKinds Kind, string ItemPath)
+        {
+            List<DungeonBoxItem> ListKnownItem = new List<DungeonBoxItem>(_ListFirstSmallBoxItem);
+            foreach (DungeonScriptItem ActiveItem in _ListScriptItem)
+            {
+                ListKnownItem.Add(ActiveItem.Item);
+            }
+
+            foreach (DungeonBoxItemSet ActiveSet in _ListBoxItemSet)
+            {
+                ListKnownItem.AddRange(ActiveSet.ListItem);
+            }
+
+            foreach (DungeonBoxItemSet ActiveSet in _ListBackFloorBoxItemSet)
+            {
+                ListKnownItem.AddRange(ActiveSet.ListItem);
+            }
+
+            foreach (DungeonShop ActiveShop in _ListShop)
+            {
+                ListKnownItem.AddRange(ActiveShop.ListGoods);
+            }
+
+            foreach (DungeonBoxItem KnownItem in ListKnownItem)
+            {
+                if (KnownItem.Kind == Kind && KnownItem.Path == ItemPath)
+                {
+                    return KnownItem;
                 }
             }
 
@@ -447,7 +569,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Box item lists"),
+        [Browsable(false),
+        DisplayName("Box item lists"),
         Category("Treasure boxes"),
         Description("What the boxes of each floor can hold.")]
         public List<DungeonBoxItemSet> ListBoxItemSet
@@ -462,7 +585,41 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Shops"),
+        [Browsable(false),
+        DisplayName("Floor monsters"),
+        Category("Monsters"),
+        Description("The monsters each floor can hold. The boss's floor is not here. On the floors the game plays on a fixed map, the event script"
+            + " places the monsters: removing one it needs leaves it out of the scene.")]
+        public List<DungeonMonsterSet> ListFloorMonsterSet
+        {
+            get
+            {
+                return _ListFloorMonsterSet;
+            }
+            set
+            {
+                _ListFloorMonsterSet = value;
+            }
+        }
+
+        [Browsable(false),
+        DisplayName("Back floor monsters"),
+        Category("Monsters"),
+        Description("The monsters each floor's back floor can hold.")]
+        public List<DungeonMonsterSet> ListBackFloorMonsterSet
+        {
+            get
+            {
+                return _ListBackFloorMonsterSet;
+            }
+            set
+            {
+                _ListBackFloorMonsterSet = value;
+            }
+        }
+
+        [Browsable(false),
+        DisplayName("Shops"),
         Category("Town"),
         Description("The game's item shops by number (ItemShopList2), which its towns' talks open.")]
         public List<DungeonShop> ListShop
@@ -477,7 +634,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Back floor box item lists"),
+        [Browsable(false),
+        DisplayName("Back floor box item lists"),
         Category("Treasure boxes"),
         Description("What the boxes of each floor's back floor can hold.")]
         public List<DungeonBoxItemSet> ListBackFloorBoxItemSet
@@ -492,7 +650,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("First small box items"),
+        [Browsable(false),
+        DisplayName("First small box items"),
         Category("Treasure boxes"),
         Description("What the first small boxes put on a floor hold, in order, before the others draw from the floor's list.")]
         public List<DungeonBoxItem> ListFirstSmallBoxItem
@@ -507,7 +666,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Box areas"),
+        [Browsable(false),
+        DisplayName("Box areas"),
         Category("Placement"),
         Description("Where treasure boxes and monsters can stand on each map part.")]
         public List<DungeonBoxArea> ListBoxArea
@@ -539,7 +699,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Script items"),
+        [Browsable(false),
+        DisplayName("Script items"),
         Category("Events"),
         Description("The items the event script names by their game number.")]
         public List<DungeonScriptItem> ListScriptItem
@@ -554,7 +715,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Happy Clown items"),
+        [Browsable(false),
+        DisplayName("Happy Clown items"),
         Category("Events"),
         Description("What the Happy Clown's presents can hold, before and from the dividing floor.")]
         public List<DungeonClownItemSet> ListClownItemSet
@@ -569,7 +731,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Event models"),
+        [Browsable(false),
+        DisplayName("Event models"),
         Category("Events"),
         Description("The characters the event script loads, with their motions.")]
         public List<DungeonEventModel> ListEventModel
@@ -631,9 +794,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Atla"),
+        [Browsable(false),
+        DisplayName("Atla"),
         Category("Atla"),
-        Description("The dungeon's Atla table (AtraAppearData); an Atla's number is its line.")]
+        Description("The dungeon's Atla table (AtraAppearData); an Atla's number is its line, which the event script goes by:"
+            + " removing or moving one shifts the numbers of those after it.")]
         public List<DungeonAtla> ListAtla
         {
             get
@@ -646,7 +811,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Trap circle texture animations"),
+        [Browsable(false),
+        DisplayName("Trap circle texture animations"),
         Category("Trap circles"),
         Description("The TEX_ANIME groups of the trap circle's info.cfg (trap01.chr): the flickering curtain and the scrolling band.")]
         public List<MonsterTextureGroup> ListTrapCircleTextureGroup

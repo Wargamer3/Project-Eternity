@@ -89,7 +89,8 @@ namespace ProjectEternity.Core.Scene
         private void RestoreTargets()
         {
             Device.SetRenderTargets(ArrayPreviousTarget);
-            Device.Clear(Color.Black);
+            // A clear reaches outside of the viewport, where another player of a split screen has their picture. The finished one covers this viewport.
+            Device.Clear(ClearOptions.DepthBuffer | ClearOptions.Stencil, Color.Black, 1, 0);
             Device.Viewport = PreviousViewport;
         }
 

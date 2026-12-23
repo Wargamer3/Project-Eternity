@@ -28,20 +28,19 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
         /// </summary>
         private void InitializeComponent()
         {
-            this.pgItem = new System.Windows.Forms.PropertyGrid();
+            this.tcItem = new System.Windows.Forms.TabControl();
             this.mnuToolBar = new System.Windows.Forms.MenuStrip();
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuToolBar.SuspendLayout();
             this.SuspendLayout();
             //
-            // pgItem
+            // tcItem
             //
-            this.pgItem.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.pgItem.LineColor = System.Drawing.SystemColors.ControlDark;
-            this.pgItem.Location = new System.Drawing.Point(0, 24);
-            this.pgItem.Name = "pgItem";
-            this.pgItem.Size = new System.Drawing.Size(464, 637);
-            this.pgItem.TabIndex = 1;
+            this.tcItem.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tcItem.Location = new System.Drawing.Point(0, 24);
+            this.tcItem.Name = "tcItem";
+            this.tcItem.Size = new System.Drawing.Size(984, 537);
+            this.tcItem.TabIndex = 1;
             //
             // mnuToolBar
             //
@@ -49,7 +48,7 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
             this.tsmSave});
             this.mnuToolBar.Location = new System.Drawing.Point(0, 0);
             this.mnuToolBar.Name = "mnuToolBar";
-            this.mnuToolBar.Size = new System.Drawing.Size(464, 24);
+            this.mnuToolBar.Size = new System.Drawing.Size(984, 24);
             this.mnuToolBar.TabIndex = 0;
             this.mnuToolBar.Text = "menuStrip1";
             //
@@ -64,8 +63,8 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(464, 661);
-            this.Controls.Add(this.pgItem);
+            this.ClientSize = new System.Drawing.Size(984, 561);
+            this.Controls.Add(this.tcItem);
             this.Controls.Add(this.mnuToolBar);
             this.MainMenuStrip = this.mnuToolBar;
             this.Name = "ItemEditor";
@@ -79,7 +78,7 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
 
         #endregion
 
-        private System.Windows.Forms.PropertyGrid pgItem;
+        private System.Windows.Forms.TabControl tcItem;
         private System.Windows.Forms.MenuStrip mnuToolBar;
         private System.Windows.Forms.ToolStripMenuItem tsmSave;
     }

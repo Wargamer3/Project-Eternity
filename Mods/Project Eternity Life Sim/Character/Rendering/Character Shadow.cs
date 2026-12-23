@@ -202,10 +202,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             Matrix View;
             Vector3 Eye;
+            float FieldOfView = Camera3D.DefaultFieldOfView;
             if (HasCamera)
             {
                 View = Camera.View;
                 Eye = WorldAnchor.Render(Camera.CameraPosition3D);
+                FieldOfView = Camera.FieldOfView;
             }
             else
             {
@@ -222,7 +224,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Aspect = 1.6f;
             }
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, Aspect, 1f, 10000f);
             EnsureMaps(Device);
             float Ground;
             if (Body)
@@ -819,6 +821,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     if (Other.Life != null && Other.Life.Away != null && Other.Life.Away.Busy)
+                    {
+                        continue;
+                    }
+
+                    if (Other.SceneHold != null && Other.SceneHold.Opacity <= 0f)
                     {
                         continue;
                     }

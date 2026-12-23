@@ -109,9 +109,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ShowCursorRow();
         }
 
-        public void SelectCell(int CellIndex)
+        public void ShowCells(int CellCount, int SelectedCell)
         {
-            CursorIndex = CellIndex;
+            this.CellCount = CellCount;
+            CursorIndex = SelectedCell;
+            FirstVisibleRow = 0;
+            RowScrollbar.SetValue(0);
             ShowCursorRow();
         }
 
@@ -165,7 +168,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (CellCount > 0)
             {
                 Rectangle CursorCell = GetCellRectangle(CursorIndex, Ratio);
-                MenuHelper.DrawFingerIcon(g, new Vector2(CursorCell.X - CursorOffsetX * Ratio, CursorCell.Center.Y - 40 * Ratio));
+                MenuHelper.DrawFingerIcon(g, new Vector2(CursorCell.X - CursorOffsetX * Ratio, CursorCell.Center.Y - 40 * Ratio), 2 * Ratio);
             }
 
             RowScrollbar.Draw(g);

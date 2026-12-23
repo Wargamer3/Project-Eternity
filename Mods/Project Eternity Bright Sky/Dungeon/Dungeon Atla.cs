@@ -56,7 +56,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public override string ToString()
         {
-            return _Id + ": " + _Name;
+            string FloorText = "floor " + _Floor;
+            if (_Floor == UpperFloors)
+            {
+                FloorText = "upper half x" + _Count;
+            }
+            else if (_Floor == LowerFloors)
+            {
+                FloorText = "lower half x" + _Count;
+            }
+
+            return _Id + ": " + _Name + " (" + FloorText + ")";
         }
 
         #region Properties

@@ -1,7 +1,5 @@
 ﻿using System;
-using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -12,7 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly CardBook EditedBook;
         private readonly GameScreen CoveredScreen;
 
-        private Task<string> TypedProfile;
+        private LobbyKeyboard ProfileKeyboard;
 
         public EditBookProfileScreen(Player ActivePlayer, CardBook EditedBook, GameScreen CoveredScreen)
         {
@@ -25,19 +23,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
-            TypedProfile = KeyboardInput.Show("Book Profile", "Enter a profile for this book.", EditedBook.Profile);
+            ProfileKeyboard = new LobbyKeyboard("Book Profile", "Enter a profile for this book.");
+            ProfileKeyboard.Open(EditedBook.Profile);
         }
 
         public override void Update(GameTime gameTime)
         {
-            if (!TypedProfile.IsCompleted)
+            ProfileKeyboard.Update();
+            if (!ProfileKeyboard.IsClosed())
             {
                 return;
             }
 
-            if (TypedProfile.Result != null)
+            if (!ProfileKeyboard.WasCancelled())
             {
-                EditedBook.Profile = TypedProfile.Result.Trim();
+                EditedBook.Profile = ProfileKeyboard.GetText();
                 EditedBook.LastModification = DateTime.Now;
                 ActivePlayer.SaveLocally();
             }

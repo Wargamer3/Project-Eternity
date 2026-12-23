@@ -47,18 +47,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             WaterModel = null;
         }
 
+        /// <summary>
+        /// The ground has holes, by the river or by a pond.
+        /// </summary>
         public bool HasRiver
         {
             get
             {
-                return ListWaterPosition.Count > 0;
+                return ArrayHoleVertex.Length > 0;
             }
         }
 
         /// <summary>
-        /// The river changed.
+        /// The river or the pond changed.
         /// </summary>
-        public void SetRiver(VillageRiver River, Dictionary<int, VillageArea> DicRiverBed, Animated3DModel NewWaterModel)
+        public void SetRiver(VillageRiver River, Dictionary<int, VillageArea> DicRiverBed, Animated3DModel NewWaterModel, VillageArea PondMask, List<Matrix> ListPondWorld)
         {
             WaterModel = NewWaterModel;
             ListWaterPosition.Clear();
@@ -81,6 +84,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                             ListVertex.Add(new VertexPositionColor(Vector3.Transform(ActiveCorner, World), Color.Black));
                         }
                     }
+                }
+            }
+
+            foreach (Matrix ActiveWorld in ListPondWorld)
+            {
+                foreach (Vector3 ActiveCorner in PondMask.ListCorner)
+                {
+                    ListVertex.Add(new VertexPositionColor(Vector3.Transform(ActiveCorner, ActiveWorld), Color.Black));
                 }
             }
 

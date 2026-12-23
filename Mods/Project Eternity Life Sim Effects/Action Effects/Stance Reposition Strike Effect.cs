@@ -92,7 +92,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
             {
                 Weapon Attack = Character.Combat.GetStanceStrikeWeapon(StancePath);
-                EncounterStrike RepositioningStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, Attack.Name, null, false, false);
+                EncounterStrike RepositioningStrike = Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, Attack.Name, null, false);
                 if (RepositioningStrike != null)
                 {
                     Fight.StartSequence(new StrikeReposition(RepositioningStrike, DistanceFeet, AllowsThroughAttacker), Character);
@@ -127,7 +127,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlayerCharacter Target = Context.Target;
                 if (Context.Roll.Hit && Context.Roll.DamageDealt > 0 && Target.CurrentHP > 0)
                 {
-                    float Reach = PracticeMath.WeaponReach(Context.Attack) + PracticeMath.ToUnits(Character.Combat.ReachBonusFeet);
+                    float Reach = OverworldEncounter.GetMeleeReachUnits(Character, Target, Context.Attack);
                     Character.Combat.CombatEncounter.OfferCombatDisplacement(Character, Target, PracticeMath.ToUnits(DistanceFeet), Reach, AllowsThroughAttacker);
                 }
             }

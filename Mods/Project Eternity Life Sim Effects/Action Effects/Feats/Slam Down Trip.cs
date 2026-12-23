@@ -39,9 +39,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeDegree Degree = StrikeDegree.CriticalSuccess;
             if (!AutomaticCriticalTrip)
             {
-                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Reflex"));
+                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Reflex", "Trip"));
                 int Bonus = AthleticsManeuverRules.GetAthleticsModifier(SlamUser, SlamStrike.Context.Attack);
-                Degree = LifeSimCombatOperations.RollCheck(SlamUser, CheckEvent.CheckKinds.Skill, "Athletics", RandomHelper.Next(20) + 1, Bonus, Roll.UntypedPenalty, DC);
+                Degree = LifeSimCombatOperations.RollSkillCheckAgainst(SlamUser, Target, "Athletics", RandomHelper.Next(20) + 1, Bonus, Roll.UntypedPenalty, DC);
             }
 
             if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)

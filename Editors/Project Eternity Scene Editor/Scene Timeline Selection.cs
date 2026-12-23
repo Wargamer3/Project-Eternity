@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectEternity.Core.Scene;
 
 namespace ProjectEternity.Editors.SceneEditor
 {
@@ -171,24 +172,6 @@ namespace ProjectEternity.Editors.SceneEditor
             return new HashSet<SceneWorkbenchTrack>(DicTrackByEntry.Values);
         }
 
-        /// <summary>
-        /// The entries that start between two frames, the second one excluded.
-        /// </summary>
-        public SceneTimelineSelection GetPart(int FirstFrame, int EndFrame)
-        {
-            SceneTimelineSelection Part = new SceneTimelineSelection();
-            foreach (KeyValuePair<object, SceneWorkbenchTrack> SelectedEntry in DicTrackByEntry)
-            {
-                int EntryFrame = SelectedEntry.Value.GetFrame(SelectedEntry.Key);
-                if (EntryFrame >= FirstFrame && EntryFrame < EndFrame)
-                {
-                    Part.Add(SelectedEntry.Value, SelectedEntry.Key);
-                }
-            }
-
-            return Part;
-        }
-
         public int GetFirstFrame()
         {
             int FirstFrame = int.MaxValue;
@@ -212,18 +195,30 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// How many frames later the entries can go together and still fit in the scene. It is negative when one already goes past its end.
+        /// How many frames later the entries can go together and still start in the scene, or also end in it.
         /// </summary>
-        public int GetLargestMove(int SceneLength)
+        public int GetLargestMove(int SceneLength, bool KeepsClipEnds)
         {
             int LargestMove = int.MaxValue;
             foreach (KeyValuePair<object, SceneWorkbenchTrack> SelectedEntry in DicTrackByEntry)
             {
                 SceneWorkbenchTrack EntryTrack = SelectedEntry.Value;
-                LargestMove = Math.Min(LargestMove, EntryTrack.GetLastStart(SelectedEntry.Key, SceneLength) - EntryTrack.GetFrame(SelectedEntry.Key));
+                LargestMove = Math.Min(LargestMove, EntryTrack.GetLastStart(SelectedEntry.Key, SceneLength, KeepsClipEnds) - EntryTrack.GetFrame(SelectedEntry.Key));
             }
 
             return LargestMove;
+        }
+
+        /// <summary>
+        /// Brings the entries back to the nearest frame of their own box, or of a timeline that has that many frames.
+        /// </summary>
+        public void KeepInTimelines(int TimelineLength)
+        {
+            foreach (KeyValuePair<object, SceneWorkbenchTrack> SelectedEntry in DicTrackByEntry)
+            {
+                SceneEvent KeptEvent = (SceneEvent)SelectedEntry.Key;
+                KeptEvent.Frame = Math.Clamp(KeptEvent.Frame, 0, SelectedEntry.Value.GetTimelineLength(KeptEvent, TimelineLength) - 1);
+            }
         }
 
         public void Move(int FrameCount)
@@ -289,24 +284,15 @@ namespace ProjectEternity.Editors.SceneEditor
         /// <summary>
         /// Where the entries stand on each track, to find them again in another state of the scene.
         /// </summary>
-        public Dictionary<SceneWorkbenchTrack, List<int>> GetIndexes()
+        public List<SceneTrackPlaces> GetPlaces()
         {
-            Dictionary<SceneWorkbenchTrack, List<int>> DicListIndexByTrack = new Dictionary<SceneWorkbenchTrack, List<int>>();
+            List<SceneTrackPlaces> ListTrackPlaces = new List<SceneTrackPlaces>();
             foreach (SceneWorkbenchTrack EntryTrack in GetTracks())
             {
-                List<int> ListIndex = new List<int>();
-                for (int E = 0; E < EntryTrack.ListEntry.Count; E++)
-                {
-                    if (DicTrackByEntry.ContainsKey(EntryTrack.ListEntry[E]))
-                    {
-                        ListIndex.Add(E);
-                    }
-                }
-
-                DicListIndexByTrack.Add(EntryTrack, ListIndex);
+                ListTrackPlaces.Add(new SceneTrackPlaces(EntryTrack, this));
             }
 
-            return DicListIndexByTrack;
+            return ListTrackPlaces;
         }
     }
 }

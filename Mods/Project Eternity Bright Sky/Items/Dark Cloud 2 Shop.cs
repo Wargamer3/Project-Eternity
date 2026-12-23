@@ -27,13 +27,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly int Number;
         public readonly Currencies Currency;
+
+        /// <summary>
+        /// SHOP_SELL_MODE_DONY: a reward costs nothing.
+        /// </summary>
+        public readonly bool IsGift;
+        private readonly DonnyPrizes Prizes;
         private readonly List<int> ListShopItem;
         private readonly Dictionary<int, int> DicBuyPrice;
         private readonly Dictionary<int, int> DicSellPrice;
 
-        public DarkCloud2Shop(int Number, int Chapter, List<string> ListLoadError)
+        public DarkCloud2Shop(int Number, int Chapter, DonnyPrizes Prizes, List<string> ListLoadError)
         {
             this.Number = Number;
+            this.Prizes = Prizes;
+            IsGift = Number == DonnyPrizes.ShopNumber;
             ListShopItem = new List<int>();
             DicBuyPrice = new Dictionary<int, int>();
             DicSellPrice = new Dictionary<int, int>();
@@ -79,10 +87,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// CheckEventItem: what the shop has for the party now. The items the party can have only once are gone when it has them, the Shield Kit once one was
-        /// chosen this visit, and the ridepod's core is the one after the party's.
+        /// chosen this visit, and the ridepod's core is the one after the party's. Donny's goods go by the photographer's level.
         /// </summary>
         public List<int> GetGoods(DarkCloud2PartyGoods Party, bool IsShieldKitChosen)
         {
+            if (IsGift)
+            {
+                return Prizes.GetGoods();
+            }
+
             List<int> ListGoods = new List<int>();
             foreach (int ShopItem in ListShopItem)
             {
@@ -105,10 +118,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return ListGoods;
         }
 
+        /// <summary>
+        /// GetGhobi: Donny has a reward no more once the party took it.
+        /// </summary>
+        public void EndPurchase(int ItemNumber)
+        {
+            if (IsGift)
+            {
+                Prizes.Take(ItemNumber);
+            }
+        }
+
         public int GetBuyPrice(int ItemNumber, PartyBag Bag)
         {
             int Price;
-            if (!DicBuyPrice.TryGetValue(ItemNumber, out Price))
+            if (IsGift || !DicBuyPrice.TryGetValue(ItemNumber, out Price))
             {
                 return 0;
             }

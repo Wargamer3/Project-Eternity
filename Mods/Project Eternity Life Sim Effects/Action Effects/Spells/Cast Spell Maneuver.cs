@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<PlayerCharacter> ListChosenTarget;
 
         public CastSpellManeuver(CastableSpell SpellToCast, int ActionsSpent)
-            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), false, SpellToCast.CanTargetSelf(), SpellToCast.TargetsCorpse(ActionsSpent))
+            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), true, SpellToCast.CanTargetSelf(), SpellToCast.TargetsCorpse(ActionsSpent))
         {
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;
@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public CastSpellManeuver(CastableSpell SpellToCast, int ActionsSpent, List<PlayerCharacter> ListChosenTarget)
-            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), false, SpellToCast.CanTargetSelf(), SpellToCast.TargetsCorpse(ActionsSpent))
+            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), true, SpellToCast.CanTargetSelf(), SpellToCast.TargetsCorpse(ActionsSpent))
         {
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;
@@ -31,6 +31,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanUse(PlayerCharacter Character)
         {
+            // A spell cast on a weapon needs one it can be cast on.
+            if (SpellToCast.NeedsWeapon(ActionsSpent) && SpellToCast.GetWeaponChoices(Character.Combat.CombatEncounter.Fight, ActionsSpent).Count == 0)
+            {
+                return false;
+            }
+
             return SpellToCast.CanCast();
         }
 
@@ -55,8 +61,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The creatures the AI casts the spell at: the target, then the nearest other creatures the spell can target, of the side the target is on, up to the most the spell
-        // targets with these actions.
+        // The creatures the AI casts the spell at: the target, then the nearest other creatures the spell can target, of the side the target is on, or of the other side for
+        // a spell that needs one on each, up to the most the spell targets with these actions.
         public List<PlayerCharacter> GetAITargets(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
         {
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
@@ -68,11 +74,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int MaxTargets = SpellToCast.GetMaxTargets(ActionsSpent);
             bool TargetIsHostile = Fight.Relations.IsHostile(Character, Target);
+            bool TargetsBothSides = SpellToCast.TargetsBothSides(ActionsSpent);
             List<PlayerCharacter> ListOtherCreature = new List<PlayerCharacter>();
             foreach (PlayerCharacter Combatant in Fight.Bodies)
             {
                 bool SameSide = Fight.Relations.IsHostile(Character, Combatant) == TargetIsHostile;
-                if (Combatant != Target && Combatant.CurrentHP > 0 && SameSide && SpellToCast.CanTarget(Fight, Combatant, ActionsSpent))
+                if (Combatant != Target && Combatant.CurrentHP > 0 && SameSide != TargetsBothSides && SpellToCast.CanTarget(Fight, Combatant, ActionsSpent))
                 {
                     ListOtherCreature.Add(Combatant);
                 }

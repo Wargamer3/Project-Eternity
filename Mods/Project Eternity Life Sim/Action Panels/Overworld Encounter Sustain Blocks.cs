@@ -61,8 +61,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ActionMenuCursor = 0;
             HeightFeet = 0;
-            Encounter.Fight.LastResult = "Move up to " + SustainedSpell.SustainRules.MovedBlockCount + " blocks of " + SustainedSpell.CastSpell.Name + " "
-                + SustainedSpell.SustainRules.BlockMoveFeet + " feet, " + Order.ListBlockMove.Count + " moved.";
+            Encounter.Fight.ShowPrompt("Move up to " + SustainedSpell.SustainRules.MovedBlockCount + " blocks of " + SustainedSpell.CastSpell.Name + " "
+                + SustainedSpell.SustainRules.BlockMoveFeet + " feet, " + Order.ListBlockMove.Count + " moved.");
         }
 
         public override void DoUpdate(GameTime Time)
@@ -151,7 +151,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string MoveError = BlockBarrierRules.GetMoveError(Encounter.Fight, SustainedSpell, SustainedSpell.ListBarrier[0], ChosenMove, Order.ListBlockMove);
             if (MoveError.Length > 0)
             {
-                Encounter.Fight.LastResult = "It can't move there: " + MoveError;
+                Encounter.Fight.ShowPrompt("It can't move there: " + MoveError);
                 return;
             }
 

@@ -348,7 +348,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 if (Prize.Kind == DungeonBoxItem.BoxItemKinds.Weapon)
                 {
-                    ArrayGoods[P] = new ShopGoods(new OwnedWeapon(new Weapon(Prize.Path), false));
+                    ArrayGoods[P] = new ShopGoods(OwnedWeapon.CreateFresh(new Weapon(Prize.Path), false, Randomizer));
                 }
                 else if (Prize.Kind == DungeonBoxItem.BoxItemKinds.Attachment)
                 {

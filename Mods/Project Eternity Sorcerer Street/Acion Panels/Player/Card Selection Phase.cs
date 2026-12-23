@@ -450,10 +450,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     CardIndex = 6;
                 }
-                float CursorPositionX = (117f + 234f * CardIndex) * Constants.Width / 1920f;
 
-                MenuHelper.DrawFingerIcon(g, new Vector2(CursorPositionX, Constants.Height - Constants.Height / 6));
+                DrawHandCardCursor(g, CardIndex);
             }
+        }
+
+        public static void DrawHandCardCursor(CustomSpriteBatch g, int CardIndex)
+        {
+            Vector2 CursorOffset = new Vector2(188 * Constants.Width / 1920f, -6 * Constants.Height / 1080f);
+            MenuHelper.DrawFingerIcon(g, GetHandCardCenter(CardIndex) - CursorOffset, Constants.Height / 720f);
         }
 
         public virtual void DrawArrows(CustomSpriteBatch g)

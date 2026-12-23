@@ -160,7 +160,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int Count = 0;
             for (int C = 0; C < Size; ++C)
             {
-                if (ArrayItem[C] != null && ArrayItem[C].Definition == Definition)
+                if (ArrayItem[C] != null && ArrayItem[C].Definition.IsSameItem(Definition))
                 {
                     ++Count;
                 }
@@ -168,7 +168,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             foreach (QuickSlot ActiveSlot in ArrayQuickSlot)
             {
-                if (!ActiveSlot.IsEmpty && ActiveSlot.Definition == Definition)
+                if (!ActiveSlot.IsEmpty && ActiveSlot.Definition.IsSameItem(Definition))
                 {
                     Count += ActiveSlot.Count;
                 }
@@ -244,7 +244,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return true;
                 }
 
-                if (Copy.Definition.QuickSlotRule == Item.QuickSlotRules.Stacks && ActiveSlot.Definition == Copy.Definition && ActiveSlot.Count < QuickSlotStackLimit)
+                if (Copy.Definition.QuickSlotRule == Item.QuickSlotRules.Stacks && ActiveSlot.Definition.IsSameItem(Copy.Definition) && ActiveSlot.Count < QuickSlotStackLimit)
                 {
                     ++ActiveSlot.Count;
                     ArrayItem[Cell] = null;
@@ -268,7 +268,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             for (int C = 0; C < Size; ++C)
             {
-                if (ArrayItem[C] != null && ArrayItem[C].Definition == ActiveSlot.Definition)
+                if (ArrayItem[C] != null && ArrayItem[C].Definition.IsSameItem(ActiveSlot.Definition))
                 {
                     ArrayItem[C] = null;
                     ++ActiveSlot.Count;
@@ -337,7 +337,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Item.QuickSlotRules OccupantRule = ActiveSlot.Definition.QuickSlotRule;
-            if (HeldRule == Item.QuickSlotRules.Stacks && ActiveSlot.Definition == Held.Definition)
+            if (HeldRule == Item.QuickSlotRules.Stacks && ActiveSlot.Definition.IsSameItem(Held.Definition))
             {
                 if (ActiveSlot.Count >= QuickSlotStackLimit)
                 {
@@ -365,7 +365,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             for (int C = 0; C < Size; ++C)
             {
-                if (ArrayItem[C] != null && ArrayItem[C].Definition == Definition)
+                if (ArrayItem[C] != null && ArrayItem[C].Definition.IsSameItem(Definition))
                 {
                     ArrayItem[C] = null;
                     return true;
@@ -374,7 +374,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             for (int S = 0; S < QuickSlotCount; ++S)
             {
-                if (!ArrayQuickSlot[S].IsEmpty && ArrayQuickSlot[S].Definition == Definition)
+                if (!ArrayQuickSlot[S].IsEmpty && ArrayQuickSlot[S].Definition.IsSameItem(Definition))
                 {
                     SpendQuickSlot(S);
                     return true;
@@ -408,7 +408,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             for (int C = 0; C < Size; ++C)
             {
-                if (ArrayItem[C] != null && ArrayItem[C].Definition == Definition)
+                if (ArrayItem[C] != null && ArrayItem[C].Definition.IsSameItem(Definition))
                 {
                     ArrayItem[C] = null;
                     return true;

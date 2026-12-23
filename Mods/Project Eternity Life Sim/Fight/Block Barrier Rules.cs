@@ -60,7 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BlockBarrier.ReplaceSection(Move.Block, Move.Block.CreateMoved(Offset));
             foreach (PlayerCharacter Rider in ListRider)
             {
-                Rider.Movement.SetPosition(Rider.Position + Offset);
+                Rider.Movement.PlaceAt(Rider.Position + Offset);
                 Rider.Combat.Fall.Reset(Rider, Rider.Position.Z);
             }
         }
@@ -82,17 +82,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListRider;
         }
 
-        // The blocks of every spell of the fight farther from its user than the spell's range crumble, and a spell without a block left ends.
+        // The movable blocks of every spell of the fight farther from its user than the spell's range crumble, and a spell without a block left ends. Blocks that stay where
+        // they were raised don't depend on their user anymore.
         public static void CrumbleFarBlocks(Skirmish Fight)
         {
             foreach (SpellBarrier BlockBarrier in Fight.GetSpellBarriers())
             {
-                if (BlockBarrier.Form.Shape != SpellBarrierForm.Shapes.Blocks)
+                ActiveSpell BlockSpell = BlockBarrier.SourceSpell;
+                if (BlockBarrier.Form.Shape != SpellBarrierForm.Shapes.Blocks || BlockSpell.SustainRules.BlockMoveFeet == 0)
                 {
                     continue;
                 }
 
-                ActiveSpell BlockSpell = BlockBarrier.SourceSpell;
                 bool HasBlockLeft = false;
                 foreach (BarrierSection Block in BlockBarrier.ListSection)
                 {

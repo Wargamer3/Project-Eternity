@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
@@ -11,17 +12,27 @@ namespace ProjectEternity.GameScreens.RacingScreen
     /// the focused one in Text_Glow_Purple_Flash: Return to Menu, focused as it opens, and Retry under it. Up and down move the focus between them.
     /// Confirming either plays the pause menu's close interpolation, then Retry leaves the race for a new race of the same map, ships and settings,
     /// and Return to Menu leaves it for the menu under it, the quick race menu as the original loads it.
+    /// A race that was recorded adds Save Replay between them, which keeps the race as a replay to watch from the single player menu and stays open.
     /// </summary>
     public sealed class RacingRetryRacePopupScreen : GameScreen
     {
         private const string ReturnToMenuText = "Return to Menu";
         private const string RetryText = "Retry";
+        private const string SaveReplayText = "Save Replay";
+        private const string ReplaySavedText = "Replay Saved";
         private const float ButtonTextScale = 0.5f;
         private const float BandCentre = 0.5f;
         private const float ReturnToMenuCentre = (0.43946f + 0.48401f) / 2f;
         private const float RetryCentre = (0.50401f + 0.54272f) / 2f;
 
+        private enum ButtonChoices { ReturnToMenu, SaveReplay, Retry }
+
         private readonly RacingRaceResults Results;
+        private readonly List<ButtonChoices> ListChoice;
+        /// <summary>
+        /// The race's recording, null when the race records none.
+        /// </summary>
+        private readonly RaceReplayRecording Replay;
         private readonly RacingMenuCurve BackgroundAlphaCurve;
         private readonly RacingMenuCurve BandHeightCurve;
         private readonly RacingMenuCurve BandOpacityCurve;
@@ -31,7 +42,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
         private readonly RacingMenuArt Art;
         private float MaterialTime;
         private float InterpTime;
-        private bool IsRetryFocused;
+        private int FocusedIndex;
         private bool IsClosing;
 
         public RacingRetryRacePopupScreen(RacingRaceResults Results)
@@ -41,6 +52,15 @@ namespace ProjectEternity.GameScreens.RacingScreen
             RequireFocus = true;
             this.Results = Results;
             Art = Results.Race.MenuArt;
+            Replay = Results.Race.GetRecordedReplay();
+            ListChoice = new List<ButtonChoices>();
+            ListChoice.Add(ButtonChoices.ReturnToMenu);
+            if (Replay != null)
+            {
+                ListChoice.Add(ButtonChoices.SaveReplay);
+            }
+
+            ListChoice.Add(ButtonChoices.Retry);
 
             BackgroundAlphaCurve = new RacingMenuCurve().AddUserKey(0f, 0f, 12.35888f).AddKey(0.18129f, 1f);
             BandHeightCurve = new RacingMenuCurve().AddKey(-0.04885f, -0.1257f).AddUserKey(-0.0012f, -0.0046f, 3.4945f).AddKey(0.20468f, 0.2139f);
@@ -50,7 +70,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
             CloseInterp = new RacingPopupCloseInterp();
             MaterialTime = 0f;
             InterpTime = 0f;
-            IsRetryFocused = false;
+            FocusedIndex = 0;
             IsClosing = false;
         }
 
@@ -77,27 +97,43 @@ namespace ProjectEternity.GameScreens.RacingScreen
             if (InputHelper.InputUpPressed())
             {
                 Results.Sounds.PlayListMove(-1);
-                IsRetryFocused = !IsRetryFocused;
+                FocusedIndex = (FocusedIndex + ListChoice.Count - 1) % ListChoice.Count;
             }
             else if (InputHelper.InputDownPressed())
             {
                 Results.Sounds.PlayListMove(1);
-                IsRetryFocused = !IsRetryFocused;
+                FocusedIndex = (FocusedIndex + 1) % ListChoice.Count;
             }
             else if (InputHelper.InputConfirmPressed())
             {
                 InputHelper.ResetState();
-                Results.Sounds.PlaySceneOpened();
-                IsClosing = true;
-                InterpTime = 0f;
+                ConfirmFocusedChoice();
             }
+        }
+
+        private void ConfirmFocusedChoice()
+        {
+            if (ListChoice[FocusedIndex] == ButtonChoices.SaveReplay)
+            {
+                if (!Replay.IsSaved())
+                {
+                    Replay.SaveNewFile();
+                    Results.Sounds.PlaySceneOpened();
+                }
+
+                return;
+            }
+
+            Results.Sounds.PlaySceneOpened();
+            IsClosing = true;
+            InterpTime = 0f;
         }
 
         private void LeaveRace()
         {
             RemoveScreen(this);
             RemoveScreen(Results.Race);
-            if (IsRetryFocused)
+            if (ListChoice[FocusedIndex] == ButtonChoices.Retry)
             {
                 PushScreen(Results.Race.CreateRestartedRaceLoadingScreen());
             }
@@ -126,10 +162,35 @@ namespace ProjectEternity.GameScreens.RacingScreen
             Art.Begin(g, MaterialTime);
             RacingPopupBand.Draw(g, Art, BandCentre, BandHeight, MathHelper.Clamp(BandAlpha, 0f, 1f));
 
-            DrawButton(g, ReturnToMenuText, ReturnToMenuCentre, !IsRetryFocused, ButtonOpacity);
-            DrawButton(g, RetryText, RetryCentre, IsRetryFocused, ButtonOpacity);
+            float FirstCentre = (ReturnToMenuCentre + RetryCentre) / 2f - (ListChoice.Count - 1) * (RetryCentre - ReturnToMenuCentre) / 2f;
+            for (int C = 0; C < ListChoice.Count; ++C)
+            {
+                float ButtonCentre = FirstCentre + C * (RetryCentre - ReturnToMenuCentre);
+                DrawButton(g, GetButtonText(ListChoice[C]), ButtonCentre, C == FocusedIndex, ButtonOpacity);
+            }
+
             g.End();
             g.Begin(SpriteSortMode.Deferred, null);
+        }
+
+        private string GetButtonText(ButtonChoices Choice)
+        {
+            switch (Choice)
+            {
+                case ButtonChoices.ReturnToMenu:
+                    return ReturnToMenuText;
+
+                case ButtonChoices.SaveReplay:
+                    if (Replay.IsSaved())
+                    {
+                        return ReplaySavedText;
+                    }
+
+                    return SaveReplayText;
+
+                default:
+                    return RetryText;
+            }
         }
 
         private void DrawButton(CustomSpriteBatch g, string ButtonText, float CentreShare, bool HasFocus, float Opacity)

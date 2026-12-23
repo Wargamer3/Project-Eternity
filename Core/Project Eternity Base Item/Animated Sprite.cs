@@ -197,7 +197,16 @@ namespace ProjectEternity.Core.Item
 
         public void Draw(CustomSpriteBatch g, float Scale)
         {
-            g.Draw(ActiveSprite, Position, ArraySpriteSource[AnimationSpriteRealPosition], Color.White, 0, Origin, Scale, SpriteEffects.None, 0);
+            Rectangle FrameSource = ArraySpriteSource[AnimationSpriteRealPosition];
+            Vector2 FrameOrigin = Origin;
+            //Smooth enlarging also reads the pixels around the drawn area, which belong to the next frame of the sheet.
+            if (g.DefaultSampler == SamplerState.LinearClamp)
+            {
+                FrameSource.Inflate(-1, -1);
+                FrameOrigin -= Vector2.One;
+            }
+
+            g.Draw(ActiveSprite, Position, FrameSource, Color.White, 0, FrameOrigin, Scale, SpriteEffects.None, 0);
         }
 
         public void Draw(CustomSpriteBatch g, Vector2 Position, Color DrawingColor)

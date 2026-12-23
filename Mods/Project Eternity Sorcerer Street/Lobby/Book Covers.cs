@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Rendering;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -36,13 +37,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string[] ArrayPreviewPath = Directory.GetFiles(ArtworkRoot, "Surface 11.xnb", SearchOption.AllDirectories);
             Array.Sort(ArrayPreviewPath, StringComparer.Ordinal);
             List<Cover> ListCover = new List<Cover>();
+            IniFile IniCoverName = IniFile.ReadFromFile("Content/Sorcerer Street/Book Covers/Names.ini");
             foreach (string PreviewPath in ArrayPreviewPath)
             {
                 string ArtworkFolder = Path.GetDirectoryName(PreviewPath);
                 string CoverId = ArtworkFolder.Substring(ArtworkRoot.Length + 1).Replace(Path.DirectorySeparatorChar, '/');
                 ListCover.Add(new Cover
                 {
-                    Name = "Cover " + Path.GetFileName(ArtworkFolder),
+                    Name = IniCoverName.ReadField(CoverId, "Name"),
                     Model = CoverId,
                     Folder = "Sorcerer Street/Book Covers/" + CoverId,
                     UseEmbeddedArtwork = ListCover.Count == 0,
@@ -67,12 +69,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
             return 0;
-        }
-
-        public static void Select(CardBook Book, int CoverNumber)
-        {
-            Book.BookModel = Available[CoverNumber - 1].Model;
-            Book.LastModification = DateTime.UtcNow;
         }
 
         public const int SurfaceCount = 11;

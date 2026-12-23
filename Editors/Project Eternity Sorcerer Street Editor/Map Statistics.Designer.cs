@@ -42,6 +42,8 @@
             this.lblLowestDieRoll = new System.Windows.Forms.Label();
             this.txtLowestDieRoll = new System.Windows.Forms.NumericUpDown();
             this.btnSetLighting = new System.Windows.Forms.Button();
+            this.lblCardSeries = new System.Windows.Forms.Label();
+            this.cbCardSeries = new System.Windows.Forms.ComboBox();
             ((System.ComponentModel.ISupportInitialize)(this.txtTileWidth)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.txtTileHeight)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.txtMapWidth)).BeginInit();
@@ -72,11 +74,11 @@
             // 
             // btnAccept
             // 
-            this.btnAccept.Location = new System.Drawing.Point(536, 445);
+            this.btnAccept.Location = new System.Drawing.Point(536, 472);
             // 
             // btnClose
             // 
-            this.btnClose.Location = new System.Drawing.Point(626, 445);
+            this.btnClose.Location = new System.Drawing.Point(626, 472);
             // 
             // btnOpenTranslationFile
             // 
@@ -84,6 +86,8 @@
             // 
             // groupBox1
             // 
+            this.groupBox1.Controls.Add(this.cbCardSeries);
+            this.groupBox1.Controls.Add(this.lblCardSeries);
             this.groupBox1.Controls.Add(this.txtLowestDieRoll);
             this.groupBox1.Controls.Add(this.lblLowestDieRoll);
             this.groupBox1.Controls.Add(this.lblHigestDieRoll);
@@ -98,7 +102,7 @@
             this.groupBox1.Controls.Add(this.txtMagicAtStart);
             this.groupBox1.Location = new System.Drawing.Point(12, 386);
             this.groupBox1.Name = "groupBox1";
-            this.groupBox1.Size = new System.Drawing.Size(460, 76);
+            this.groupBox1.Size = new System.Drawing.Size(460, 103);
             this.groupBox1.TabIndex = 24;
             this.groupBox1.TabStop = false;
             this.groupBox1.Text = "Sorcerer Street";
@@ -248,6 +252,24 @@
             this.txtLowestDieRoll.Name = "txtLowestDieRoll";
             this.txtLowestDieRoll.Size = new System.Drawing.Size(45, 20);
             this.txtLowestDieRoll.TabIndex = 12;
+            // 
+            // lblCardSeries
+            // 
+            this.lblCardSeries.AutoSize = true;
+            this.lblCardSeries.Location = new System.Drawing.Point(6, 74);
+            this.lblCardSeries.Name = "lblCardSeries";
+            this.lblCardSeries.Size = new System.Drawing.Size(61, 13);
+            this.lblCardSeries.TabIndex = 13;
+            this.lblCardSeries.Text = "Card Series";
+            // 
+            // cbCardSeries
+            // 
+            this.cbCardSeries.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cbCardSeries.FormattingEnabled = true;
+            this.cbCardSeries.Location = new System.Drawing.Point(73, 71);
+            this.cbCardSeries.Name = "cbCardSeries";
+            this.cbCardSeries.Size = new System.Drawing.Size(170, 21);
+            this.cbCardSeries.TabIndex = 14;
             //
             // btnSetLighting
             //
@@ -263,7 +285,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(713, 478);
+            this.ClientSize = new System.Drawing.Size(713, 505);
             this.Controls.Add(this.btnSetLighting);
             this.Controls.Add(this.groupBox1);
             this.Name = "SorcererStreetMapStatistics";
@@ -319,5 +341,7 @@
         public System.Windows.Forms.NumericUpDown txtLowestDieRoll;
         private System.Windows.Forms.Label lblLowestDieRoll;
         private System.Windows.Forms.Button btnSetLighting;
+        private System.Windows.Forms.Label lblCardSeries;
+        public System.Windows.Forms.ComboBox cbCardSeries;
     }
 }

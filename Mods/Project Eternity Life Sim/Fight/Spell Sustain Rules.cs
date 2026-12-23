@@ -13,6 +13,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The options that become the one the spell was cast with, as another type for the damage it adds to Strikes, and those after which the spell ends.
         public readonly List<string> ListKeptChoice;
         public readonly List<string> ListEndingChoice;
+        // The options offered replace those the spell was cast with, as one power of a mantle changed for another: it gives what the new ones give
+        // (CastableSpell.ChangeOptions).
+        public bool ChangesOption;
         // The creature chosen, or the barrier placed, stands in the spell's zone, wherever its user is. Otherwise it is within the spell's reach from its user.
         public bool TargetsInZone;
         // How far a Sustain moves the spell's zone, in a straight line. 0 for a zone that stays.

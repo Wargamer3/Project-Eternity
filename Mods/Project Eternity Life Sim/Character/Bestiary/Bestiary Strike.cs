@@ -97,6 +97,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 PrintedWeapon.Visual = WeaponVisual.LoadModelGrip(Path.Combine("Content", "Life Sim", "Assets", "Models", "Weapons", _WeaponModel));
             }
+            else if (_Ranged && ShotWeaponCatalog.HasWeapon(_Name))
+            {
+                // One made of fire or of ice has no material, and is still held.
+                PrintedWeapon.Visual = ShotWeaponCatalog.GetWeapon(_Name).GetShownVisual().Copy();
+            }
+            else if (_Material.Length > 0)
+            {
+                PrintedWeapon.Visual = WeaponGroupLook.CreateNamedVisual(_Name);
+            }
             return PrintedWeapon;
         }
 

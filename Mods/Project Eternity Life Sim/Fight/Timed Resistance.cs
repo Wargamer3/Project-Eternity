@@ -12,16 +12,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly int Amount;
         // The material that ignores it. Empty for none.
         public readonly string ExceptMaterial;
-        public readonly PlayerCharacter EndTurnCreature;
-        public readonly bool EndsAtTurnStart;
+        public readonly SpellClock Clock;
 
-        public TimedResistance(string DamageTypes, int Amount, string ExceptMaterial, PlayerCharacter EndTurnCreature, bool EndsAtTurnStart)
+        public TimedResistance(string DamageTypes, int Amount, string ExceptMaterial, SpellClock Clock)
         {
             this.DamageTypes = DamageTypes;
             this.Amount = Amount;
             this.ExceptMaterial = ExceptMaterial;
-            this.EndTurnCreature = EndTurnCreature;
-            this.EndsAtTurnStart = EndsAtTurnStart;
+            this.Clock = Clock;
         }
 
         // The resistance against the damage type, or 0 when it doesn't count against it or the damage has the excepted material.

@@ -118,7 +118,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
             Weapon Bow = Character.Combat.GetStanceStrikeWeapon(StancePath);
-            if (Bow != null && Bow.WeaponType == Weapon.WeaponTypes.Range && Bow.FarRange > 0f && (Bow.Reload <= 0 || Character.Combat.Loaded))
+            if (Bow != null && Bow.WeaponType == Weapon.WeaponTypes.Range && Bow.FarRange > 0f && Bow.Load.IsReady())
             {
                 return Bow;
             }

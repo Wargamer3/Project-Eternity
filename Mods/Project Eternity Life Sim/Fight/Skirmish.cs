@@ -135,6 +135,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LogLine(Line, FollowUpDepth);
         }
 
+        // Shows the player what to choose, or why a choice can't be made, in place of the last result. The logs don't get it: nothing happened in the fight.
+        public void ShowPrompt(string Prompt)
+        {
+            _LastResult = Prompt;
+        }
+
         // Writes what the last action brought about, one step under it, and adds it to the last result.
         public void ReportOutcome(CombatLogLine Line)
         {
@@ -330,7 +336,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Roll = Rolls[B];
                 }
 
-                Body.Combat.Initiative = Roll + Body.Combat.Perception;
+                Body.Combat.Initiative = Roll + Body.Combat.Perception + Body.ActiveSpells.GetBonus("Status", RollNames.Initiative);
+                Body.ActiveSpells.EndSpellsForRoll(RollNames.Initiative);
                 Order.Add(Body);
             }
 
@@ -513,7 +520,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Who.ActiveSpells.EndSpellsAtTurnEnd();
             foreach (PlayerCharacter Combatant in Bodies)
             {
-                Combatant.ActiveSpells.EndTimedResistances(Who, false);
+                Combatant.ActiveSpells.EndTimedEffects(Who, false);
                 Combatant.Combat.EndTurnStanceEffects(Who);
                 Combatant.Combat.TickSourceConditions(Who, "SourceEnd");
                 Combatant.Combat.TickGrappleHolds(Who);
@@ -687,13 +694,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Who.Combat.ClearWeaponStrikeHistory();
             foreach (PlayerCharacter Combatant in Bodies)
             {
-                Combatant.ActiveSpells.EndTimedResistances(Who, true);
+                Combatant.ActiveSpells.EndTimedEffects(Who, true);
                 Combatant.Combat.StartTurnStanceEffects(Who);
             }
 
             ApplyZoneMoments(Who, LifeSimRequirement.SpellZoneTurnStartRequirementName);
             ApplyTargetMoments(Who, LifeSimRequirement.SpellTargetTurnStartRequirementName);
             ApplyBarrierUserMoments(Who);
+            foreach (ActiveSpell OwnSpell in Who.ActiveSpells.GetCastSpells())
+            {
+                if (OwnSpell.ActsOnUserTurnStart)
+                {
+                    ApplyUserTurnMoment(OwnSpell, LifeSimRequirement.SpellUserTurnStartRequirementName);
+                }
+            }
+
             ConditionRules.AttemptSourceTurnRecoverySaves(Who, this);
         }
 
@@ -702,11 +717,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (ActiveSpell OwnSpell in SpellUser.ActiveSpells.GetCastSpells())
             {
-                if (OwnSpell.ActsOnUserTurnEnd && OwnSpell.ListZone.Count > 0)
+                if (OwnSpell.ActsOnUserTurnEnd)
                 {
-                    OwnSpell.SourceCastableSpell.ApplyMomentIn(this, OwnSpell, OwnSpell.ListZone[0].GetArea(CombatFrame.FrameOf(SpellUser)),
-                        LifeSimRequirement.SpellUserTurnEndRequirementName, new List<EncounterSequence>());
+                    ApplyUserTurnMoment(OwnSpell, LifeSimRequirement.SpellUserTurnEndRequirementName);
                 }
+            }
+        }
+
+        private void ApplyUserTurnMoment(ActiveSpell OwnSpell, string MomentRequirementName)
+        {
+            if (OwnSpell.ListZone.Count > 0)
+            {
+                OwnSpell.SourceCastableSpell.ApplyMomentIn(this, OwnSpell, OwnSpell.ListZone[0].GetArea(CombatFrame.FrameOf(OwnSpell.SpellUser)), MomentRequirementName,
+                    new List<EncounterSequence>());
             }
         }
 
@@ -808,7 +831,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ActiveZone.RecordEntry(Mover, Round);
-                EncounterSequence StartedSequence = SourceCastableSpell.ApplyMoment(this, ActiveZone.SourceSpell, Mover, LifeSimRequirement.SpellZoneMoveStartRequirementName, false, null);
+                EncounterSequence StartedSequence = SourceCastableSpell.ApplyZoneMoment(this, ActiveZone, Mover, LifeSimRequirement.SpellZoneMoveStartRequirementName);
                 if (StartedSequence != null)
                 {
                     ListStartedSequence.Add(StartedSequence);
@@ -820,10 +843,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (SpellZone ActiveZone in GetSpellZones())
             {
-                if (ActiveZone.Contains(this, Creature) && !ActiveZone.HasActedThisTurn(Creature, Round, Turn))
+                CastableSpell SourceCastableSpell = ActiveZone.SourceSpell.SourceCastableSpell;
+                // A moment the spell does nothing at doesn't count for a zone that acts once per turn: it still acts at the turn's end.
+                if (ActiveZone.Contains(this, Creature) && !ActiveZone.HasActedThisTurn(Creature, Round, Turn) && SourceCastableSpell.HasSkillsForMoment(MomentRequirementName))
                 {
                     ActiveZone.RecordAction(Creature, Round, Turn);
-                    ActiveZone.SourceSpell.SourceCastableSpell.ApplyMoment(this, ActiveZone.SourceSpell, Creature, MomentRequirementName, false, ActiveZone.GetFollowedBarrier());
+                    SourceCastableSpell.ApplyZoneMoment(this, ActiveZone, Creature, MomentRequirementName);
                 }
             }
         }
@@ -831,7 +856,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Updates the creatures standing in each zone. A zone that affects the creatures inside gives its spell to those that enter it and that the spell can affect,
         // and takes it from those that leave it. The Spell Zone Enter moment runs for each creature that enters a zone, as often as the zone allows (once per round
         // unless it says otherwise), and the Spell Zone Leave moment for each creature that leaves one. A trail follows the creature that leaves it, and the squares
-        // of a zone the creatures that move through them (SpellZoneClearing).
+        // of a zone the creatures that move through them (SpellZoneClearing). Lines drawn from creature to creature break once they are too long.
         public void UpdateSpellZones()
         {
             List<PlayerCharacter> ListEntered = new List<PlayerCharacter>();
@@ -841,6 +866,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListEntered.Clear();
                 ListLeft.Clear();
                 ActiveSpell SourceSpell = ActiveZone.SourceSpell;
+                if (ActiveZone.Lines != null)
+                {
+                    BreakAnchorLines(ActiveZone);
+                    if (ActiveZone.Lines.ListLine.Count == 0)
+                    {
+                        SourceSpell.SpellUser.ActiveSpells.EndSpell(SourceSpell);
+                        continue;
+                    }
+                }
+
                 if (ActiveZone.Trail != null)
                 {
                     ActiveZone.Trail.Follow(SourceSpell.RoundsLeft);
@@ -849,7 +884,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActiveZone.UpdateCreaturesInside(this, ListEntered, ListLeft);
                 foreach (PlayerCharacter LeavingCreature in ListLeft)
                 {
-                    SourceSpell.SourceCastableSpell.ApplyMoment(this, SourceSpell, LeavingCreature, LifeSimRequirement.SpellZoneLeaveRequirementName, false);
+                    SourceSpell.SourceCastableSpell.ApplyZoneMoment(this, ActiveZone, LeavingCreature, LifeSimRequirement.SpellZoneLeaveRequirementName);
                     if (ActiveZone.AffectsCreaturesInside && SourceSpell.ListAffected.Contains(LeavingCreature))
                     {
                         SourceSpell.SpellUser.ActiveSpells.RemoveAffectedCreature(SourceSpell, LeavingCreature);
@@ -862,8 +897,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (!ActiveZone.IsRepeatedEntry(EnteringCreature, Round) && !ActiveZone.HasActedThisTurn(EnteringCreature, Round, Turn))
                     {
                         ActiveZone.RecordEntry(EnteringCreature, Round);
-                        ActiveZone.RecordAction(EnteringCreature, Round, Turn);
-                        SourceSpell.SourceCastableSpell.ApplyMoment(this, SourceSpell, EnteringCreature, LifeSimRequirement.SpellZoneEnterRequirementName, false);
+                        if (SourceSpell.SourceCastableSpell.HasSkillsForMoment(LifeSimRequirement.SpellZoneEnterRequirementName))
+                        {
+                            ActiveZone.RecordAction(EnteringCreature, Round, Turn);
+                            SourceSpell.SourceCastableSpell.ApplyZoneMoment(this, ActiveZone, EnteringCreature, LifeSimRequirement.SpellZoneEnterRequirementName);
+                        }
                     }
                 }
 
@@ -872,6 +910,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     SpellZoneClearing.FollowCreatures(this, ActiveZone);
                 }
             }
+        }
+
+        // Drops the lines of the zone whose anchors moved too far apart, and those that no longer lead to the spell user.
+        private void BreakAnchorLines(SpellZone LineZone)
+        {
+            int BrokenLineCount = LineZone.Lines.BreakLines();
+            if (BrokenLineCount == 0)
+            {
+                return;
+            }
+
+            CombatLogLine BreakLine = new CombatLogLine().AddNumber(BrokenLineCount);
+            if (BrokenLineCount == 1)
+            {
+                BreakLine.AddText(" line of ");
+            }
+            else
+            {
+                BreakLine.AddText(" lines of ");
+            }
+
+            BreakLine.AddAction(LineZone.SourceSpell.CastSpell.Name).AddText(" from ").AddCombatant(LineZone.SourceSpell.SpellUser);
+            if (BrokenLineCount == 1)
+            {
+                BreakLine.AddText(" breaks.");
+            }
+            else
+            {
+                BreakLine.AddText(" break.");
+            }
+
+            Report(BreakLine);
         }
 
         // The creature standing in the zone gets what the spell gives there, when the spell can affect it and the zone doesn't spare it. A spell that gives its effect
@@ -904,13 +974,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void ResetTurnState(PlayerCharacter Who)
         {
             Who.Combat.StrikesThisTurn = 0;
+            Who.Combat.ListHurtThisTurn.Clear();
             Who.Combat.Attacked = false;
             Who.Combat.FlourishUsed = false;
             Who.Combat.CircumstanceArmor = 0;
             Who.Combat.StanceResistanceFloor = 0;
             Who.Combat.StanceDefenseArmor = 0;
             ShieldBlock.Lower(Who);
-            Who.Combat.ReachBonusFeet = 0;
             bool LosesReaction = Who.Combat.LosesReaction();
             if (LosesReaction)
             {
@@ -920,14 +990,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Who.Combat.ReactionLeft = 1;
             }
-            if (LosesReaction || string.IsNullOrEmpty(Who.Combat.ExtraReaction))
-            {
-                Who.Combat.ExtraReactionLeft = 0;
-            }
-            else
-            {
-                Who.Combat.ExtraReactionLeft = 1;
-            }
+            Who.Combat.ExtraReactions.StartTurn(LosesReaction);
             for (int B = 0; B < Bodies.Count; B++)
             {
                 Bodies[B].Combat.ReleaseFrom(Who);
@@ -1400,7 +1463,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (CharacterReaction DefenseReaction in Defender.GetReactions())
             {
                 WriteDefensiveRollContext(Source, Defender, RollKind, Degree, Natural, UsesFortune);
-                if (HasReaction(Defender, DefenseReaction.ReactionName) && DefenseReaction.CanUse(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger)
+                if (DefenseReaction.IsAvailable(this) && DefenseReaction.CanUse(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger)
                     && (OverworldEncounter.GetManualUser(Defender) != null || DefenseReaction.IsWorthAI(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger)))
                 {
                     OfferedReaction = DefenseReaction;
@@ -1440,7 +1503,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 WriteDefensiveRollContext(Choice.Source, Defender, Choice.RollKind, Choice.Degree, Natural, Choice.UsesFortune);
                 ReactionTrigger Trigger = new ReactionTrigger(Choice.Source, Defender, "", null);
-                if (Choice.Reaction.CanUse(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger) && SpendReaction(Defender, Choice.ReactionName))
+                if (Choice.Reaction.CanUse(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger) && Choice.Reaction.Spend(this))
                 {
                     Choice.Reaction.Activate(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger, Choice.Reaction.GetCastTarget(this, Trigger));
                     Natural = LifeSimCharacterParams.GlobalParams.DefensiveRollContext.SelectedNatural;
@@ -1512,7 +1575,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return StartedLanding;
         }
 
-        // The other creatures are asked about the result of the creature's check (Check Result), as one that mocks its critical failure.
+        // The creatures are asked about the result of the creature's check (Check Result), as one that mocks its critical failure, itself last.
         public void OfferCheckResult(CheckEvent Check)
         {
             StartSequence(new EncounterCreatureReactionOffer(this, Check), Check.Creature);
@@ -1522,6 +1585,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void OfferGainedCondition(PlayerCharacter Creature, ActiveCondition GainedCondition)
         {
             StartSequence(new EncounterCreatureReactionOffer(this, Creature, GainedCondition), Creature);
+        }
+
+        // The creatures are asked about one that wakes after it was dying (Regains Consciousness), itself first.
+        public void OfferRegainedConsciousness(PlayerCharacter WakingCreature)
+        {
+            StartSequence(new EncounterCreatureReactionOffer(this, WakingCreature), WakingCreature);
+        }
+
+        // The creature another one touches can answer it (Touched), as with skin that poisons.
+        public void OfferTouch(PlayerCharacter TouchingCreature, PlayerCharacter TouchedCreature)
+        {
+            StartSequence(new EncounterCreatureReactionOffer(this, EncounterCreatureReactionOffer.CreatureMoments.Touches, TouchingCreature, TouchedCreature), TouchedCreature);
+        }
+
+        // The creature another one now holds can answer it (Grabbed), as with thorns.
+        public void OfferGrab(PlayerCharacter GrabbingCreature, PlayerCharacter GrabbedCreature)
+        {
+            StartSequence(new EncounterCreatureReactionOffer(this, EncounterCreatureReactionOffer.CreatureMoments.Grabs, GrabbingCreature, GrabbedCreature), GrabbedCreature);
         }
 
         /// <summary>
@@ -1548,7 +1629,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool HasReaction(PlayerCharacter Who, string Use)
         {
             return Who != null && Who.CurrentHP > 0 && !Who.Combat.LosesReaction()
-                && (Who.Combat.ReactionLeft > 0 || Who.Combat.ExtraReactionLeft > 0 && Who.Combat.ExtraReaction == Use);
+                && (Who.Combat.ReactionLeft > 0 || Who.Combat.ExtraReactions.HasLeft(Use));
         }
 
         public bool SpendReaction(PlayerCharacter Who, string Use)
@@ -1558,9 +1639,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (Who.Combat.ExtraReactionLeft > 0 && (Who.Combat.ExtraReaction == Use || Who.Combat.ExtraReaction == "Shield Block" && Use == "Shield Block"))
+            if (Who.Combat.ExtraReactions.Spend(Use))
             {
-                Who.Combat.ExtraReactionLeft--;
                 Who.Combat.ClearNextActionEffects();
                 return true;
             }
@@ -1643,7 +1723,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (Target.Combat.OffGuard || Target.Combat.Prone || Target.Combat.Grabbed)
+            if (Target.Combat.OffGuard || Target.Combat.Prone || Target.Combat.Grabbed || Target.Combat.HasFlagFrom(ConditionRules.OffGuardToSourceFlag, Attacker))
             {
                 return true;
             }
@@ -1660,6 +1740,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsFlanked(PlayerCharacter Target, PlayerCharacter Attacker)
         {
             if (Target == null || Attacker == null)
+            {
+                return false;
+            }
+
+            if (Target.Combat.HasFlag(ConditionRules.NeverFlankedFlag) || Attacker.Combat.HasFlagFrom(ConditionRules.CannotFlankSourceFlag, Target))
             {
                 return false;
             }

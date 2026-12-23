@@ -84,6 +84,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         const int TileSize = 256;
         const int StepSlots = 8;
+        // The dropped weapons that press the grass at once, the nearest to the eye.
+        const int WeaponSlots = 2;
         const float CrumbLife = 1.05f;
         const float CrumbGap = 8f;
         static GraphicsDevice GrassDevice;
@@ -416,6 +418,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Guard++;
             }
 
+            Slot = PressUnderWeapons(Maps, Eye, Slot);
             for (int N = 0; N < CrumbCount && Slot < StepSlots; N++)
             {
                 int Index = CrumbNext - 1 - N;
@@ -432,6 +435,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 WriteStep(Slot, WorldAnchor.Render(new Vector3(Mark.At.X, Mark.FeetY, Mark.At.Y)), Mark.Move, 22f, Life * 0.9f);
+                Slot++;
+            }
+
+            return Slot;
+        }
+
+        // Lays the grass down under the weapons on the ground, which it would hide. Returns the first slot left free.
+        static int PressUnderWeapons(IList<MapInfo> Maps, Vector3 Eye, int Slot)
+        {
+            const float WeaponReach = 30f;
+            const float WeaponStrength = 1.25f;
+            float NearestDistance = -1f;
+            for (int W = 0; W < WeaponSlots; W++)
+            {
+                // The nearest weapon that is farther than the one of the slot before.
+                float PreviousDistance = NearestDistance;
+                Vector3 NearestPlace = Vector3.Zero;
+                NearestDistance = GrassViewDistance * GrassViewDistance;
+                foreach (MapInfo ActiveMap in Maps)
+                {
+                    foreach (DroppedWeapon ActiveDrop in ActiveMap.ListDroppedWeapon)
+                    {
+                        Vector3 Place = ChunkOrigin.ModelWorld(ActiveDrop.Position, ChunkOrigin.Near(ActiveMap));
+                        float Distance = Vector3.DistanceSquared(Place, Eye);
+                        if (Distance > PreviousDistance && Distance < NearestDistance)
+                        {
+                            NearestDistance = Distance;
+                            NearestPlace = Place;
+                        }
+                    }
+                }
+
+                if (NearestDistance >= GrassViewDistance * GrassViewDistance)
+                {
+                    return Slot;
+                }
+
+                WriteStep(Slot, NearestPlace, Vector2.Zero, WeaponReach, WeaponStrength);
                 Slot++;
             }
 

@@ -10,13 +10,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Character;
         private ActiveSpell FormSpell;
         private readonly List<Weapon> ListFormWeapon;
-        private readonly Dictionary<Weapon, BattleFormAttack> DicAttackByWeapon;
+        private readonly Dictionary<Weapon, SpellUnarmedAttack> DicAttackByWeapon;
 
         public CharacterBattleForm(PlayerCharacter Character)
         {
             this.Character = Character;
             ListFormWeapon = new List<Weapon>();
-            DicAttackByWeapon = new Dictionary<Weapon, BattleFormAttack>();
+            DicAttackByWeapon = new Dictionary<Weapon, SpellUnarmedAttack>();
         }
 
         public bool HasForm()
@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListFormWeapon.Clear();
             DicAttackByWeapon.Clear();
-            foreach (BattleFormAttack FormAttack in Form.ListAttack)
+            foreach (SpellUnarmedAttack FormAttack in Form.ListAttack)
             {
                 Weapon FormWeapon = CreateWeapon(Form, FormAttack, AttackModifier);
                 ListFormWeapon.Add(FormWeapon);
@@ -66,7 +66,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Combat.RefreshSpeed();
         }
 
-        private static Weapon CreateWeapon(BattleForm Form, BattleFormAttack FormAttack, int AttackModifier)
+        private static Weapon CreateWeapon(BattleForm Form, SpellUnarmedAttack FormAttack, int AttackModifier)
         {
             DamageExpression Dice = PracticeMath.ParseDamage(FormAttack.DamageDice);
             int DiceCount = Dice.Count;
@@ -75,48 +75,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DiceCount *= 2;
             }
 
-            Weapon FormWeapon = new Weapon();
-            FormWeapon.Name = FormAttack.Name;
+            Weapon FormWeapon = FormAttack.CreateWeapon();
             FormWeapon.Damage = DiceCount + "d" + Dice.Faces + "+" + (Dice.Bonus + Form.DamageBonus);
-            FormWeapon.DamageType = FormAttack.DamageType;
-            FormWeapon.GroupName = FormAttack.Name;
-            FormWeapon.HandType = Weapon.HandTypes.OneHand;
-            FormWeapon.WeaponCategory = Weapon.WeaponCategories.Unarmed;
-            FormWeapon.WeaponType = Weapon.WeaponTypes.Melee;
-            FormWeapon.FarRange = Math.Max(5, Math.Max(FormAttack.ReachFeet, Form.ReachFeet)) * PracticeMath.FeetToMeters;
+            FormWeapon.FarRange = Math.Max(FormWeapon.FarRange, Form.ReachFeet * PracticeMath.FeetToMeters);
             FormWeapon.NearRange = FormWeapon.FarRange;
             FormWeapon.HasPrintedAttackBonus = true;
             FormWeapon.PrintedAttackBonus = AttackModifier;
-            FormWeapon.ListTraits = new List<Trait>();
-            FormWeapon.ListTraitsRelativePath.AddRange(FormAttack.ListTraitPath);
             return FormWeapon;
         }
 
-        // The damage the attack adds to a Strike made with it, such as persistent poison, magical and with its dice doubled when the form doubles them.
+        // The damage one of the form's attacks adds to a Strike made with it, such as persistent poison, with its dice doubled when the form doubles them.
         public void AddAttackDamage(Weapon Attack, List<DamagePacket> ListPacket)
         {
-            BattleFormAttack FormAttack;
-            if (!DicAttackByWeapon.TryGetValue(Attack, out FormAttack))
+            int DiceMultiplier = 1;
+            if (FormSpell.Form.DoublesDamageDice)
             {
-                return;
+                DiceMultiplier = 2;
             }
 
-            foreach (DamagePacket ExtraDamage in FormAttack.ListExtraDamage)
-            {
-                DamagePacket AddedDamage = new DamagePacket();
-                AddedDamage.Count = ExtraDamage.Count;
-                if (FormSpell.Form.DoublesDamageDice)
-                {
-                    AddedDamage.Count *= 2;
-                }
-
-                AddedDamage.Faces = ExtraDamage.Faces;
-                AddedDamage.Flat = ExtraDamage.Flat;
-                AddedDamage.Type = ExtraDamage.Type;
-                AddedDamage.When = ExtraDamage.When;
-                AddedDamage.IsMagical = true;
-                ListPacket.Add(AddedDamage);
-            }
+            DicAttackByWeapon[Attack].AddExtraDamage(ListPacket, DiceMultiplier);
         }
 
         public List<Weapon> GetWeapons()

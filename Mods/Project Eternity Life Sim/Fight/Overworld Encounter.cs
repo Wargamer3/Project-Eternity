@@ -118,8 +118,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // The stretch walked since the last check, and the reactions offered for the space the mover is leaving along it.
             public Vector3 StretchStart;
             public Vector3 StretchEnd;
-            public EncounterMovementReactions SpaceReactions;
-            public EncounterMovementReactions EnteredSpaceReactions;
+            public EncounterWatcherReactions SpaceReactions;
+            public EncounterWatcherReactions EnteredSpaceReactions;
 
             public MovementReactionState(PlayerCharacter Mover, bool ProvokesReactions, bool IsStride, bool IsLeap, bool WatchesEnteredSpaces, List<MovementContest> ListContest)
             {
@@ -163,7 +163,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Queue<ReactionStepChoice> PendingReactionStep;
         private readonly Queue<DefensiveRollChoice> PendingDefensiveRoll;
         private readonly List<EncounterSequence> ListActiveSequence;
-        // The swings of the Strikes waiting to reach their targets, counted down each frame.
+        // The swings of the Strikes waiting to reach their targets and the spells waiting to leave the hands, counted down each frame.
         private readonly List<StrikeContact> ListStrikeContact;
         private EncounterPairedMovement PairedMovement;
         private EncounterDecision PendingEncounterDecision;
@@ -179,6 +179,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool HasEnded => Ended;
         private UnarmedStrikePairPlayback ActiveStrikePair;
         private DisplacementChoice PendingDisplacement;
+        // The creature whose maneuver stopped on its target while its player chooses where the target goes.
+        private PlayerCharacter HeldManeuverUser;
         private EncounterJumpStep ActiveJump;
         private EncounterSurfaceStride ActiveSurfaceStride;
         private AirEndpoint HeldAirEndpoint;
@@ -278,13 +280,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActiveCharacter.Combat.CombatEncounter = this;
                 ActiveCharacter.Combat.EnteredStanceThisTurn = false;
                 ActiveCharacter.Combat.EnteredStanceAtInitiative = false;
+                WeaponGrip.TakeStartingGrip(ActiveCharacter);
+                WeaponLoading.Refill(ActiveCharacter);
                 ActiveCharacter.Combat.Fall.Reset(ActiveCharacter, ActiveCharacter.Position.Z);
                 ActiveCharacter.Animation.PrepareCombatClips();
-                ActiveCharacter.Combat.Focus.InterruptRefocus(ActiveCharacter);
+                ActiveCharacter.TimedActivity.Interrupt();
                 ActiveCharacter.AI.TurnBased = true;
                 ActiveCharacter.Orders.PushShortTerm(Objective);
                 DicCombatObjectiveByCharacter.Add(ActiveCharacter, Objective);
                 ArrayRolls[P] = RandomHelper.Next(20) + 1;
+            }
+
+            foreach (PlayerCharacter Combatant in ListCombatant)
+            {
+                Fight.Awareness.NoteInvisibleArrival(Fight, Combatant);
             }
 
             Fight.RollInitiative(ArrayRolls);
@@ -927,13 +936,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter Combatant in Fight.Bodies)
             {
-                if (IsManeuverTarget(Character, Combatant, Maneuver))
+                if (IsManeuverTarget(Character, Combatant, Maneuver) && !IsBarredAttack(Character, Capability, Combatant))
                 {
                     ListTarget.Add(Combatant);
                 }
             }
 
             return ListTarget;
+        }
+
+        // True when the capability is an attack a spell on the target keeps the character from, as a sanctuary.
+        private static bool IsBarredAttack(PlayerCharacter Character, CharacterCapability Capability, PlayerCharacter Target)
+        {
+            return Target.ActiveSpells.BarsAttacksOf(Character) && SaveEffect.HasTraitName(Capability.ListTraitsRelativePath, "Attack");
         }
 
         public bool UseManeuver(PlayerCharacter Character, CharacterCapability Capability, EncounterManeuver Maneuver, PlayerCharacter Target, int Cost)
@@ -943,7 +958,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Fight.LastResult = "Cannot use this maneuver now.";
                 return false;
             }
-            if (!Maneuver.CanUse(Character) || (Maneuver.NeedsTarget && !IsManeuverTarget(Character, Target, Maneuver)))
+            if (!Maneuver.CanUse(Character) || (Maneuver.NeedsTarget && (!IsManeuverTarget(Character, Target, Maneuver) || IsBarredAttack(Character, Capability, Target))))
             {
                 Fight.LastResult = "Cannot use this maneuver on this target.";
                 return false;
@@ -964,7 +979,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int ActivityAttackCount = GetActivityAttackCount(Character);
             CountActivityAction(Character);
-            Fight.StartSequence(new EncounterManeuverStart(this, Character, Maneuver, Target, ActivityAttackCount), Character);
+            Fight.StartSequence(new EncounterManeuverStart(this, Character, Capability, Maneuver, Target, ActivityAttackCount), Character);
             return true;
         }
 
@@ -985,12 +1000,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 case EncounterWeaponAction.Targets.Own:
                     AddHeldWeaponTargets(ListTarget, Character, Character, ActionRules);
+                    AddPrintedStrikeTargets(ListTarget, Character, ActionRules);
+                    break;
+
+                case EncounterWeaponAction.Targets.Carried:
+                    foreach (Weapon PutAwayWeapon in CarriedWeapons.GetPutAwayWeapons(Character))
+                    {
+                        EncounterWeaponTarget CarriedSelection = new EncounterWeaponTarget(Character, PutAwayWeapon, null, null);
+                        if (!IsInFlight(PutAwayWeapon) && ActionRules.CanSelect(Fight, Character, CarriedSelection))
+                        {
+                            ListTarget.Add(CarriedSelection);
+                        }
+                    }
                     break;
 
                 case EncounterWeaponAction.Targets.Held:
                     foreach (PlayerCharacter Combatant in Fight.Bodies)
                     {
-                        if (Combatant != Character && Combatant.CurrentHP > 0)
+                        if (Combatant != Character && Combatant.CurrentHP > 0 && !IsBarredAttack(Character, Capability, Combatant))
                         {
                             AddHeldWeaponTargets(ListTarget, Character, Combatant, ActionRules);
                         }
@@ -998,9 +1025,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     break;
 
                 case EncounterWeaponAction.Targets.Ground:
-                    // A dropped weapon lies in the chunk it fell in, which may be beside the character's, within a hand's reach.
-                    float HandReach = PracticeMath.ToUnits(5f + Character.Combat.ReachBonusFeet);
-                    foreach (MapInfo DropChunk in ChunkCross.ChunksNear(CombatFrame.FrameOf(Character), Character.Position, HandReach))
+                    // A dropped weapon lies in the chunk it fell in, which may be beside the character's.
+                    float GroundReachFeet = ActionRules.GroundReachFeet;
+                    if (GroundReachFeet <= 0f)
+                    {
+                        GroundReachFeet = MeleeReach.GetFeet(Character, null);
+                    }
+
+                    foreach (MapInfo DropChunk in ChunkCross.ChunksNear(CombatFrame.FrameOf(Character), Character.Position, PracticeMath.ToUnits(GroundReachFeet)))
                     {
                         foreach (DroppedWeapon Drop in DropChunk.ListDroppedWeapon)
                         {
@@ -1032,10 +1064,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void AddHeldWeaponTarget(List<EncounterWeaponTarget> ListTarget, PlayerCharacter Character, PlayerCharacter Holder, Weapon HeldWeapon, EncounterWeaponAction ActionRules)
         {
+            // No one can take a weapon worn on the hand.
+            if (ActionRules.Target == EncounterWeaponAction.Targets.Held && WeaponGrip.IsWorn(HeldWeapon))
+            {
+                return;
+            }
+
             if (Holder.Combat.IsHoldingWeapon(HeldWeapon))
             {
                 EncounterWeaponTarget Selection = new EncounterWeaponTarget(Holder, HeldWeapon, null, null);
                 if (ActionRules.CanSelect(Fight, Character, Selection))
+                {
+                    ListTarget.Add(Selection);
+                }
+            }
+        }
+
+        // A creature uses all its printed strikes, more than its hands hold.
+        private void AddPrintedStrikeTargets(List<EncounterWeaponTarget> ListTarget, PlayerCharacter Creature, EncounterWeaponAction ActionRules)
+        {
+            foreach (Weapon CreatureWeapon in FightRoll.WeaponsOf(Creature))
+            {
+                if (!CreatureWeapon.HasPrintedAttackBonus || Creature.Combat.IsHoldingWeapon(CreatureWeapon))
+                {
+                    continue;
+                }
+
+                EncounterWeaponTarget Selection = new EncounterWeaponTarget(Creature, CreatureWeapon, null, null);
+                if (ActionRules.CanSelect(Fight, Creature, Selection))
                 {
                     ListTarget.Add(Selection);
                 }
@@ -1053,7 +1109,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (AvailableTarget.Weapon == Selection.Weapon && AvailableTarget.Holder == Selection.Holder && AvailableTarget.Drop == Selection.Drop)
                 {
                     Character.Combat.SpendEncounterActions(Capability.ActionCost);
-                    ActionRules.Apply(this, Character, AvailableTarget);
+                    Fight.StartSequence(new EncounterWeaponActionStart(this, Character, Capability, ActionRules, AvailableTarget), Character);
                     return true;
                 }
             }
@@ -1068,7 +1124,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool PickUpDroppedWeapon(PlayerCharacter Character, EncounterWeaponTarget Selection)
         {
-            return Selection.DropChunk.PickUpDroppedWeapon(Character, Selection.Drop);
+            if (!Selection.DropChunk.PickUpDroppedWeapon(Character, Selection.Drop))
+            {
+                return false;
+            }
+
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant != Character)
+                {
+                    Combatant.ActiveSpells.PassWeaponSpells(Selection.Weapon, Character);
+                }
+            }
+
+            SpellConjuredWeapon.HurtHandler(Fight, Character, Selection.Weapon);
+            return true;
         }
 
         /// <summary>
@@ -1191,7 +1261,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Combat.SpendStealthyEncounterActions(GetActivityActionCost(Activity));
             Activity.UsedActionCount++;
             Character.Combat.ActivityAttackCount = GetActivityAttackCount(Character);
-            Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, RandomHelper.Next(20) + 1, StrikeName, null, UseLethalDamage, true);
+            Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, RandomHelper.Next(20) + 1, StrikeName, null, UseLethalDamage);
             Character.Combat.ActivityAttackCount = -1;
             return true;
         }
@@ -1332,10 +1402,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int S = 1; S <= Steps; S++)
             {
                 Vector3 Next = Target.Position + Direction * (StepDistance * S);
+                Next.Z = TraversalSurfaces.GetHeightAlong(Target, Landing, Next);
                 if (Target.Movement.PhysicsDriven)
                 {
-                    Target.Movement.Physics.GetJumpGround(Target, Next, out Next);
-                    ParkourHit Hit = Target.Movement.Physics.GetTraversalHit(Target, Landing, Next);
+                    ParkourHit Hit = Target.Movement.Physics.GetGroundTravelHit(Target, Landing, Next, null);
+                    Target.Movement.Physics.GetRestingPoint(Target, Next, out Next);
                     BlockingCombatant = GetPushBlockingCombatant(Target, Landing, Next, out float CombatantHit);
                     if (BlockingCombatant != null && (!Hit.Hit || CombatantHit <= Hit.Fraction))
                     {
@@ -1351,9 +1422,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    Vector3 GroundProbe = Next;
-                    GroundProbe.Z = Landing.Z;
-                    BlockingCombatant = GetGridPushBlocker(Target, Landing, GroundProbe, ListSolid, out HitSolid);
+                    BlockingCombatant = GetGridPushBlocker(Target, Landing, Next, ListSolid, out HitSolid);
                     if (BlockingCombatant != null || HitSolid || !GetDirectDisplacementLanding(Target, Target.Position, Next, out Next))
                     {
                         break;
@@ -1375,15 +1444,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PlayerCharacter BlockingCombatant = GetPushBlockingCombatant(Target, From, To, out float FirstHit);
             HitSolid = false;
-            From.Z += .1f;
-            To.Z += .1f;
+            // Only what reaches the part of the body above the height of a step stops it.
+            From.Z += PhysicsManager.CharacterStepHeight;
+            To.Z += PhysicsManager.CharacterStepHeight;
+            float SweptLength = PhysicsManager.CharacterLength - PhysicsManager.CharacterStepHeight;
             foreach (BoxVolume Solid in ListSolid)
             {
                 BoxVolume Expanded = Solid;
                 Expanded.Width += 2f * PhysicsManager.CharacterRadius;
                 Expanded.Length += 2f * PhysicsManager.CharacterRadius;
-                Expanded.Position.Z -= PhysicsManager.CharacterLength;
-                Expanded.Height += PhysicsManager.CharacterLength;
+                Expanded.Position.Z -= SweptLength;
+                Expanded.Height += SweptLength;
                 if (Expanded.Hits(From, Vector3.Lerp(From, To, FirstHit)))
                 {
                     HitSolid = true;
@@ -1472,6 +1543,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PendingDisplacement != null || FollowDisplacement != Vector3.Zero;
         }
 
+        // A maneuver made with the last action still lets its user choose where it moves its target, follow it, or take the Stride it won.
+        private bool IsOfferedMovement(PlayerCharacter Character)
+        {
+            return HasDisplacementChoice() || (Character.Combat.GrantedStrideFeet > 0 && !Character.Combat.Immobilized && !Character.Combat.Prone);
+        }
+
+        /// <summary>True while the player given chooses where a maneuver or a spell moves a creature.</summary>
+        public bool IsChoosingDisplacement(PlayerOverseer Player)
+        {
+            return HasDisplacementChoice() && GetManualUser(DisplacementChooser()) == Player;
+        }
+
         internal bool IsFollowingDisplacement()
         {
             return FollowDisplacement != Vector3.Zero;
@@ -1536,7 +1619,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
             PlayerCharacter PassThrough = null;
-            if (Choice.AllowsThroughChooser)
+            if (Choice.AllowsThroughChooser || GetDistanceAroundChooser(Choice, Destination) <= Choice.Distance + SpaceTolerance)
             {
                 PassThrough = Choice.Chooser;
             }
@@ -1554,6 +1637,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ClearDisplacementChoice();
             Fight.Report(new CombatLogLine().AddCombatant(Choice.Chooser).AddText(" moves ").AddCombatant(Choice.MovedCharacter).AddText("."));
             return true;
+        }
+
+        // How far the creature goes when it is led around its chooser. A straight line between two places beside the chooser always cuts through the chooser's space.
+        private static float GetDistanceAroundChooser(DisplacementChoice Choice, Vector3 Destination)
+        {
+            Vector3 ChooserPosition = CombatFrame.PositionSeenBy(Choice.MovedCharacter, Choice.Chooser);
+            Vector2 From = new Vector2(Choice.MovedCharacter.Position.X - ChooserPosition.X, Choice.MovedCharacter.Position.Y - ChooserPosition.Y);
+            Vector2 To = new Vector2(Destination.X - ChooserPosition.X, Destination.Y - ChooserPosition.Y);
+            float Turn = MathF.Abs(MathF.Atan2(From.X * To.Y - From.Y * To.X, Vector2.Dot(From, To)));
+
+            return Turn * Math.Max(From.Length(), To.Length());
         }
 
         internal bool FollowCombatDisplacement(PlayerCharacter Character)
@@ -1591,15 +1685,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Vector3 Start = Character.Position;
             Landing = Destination;
+            Landing.Z = TraversalSurfaces.GetHeightAlong(Character, Start, Destination);
             if (Character.Movement.PhysicsDriven)
             {
-                bool HasGround = Character.Movement.Physics.GetJumpGround(Character, Landing, out Landing);
-                if ((!HasGround && !CanFall) || !Character.Movement.Physics.IsTraversalStepClear(Character, Start, Landing, PassThrough))
+                ParkourHit Hit = Character.Movement.Physics.GetGroundTravelHit(Character, Start, Landing, PassThrough);
+                bool HasGround = Character.Movement.Physics.GetRestingPoint(Character, Landing, out Landing);
+                if ((!HasGround && !CanFall) || (Hit.Hit && Hit.Fraction < .999f))
                 {
                     return false;
                 }
             }
-            else if (!GetDirectDisplacementLanding(Character, Start, Destination, out Landing))
+            else if (!GetDirectDisplacementLanding(Character, Start, Landing, out Landing))
             {
                 return false;
             }
@@ -1636,8 +1732,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // Where a creature without a physics body ends when it is moved straight to the destination, which is at the height of the ground there. False when it couldn't
+        // walk there in a straight line. The navigation mesh is made of cells, so its path may be off by the size of one.
         private bool GetDirectDisplacementLanding(PlayerCharacter Character, Vector3 Start, Vector3 Destination, out Vector3 Landing)
         {
+            float ToleranceSquared = NavMeshLimits.CellSize * NavMeshLimits.CellSize;
             Landing = Start;
             Vector2 Displacement = new Vector2(Destination.X - Start.X, Destination.Y - Start.Y);
             if (Displacement.LengthSquared() < 1f)
@@ -1657,7 +1756,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Vector2 Offset = new Vector2(PathPoint.X - Start.X, PathPoint.Y - Start.Y);
                     float Projection = Vector2.Dot(Offset, Direction);
-                    if (Projection < Distance - 1f || (Offset - Direction * Projection).LengthSquared() > 1f)
+                    if (Projection < Distance - 1f || (Offset - Direction * Projection).LengthSquared() > ToleranceSquared)
                     {
                         return false;
                     }
@@ -1665,11 +1764,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Landing = PathPoint;
                 }
             }
-            return GroundController.IsAtGroundDestination(Landing, Destination, 1f);
+            Vector2 MissedDistance = new Vector2(Destination.X - Landing.X, Destination.Y - Landing.Y);
+            return MissedDistance.LengthSquared() <= ToleranceSquared && Math.Abs(Destination.Z - Landing.Z) <= PhysicsManager.CharacterStepHeight;
         }
 
         private void MoveDisplacedCombatant(PlayerCharacter Character, Vector3 Landing)
         {
+            Vector3 PreviousPlace = Character.Animation.GetWorldPlace();
             ReleaseGrapplesFrom(Character);
             FinishAirEndpoint(Character, true);
             if (Character.Combat.Flight != null)
@@ -1678,10 +1779,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Character.Movement.PhysicsDriven && Landing.Z < Character.Position.Z)
             {
-                Character.Combat.Fall.BeginDrop(Character, Character.Position.Z);
+                // The landing is as high as the last ground on the way: what it went down along a slope isn't a fall.
+                Character.Combat.Fall.BeginDrop(Character, Landing.Z);
             }
-            Character.Movement.SetPosition(Landing);
-            Character.WorldMatrix = Character.RotationMatrix * Matrix.CreateTranslation(Landing);
+            Character.Movement.PlaceAt(Landing);
+            Character.Animation.SlideFrom(PreviousPlace);
         }
 
         // A hostile target is one the character may act against, unlike the source of a charm; a creature that isn't hostile needs a maneuver that can target it.
@@ -1801,6 +1903,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void AddActiveSequence(EncounterSequence WaitingSequence)
         {
             ListActiveSequence.Add(WaitingSequence);
+        }
+
+        /// <summary>True while a Strike, a maneuver, a spell or another sequence of the rules still plays or waits for an answer.</summary>
+        public bool HasActiveSequence()
+        {
+            return ListActiveSequence.Count > 0;
+        }
+
+        /// <summary>True while a sequence other than this one still plays or waits for an answer.</summary>
+        public bool HasOtherActiveSequence(EncounterSequence PlayedSequence)
+        {
+            foreach (EncounterSequence ActiveSequence in ListActiveSequence)
+            {
+                if (ActiveSequence != PlayedSequence)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The swings go on; a swing that reached its target lets its Strike deal its damage.
@@ -2290,6 +2412,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Character.Combat.SpendEncounterActions(1);
+            if (DismissedSpell.ActsOnDismiss)
+            {
+                foreach (PlayerCharacter AffectedCreature in new List<PlayerCharacter>(DismissedSpell.ListAffected))
+                {
+                    DismissedSpell.SourceCastableSpell.ApplyMoment(Fight, DismissedSpell, AffectedCreature, LifeSimRequirement.SpellDismissRequirementName, true);
+                }
+            }
+
             Character.ActiveSpells.EndSpell(DismissedSpell);
             Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" dismissed ").AddAction(DismissedSpell.CastSpell.Name).AddText("."));
         }
@@ -2305,19 +2435,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            // The creature appears in the spell user's chunk, in whose frame its space was found.
+            // The space was found in the frame of the spell user's chunk.
             NavMapGameManager Manager = SpellUser.SharedMapContex.RootMapContainer;
             MapInfo SpellUserFrame = CombatFrame.FrameOf(SpellUser);
             PlayerCharacter Summoned = new PlayerCharacter(Creature, Manager.Content, Manager, SpellUserFrame);
             SpellUserFrame.Adopt(Summoned);
-            Summoned.Movement.SetPosition(SummonPosition);
+            Summoned.Movement.PlaceAt(SummonPosition);
             Summoned.Movement.Body.CanJump = true;
             Summoned.Movement.Body.CanWallRun = true;
             Summoned.AI.SeedBelief();
             Summoned.Init();
             Summoned.ActiveSpells.SummoningSpell = SummoningSpell;
             SummoningSpell.ListSummoned.Add(Summoned);
-            Fight.Spells.SummonCreature(SpellUser, Summoned, SummonPosition);
+            Fight.Spells.SummonCreature(SpellUser, Summoned, Summoned.Position);
             if (!Summoned.AI.HasAnyBehavior())
             {
                 Summoned.AI.InitAI();
@@ -2367,6 +2497,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Fight.Remove(Summoned);
+                Summoned.ActiveSpells.EndCastSpells();
                 Summoned.Combat.CombatEncounter = null;
                 Summoned.ActiveSpells.SummoningSpell = null;
                 if (Summoned.Movement.ResidentChunk != null)
@@ -2403,6 +2534,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Character.Combat.SpendEncounterActions(1);
+            if (SustainedSpell.SustainRules.ChangesOption)
+            {
+                SustainedSpell.SourceCastableSpell.ChangeOptions(Fight, SustainedSpell, Order.Choice);
+                return true;
+            }
+
             if (Order.Choice.Length > 0)
             {
                 SustainedSpell.TakeSustainChoice(Order.Choice);
@@ -2411,6 +2548,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" " + SustainedSpell.Sustain()));
             Fight.StartSequence(new EncounterSustain(this, SustainedSpell, Order), Character);
             return true;
+        }
+
+        // A spell that Sustains itself does so without an action or a choice, as the one time it can be Sustained in the turn.
+        public void SustainWithoutAction(ActiveSpell SustainedSpell)
+        {
+            if (!SustainedSpell.CanSustain() || !SustainedSpell.SpellUser.ActiveSpells.IsLasting(SustainedSpell))
+            {
+                return;
+            }
+
+            Fight.Report(new CombatLogLine().AddCombatant(SustainedSpell.SpellUser).AddText(" " + SustainedSpell.Sustain()));
+            Fight.StartSequence(new EncounterSustain(this, SustainedSpell, new SustainOrder()), SustainedSpell.SpellUser);
         }
 
         // What follows a Sustain once the spell acted again: a spell with a number of Sustains ends after the last, as does one Sustained with an option that ends it.
@@ -2513,25 +2662,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Flight.HoldForPhysics(Character, Physics);
         }
 
-        // The spells that last on the character end with the encounter, and its flights with them. The barriers that stay, as a wall of stone, become part of the world.
+        // The flights of the character end with the encounter, and so do the spells that don't outlast it. The barriers that stay, as a wall of stone, become part of the
+        // world.
         internal static void EndActiveSpells(PlayerCharacter Character)
         {
             Character.Combat.EndFlights();
             Character.ActiveSpells.LeavePermanentBarriers();
-            Character.ActiveSpells.Clear();
+            Character.ActiveSpells.EndFight();
         }
 
         /// <summary>
         /// Starts watching a move for the combatants that can react to it, allies as well as enemies, or contest it, enemies only.
         /// OpeningReactions gets the reactions offered as the move action starts, not played yet, or null when the move provokes none.
         /// </summary>
-        public void WatchMovement(PlayerCharacter Mover, bool ProvokesReactions, bool IsStride, bool IsLeap, out EncounterMovementReactions OpeningReactions)
+        public void WatchMovement(PlayerCharacter Mover, bool ProvokesReactions, bool IsStride, bool IsLeap, out EncounterWatcherReactions OpeningReactions)
         {
             WatchMovement(Mover, ProvokesReactions, IsStride, IsLeap, null, out OpeningReactions);
         }
 
         // IgnoredReactor: a creature the move doesn't provoke, as the one a spell user flies away from once it critically failed its save. Null for none.
-        public void WatchMovement(PlayerCharacter Mover, bool ProvokesReactions, bool IsStride, bool IsLeap, PlayerCharacter IgnoredReactor, out EncounterMovementReactions OpeningReactions)
+        public void WatchMovement(PlayerCharacter Mover, bool ProvokesReactions, bool IsStride, bool IsLeap, PlayerCharacter IgnoredReactor, out EncounterWatcherReactions OpeningReactions)
         {
             Mover.Combat.TookMoveAction = true;
             Mover.Combat.MoveActionsStarted++;
@@ -2581,7 +2731,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DicMovementReactionByMover.Add(Mover, State);
                 if (ProvokesReactions)
                 {
-                    OpeningReactions = new EncounterMovementReactions(this, Mover, State.Reacted, true, IsStride, IsLeap, LifeSimRequirement.OpponentMovementRequirementName);
+                    OpeningReactions = new EncounterWatcherReactions(this, Mover, State.Reacted, true, IsStride, IsLeap, LifeSimRequirement.OpponentMovementRequirementName);
                 }
             }
         }
@@ -2758,6 +2908,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!Fight.Spells.CanOccupySpace(Choice, ChosenPoint))
             {
                 Fight.LastResult = "Choose a free space you can see within " + Choice.DistanceFeet + " feet.";
+                if (Choice.MovedCreature != null)
+                {
+                    Fight.LastResult = "Something stands in the way of " + Choice.MovedCreature.Name + " there.";
+                }
+
                 return false;
             }
 
@@ -2911,7 +3066,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (State.SpaceReactions == null && State.LeftStartingSpace)
                 {
                     Mover.Position = State.Departure;
-                    State.SpaceReactions = new EncounterMovementReactions(this, Mover, State.Reacted, false, State.IsStride, State.IsLeap, LifeSimRequirement.OpponentMovementRequirementName);
+                    State.SpaceReactions = new EncounterWatcherReactions(this, Mover, State.Reacted, false, State.IsStride, State.IsLeap, LifeSimRequirement.OpponentMovementRequirementName);
                     Fight.StartSequence(State.SpaceReactions, Mover);
                     if (!State.SpaceReactions.IsComplete)
                     {
@@ -2926,12 +3081,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         return true;
                     }
 
-                    bool Interrupted = State.SpaceReactions.MovementInterrupted;
+                    bool Interrupted = State.SpaceReactions.IsInterrupted;
                     State.SpaceReactions = null;
                     if (Interrupted)
                     {
-                        Mover.Movement.SetPosition(State.Departure);
-                        Mover.WorldMatrix = Mover.RotationMatrix * Matrix.CreateTranslation(State.Departure);
+                        Mover.Movement.PlaceAt(State.Departure);
                         DicMovementReactionByMover.Remove(Mover);
                         CancelPlan(Mover);
                         if (IsHoldingFlight(Mover))
@@ -2954,7 +3108,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (State.WatchesEnteredSpaces)
                 {
                     Mover.Position = State.Departure;
-                    State.EnteredSpaceReactions = new EncounterMovementReactions(this, Mover, State.Reacted, false, State.IsStride, State.IsLeap, LifeSimRequirement.OpponentEntersSpaceRequirementName);
+                    State.EnteredSpaceReactions = new EncounterWatcherReactions(this, Mover, State.Reacted, false, State.IsStride, State.IsLeap, LifeSimRequirement.OpponentEntersSpaceRequirementName);
                     Fight.StartSequence(State.EnteredSpaceReactions, Mover);
                 }
             }
@@ -2965,7 +3119,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (State.WatchesEnteredSpaces && !State.FinalSpaceOffered && !IsMoving(Mover) && State.DistanceSinceDeparture > .01f)
             {
                 State.FinalSpaceOffered = true;
-                State.EnteredSpaceReactions = new EncounterMovementReactions(this, Mover, State.Reacted, false, State.IsStride, State.IsLeap, LifeSimRequirement.OpponentEntersSpaceRequirementName);
+                State.EnteredSpaceReactions = new EncounterWatcherReactions(this, Mover, State.Reacted, false, State.IsStride, State.IsLeap, LifeSimRequirement.OpponentEntersSpaceRequirementName);
                 Fight.StartSequence(State.EnteredSpaceReactions, Mover);
                 if (!State.EnteredSpaceReactions.IsComplete)
                 {
@@ -3131,7 +3285,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            SetContestPosition(Choice.Mover, Choice.Stop);
+            Choice.Mover.Movement.PlaceAt(Choice.Stop);
             DicMovementReactionByMover.Remove(Choice.Mover);
             CancelPlan(Choice.Mover);
             if (IsHoldingFlight(Choice.Mover))
@@ -3427,18 +3581,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Weapon HeldWeapon = Character.Combat.Weapon;
-            if (Character.Combat.IsHoldingWeapon(HeldWeapon) && Stance.GetRangeFeet(HeldWeapon) > 0f)
+            if (Character.Combat.IsHoldingWeapon(HeldWeapon) && Stance.GetReturningThrowRangeFeet(HeldWeapon) > 0f)
             {
                 ListWeapon.Add(HeldWeapon);
             }
             Weapon OffhandWeapon = Character.Combat.OtherWeapon;
-            if (OffhandWeapon != HeldWeapon && Character.Combat.IsHoldingWeapon(OffhandWeapon) && Stance.GetRangeFeet(OffhandWeapon) > 0f)
+            if (OffhandWeapon != HeldWeapon && Character.Combat.IsHoldingWeapon(OffhandWeapon) && Stance.GetReturningThrowRangeFeet(OffhandWeapon) > 0f)
             {
                 ListWeapon.Add(OffhandWeapon);
             }
             foreach (EncounterWeaponFlight ActiveFlight in ListWeaponFlight)
             {
-                if (ActiveFlight.Thrower == Character && Stance.GetRangeFeet(ActiveFlight.Weapon) > 0f)
+                if (ActiveFlight.Thrower == Character && Stance.GetReturningThrowRangeFeet(ActiveFlight.Weapon) > 0f)
                 {
                     ListWeapon.Add(ActiveFlight.Weapon);
                 }
@@ -3462,7 +3616,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            float RangeFeet = Stance.GetRangeFeet(Weapon);
+            float RangeFeet = Stance.GetReturningThrowRangeFeet(Weapon);
             if (RangeFeet <= 0f)
             {
                 return null;
@@ -3477,7 +3631,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Character.Combat.IsHoldingWeapon(Weapon))
             {
-                return new EncounterWeaponFlight(Character, Weapon, RangeFeet);
+                return new EncounterWeaponFlight(Character, Weapon, RangeFeet, true);
             }
             return null;
         }
@@ -3520,19 +3674,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return Fight.Strikes.MakeThrownStrike(Flight, Target, RandomHelper.Next(20) + 1, UseLethalDamage);
+            return Fight.Strikes.MakeThrownStrike(Flight, Target, RandomHelper.Next(20) + 1, new StrikeChoice(UseLethalDamage, string.Empty));
         }
 
         internal void CommitThrownStrike(EncounterWeaponFlight Flight, PlayerCharacter Target)
         {
+            CommitThrownWeapon(Flight, Target.Position, CombatFrame.FrameOf(Target), Target);
+        }
+
+        // OriginCreature: the creature at the point, or the thrower when no creature is there.
+        private void CommitThrownWeapon(EncounterWeaponFlight Flight, Vector3 Point, MapInfo PointFrame, PlayerCharacter OriginCreature)
+        {
             if (!ListWeaponFlight.Contains(Flight))
             {
-                Flight.Thrower.Combat.ReleaseThrownWeapon(Flight.Weapon);
+                Flight.LeaveHand();
                 ListWeaponFlight.Add(Flight);
             }
-            Flight.Origin = Target.Position;
-            Flight.OriginFrame = CombatFrame.FrameOf(Target);
-            Flight.OriginCreature = Target;
+
+            Flight.Origin = Point;
+            Flight.OriginFrame = PointFrame;
+            Flight.OriginCreature = OriginCreature;
+        }
+
+        // Throws the weapon in hand at something other than a creature, as a section of a barrier or a space where no one stands, once its Strike is rolled.
+        // The weapon flies to the point and lands there.
+        public void ThrowAtPoint(PlayerCharacter Character, Weapon ThrownWeapon, Vector3 Point, MapInfo PointFrame, bool HitsTarget)
+        {
+            Vector3 AimedPoint = CombatFrame.PointForCreature(Character, Point, PointFrame);
+            EncounterWeaponFlight Flight = WeaponThrow.CreateFlight(Character, ThrownWeapon);
+            CommitThrownWeapon(Flight, Point, PointFrame, Character);
+            FacePoint(Character, AimedPoint);
+            Vector3 AbsolutePoint = ChunkOrigin.ModelWorld(Point, ChunkOrigin.Shift(PointFrame));
+            float FlightSeconds = Character.Animation.ThrowWeaponAtPoint(ThrownWeapon, AbsolutePoint, Vector3.Distance(Character.Position, AimedPoint));
+            Fight.StartSequence(new EncounterWeaponLanding(this, Flight, HitsTarget, AddStrikeContact(FlightSeconds)), Character);
         }
 
         internal void FinishThrownWeapons(PlayerCharacter Character)
@@ -3543,12 +3717,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Flight.Thrower == Character)
                 {
                     ListWeaponFlight.RemoveAt(W);
-                    Flight.Finish();
+                    if (Flight.ReturnsAtTurnEnd)
+                    {
+                        Flight.Finish();
+                    }
+                    else
+                    {
+                        Flight.Land();
+                    }
                 }
             }
         }
 
-        public bool TryStrike(PlayerCharacter Character, bool UseLethalDamage = false)
+        // The Strike that threw the weapon at a creature is over: the weapon lands beside it, where the Strike left it.
+        public void LandThrownWeapon(EncounterWeaponFlight Flight, PlayerCharacter Target, bool HitsTarget)
+        {
+            if (!Flight.ReturnsAtTurnEnd)
+            {
+                Flight.Origin = Target.Position;
+                Flight.OriginFrame = CombatFrame.FrameOf(Target);
+            }
+
+            LandThrownWeapon(Flight, HitsTarget);
+        }
+
+        // The weapon falls to the ground at the end of its flight, or comes back to the hand when it always does that, or does it after a miss. One thrown in a returning throw stance waits there
+        // for the end of the turn.
+        public void LandThrownWeapon(EncounterWeaponFlight Flight, bool HitsTarget)
+        {
+            if (Flight.ReturnsAtTurnEnd || !ListWeaponFlight.Remove(Flight))
+            {
+                return;
+            }
+
+            if (Flight.Weapon.ReturnsAfterThrow || (!HitsTarget && Flight.Weapon.ReturnsAfterMiss))
+            {
+                Flight.Finish();
+            }
+            else
+            {
+                Flight.Land();
+            }
+        }
+
+        private bool IsInFlight(Weapon CarriedWeapon)
+        {
+            foreach (EncounterWeaponFlight ActiveFlight in ListWeaponFlight)
+            {
+                if (ActiveFlight.Weapon == CarriedWeapon)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool TryStrike(PlayerCharacter Character)
         {
             if (Character == null)
             {
@@ -3556,45 +3781,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return TryStrike(Character, Fight.NearestHostile(Character), UseLethalDamage);
+            return TryStrike(Character, Fight.NearestHostile(Character));
         }
 
-        public bool TryStrike(PlayerCharacter Character, PlayerCharacter Target, bool UseLethalDamage = false)
+        public bool TryStrike(PlayerCharacter Character, PlayerCharacter Target)
         {
-            return MakeEncounterStrike(Character, Target, UseLethalDamage, false);
+            return TryStrike(Character, Target, new StrikeChoice());
         }
 
-        public bool StrikeWithWeapon(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
+        public bool TryStrike(PlayerCharacter Character, PlayerCharacter Target, StrikeChoice Choice)
         {
-            return MakeEncounterStrike(Character, Target, false, false, Attack);
+            return MakeEncounterStrike(Character, Target, GetEncounterStrikeWeapon(Character), Choice);
         }
 
-        public bool UseEquippedStrike(PlayerCharacter Character, PlayerCharacter Target, bool UseLethalDamage)
+        public bool StrikeWithWeapon(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, StrikeChoice Choice)
         {
-            return MakeEncounterStrike(Character, Target, UseLethalDamage, true);
+            return MakeEncounterStrike(Character, Target, Attack, Choice);
         }
 
-        // A Strike with one of the attacks of the character's stance, or of its battle form.
-        public bool UseStanceStrike(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, bool UseLethalDamage)
+        public bool UseEquippedStrike(PlayerCharacter Character, PlayerCharacter Target, StrikeChoice Choice)
         {
-            if (Character.BattleForm.IsFormWeapon(Attack))
+            return MakeEncounterStrike(Character, Target, Character.Combat.CurrentWeapon(), Choice);
+        }
+
+        // A Strike with one of the attacks of the character's stance, of its battle form or of its body, or with a weapon in either hand.
+        public bool UseNamedStrike(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, StrikeChoice Choice)
+        {
+            if (Character.BattleForm.IsFormWeapon(Attack) || Character.UnarmedAttacks.GetWeapons().Contains(Attack) || Character.Combat.IsHoldingWeapon(Attack))
             {
-                return MakeEncounterStrike(Character, Target, UseLethalDamage, false, Attack);
+                return MakeEncounterStrike(Character, Target, Attack, Choice);
             }
 
             foreach (Weapon StanceWeapon in Character.Combat.GetStanceWeapons())
             {
                 if (Attack == StanceWeapon)
                 {
-                    return MakeEncounterStrike(Character, Target, UseLethalDamage, false, Attack);
+                    return MakeEncounterStrike(Character, Target, Attack, Choice);
                 }
             }
             return false;
         }
 
-        private bool MakeEncounterStrike(PlayerCharacter Character, PlayerCharacter Target, bool UseLethalDamage, bool UseEquippedWeapon, Weapon ChosenAttack = null)
+        private bool MakeEncounterStrike(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, StrikeChoice Choice)
         {
-            if (CanAct(Character) && !Character.Combat.HasStrikeAction())
+            if (CanAct(Character) && !Character.Combat.HasStrikeAction(Attack))
             {
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" has no action left this turn."));
                 return false;
@@ -3611,60 +3841,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            Weapon Attack = ChosenAttack;
-            if (Attack == null)
-            {
-                if (UseEquippedWeapon)
-                {
-                    Attack = Character.Combat.CurrentWeapon();
-                }
-                else
-                {
-                    Attack = GetEncounterStrikeWeapon(Character);
-                }
-            }
             if (Attack == null)
             {
                 Fight.LastResult = "No weapon equipped.";
                 return false;
             }
 
-            return MakeSwungStrike(Character, Target, Attack, 1, "", UseLethalDamage, false);
+            if (WeaponThrow.IsThrow(Character, Attack, Choice))
+            {
+                return Fight.Strikes.MakeThrownStrike(WeaponThrow.CreateFlight(Character, Attack), Target, RandomHelper.Next(20) + 1, Choice);
+            }
+
+            return MakeSwungStrike(Character, Target, Attack, 1, "", Choice, false);
         }
 
         // A Strike with the attack at a space the character guesses for a creature it can't detect (EncounterGuessedSpace): at the creature found there
         // within reach, with a DC 11 flat check before the roll, else at a zone there that damage clears, as a web, or a miss at an empty space. False when the
         // Strike wasn't made.
-        public bool StrikeGuessedSpace(PlayerCharacter Character, Vector3 Point, Weapon Attack, bool UseLethalDamage)
+        public bool StrikeGuessedSpace(PlayerCharacter Character, Vector3 Point, Weapon Attack, StrikeChoice Choice)
         {
-            if (!CanAct(Character) || !Character.Combat.HasStrikeAction() || !Fight.AllowsStrikeAction(Character) || Attack == null || !Character.Combat.AllowsStrike(Attack)
-                || Character.Combat.IsRestrained() || (Attack.Reload > 0 && !Character.Combat.Loaded))
+            if (!CanAct(Character) || !Character.Combat.HasStrikeAction(Attack) || !Fight.AllowsStrikeAction(Character) || Attack == null || !Character.Combat.AllowsStrike(Attack)
+                || Character.Combat.IsRestrained() || !Attack.Load.IsReady())
             {
                 Fight.LastResult = "Cannot Strike now.";
                 return false;
             }
 
-            if (!IsSpaceWithinStrikeReach(Character, Attack, Point))
+            if (!IsSpaceWithinStrikeReach(Character, Attack, Point, Choice))
             {
                 Fight.LastResult = "Choose a space within reach.";
                 return false;
             }
 
             PlayerCharacter GuessedCreature = EncounterGuessedSpace.GetCreatureInSpace(Fight, Character, Point);
-            if (GuessedCreature != null && CombatFrame.Distance(Character, GuessedCreature) <= GetStrikeReachUnits(Character, GuessedCreature, Attack)
-                && (Attack.WeaponType != Weapon.WeaponTypes.Range || !Fight.GetRangedCover(Character, GuessedCreature).Blocked))
+            if (GuessedCreature != null && CombatFrame.Distance(Character, GuessedCreature) <= GetStrikeReachUnits(Character, GuessedCreature, Attack, Choice)
+                && (!Attack.IsRangedStrike(Choice) || !Fight.GetRangedCover(Character, GuessedCreature).Blocked))
             {
-                return MakeSwungStrike(Character, GuessedCreature, Attack, 1, string.Empty, UseLethalDamage, true);
+                if (WeaponThrow.IsThrow(Character, Attack, Choice))
+                {
+                    return Fight.Strikes.MakeThrownStrike(WeaponThrow.CreateFlight(Character, Attack), GuessedCreature, RandomHelper.Next(20) + 1, Choice, true);
+                }
+
+                return MakeSwungStrike(Character, GuessedCreature, Attack, 1, string.Empty, Choice, true);
             }
 
+            bool HitsSquare = false;
             SpellZoneSquareTarget GuessedSquare = SpellZoneClearing.GetAttackedSquare(Fight, Point, CombatFrame.FrameOf(Character));
             if (GuessedSquare != null)
             {
-                SquareAttack.Strike(Fight, Character, GuessedSquare, Attack, Vector3.Distance(Character.Position, Point), RandomHelper.Next(20) + 1);
+                HitsSquare = SquareAttack.Strike(Fight, Character, GuessedSquare, Attack, Choice, Vector3.Distance(Character.Position, Point), RandomHelper.Next(20) + 1);
             }
             else
             {
-                Fight.Strikes.MissGuessedSpace(Character, Attack);
+                Fight.Strikes.MissGuessedSpace(Character, Attack, Choice);
+            }
+
+            if (WeaponThrow.IsThrow(Character, Attack, Choice))
+            {
+                ThrowAtPoint(Character, Attack, Point, CombatFrame.FrameOf(Character), HitsSquare);
+                return true;
             }
 
             FacePoint(Character, Point);
@@ -3675,7 +3910,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The Strike is rolled now and the attacker turns to the target and swings; its damage lands, and the target flinches or falls, when the swing reaches it.
         // In real time the others don't wait for a swing, so the damage lands at once. False when the Strike wasn't made.
         // AtGuessedSpace strikes a creature the character can't detect, at the space it guessed (StrikeGuessedSpace).
-        private bool MakeSwungStrike(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, int ActionCost, string Activity, bool UseLethalDamage, bool AtGuessedSpace)
+        private bool MakeSwungStrike(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, int ActionCost, string Activity, StrikeChoice Choice, bool AtGuessedSpace)
         {
             int ActionsBefore = Character.Combat.EncounterActionsLeft;
             float ContactSeconds = Character.Animation.GetWeaponStrikeContactSeconds(Attack, Target);
@@ -3689,11 +3924,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Target.Animation.HoldReactions(ContactSeconds);
             if (AtGuessedSpace)
             {
-                Fight.Strikes.MakeAtGuessedSpace(Character, Target, Attack, RandomHelper.Next(20) + 1, UseLethalDamage, Contact);
+                Fight.Strikes.MakeAtGuessedSpace(Character, Target, Attack, RandomHelper.Next(20) + 1, Choice, Contact);
             }
             else
             {
-                Fight.Strikes.MakeWithContact(Character, Target, Attack, RandomHelper.Next(20) + 1, ActionCost, Activity, UseLethalDamage, Contact);
+                Fight.Strikes.MakeWithContact(Character, Target, Attack, RandomHelper.Next(20) + 1, ActionCost, Activity, Choice, Contact);
             }
             if (Character.Combat.EncounterActionsLeft >= ActionsBefore)
             {
@@ -3707,6 +3942,114 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool HitsTarget = Fight.LastDegree == null || Fight.LastDegree == StrikeDegree.Success || Fight.LastDegree == StrikeDegree.CriticalSuccess;
             Character.Animation.PlayWeaponStrike(Attack, Target, HitsTarget);
             return true;
+        }
+
+        // The motion of a Strike made as part of another action or as a reaction, once it is rolled. A thrown weapon that comes back flies from where it is.
+        public StrikeContact StartStrikeMotion(StrikeContext Context, bool HitsTarget)
+        {
+            if (Context.ThrownWeapon == null)
+            {
+                return StartStrikeMotion(Context.Attacker, Context.Target, Context.Attack, HitsTarget);
+            }
+
+            FaceStrikeTarget(Context.Attacker, Context.Target);
+            return AddStrikeContact(Context.Attacker.Animation.ThrowReturningWeapon(Context.Attack, Context.Target, Context.Distance, HitsTarget));
+        }
+
+        // The attacker turns to its target and swings, shoots or throws.
+        public StrikeContact StartStrikeMotion(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, bool HitsTarget)
+        {
+            FaceStrikeTarget(Attacker, Target);
+            return AddStrikeContact(Attacker.Animation.PlayWeaponStrike(Attack, Target, HitsTarget));
+        }
+
+        // The moment a motion that starts now takes effect. In real time the others don't wait for it.
+        private StrikeContact AddStrikeContact(float ContactSeconds)
+        {
+            if (RealTime)
+            {
+                ContactSeconds = 0f;
+            }
+
+            StrikeContact Contact = new StrikeContact(ContactSeconds);
+            ListStrikeContact.Add(Contact);
+            return Contact;
+        }
+
+        // The spell user turns to what its spell is aimed at and makes the motion of the spell. Returns the moment the spell leaves its hands: at once in real time, where
+        // the others don't wait for it, and for a reaction, which answers what is already happening. A body that walks, falls, swims or sits keeps its motion.
+        public StrikeContact StartSpellMotion(CastableSpell SpellToCast, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext, bool IsReaction)
+        {
+            PlayerCharacter SpellUser = SpellToCast.SpellUser;
+            if (!JumpMotion.UsesGroundBody(SpellUser) || SpellUser.Movement.CurrentPose == Pose.MidAir || IsMoving(SpellUser))
+            {
+                return new StrikeContact(0d);
+            }
+
+            SpellToCast.FaceAim(ListTarget);
+            float ReleaseSeconds = SpellUser.Animation.PlaySpellCast(SpellCastMotion.GetMotion(SpellCastContext));
+            if (RealTime || IsReaction)
+            {
+                ReleaseSeconds = 0f;
+            }
+
+            StrikeContact Release = new StrikeContact(ReleaseSeconds);
+            ListStrikeContact.Add(Release);
+            return Release;
+        }
+
+        // The creature turns to the target of its maneuver and makes the motion of it. Returns the moment it reaches the target: at once in real time, where the others
+        // don't wait for it, and for a maneuver without a motion. A body that walks, falls, swims or sits keeps its motion.
+        public StrikeContact StartManeuverMotion(PlayerCharacter ManeuverUser, ManeuverMotion Motion, PlayerCharacter Target)
+        {
+            if (Motion == null || !JumpMotion.UsesGroundBody(ManeuverUser) || ManeuverUser.Movement.CurrentPose == Pose.MidAir || IsMoving(ManeuverUser))
+            {
+                return new StrikeContact(0d);
+            }
+
+            if (Target != null && Target != ManeuverUser)
+            {
+                FaceStrikeTarget(ManeuverUser, Target);
+            }
+
+            float ContactSeconds = ManeuverUser.Animation.PlayManeuver(Motion);
+            if (RealTime)
+            {
+                ContactSeconds = 0f;
+            }
+
+            StrikeContact Contact = new StrikeContact(ContactSeconds);
+            ListStrikeContact.Add(Contact);
+            return Contact;
+        }
+
+        // The maneuver took effect: a hand that took hold of its target keeps it, and one that moves its target waits on it while its player chooses where to.
+        public void FollowManeuverResult(PlayerCharacter ManeuverUser, ManeuverMotion Motion, PlayerCharacter Target)
+        {
+            if (Motion == null || Target == null)
+            {
+                return;
+            }
+
+            if (Target.Combat.IsHeldByHand(ManeuverUser))
+            {
+                ManeuverUser.Animation.KeepManeuverGrip(Motion);
+            }
+
+            if (!RealTime && PendingDisplacement != null && PendingDisplacement.Chooser == ManeuverUser)
+            {
+                HeldManeuverUser = ManeuverUser;
+                ManeuverUser.Animation.HoldManeuver();
+            }
+        }
+
+        private void ReleaseHeldManeuver()
+        {
+            if (HeldManeuverUser != null && PendingDisplacement == null)
+            {
+                HeldManeuverUser.Animation.ResumeManeuver();
+                HeldManeuverUser = null;
+            }
         }
 
         // The attacker turns to the target it strikes.
@@ -3940,7 +4283,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return MakeSwungStrike(Character, Target, Attack, Capability.ActionCost, Capability.Name, UseLethalDamage, false);
+            return MakeSwungStrike(Character, Target, Attack, Capability.ActionCost, Capability.Name, new StrikeChoice(UseLethalDamage, string.Empty), false);
         }
 
         /// <summary>
@@ -3959,10 +4302,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AddCapabilitiesNotKnown(ListCapability, ListSharedCapability, ListCharacterCapability);
-            Weapon Equipped = Character.Combat.CurrentWeapon();
-            if (Equipped != null && Equipped.ArrayCapability != null)
+            foreach (Weapon UsedWeapon in GetWeaponsInUse(Character))
             {
-                AddCapabilitiesNotKnown(ListCapability, Equipped.ArrayCapability, ListCharacterCapability);
+                // Its traits can give some.
+                UsedWeapon.EnsureTraits();
+                if (UsedWeapon.ArrayCapability != null)
+                {
+                    AddCapabilitiesNotKnown(ListCapability, UsedWeapon.ArrayCapability, new List<CharacterCapability>(ListCapability));
+                }
             }
 
             // Each carried item gives its own capabilities, such as every scroll casting the spell it holds.
@@ -4032,6 +4379,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // The attack of a battle form or the weapon in the main hand, then the one in the other hand.
+        private static List<Weapon> GetWeaponsInUse(PlayerCharacter Character)
+        {
+            List<Weapon> ListUsedWeapon = new List<Weapon>();
+            if (Character.Combat.CurrentWeapon() != null)
+            {
+                ListUsedWeapon.Add(Character.Combat.CurrentWeapon());
+            }
+
+            if (!Character.BattleForm.HasForm() && Character.Combat.OtherWeapon != Character.Combat.Weapon && Character.Combat.IsHoldingWeapon(Character.Combat.OtherWeapon))
+            {
+                ListUsedWeapon.Add(Character.Combat.OtherWeapon);
+            }
+
+            return ListUsedWeapon;
+        }
+
         private static void AddCapabilitiesNotKnown(List<CharacterCapability> ListCapability, IEnumerable<CharacterCapability> ListAddedCapability, List<CharacterCapability> ListCharacterCapability)
         {
             foreach (CharacterCapability AddedCapability in ListAddedCapability)
@@ -4082,8 +4446,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            Weapon Equipped = Character.Combat.CurrentWeapon();
-            return Equipped != null && Equipped.ArrayCapability != null && Array.IndexOf(Equipped.ArrayCapability, Capability) >= 0;
+            foreach (Weapon UsedWeapon in GetWeaponsInUse(Character))
+            {
+                if (UsedWeapon.GivesCapability(Capability))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -4212,19 +4583,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool IsStrikeTarget(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
         {
+            return IsStrikeTarget(Character, Target, Attack, new StrikeChoice());
+        }
+
+        public bool IsStrikeTarget(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, StrikeChoice Choice)
+        {
             if (Target == null || Attack == null || !Character.Combat.AllowsStrike(Attack) || !Fight.Bodies.Contains(Target) || Target.CurrentHP <= 0
                 || !EncounterAwareness.CanTarget(Fight, Character, Target))
             {
                 return false;
             }
-            if (!Fight.Relations.IsHostile(Character, Target) || ConditionRules.ForbidsHostileActionAgainst(Character, Target)
-                || CombatFrame.Distance(Character, Target) > GetStrikeReachUnits(Character, Target, Attack))
+            if (!Fight.Relations.IsHostile(Character, Target) || ConditionRules.ForbidsHostileActionAgainst(Character, Target) || Target.ActiveSpells.BarsAttacksOf(Character)
+                || CombatFrame.Distance(Character, Target) > GetStrikeReachUnits(Character, Target, Attack, Choice))
             {
                 return false;
             }
 
             // A ranged Strike needs a clear line through the world and the barriers; a melee one, no barrier that stops effects between them.
-            if (Attack.WeaponType == Weapon.WeaponTypes.Range)
+            if (Attack.IsRangedStrike(Choice))
             {
                 return !Fight.GetRangedCover(Character, Target).Blocked;
             }
@@ -4235,20 +4611,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The farthest the target's center can be for the Strike.
         public float GetStrikeReachUnits(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
         {
-            if (Attack.WeaponType == Weapon.WeaponTypes.Range)
+            return GetStrikeReachUnits(Character, Target, Attack, new StrikeChoice());
+        }
+
+        public float GetStrikeReachUnits(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, StrikeChoice Choice)
+        {
+            if (Attack.IsRangedStrike(Choice))
             {
-                return GetStrikeRange(Character, Attack);
+                return GetStrikeRange(Character, Attack, Choice);
             }
 
             return GetMeleeReachUnits(Character, Target, Attack);
         }
 
-        // The farthest the target's center can be for a melee Strike. The reach counts from the edge of the attacker's space to the edge of the target's,
+        // The farthest the target's center can be for a melee Strike, or for what the character does with its bare hands when the attack is null. The reach counts from the edge of the attacker's space to the edge of the target's,
         // which a creature larger than Medium extends, and it takes in the creatures diagonal to the attacker.
         // The margin keeps a target exactly at the reach within it despite rounding.
         public static float GetMeleeReachUnits(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
         {
-            return GetReachUnits(Character, Target, Attack.FarRange / PracticeMath.FeetToMeters + Character.Combat.ReachBonusFeet);
+            return GetReachUnits(Character, Target, MeleeReach.GetFeet(Character, Attack));
         }
 
         // The distance between the centers of two creatures within the reach of one, as a reach is counted: larger spaces add to it, and a diagonal neighbor
@@ -4271,12 +4652,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // True when a Medium creature standing on the point, in the frame of the character's chunk, would be within the Strike's reach or range:
         // a ranged Strike also needs a clear line to it.
-        public bool IsSpaceWithinStrikeReach(PlayerCharacter Character, Weapon Attack, Vector3 Point)
+        public bool IsSpaceWithinStrikeReach(PlayerCharacter Character, Weapon Attack, Vector3 Point, StrikeChoice Choice)
         {
             Vector3 Offset = Point - Character.Position;
             Offset.Z = 0f;
-            float Range = GetStrikeRange(Character, Attack);
-            if (Attack.WeaponType == Weapon.WeaponTypes.Range)
+            float Range = GetStrikeRange(Character, Attack, Choice);
+            if (Attack.IsRangedStrike(Choice))
             {
                 return Offset.Length() <= Range && RangedCover.HasClearSight(Character, Point);
             }
@@ -4287,7 +4668,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public float GetStrikeRange(PlayerCharacter Character, Weapon Attack)
         {
-            float RangeFeet = Attack.FarRange / PracticeMath.FeetToMeters;
+            return GetStrikeRange(Character, Attack, new StrikeChoice());
+        }
+
+        public float GetStrikeRange(PlayerCharacter Character, Weapon Attack, StrikeChoice Choice)
+        {
+            if (Choice.ThrowsWeapon)
+            {
+                return PracticeMath.MaximumRangeUnits(WeaponThrow.GetRangeFeet(Character, Attack), Character.Combat.FarShot);
+            }
+
             if (Attack.WeaponType == Weapon.WeaponTypes.Range)
             {
                 Attack.EnsureTraits();
@@ -4298,7 +4688,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Fight.GetRangeIncrement(Character, Attack) * 6f;
             }
             // The margin keeps a target exactly at the reach within it despite rounding, as for a ranged weapon.
-            return PracticeMath.ToUnits(RangeFeet + Character.Combat.ReachBonusFeet) + .01f;
+            return PracticeMath.ToUnits(MeleeReach.GetFeet(Character, Attack)) + .01f;
         }
 
         /// <summary>
@@ -4332,12 +4722,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// The weapon the AI strikes the target with now, or null when none reaches it. The attack of a stance, a form or the bare hands is used as it is.
-        /// Among the weapons in hand, a melee weapon that reaches comes first, then a ranged weapon within its first range increment.
+        /// The weapon the AI strikes the target with now, or null when none reaches it: its usual one, or a stronger attack of its body, as claws a spell gives.
         /// </summary>
         public Weapon GetAIStrikeWeapon(PlayerCharacter Character, PlayerCharacter Target)
         {
-            List<Weapon> ListHeldWeapon = FightRoll.WeaponsOf(Character);
+            Weapon StrongestAttack = GetAIUsualStrikeWeapon(Character, Target);
+            foreach (Weapon BodyAttack in Character.UnarmedAttacks.GetAIWeapons())
+            {
+                if (IsStrikeTarget(Character, Target, BodyAttack) && SpellStrikeEstimate.IsStrongerAIAttack(Fight, Character, BodyAttack, StrongestAttack, Target))
+                {
+                    StrongestAttack = BodyAttack;
+                }
+            }
+
+            return StrongestAttack;
+        }
+
+        // The attack of a stance, a form or the bare hands is used as it is. Among the weapons in hand, a melee weapon that reaches comes first, then a ranged weapon
+        // within its first range increment.
+        private Weapon GetAIUsualStrikeWeapon(PlayerCharacter Character, PlayerCharacter Target)
+        {
+            List<Weapon> ListHeldWeapon = GetReadyWeapons(Character);
             Weapon EncounterWeapon = GetEncounterStrikeWeapon(Character);
             if (!ListHeldWeapon.Contains(EncounterWeapon))
             {
@@ -4349,18 +4754,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
+            // Of a pair of the same weapon, one that hasn't attacked yet this turn comes first, as the second of twin blades.
+            Weapon MeleeWeapon = null;
             foreach (Weapon HeldWeapon in ListHeldWeapon)
             {
-                if (HeldWeapon.WeaponType != Weapon.WeaponTypes.Range && IsStrikeTarget(Character, Target, HeldWeapon))
+                if (HeldWeapon.WeaponType == Weapon.WeaponTypes.Range || !IsStrikeTarget(Character, Target, HeldWeapon))
                 {
-                    return HeldWeapon;
+                    continue;
                 }
+
+                if (MeleeWeapon == null || (HeldWeapon.IsSameTypeAs(MeleeWeapon) && Character.Combat.HasAttackedWith(MeleeWeapon) && !Character.Combat.HasAttackedWith(HeldWeapon)))
+                {
+                    MeleeWeapon = HeldWeapon;
+                }
+            }
+
+            if (MeleeWeapon != null)
+            {
+                return MeleeWeapon;
             }
 
             foreach (Weapon HeldWeapon in ListHeldWeapon)
             {
                 if (HeldWeapon.WeaponType == Weapon.WeaponTypes.Range && IsStrikeTarget(Character, Target, HeldWeapon)
-                    && CombatFrame.Distance(Character, Target) <= Fight.GetRangeIncrement(Character, HeldWeapon))
+                    && CombatFrame.Distance(Character, Target) <= Fight.GetRangeIncrement(Character, HeldWeapon) && WeaponLoading.CanFireAgain(Fight, Character, HeldWeapon))
                 {
                     return HeldWeapon;
                 }
@@ -4369,13 +4786,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
-        /// <summary>
-        /// The weapon the AI moves into position for when nothing reaches its target: the weapon in hand with the best attack bonus, a ranged weapon on a tie
-        /// because it strikes from farther. The attack of a stance, a form or the bare hands is used as it is.
-        /// </summary>
-        public static Weapon GetAIApproachWeapon(PlayerCharacter Character)
+        // The weapons the character can Strike with now, without one it carries out of its hands: a creature uses all its printed strikes.
+        private static List<Weapon> GetReadyWeapons(PlayerCharacter Character)
         {
-            List<Weapon> ListHeldWeapon = FightRoll.WeaponsOf(Character);
+            List<Weapon> ListReadyWeapon = FightRoll.WeaponsOf(Character);
+            foreach (Weapon PutAwayWeapon in CarriedWeapons.GetPutAwayWeapons(Character))
+            {
+                ListReadyWeapon.Remove(PutAwayWeapon);
+            }
+
+            return ListReadyWeapon;
+        }
+
+        /// <summary>
+        /// The weapon the AI moves into position for when nothing reaches its target: its usual one, or a stronger attack of its body than a melee weapon.
+        /// </summary>
+        public Weapon GetAIApproachWeapon(PlayerCharacter Character)
+        {
+            Weapon ApproachWeapon = GetAIUsualApproachWeapon(Character);
+            if (ApproachWeapon != null && ApproachWeapon.WeaponType == Weapon.WeaponTypes.Range)
+            {
+                return ApproachWeapon;
+            }
+
+            return SpellStrikeEstimate.GetAIStrongestAttack(Fight, Character, ApproachWeapon, null);
+        }
+
+        // The weapon in hand with the best attack bonus, a ranged weapon on a tie because it strikes from farther. The attack of a stance, a form or the bare hands is
+        // used as it is. One that can't be loaded again is left for another.
+        private Weapon GetAIUsualApproachWeapon(PlayerCharacter Character)
+        {
+            List<Weapon> ListHeldWeapon = GetReadyWeapons(Character);
             Weapon EncounterWeapon = GetEncounterStrikeWeapon(Character);
             if (!ListHeldWeapon.Contains(EncounterWeapon))
             {
@@ -4384,8 +4825,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Weapon ApproachWeapon = EncounterWeapon;
             int BestAttackBonus = PracticeMath.AttackBonus(Character, EncounterWeapon);
+            if (!WeaponLoading.CanFireAgain(Fight, Character, EncounterWeapon))
+            {
+                BestAttackBonus = int.MinValue;
+            }
+
             foreach (Weapon HeldWeapon in ListHeldWeapon)
             {
+                if (!WeaponLoading.CanFireAgain(Fight, Character, HeldWeapon))
+                {
+                    continue;
+                }
+
                 int HeldAttackBonus = PracticeMath.AttackBonus(Character, HeldWeapon);
                 if (HeldAttackBonus > BestAttackBonus || (HeldAttackBonus == BestAttackBonus && HeldWeapon.WeaponType == Weapon.WeaponTypes.Range))
                 {
@@ -4407,7 +4858,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return HasCriticalSpecialization(Character, GetEncounterStrikeWeapon(Character)) || HasCriticalSpecialization(Character, Character.Combat.UnarmedAttack);
         }
 
-        private static bool HasCriticalSpecialization(PlayerCharacter Character, Weapon Attack)
+        private bool HasCriticalSpecialization(PlayerCharacter Character, Weapon Attack)
         {
             if (Attack == null || Character.ActiveSpells.ForcesLethalStrikes())
             {
@@ -4416,10 +4867,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Attack.EnsureTraits();
             StrikeRoll Roll = PracticeMath.Prepare(Character, Attack, 0, 0, false, 0f);
-            FightRoll.RunTraits(Attack.ListTraits, Roll);
-            FightRoll.RunTraits(Character.Combat.ListCombatTrait, Roll);
-            FightRoll.RunFeats(Character.ListFeat, Roll);
-            FightRoll.RunTraits(Character.Class.ListTraits, Roll);
+            FightRoll.PlayStrikeMoment(Fight, null, Roll, LifeSimRequirement.BeforeStrikeRollRequirementName);
             return Roll.CriticalSpecializationAvailable;
         }
 
@@ -4436,26 +4884,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Roll.NonlethalStrike;
         }
 
-        // A crossbow or another weapon with Reload must be loaded again after each shot.
-        public bool NeedsReload(PlayerCharacter Character, Weapon RangedWeapon)
-        {
-            return RangedWeapon != null && RangedWeapon.Reload > 0 && !Character.Combat.Loaded;
-        }
-
-        public bool ReloadWeapon(PlayerCharacter Character)
-        {
-            Weapon HeldWeapon = Character.Combat.CurrentWeapon();
-            if (!NeedsReload(Character, HeldWeapon) || !CanAct(Character) || Character.Combat.ActionsLeft < 1 || !Fight.AllowsOtherAction(Character))
-            {
-                Fight.LastResult = "Cannot reload now.";
-                return false;
-            }
-
-            Fight.Actions.Reload(Character);
-            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" reloads the ").AddAction(HeldWeapon.Name).AddText("."));
-            return true;
-        }
-
         public bool TryRaiseShield(PlayerCharacter Character)
         {
             if (!CanAct(Character) || Character.Combat.ActionsLeft < 1 || !Fight.AllowsOtherAction(Character))
@@ -4466,6 +4894,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int Before = Character.Combat.ActionsLeft;
             Fight.RaiseShield(Character);
+            // The arm brings up a shield it holds by itself. A shield of magic answers a raised hand.
+            if (Character.Combat.RaisedShieldSpell != null && Character.Combat.ActionsLeft < Before)
+            {
+                Character.Animation.PlaySpellCast(SpellCastMotion.GetRaisedHand());
+            }
+
             return Character.Combat.ActionsLeft < Before;
         }
 
@@ -4641,6 +5075,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Fight.Awareness.ExposeUncovered(Fight);
             AdvanceStrikeContacts(gameTime.ElapsedGameTime.TotalSeconds);
             ContinueActiveSequences();
+            ReleaseHeldManeuver();
             ApplyPendingMovementCheck();
             DefensiveRollChoice DefensiveRoll = GetDefensiveRollChoice();
             if (DefensiveRoll != null)
@@ -4808,8 +5243,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            // The turn goes on once the active combatant's swing has finished.
-            if (Active.Animation.CombatMotionPlaying)
+            // The turn goes on once the active combatant's swing has finished. A leap is a movement: its step plays it.
+            if (Active.Animation.CombatMotionPlaying && !IsMoving(Active))
             {
                 return;
             }
@@ -4853,6 +5288,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // A player's turn waits for its choices, and ends on its own once no action is left, as an AI turn does.
             if (GetManualUser(Active) != null)
             {
+                if (IsOfferedMovement(Active))
+                {
+                    return;
+                }
+
                 if (Active.Combat.ActionsLeft <= 0 && !Active.Combat.QuickenedActionLeft && !Active.Combat.ChoosingQuickenedActionLoss && PendingDefensiveRoll.Count == 0
                     && ListActiveSequence.Count == 0 && ActiveStrikePair == null && PendingAreaDamage.Count == 0 && PendingTemporaryHitPoints.Count == 0 && PendingMovementContest == null)
                 {
@@ -5145,6 +5585,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StartTurnStanceChooser = null;
             TurnEndConditionChooser = null;
             ClearDisplacementChoice();
+            ReleaseHeldManeuver();
             PendingMovementContest = null;
             while (PendingAreaDamage.Count > 0)
             {
@@ -5178,6 +5619,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 FinishThrownWeapons(CombatObjectiveEntry.Key);
                 CombatObjectiveEntry.Key.Combat.EndStance();
+                // Out of the fight, nothing keeps a creature on the ground or behind its shield.
+                CombatObjectiveEntry.Key.Combat.Prone = false;
+                ShieldBlock.Lower(CombatObjectiveEntry.Key);
                 CombatObjectiveEntry.Key.Combat.Tactics.Reset();
                 CancelPlan(CombatObjectiveEntry.Key);
                 EndActiveSpells(CombatObjectiveEntry.Key);
@@ -5482,7 +5926,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 foreach (PlayerCharacter ActiveSeenCharacter in ActiveCharacter.AI.Belief.ListVisibleCharacter)
                 {
                     if (ActiveSeenCharacter != null && ActiveSeenCharacter.SharedMapContex != null && ListSimulatedChunk.Contains(ActiveSeenCharacter.SharedMapContex.CurrentMapInfo)
-                        && !ActiveSeenCharacter.Combat.HiddenFromBattle && !ActiveSeenCharacter.Combat.InPractice && ActiveSeenCharacter.DungeonMind == null
+                        && !ActiveSeenCharacter.Combat.HiddenFromBattle && !ActiveSeenCharacter.Combat.InPractice && ActiveSeenCharacter.DungeonMind == null && ActiveSeenCharacter.SceneHold == null
                         && Relations.IsHostile(ActiveCharacter, ActiveSeenCharacter))
                     {
                         Observer = ActiveCharacter;
@@ -5522,11 +5966,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        // A living character filed in the chunk that can take part in a fight of the world, rather than a practice or a dungeon.
+        // A living character filed in the chunk that can take part in a fight of the world, rather than a practice, a dungeon or a scene.
         private static bool CanJoinEncounter(PlayerCharacter Character, MapInfo Chunk)
         {
             return Character != null && Character.SharedMapContex != null && Character.SharedMapContex.CurrentMapInfo == Chunk && !Character.Combat.HiddenFromBattle
-                && !Character.Combat.InPractice && Character.DungeonMind == null && Character.CurrentHP > 0;
+                && !Character.Combat.InPractice && Character.DungeonMind == null && Character.SceneHold == null && Character.CurrentHP > 0;
         }
 
         // The observer, its target, and everyone in the simulated chunks that a participant sees and is hostile or allied to, until no one else joins.
@@ -5751,8 +6195,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ActivePlayer.ActionHolder.AddToPanelListAndSelect(Panel);
                 }
 
-                // A spell that lets the player taking the turn choose how far it moves a creature opens that choice over the turn's panel.
-                if (Prompt == Prompts.Turn && Current.IsChoosingPushDistance() && Current.DisplacementChooser() == Active && !HasDisplacementPanel(ActivePlayer))
+                // A maneuver or a spell that lets the player choose where it moves a creature opens that choice over the turn's panel.
+                if (Prompt == Prompts.Turn && Current.IsChoosingDisplacement(ActivePlayer) && !Current.HasActiveSequence() && !HasDisplacementPanel(ActivePlayer))
                 {
                     ActivePlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterDisplacement(ActivePlayer, MapManager, ActivePlayer.ActionHolder, Current, Active));
                 }

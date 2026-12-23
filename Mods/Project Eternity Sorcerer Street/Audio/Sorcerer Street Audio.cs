@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using ProjectEternity.Core;
 using System.IO;
 using ProjectEternity.Core.Item;
 
@@ -75,16 +74,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
             Current.Update();
-        }
-
-        public static void PlayYourTurn(SorcererStreetMap Map)
-        {
-            SorcererStreetAudio Current = For(Map);
-            if (Current == null)
-            {
-                return;
-            }
-            Current.PlayYourTurn();
         }
 
         public static void PlayDraw(SorcererStreetMap Map, bool BookWasEmpty, bool DrewCard)
@@ -467,19 +456,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Voice.Update();
         }
 
-        public void PlayYourTurn()
-        {
-            List<string> ListCue = new List<string>();
-            AddRoundLine(ListCue);
-            ListCue.Add(Narrator.YourTurnPath);
-            Voice.Play(ListCue);
-        }
-
-        public void PlayGoal()
-        {
-            Voice.Play(Narrator.Single(Narrator.GoalPath));
-        }
-
         public void PlayDraw(bool BookWasEmpty, bool DrewCard)
         {
             Voice.Play(Narrator.Draw(BookWasEmpty, DrewCard));
@@ -533,18 +509,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void PlayTurnStart()
         {
-            foreach (Team ActiveTeam in Map.DicTeam.Values)
+            List<string> ListCue = new List<string>();
+            AddRoundLine(ListCue);
+            if (Map.ListPlayer[Map.ActivePlayerIndex].IsPlayerControlled)
             {
-                if (Map.MagicGoal > 0 && ActiveTeam.TotalMagic > Map.MagicGoal)
-                {
-                    List<string> ListGoal = new List<string>();
-                    AddRoundLine(ListGoal);
-                    ListGoal.Add(Narrator.GoalPath);
-                    Voice.Play(ListGoal);
-                    return;
-                }
+                ListCue.Add(Narrator.YourTurnPath);
             }
-            PlayYourTurn();
+
+            if (ListCue.Count > 0)
+            {
+                Voice.Play(ListCue);
+            }
         }
 
         private void AddRoundLine(List<string> ListCue)
@@ -790,7 +765,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 return;
             }
-            if (GameScreen.FMODSystem.sndActiveBGMName == ThemePath)
+            if (GameScreen.FMODSystem.sndActiveBGM == Theme && Theme.IsPlaying())
             {
                 return;
             }

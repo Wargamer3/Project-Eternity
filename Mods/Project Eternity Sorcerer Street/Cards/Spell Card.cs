@@ -85,6 +85,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Name = Clone.Name;
             Description = Clone.Description;
             FlavorText = Clone.FlavorText;
+            Tags = Clone.Tags;
             SpellType = Clone.SpellType;
             Doublecast = Clone.Doublecast;
             DiscardCost = Clone.DiscardCost;
@@ -124,39 +125,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DrawCardInfo(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, float OffsetX, float OffsetY, SorcererStreetMap Map = null)
         {
-            int BoxWidth = (int)(Constants.Width / 2.8);
-            int BoxHeight = (int)(Constants.Height / 2);
-            float InfoBoxX = Constants.Width - Constants.Width / 12 - BoxWidth + OffsetX;
-            float InfoBoxY = Constants.Height / 10 + OffsetY;
-
-            float CurrentX = InfoBoxX + 10;
-            float CurrentY = InfoBoxY + Constants.Height / 24;
-
             base.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, OffsetX, OffsetY, Map);
 
             switch (SpellType)
             {
                 case SpellTypes.SingleEnchant:
-                    g.Draw(Symbols.sprEnchantSingle, new Vector2((int)InfoBoxX + BoxWidth - Constants.Width / 38, (int)CurrentY), Color.White);
+                    DrawTypeIcon(g, Symbols.sprEnchantSingle, OffsetX, OffsetY);
                     break;
 
                 case SpellTypes.MultiEnchant:
-                    g.Draw(Symbols.sprEnchantMultiple, new Vector2((int)InfoBoxX + BoxWidth - Constants.Width / 38, (int)CurrentY), Color.White);
+                    DrawTypeIcon(g, Symbols.sprEnchantMultiple, OffsetX, OffsetY);
                     break;
 
                 case SpellTypes.SingleFlash:
-                    g.Draw(Symbols.sprSpellsSingle, new Vector2((int)InfoBoxX + BoxWidth - Constants.Width / 38, (int)CurrentY), Color.White);
+                    DrawTypeIcon(g, Symbols.sprSpellsSingle, OffsetX, OffsetY);
                     break;
 
                 case SpellTypes.MultiFlash:
-                    g.Draw(Symbols.sprSpellsMultiple, new Vector2((int)InfoBoxX + BoxWidth - Constants.Width / 38, (int)CurrentY), Color.White);
+                    DrawTypeIcon(g, Symbols.sprSpellsMultiple, OffsetX, OffsetY);
                     break;
             }
         }
 
-        public bool TargetsAllPlayers()
+        public bool IsEnchant()
         {
-            return ListSpell.Count > 0 && ListSpell[0].Target.TargetType == "Sorcerer Street All Player";
+            return SpellType == SpellTypes.SingleEnchant || SpellType == SpellTypes.MultiEnchant;
         }
 
         public bool CanActivateOnMap(SorcererStreetMap Map, Player SpellUser)

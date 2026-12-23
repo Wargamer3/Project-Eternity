@@ -22,7 +22,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public void SetMap(BattleMap Map, BattleMap Parent)
         {
             this.PlatformMap = Map;
-            Map.IsAPlatform = true;
             Map.Camera3D = Parent.Camera3D;
 
             OffsetX = PlatformMap.MapSize.X * PlatformMap.TileSize.X / 2;

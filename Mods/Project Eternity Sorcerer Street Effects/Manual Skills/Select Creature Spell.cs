@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly SpellActivationContext SpellContext;
 
         public ActionPanelSelectCreatureSpell(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill EnchantToAdd, List<TerrainSorcererStreet> ListTargetTerritory)
-            : base("Select Creature Spell", Map, true)
+            : base("Select Creature Spell", Map, SpellContext.SpellUser.IsPlayerControlled)
         {
             this.SpellContext = SpellContext;
             this.EnchantToAdd = EnchantToAdd;

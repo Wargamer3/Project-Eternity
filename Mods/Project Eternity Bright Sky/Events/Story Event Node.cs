@@ -10,9 +10,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public enum NodeKinds
         {
             Delay, SetPosition, Move, MoveEased, ClearPath, SetPathTicks, AddPathPoint, StartPath, Jump, SetRotation, Rotate, SetMotion, NextMotion,
-            WaitMotion, ResetMotion, DriveMotion, SetMotionBlend, SetMotionTime, SetTextureAnimation, SetColor, SetScale, PlaySound, SetReference, TurnToward,
+            WaitMotion, ResetMotion, DriveMotion, SetMotionBlend, SetMotionTime, SetMotionStep, SetTextureAnimation, SetColor, SetScale, PlaySound, SetReference,
+            TurnToward,
             FollowObject, ReleaseObject, Orbit, OrbitEased, FadeIn, FadeOut, Quake, AttachObject, Slow,
-            QuakeReference, SetFramePosition, AddPosition, RotateEased
+            QuakeReference, SetFramePosition, AddPosition, RotateEased, MoveReference
         }
 
         /// <summary>

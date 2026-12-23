@@ -67,7 +67,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public override string ToString()
         {
-            return _Floors + ", " + _ListBigItemNumber.Count + " big, " + _ListSmallItemNumber.Count + " small";
+            return DungeonBoxItemSet.GetFloorsText(_Floors) + ", " + _ListBigItemNumber.Count + " big, " + _ListSmallItemNumber.Count + " small";
         }
 
         #region Properties
@@ -87,7 +87,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Big present"),
+        [Browsable(false),
+        DisplayName("Big present"),
         Category("Items"),
         Description("Game numbers of the items the big present can hold, as the dungeon's script items list them.")]
         public List<int> ListBigItemNumber
@@ -102,7 +103,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Small present"),
+        [Browsable(false),
+        DisplayName("Small present"),
         Category("Items"),
         Description("Game numbers of the items the small present can hold, as the dungeon's script items list them.")]
         public List<int> ListSmallItemNumber

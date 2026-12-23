@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (Roll.Weapon.HasTraitAsset(DieIncreaseTraitPath))
                 {
-                    Roll.DiceFaces = GetNextDieFaces(Roll.DiceFaces);
+                    Roll.DiceFaces = PracticeMath.GetLargerDieFaces(Roll.DiceFaces, 1);
 
                     return "Damage die d" + Roll.DiceFaces;
                 }
@@ -93,27 +93,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _GrantedTraits = CopyEffect._GrantedTraits;
             _DieIncreaseTraits = CopyEffect._DieIncreaseTraits;
             ListGrantedTrait = CopyEffect.ListGrantedTrait;
-        }
-
-        private static int GetNextDieFaces(int Faces)
-        {
-            switch (Faces)
-            {
-                case 4:
-                    return 6;
-
-                case 6:
-                    return 8;
-
-                case 8:
-                    return 10;
-
-                case 10:
-                    return 12;
-
-                default:
-                    return Faces;
-            }
         }
 
         #region Properties

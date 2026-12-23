@@ -262,7 +262,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Armature.SampleMotionFrame(ListTracks[2], FlightSeconds % .6f, false);
                     Save(ListAir, ListNodes);
                     Armature.SampleMotionFrame(ListTracks[3], FlightSeconds % .6f, false);
-                    Blend(Armature, ListNodes, ListAir, Math.Clamp(-VerticalSpeed / 65f, 0f, 1f));
+                    // The speed it fell at, not the current one: the ground stops the body a frame before it lands, and the legs would fold up for that frame.
+                    Blend(Armature, ListNodes, ListAir, Math.Clamp(FallSpeed / 65f, 0f, 1f));
                     break;
 
                 case JumpPhases.Landing:

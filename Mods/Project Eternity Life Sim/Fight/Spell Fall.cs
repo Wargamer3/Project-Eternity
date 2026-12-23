@@ -5,7 +5,7 @@
     {
         // The result that makes the creature fall, as a spell condition names it.
         public readonly string When;
-        public int FallFeet;
+        public readonly int FallFeet;
         public readonly FallArrest Arrest;
 
         public SpellFall(string When, int FallFeet, FallArrest Arrest)

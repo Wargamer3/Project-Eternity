@@ -159,6 +159,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int _AttackType;
         private List<PlayerCharacterPart> _ListPart;
         private List<PlayerCharacterPart> _ListPartChoice;
+        private float _MenuWeaponX;
+        private float _MenuWeaponY;
+        private float _MenuWeaponScale;
+        private string _MenuFigurePath;
+        private float _MenuFigureX;
+        private float _MenuFigureY;
+        private float _MenuFigureScale;
+        private string _MenuShadowSheetPath;
+        private int _MaximumHPLimit;
+        private string _FavouriteFoodPath;
 
         public PlayerCharacter()
         {
@@ -189,6 +199,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _BoxWeaponTurnZ = 0f;
             _BoxWeaponShift = 0f;
             _BoxWeaponScale = 1f;
+            _MenuWeaponX = 0f;
+            _MenuWeaponY = 0f;
+            _MenuWeaponScale = 1f;
+            _MenuFigurePath = string.Empty;
+            _MenuFigureX = 0f;
+            _MenuFigureY = 0f;
+            _MenuFigureScale = 1f;
+            _MenuShadowSheetPath = string.Empty;
+            _MaximumHPLimit = 0;
+            _FavouriteFoodPath = string.Empty;
             _UsesRangeFactor = false;
             _PlaysElementSounds = false;
             _WearsWeaponOnHit = false;
@@ -550,6 +570,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 _ListPartChoice.Add(new PlayerCharacterPart(BR));
             }
+
+            _MenuWeaponX = BR.ReadSingle();
+            _MenuWeaponY = BR.ReadSingle();
+            _MenuWeaponScale = BR.ReadSingle();
+            _MenuShadowSheetPath = BR.ReadString();
+            _MaximumHPLimit = BR.ReadInt32();
+            _FavouriteFoodPath = BR.ReadString();
+            _MenuFigurePath = BR.ReadString();
+            _MenuFigureX = BR.ReadSingle();
+            _MenuFigureY = BR.ReadSingle();
+            _MenuFigureScale = BR.ReadSingle();
         }
 
         public void Save(BinaryWriter BW)
@@ -772,6 +803,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ActivePart.Save(BW);
             }
+
+            BW.Write(_MenuWeaponX);
+            BW.Write(_MenuWeaponY);
+            BW.Write(_MenuWeaponScale);
+            BW.Write(_MenuShadowSheetPath);
+            BW.Write(_MaximumHPLimit);
+            BW.Write(_FavouriteFoodPath);
+            BW.Write(_MenuFigurePath);
+            BW.Write(_MenuFigureX);
+            BW.Write(_MenuFigureY);
+            BW.Write(_MenuFigureScale);
         }
 
         /// <summary>
@@ -846,6 +888,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return _ListHandMotion[Motion];
+        }
+
+        /// <summary>
+        /// EnableWeaponElemNone: a weapon whose shot takes its element's shape can't strike without one. Those are the weapons of a character
+        /// whose shots follow the element (Ruby) and the guns that are not machine guns (Osmond's flame and heavy guns), but for the Snail.
+        /// </summary>
+        public bool NeedsWeaponElement(Weapon CheckedWeapon)
+        {
+            if (WeaponRules.CanStrikeWithoutElement(CheckedWeapon))
+            {
+                return false;
+            }
+
+            if (CheckedWeapon.GunKind == Weapon.GunKinds.Heavy || CheckedWeapon.GunKind == Weapon.GunKinds.Flame)
+            {
+                return true;
+            }
+
+            foreach (PlayerShotStep ActiveStep in _ListShotStep)
+            {
+                if (ActiveStep.EffectChoice == PlayerShotStep.EffectChoices.Element && ActiveStep.FitsGun(CheckedWeapon.GunKind))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         #region Properties
@@ -1436,6 +1505,156 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             set
             {
                 _BoxWeaponScale = value;
+            }
+        }
+
+        [Category("Item page"),
+        Description("The 3D figure of the character on the item page (c0Nmodel.pak), its path in the models' folder without its extension, empty for none."),
+        DefaultValue("")]
+        public string MenuFigurePath
+        {
+            get
+            {
+                return _MenuFigurePath;
+            }
+            set
+            {
+                _MenuFigurePath = value;
+            }
+        }
+
+        [Category("Item page"),
+        Description("How far to the right of the screen's middle the figure stands on the item page (MenuCharaMDSBuild2)."),
+        DefaultValue(0f)]
+        public float MenuFigureX
+        {
+            get
+            {
+                return _MenuFigureX;
+            }
+            set
+            {
+                _MenuFigureX = value;
+            }
+        }
+
+        [Category("Item page"),
+        Description("How far above the screen's middle the figure's feet are on the item page (MenuCharaMDSBuild2)."),
+        DefaultValue(0f)]
+        public float MenuFigureY
+        {
+            get
+            {
+                return _MenuFigureY;
+            }
+            set
+            {
+                _MenuFigureY = value;
+            }
+        }
+
+        [Category("Item page"),
+        Description("Size of the figure on the item page (MenuCharaMDSBuild2)."),
+        DefaultValue(1f)]
+        public float MenuFigureScale
+        {
+            get
+            {
+                return _MenuFigureScale;
+            }
+            set
+            {
+                _MenuFigureScale = value;
+            }
+        }
+
+        [Category("Weapon page"),
+        Description("How far to the right of its place a weapon of the character stands on the weapon page (MenuWepPolyOffset)."),
+        DefaultValue(0f)]
+        public float MenuWeaponX
+        {
+            get
+            {
+                return _MenuWeaponX;
+            }
+            set
+            {
+                _MenuWeaponX = value;
+            }
+        }
+
+        [Category("Weapon page"),
+        Description("How far above its place a weapon of the character stands on the weapon page (MenuWepPolyOffset)."),
+        DefaultValue(0f)]
+        public float MenuWeaponY
+        {
+            get
+            {
+                return _MenuWeaponY;
+            }
+            set
+            {
+                _MenuWeaponY = value;
+            }
+        }
+
+        [Category("Weapon page"),
+        Description("Size of the character's weapons on the weapon page (MenuWepPolyOffset)."),
+        DefaultValue(1f)]
+        public float MenuWeaponScale
+        {
+            get
+            {
+                return _MenuWeaponScale;
+            }
+            set
+            {
+                _MenuWeaponScale = value;
+            }
+        }
+
+        [Category("Weapon page"),
+        Description("The sheet of the character's outline behind the weapon it holds on the weapon page (kagetoan to kageozu), empty for none."),
+        DefaultValue("")]
+        public string MenuShadowSheetPath
+        {
+            get
+            {
+                return _MenuShadowSheetPath;
+            }
+            set
+            {
+                _MenuShadowSheetPath = value;
+            }
+        }
+
+        [Category("Stats"),
+        Description("Maximum HP the items that raise it for good, such as Fruit of Eden, stop at."),
+        DefaultValue(0)]
+        public int MaximumHPLimit
+        {
+            get
+            {
+                return _MaximumHPLimit;
+            }
+            set
+            {
+                _MaximumHPLimit = value;
+            }
+        }
+
+        [Category("Stats"),
+        Description("Favourite food that raises this character's defense and no one else's, as a path in Content/Bright Sky/Items. Empty for none."),
+        DefaultValue("")]
+        public string FavouriteFoodPath
+        {
+            get
+            {
+                return _FavouriteFoodPath;
+            }
+            set
+            {
+                _FavouriteFoodPath = value;
             }
         }
 

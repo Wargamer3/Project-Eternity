@@ -5,11 +5,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public readonly string AttackName;
         public readonly string WeaponPath;
+        private Weapon AttackWeapon;
 
         public NaturalAttack(string AttackName, string WeaponPath)
         {
             this.AttackName = AttackName;
             this.WeaponPath = WeaponPath;
+        }
+
+        // The weapon stays the same, so what counts its Strikes knows it.
+        public Weapon GetWeapon()
+        {
+            if (AttackWeapon == null)
+            {
+                AttackWeapon = new Weapon(WeaponPath, null);
+            }
+
+            return AttackWeapon;
         }
     }
 }

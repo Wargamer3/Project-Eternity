@@ -1,14 +1,9 @@
 using System;
-using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class FocusPool
     {
-        private bool Refocusing;
-        private Vector3 RefocusPosition;
-        private MapInfo RefocusMap;
-        private double RefocusEndHour;
         public int Points { get; private set; }
         public int Capacity { get; private set; }
         // True once a point was spent on something other than an amp since the last Refocus, such as a focus spell.
@@ -45,74 +40,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SpentOutsideAmps = SpentOutsideAmps;
         }
 
-        public bool CanBeginRefocus(PlayerCharacter Character)
+        public bool HasPointToRecover()
         {
-            return !Refocusing && Points < Capacity && Character.Combat.CombatEncounter == null && Character.CurrentHP > 0 && !Character.Life.Away.Busy;
+            return Points < Capacity;
         }
 
-        public bool BeginRefocus(PlayerCharacter Character, int Minutes)
+        // The character spent the time of a Refocus. Returns the points it regains.
+        public int Refocus()
         {
-            if (!CanBeginRefocus(Character))
+            int Recovered = 0;
+            if (HasPointToRecover())
             {
-                return false;
-            }
-
-            Refocusing = true;
-            RefocusPosition = Character.Position;
-            RefocusMap = Character.SharedMapContex.CurrentMapInfo;
-            RefocusEndHour = Character.SimHour + Minutes / 60d;
-            Character.Logs.AddLog("Refocusing for " + Minutes + " minutes.");
-            return true;
-        }
-
-        internal void UpdateRefocus(PlayerCharacter Character)
-        {
-            if (!Refocusing)
-            {
-                return;
-            }
-            if (Character.Combat.CombatEncounter != null || Character.CurrentHP <= 0 || Character.Life.Away.Busy
-                || Character.SharedMapContex.CurrentMapInfo != RefocusMap || Vector3.DistanceSquared(RefocusPosition, Character.Position) > 1f)
-            {
-                InterruptRefocus(Character);
-                return;
-            }
-            if (Character.SimHour >= RefocusEndHour)
-            {
-                Refocusing = false;
-                if (Points < Capacity)
+                Recovered = 1;
+                if (FullRefocusRecovery)
                 {
-                    int Recovered = 1;
-                    if (FullRefocusRecovery)
-                    {
-                        Recovered = Capacity - Points;
-                    }
-                    else if (!SpentOutsideAmps && AmpRefocusPoints > 1)
-                    {
-                        Recovered = Math.Min(AmpRefocusPoints, Capacity - Points);
-                    }
-                    Points += Recovered;
-                    if (Recovered == 1)
-                    {
-                        Character.Logs.AddLog("Regained 1 Focus Point.");
-                    }
-                    else
-                    {
-                        Character.Logs.AddLog("Regained " + Recovered + " Focus Points.");
-                    }
+                    Recovered = Capacity - Points;
                 }
-
-                SpentOutsideAmps = false;
+                else if (!SpentOutsideAmps && AmpRefocusPoints > 1)
+                {
+                    Recovered = Math.Min(AmpRefocusPoints, Capacity - Points);
+                }
             }
-        }
 
-        internal void InterruptRefocus(PlayerCharacter Character)
-        {
-            if (Refocusing)
-            {
-                Refocusing = false;
-                Character.Logs.AddLog("Refocus interrupted.");
-            }
+            Points += Recovered;
+            SpentOutsideAmps = false;
+            return Recovered;
         }
     }
 }

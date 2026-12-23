@@ -48,14 +48,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const int SharedNameLength = 4;
 
+        private const int DoctorFreeFlag = 306;
+
         private readonly VillagePlace Village;
         private readonly List<VillagePlace> ListVillage;
         private readonly DarkCloud2Townspeople Townspeople;
 
         /// <summary>
+        /// The chapter from which Borneo and Erik leave the train to others (CRemovalMenu::MakeNPCList).
+        /// </summary>
+        private const int TrainCrewChapter = 5;
+
+        /// <summary>
         /// The story lets Doctor Dell leave Palm Brinks.
         /// </summary>
-        public bool IsDoctorFree;
+        private bool IsDoctorFree;
+        private bool IsTrainCrewFree;
 
         public VillageResidents(VillagePlace Village, List<VillagePlace> ListVillage, DarkCloud2Townspeople Townspeople)
         {
@@ -63,6 +71,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.ListVillage = ListVillage;
             this.Townspeople = Townspeople;
             IsDoctorFree = false;
+            IsTrainCrewFree = false;
+        }
+
+        /// <summary>
+        /// What the story lets the townspeople do.
+        /// </summary>
+        public void SetStory(StoryEventPlayer StoryEvents)
+        {
+            IsDoctorFree = StoryEvents.GetFlag(DoctorFreeFlag) != 0;
+            IsTrainCrewFree = StoryEvents.GetChapter() >= TrainCrewChapter;
         }
 
         /// <summary>
@@ -82,15 +100,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Those who may move in: Borneo and Erik keep the train running until later in the story.
+        /// Those who may move in.
         /// </summary>
         public List<DarkCloud2Townsperson> GetWaiting()
         {
             List<DarkCloud2Townsperson> ListWaiting = new List<DarkCloud2Townsperson>();
             foreach (DarkCloud2Townsperson ActiveTownsperson in Townspeople.ListTownsperson)
             {
-                if (ActiveTownsperson.Number != Borneo && ActiveTownsperson.Number != Erik && ActiveTownsperson.Number < ArrayHouseType.Length
-                    && !IsHoused(ListVillage, ActiveTownsperson.Number))
+                bool IsOnTrain = !IsTrainCrewFree && (ActiveTownsperson.Number == Borneo || ActiveTownsperson.Number == Erik);
+                if (!IsOnTrain && ActiveTownsperson.Number < ArrayHouseType.Length && !IsHoused(ListVillage, ActiveTownsperson.Number))
                 {
                     ListWaiting.Add(ActiveTownsperson);
                 }

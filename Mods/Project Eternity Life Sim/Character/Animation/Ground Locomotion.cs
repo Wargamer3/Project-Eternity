@@ -25,7 +25,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal float StairTreadRun;
         // The share of the walking speed the body keeps on stairs, so the legs climb a tread at a time at the clip's own cadence.
         internal float StairPace = 1f;
-        float StrideDistance;
         public readonly GroundStartStopMotion StartsAndStops;
         public float Speed { get; private set; }
         public float Phase { get; private set; }
@@ -35,6 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float Sideways { get; private set; }
         public float Forward { get; private set; } = 1f;
         public float StanceFraction { get; private set; } = .62f;
+        public float StrideDistance { get; private set; }
         public bool Settling
         {
             get
@@ -94,17 +94,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListDirectionPose = new List<Matrix4x4>();
             ListWalk = new List<DirectionClip>
             {
-                new DirectionClip("Locomotion Walk", 1.30f, .62f, 0),
-                new DirectionClip("Locomotion Walk Left", .85f, .62f, 1),
-                new DirectionClip("Locomotion Walk Right", .85f, .62f, 2),
-                new DirectionClip("Locomotion Walk Backward", 1f, .62f, 3)
+                new DirectionClip("Locomotion Walk", 1.26f, .62f, 0),
+                new DirectionClip("Locomotion Walk Left", .52f, .62f, 1),
+                new DirectionClip("Locomotion Walk Right", .52f, .62f, 2),
+                new DirectionClip("Locomotion Walk Backward", .96f, .62f, 3)
             };
             ListRun = new List<DirectionClip>
             {
-                new DirectionClip("Locomotion Run", 1.90f, .42f, 0),
-                new DirectionClip("Locomotion Run Left", 1.10f, .52f, 1),
-                new DirectionClip("Locomotion Run Right", 1.10f, .52f, 2),
-                new DirectionClip("Locomotion Run Backward", 1.40f, .48f, 3)
+                new DirectionClip("Locomotion Run", 1.36f, .42f, 0),
+                new DirectionClip("Locomotion Run Left", .75f, .52f, 1),
+                new DirectionClip("Locomotion Run Right", .75f, .52f, 2),
+                new DirectionClip("Locomotion Run Backward", 1.06f, .48f, 3)
             };
             ListDirectionWeight = new List<float> { 1f, 0f, 0f, 0f };
             ListFeet = new List<Foot> { new Foot("Right", 0f), new Foot("Left", .5f) };
@@ -233,7 +233,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float SprintWeight = Math.Clamp((Ratio - 1.75f) / .75f, 0f, 1f) * Math.Clamp((ListDirectionWeight[0] - .5f) * 2f, 0f, 1f);
             SprintBlend += (SprintWeight - SprintBlend) * Response;
             MovingBlend += (Math.Clamp(Speed / 4f, 0f, 1f) - MovingBlend) * Response;
-            float Stride = Lerp(Lerp(DirectionStride(ListWalk), DirectionStride(ListRun), RunBlend), 2.50f, SprintBlend) * Metre * Owner.Animation.BodyScale;
+            float Stride = Lerp(Lerp(DirectionStride(ListWalk), DirectionStride(ListRun), RunBlend), 1.80f, SprintBlend) * Metre * Owner.Animation.BodyScale;
             // On stairs each foot passes the other onto the second tread up or down, so a stride spans two treads. The body slows by the same
             // share, so the legs keep the clip's cadence instead of hurrying.
             float StairStride = StairTreadRun * 2f;
@@ -420,6 +420,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The foot swinging on that side comes down here instead, in the same coordinates.
+        public void SetStairLanding(string Side, Vector3 Landing)
+        {
+            foreach (Foot GroundFoot in ListFeet)
+            {
+                if (GroundFoot.Side == Side)
+                {
+                    GroundFoot.StairLanding = Landing;
+                }
+            }
         }
 
         void PlaceFeet(PlayerCharacter Owner, ArmatureInstance Armature, IReadOnlyList<NodeInstance> ListNodes, float Seconds, float Stance)

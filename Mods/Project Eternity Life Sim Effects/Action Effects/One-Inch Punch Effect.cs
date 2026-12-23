@@ -108,7 +108,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Weapon Attack = GetAttack(Character);
-                Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, ActivityName, new StrikeAugmentation(ExtraDice * DiceMultiplier, ActivityActionCost), false, false);
+                Fight.Strikes.StartSubordinateStrike(Character, Target, Attack, Natural, ActivityName, new StrikeAugmentation(ExtraDice * DiceMultiplier, ActivityActionCost), false);
             }
         }
 

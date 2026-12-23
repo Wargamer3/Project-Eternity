@@ -9,8 +9,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class ObjectStrike
     {
+        private readonly Skirmish Fight;
         private readonly PlayerCharacter Attacker;
         private readonly Weapon Attack;
+        private readonly StrikeChoice Choice;
         private readonly bool Ranged;
         private readonly StrikeRoll Roll;
         private readonly string AttackSource;
@@ -18,12 +20,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private StrikeDegree Degree;
 
         // Distance: from the attacker to the thing, in world units.
-        public ObjectStrike(PlayerCharacter Attacker, Weapon Attack, float Distance)
+        public ObjectStrike(Skirmish Fight, PlayerCharacter Attacker, Weapon Attack, StrikeChoice Choice, float Distance)
         {
+            this.Fight = Fight;
             this.Attacker = Attacker;
             this.Attack = Attack;
+            this.Choice = Choice;
             Attack.EnsureTraits();
-            Ranged = Attack.WeaponType == Weapon.WeaponTypes.Range;
+            Ranged = Attack.IsRangedStrike(Choice);
             AttackSource = ReactionTrigger.GetAttackSource(Attack.Name, Ranged);
             Roll = CreateRoll(Distance);
             AddPenalties(Distance);
@@ -36,23 +40,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AttackRoll.Who = Attacker;
             AttackRoll.Attacker = Attacker;
             AttackRoll.Weapon = Attack;
+            AttackRoll.DamageType = Attack.DamageType;
             AttackRoll.AddStrikeMaterial(Attack.Material);
             AttackRoll.UseLethalDamage = true;
-            AttackRoll.IsMagical = Attacker.BattleForm.IsFormWeapon(Attack);
-            Attacker.BattleForm.AddAttackDamage(Attack, AttackRoll.Packets);
+            AttackRoll.RequestedType = Choice.DamageType;
+            AttackRoll.IsThrown = WeaponThrow.IsThrow(Attacker, Attack, Choice);
+            AttackRoll.FiresAllBarrels = Choice.FiresAllBarrels;
+            Attacker.UnarmedAttacks.AddSpellDamage(AttackRoll);
             AttackRoll.Distance = Distance;
             AttackRoll.StrikesAlreadyMade = Attacker.Combat.StrikesThisTurn;
             StrikeRoll Prepared = PracticeMath.Prepare(Attacker, Attack, Attacker.Combat.StrikesThisTurn, Attacker.Combat.StrikesThisTurn, false, Distance);
             AttackRoll.AttackAbility = Prepared.AttackAbility;
             AttackRoll.DamageAbility = Prepared.DamageAbility;
-            AttackRoll.DiceCount = Prepared.DiceCount;
-            AttackRoll.DiceFaces = Prepared.DiceFaces;
-            AttackRoll.FlatBonus = Prepared.FlatBonus;
+            AttackRoll.SetWeaponDice(Prepared);
             AttackRoll.UntypedPenalty = Prepared.UntypedPenalty;
-            FightRoll.RunTraits(Attack.ListTraits, AttackRoll);
-            FightRoll.RunTraits(Attacker.Combat.ListCombatTrait, AttackRoll);
-            FightRoll.RunFeats(Attacker.ListFeat, AttackRoll);
-            FightRoll.RunTraits(Attacker.Class.ListTraits, AttackRoll);
+            if (AttackRoll.IsThrown)
+            {
+                AttackRoll.AttackAbility = Attacker.DEX;
+                AttackRoll.DamageAbility = Attacker.STR;
+            }
+
+            FightRoll.PlayStrikeMoment(Fight, null, AttackRoll, LifeSimRequirement.BeforeStrikeRollRequirementName);
             AttackRoll.RaiseCircumstancePenalty(Attacker.Combat.GetWeaponGripPenalty(Attack));
             AttackRoll.RaiseCircumstanceBonus(Attacker.ActiveSpells.GetBonus("Circumstance", "Attack"));
             AttackRoll.ApplyLethalCircumstancePenalty();
@@ -65,6 +73,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Ranged || (Roll.AttackAbility == Attacker.DEX && Attacker.DEX > Attacker.STR))
             {
                 StatusPenalty = Math.Max(StatusPenalty, Attacker.Combat.StatusPenalty("DEX"));
+                if (Roll.IsThrown)
+                {
+                    Roll.DamageAbility -= Attacker.Combat.StatusPenalty("STR");
+                }
             }
             else
             {
@@ -73,34 +85,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Roll.DamageAbility -= StrengthPenalty;
             }
 
-            if (Ranged && Attack.FarRange > 0f)
+            float RangeFeet = Attack.FarRange / PracticeMath.FeetToMeters;
+            if (Roll.IsThrown)
             {
-                Roll.RaiseCircumstancePenalty(PracticeMath.RangeCircumstancePenalty(Distance, Attack.FarRange / PracticeMath.FeetToMeters, Attacker.Combat.FarShot));
+                RangeFeet = WeaponThrow.GetRangeFeet(Attacker, Attack);
+            }
+
+            if (Ranged && RangeFeet > 0f)
+            {
+                Roll.RaiseCircumstancePenalty(PracticeMath.RangeCircumstancePenalty(Distance, RangeFeet, Attacker.Combat.FarShot));
             }
 
             Roll.RaiseCircumstancePenalty(Attacker.Combat.CircumstancePenalty("Attack"));
-            Roll.StatusDamageBonus = Attacker.ActiveSpells.GetBonus("Status", "Damage");
+            Roll.RaiseStatusDamageBonus(Attacker.ActiveSpells.GetBonus("Status", "Damage"));
+            Roll.RaiseCircumstanceDamageBonus(Attacker.ActiveSpells.GetBonus("Circumstance", "Damage"));
             Roll.Packets.AddRange(Attacker.ActiveSpells.GetStrikeDamage(AttackSource, null));
             StatusPenalty = Math.Max(StatusPenalty, ConditionRules.GetSameAttackPenalty(Attacker, AttackSource));
         }
 
         // Rolls the attack against the Armor Class, counts it for the multiple attack penalty and as a hostile action, and reports it. True on a hit.
-        public bool RollAttack(Skirmish Fight, string ObjectName, int ArmorClass, int Natural)
+        public bool RollAttack(string ObjectName, int ArmorClass, int Natural)
         {
-            int Bonus = PracticeMath.AttackBonus(Attacker, Attack, Roll.AttackAbility) + Attacker.DayAttackBonus + Attacker.ActiveSpells.GetAttackBonus("Status", AttackSource);
-            int KeptNatural = KeepNatural(Fight, Natural);
+            int Bonus = PracticeMath.AttackBonus(Attacker, Attack, Roll.AttackAbility) + Attacker.DayAttackBonus + Roll.Potency;
+            Bonus += Math.Max(Attacker.ActiveSpells.GetAttackBonus("Status", AttackSource), Roll.StatusBonus);
+            int KeptNatural = KeepNatural(Natural);
             int AttackBonus = Bonus + Roll.CircumstanceBonus;
             int AttackPenalty = Roll.UntypedPenalty + StatusPenalty + Roll.CircumstancePenalty;
-            Degree = PracticeMath.Degree(KeptNatural, AttackBonus, AttackPenalty, ArmorClass);
+            Degree = Roll.GetDegree(KeptNatural, AttackBonus, AttackPenalty, ArmorClass);
             ConditionRules.EndConditionsAfterAttackRoll(Attacker);
             Attacker.ActiveSpells.EndSpellsForAttack(AttackSource);
+            Attacker.ActiveSpells.EndSpellsForRoll(RollNames.Attack);
             Attacker.ActiveSpells.NoteHostileAction();
             FightRoll.OfferCheckResult(new CheckEvent(Attacker, CheckEvent.CheckKinds.Attack, "", Degree));
             Attacker.Combat.StrikesThisTurn++;
             Attacker.Combat.Attacked = true;
-            if (Ranged && Attack.Reload > 0)
+            if (Attack.WeaponType == Weapon.WeaponTypes.Range)
             {
-                Attacker.Combat.Loaded = false;
+                Attack.Load.Fire(Choice.FiresAllBarrels);
             }
 
             Fight.Report(new CombatLogLine().AddCombatant(Attacker).AddText(" used ").AddAction(Attack.Name).AddText(" on ").AddAction(ObjectName).AddText(": ").AddDegree(Degree)
@@ -108,8 +129,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;
         }
 
-        // The natural the attack keeps: the attacker's fortune on its own turn, then a misfortune of its conditions, which cancels a fortune that changed the roll.
-        private int KeepNatural(Skirmish Fight, int Natural)
+        // The natural the attack keeps: the attacker's fortune on its own turn or from a spell, then a misfortune of its conditions, which cancels a fortune that changed
+        // the roll.
+        private int KeepNatural(int Natural)
         {
             int KeptNatural = Natural;
             bool UsesFortune = false;
@@ -119,9 +141,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 UsesFortune = KeptNatural != Natural;
             }
 
-            if (FightRoll.EndMisfortuneConditions(Attacker, CheckEvent.GetRollName(CheckEvent.CheckKinds.Attack, "")))
+            bool HasMisfortune = FightRoll.EndMisfortuneConditions(Attacker, RollNames.Attack);
+            bool HasSpellFortune = !UsesFortune && Attacker.ActiveSpells.UseRollFortune(RollNames.Attack, HasMisfortune);
+            if (HasMisfortune)
             {
-                KeptNatural = FightRoll.RollWithMisfortune(Attacker, KeptNatural, Natural, UsesFortune);
+                KeptNatural = FightRoll.RollWithMisfortune(Attacker, KeptNatural, Natural, UsesFortune || HasSpellFortune);
+            }
+            else if (HasSpellFortune)
+            {
+                KeptNatural = FightRoll.RollWithFortune(Attacker, KeptNatural);
             }
 
             return KeptNatural;
@@ -132,20 +160,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Roll.Hit = true;
             Roll.Critical = Degree == StrikeDegree.CriticalSuccess && !ImmuneToCriticalHits;
-            FightRoll.RunDamage(Attack.ListTraits, Roll);
-            FightRoll.RunDamage(Attacker.Combat.ListCombatTrait, Roll);
-            FightRoll.RunFeatDamage(Attacker.ListFeat, Roll);
-            FightRoll.RunDamage(Attacker.Class.ListTraits, Roll);
+            FightRoll.PlayStrikeMoment(Fight, null, Roll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
             if (ImmuneToPrecision)
             {
                 Roll.PrecisionDiceCount = 0;
             }
 
             Dictionary<string, int> DicDamageByType = new Dictionary<string, int>();
-            DicDamageByType[Attack.DamageType] = PracticeMath.ResolveDamage(Roll, null, null);
+            DicDamageByType[Roll.DamageType] = PracticeMath.ResolveDamage(Roll, null, null) + Roll.ObjectDamage + Roll.SplashDamage;
             foreach (DamagePacket ExtraPacket in Roll.Packets)
             {
-                FightRoll.AddDamage(DicDamageByType, ExtraPacket.Type, FightRoll.PacketAmount(ExtraPacket, 0, Roll.Critical));
+                // A thing takes no persistent damage, and the damage added by a critical hit only on one.
+                bool IsHitDamage = ExtraPacket.When == "Hit";
+                if (IsHitDamage || (ExtraPacket.When == "Critical" && Roll.Critical))
+                {
+                    FightRoll.AddDamage(DicDamageByType, ExtraPacket.Type, FightRoll.PacketAmount(ExtraPacket, 0, IsHitDamage && Roll.Critical));
+                }
             }
 
             return DicDamageByType;

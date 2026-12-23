@@ -10,7 +10,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<Weapon.WeaponCategories> ListWeaponCategory;
         private readonly bool HasRequiredWeaponGroup;
         private readonly Weapon.WeaponGroups RequiredWeaponGroup;
+        // Empty for a training with every weapon of the categories.
         private readonly List<string> ListWeaponTraitPath;
+        // The one weapon the training is for, as one that remembers those who used it. Null for a training with every weapon described.
+        private readonly Weapon OnlyWeapon;
         public readonly Proficiency.ProficiencyRanks Rank;
 
         public WeaponTraining(List<Weapon.WeaponCategories> ListWeaponCategory, List<string> ListWeaponTraitPath, Proficiency.ProficiencyRanks Rank)
@@ -28,14 +31,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.RequiredWeaponGroup = RequiredWeaponGroup;
         }
 
+        public WeaponTraining(Weapon OnlyWeapon, Proficiency.ProficiencyRanks Rank)
+        {
+            this.OnlyWeapon = OnlyWeapon;
+            this.Rank = Rank;
+        }
+
         /// <summary>
-        /// True when the weapon is in one of the categories, in the required group when there is one, and has at least one of the traits.
+        /// True when the weapon is in one of the categories, in the required group when there is one, and has at least one of the traits when there are some.
         /// </summary>
         public bool AppliesTo(Weapon TrainedWeapon)
         {
+            if (OnlyWeapon != null)
+            {
+                return TrainedWeapon == OnlyWeapon;
+            }
+
             if (!ListWeaponCategory.Contains(TrainedWeapon.WeaponCategory) || (HasRequiredWeaponGroup && TrainedWeapon.WeaponGroup != RequiredWeaponGroup))
             {
                 return false;
+            }
+
+            if (ListWeaponTraitPath.Count == 0)
+            {
+                return true;
             }
 
             foreach (string WeaponTraitPath in ListWeaponTraitPath)

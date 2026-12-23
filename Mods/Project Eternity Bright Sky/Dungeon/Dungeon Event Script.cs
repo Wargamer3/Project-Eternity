@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Rendering;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
@@ -56,8 +57,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// InitEastKingEvent's game flags (0xE6 + event): the twelve East King events, which the Gallery of Time's last clock waits for.
         /// </summary>
-        public const int FirstEastKingFlag = 230;
-        public const int EastKingEventCount = 12;
 
         /// <summary>
         /// The fade's full darkness (fade_col[3]).
@@ -126,8 +125,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// A message opened outside _MES_MAKE, and the window a town map's talk messages go to (EdEventInfo.messages[0], EditMes1).
         /// </summary>
-        private const int NoWindow = -1;
-        private const int TalkWindow = 0;
+        private const float BubblePointHeight = 0.85f;
         private const int NoCharacter = -2;
         private const int ObjectAnimationCount = 16;
         private const int EventFlagCount = 50;
@@ -172,7 +170,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// first under ITEM_DUNGEON_START (132).
         /// </summary>
         private const int MaximumItemChoiceArguments = 17;
-        private const int MessageWindowCount = 8;
         private const float NoProjection = -1f;
         private const int ItemChoiceCount = 13;
         private const int DungeonItemStart = 132;
@@ -579,10 +576,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int ItemAnswerSlot;
 
         /// <summary>
-        /// Each message window's page_arrow (EdEventInfo.messages, 8), on from the start, and the window _MES_MAKE last opened.
+        /// Each message window's look and place (EdEventInfo.messages, 8), the window _MES_MAKE last opened and its message.
         /// </summary>
-        private readonly bool[] ArrayPageArrow;
+        private DungeonMessageWindowSetting[] ArrayWindowSetting;
         private int OpenWindowNumber;
+        private int OpenMessageNumber;
+
+        /// <summary>
+        /// _SET_MES_AUTOSET waits for the tick's camera: the bubble is then placed clear of two points of the screen, the first the speaker's,
+        /// or of two characters.
+        /// </summary>
+        private bool IsBubbleUnplaced;
+        private bool IsBubbleBetweenCharacters;
+        private Point FirstBubblePoint;
+        private Point SecondBubblePoint;
+        private int FirstBubbleCharacter;
+        private int SecondBubbleCharacter;
+        private readonly MessageBubble Bubble;
         private int ExitAnswerSlot;
         private DungeonBoxItem LoadedItem;
         private CharacterModel LoadedItemModel;
@@ -618,13 +628,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Machine = new MonsterScriptMachine(Script);
             Window = new DungeonEventWindow();
             ListItemChoice = new List<int>();
-            ArrayPageArrow = new bool[MessageWindowCount];
-            for (int W = 0; W < ArrayPageArrow.Length; ++W)
-            {
-                ArrayPageArrow[W] = true;
-            }
-
-            OpenWindowNumber = -1;
+            ArrayWindowSetting = DungeonMessageWindowSetting.CreateDungeonWindows();
+            Bubble = Host.GetEventBubble();
+            OpenWindowNumber = DungeonMessageWindowSetting.EventWindow;
+            OpenMessageNumber = -1;
+            IsBubbleUnplaced = false;
+            IsBubbleBetweenCharacters = false;
+            FirstBubblePoint = Point.Zero;
+            SecondBubblePoint = Point.Zero;
+            FirstBubbleCharacter = 0;
+            SecondBubbleCharacter = 0;
             ListUnknownFunction = new List<int>();
             ArrayCharacter = new DungeonEventCharacter[CharacterCount];
             ArraySequence = new DungeonActionSequence[SequenceCount];
@@ -727,6 +740,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public byte[] GetTalkMessages()
         {
             return ArrayTalkMessage;
+        }
+
+        /// <summary>
+        /// The windows of the towns, kept between their maps, instead of the dungeon's.
+        /// </summary>
+        public void SetTownWindows(DungeonMessageWindowSetting[] ArrayTownWindowSetting)
+        {
+            ArrayWindowSetting = ArrayTownWindowSetting;
         }
 
         /// <summary>
@@ -945,7 +966,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             UpdateCharacters();
             ReadMotionCameras();
-            Window.Update();
+            UpdateMessage();
             foreach (DungeonEventSprite ActiveSprite in ArraySprite)
             {
                 ActiveSprite.Drift();
@@ -1282,6 +1303,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             int A = FirstArgument;
             DungeonEventCharacter ActiveCharacter;
+            DungeonMessageWindowSetting WindowSetting;
             DungeonActionSequence ActiveSequence;
             DungeonEventSprite ActiveSprite;
             DungeonBoxItem ScriptItem;
@@ -1874,7 +1896,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 56: // _LOAD_SPRITE_TEXTURE: the screen loads the event battle's sheets with the battle, the sprites theirs by name.
                 case 72: // _LOAD_BG_SPRITE_TEXTURE: the same.
-                case 204: // _SET_MES_FUKIDASHI: the window has no balloon.
+                    break;
+
+                case 204: // _SET_MES_FUKIDASHI: a speech bubble, or one of the plain looks.
+                    WindowSetting = GetWindowSetting(CallingMachine.GetInteger(A));
+                    WindowSetting.SetStyle(CallingMachine.GetInteger(A + 1));
+                    ShowWindowSetting();
                     break;
 
                 case 143: // _INIT_NPC_CLOTH: the character's cloths at rest.
@@ -2550,9 +2577,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     CallingMachine.SetInteger(A, BoolToInteger(!Host.IsMusicFading()));
                     break;
 
-                case 820: // _PLAY_AMB_BGM, _STOP_AMB_BGM and _SET_AMB_VOLF: the ambient sequence of the music set, which Bright Sky only imports for
-                case 821: // the battle sets (100, 101); the ending's last walk over Norune plays without it.
-                case 824:
+                case 820: // _PLAY_AMB_BGM (SndAmbientPlay): an ambient sequence of the sound set loaded, such as the ending's night over Norune.
+                    Host.PlayAmbientMusic(CallingMachine.GetInteger(A));
+                    break;
+
+                case 821: // _STOP_AMB_BGM (SndAmbientStop).
+                    Host.StopAmbientMusic();
+                    break;
+
+                case 824: // _SET_AMB_VOLF (SndAmbientSetVolf): a share of the sequence's default volume.
+                    Host.SetAmbientMusicVolume(CallingMachine.GetFloat(A));
                     break;
 
                 case 523: // _SP_DRAW: the layer of the sprites after it, 0 hiding them.
@@ -2644,11 +2678,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     OpenMessage(CallingMachine.GetInteger(A), CallingMachine.GetInteger(A + 1), ValueText);
-                    OpenWindowNumber = CallingMachine.GetInteger(A);
-                    if (OpenWindowNumber >= 0 && OpenWindowNumber < ArrayPageArrow.Length)
-                    {
-                        Window.IsPageArrowShown = ArrayPageArrow[OpenWindowNumber];
-                    }
                     break;
 
                 case 193: // _MES_CLOSE
@@ -2656,16 +2685,50 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 203: // _SET_MES_OKURI: the window's page arrow on or off, kept for it until changed.
-                    SetPageArrow(CallingMachine.GetInteger(A), CallingMachine.GetInteger(A + 1) != 0);
+                    WindowSetting = GetWindowSetting(CallingMachine.GetInteger(A));
+                    WindowSetting.IsPageArrowShown = CallingMachine.GetInteger(A + 1) != 0;
+                    ShowWindowSetting();
                     break;
 
                 case 194: // _MES_NEXTPAGE
                     Window.NextPage();
                     break;
 
-                case 195: // _SET_MES_AUTOSET: the window places itself.
-                case 196: // _SET_MES_SHIPPO: the window has no tail.
-                case 197: // _SET_MES_POS: the window stands at the bottom centre.
+                case 195: // _SET_MES_AUTOSET: the window places itself clear of two points of the screen, or of two characters (-1 the main one).
+                    IsBubbleUnplaced = true;
+                    IsBubbleBetweenCharacters = ArgumentCount < 5;
+                    if (IsBubbleBetweenCharacters)
+                    {
+                        FirstBubbleCharacter = CallingMachine.GetInteger(A + 1);
+                        SecondBubbleCharacter = CallingMachine.GetInteger(A + 2);
+                    }
+                    else
+                    {
+                        FirstBubblePoint = new Point(CallingMachine.GetInteger(A + 1), CallingMachine.GetInteger(A + 2));
+                        SecondBubblePoint = new Point(CallingMachine.GetInteger(A + 3), CallingMachine.GetInteger(A + 4));
+                    }
+                    break;
+
+                case 196: // _SET_MES_SHIPPO: the bubble's tail on or off, then its length and half its width.
+                    WindowSetting = GetWindowSetting(CallingMachine.GetInteger(A));
+                    WindowSetting.IsTailOn = CallingMachine.GetInteger(A + 1) != 0;
+                    if (ArgumentCount > 2)
+                    {
+                        WindowSetting.TailLength = CallingMachine.GetInteger(A + 2);
+                    }
+
+                    if (ArgumentCount > 3)
+                    {
+                        WindowSetting.TailHalfWidth = CallingMachine.GetInteger(A + 3);
+                    }
+
+                    ShowWindowSetting();
+                    break;
+
+                case 197: // _SET_MES_POS: one of the nine places, or the best.
+                    WindowSetting = GetWindowSetting(CallingMachine.GetInteger(A));
+                    WindowSetting.AutoPlace = CallingMachine.GetInteger(A + 1);
+                    ShowWindowSetting();
                     break;
 
                 case 427: // _SET_PROJECTION: EdEventInfo.projection, the scale while the script runs when above 0.
@@ -2681,15 +2744,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 200: // _CHECK_MES_COMPLETE
-                    CallingMachine.SetInteger(A + 1, BoolToInteger(Window.IsComplete));
+                    CallingMachine.SetInteger(A + 1, BoolToInteger(Window.IsComplete && Bubble.IsGrown));
                     break;
 
                 case 201: // _CHECK_MES_WAIT
-                    CallingMachine.SetInteger(A + 1, BoolToInteger(Window.IsWaiting));
+                    CallingMachine.SetInteger(A + 1, BoolToInteger(Window.IsWaiting && Bubble.IsGrown));
                     break;
 
-                case 202: // _CHECK_MES
-                    CallingMachine.SetInteger(A + 1, BoolToInteger(Window.IsOpen));
+                case 202: // _CHECK_MES: whether the window is gone.
+                    CallingMachine.SetInteger(A + 1, BoolToInteger(!Window.IsOpen));
                     break;
 
                 case 206: // _ITEM_GET_MES
@@ -3373,9 +3436,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 1079: // _EASTKING_COMPLETE (EastKingCheckComplete): whether the twelve East King events (game flags 230 to 241) have all run.
                     bool IsEastKingComplete = true;
-                    for (int E = 0; E < EastKingEventCount; ++E)
+                    for (int E = 0; E < MemoryScene.MemoryCount; ++E)
                     {
-                        if (!Host.IsGameFlagSet(FirstEastKingFlag + E))
+                        if (!Host.IsGameFlagSet(MemoryScene.FirstGameFlag + E))
                         {
                             IsEastKingComplete = false;
                         }
@@ -4578,42 +4641,126 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        private void OpenMessage(int MessageNumber)
+        /// <summary>
+        /// GetMes: a window's look; the events' own window for a number that has none.
+        /// </summary>
+        private DungeonMessageWindowSetting GetWindowSetting(int Number)
         {
-            OpenMessage(MessageNumber, string.Empty);
+            if (Number < 0 || Number >= ArrayWindowSetting.Length || ArrayWindowSetting[Number] == null)
+            {
+                return ArrayWindowSetting[DungeonMessageWindowSetting.EventWindow];
+            }
+
+            return ArrayWindowSetting[Number];
         }
 
         /// <summary>
-        /// _SET_MES_OKURI on window Number (GetMes: 1 is BtEventMes0, 2 BtEventMes1, the others none), shown at once when it is the open one.
+        /// The open window takes its look, changed or not.
         /// </summary>
-        private void SetPageArrow(int Number, bool IsShown)
+        private void ShowWindowSetting()
         {
-            if (Number < 0 || Number >= ArrayPageArrow.Length)
+            DungeonMessageWindowSetting OpenSetting = GetWindowSetting(OpenWindowNumber);
+            Window.IsPageArrowShown = OpenSetting.IsPageArrowShown;
+            OpenSetting.SetUpBubble(Bubble);
+        }
+
+        /// <summary>
+        /// ClsMes::Step and its typing, which waits for the bubble to be whole; a window without a bubble is whole at once.
+        /// </summary>
+        private void UpdateMessage()
+        {
+            if (!Window.IsOpen)
             {
                 return;
             }
 
-            ArrayPageArrow[Number] = IsShown;
-            if (Number == OpenWindowNumber)
+            if (Bubble.IsGrown || !GetWindowSetting(OpenWindowNumber).IsBubble)
             {
-                Window.IsPageArrowShown = IsShown;
+                Bubble.Fade = 1f;
+                Window.Update();
+                return;
             }
-        }
 
-        private void OpenMessage(int MessageNumber, string ValueText)
-        {
-            OpenMessage(NoWindow, MessageNumber, ValueText);
+            Bubble.Step();
         }
 
         /// <summary>
-        /// A message of the script's own messages; on a town map, window 0 (EditMes1) takes the map's talk messages instead.
+        /// ClsMes::AutoSet with the tick's camera, once the screen has it: a character's point is 0.85 of its body height over its feet
+        /// (GetScrPosFromChar).
+        /// </summary>
+        public void PlaceMessage()
+        {
+            if (!IsBubbleUnplaced)
+            {
+                return;
+            }
+
+            IsBubbleUnplaced = false;
+            if (IsBubbleBetweenCharacters)
+            {
+                FirstBubblePoint = Host.GetScreenPoint(GetBubblePoint(FirstBubbleCharacter));
+                SecondBubblePoint = Host.GetScreenPoint(GetBubblePoint(SecondBubbleCharacter));
+            }
+
+            Bubble.AutoSet(FirstBubblePoint.X, FirstBubblePoint.Y, SecondBubblePoint.X, SecondBubblePoint.Y);
+            Bubble.PointTail();
+        }
+
+        private Vector3 GetBubblePoint(int Character)
+        {
+            DungeonEventCharacter ActiveCharacter = GetCharacter(Character);
+            if (ActiveCharacter == null)
+            {
+                return Host.GetPlayerPosition() + new Vector3(0f, BubblePointHeight * Host.GetPlayerBodyHeight(), 0f);
+            }
+
+            return ActiveCharacter.Position + new Vector3(0f, BubblePointHeight * ActiveCharacter.Definition.BodyHeight, 0f);
+        }
+
+        /// <summary>
+        /// The bubble's own picture, drawn before the screen's.
+        /// </summary>
+        public void RenderMessage(GraphicsDevice Device, Texture2D Paper)
+        {
+            if (Window.IsOpen && GetWindowSetting(OpenWindowNumber).IsBubble)
+            {
+                Bubble.Render(Device, Paper);
+            }
+        }
+
+        public void DrawMessage(CustomSpriteBatch g, BrightSkyInterface Interface)
+        {
+            if (Window.IsOpen)
+            {
+                GetWindowSetting(OpenWindowNumber).Draw(g, Interface, Window, Bubble);
+            }
+        }
+
+        /// <summary>
+        /// _MES_MAKE: a message of the script's own messages; on a town map, window 0 (EditMes1) takes the map's talk messages instead, and in a
+        /// dungeon window 2 (BtEventMes1) those of its own file. The message already open turns its page instead.
         /// </summary>
         private void OpenMessage(int WindowNumber, int MessageNumber, string ValueText)
         {
+            if (Window.IsOpen && WindowNumber == OpenWindowNumber && MessageNumber == OpenMessageNumber)
+            {
+                Bubble.Fade = 1f;
+                if (Window.IsWaiting)
+                {
+                    Window.NextPage();
+                }
+
+                return;
+            }
+
             short[] ArrayCode;
-            if (WindowNumber == TalkWindow && ArrayTalkMessage != null)
+            if (WindowNumber == DungeonMessageWindowSetting.TalkWindow && ArrayTalkMessage != null)
             {
                 ArrayCode = MonsterScript.ReadMessageCodes(ArrayTalkMessage, 0, MessageNumber);
+            }
+            else if (WindowNumber == DungeonMessageWindowSetting.LegendWindow && Host.GetLegendMessages() != null)
+            {
+                ArrayCode = MonsterScript.ReadMessageCodes(Host.GetLegendMessages(), 0, MessageNumber);
             }
             else
             {
@@ -4632,6 +4779,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Window.Open(new DungeonEventMessage(ArrayCode, ValueText, ArrayCharacterName));
+            OpenWindowNumber = WindowNumber;
+            OpenMessageNumber = MessageNumber;
+            ShowWindowSetting();
+            int Columns;
+            int Rows;
+            Window.GetTextSize(out Columns, out Rows);
+            Bubble.Open(Columns, Rows);
         }
 
         /// <summary>

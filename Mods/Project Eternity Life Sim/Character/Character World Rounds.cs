@@ -3,12 +3,11 @@
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // Outside an encounter the rounds of the world go by for the creature: every 6 seconds of the world's time is a round, in which its conditions count a turn's
-    // start and end, as frightened losing 1 or a spell's "for 1 minute" losing a round, a stunned creature recovers its actions, it attempts the saves that end
-    // its conditions, and its persistent damage hurts it before the flat check that ends it. In an encounter its turns count instead.
+    // start and end, as frightened losing 1 or a spell's "for 1 minute" losing a round, and so does what spells gave it for some turns, a stunned creature recovers its
+    // actions, it attempts the saves that end its conditions, and its persistent damage hurts it before the flat check that ends it. In an encounter its turns count
+    // instead.
     public sealed class CharacterWorldRounds
     {
-        private const double HoursPerRound = 6d / 3600d;
-
         private readonly PlayerCharacter Owner;
         private double HoursTowardRound;
 
@@ -20,24 +19,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void AdvanceWorldTime(double Hours)
         {
             CharacterCombat Combat = Owner.Combat;
-            if (Combat.IsInCombat || Combat.Dead || (Combat.Conditions.Count == 0 && Combat.Persistent.Count == 0))
+            if (Combat.IsInCombat || Combat.Dead || !HasRoundsToCount())
             {
                 HoursTowardRound = 0d;
                 return;
             }
 
             HoursTowardRound += Hours;
-            while (HoursTowardRound >= HoursPerRound && (Combat.Conditions.Count > 0 || Combat.Persistent.Count > 0))
+            while (HoursTowardRound >= WorldRoundCounter.HoursPerRound && HasRoundsToCount())
             {
-                HoursTowardRound -= HoursPerRound;
+                HoursTowardRound -= WorldRoundCounter.HoursPerRound;
                 PassRound();
             }
+        }
+
+        private bool HasRoundsToCount()
+        {
+            return Owner.Combat.Conditions.Count > 0 || Owner.Combat.Persistent.Count > 0 || Owner.ActiveSpells.HasTimedEffects();
         }
 
         private void PassRound()
         {
             CharacterCombat Combat = Owner.Combat;
             BattleCondition.TickTurnStart(Combat);
+            Owner.ActiveSpells.EndTimedEffects(Owner, true);
             Combat.ConsumeActionLoss(3);
             if (Combat.Persistent.Count > 0)
             {
@@ -55,6 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ConditionRules.AttemptRecoverySaves(Owner, null);
             Combat.TickEndConditions();
+            Owner.ActiveSpells.EndTimedEffects(Owner, false);
         }
     }
 }

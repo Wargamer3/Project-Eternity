@@ -649,7 +649,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             List<DungeonEventLine> ListLine = Question.ListPage[0];
             for (int L = 0; L < ListLine.Count; ++L)
             {
-                Interface.DrawText(g, ListLine[L].Text, HelpTextX, HelpTextY + L * GaijiFont.MenuStyle.CharHeight, GaijiFont.MenuStyle, FullAlpha);
+                Interface.DrawText(g, ListLine[L].MarkedText, HelpTextX, HelpTextY + L * GaijiFont.MenuStyle.CharHeight, GaijiFont.MenuStyle, FullAlpha);
             }
         }
 

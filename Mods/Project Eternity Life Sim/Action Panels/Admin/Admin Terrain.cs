@@ -91,7 +91,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             MoveCursor(gameTime);
-            if (ActiveInputManager.InputCancelPressed())
+            if (Owner.CancelPressed())
             {
                 MapManager.sndCancel.Play();
                 RemoveFromPanelList(this);
@@ -336,11 +336,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
             }
 
-            if (ActiveInputManager.InputCancelPressed())
-            {
-                RemoveFromPanelList(this);
-            }
-
             Owner.EndKeys();
         }
 
@@ -408,7 +403,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Point Pointer = new Point(MouseStateNow.X - Owner.Pane.X, MouseStateNow.Y - Owner.Pane.Y);
             bool ClickedCancel = Owner.OwnsKeyboard && Pressed && !MouseDown && CancelButton(Owner.Pane.Width, Owner.Pane.Height).Contains(Pointer);
             MouseDown = Pressed;
-            if (ClickedCancel || ActiveInputManager.InputCancelPressed())
+            if (ClickedCancel)
             {
                 CancelPanel();
                 Owner.EndKeys();
@@ -438,7 +433,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    RemoveAllSubActionPanels();
+                    CloseMenus();
                 }
             }
             Owner.EndKeys();

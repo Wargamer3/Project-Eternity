@@ -63,6 +63,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             UnconsciousHours = 0d;
             Character.Combat.KnockedOut = false;
+            Character.Combat.HasBeenDying = false;
             Character.CurrentHP = 1;
             Character.Orders.RecoverFromIncapacitation();
             Character.Logs.AddLog(Character.Name + " wakes up with 1 HP.");

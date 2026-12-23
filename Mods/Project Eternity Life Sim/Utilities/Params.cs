@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CharacterCapability UsedCapability;
         // At the moments of a reaction to an attack or to damage: the creature the attack targets or the effect would damage, the character or another one.
         public PlayerCharacter ThreatenedCreature;
+        // At the Targeted By Hostile Action moment: the action the opponent is about to take against the character.
+        public HostileAction TriggeringAction;
     }
 
     // The two Strikes of a pair activity, once both are made. The first target is the opponent of the battle context.
@@ -84,17 +86,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     }
 
     // The move of another creature the character reacts to, an enemy or an ally.
-    public class LifeSimMovementReactionContext
+    public class LifeSimWatcherReactionContext
     {
         // The move action is starting, before the mover has moved, and it is a Stride or a Leap.
+        public EncounterWatcherReactions.Openings Opening;
         public bool StartsMoveAction;
         public bool IsStride;
         public bool IsLeap;
         public string ReactionName;
         // The reaction Strike an effect started, for the game to wait for. Null when the character does not react.
         public EncounterReactionStrike StartedStrike;
-        // Set by an effect once the reaction Strike is made, when it stops the move.
-        public bool DisruptsMovement;
+        // Set by an effect once the reaction Strike is made, when it stops the move or the action.
+        public bool InterruptsCreature;
     }
 
     // The end of the turn of the character, and the conditions its skills let it end then.
@@ -179,8 +182,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Spell.Areas Area;
         public int AreaFeet;
         public int MaxTargets;
+        // Set with a number of targets by the spell's effects: the cast is at creatures even when the spell itself has no target, as one of its options.
+        public bool TargetsCreatures;
         // How many cubes side by side a cube area is made of, the others behind the first as the spell user sees it, as two contiguous cubes of rubble.
         public int AreaCubes;
+        // How many areas the cast places, as two bursts, and how many more when they are all under water.
+        public int AreaCount;
+        public int UnderwaterAreaCount;
+        // How many lines the cast draws from creature to creature, and how long each can be. 0 for a spell that draws none.
+        public int AnchorLineCount;
+        public int AnchorLineFeet;
+        // The emanation of the cast surrounds the target of the spell instead of its user, as a swarm of insects.
+        public bool AreaAroundTarget;
         // Set by an effect at the Spell Cast Check moment. A spell with skills for that moment is cast only once one of them allows it.
         public bool CastAllowed;
         // Set by an effect at the Spell Target Check moment, run for each creature the spell could affect. A spell with skills for that moment affects a creature only once one of them allows it.
@@ -191,6 +204,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ChoosesTarget;
         // Set by an effect for a spell whose damage is nonlethal, such as one with the nonlethal trait: every damage packet of the moment is nonlethal.
         public bool DealsNonlethalDamage;
+        // A reaction a lasting spell gives acts on the creature that reacts instead of the one that triggered it, as a rush of confidence after a critical success.
+        public bool ActsOnReactor;
         // What the spell deals, gives and restores, added by the effects of the Spell Cast moment.
         public readonly List<DamagePacket> ListDamage;
         public readonly List<RollCondition> ListCondition;
@@ -220,6 +235,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool PsiCantrip;
         // Set by an effect of the Spell Cast moment for a spell that has an amp: a psi cantrip offers it.
         public bool HasAmp;
+        // The spell needs one target on the spell user's side and one on the other, as a ward of an ally against an enemy.
+        public bool TargetsBothSides;
         // What lasts on the spell user after the cast, added by the effects of the Spell Cast moment. The spell keeps it only when one of them adds something.
         public ActiveSpell LastingSpell;
         // The spell is cast at a corpse up to this size, as a ghost raised from a fallen foe.
@@ -244,6 +261,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SpellDetection Detection;
         // The light the spell gives one item its user carries. Nothing when no effect asks for it.
         public readonly SpellItemLight ItemLight;
+        // The weapon the spell is cast on. Nothing when no effect asks for one.
+        public readonly SpellWeaponRules WeaponRules;
         // How the creatures the spell affects come out of it: its incapacitation and the temporary immunity it gives.
         public readonly SpellOutcomeRules Outcome;
 
@@ -258,6 +277,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Detection = new SpellDetection();
             HealingHarm = new SpellHealingHarm();
             ItemLight = new SpellItemLight();
+            WeaponRules = new SpellWeaponRules();
             Outcome = new SpellOutcomeRules();
             SourceName = string.Empty;
             SectionLook = string.Empty;
@@ -358,16 +378,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ExpectedHostileTargetCount;
         public int ExpectedStrikeCount;
         public Weapon ExpectedThrownWeapon;
+        // The weapon the capability puts in the hands of its user, which it could Strike the target with next, as one it draws.
+        public Weapon ExpectedStrikeWeapon;
+        // The weapon the capability loads for its user, as a crossbow, and how many such actions make it ready to fire.
+        public Weapon ExpectedLoadedWeapon;
+        public int ExpectedLoadingActions;
         // Average damage a spell or other capability deals to the target, or to the section of a barrier it is used on, and average Hit Points it restores to it.
         public int ExpectedDamage;
         public int ExpectedHealing;
         // Average damage the hostiles are expected not to deal to the target this round, as when a spell makes it invisible.
         public int ExpectedDamageAvoided;
+        // Average damage a spell adds to the Strikes of the creature it helps over the two turns that follow, or the one it lasts for, as one that sets a weapon aflame.
+        public int ExpectedAddedStrikeDamage;
         // What the capability gives the target ends once the target uses a hostile action, as invisibility.
         public bool EndsOnTargetHostileAction;
         // The capability gives the target a shield to raise, as a shield of force, raised already when it is cast.
         public bool GivesShield;
         public bool RaisesShield;
+        // The circumstance bonus to AC the capability gives its user until its next turn, as a parry.
+        public int ExpectedArmorBonus;
         // The capability has its user stand up from prone.
         public bool StandsUp;
     }
@@ -380,7 +409,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly LifeSimStrikePairContext StrikePairContext;
         public readonly LifeSimDefensiveRollContext DefensiveRollContext;
         public readonly LifeSimTargetedAttackContext TargetedAttackContext;
-        public readonly LifeSimMovementReactionContext MovementReactionContext;
+        public readonly LifeSimWatcherReactionContext WatcherReactionContext;
         public readonly LifeSimTurnEndContext TurnEndContext;
         public readonly LifeSimArenaContext ArenaContext;
         public readonly LifeSimAreaDamageContext AreaDamageContext;
@@ -509,7 +538,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikePairContext = new LifeSimStrikePairContext();
             DefensiveRollContext = new LifeSimDefensiveRollContext();
             TargetedAttackContext = new LifeSimTargetedAttackContext();
-            MovementReactionContext = new LifeSimMovementReactionContext();
+            WatcherReactionContext = new LifeSimWatcherReactionContext();
             TurnEndContext = new LifeSimTurnEndContext();
             ArenaContext = new LifeSimArenaContext();
             AreaDamageContext = new LifeSimAreaDamageContext();
@@ -532,7 +561,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikePairContext = Clone.StrikePairContext;
             DefensiveRollContext = Clone.DefensiveRollContext;
             TargetedAttackContext = Clone.TargetedAttackContext;
-            MovementReactionContext = Clone.MovementReactionContext;
+            WatcherReactionContext = Clone.WatcherReactionContext;
             TurnEndContext = Clone.TurnEndContext;
             ArenaContext = Clone.ArenaContext;
             AreaDamageContext = Clone.AreaDamageContext;

@@ -42,11 +42,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int LunaStoneLight = 77;
         public const int ShopBoat = 78;
         public const int Windmill = 79;
+        public const int Pot = 5;
+        public const int Geyser = 76;
+        public const int Generator = 80;
+        public const int Crane = 81;
+        public const int PowerArm = 82;
+        public const int MudPile = 85;
+        public const int SmallCinders = 86;
+        public const int LargeCinders = 87;
+
+        /// <summary>
+        /// The parts of the Moon Flower Palace's garden.
+        /// </summary>
+        public const int PalaceFountain = 57;
+        public const int SorrowHall = 59;
+        public const int StardustPond = 60;
+        public const int StarlightStairs = 61;
+        public const int FlowerBed = 62;
+        public const int PalaceStairs = 63;
+        public const int MoonColumn = 64;
+        public const int SilverBench = 65;
+        public const int PalaceRoad = 66;
+        public const int GardenRoad = 67;
+        public const int CamelliaTree = 68;
+        public const int PetalStream = 69;
 
         /// <summary>
         /// PARTS_TYPE.
         /// </summary>
         public const int TypeTree = 2;
+        public const int TypeChimney = 3;
         public const int TypeTorch = 6;
         public const int TypeGate = 7;
         public const int TypeFence = 8;
@@ -64,6 +89,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int AttributeLine = 0x100;
         private const int AttributeFence = 0x130;
         private const int AttributeWall = 0x200;
+        private const int AttributeBurnt = 0x1000;
+        private const int AttributeCinders = 0x4000;
         private const int AttributeRoof = 0x10000;
         private const int AttributeRoofBase = 0x20000;
         private const int AttributeNoRefund = 0x8000;
@@ -499,6 +526,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 return (Attributes & AttributeNoRefund) != 0;
+            }
+        }
+
+        /// <summary>
+        /// EDIT_PARTS_ATR_BURN: it burns while Mount Gundor's fire falls on the village.
+        /// </summary>
+        public bool IsBurnt
+        {
+            get
+            {
+                return (Attributes & AttributeBurnt) != 0;
+            }
+        }
+
+        /// <summary>
+        /// It leaves cinders once burnt.
+        /// </summary>
+        public bool HasCinders
+        {
+            get
+            {
+                return (Attributes & AttributeCinders) != 0;
             }
         }
 

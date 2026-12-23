@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
 {
     /// <summary>
     /// Contacts between ships, wrecks and the track. A contact takes the product of its two collidables' frictions, as the original's physical materials combine theirs.
-    /// Each pair that touches is logged with its first contact that is not speculative.
+    /// Each pair that touches is logged with its first contact that is not speculative. The ignored body, a ghost, touches nothing.
     /// The contacts' springs are critically damped at half the solver's rate, one substep at 60 steps a second: Bepu's solver needs a frequency no higher
     /// than half its rate, beyond which contacts jitter and bounce. PhysX, which the original runs, has no contact springs.
     /// </summary>
@@ -20,11 +20,13 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         private readonly CollidableProperty<float> DicFrictionByCollidable;
         private readonly ShipContactLog ContactLog;
+        private readonly ShipIgnoredBody IgnoredBody;
 
-        public ShipNarrowPhaseCallbacks(CollidableProperty<float> DicFrictionByCollidable, ShipContactLog ContactLog)
+        public ShipNarrowPhaseCallbacks(CollidableProperty<float> DicFrictionByCollidable, ShipContactLog ContactLog, ShipIgnoredBody IgnoredBody)
         {
             this.DicFrictionByCollidable = DicFrictionByCollidable;
             this.ContactLog = ContactLog;
+            this.IgnoredBody = IgnoredBody;
         }
 
         public void Initialize(Simulation Simulation)
@@ -35,6 +37,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool AllowContactGeneration(int WorkerIndex, CollidableReference A, CollidableReference B, ref float SpeculativeMargin)
         {
+            if (IgnoredBody.IsIgnored(A) || IgnoredBody.IsIgnored(B))
+            {
+                return false;
+            }
+
             return A.Mobility == CollidableMobility.Dynamic || B.Mobility == CollidableMobility.Dynamic;
         }
 

@@ -101,6 +101,16 @@ namespace ProjectEternity.GameScreens.RacingScreen
             BlastTimer = 0f;
         }
 
+        /// <summary>
+        /// A replay shows the mine as it was recorded: its state and, once it explodes, the size and opacity of its blast.
+        /// </summary>
+        public void SetReplayed(MineStates ReplayedState, float ReplayedBlastRadius, float ReplayedOpacity)
+        {
+            State = ReplayedState;
+            BlastRadius = ReplayedBlastRadius;
+            Opacity = ReplayedOpacity;
+        }
+
         public void Update(float DeltaTime, RaceStandings Standings, RaceWeapons Weapons, List<RaceTrackMine> ListMine, ShipWorld World)
         {
             switch (State)

@@ -25,6 +25,26 @@ namespace ProjectEternity.Core.Scene
         public abstract bool Cut { get; set; }
 
         /// <summary>
+        /// The name of the object or camera the key moves.
+        /// </summary>
+        public abstract string GetMovedName();
+
+        /// <summary>
+        /// Where that object or camera is on a story frame. Its numbers are NaN while the scene doesn't say it: nothing has moved a character of the world yet.
+        /// </summary>
+        public abstract Vector4 SamplePose(SceneMotion Motion, float StoryFrame);
+
+        /// <summary>
+        /// A new key that moves the same object or camera to a pose.
+        /// </summary>
+        public abstract SceneMovingKey CreateKeyTo(Vector4 Pose);
+
+        /// <summary>
+        /// What changes from one pose to another, in the unit of the key's speeds.
+        /// </summary>
+        public abstract Vector3 GetChange(Vector4 StartPose, Vector4 EndPose);
+
+        /// <summary>
         /// Whether the movement that ends on this key follows a curve that depends on the keys around it.
         /// </summary>
         public bool ArrivesSmoothly()
@@ -66,6 +86,14 @@ namespace ProjectEternity.Core.Scene
             }
 
             return new Vector3(ArraySpeed[0], ArraySpeed[1], ArraySpeed[2]) / Convert.ToSingle(Timeline.FramesPerSeconds);
+        }
+
+        /// <summary>
+        /// A speed per frame as the keys store it.
+        /// </summary>
+        public static string WriteSpeed(Vector3 SpeedPerFrame)
+        {
+            return CinematicScene.WriteVector(SpeedPerFrame * Convert.ToSingle(Timeline.FramesPerSeconds));
         }
 
         #region Properties
@@ -139,5 +167,15 @@ namespace ProjectEternity.Core.Scene
         public abstract string CameraName { get; set; }
 
         public abstract float GetValue();
+
+        public override string GetMovedName()
+        {
+            return CameraName;
+        }
+
+        public override Vector3 GetChange(Vector4 StartPose, Vector4 EndPose)
+        {
+            return new Vector3(EndPose.X - StartPose.X, 0, 0);
+        }
     }
 }

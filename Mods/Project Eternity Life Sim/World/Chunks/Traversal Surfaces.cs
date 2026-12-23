@@ -60,6 +60,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetWaterfallHit(ArrayChunk, Ray, Reach, out ChunkSurfaceHit Hit) && Vector3.Dot(Hit.Normal, -Ray.Direction) > .94f;
         }
 
+        // The height of the ground at the end of a straight way, followed from its start half a foot at a time: a slope is climbed or descended, and neither a roof above
+        // the way nor the ground under a ledge is taken for it. Where no ground is within a step, the height stays as it was. Both points are in the frame of the
+        // creature's chunk.
+        public static float GetHeightAlong(PlayerCharacter Creature, Vector3 Start, Vector3 Destination)
+        {
+            MapInfo Area = CombatFrame.FrameOf(Creature);
+            float Height = Start.Z;
+            if (Area == null)
+            {
+                return Height;
+            }
+
+            Vector3 Shift = ChunkOrigin.Shift(Area);
+            float StepHeight = PhysicsManager.CharacterStepHeight;
+            float Length = new Vector2(Destination.X - Start.X, Destination.Y - Start.Y).Length();
+            int Segments = Convert.ToInt32(MathF.Ceiling(Length / PracticeMath.ToUnits(.5f)));
+            for (int S = 1; S <= Segments; S++)
+            {
+                Vector3 Point = Vector3.Lerp(Start, Destination, S / (float)Segments);
+                Point.Z = Height;
+                Ray Probe = new Ray(ChunkOrigin.ModelWorld(Point, Shift) + Vector3.Up * StepHeight, Vector3.Down);
+                if (Pick(CombatFrame.ChunksToward(Creature, Point), Probe, StepHeight * 2f, false, out ChunkSurfaceHit Ground) && Ground.Normal.Y > .6f)
+                {
+                    Height = Ground.WorldPosition.Y - Shift.Y;
+                }
+            }
+
+            return Height;
+        }
+
         internal static bool GetGround(PlayerCharacter Character, MapInfo[] ArrayChunk, Vector3 Point, out Vector3 Ground, out bool Temporary, out BuildingItem FlimsyFloor)
         {
             MapInfo Area = ArrayChunk[0];

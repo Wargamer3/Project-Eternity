@@ -1343,20 +1343,41 @@ namespace ProjectEternity.Core.Graphics
             WhiteTexture = null;
         }
 
-        private void ApplyFrame(bool RequirePose = false)
+        // Gives the skeleton the pose of an animation without playing it, for an owner that builds a pose from several of them. -1 is the pose of the file.
+        // The morphs follow at the next draw.
+        public void PoseAnimation(int Index, double Seconds)
         {
-#if WINDOWS_UAP
-            Scene.Armature.SetAnimationFrame(ActiveAnimationIndex, (float)AnimationTime, false);
-#else
-            if (ActiveAnimationIndex < Durations.Length)
+            if (Index < 0)
             {
-                Scene.Armature.SetAnimationFrame(ActiveAnimationIndex, (float)AnimationTime, false);
+                Scene.Armature.SetPoseTransforms();
             }
             else
             {
-                MixamoPlayback.Sample(Scene.Armature, ActiveAnimationIndex, (float)AnimationTime, false, RequirePose);
+                SampleTrack(Index, Convert.ToSingle(Seconds), true);
+            }
+
+            MorphsDirty |= HasMorphs;
+        }
+
+        private void SampleTrack(int Track, float Seconds, bool RequirePose)
+        {
+#if WINDOWS_UAP
+            Scene.Armature.SetAnimationFrame(Track, Seconds, false);
+#else
+            if (Track < Durations.Length)
+            {
+                Scene.Armature.SetAnimationFrame(Track, Seconds, false);
+            }
+            else
+            {
+                MixamoPlayback.Sample(Scene.Armature, Track, Seconds, false, RequirePose);
             }
 #endif
+        }
+
+        private void ApplyFrame(bool RequirePose = false)
+        {
+            SampleTrack(ActiveAnimationIndex, (float)AnimationTime, RequirePose);
             if (HasMorphs)
             {
                 MorphsDirty = true;

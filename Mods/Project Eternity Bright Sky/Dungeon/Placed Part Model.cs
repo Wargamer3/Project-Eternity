@@ -152,6 +152,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private readonly ModelBillboards Billboards;
 
+        /// <summary>
+        /// The model's materials the game subtracts from the screen, null without any. Such a model always has a DicMaterialSample.
+        /// </summary>
+        private readonly ModelSubtraction Subtraction;
+
+        /// <summary>
+        /// What the materials of a model with subtracted ones look like in the draw under way.
+        /// </summary>
+        private readonly Dictionary<int, ModelMaterialSample> DicShownSample;
+
         public PlacedPartModel(Animated3DModel Model, Matrix World, Vector3 CellCenter)
         {
             this.Model = Model;
@@ -159,6 +169,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.CellCenter = CellCenter;
             Pose = PlacedModelPose.Get(Model);
             Billboards = ModelBillboards.Get(Model);
+            Subtraction = ModelSubtraction.Get(Model);
+            DicShownSample = new Dictionary<int, ModelMaterialSample>();
             DicSwitchNodeIndex = new Dictionary<string, List<int>>();
             DicSwitchNodeLocal = new Dictionary<int, System.Numerics.Matrix4x4>();
             ListHiddenObjectName = new List<string>();
@@ -188,6 +200,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ExcessLighting = null;
             HasExcess = false;
             BoostColor = Vector3.One;
+        }
+
+        public bool HasSubtraction
+        {
+            get
+            {
+                return Subtraction != null;
+            }
         }
 
         public bool HasHiddenNodes
@@ -570,6 +590,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The next draws show the frame's materials with that part of their alpha (CFrameAttr's obj_alpha).
+        /// </summary>
+        public void SetObjectAlpha(string ObjectName, float ObjectAlpha)
+        {
+            foreach (int MaterialIndex in DicObjectMaterial[ObjectName])
+            {
+                DicMaterialSample[MaterialIndex] = new ModelMaterialSample(null, Vector2.Zero, ObjectAlpha, false);
+            }
+        }
+
+        /// <summary>
         /// The switchable object a script names: by its name before "__" when a script gives a frame's whole name, as the church scenes'
         /// door_l__s.
         /// </summary>
@@ -734,7 +765,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (DrawnLighting == null)
             {
-                if (DicMaterialSample != null)
+                if (Subtraction != null)
+                {
+                    Subtraction.ShowOthers(DicMaterialSample, DicShownSample);
+                    Pose.ApplySamples(Model, DicShownSample);
+                }
+                else if (DicMaterialSample != null)
                 {
                     Pose.ApplySamples(Model, DicMaterialSample);
                 }
@@ -768,6 +804,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Model.DrawStage(g, ModelEffect, View, Projection, World, Opacity, Stage);
             ModelEffect.FogColor = FogColor;
             return HasBlendedPart;
+        }
+
+        /// <summary>
+        /// Adds the subtracted materials alone to the inverted screen (see ScreenInversion).
+        /// </summary>
+        public void DrawSubtracted(GraphicsDevice g, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection)
+        {
+            Subtraction.ShowSubtracted(DicMaterialSample, DicShownSample);
+            Pose.ApplySamples(Model, DicShownSample);
+            Pose.ApplyTurns(Model, GetDrawnTurns(View));
+            Model.DrawStage(g, ModelEffect, View, Projection, World, 1f, Animated3DModel.DrawStages.Blended);
         }
     }
 }

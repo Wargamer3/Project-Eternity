@@ -65,6 +65,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Sights SightGreaterDarkvision;
         // The circumstance bonus to AC the barrier gives a creature on one side against those on the other: 1 for lesser cover, 2 for standard, 4 for greater.
         public int CoverBonus;
+        // The circumstance bonus to AC a creature standing in the space of a standing section gets, when it is small enough to fit in it: a Small or smaller one, or a prone
+        // Medium one, as in a small steel shelter. 0 for none.
+        public int ShelterCoverBonus;
         // The look of the barrier in the world, as Stone or Fire.
         public string Look;
         // The sections have Hit Points and can be attacked. Their AC is the spell DC, or their own.
@@ -137,6 +140,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SightDarkvision = Sights.Clear;
             SightGreaterDarkvision = Sights.Clear;
             CoverBonus = 0;
+            ShelterCoverBonus = 0;
             Look = string.Empty;
             HasHitPoints = false;
             ArmorClass = 0;
@@ -225,6 +229,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewForm.SightDarkvision = SightDarkvision;
             NewForm.SightGreaterDarkvision = SightGreaterDarkvision;
             NewForm.CoverBonus = CoverBonus;
+            NewForm.ShelterCoverBonus = ShelterCoverBonus;
             NewForm.Look = Look;
             NewForm.HasHitPoints = HasHitPoints;
             NewForm.ArmorClass = ArmorClass;

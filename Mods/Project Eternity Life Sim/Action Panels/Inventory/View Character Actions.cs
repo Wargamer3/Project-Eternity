@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
@@ -22,10 +23,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListCapability = new List<CharacterCapability>();
         }
 
+        // Runs again each time a panel closes over this one. The actions can have changed since, so the cursor follows the action it was on, not its line.
         public override void OnSelect()
         {
+            CharacterCapability HighlightedCapability = null;
+            if (ActionMenuCursor < ListCapability.Count)
+            {
+                HighlightedCapability = ListCapability[ActionMenuCursor];
+            }
+
             CopyMenuActions(ActiveCharacter, ListCapability);
-            ActionMenuCursor = 0;
+            ActionMenuCursor = Math.Max(0, ListCapability.IndexOf(HighlightedCapability));
         }
 
         internal static void CopyMenuActions(PlayerCharacter ActiveCharacter, List<CharacterCapability> ListCapability)
@@ -94,7 +102,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (ActiveInputManager.InputConfirmPressed())
+            if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
             {
                 if (ActionMenuCursor < ListCapability.Count)
                 {

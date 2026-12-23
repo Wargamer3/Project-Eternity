@@ -26,6 +26,11 @@ namespace ProjectEternity.Editors.SceneEditor
         private SceneGesture MarkedGesture;
         private string PointedBoneName;
         private bool _FreeView;
+        // The answers the scene is shown through and the one whose timeline is open, kept for the next loading.
+        private HashSet<SceneAnswer> SetShownAnswer;
+        // The answers of other scenes the player is supposed to have given before.
+        private List<string> ListStoryAnswer;
+        private SceneAnswer OpenAnswer;
         // Where the free view was left, to come back to it; null until it is opened.
         private SceneCameraPose FreePose;
 
@@ -112,6 +117,24 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
+        // Whether the answers of the dialogue are shown.
+        public bool ChoosingAnswer
+        {
+            get
+            {
+                return Playback.ChoosingAnswer;
+            }
+        }
+
+        // The last answer chosen while the scene plays; null before the first one.
+        public SceneAnswer ChosenAnswer
+        {
+            get
+            {
+                return Playback.ChosenAnswer;
+            }
+        }
+
         public bool Finished
         {
             get
@@ -139,6 +162,8 @@ namespace ProjectEternity.Editors.SceneEditor
         public CinematicPreview()
         {
             Library = new ModelLibrary();
+            SetShownAnswer = new HashSet<SceneAnswer>();
+            ListStoryAnswer = new List<string>();
             _MarkedObjectName = string.Empty;
             PointedBoneName = string.Empty;
         }
@@ -220,9 +245,51 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             Playback = new CinematicPlayback(Scene, GraphicsDevice, PreviewContent, StoryPlayerName, StoryPlayerModelFilePath, StoryPlayerPortraitPath, null, Library);
+            ShowPlaybackAnswers();
             Library.ForgetUnusedFiles();
             ShowView();
             ScrubTo(Frame);
+        }
+
+        /// <summary>
+        /// Shows the scene through these answers from the next scrub on, the open one in its whole length, as if those of other scenes had been given before.
+        /// </summary>
+        public void ShowAnswers(HashSet<SceneAnswer> SetShownAnswer, List<string> ListStoryAnswer, SceneAnswer OpenAnswer)
+        {
+            this.SetShownAnswer = SetShownAnswer;
+            this.ListStoryAnswer = ListStoryAnswer;
+            this.OpenAnswer = OpenAnswer;
+            if (Playback != null)
+            {
+                ShowPlaybackAnswers();
+            }
+        }
+
+        private void ShowPlaybackAnswers()
+        {
+            Playback.ListStoryAnswer.Clear();
+            Playback.ListStoryAnswer.AddRange(ListStoryAnswer);
+            Playback.ShowAnswers(SetShownAnswer, OpenAnswer);
+        }
+
+        /// <summary>
+        /// The number of the answer shown at that point; -1 when there is none.
+        /// </summary>
+        public int GetAnswerAt(int X, int Y)
+        {
+            Rectangle Canvas = GetCanvas(ClientSize.Width, ClientSize.Height);
+            return Playback.GetAnswerAt(Canvas, new Vector2(X, Y));
+        }
+
+        public SceneAnswer GetOfferedAnswer(int AnswerIndex)
+        {
+            return Playback.GetOfferedAnswer(AnswerIndex);
+        }
+
+        public void ChooseAnswer(int AnswerIndex)
+        {
+            Playback.ChooseAnswer(AnswerIndex);
+            Invalidate();
         }
 
         /// <summary>

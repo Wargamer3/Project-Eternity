@@ -12,8 +12,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool IsMelee;
         public readonly bool IsUnarmed;
         public readonly IReadOnlyList<string> ListTraitPath;
+        // More damage for the shield, when the hit damages it (StrikeRoll.ObjectDamage).
+        public readonly int ObjectDamage;
 
-        public BlockedHit(string DamageType, bool IsAttack, bool IsMagical, bool IsMelee, bool IsUnarmed, IReadOnlyList<string> ListTraitPath)
+        public BlockedHit(string DamageType, bool IsAttack, bool IsMagical, bool IsMelee, bool IsUnarmed, IReadOnlyList<string> ListTraitPath, int ObjectDamage)
         {
             this.DamageType = DamageType;
             this.IsAttack = IsAttack;
@@ -21,6 +23,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.IsMelee = IsMelee;
             this.IsUnarmed = IsUnarmed;
             this.ListTraitPath = ListTraitPath;
+            this.ObjectDamage = ObjectDamage;
         }
 
         // The hit of a spell, as its damage by type: the type that deals the most of it.

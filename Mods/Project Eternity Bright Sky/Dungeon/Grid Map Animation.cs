@@ -1,26 +1,48 @@
-﻿using Microsoft.Xna.Framework;
+﻿using System;
+using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// A frame of a map part's piece that never rests (FUNC_ANIME_DATA, CObjAnime): its place, turn (degrees) or size starts at Start and changes
-    /// by Speed each tick, without end or back and forth between Start and End.
+    /// A frame of a map part's piece that never rests (FUNC_ANIME_DATA, CObjAnime): its place, turn (degrees), size, colour or alpha starts at Start and
+    /// changes by Speed each tick, without end or back and forth between Start and End, or takes a value of its own from chance or from the hour.
     /// </summary>
     public class GridMapAnimation
     {
-        public enum ValueKinds { None, Position, Rotation, Scale }
+        public enum ValueKinds { None, Position, Rotation, Scale, Color, Alpha }
 
         private const int ModeLoop = 1;
         private const int ModeStop = 2;
         private const int ModeRepeat = 3;
         private const int ModePingPong = 4;
+        private const int ModeRandom = 7;
+        private const int ModeClockMinute = 8;
+        private const int ModeClockHour = 9;
+        private const int ModeTime = 10;
+        private const float DayHours = 24f;
+        private const float HalfDayHours = 12f;
+        private const float FullTurn = 360f;
 
         /// <summary>
         /// CObjAnime keeps a turn within this many degrees.
         /// </summary>
         private const float TurnLimit = 360000f;
 
+        /// <summary>
+        /// The colour that leaves a picture as it is (CFrameAttr's color).
+        /// </summary>
+        private const float FullColor = 128f;
+
+        /// <summary>
+        /// The random values change a picture only, so they are drawn apart from the game's own.
+        /// </summary>
+        private static readonly Random ValueRandom = new Random();
+
+        /// <summary>
+        /// A template's name, or with IsOfTemplate false that of a part placed on the map.
+        /// </summary>
         public readonly string PartName;
+        public readonly bool IsOfTemplate;
         public readonly string PieceName;
         public readonly string FrameName;
         public readonly ValueKinds ValueKind;
@@ -36,9 +58,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private Vector3 Value;
         private bool IsGoingBack;
 
-        public GridMapAnimation(GridMapStatement ActiveStatement)
+        /// <summary>
+        /// TemplateName is the template the statement stands in, whatever part it names, or empty for one of the map itself.
+        /// </summary>
+        public GridMapAnimation(GridMapStatement ActiveStatement, string TemplateName)
         {
-            PartName = ActiveStatement.GetText(0);
+            IsOfTemplate = TemplateName != string.Empty;
+            PartName = TemplateName;
+            if (!IsOfTemplate)
+            {
+                PartName = ActiveStatement.GetText(0);
+            }
+
             PieceName = ActiveStatement.GetText(1);
             FrameName = ActiveStatement.GetText(2);
             ValueKind = (ValueKinds)ActiveStatement.GetInteger(3);
@@ -55,8 +86,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The animation of a template for one of its parts on a made floor.
         /// </summary>
         public GridMapAnimation(GridMapAnimation Template, string PartName)
+            : this(Template, PartName, false)
+        {
+        }
+
+        /// <summary>
+        /// The same animation under another name, still of a template or of a part.
+        /// </summary>
+        public GridMapAnimation(GridMapAnimation Template, string PartName, bool IsOfTemplate)
         {
             this.PartName = PartName;
+            this.IsOfTemplate = IsOfTemplate;
             PieceName = Template.PieceName;
             FrameName = Template.FrameName;
             ValueKind = Template.ValueKind;
@@ -70,7 +110,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The place, the turn in radians or the size the frame has now.
+        /// The place, the turn in radians, the size or the colour (1 for the picture's own) the frame has now.
         /// </summary>
         public Vector3 GetValue()
         {
@@ -85,13 +125,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return new Vector3(MathHelper.ToRadians(FrameValue.X), MathHelper.ToRadians(FrameValue.Y), MathHelper.ToRadians(FrameValue.Z));
             }
 
+            if (ValueKind == ValueKinds.Color)
+            {
+                return FrameValue / FullColor;
+            }
+
             return FrameValue;
         }
 
         /// <summary>
-        /// CObjAnime::Step, once a tick.
+        /// CObjAnime::Step, once a tick, at that hour of the day.
         /// </summary>
-        public void Step()
+        public void Step(float Hour)
         {
             switch (Mode)
             {
@@ -139,7 +184,58 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     break;
+
+                case ModeRandom:
+                    Value = Start + (End - Start) * new Vector3(ValueRandom.NextSingle(), ValueRandom.NextSingle(), ValueRandom.NextSingle());
+                    break;
+
+                case ModeClockMinute:
+                    Value = new Vector3(Value.X, -FullTurn * Hour, Value.Z);
+                    break;
+
+                case ModeClockHour:
+                    Value = new Vector3(Value.X, -FullTurn * Hour / HalfDayHours, Value.Z);
+                    break;
+
+                case ModeTime:
+                    Value = Start + (End - Start) * GetTimeRate(Hour);
+                    break;
             }
+        }
+
+        /// <summary>
+        /// 1 from the hour Speed.X to the hour Speed.Y, 0 out of them, and in between during the Speed.Z hours around each.
+        /// </summary>
+        private float GetTimeRate(float Hour)
+        {
+            bool IsInTime;
+            if (Speed.X < Speed.Y)
+            {
+                IsInTime = Hour >= Speed.X && Hour < Speed.Y;
+            }
+            else
+            {
+                IsInTime = Hour >= Speed.X || Hour < Speed.Y;
+            }
+
+            if (IsInTime)
+            {
+                return 1f;
+            }
+
+            if (Speed.Z <= 0f)
+            {
+                return 0f;
+            }
+
+            float NearestHours = Math.Min(GetHoursBetween(Speed.X, Hour), GetHoursBetween(Hour, Speed.Y));
+            return Math.Max(0f, 1f - NearestHours / Speed.Z);
+        }
+
+        private static float GetHoursBetween(float FirstHour, float SecondHour)
+        {
+            float Hours = Math.Abs(FirstHour - SecondHour) % DayHours;
+            return Math.Min(Hours, DayHours - Hours);
         }
 
         /// <summary>

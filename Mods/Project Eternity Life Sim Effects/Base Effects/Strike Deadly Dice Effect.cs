@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -41,14 +42,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             StrikeRoll Roll = Params.BattleContext.Roll;
-            // Only the largest pool of extra dice is kept.
-            if (_DiceCount * _DiceFaces > Roll.ExtraDiceCount * Roll.ExtraFaces)
+            int AddedDiceCount = _DiceCount;
+            // A greater striking rune adds two dice and a major striking rune three. The dice of a printed attack already count them.
+            if (Roll.Weapon != null && !Roll.Weapon.HasPrintedAttackBonus)
             {
-                Roll.ExtraDiceCount = _DiceCount;
+                AddedDiceCount = Math.Max(AddedDiceCount, Roll.WeaponDiceCount - 1);
+            }
+
+            // Only the largest pool of extra dice is kept.
+            if (AddedDiceCount * _DiceFaces > Roll.ExtraDiceCount * Roll.ExtraFaces)
+            {
+                Roll.ExtraDiceCount = AddedDiceCount;
                 Roll.ExtraFaces = _DiceFaces;
             }
 
-            return "Extra dice " + _DiceCount + "d" + _DiceFaces;
+            return "Extra dice " + AddedDiceCount + "d" + _DiceFaces;
         }
 
         protected override BaseEffect DoCopy()
@@ -87,7 +95,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Strike")]
-        [Description("Number of dice added to the damage.")]
+        [Description("Number of dice added to the damage. A greater or major striking rune on the weapon raises it.")]
         [DefaultValue(1)]
         public int DiceCount
         {

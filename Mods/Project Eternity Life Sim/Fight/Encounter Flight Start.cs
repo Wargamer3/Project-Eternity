@@ -16,7 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Flyer;
         private readonly Vector3 Destination;
         private Stages Stage;
-        private EncounterMovementReactions OpeningReactions;
+        private EncounterWatcherReactions OpeningReactions;
         // The zones of spells the flyer begins the move in, as a web that can hold it there.
         private readonly EncounterZoneMoveStart ZoneMoveStart;
         // The save against the barrier on the way that is being rolled. Null when none is.
@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                if (OpeningReactions.MovementInterrupted)
+                if (OpeningReactions.IsInterrupted)
                 {
                     Encounter.StopWatchingMovement(Flyer);
                     IsComplete = true;

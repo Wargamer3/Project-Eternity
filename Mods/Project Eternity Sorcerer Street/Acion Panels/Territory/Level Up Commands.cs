@@ -422,23 +422,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            ActionPanelPlayerDefault.DrawLandInformationTop(g, Map, ActiveTerrain);
+            ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
+            ActionPanelPlayerDefault.DrawLandInformationBottom(g, Map, ActiveTerrain);
 
             float Ratio = Constants.Height / 720f;
-            int BoxWidth = (int)(456 * Ratio);
-            int BoxHeight = (int)(200 * Ratio);
-            float InfoBoxX = Constants.Width - Constants.Width / 12 - BoxWidth;
-            float InfoBoxY = Constants.Height / 10;
+            float WindowX = 691 * Ratio;
+            float WindowY = 52 * Ratio;
+            int ReturnRowY = 60 + 36 * (5 - ActiveTerrain.LandLevel);
 
-            MenuHelper.DrawNamedBox(g, "Menu", new Vector2(InfoBoxX, InfoBoxY), BoxWidth, BoxHeight);
+            MenuHelper.DrawNamedBox(g, "Menu", new Vector2(WindowX, WindowY), Convert.ToInt32(493 * Ratio), Convert.ToInt32((ReturnRowY + 59) * Ratio));
+            g.DrawString(Map.fntMenuText, "Raise to how much?", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), SorcererStreetMap.TextColor);
 
-            float CurrentX = InfoBoxX + 40 * Ratio;
-            float CurrentY = InfoBoxY - 20 * Ratio;
-
-            CurrentY += Map.fntMenuText.LineSpacing;
-            g.DrawString(Map.fntMenuText, "Raise to how much?", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
-
-            CurrentY += Map.fntMenuText.LineSpacing;
+            float RowY = WindowY + 60 * Ratio;
             for (int L = ActiveTerrain.LandLevel + 1; L <= 5; L++)
             {
                 int UpgradePrice = GetFinalUpgradePrice(ActiveTerrain, L);
@@ -446,18 +441,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (ActivePlayer.Gold < UpgradePrice)
                 {
                     TextColor = Color.Gray;
-                    g.Draw(IconHolder.Icons.sprMenuLimitG, new Rectangle((int)(CurrentX + 390 * Ratio), (int)CurrentY, (int)(32 * Ratio), (int)(32 * Ratio)), Color.White);
+                    MenuHelper.DrawIcon(g, IconHolder.Icons.sprMenuLimitG, new Vector2(WindowX + 453 * Ratio, RowY - Ratio));
                 }
 
-                g.DrawString(Map.fntMenuText, "Level " + L, new Vector2((int)(CurrentX + 10 * Ratio), CurrentY), TextColor);
-                g.Draw(Map.Symbols.sprMenuG, new Rectangle((int)(CurrentX + 280 * Ratio), (int)CurrentY, (int)(14 * Ratio), (int)(23 * Ratio)), Color.White);
-                g.DrawStringRightAligned(Map.fntMenuText, UpgradePrice.ToString(), new Vector2((int)(CurrentX + 380 * Ratio), CurrentY), TextColor);
-                CurrentY += Map.fntMenuText.LineSpacing;
+                g.DrawString(Map.fntMenuText, "Level " + L, new Vector2(WindowX + 70 * Ratio, RowY), TextColor);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuG, new Vector2(WindowX + 326 * Ratio, RowY - Ratio));
+                g.DrawStringRightAligned(Map.fntMenuText, UpgradePrice.ToString(), new Vector2(WindowX + 438 * Ratio, RowY), TextColor);
+                RowY += 36 * Ratio;
             }
 
-            g.DrawString(Map.fntMenuText, "Return", new Vector2(CurrentX + 10, CurrentY), SorcererStreetMap.TextColor);
-
-            MenuHelper.DrawFingerIcon(g, new Vector2(InfoBoxX - 20, (int)(InfoBoxY + 44 * Ratio + Map.fntMenuText.LineSpacing * ActionMenuCursor)));
+            g.DrawString(Map.fntMenuText, "Return", new Vector2(WindowX + 70 * Ratio, WindowY + ReturnRowY * Ratio), SorcererStreetMap.TextColor);
+            MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * ActionMenuCursor) * Ratio), Ratio);
         }
     }
 }

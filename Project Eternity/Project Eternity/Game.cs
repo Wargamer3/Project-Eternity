@@ -106,7 +106,7 @@ namespace ProjectEternity
             }
             Constants.TotalGameTime = gameTime.TotalGameTime.TotalSeconds;
             KeyboardHelper.UpdateKeyboardStatus();
-            MouseHelper.MouseStateCurrent = Mouse.GetState();
+            MouseHelper.MouseStateCurrent = GetScaledMouseState();
             MouseHelper.WindowActive = IsActive;
             CheatCodeHelper.Update(gameTime);
 
@@ -179,6 +179,8 @@ namespace ProjectEternity
         /// <param name="gameTime">Provides a snapshot of timing values.</param>
         protected override void Draw(GameTime gameTime)
         {
+            UpdateScreenScale();
+
             for (int S = ListGameScreen.Count - 1; S >= 0; --S)
                 ListGameScreen[S].BeginDraw(spriteBatch);
 
@@ -205,6 +207,46 @@ namespace ProjectEternity
 
             if (SplashScreen.IsShown)
                 ShowGameWindow();
+        }
+
+        private MouseState GetScaledMouseState()
+        {
+            MouseState WindowMouseState = Mouse.GetState();
+            Rectangle WindowArea = Window.ClientBounds;
+            //A minimized window has no size.
+            if (WindowArea.Width == 0 || WindowArea.Height == 0)
+            {
+                return WindowMouseState;
+            }
+
+            int MouseX = WindowMouseState.X * Constants.Width / WindowArea.Width;
+            int MouseY = WindowMouseState.Y * Constants.Height / WindowArea.Height;
+            return new MouseState(MouseX, MouseY, WindowMouseState.ScrollWheelValue, WindowMouseState.LeftButton, WindowMouseState.MiddleButton, WindowMouseState.RightButton,
+                WindowMouseState.XButton1, WindowMouseState.XButton2);
+        }
+
+        /// <summary>
+        /// Enlarges the picture when the screen has more pixels than the size the game draws at. OptionMenu scales the other window types itself.
+        /// </summary>
+        private void UpdateScreenScale()
+        {
+            if (Constants.WindowType != Constants.WindowTypes.Original)
+            {
+                return;
+            }
+
+            float WidthScale = GraphicsDevice.PresentationParameters.BackBufferWidth / Convert.ToSingle(Constants.Width);
+            float HeightScale = GraphicsDevice.PresentationParameters.BackBufferHeight / Convert.ToSingle(Constants.Height);
+            spriteBatch.Scale = Matrix.CreateScale(WidthScale, HeightScale, 1f);
+
+            if (WidthScale == 1f && HeightScale == 1f)
+            {
+                spriteBatch.DefaultSampler = SamplerState.PointClamp;
+            }
+            else
+            {
+                spriteBatch.DefaultSampler = SamplerState.LinearClamp;
+            }
         }
 
         private void ShowGameWindow()

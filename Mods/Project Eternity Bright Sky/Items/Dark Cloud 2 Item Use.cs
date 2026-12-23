@@ -57,7 +57,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// Uses (or, with Apply false, tries) the item of Slot on Target: Member for a character or the ridepod, TargetWeapon (held by Member) for a
         /// weapon. Max and Monica are both given for the Double Pudding. Returns how many effects the item had; Sound is the system sound of
-        /// the use, -1 for none. A character healed counts against FloorTask (needed with Apply only).
+        /// the use, -1 for none. A character healed counts against FloorTask, which also knows the floor's seal.
         /// </summary>
         public static int Use(PartyBagSlot Slot, DarkCloud2ItemTable ItemTable, Targets Target, ActionPartyMember Member, OwnedWeapon TargetWeapon,
             ActionPartyMember Max, ActionPartyMember Monica, bool Apply, Random LevelRandom, ActionFloorTask FloorTask, out int Sound)
@@ -87,7 +87,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case Targets.Ridepod:
-                    UseOnRidepod(Info, Member, Apply, ref Count, ref Used, ref Sound);
+                    UseOnRidepod(Info, Member, Apply, FloorTask, ref Count, ref Used, ref Sound);
                     break;
             }
 
@@ -147,6 +147,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Member.MaximumHPBonus = Math.Min(Member.MaximumHPBonus + LifeStep, LifeLimit - Member.Character.MaximumHP);
                     Sound = SoundRecover;
                 }
+            }
+
+            // Under a white seal nothing heals.
+            if (FloorTask.IsHealingSealed())
+            {
+                return;
             }
 
             if (Info.ItemNumber == DarkCloud2ItemTable.ItemResurrectionPowder)
@@ -375,9 +381,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// ITEM_USE_TARGET_ROBO: the fuel fills 150 of the ridepod's energy, a repair powder all of its life (one gauge in the mod).
         /// </summary>
-        private static void UseOnRidepod(DarkCloud2ItemInfo Info, ActionPartyMember Member, bool Apply, ref int Count, ref int Used, ref int Sound)
+        private static void UseOnRidepod(DarkCloud2ItemInfo Info, ActionPartyMember Member, bool Apply, ActionFloorTask FloorTask, ref int Count, ref int Used,
+            ref int Sound)
         {
-            if (Member == null || (Info.TargetFlags & DarkCloud2ItemInfo.TargetRidepod) == 0)
+            if (Member == null || (Info.TargetFlags & DarkCloud2ItemInfo.TargetRidepod) == 0 || FloorTask.IsHealingSealed())
             {
                 return;
             }

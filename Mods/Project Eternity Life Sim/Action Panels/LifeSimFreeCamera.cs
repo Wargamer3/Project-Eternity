@@ -18,9 +18,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : base(g)
         {
             this.Owner = Owner;
-            CameraPosition3D = new Vector3(0, -150, 0f);
             CameraRotation = Matrix.Identity;
             RotateCameraPitch(2.9f);
+            // A panel can draw with its new camera before its first update aims it.
+            Aim(Owner.Cursor.WorldPosition);
         }
 
         public override void Update(GameTime gameTime)

@@ -81,8 +81,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CutOutOtherCombatants(Chunk, ListCuts);
                 CutOutSpellBarriers(Chunk, ListCuts);
                 AddLaidSpellBarriers(Chunk, ListCuts, ListSurfaces);
+                int OpenCutCount = ListCuts.Count;
+                CutOutBarringZones(Chunk, ListCuts);
                 ListSegments = LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, null, null, null,
                     RoadTravel.Preference(Character), null, ListSurfaces);
+                if (ListSegments.Count == 0 && ListCuts.Count > OpenCutCount)
+                {
+                    // No way around the zones, as to a creature that stands in one: the path goes as far as their edge, where its budget ends it (StrideBudget).
+                    ListCuts.RemoveRange(OpenCutCount, ListCuts.Count - OpenCutCount);
+                    ListSegments = LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, null, null, null,
+                        RoadTravel.Preference(Character), null, ListSurfaces);
+                }
             }
 
             GroundGait.Apply(ListSegments, Running, Character.Movement.Body);
@@ -312,6 +321,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Cut.Radius = CutRadius;
                         ListCuts.Add(Cut);
                     }
+                }
+            }
+        }
+
+        // The areas of the zones that keep the character out, as hazards it believes in: the path goes around them. The one it stands in stays open, for it to leave.
+        void CutOutBarringZones(MapInfo Chunk, List<NavCut> ListCuts)
+        {
+            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            if (Encounter == null)
+            {
+                return;
+            }
+
+            foreach (SpellZone ActiveZone in Encounter.Fight.GetSpellZones())
+            {
+                if (!ActiveZone.Bars(Character) || !ActiveZone.CoversWholeArea())
+                {
+                    continue;
+                }
+
+                foreach (SpellDamageArea BarredPiece in ActiveZone.GetArea(Chunk).GetPieces())
+                {
+                    if (BarredPiece.Contains(Character.Position))
+                    {
+                        continue;
+                    }
+
+                    // A little wider than the area, so a path along its edge never cuts through a corner of it.
+                    NavCut Cut = new NavCut();
+                    Cut.BarredArea = BarredPiece.CreateWithSize(BarredPiece.Size + NavMeshLimits.AgentRadius);
+                    ListCuts.Add(Cut);
                 }
             }
         }

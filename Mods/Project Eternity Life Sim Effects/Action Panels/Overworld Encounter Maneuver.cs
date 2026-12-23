@@ -9,7 +9,7 @@ using ProjectEternity.Core.Online;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// Chooses the target of a maneuver, then uses it. A maneuver that needs no target is used as soon as the panel opens.
+    /// Chooses the target of a maneuver, then uses it, and stays open until the maneuver took effect. A maneuver that needs no target is used as soon as the panel opens.
     /// </summary>
     public sealed class ActionPanelOverworldEncounterManeuver : OverworldEncounterPanel
     {
@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The panel that aims the maneuver at a point of the ground instead of a creature, the last line of the list. Null when only creatures can be chosen.
         private readonly ActionPanel PointPanel;
         private List<PlayerCharacter> ListTarget;
+        // The maneuver was used on its target and hasn't reached it yet, or waits for an answer.
+        private bool WaitsForResult;
 
         public ActionPanelOverworldEncounterManeuver(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter,
             PlayerCharacter Character, CharacterCapability Capability, EncounterManeuver Maneuver, int ActionCost)
@@ -62,7 +64,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!IsCurrent() || Owner.KeyPressed(Keys.Escape) || ActiveInputManager.InputCancelPressed())
+            if (!IsCurrent() || (!WaitsForResult && (Owner.KeyPressed(Keys.Escape) || ActiveInputManager.InputCancelPressed())))
             {
                 RemoveFromPanelList(this);
                 Owner.EndKeys();
@@ -70,6 +72,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Owner.Session.WatchFight(Character);
+            if (WaitsForResult)
+            {
+                FollowResult();
+                Owner.EndKeys();
+                return;
+            }
+
             if (ActiveInputManager.InputUpPressed() && ActionMenuCursor > 0)
             {
                 ActionMenuCursor--;
@@ -95,9 +104,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.EndKeys();
         }
 
-        /// <summary>
-        /// A maneuver that moves its target lets the player choose where, and a maneuver that grants a Stride lets the player take it.
-        /// </summary>
         private void UseOnTarget(PlayerCharacter ManeuverTarget)
         {
             if (!Encounter.UseManeuver(Character, Capability, Maneuver, ManeuverTarget, ActionCost))
@@ -106,12 +112,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            RemoveFromPanelList(this);
-            if (Encounter.HasDisplacementChoice() && (Encounter.DisplacementChooser() == Character || Encounter.DisplacementChooser().SharedMapContex.User == Owner))
+            WaitsForResult = true;
+            FollowResult();
+        }
+
+        /// <summary>
+        /// A maneuver that grants a Stride lets the player take it. The encounter itself asks where a maneuver moves its target.
+        /// </summary>
+        private void FollowResult()
+        {
+            if (Encounter.HasActiveSequence())
             {
-                AddToPanelListAndSelect(new ActionPanelOverworldEncounterDisplacement(Owner, MapManager, ListActionMenuChoice, Encounter, Character));
+                return;
             }
-            else if (Character.Combat.GrantedStrideFeet > 0 && !Character.Combat.Immobilized && !Character.Combat.Prone)
+
+            RemoveFromPanelList(this);
+            if (Character.Combat.GrantedStrideFeet > 0 && !Character.Combat.Immobilized && !Character.Combat.Prone)
             {
                 AddToPanelListAndSelect(new ActionPanelOverworldEncounterStride(Owner, MapManager, ListActionMenuChoice, Encounter, Character, null, true));
             }
@@ -139,6 +155,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             string Prompt = "Choose a target";
+            if (WaitsForResult)
+            {
+                TextHelper.DrawText(g, CapabilityLabel, new Vector2(40, 48), Color.LightGray);
+                return;
+            }
+
             if (GetLineCount() == 0)
             {
                 Prompt = "No available targets for this action";

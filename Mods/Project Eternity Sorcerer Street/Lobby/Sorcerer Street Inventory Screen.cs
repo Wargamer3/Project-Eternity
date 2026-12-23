@@ -10,7 +10,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class SorcererStreetInventoryScreen : GameScreen
     {
-        private const int LastMenuIndex = 8;
+        // The book information frame, measured on a screen 2160 pixels high.
+        private const int BookTextX = 2790;
+        private const int BookTextRight = 3550;
+        private const int BookLeftColumnX = 2810;
+        private const int BookRightColumnX = 3230;
+        private const int BookRowHeight = 56;
+        private const int BookIconHeight = 50;
 
         #region Ressources
 
@@ -29,7 +35,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #endregion
 
         private readonly Player ActivePlayer;
-        private int CursorIndex;
+        private LobbyMenuList MenuList;
 
         public SorcererStreetInventoryScreen(Player ActivePlayer)
         {
@@ -47,12 +53,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CubeBackground.Load(Content);
 
-            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial18");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
             sprExtraFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame 2");
             sprFrameTop = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top");
+
+            MenuList = new LobbyMenuList(sprFrameTop, fntOxanimumRegular);
+            MenuList.ListRow.Add("Book Edit");
+            MenuList.ListRow.Add("Change Book");
+            MenuList.ListRow.Add("AI Edit");
+            MenuList.ListRow.Add("Character Selection");
+            MenuList.ListRow.Add("Maintenance");
+            MenuList.ListRow.Add("Battle Tester");
+            MenuList.ListRow.Add("Save");
+            MenuList.ListRow.Add("Cutscene Preview");
+            MenuList.ListRow.Add("Return");
         }
 
         public override void Unload()
@@ -64,24 +81,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             MenuHelper.UpdateAnimationTimer(gameTime);
 
-            float Ratio = Constants.Height / 2160f;
-            int EntryHeight = (int)(108 * Ratio);
-            int DrawX = (int)(250 * Ratio);
-            int DrawY = (int)(470 * Ratio);
-
-            if (MouseHelper.MouseMoved() && MouseHelper.MouseStateCurrent.X >= DrawX && MouseHelper.MouseStateCurrent.X - DrawX < (int)(sprFrameTop.Width * Ratio))
-            {
-                int MouseIndex = (int)Math.Floor((MouseHelper.MouseStateCurrent.Y - (float)DrawY) / EntryHeight);
-
-                if (MouseIndex >= 0 && MouseIndex <= LastMenuIndex)
-                {
-                    CursorIndex = MouseIndex;
-                }
-            }
+            MenuList.Update(gameTime);
 
             if (InputHelper.InputConfirmPressed())
             {
-                switch (CursorIndex)
+                switch (MenuList.CursorIndex)
                 {
                     case 0:
                         PushScreen(new ChooseBookScreen(Symbols, Icons, ActivePlayer));
@@ -103,7 +107,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         break;
 
                     case 5:
-                        PushScreen(new BattleTesterScreen(Symbols, ActivePlayer, true));
+                        PushScreen(new BattleTesterScreen(ActivePlayer));
                         break;
 
                     case 6:
@@ -123,20 +127,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 RemoveScreen(this);
             }
-            else if (InputHelper.InputUpPressed())
-            {
-                if (--CursorIndex < 0)
-                {
-                    CursorIndex = LastMenuIndex;
-                }
-            }
-            else if(InputHelper.InputDownPressed())
-            {
-                if (++CursorIndex > LastMenuIndex)
-                {
-                    CursorIndex = 0;
-                }
-            }
         }
 
         public override void BeginDraw(CustomSpriteBatch g)
@@ -147,58 +137,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 2160f;
-            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
 
             CubeBackground.Draw(g, true);
 
             g.DrawString(fntOxanimumBoldTitle, "INVENTORY", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), ColorText);
 
-            float DrawX = (int)(150 * Ratio);
-            float DrawY = (int)(400 * Ratio);
-
-            int EntryHeight = (int)(108 * Ratio);
-            int BoxHeight = (int)(994 * Ratio);
-
-            g.Draw(sprFrameTop, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
-            g.Draw(sprPixel, new Rectangle((int)(DrawX), (int)(DrawY + sprFrameTop.Height * Ratio), (int)(sprFrameTop.Width * Ratio), BoxHeight), ColorBox);
-            g.Draw(sprFrameTop, new Vector2(DrawX, DrawY + sprFrameTop.Height * Ratio + BoxHeight), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.FlipVertically, 0.9f);
-
-            DrawX =  (int)(250 * Ratio);
-            DrawY = (int)(470 * Ratio) + EntryHeight / 2 - fntOxanimumRegular.LineSpacing / 2;
-
-            g.DrawString(fntOxanimumRegular, "Book Edit", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Change Book", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "AI Edit", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Character Selection", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Maintenance", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Battle Tester", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Save", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Cutscene Preview", new Vector2(DrawX, DrawY), ColorText);
-            DrawY += EntryHeight;
-            g.DrawString(fntOxanimumRegular, "Return", new Vector2(DrawX, DrawY), ColorText);
-
-            DrawX = (int)(40 * Ratio);
-            DrawY = (int)(470 * Ratio);
-            MenuHelper.DrawFingerIcon(g, new Vector2(DrawX, DrawY + CursorIndex * EntryHeight));
+            MenuList.Draw(g);
 
             DrawBookInformation(g, sprExtraFrame, fntMenuText, "Player Information", Symbols, Icons, ActivePlayer.Inventory.GlobalBook);
 
-            DrawX = (int)(212 * Ratio);
-            DrawY = (int)(2008 * Ratio);
-            g.DrawString(fntOxanimumRegular, GetChoiceHelp(), new Vector2(DrawX, DrawY), ColorText);
+            g.DrawString(fntOxanimumRegular, GetChoiceHelp(), new Vector2((int)(212 * Ratio), (int)(2008 * Ratio)), ColorText);
+            DrawConfirmCancelHints(g, fntMenuText, "Confirm", "Return", ColorText);
         }
 
         private string GetChoiceHelp()
         {
-            switch (CursorIndex)
+            switch (MenuList.CursorIndex)
             {
                 case 0:
                     return "Create or edit a book";
@@ -272,126 +227,112 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public static void DrawCardInformation(CustomSpriteBatch g, CardSymbols Symbols, SpriteFont fntCardInfo, Player ActivePlayer, Card ShownCard)
+        {
+            float Ratio = Constants.Height / 2160f;
+            ShownCard.DrawCardInfo(g, Symbols, fntCardInfo, ActivePlayer, 236 * Ratio, 356 * Ratio);
+        }
+
         public static void DrawBookInformation(CustomSpriteBatch g, Texture2D sprExtraFrame, SpriteFont ActiveFont, string Title, CardSymbols Symbols, IconHolder Icons, CardBook ActiveBook)
         {
-            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
             float Ratio = Constants.Height / 2160f;
 
-            int OffsetX = (int)(2750 * Ratio);
-            int OffsetY = (int)(400 * Ratio);
+            DrawInformationFrame(g, sprExtraFrame, ActiveFont, Title);
+            DrawBookUpdate(g, ActiveFont, ActiveBook);
+            g.DrawString(ActiveFont, "Wins / Games", new Vector2(BookTextX, 508) * Ratio, ColorText);
+            g.DrawStringRightAligned(ActiveFont, ActiveBook.Wins + "/" + ActiveBook.GamesPlayed, new Vector2(BookTextRight, 508) * Ratio, ColorText);
+            DrawBookLine(g, 564);
+            g.DrawString(ActiveFont, "Type / Card Count", new Vector2(BookTextX, 566) * Ratio, ColorText);
+            DrawBookCardCounts(g, ActiveFont, Symbols, ActiveBook, 622);
+        }
 
-            int IconWidth = (int)(32 * 1.0f);
-            int IconHeight = (int)(32 * 1.0f);
+        public static void DrawInformationFrame(CustomSpriteBatch g, Texture2D sprExtraFrame, SpriteFont ActiveFont, string Title)
+        {
+            float Ratio = Constants.Height / 2160f;
+            g.Draw(sprExtraFrame, new Vector2(2750, 400) * Ratio, null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
+            g.DrawString(ActiveFont, Title, new Vector2(2770, 400) * Ratio, Color.FromNonPremultiplied(65, 70, 65, 255));
+        }
 
-            int LineSize = (int)(60 * Ratio);
+        private static void DrawBookUpdate(CustomSpriteBatch g, SpriteFont ActiveFont, CardBook ActiveBook)
+        {
+            Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
+            float Ratio = Constants.Height / 2160f;
+            g.DrawString(ActiveFont, "Updated", new Vector2(BookTextX, 460) * Ratio, ColorText);
+            g.DrawStringRightAligned(ActiveFont, $"{ActiveBook.LastModification:dd/MM/yyyy HH:mm}", new Vector2(BookTextRight, 460) * Ratio, ColorText);
+        }
 
-            int DrawX = OffsetX;
-            int DrawY = OffsetY;
-            g.Draw(sprExtraFrame, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
+        private static void DrawBookLine(CustomSpriteBatch g, float LineY)
+        {
+            float Ratio = Constants.Height / 2160f;
+            g.DrawLine(sprPixel, new Vector2(BookTextX, LineY) * Ratio, new Vector2(BookTextRight, LineY) * Ratio, Color.FromNonPremultiplied(65, 70, 65, 255));
+        }
 
-            DrawX = OffsetX;
-            DrawY = OffsetY + (int)(50 * Ratio);
+        private static void DrawBookCardCounts(CustomSpriteBatch g, SpriteFont ActiveFont, CardSymbols Symbols, CardBook ActiveBook, float FirstRowY)
+        {
+            Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
+            float Ratio = Constants.Height / 2160f;
+            float RowY = FirstRowY;
 
-            int BookInformationWidth = (int)(792 * Ratio);
-            g.DrawString(ActiveFont, Title, new Vector2(DrawX + 10, DrawY - 20), ColorText);
-            DrawY += (int)(20 * Ratio);
-            g.DrawString(ActiveFont, "Updated", new Vector2(DrawX + 15, DrawY), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.DrawStringRightAligned(ActiveFont, $"{ActiveBook.LastModification:dd/MM/yyyy HH:mm}", new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(82 * Ratio);
-            DrawY += (int)(40 * Ratio);
-            g.DrawString(ActiveFont, "Wins / Games", new Vector2(DrawX + 15, DrawY), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.Wins + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.GamesPlayed.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(82 * Ratio);
-            DrawY += (int)(40 * Ratio);
-            g.DrawLine(sprPixel, new Vector2(DrawX + 10, DrawY), new Vector2(DrawX + BookInformationWidth - 20, DrawY), ColorText);
-            DrawY += (int)(10 * Ratio);
-            g.DrawString(ActiveFont, "Type / Card Count", new Vector2(DrawX + 25, DrawY), ColorText);
-            DrawY += (int)(40 * Ratio);
+            DrawBookCount(g, ActiveFont, Symbols.sprElementNeutral, ActiveBook.UniqueCreaturesNeutral, ActiveBook.TotalCreaturesNeutral, BookLeftColumnX, RowY);
+            DrawBookCount(g, ActiveFont, Symbols.sprElementFire, ActiveBook.UniqueCreaturesFire, ActiveBook.TotalCreaturesFire, BookRightColumnX, RowY);
+            RowY += BookRowHeight;
+            DrawBookCount(g, ActiveFont, Symbols.sprElementWater, ActiveBook.UniqueCreaturesWater, ActiveBook.TotalCreaturesWater, BookLeftColumnX, RowY);
+            DrawBookCount(g, ActiveFont, Symbols.sprElementEarth, ActiveBook.UniqueCreaturesEarth, ActiveBook.TotalCreaturesEarth, BookRightColumnX, RowY);
+            RowY += BookRowHeight;
+            DrawBookCount(g, ActiveFont, Symbols.sprElementAir, ActiveBook.UniqueCreaturesAir, ActiveBook.TotalCreaturesAir, BookLeftColumnX, RowY);
+            DrawBookCount(g, ActiveFont, Symbols.sprElementMulti, ActiveBook.UniqueCreaturesMulti, ActiveBook.TotalCreaturesMulti, BookRightColumnX, RowY);
+            RowY += BookRowHeight;
+            DrawBookCount(g, ActiveFont, Symbols.sprItemsWeapon, ActiveBook.UniqueItemsWeapon, ActiveBook.TotalItemsWeapon, BookLeftColumnX, RowY);
+            DrawBookCount(g, ActiveFont, Symbols.sprItemsArmor, ActiveBook.UniqueItemsArmor, ActiveBook.TotalItemsArmor, BookRightColumnX, RowY);
+            RowY += BookRowHeight;
+            DrawBookCount(g, ActiveFont, Symbols.sprItemsTool, ActiveBook.UniqueItemsTool, ActiveBook.TotalItemsTool, BookLeftColumnX, RowY);
+            DrawBookCount(g, ActiveFont, Symbols.sprItemsScroll, ActiveBook.UniqueItemsScroll, ActiveBook.TotalItemsScroll, BookRightColumnX, RowY);
+            RowY += BookRowHeight;
+            DrawBookCount(g, ActiveFont, Symbols.sprSpellsSingle, ActiveBook.UniqueSpellsSingle, ActiveBook.TotalSpellsSingle, BookLeftColumnX, RowY);
+            DrawBookCount(g, ActiveFont, Symbols.sprSpellsMultiple, ActiveBook.UniqueSpellsMultiple, ActiveBook.TotalSpellsMultiple, BookRightColumnX, RowY);
+            RowY += BookRowHeight;
+            DrawBookCount(g, ActiveFont, Symbols.sprEnchantSingle, ActiveBook.UniqueEnchantSingle, ActiveBook.TotalEnchantSingle, BookLeftColumnX, RowY);
+            DrawBookCount(g, ActiveFont, Symbols.sprEnchantMultiple, ActiveBook.UniqueEnchantMultiple, ActiveBook.TotalEnchantMultiple, BookRightColumnX, RowY);
+            RowY += BookRowHeight;
 
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprElementNeutral, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesNeutral + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesNeutral.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprElementFire, new Vector2(DrawX, DrawY), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesFire + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesFire.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprElementWater, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesWater + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesWater.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprElementEarth, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesEarth + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesEarth.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprElementAir, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesAir + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesAir.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprElementMulti, new Vector2(DrawX, DrawY), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesMulti + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesMulti.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprItemsWeapon, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueItemsWeapon + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalItemsWeapon.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprItemsArmor, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueItemsArmor + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalItemsArmor.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprItemsTool, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueItemsTool + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalItemsTool.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprItemsScroll, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueItemsScroll + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalItemsScroll.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprSpellsSingle, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueSpellsSingle + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalSpellsSingle.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprSpellsMultiple, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueSpellsMultiple + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalSpellsMultiple.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprEnchantSingle, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueEnchantSingle + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalEnchantSingle.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprEnchantMultiple, new Vector2(DrawX, DrawY), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueEnchantMultiple + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalEnchantMultiple.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.DrawStringRightAligned(ActiveFont, "Total", new Vector2(DrawX + 20, DrawY), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.ListCard.Count + "/", new Vector2(DrawX + 60, DrawY), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCards.ToString(), new Vector2(DrawX + 110, DrawY), ColorText);
-            DrawY += (int)(50 * Ratio);
-            DrawX = OffsetX + (int)(82 * Ratio);
-            g.DrawLine(sprPixel, new Vector2(DrawX + 10, DrawY), new Vector2(DrawX + BookInformationWidth - 20, DrawY), ColorText);
-            DrawX = OffsetX + (int)(102 * Ratio);
-            DrawY += (int)(10 * Ratio);
-            g.Draw(Symbols.sprCreature, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, GetBookShare(ActiveBook.GetCreatureCardCount(), ActiveBook.TotalCards) + "%", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(302 * Ratio);
-            g.Draw(Symbols.sprItemsWeapon, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, GetBookShare(ActiveBook.GetItemCardCount(), ActiveBook.TotalCards) + "%", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(502 * Ratio);
-            g.Draw(Symbols.sprSpellsSingle, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, GetBookShare(ActiveBook.GetSpellCardCount(), ActiveBook.TotalCards) + "%", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
+            g.DrawString(ActiveFont, "Total", new Vector2(BookRightColumnX, RowY) * Ratio, ColorText);
+            DrawBookCountText(g, ActiveFont, ActiveBook.ListCard.Count, ActiveBook.TotalCards, BookRightColumnX, RowY);
+            RowY += 54;
+            DrawBookLine(g, RowY);
+            RowY += 6;
+
+            DrawBookShare(g, ActiveFont, Symbols.sprCreature, ActiveBook.GetCreatureCardCount(), ActiveBook.TotalCards, BookLeftColumnX, RowY);
+            DrawBookShare(g, ActiveFont, Symbols.sprItemsWeapon, ActiveBook.GetItemCardCount(), ActiveBook.TotalCards, BookLeftColumnX + 260, RowY);
+            DrawBookShare(g, ActiveFont, Symbols.sprSpellsSingle, ActiveBook.GetSpellCardCount(), ActiveBook.TotalCards, BookLeftColumnX + 520, RowY);
+        }
+
+        private static void DrawBookCount(CustomSpriteBatch g, SpriteFont ActiveFont, Texture2D sprIcon, int UniqueCount, int TotalCount, float ColumnX, float RowY)
+        {
+            DrawBookIcon(g, sprIcon, ColumnX, RowY);
+            DrawBookCountText(g, ActiveFont, UniqueCount, TotalCount, ColumnX, RowY);
+        }
+
+        private static void DrawBookCountText(CustomSpriteBatch g, SpriteFont ActiveFont, int UniqueCount, int TotalCount, float ColumnX, float TextY)
+        {
+            Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
+            float Ratio = Constants.Height / 2160f;
+            g.DrawStringRightAligned(ActiveFont, UniqueCount + "/", new Vector2(ColumnX + 200, TextY) * Ratio, ColorText);
+            g.DrawStringRightAligned(ActiveFont, TotalCount.ToString(), new Vector2(ColumnX + 280, TextY) * Ratio, ColorText);
+        }
+
+        private static void DrawBookShare(CustomSpriteBatch g, SpriteFont ActiveFont, Texture2D sprIcon, int TypeCount, int TotalCards, float X, float RowY)
+        {
+            float Ratio = Constants.Height / 2160f;
+            DrawBookIcon(g, sprIcon, X, RowY);
+            g.DrawString(ActiveFont, GetBookShare(TypeCount, TotalCards) + "%", new Vector2(X + 70, RowY) * Ratio, Color.FromNonPremultiplied(65, 70, 65, 255));
+        }
+
+        private static void DrawBookIcon(CustomSpriteBatch g, Texture2D sprIcon, float X, float RowY)
+        {
+            float Ratio = Constants.Height / 2160f;
+            float IconScale = BookIconHeight * Ratio / sprIcon.Height;
+            g.Draw(sprIcon, new Vector2(X, RowY) * Ratio, null, Color.White, 0f, Vector2.Zero, IconScale, SpriteEffects.None, 0f);
         }
 
         private static int GetBookShare(int TypeCount, int TotalCards)
@@ -409,138 +350,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
             float Ratio = Constants.Height / 2160f;
 
-            int OffsetX = (int)(2750 * Ratio);
-            int OffsetY = (int)(400 * Ratio);
-            int BookInformationWidth = (int)(792 * Ratio);
-
-            g.Draw(sprExtraFrame, new Vector2(OffsetX, OffsetY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
-
-            int DrawX = OffsetX;
-            int DrawY = OffsetY + (int)(50 * Ratio);
-            g.DrawString(ActiveFont, Title, new Vector2(DrawX + 10, DrawY - 20), ColorText);
-            DrawY += (int)(20 * Ratio);
-            g.DrawString(ActiveFont, "Updated", new Vector2(DrawX + 15, DrawY), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.DrawStringRightAligned(ActiveFont, $"{ActiveBook.LastModification:dd/MM/yyyy HH:mm}", new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(82 * Ratio);
-            DrawY += (int)(80 * Ratio);
-            g.DrawLine(sprPixel, new Vector2(DrawX + 10, DrawY), new Vector2(DrawX + BookInformationWidth - 20, DrawY), ColorText);
-            DrawY += (int)(30 * Ratio);
-            float ProfileX = DrawX + 25;
-            float ProfileWidth = OffsetX + 800 * Ratio - ProfileX;
-            g.DrawString(ActiveFont, FitTextToWidth(ActiveFont, ActiveBook.Profile, ProfileWidth), new Vector2(ProfileX, DrawY), ColorText);
+            DrawInformationFrame(g, sprExtraFrame, ActiveFont, Title);
+            DrawBookUpdate(g, ActiveFont, ActiveBook);
+            DrawBookLine(g, 556);
+            g.DrawString(ActiveFont, FitTextToWidth(ActiveFont, ActiveBook.Profile, (BookTextRight - BookTextX) * Ratio), new Vector2(BookTextX, 586) * Ratio, ColorText);
         }
 
         public static void DrawBookInformationSmall(CustomSpriteBatch g, Texture2D sprExtraFrame, SpriteFont ActiveFont, string Title, CardSymbols Symbols, IconHolder Icons, CardBook ActiveBook)
         {
-            Color ColorBox = Color.FromNonPremultiplied(204, 204, 204, 255);
-            Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
             float Ratio = Constants.Height / 2160f;
 
-            int OffsetX = (int)(2750 * Ratio);
-            int OffsetY = (int)(400 * Ratio);
-
-            int IconWidth = (int)(32 * 1.0f);
-            int IconHeight = (int)(32 * 1.0f);
-
-            int LineSize = (int)(60 * Ratio);
-
-            int DrawX = OffsetX;
-            int DrawY = OffsetY;
-            g.Draw(sprExtraFrame, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
-
-            DrawX = OffsetX;
-            DrawY = OffsetY + (int)(50 * Ratio);
-            g.DrawString(ActiveFont, Title, new Vector2(DrawX + 10, DrawY - 20), ColorText);
-            DrawY += (int)(20 * Ratio);
-
-            int BookInformationWidth = (int)(792 * Ratio);
-
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprElementNeutral, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesNeutral + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesNeutral.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprElementFire, new Vector2(DrawX, DrawY), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesFire + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesFire.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprElementWater, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesWater + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesWater.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprElementEarth, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesEarth + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesEarth.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprElementAir, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesAir + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesAir.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprElementMulti, new Vector2(DrawX, DrawY), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueCreaturesMulti + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCreaturesMulti.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprItemsWeapon, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueItemsWeapon + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalItemsWeapon.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprItemsArmor, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueItemsArmor + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalItemsArmor.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprItemsTool, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueItemsTool + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalItemsTool.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprItemsScroll, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueItemsScroll + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalItemsScroll.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprSpellsSingle, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueSpellsSingle + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalSpellsSingle.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprSpellsMultiple, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueSpellsMultiple + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalSpellsMultiple.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(102 * Ratio);
-            g.Draw(Symbols.sprEnchantSingle, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueEnchantSingle + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalEnchantSingle.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.Draw(Symbols.sprEnchantMultiple, new Vector2(DrawX, DrawY), Color.White);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.UniqueEnchantMultiple + "/", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalEnchantMultiple.ToString(), new Vector2(DrawX + 110, DrawY + 10 * Ratio), ColorText);
-            DrawY += LineSize;
-            DrawX = OffsetX + (int)(402 * Ratio);
-            g.DrawStringRightAligned(ActiveFont, "Total", new Vector2(DrawX + 20, DrawY), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.ListCard.Count + "/", new Vector2(DrawX + 60, DrawY), ColorText);
-            g.DrawStringRightAligned(ActiveFont, ActiveBook.TotalCards.ToString(), new Vector2(DrawX + 110, DrawY), ColorText);
-            DrawY += (int)(50 * Ratio);
-            DrawX = OffsetX + (int)(82 * Ratio);
-            g.DrawLine(sprPixel, new Vector2(DrawX + 10, DrawY), new Vector2(DrawX + BookInformationWidth - 20, DrawY), ColorText);
-            DrawX = OffsetX + (int)(102 * Ratio);
-            DrawY += (int)(10 * Ratio);
-            g.Draw(Symbols.sprCreature, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, GetBookShare(ActiveBook.GetCreatureCardCount(), ActiveBook.TotalCards) + "%", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(302 * Ratio);
-            g.Draw(Symbols.sprItemsWeapon, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, GetBookShare(ActiveBook.GetItemCardCount(), ActiveBook.TotalCards) + "%", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-            DrawX = OffsetX + (int)(502 * Ratio);
-            g.Draw(Symbols.sprSpellsSingle, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawStringRightAligned(ActiveFont, GetBookShare(ActiveBook.GetSpellCardCount(), ActiveBook.TotalCards) + "%", new Vector2(DrawX + 60, DrawY + 10 * Ratio), ColorText);
-
-            DrawX = OffsetX + (int)(102 * Ratio);
-            DrawY = (int)(1100 * Ratio);
-            g.Draw(Icons.sprOption, new Rectangle(DrawX, DrawY, IconWidth, IconHeight), Color.White);
-            g.DrawString(ActiveFont, "Information Display On/Off", new Vector2(DrawX + 50, DrawY + 10 * Ratio), ColorText);
+            DrawInformationFrame(g, sprExtraFrame, ActiveFont, Title);
+            DrawBookCardCounts(g, ActiveFont, Symbols, ActiveBook, 470);
+            DrawBookIcon(g, Icons.sprOption, BookLeftColumnX, 1100);
+            g.DrawString(ActiveFont, "Information Display On/Off", new Vector2(BookLeftColumnX + 70, 1100) * Ratio, Color.FromNonPremultiplied(65, 70, 65, 255));
         }
     }
 }

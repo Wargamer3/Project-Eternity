@@ -18,10 +18,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<string> ListConditionName;
         public readonly bool HasAllDegrees;
         public readonly bool DamagesArea;
+        // The save is a basic save, which divides the effect's damage by its degree.
+        public bool HasBasicSave;
+        // The types of the damage the effect deals, as Fire. Empty for an effect without damage.
+        public readonly List<string> ListDamageType;
         // The creatures the effect targets, as every creature in its area.
         public readonly List<PlayerCharacter> ListTarget;
-        // The rank of the effect's incapacitation, 0 for none: a creature of more than twice that level uses the outcome one degree better.
-        public readonly int IncapacitationRank;
+        // The highest level the effect's incapacitation holds, 0 for none: twice the rank of a spell, or the level of an item. A creature above it uses the outcome
+        // one degree better.
+        public readonly int IncapacitationLevel;
         // The spell, for an effect that is one. Null otherwise.
         public readonly TriggeringSpell Spell;
         // The rules of the spell's outcome, which read the creature's traits, as a worse save for the undead. Null for an effect that isn't a spell.
@@ -34,7 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SaveReactions Reactions;
 
         public SaveEffect(PlayerCharacter Source, string EffectName, IReadOnlyList<string> ListTraitPath, List<string> ListConditionName, bool HasAllDegrees, bool DamagesArea,
-            List<PlayerCharacter> ListTarget, int IncapacitationRank, TriggeringSpell Spell, SpellOutcomeRules Outcome, bool IsTransferable, DamageReactions DamageReactions)
+            List<PlayerCharacter> ListTarget, int IncapacitationLevel, TriggeringSpell Spell, SpellOutcomeRules Outcome, bool IsTransferable, DamageReactions DamageReactions)
         {
             this.Source = Source;
             this.EffectName = EffectName;
@@ -43,11 +48,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.HasAllDegrees = HasAllDegrees;
             this.DamagesArea = DamagesArea;
             this.ListTarget = ListTarget;
-            this.IncapacitationRank = IncapacitationRank;
+            this.IncapacitationLevel = IncapacitationLevel;
             this.Spell = Spell;
             this.Outcome = Outcome;
             this.IsTransferable = IsTransferable;
             this.DamageReactions = DamageReactions;
+            ListDamageType = new List<string>();
             Reactions = new SaveReactions();
         }
 
@@ -97,18 +103,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return TraitName;
         }
 
-        // The degree once the effect's own rules changed it for the creature: one worse for a creature with a trait the spell is worse against, then one better
-        // when its incapacitation doesn't hold a creature of its level, counted with the levels reactions add.
+        // The degree once the effect's own rules changed it for the creature: the degrees the spell adds or takes for every creature, as one cast with a single action,
+        // one worse for a creature with a trait the spell is worse against, then one better
+        // when its incapacitation doesn't hold a creature of its level, counted with the levels reactions add, and at least the success a spell keeps for it.
         public StrikeDegree AdjustDegree(PlayerCharacter Creature, StrikeDegree Degree, int IncapacitationLevels)
         {
-            if (Outcome != null && Outcome.HasWorseSaveTrait(Creature))
+            if (Outcome != null)
             {
-                Degree = PracticeMath.Worsen(Degree);
+                Degree = Outcome.ChangeSaveDegree(Creature, Degree);
             }
 
-            if (IncapacitationRank > 0 && Creature.Level + IncapacitationLevels > IncapacitationRank * 2)
+            if (IncapacitationLevel > 0 && Creature.Level + IncapacitationLevels > IncapacitationLevel)
             {
                 Degree = PracticeMath.Improve(Degree);
+            }
+
+            if (Outcome != null)
+            {
+                Degree = Outcome.KeepSaveSuccess(Creature, Degree);
             }
 
             return Degree;

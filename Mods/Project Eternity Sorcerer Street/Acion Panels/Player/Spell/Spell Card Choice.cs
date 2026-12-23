@@ -37,14 +37,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float LineHeight = Map.fntMenuText.LineSpacing + 6;
-            int PromptBoxWidth = 800;
-            int PromptBoxHeight = Convert.ToInt32(LineHeight * (ArrayPromptLine.Length + 1));
-            Vector2 PromptBoxPosition = new Vector2(50, 106);
-            MenuHelper.DrawBorderlessBox(g, PromptBoxPosition, PromptBoxWidth, PromptBoxHeight);
+            float Ratio = Constants.Height / 720f;
+            float PromptBoxWidth = 430 * Ratio;
+            foreach (string PromptLine in ArrayPromptLine)
+            {
+                PromptBoxWidth = Math.Max(PromptBoxWidth, Map.fntMenuText.MeasureString(PromptLine).X + 64 * Ratio);
+            }
+
+            Vector2 PromptBoxPosition = new Vector2(95, 297) * Ratio;
+            MenuHelper.DrawBorderlessBox(g, PromptBoxPosition, Convert.ToInt32(PromptBoxWidth), Convert.ToInt32((24 + 36 * ArrayPromptLine.Length) * Ratio));
             for (int L = 0; L < ArrayPromptLine.Length; L++)
             {
-                g.DrawStringMiddleAligned(Map.fntMenuText, ArrayPromptLine[L], new Vector2(PromptBoxPosition.X + PromptBoxWidth / 2, PromptBoxPosition.Y + LineHeight * (L + 0.5f)), Color.White);
+                g.DrawStringCentered(Map.fntMenuText, ArrayPromptLine[L], PromptBoxPosition + new Vector2(PromptBoxWidth / 2, (34 + 36 * L) * Ratio), Color.White);
             }
 
             int FirstVisibleChoice = Math.Max(0, Math.Min(ActionMenuCursor - VisibleCardCount / 2, ChoiceCount - VisibleCardCount));
@@ -57,8 +61,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             GetChoiceCard(ActionMenuCursor).DrawCardInfo(g, Map.Symbols, Map.fntMenuText, SpellUser, 0, 0, Map);
 
-            float CursorPositionX = (117f + 234f * (ActionMenuCursor - FirstVisibleChoice)) * Constants.Width / 1920f;
-            MenuHelper.DrawFingerIcon(g, new Vector2(CursorPositionX, Constants.Height - Constants.Height / 6));
+            ActionPanelCardSelectionPhase.DrawHandCardCursor(g, ActionMenuCursor - FirstVisibleChoice);
         }
     }
 }

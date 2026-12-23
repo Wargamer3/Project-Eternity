@@ -39,6 +39,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<string> ListTurnedNode;
         private readonly string FootSoundBank;
         private readonly string BattleSoundBank;
+        private readonly float BodyHeight;
+        private readonly string TargetNodeName;
 
         private string SoundBank;
         private int FootSound;
@@ -66,6 +68,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Shadow = Shadow;
             this.FootSoundBank = FootSoundBank;
             this.BattleSoundBank = BattleSoundBank;
+            Scale = Pack.Scale;
+            BodyHeight = Pack.BodyHeight;
+            TargetNodeName = Pack.TargetNodeName;
             Motion = new ActionMotion(Pack.ListMotion, Pack.ListMotionName);
             SoundCues = new ActionSoundCues(Pack.ListSoundCue);
             TextureAnimator = new MonsterTextureAnimator(Pack.ListTextureGroup);
@@ -125,6 +130,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public override void SetMotionTime(float Time)
         {
             Motion.SetTime(Time);
+        }
+
+        public override void SetMotionStep(float StepRate)
+        {
+            Motion.StepRate = StepRate;
         }
 
         public override bool CheckMotionEnd()
@@ -216,6 +226,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        public void SetOpacity(float Opacity)
+        {
+            this.Opacity = Opacity;
+        }
+
         public override void SetLight(bool IsLit, Vector3 LightColor)
         {
             this.IsLit = IsLit;
@@ -252,6 +267,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Motion.Pose(Model);
             return Model.GetNodeMatrix(NodeName) * GetDrawnWorld();
+        }
+
+        public override bool HasMotion(string MotionName)
+        {
+            return Motion.GetMotionIndex(MotionName) != ActionMotion.NoMotion;
+        }
+
+        public override float GetBodyHeight()
+        {
+            return BodyHeight;
+        }
+
+        public override bool GetTargetPosition(out Vector3 TargetPosition)
+        {
+            TargetPosition = GetPosition();
+            if (TargetNodeName == string.Empty)
+            {
+                return false;
+            }
+
+            TargetPosition = GetNodeWorld(TargetNodeName).Translation;
+            return true;
         }
 
         /// <summary>
@@ -361,6 +398,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Model.SetColor(LightColor);
+            Model.FaceCamera(World, View);
             Model.Draw(g, gameTime, ModelEffect, View, Projection, World, Opacity);
             Model.SetColor(new Vector3(CharacterModel.FullIntensity));
         }

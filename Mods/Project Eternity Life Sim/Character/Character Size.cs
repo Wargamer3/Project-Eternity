@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListIncreaseLargestSize.Add(LargestGrowingSize);
         }
 
-        // The size of the creature's battle form, otherwise its size grown by its increases.
+        // The size of the creature's battle form, otherwise its size grown by its increases, then by the spells that affect it.
         public CharacterAncestry.CharacterSizes GetSize()
         {
             if (Owner.BattleForm.HasSize())
@@ -43,6 +43,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Owner.BattleForm.GetSize();
             }
 
+            return Owner.ActiveSpells.GetGrownSize(GetOwnSize());
+        }
+
+        // The size of the creature without its spells: the one of its ancestry or its traits, grown by its increases.
+        public CharacterAncestry.CharacterSizes GetOwnSize()
+        {
             CharacterAncestry.CharacterSizes CurrentSize = Owner.Ancestry.Size;
             if (HasTraitBaseSize)
             {

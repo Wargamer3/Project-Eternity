@@ -42,6 +42,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int BuildNameColumns = 16;
 
         /// <summary>
+        /// A line with its own place (line_pos) is drawn without the lift the others have.
+        /// </summary>
+        private const int BuildTextY = TextY + GaijiFont.ScreenLift;
+
+        /// <summary>
+        /// The gauge at the window's right (EditLoop): the part's copies left out of those the town has, a point for each hundredth, their
+        /// count over it.
+        /// </summary>
+        private const int StockBackX = 458;
+        private const int StockBackY = 383;
+        private const int StockBackWidth = 104;
+        private const int StockBackHeight = 14;
+        private const int StockBarX = 460;
+        private const int StockBarY = 385;
+        private const int StockBarWidth = 100;
+        private const int StockBarHeight = 10;
+
+        /// <summary>
         /// The help's number while the editor is in that mode. The main one shows whether the party can walk from the cursor's place.
         /// </summary>
         public static int GetMessageNumber(GeoramaEditor.EditModes Mode, bool CanWalk)
@@ -80,13 +98,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return (Math.Max(0, BuildNameColumns - (ColumnCount - BuildPaddingColumns)) * CharWidth) >> 1;
         }
 
+        /// <summary>
+        /// How much of the gauge is full for a part with that many copies placed, 0 for one the town has none of.
+        /// </summary>
+        public static int GetStockWidth(GeoramaPartState State)
+        {
+            if (State.Stock <= 0)
+            {
+                return 0;
+            }
+
+            return (State.Stock - State.Placed) * StockBarWidth / State.Stock;
+        }
+
         public static void DrawWalkHelp(CustomSpriteBatch g, BrightSkyInterface Interface, byte[] ArrayMessage)
         {
             FishingMessages.DrawFramed(g, Interface, FishingMessages.Create(ArrayMessage, WalkHelp, string.Empty, new int[0]), WalkTextX, TextY,
-                BrightSkyInterface.FullIntensity);
+                GaijiFont.MenuStyle, BrightSkyInterface.FullIntensity);
         }
 
-        public static void Draw(CustomSpriteBatch g, BrightSkyInterface Interface, byte[] ArrayMessage, GeoramaEditor.EditModes Mode, bool CanWalk, string PartName)
+        public static void Draw(CustomSpriteBatch g, BrightSkyInterface Interface, byte[] ArrayMessage, GeoramaEditor.EditModes Mode, bool CanWalk, string PartName,
+            GeoramaPartState HeldState)
         {
             int MessageNumber = GetMessageNumber(Mode, CanWalk);
             DungeonEventMessage Message = FishingMessages.Create(ArrayMessage, MessageNumber, PartName, new int[0]);
@@ -97,13 +129,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (MessageNumber == MoveHelp)
             {
-                FishingMessages.DrawFramed(g, Interface, Message, MoveTextX, TextY, BrightSkyInterface.FullIntensity);
+                FishingMessages.DrawFramed(g, Interface, Message, MoveTextX, TextY, GaijiFont.MenuStyle, BrightSkyInterface.FullIntensity);
                 return;
             }
 
             if (MessageNumber != BuildHelp)
             {
-                FishingMessages.DrawFramed(g, Interface, Message, MainTextX, TextY, BrightSkyInterface.FullIntensity);
+                FishingMessages.DrawFramed(g, Interface, Message, MainTextX, TextY, GaijiFont.MenuStyle, BrightSkyInterface.FullIntensity);
                 return;
             }
 
@@ -111,11 +143,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             List<DungeonEventLine> ListLine = Message.ListPage[0];
             Interface.DrawWindow(g, BuildWindowX, BuildWindowY, BuildWindowWidth, BuildWindowHeight, BuildWindowAlpha);
             int ColumnCount = Interface.Font.MeasureWidth(ListLine[0].Text, Style) / Style.CharWidth;
-            Interface.DrawText(g, ListLine[0].Text, BuildTextX + GetNameOffsetX(ColumnCount, Style.CharWidth), TextY, Style, BrightSkyInterface.FullIntensity);
+            Interface.DrawText(g, ListLine[0].Text, BuildTextX + GetNameOffsetX(ColumnCount, Style.CharWidth), BuildTextY, Style, BrightSkyInterface.FullIntensity);
             if (ListLine.Count > 1)
             {
-                Interface.DrawText(g, ListLine[1].Text, BuildTextX + BuildButtonOffsetX, TextY, Style, BrightSkyInterface.FullIntensity);
+                Interface.DrawText(g, ListLine[1].Text, BuildTextX + BuildButtonOffsetX, BuildTextY, Style, BrightSkyInterface.FullIntensity);
             }
+
+            if (HeldState != null && HeldState.Stock > 0)
+            {
+                DrawStock(g, Interface, HeldState);
+            }
+        }
+
+        private static void DrawStock(CustomSpriteBatch g, BrightSkyInterface Interface, GeoramaPartState HeldState)
+        {
+            Interface.FillBox(g, StockBackX, StockBackY, StockBackWidth, StockBackHeight, BrightSkyInterface.GetPlainColor(0x14, 0x14, 0x14, BrightSkyInterface.FullIntensity));
+            Interface.FillBox(g, StockBarX, StockBarY, StockBarWidth, StockBarHeight, BrightSkyInterface.GetPlainColor(0x64, 0x64, 0x64, BrightSkyInterface.FullIntensity));
+            Interface.FillBox(g, StockBarX, StockBarY, GetStockWidth(HeldState), StockBarHeight,
+                BrightSkyInterface.GetPlainColor(0xB4, 0x64, 0x28, BrightSkyInterface.FullIntensity));
+            Interface.DrawPartCount(g, StockBarX, StockBarY, HeldState.Stock - HeldState.Placed, HeldState.Stock, BrightSkyInterface.GetAlpha(BrightSkyInterface.FullIntensity));
         }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -71,6 +72,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float ThrownGravity = 0.6f;
         private const float CaughtRadiusBase = 5f;
         private const float CaughtRadiusScale = 2.5f;
+        /// <summary>
+        /// The rocket of _SHOT_ROCKET_LAUNCHER: its hit, and what the script may leave out.
+        /// </summary>
+        public const string RocketHitName = "ロボランチャ";
+        private const float RocketRadius = 5f;
+        private const float RocketAimDistance = 500f;
+        private const float RocketLift = 0.1f;
+        private const float MonsterRocketSpeed = 12f;
+        private const int MonsterRocketHomingDelay = 6;
+        private const int MonsterRocketHomingTime = 45;
+
         public const string LandDustEffectName = "砂煙";
         public const string LandSplashEffectName = "足水パシャ";
         private const int LandSplashCount = 4;
@@ -174,6 +186,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly string[] ArrayObjectName;
         private readonly List<ActionDamage> ListDamage;
         private readonly Vector3[] ArrayEntryPosition;
+        private readonly float[] ArrayEntrySize;
+
+        /// <summary>
+        /// The share it takes of each kind of attack now, the banks of its spare pictures (reserv_img) and the ones it wears by its model's
+        /// materials, null for its own.
+        /// </summary>
+        public const int SparePictureCount = 2;
+        public readonly int[] ArrayAttackKindRate;
+        private readonly string[] ArraySparePictureBank;
+        public Dictionary<int, Texture2D> DicSpareTexture;
         private readonly int[] ArrayVariable;
         private readonly int[] ArraySecondVariable;
         public readonly ActionPalette HitPalette;
@@ -200,6 +222,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float RotationZ;
         private Vector3 Scale;
         public Vector3 Velocity;
+
+        /// <summary>
+        /// The part of the map that follows the monster (_LINK_MAP_TO_OBJECT), such as the ship; or the piece of a part the monster rides on and turns
+        /// (_LINK_OBJECT_TO_PIECE), such as a cannon of the ship.
+        /// </summary>
+        private GridRoomPart LinkedPart;
+        private GridRoomPiece LinkedPiece;
         public Vector3 PlacePosition;
         private Vector3 FrontVector;
         private Vector3 NextPosition;
@@ -218,6 +247,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _SET_MODEL_LIGHT_SWITCH turned the model's light off.
         /// </summary>
         public bool IsModelUnlit;
+        public Vector3 ModelColor;
 
         public int State;
         public int Life;
@@ -252,6 +282,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public float ViewAlpha;
         public float CameraAlpha;
         public float Alpha;
+
+        /// <summary>
+        /// What Max's camera can take of the monster (MONSTER_SCOOP): the scoop's number, and the part of a motion it shows in, any time without one.
+        /// </summary>
+        private int ScoopNumber;
+        private string ScoopMotionName;
+        private float ScoopStart;
+        private float ScoopEnd;
+        private const int NoScoop = -1;
+        private const int ScoopMotionArgumentCount = 4;
 
         /// <summary>
         /// SCENE_CHARA_EXCLAMATION: the red mark floats over the monster.
@@ -354,7 +394,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
-                return Alpha * ViewAlpha * CameraAlpha;
+                return Math.Min(1f, Alpha) * ViewAlpha * CameraAlpha;
             }
         }
 
@@ -378,7 +418,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Machine = new MonsterScriptMachine(Script);
             ArrayObjectName = new string[ActionCharacter.ObjectCount];
             ListDamage = new List<ActionDamage>();
+            ScoopNumber = NoScoop;
+            ScoopMotionName = string.Empty;
             ArrayEntryPosition = new Vector3[Definition.ListEntryObject.Count];
+            ArrayEntrySize = new float[Definition.ListEntryObject.Count];
+            ArrayAttackKindRate = new int[Definition.ArrayAttackKindRate.Length];
+            Array.Copy(Definition.ArrayAttackKindRate, ArrayAttackKindRate, ArrayAttackKindRate.Length);
+            ArraySparePictureBank = new string[SparePictureCount];
+            DicSpareTexture = null;
             ArrayVariable = new int[VariableCount];
             ArraySecondVariable = new int[SecondVariableCount];
             HitPalette = new ActionPalette();
@@ -394,6 +441,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             for (int E = 0; E < ArrayEntryPosition.Length; ++E)
             {
                 ArrayEntryPosition[E] = Position;
+                ArrayEntrySize[E] = Definition.ListEntryObject[E].Size;
             }
 
             ListSwordCue = new List<ActionSwordCue>();
@@ -419,6 +467,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsLanded = false;
             GroundHeight = 0f;
             IsModelUnlit = false;
+            ModelColor = new Vector3(CharacterModel.FullIntensity);
 
             State = StateLive;
             MaximumLife = Definition.MaximumHP;
@@ -643,6 +692,87 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Position = NewPosition;
             Velocity = Move;
+            MoveLinkedMap();
+        }
+
+        /// <summary>
+        /// The end of MoveUnit: the ship goes with its monster, a cannon turns with its own and carries it.
+        /// </summary>
+        private void MoveLinkedMap()
+        {
+            Vector3 Rotation = new Vector3(RotationX, Facing, RotationZ);
+            if (LinkedPiece != null)
+            {
+                Position = Vector3.Transform(LinkedPiece.Position, LinkedPiece.Part.GetWorld());
+                LinkedPiece.Rotation = Rotation;
+                Manager.Floor.PlaceRoomPiece(LinkedPiece);
+            }
+
+            if (LinkedPart != null)
+            {
+                LinkedPart.Position = Position;
+                LinkedPart.Rotation = Rotation;
+                Manager.Floor.PlaceRoomPart(LinkedPart);
+            }
+        }
+
+        /// <summary>
+        /// _GET_MAPOBJ_POS: where a frame of the piece the monster rides on stands.
+        /// </summary>
+        private bool GetPieceFramePosition(string FrameName, out Vector3 FramePosition)
+        {
+            FramePosition = Position;
+            if (LinkedPiece == null)
+            {
+                return false;
+            }
+
+            Vector3 OwnPosition;
+            PlacedPartModel PieceModel = Manager.Floor.GetFrameModel(LinkedPiece, FrameName, out OwnPosition);
+            Matrix FrameWorld;
+            if (PieceModel == null || !PieceModel.GetObjectWorld(FrameName, out FrameWorld))
+            {
+                return false;
+            }
+
+            FramePosition = FrameWorld.Translation;
+            return true;
+        }
+
+        /// <summary>
+        /// _SHOT_ROCKET_LAUNCHER(position, direction [, speed, homing delay, homing time, damage]): a rocket that homes on the player.
+        /// </summary>
+        private void ShootRocket(MonsterScriptMachine Machine, int A, int ArgumentCount)
+        {
+            Vector3 Start = GetVector(Machine, A);
+            Vector3 Direction = Vector3.Normalize(GetVector(Machine, A + 3));
+            Vector3 Aim = Start + Direction * RocketAimDistance;
+            Direction.Y += RocketLift;
+            ActionGunShots.TrailShot Rocket = Manager.GunShots.GetRocket(Start, Aim, Direction);
+            if (Rocket == null)
+            {
+                return;
+            }
+
+            Rocket.IsAimedAtPlayer = true;
+            Rocket.Speed = MonsterRocketSpeed;
+            Rocket.HomingDelay = MonsterRocketHomingDelay;
+            Rocket.HomingTime = MonsterRocketHomingTime;
+            int Damage = Attack;
+            if (ArgumentCount > 6)
+            {
+                Rocket.Speed = Machine.GetFloat(A + 6);
+                Rocket.HomingDelay = Machine.GetInteger(A + 7);
+                Rocket.HomingTime = Machine.GetInteger(A + 8);
+                Damage = Machine.GetInteger(A + 9);
+            }
+
+            Rocket.Primitive = Manager.Primitives.Create(Definition.GetHit(RocketHitName), CharacterId);
+            if (Rocket.Primitive != null)
+            {
+                Rocket.Primitive.SetCoord(Start, RocketRadius);
+                Rocket.Primitive.Damage = Damage;
+            }
         }
 
         /// <summary>
@@ -1310,7 +1440,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (Count == Nth)
                 {
                     EntryPosition = ArrayEntryPosition[E];
-                    Size = Definition.ListEntryObject[E].Size;
+                    Size = ArrayEntrySize[E];
                     return true;
                 }
 
@@ -1334,7 +1464,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (Definition.ListEntryObject[E].Group == ActionEntryObject.GroupHit)
                 {
                     ListSpherePosition.Add(ArrayEntryPosition[E]);
-                    ListSphereSize.Add(Definition.ListEntryObject[E].Size);
+                    ListSphereSize.Add(ArrayEntrySize[E]);
                 }
             }
         }
@@ -1355,6 +1485,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The target entry (group 0) that lock-on and the player's turn look at.
         /// </summary>
+        public int GetScoop()
+        {
+            if (ScoopMotionName != string.Empty && (Motion.NowMotionName != ScoopMotionName || Motion.FrameRatio < ScoopStart || Motion.FrameRatio >= ScoopEnd))
+            {
+                return NoScoop;
+            }
+
+            return ScoopNumber;
+        }
+
         public Vector3 GetTargetPosition()
         {
             Vector3 TargetPosition;
@@ -1386,8 +1526,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return Position;
             }
 
+            return GetFrameWorld(FrameName).Translation;
+        }
+
+        /// <summary>
+        /// The world of a frame the model has, for the current pose.
+        /// </summary>
+        public Matrix GetFrameWorld(string FrameName)
+        {
             Motion.Pose(Model);
-            return (Model.GetNodeMatrix(FrameName) * World).Translation;
+            return Model.GetNodeMatrix(FrameName) * World;
         }
 
         /// <summary>
@@ -1624,6 +1772,48 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Manager.RequestedEvent = Machine.GetInteger(A);
                     break;
 
+                case 63: // _SET_MAPOBJ_SHOW(part[, piece], shown)
+                    if (ArgumentCount == 2)
+                    {
+                        Manager.Floor.ShowRoomPart(Machine.GetString(A), Machine.GetInteger(A + 1) != 0);
+                    }
+                    else
+                    {
+                        Manager.Floor.ShowRoomPiece(Machine.GetString(A), Machine.GetString(A + 1), Machine.GetInteger(A + 2) != 0);
+                    }
+
+                    break;
+
+                case 14: // _GET_ANGLE_INNER(angle, other angle, &cosine): 1 when both face the same way
+                    Machine.SetFloat(A + 2, (float)Math.Cos(Machine.GetFloat(A) - Machine.GetFloat(A + 1)));
+                    break;
+
+                case 50: // _GET_MAPOBJ_POS(frame, &x, &y, &z)
+                    Vector3 PieceFramePosition;
+                    if (GetPieceFramePosition(Machine.GetString(A), out PieceFramePosition))
+                    {
+                        SetVector(Machine, A + 1, PieceFramePosition, false);
+                    }
+
+                    break;
+
+                case 114: // _LINK_MAP_TO_OBJECT(part)
+                    LinkedPart = Manager.Floor.GetRoomPart(Machine.GetString(A));
+                    break;
+
+                case 115: // _LINK_OBJECT_TO_PIECE(part, piece)
+                    GridRoomPart CarryingPart = Manager.Floor.GetRoomPart(Machine.GetString(A));
+                    if (CarryingPart != null)
+                    {
+                        LinkedPiece = CarryingPart.GetPiece(Machine.GetString(A + 1));
+                    }
+
+                    break;
+
+                case 206: // _SHOT_ROCKET_LAUNCHER
+                    ShootRocket(Machine, A, ArgumentCount);
+                    break;
+
                 case 48: // _GET_FRAME_POS
                     SetVector(Machine, A + 1, GetFramePosition(Machine.GetString(A)), false);
                     break;
@@ -1632,8 +1822,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Machine.SetInteger(A, AttackType);
                     break;
 
+                case 56: // _GET_USER_ATTR: the conditions of the character in play
+                    Machine.SetInteger(A, Manager.Player.Status.Flags);
+                    break;
+
+                case 57: // _TRANS_RESERV_IMG(set): the model wears that set until the next
+                    DicSpareTexture = Manager.SparePictures.GetMaterialTextures(ArraySparePictureBank[Machine.GetInteger(A)], Model);
+                    break;
+
+                case 118: // _LOAD_RESERV_IMG(set, bank)
+                    ArraySparePictureBank[Machine.GetInteger(A)] = Machine.GetString(A + 1);
+                    break;
+
                 case 58: // _GET_STS_ATTR: no ailment yet
                     Machine.SetInteger(A + 1, 0);
+                    break;
+
+                case 64: // _GET_EVENT_INFO(0, &time): what is left on the event's clock
+                    Machine.SetInteger(A + 1, Manager.EventClock.GetTimeLeft());
                     break;
 
                 case 59: // _V_PUSH2
@@ -1821,6 +2027,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     break;
 
+                case 92: // _GET_NEAR_MONS_POS(out x, out y, out z, out distance): the nearest other monster, distance -1 without one
+                    GetNearestMonster(Machine, A);
+                    break;
+
+                case 93: // _GET_TARGET_OLD_POS
+                    if (Target != null)
+                    {
+                        SetVector(Machine, A, Target.OldPosition, false);
+                    }
+
+                    break;
+
+                case 97: // _GET_ACTIVE_MONS_POS(monster, out x, out y, out z [, out distance])
+                    ActionMonster OtherMonster = Manager.GetMonster(Machine.GetInteger(A));
+                    if (OtherMonster != null)
+                    {
+                        SetVector(Machine, A + 1, OtherMonster.Position, false);
+                        if (ArgumentCount == 5)
+                        {
+                            Machine.SetFloat(A + 4, Vector3.Distance(OtherMonster.Position, Position));
+                        }
+                    }
+
+                    break;
+
+                case 100: // _GET_ACTIVE_MONS_ANGLE(monster, out angle)
+                    ActionMonster FacingMonster = Manager.GetMonster(Machine.GetInteger(A));
+                    if (FacingMonster != null)
+                    {
+                        Machine.SetFloat(A + 1, FacingMonster.Facing);
+                    }
+
+                    break;
+
+                case 105: // _GET_RANGE_MONS_ID(range, rank, out monster)
+                    Machine.SetInteger(A + 2, Manager.GetMonsterInRange(this, Machine.GetFloat(A), Machine.GetInteger(A + 1)));
+                    break;
+
                 case 94: // _GET_TARGET_SPEED
                     if (Target != null)
                     {
@@ -1834,7 +2078,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 111: // _SET_BODY: does nothing in the game either
-                case 117: // _SET_SCOOP: what Max's camera can take of the monster, which the floor does not use
+                    break;
+
+                case 117: // _SET_SCOOP(scoop) or (motion, start, end, scoop)
+                    ScoopMotionName = string.Empty;
+                    if (ArgumentCount >= ScoopMotionArgumentCount)
+                    {
+                        ScoopMotionName = Machine.GetString(A);
+                        ScoopStart = Machine.GetFloat(A + 1);
+                        ScoopEnd = Machine.GetFloat(A + 2);
+                        ScoopNumber = Machine.GetInteger(A + 3);
+                    }
+                    else
+                    {
+                        ScoopNumber = Machine.GetInteger(A);
+                    }
+
                     break;
 
                 case 113: // _SET_DMG2
@@ -1870,8 +2129,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     break;
 
+                case 121: // _SET_MODEL_LIGHT_COLOR(red, green, blue, alpha [, frame]): one value alone does nothing in the game either
+                    if (ArgumentCount == 4)
+                    {
+                        IsModelUnlit = true;
+                        ModelColor = GetVector(Machine, A);
+                        Alpha = Machine.GetFloat(A + 3) / 128f;
+                    }
+                    else if (ArgumentCount == 5)
+                    {
+                        Manager.AddUnknownFunction(Function);
+                    }
+
+                    break;
+
                 case 123: // _SET_SCALE
                     Scale = GetVector(Machine, A);
+                    break;
+
+                case 139: // _GET_SCALE(&x, &y, &z)
+                    SetVector(Machine, A, Scale, false);
                     break;
 
                 case 125: // _SET_PALLET_ANIM and _RESET_PALLET_ANIM: a colour the game keeps for the monster but never draws
@@ -1976,6 +2253,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     break;
 
+                case 161: // _SET_DEF_RATE
+                    Defense = (int)(Definition.Defense * Machine.GetFloat(A));
+                    break;
+
                 case 163: // _GET_MONSTER_LIFE
                     GetMonsterLife(Machine, A, this);
                     break;
@@ -1989,6 +2270,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (LifeMonster != null)
                     {
                         Machine.SetInteger(A + 1, LifeMonster.Life);
+                    }
+
+                    break;
+
+                case 166: // _GET_ACTIVE_MONS_LIFEF: the share of its life left
+                    ActionMonster ShareMonster = GetMonsterFromScript(Machine.GetInteger(A));
+                    if (ShareMonster != null)
+                    {
+                        Machine.SetFloat(A + 1, (float)ShareMonster.Life / ShareMonster.MaximumLife);
+                    }
+
+                    break;
+
+                case 167: // _SET_ACTIVE_MONS_LIFEI: adds to its life, or takes from it
+                    ActionMonster HealedMonster = GetMonsterFromScript(Machine.GetInteger(A));
+                    if (HealedMonster != null)
+                    {
+                        HealedMonster.Life = Math.Clamp(HealedMonster.Life + Machine.GetInteger(A + 1), 0, HealedMonster.MaximumLife);
+                    }
+
+                    break;
+
+                case 168: // _SET_ACTIVE_MONS_LIFEF: adds a share of its whole life
+                    ActionMonster RefilledMonster = GetMonsterFromScript(Machine.GetInteger(A));
+                    if (RefilledMonster != null)
+                    {
+                        int AddedLife = Math.Max(0, (int)(RefilledMonster.MaximumLife * Machine.GetFloat(A + 1)));
+                        RefilledMonster.Life = Math.Min(RefilledMonster.MaximumLife, RefilledMonster.Life + AddedLife);
+                    }
+
+                    break;
+
+                case 170: // _SET_DAMAGE_SCORE(monster, value [, 1 for the green of a heal])
+                    ActionMonster ScoredMonster = GetMonsterFromScript(Machine.GetInteger(A));
+                    if (ScoredMonster != null && Manager.DamageScores != null)
+                    {
+                        bool IsHeal = ArgumentCount == 3 && Machine.GetInteger(A + 2) == 1;
+                        Manager.DamageScores.SetMonsterScore(ScoredMonster.Position + new Vector3(0f, ScoredMonster.BodyHeight, 0f), Machine.GetInteger(A + 1), IsHeal);
                     }
 
                     break;
@@ -2028,6 +2347,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         EscapeMonster.MurderousEscapeRate = Math.Min(100, (int)(EscapeMonster.Definition.MurderousEscapeRate * Machine.GetFloat(A + 1)));
                     }
 
+                    break;
+
+                case 174: // _SET_EXT_PARAM_RATE(monster, kinds, rate): how much of each kind of attack the monster takes, out of its table's share
+                    ActionMonster TakingMonster = GetMonsterFromScript(Machine.GetInteger(A));
+                    if (TakingMonster != null)
+                    {
+                        TakingMonster.SetAttackKindRates(Machine.GetInteger(A + 1), Machine.GetFloat(A + 2));
+                    }
+
+                    break;
+
+                case 176: // _SET_INDEXOBJ_SIZE(entry object, size), -1 for the first
+                    ArrayEntrySize[Math.Max(0, Machine.GetInteger(A))] = Machine.GetFloat(A + 1);
+                    break;
+
+                case 177: // _GET_INDEXOBJ_SIZE(entry object, &size)
+                    Machine.SetFloat(A + 1, ArrayEntrySize[Math.Max(0, Machine.GetInteger(A))]);
                     break;
 
                 case 175: // _GET_BOSS_FLAG
@@ -2394,6 +2730,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        private void GetNearestMonster(MonsterScriptMachine Machine, int FirstArgument)
+        {
+            ActionMonster NearestMonster = Manager.GetNearestMonster(this);
+            if (NearestMonster == null)
+            {
+                SetVector(Machine, FirstArgument, Vector3.Zero, false);
+                Machine.SetFloat(FirstArgument + 3, -1f);
+                return;
+            }
+
+            SetVector(Machine, FirstArgument, NearestMonster.Position, false);
+            Machine.SetFloat(FirstArgument + 3, Vector3.Distance(Position, NearestMonster.Position));
+        }
+
         /// <summary>
         /// A script's monster number: -1 for this one, else the character number (24 on).
         /// </summary>
@@ -2502,23 +2852,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return null;
         }
 
-        private float GetDamageEntrySize(int Nth)
+        private void SetAttackKindRates(int Kinds, float Rate)
         {
-            int Count = 0;
-            foreach (ActionEntryObject ActiveEntry in Definition.ListEntryObject)
+            for (int K = 0; K < ArrayAttackKindRate.Length; ++K)
             {
-                if (ActiveEntry.Group == ActionEntryObject.GroupDamage)
+                if ((Kinds & (1 << K)) != 0)
                 {
-                    if (Count == Nth)
-                    {
-                        return ActiveEntry.Size;
-                    }
-
-                    ++Count;
+                    ArrayAttackKindRate[K] = Math.Min(100, (int)(Definition.ArrayAttackKindRate[K] * Rate));
                 }
             }
+        }
 
-            return 0f;
+        private float GetDamageEntrySize(int Nth)
+        {
+            Vector3 EntryPosition;
+            float Size;
+            GetEntryObjectPosition(ActionEntryObject.GroupDamage, Nth, out EntryPosition, out Size);
+            return Size;
         }
 
         /// <summary>

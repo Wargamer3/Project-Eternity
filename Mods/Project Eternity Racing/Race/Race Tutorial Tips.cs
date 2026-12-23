@@ -5,8 +5,8 @@ namespace ProjectEternity.GameScreens.RacingScreen
     /// <summary>
     /// The tips of a training race's tutorial, the original's FISeqAct_TutorialTipsAnim, each waiting for the trigger events of its group, as the
     /// game sends them with TriggerEvent (0x82cf9690 in default.xex):
-    /// the race's start (RaceStarted, from FIGameInfo), the player crossing a checkpoint (CheckVehicleCross for a local player), the player
-    /// completing a lap, the player picking up a weapon, any ship firing its weapon (FIVehicle.StartFire, which checks no driver), a weapon of
+    /// the map's start (MapStarted, the first frame of the race's scene), the race's start (RaceStarted, from FIGameInfo), the player crossing a checkpoint (CheckVehicleCross for a local player), the player
+    /// completing a lap, the player picking up a weapon, any ship firing its weapon (FIVehicle.StartFire, which checks no driver), the same shot when it comes from the back (FiredBackward), a weapon of
     /// another ship hitting the player, and an opponent's ship destroyed.
     /// Once the occurrence a tip waits for comes and its delay has passed, the tip shows, replacing the tip shown before it. A tip shows for
     /// FIAnim_TutorialTipsAnim's seven seconds of real time, its opacity rising over the first second and falling over the last, while the
@@ -30,6 +30,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
         private readonly List<RacingWeapon> ListLastWeapon;
         private readonly List<int> ListLastShotCount;
         private readonly List<bool> ListHadExploded;
+        private bool HasStartedMap;
         private bool WasRacing;
         private int LastCheckpointCrossingCount;
         private int LastLapsCompleted;
@@ -53,6 +54,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
             ListLastWeapon = new List<RacingWeapon>();
             ListLastShotCount = new List<int>();
             ListHadExploded = new List<bool>();
+            HasStartedMap = false;
             WasRacing = false;
             LastCheckpointCrossingCount = PlayerProgress.CheckpointCrossingCount;
             LastLapsCompleted = PlayerProgress.LapsCompleted;
@@ -127,6 +129,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         private void SendRaceEvents()
         {
+            if (!HasStartedMap)
+            {
+                HasStartedMap = true;
+                SendEvent(RacingTutorialAction.TriggerGroups.MapStarted);
+            }
+
             bool IsRacing = Standings.Countdown.IsRacing();
             if (IsRacing && !WasRacing)
             {
@@ -187,6 +195,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 {
                     ListLastShotCount[S] = ShipWeapon.ShotCount;
                     SendWeaponEvent(RacingTutorialAction.TriggerGroups.Fired, ShipWeapon.WeaponType);
+                    if (ShipWeapon.IsAltFire)
+                    {
+                        SendWeaponEvent(RacingTutorialAction.TriggerGroups.FiredBackward, ShipWeapon.WeaponType);
+                    }
                 }
 
                 if (ShipProgress.HasExploded && !ListHadExploded[S])

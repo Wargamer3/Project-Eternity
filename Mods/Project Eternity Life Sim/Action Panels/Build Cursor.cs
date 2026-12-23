@@ -173,7 +173,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PutBack();
                 StopPlacing(Map);
                 Owner.Session.CloseBuild();
-                RemoveAllSubActionPanels();
+                CloseMenus();
                 Owner.EndKeys();
                 return;
             }

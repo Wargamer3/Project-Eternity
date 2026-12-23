@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// ShopFadeoutDraw): the shop's board on the left (the derived class's), the player's board on the right (his items, his party's weapons
     /// two rows a character, or his attachments, L1 and R1 turning the page), the trash, the money, the hand cursor, the help window and the
     /// keeper with his balloon. The shop fades in over 21 ticks, greets, and fades out over 27 once left.
-    /// The layout is the PAL disc's on the 640 by 480 screen; the storage's boards stand 12 lower than the item shop's.
+    /// The layout is the USA game's on its 640 by 448 screen; the storage's boards stand 12 lower than the item shop's.
     /// </summary>
     public abstract class ShopBoardMenu
     {
@@ -58,6 +58,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         protected const int ShopGoodState = 1;
         protected const int PlayerItemState = 2;
         protected const int NoCell = -1;
+        protected const int PlateRows = 1;
+        protected const int QuestionRows = 3;
         protected const int FullAlpha = 0x80;
         protected const int PersonalX = 0x154;
         protected const int PersonalCellX = 0x168;
@@ -75,19 +77,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int FadeOutBrightStep = 4;
         private const int HandHeldShiftX = 34;
         private const int HandHeldShiftY = 20;
-        private const int TrashAnimationTicks = 16;
         private const int BracketCycle = 30;
 
         /// <summary>
-        /// The PAL values (the data is the PAL disc's, on a 640 by 480 screen): the trash cursor 0xE2 right, the help window at y 352 and
-        /// its text 20 and 12 in.
+        /// The USA game's values, like the other menus: the trash cursor 0xD2 right, the help window at y 320 and its text 20 and 12 in.
         /// </summary>
-        private const int TrashCursorShift = 0xE2;
+        private const int TrashCursorShift = 0xD2;
         protected const int HelpWindowX = 318;
-        protected const int HelpWindowY = 352;
+        protected const int HelpWindowY = 320;
         protected const int HelpTextX = HelpWindowX + 20;
         protected const int HelpTextY = HelpWindowY + 12;
-        protected const int ScreenHeight = 480;
+        protected const int ScreenHeight = 448;
 
         /// <summary>
         /// The cells' shading across a row, left edge of each of the five (DrawPerBoardDraw's 0x80 to 0x5D), as one shade a cell.
@@ -118,6 +118,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         protected readonly int MoneyY;
         protected readonly int CursorBaseY;
         protected readonly int FlyTargetY;
+        private readonly TrashCan Trash;
 
         protected ItemPack Pack;
         protected WeaponStock[] ArrayStock;
@@ -136,8 +137,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         protected int Alpha;
         protected int VibeTicks;
         protected int BracketPhase;
-        protected int TrashFrame;
-        protected bool IsTrashThrowing;
         protected ShopGoods FlyingGoods;
         protected int FlyingCell;
         protected bool IsFlyingToStock;
@@ -184,8 +183,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Alpha = 0;
             VibeTicks = 0;
             BracketPhase = 0;
-            TrashFrame = 0;
-            IsTrashThrowing = false;
+            Trash = new TrashCan(Interface);
             FlyingGoods = null;
             FlyingCell = NoCell;
             IsFlyingToStock = false;
@@ -196,7 +194,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The menus' pads pressed this frame, as these bits: the directions, Cross (confirm), Circle (cancel), Triangle, Square, L1 and R1.
+        /// The menus' pads pressed this frame, as these bits: the directions, Cross (confirm), Circle (cancel), Triangle, Square, L1 (L2 too)
+        /// and R1 (R2 too).
         /// </summary>
         public static int GetPressedPadBits()
         {
@@ -241,12 +240,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 PadBits |= PadSquare;
             }
 
-            if (InputHelper.InputLButtonPressed())
+            if (MenuKeys.IsPreviousPressed())
             {
                 PadBits |= PadL1;
             }
 
-            if (InputHelper.InputRButtonPressed())
+            if (MenuKeys.IsNextPressed())
             {
                 PadBits |= PadR1;
             }
@@ -308,12 +307,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HandPosition = new Vector2(PersonalX, 120f);
             StepCount = 0;
             Alpha = 0;
-            TrashFrame = 0;
-            IsTrashThrowing = false;
+            Trash.Rest();
             FlyingGoods = null;
             FlyingCell = NoCell;
             SoundToPlay = -1;
             IsClosed = false;
+            if (Interface != null)
+            {
+                Keeper.ArrayCharacterName = CharacterNameTag.GetNames(Interface.ArrayMember);
+            }
+
             Keeper.Open(KeeperCharacter, ArrayKeeperMessage, KeeperPosition, KeeperTurn, KeeperScale);
         }
 
@@ -703,8 +706,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (IsThrowable)
             {
-                IsTrashThrowing = true;
-                TrashFrame = 0;
+                Trash.Throw();
                 Held = null;
                 HeldState = EmptyState;
             }
@@ -874,16 +876,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         protected virtual void StepBoards()
         {
             PersonalY += (PersonalRestY - PersonalTopRow * CellSize - PersonalY) / 4f;
-            if (IsTrashThrowing)
-            {
-                ++TrashFrame;
-                if (TrashFrame > TrashAnimationTicks - 1)
-                {
-                    IsTrashThrowing = false;
-                    TrashFrame = 0;
-                }
-            }
-
+            Trash.Step();
             if (FlyingGoods == null)
             {
                 return;
@@ -975,7 +968,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 BrightSkyInterface.GetColor(0, 0, 0, FullAlpha - Bright));
 
             DrawPersonalBoard(g);
-            DrawTrash(g);
+            Trash.Draw(g, TrashY, IsTrashSelected && Side == Sides.Personal, BrightSkyInterface.FullIntensity);
             Interface.DrawMoneyBoard(g, 0x163, MoneyY, Player.Money, BrightSkyInterface.FullIntensity);
             DrawBoards(g);
             Interface.DrawHelpWindow(g, HelpWindowX, HelpWindowY, 15.6f, 2.7f, BrightSkyInterface.FullIntensity);
@@ -1241,36 +1234,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// CommonTrushDraw: the trash, lit when chosen, its lid flapping for 16 ticks after a throw.
-        /// </summary>
-        private void DrawTrash(CustomSpriteBatch g)
-        {
-            int TrashU = 0x190;
-            if (IsTrashSelected && Side == Sides.Personal)
-            {
-                TrashU = 0x130;
-            }
-
-            if (IsTrashThrowing)
-            {
-                if (TrashFrame <= 3 || TrashFrame > 12)
-                {
-                    TrashU = 0x160;
-                }
-                else if (TrashFrame >= 7 && TrashFrame <= 9)
-                {
-                    TrashU = 0x1C0;
-                }
-                else
-                {
-                    TrashU = 0x190;
-                }
-            }
-
-            Interface.DrawStretchedSprite(g, Interface.PersonalBoardSheet, new Rectangle(0x232, TrashY + 1, 0x30, 0x2F), TrashU, 0x90, 0x30, 0x30, Color.White);
-        }
-
-        /// <summary>
         /// ChargeShopLRDraw: the page arrows beside the side's board, bobbing 4 up and down.
         /// </summary>
         protected void DrawPageArrows(CustomSpriteBatch g)
@@ -1366,7 +1329,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int HelpMessage = GetHelpMessage();
             if (HelpMessage > 0)
             {
-                DrawMessage(g, HelpMessage, HelpTextX, HelpTextY, GaijiFont.ItemStyle, 4);
+                DungeonEventMessage Message = GetMenuMessage(HelpMessage);
+                if (Message != null && Message.ListPage.Count > 0)
+                {
+                    List<string> ListLine = new List<string>();
+                    foreach (DungeonEventLine ActiveLine in Message.ListPage[0])
+                    {
+                        ListLine.Add(ActiveLine.MarkedText);
+                    }
+
+                    Interface.DrawHelpLines(g, ListLine, HelpTextX, HelpTextY, BrightSkyInterface.FullIntensity);
+                }
+
                 return;
             }
 
@@ -1376,13 +1350,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            GaijiTextStyle Style = GaijiFont.ItemStyle;
-            Interface.DrawText(g, Shown.Name, HelpTextX, HelpTextY, Style, GaijiFont.Gold, BrightSkyInterface.FullIntensity);
-            List<string> ListLine = Interface.Font.FitToWidth(Shown.Description, 250, Style);
-            for (int L = 0; L < ListLine.Count && L < 2; ++L)
-            {
-                Interface.DrawText(g, ListLine[L], HelpTextX, HelpTextY + (L + 1) * Style.CharHeight, Style, BrightSkyInterface.FullIntensity);
-            }
+            List<string> ListDescription = MenuMessages.GetDescriptionLines(Interface, Shown.Name, 0, Shown.Description);
+            Interface.DrawHelpLines(g, ListDescription, HelpTextX, HelpTextY, BrightSkyInterface.FullIntensity);
         }
 
         /// <summary>
@@ -1397,9 +1366,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// A system window of itemshop.bin (CommonMenuMes1, AtoraNameMes): the stay frame 16 left and 14 above the text, as wide and high
-        /// as its first page.
+        /// as its first page, whose lines the window's Rows keep in their middle.
         /// </summary>
-        protected void DrawMenuWindow(CustomSpriteBatch g, int MessageNumber, int TextX, int TextY)
+        protected void DrawMenuWindow(CustomSpriteBatch g, int MessageNumber, int TextX, int TextY, int Rows)
         {
             DungeonEventMessage Message = GetMenuMessage(MessageNumber);
             if (Message == null || Message.ListPage.Count == 0)
@@ -1411,26 +1380,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int Columns = 0;
             foreach (DungeonEventLine ActiveLine in Message.ListPage[0])
             {
-                Columns = Math.Max(Columns, ActiveLine.Text.Length);
+                Columns = Math.Max(Columns, GaijiFont.CountColumns(ActiveLine.MarkedText));
             }
 
             int LineCount = Math.Max(Message.ListPage[0].Count, 1);
-            Interface.DrawWindow(g, TextX - 0x10, TextY - 0xE, Style.CharWidth * Columns + 0x20, Style.CharHeight * LineCount + 0x1C, FullAlpha);
-            DrawMessage(g, MessageNumber, TextX, TextY, Style, LineCount);
-        }
-
-        private void DrawMessage(CustomSpriteBatch g, int MessageNumber, int X, int Y, GaijiTextStyle Style, int Rows)
-        {
-            DungeonEventMessage Message = GetMenuMessage(MessageNumber);
-            if (Message == null || Message.ListPage.Count == 0)
+            int WindowTextY = TextY + Style.CharHeight * (Rows - LineCount) / 2;
+            Interface.DrawWindow(g, TextX - 0x10, WindowTextY - 0xE, Style.CharWidth * Columns + 0x20, Style.CharHeight * LineCount + 0x1C, FullAlpha);
+            for (int L = 0; L < Message.ListPage[0].Count; ++L)
             {
-                return;
-            }
-
-            List<DungeonEventLine> ListLine = Message.ListPage[0];
-            for (int L = 0; L < ListLine.Count && L < Rows; ++L)
-            {
-                Interface.DrawText(g, ListLine[L].Text, X, Y + L * Style.CharHeight, Style, BrightSkyInterface.FullIntensity);
+                Interface.DrawText(g, Message.ListPage[0][L].MarkedText, TextX, WindowTextY + L * Style.CharHeight, Style, BrightSkyInterface.FullIntensity);
             }
         }
 
@@ -1447,7 +1405,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return null;
             }
 
-            return new DungeonEventMessage(ArrayCode);
+            return new DungeonEventMessage(ArrayCode, string.Empty, CharacterNameTag.GetNames(Interface.ArrayMember));
         }
 
         #endregion

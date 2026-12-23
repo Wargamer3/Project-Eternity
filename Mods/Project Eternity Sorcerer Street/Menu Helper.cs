@@ -12,6 +12,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public enum ButtonHints { Confirm, Cancel, Command, Option }
 
+        //The pieces of a window have a transparent column where they touch the next piece, it would leave a visible line.
+        private const int JointWidth = 2;
+
         private static Texture2D sprTopLeft;
         private static Texture2D sprTopMiddle;
         private static Texture2D sprTopRight;
@@ -145,123 +148,102 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void DrawBox(CustomSpriteBatch g, Vector2 Position, int Width, int Height)
         {
-            g.Draw(sprTopLeft, new Rectangle((int)Position.X + 1, (int)Position.Y - sprTopLeft.Height, sprTopLeft.Width, sprTopLeft.Height), Color.White);
-            g.Draw(sprTopMiddle, new Rectangle((int)Position.X + sprTopLeft.Width, (int)Position.Y - sprTopMiddle.Height, Width - sprTopLeft.Width - sprMiddleRight.Width, sprTopMiddle.Height), Color.White);
-            g.Draw(sprTopRight, new Rectangle((int)Position.X + Width - sprTopRight.Width - 1, (int)Position.Y - sprTopRight.Height, sprTopRight.Width, sprTopRight.Height), Color.White);
-
-            g.Draw(sprMiddleLeft, new Rectangle((int)Position.X + 1, (int)Position.Y, sprMiddleLeft.Width, Height), Color.White);
-            g.Draw(sprMiddleMiddle, new Rectangle((int)Position.X + sprMiddleLeft.Width, (int)Position.Y, Width - sprMiddleLeft.Width - sprMiddleRight.Width, Height), Color.White);
-            g.Draw(sprMiddleRight, new Rectangle((int)Position.X + Width - sprMiddleRight.Width - 1, (int)Position.Y, sprMiddleRight.Width, Height), Color.White);
-
-            g.Draw(sprBottomLeft, new Rectangle((int)Position.X + 1, (int)Position.Y + Height, sprBottomLeft.Width, sprBottomLeft.Height), Color.White);
-            g.Draw(sprBottomMiddle, new Rectangle((int)Position.X + sprBottomLeft.Width, (int)Position.Y + Height, Width - sprBottomLeft.Width - sprBottomRight.Width, sprBottomMiddle.Height), Color.White);
-            g.Draw(sprBottomRight, new Rectangle((int)Position.X + Width - sprBottomRight.Width - 1, (int)Position.Y + Height, sprBottomRight.Width, sprBottomRight.Height), Color.White);
-        }
-
-        public static void DrawBox(CustomSpriteBatch g, Vector2 Position, int Width, int Height, float Ratio)
-        {
-            g.Draw(sprTopLeft, new Rectangle((int)Position.X + 1, (int)Position.Y - sprTopLeft.Height, (int)(sprTopLeft.Width * Ratio), (int)(sprTopLeft.Height * Ratio)), Color.White);
-            g.Draw(sprTopMiddle, new Rectangle((int)Position.X + sprTopLeft.Width, (int)Position.Y - sprTopMiddle.Height, Width - sprTopLeft.Width - sprMiddleRight.Width, sprTopMiddle.Height), Color.White);
-            g.Draw(sprTopRight, new Rectangle((int)Position.X + Width - sprTopRight.Width - 1, (int)Position.Y - sprTopRight.Height, sprTopRight.Width, sprTopRight.Height), Color.White);
-
-            g.Draw(sprMiddleLeft, new Rectangle((int)Position.X + 1, (int)Position.Y, sprMiddleLeft.Width, Height), Color.White);
-            g.Draw(sprMiddleMiddle, new Rectangle((int)Position.X + sprMiddleLeft.Width, (int)Position.Y, Width - sprMiddleLeft.Width - sprMiddleRight.Width, Height), Color.White);
-            g.Draw(sprMiddleRight, new Rectangle((int)Position.X + Width - sprMiddleRight.Width - 1, (int)Position.Y, sprMiddleRight.Width, Height), Color.White);
-
-            g.Draw(sprBottomLeft, new Rectangle((int)Position.X + 1, (int)Position.Y + Height, sprBottomLeft.Width, sprBottomLeft.Height), Color.White);
-            g.Draw(sprBottomMiddle, new Rectangle((int)Position.X + sprBottomLeft.Width, (int)Position.Y + Height, Width - sprBottomLeft.Width - sprBottomRight.Width, sprBottomMiddle.Height), Color.White);
-            g.Draw(sprBottomRight, new Rectangle((int)Position.X + Width - sprBottomRight.Width - 1, (int)Position.Y + Height, sprBottomRight.Width, sprBottomRight.Height), Color.White);
-        }
-
-        public static void DrawBorderlessBox(CustomSpriteBatch g, Vector2 Position, int Width, int Height)
-        {
-            g.Draw(sprMiddleLeft, new Rectangle((int)Position.X + 1, (int)Position.Y, sprMiddleLeft.Width, Height), Color.White);
-            g.Draw(sprMiddleMiddle, new Rectangle((int)Position.X + sprMiddleLeft.Width, (int)Position.Y, Width - sprMiddleLeft.Width - sprMiddleRight.Width, Height), Color.White);
-            g.Draw(sprMiddleRight, new Rectangle((int)Position.X + Width - sprMiddleRight.Width - 1, (int)Position.Y, sprMiddleRight.Width, Height), Color.White);
+            DrawFrame(g, sprTopLeft, Position, Width, Height);
         }
 
         public static void DrawNamedBox(CustomSpriteBatch g, string Name, Vector2 Position, int Width, int Height)
         {
-            int TopLeftWidth;
+            DrawFrame(g, GetWindowTitle(Name), Position, Width, Height);
+        }
 
+        private static Texture2D GetWindowTitle(string Name)
+        {
             switch (Name)
             {
                 case "Player Information":
-                    g.Draw(sprPlayerInformation, new Rectangle((int)Position.X + 1, (int)Position.Y - sprPlayerInformation.Height, sprPlayerInformation.Width, sprPlayerInformation.Height), Color.White);
-                    TopLeftWidth = sprPlayerInformation.Width;
-                    break;
+                    return sprPlayerInformation;
 
                 case "Book Information":
-                    g.Draw(sprBookInformation, new Rectangle((int)Position.X + 1, (int)Position.Y - sprCommand.Height, sprCommand.Width, sprCommand.Height), Color.White);
-                    TopLeftWidth = sprCommand.Width;
-                    break;
+                    return sprBookInformation;
 
                 case "Command":
-                    g.Draw(sprCommand, new Rectangle((int)Position.X + 1, (int)Position.Y - sprCommand.Height, sprCommand.Width, sprCommand.Height), Color.White);
-                    TopLeftWidth = sprCommand.Width;
-                    break;
+                    return sprCommand;
 
                 case "Creature":
-                    g.Draw(sprCreatureCard, new Rectangle((int)Position.X + 1, (int)Position.Y - sprCreatureCard.Height, sprCreatureCard.Width, sprCreatureCard.Height), Color.White);
-                    TopLeftWidth = sprCreatureCard.Width;
-                    break;
+                    return sprCreatureCard;
 
                 case "Information":
-                    g.Draw(sprInformation, new Rectangle((int)Position.X + 1, (int)Position.Y - sprInformation.Height, sprInformation.Width, sprInformation.Height), Color.White);
-                    TopLeftWidth = sprInformation.Width;
-                    break;
+                    return sprInformation;
 
                 case "Item Card":
-                    g.Draw(sprItemCard, new Rectangle((int)Position.X + 1, (int)Position.Y - sprItemCard.Height, sprItemCard.Width, sprItemCard.Height), Color.White);
-                    TopLeftWidth = sprItemCard.Width;
-                    break;
+                    return sprItemCard;
 
                 case "Land Information":
-                    g.Draw(sprLandInformation, new Rectangle((int)Position.X + 1, (int)Position.Y - sprLandInformation.Height, sprLandInformation.Width, sprLandInformation.Height), Color.White);
-                    TopLeftWidth = sprLandInformation.Width;
-                    break;
+                    return sprLandInformation;
 
                 case "Map Information":
-                    g.Draw(sprMapInformation, new Rectangle((int)Position.X + 1, (int)Position.Y - sprMapInformation.Height, sprMapInformation.Width, sprMapInformation.Height), Color.White);
-                    TopLeftWidth = sprMapInformation.Width;
-                    break;
+                    return sprMapInformation;
 
                 case "Menu":
-                    g.Draw(sprMenu, new Rectangle((int)Position.X + 1, (int)Position.Y - sprMenu.Height, sprMenu.Width, sprMenu.Height), Color.White);
-                    TopLeftWidth = sprMenu.Width;
-                    break;
+                    return sprMenu;
 
                 case "Spell Card":
-                    g.Draw(sprSpellCard, new Rectangle((int)Position.X + 1, (int)Position.Y - sprSpellCard.Height, sprSpellCard.Width, sprSpellCard.Height), Color.White);
-                    TopLeftWidth = sprSpellCard.Width;
-                    break;
+                    return sprSpellCard;
 
                 case "Support":
-                    g.Draw(sprSupport, new Rectangle((int)Position.X + 1, (int)Position.Y - sprSpellCard.Height, sprSpellCard.Width, sprSpellCard.Height), Color.White);
-                    TopLeftWidth = sprSpellCard.Width;
-                    break;
+                    return sprSupport;
 
                 case "Gain Transition":
-                    g.Draw(sprGainTransition, new Rectangle((int)Position.X + 1, (int)Position.Y - sprGainTransition.Height, sprGainTransition.Width, sprGainTransition.Height), Color.White);
-                    TopLeftWidth = sprGainTransition.Width;
-                    break;
-
-                default:
-                    g.Draw(sprTopLeft, new Rectangle((int)Position.X + 1, (int)Position.Y - sprTopLeft.Height, sprTopLeft.Width, sprTopLeft.Height), Color.White);
-                    TopLeftWidth = sprTopLeft.Width;
-                    break;
+                    return sprGainTransition;
             }
 
-            g.Draw(sprTopMiddle, new Rectangle((int)Position.X + TopLeftWidth, (int)Position.Y - sprTopMiddle.Height, Width - TopLeftWidth - sprMiddleRight.Width, sprTopMiddle.Height), Color.White);
-            g.Draw(sprTopRight, new Rectangle((int)Position.X + Width - sprTopRight.Width - 1, (int)Position.Y - sprTopRight.Height, sprTopRight.Width, sprTopRight.Height), Color.White);
+            return sprTopLeft;
+        }
 
-            g.Draw(sprMiddleLeft, new Rectangle((int)Position.X + 1, (int)Position.Y, sprMiddleLeft.Width, Height), Color.White);
-            g.Draw(sprMiddleMiddle, new Rectangle((int)Position.X + sprMiddleLeft.Width, (int)Position.Y, Width - sprMiddleLeft.Width - sprMiddleRight.Width, Height), Color.White);
-            g.Draw(sprMiddleRight, new Rectangle((int)Position.X + Width - sprMiddleRight.Width - 1, (int)Position.Y, sprMiddleRight.Width, Height), Color.White);
+        private static void DrawFrame(CustomSpriteBatch g, Texture2D sprTitle, Vector2 Position, int Width, int Height)
+        {
+            float Ratio = Constants.Height / 720f;
+            int Left = Convert.ToInt32(MathF.Truncate(Position.X)) + 1;
+            int Right = Left + Width - 2;
+            int Top = Convert.ToInt32(MathF.Truncate(Position.Y));
+            int Bottom = Top + Height;
+            int TitleWidth = Convert.ToInt32((sprTitle.Width - JointWidth) * Ratio);
+            int TitleHeight = Convert.ToInt32(sprTitle.Height * Ratio);
+            int CornerWidth = Convert.ToInt32((sprTopRight.Width - JointWidth) * Ratio);
+            int BorderHeight = Convert.ToInt32(sprTopRight.Height * Ratio);
+            int SideWidth = Convert.ToInt32((sprMiddleRight.Width - JointWidth) * Ratio);
 
-            g.Draw(sprBottomLeft, new Rectangle((int)Position.X + 1, (int)Position.Y + Height, sprBottomLeft.Width, sprBottomLeft.Height), Color.White);
-            g.Draw(sprBottomMiddle, new Rectangle((int)Position.X + sprBottomLeft.Width, (int)Position.Y + Height, Width - sprBottomLeft.Width - sprBottomRight.Width, sprBottomMiddle.Height), Color.White);
-            g.Draw(sprBottomRight, new Rectangle((int)Position.X + Width - sprBottomRight.Width - 1, (int)Position.Y + Height, sprBottomRight.Width, sprBottomRight.Height), Color.White);
+            DrawLeftPiece(g, sprTitle, new Rectangle(Left, Top - TitleHeight, TitleWidth, TitleHeight));
+            g.Draw(sprTopMiddle, new Rectangle(Left + TitleWidth, Top - BorderHeight, Width - 2 - TitleWidth - SideWidth, BorderHeight), Color.White);
+            DrawRightPiece(g, sprTopRight, new Rectangle(Right - CornerWidth, Top - BorderHeight, CornerWidth, BorderHeight));
+
+            DrawBorderlessBox(g, Position, Width, Height);
+
+            DrawLeftPiece(g, sprBottomLeft, new Rectangle(Left, Bottom, CornerWidth, BorderHeight));
+            g.Draw(sprBottomMiddle, new Rectangle(Left + CornerWidth, Bottom, Width - 2 - CornerWidth * 2, BorderHeight), Color.White);
+            DrawRightPiece(g, sprBottomRight, new Rectangle(Right - CornerWidth, Bottom, CornerWidth, BorderHeight));
+        }
+
+        public static void DrawBorderlessBox(CustomSpriteBatch g, Vector2 Position, int Width, int Height)
+        {
+            int Left = Convert.ToInt32(MathF.Truncate(Position.X)) + 1;
+            int Right = Left + Width - 2;
+            int Top = Convert.ToInt32(MathF.Truncate(Position.Y));
+            int SideWidth = Convert.ToInt32((sprMiddleLeft.Width - JointWidth) * Constants.Height / 720f);
+
+            DrawLeftPiece(g, sprMiddleLeft, new Rectangle(Left, Top, SideWidth, Height));
+            g.Draw(sprMiddleMiddle, new Rectangle(Left + SideWidth, Top, Width - 2 - SideWidth * 2, Height), Color.White);
+            DrawRightPiece(g, sprMiddleRight, new Rectangle(Right - SideWidth, Top, SideWidth, Height));
+        }
+
+        private static void DrawLeftPiece(CustomSpriteBatch g, Texture2D sprPiece, Rectangle PieceArea)
+        {
+            g.Draw(sprPiece, PieceArea, new Rectangle(0, 0, sprPiece.Width - JointWidth, sprPiece.Height), Color.White);
+        }
+
+        private static void DrawRightPiece(CustomSpriteBatch g, Texture2D sprPiece, Rectangle PieceArea)
+        {
+            g.Draw(sprPiece, PieceArea, new Rectangle(JointWidth, 0, sprPiece.Width - JointWidth, sprPiece.Height), Color.White);
         }
 
         public static void DrawInfoBand(CustomSpriteBatch g, int Y, int Height)
@@ -309,29 +291,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void DrawUpArrow(CustomSpriteBatch g)
         {
-            float Y = Constants.Height - Constants.Height / 6;
-            float Scale = Constants.Width / 3764.70581f;
-
-            g.Draw(sprArrowUp, new Vector2(Constants.Width / 2, Y - 400 * Scale + (float)Math.Sin(AnimationTimer * 10) * 3f), Color.White);
+            float Ratio = Constants.Height / 720f;
+            Vector2 Position = new Vector2(Constants.Width / 2f, (484 + MathF.Sin(AnimationTimer * 10) * 2) * Ratio);
+            g.Draw(sprArrowUp, Position, null, Color.White, 0f, new Vector2(sprArrowUp.Width / 2, sprArrowUp.Height), Ratio, SpriteEffects.None, 0f);
         }
 
         public static void DrawDownArrow(CustomSpriteBatch g)
         {
-            g.Draw(sprArrowUp, new Vector2(Constants.Width / 2, Constants.Height - 66 - (float)Math.Sin(AnimationTimer * 10) * 3f), null, Color.White, 0f, Vector2.Zero, 1f, SpriteEffects.FlipVertically, 0f);
+            float Ratio = Constants.Height / 720f;
+            Vector2 Position = new Vector2(Constants.Width / 2f, (676 - MathF.Sin(AnimationTimer * 10) * 2) * Ratio);
+            g.Draw(sprArrowUp, Position, null, Color.White, 0f, new Vector2(sprArrowUp.Width / 2, 0), Ratio, SpriteEffects.FlipVertically, 0f);
         }
 
-        public static void DrawRightArrow(CustomSpriteBatch g)
+        public static void DrawRightArrow(CustomSpriteBatch g, Vector2 Position)
         {
-            g.Draw(sprArrowUp, new Vector2(Constants.Width / 2, 910), null, Color.White, MathHelper.ToRadians(90), new Vector2(sprArrowUp.Width / 2, sprArrowUp.Height / 2), 1f, SpriteEffects.None, 0f);
+            float Ratio = Constants.Height / 720f;
+            g.Draw(sprArrowUp, Position, null, Color.White, MathHelper.ToRadians(90), new Vector2(sprArrowUp.Width / 2, sprArrowUp.Height / 2), Ratio, SpriteEffects.None, 0f);
         }
 
         public static void DrawDiceHolder(CustomSpriteBatch g, Vector2 DicePosition, int VisibleDiceValue)
         {
-            g.Draw(sprDiceHolder, DicePosition, null, Color.White, 0f, new Vector2(sprDiceHolder.Width / 2, sprDiceHolder.Height / 2), 1f, SpriteEffects.None, 0f);
-            g.Draw(sprDiceHolderEffect, DicePosition, null, Color.FromNonPremultiplied(255, 255, 255, 127), AnimationTimer, new Vector2(sprDiceHolderEffect.Width / 2, sprDiceHolderEffect.Height / 2), 1f, SpriteEffects.None, 0.1f);
-            g.Draw(sprDiceHolderEffect, DicePosition, null, Color.FromNonPremultiplied(255, 255, 255, 127), -AnimationTimer, new Vector2(sprDiceHolderEffect.Width / 2, sprDiceHolderEffect.Height / 2), 1f, SpriteEffects.None, 0.15f);
+            float Ratio = Constants.Height / 1080f;
+            g.Draw(sprDiceHolder, DicePosition, null, Color.White, 0f, new Vector2(sprDiceHolder.Width / 2, sprDiceHolder.Height / 2), Ratio, SpriteEffects.None, 0f);
+            g.Draw(sprDiceHolderEffect, DicePosition, null, Color.FromNonPremultiplied(255, 255, 255, 127), AnimationTimer, new Vector2(sprDiceHolderEffect.Width / 2, sprDiceHolderEffect.Height / 2), Ratio, SpriteEffects.None, 0.1f);
+            g.Draw(sprDiceHolderEffect, DicePosition, null, Color.FromNonPremultiplied(255, 255, 255, 127), -AnimationTimer, new Vector2(sprDiceHolderEffect.Width / 2, sprDiceHolderEffect.Height / 2), Ratio, SpriteEffects.None, 0.15f);
 
-            float Scale = 0.6f;
+            float Scale = 0.6f * Ratio;
             List<int> ListDigit = new List<int>();
             float NumberWidth = 0;
             if (VisibleDiceValue == 0)
@@ -358,7 +343,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 //StartX = DicePosition.X - NumberWidth / 2 + (ListDigit.Count - D - 1) * (NumberWidth / ListDigit.Count);
                 int ActiveDigit = ListDigit[D];
                 Texture2D sprActiveDigit = DrawDiceNumber(ActiveDigit);
-                g.Draw(sprActiveDigit, new Vector2(StartX - sprActiveDigit.Width * (1 - Scale) / 2, DicePosition.Y), null, Color.FromNonPremultiplied(255, 255, 255, 127), 0, new Vector2(0, sprActiveDigit.Height / 2), 1f, SpriteEffects.None, 0.2f);
+                g.Draw(sprActiveDigit, new Vector2(StartX - sprActiveDigit.Width * (Ratio - Scale) / 2, DicePosition.Y), null, Color.FromNonPremultiplied(255, 255, 255, 127), 0, new Vector2(0, sprActiveDigit.Height / 2), Ratio, SpriteEffects.None, 0.2f);
 
                 StartX += sprActiveDigit.Width * Scale;
             }
@@ -437,17 +422,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void DrawConfirmIcon(CustomSpriteBatch g, Vector2 Position)
         {
-            g.Draw(sprConfirm1, Position, null, Color.White, 0f, Vector2.Zero, 1.5f, SpriteEffects.None, 0f);
-        }
-
-        public static void DrawFingerIcon(CustomSpriteBatch g, Vector2 Position)
-        {
-            DrawFingerIcon(g, Position, 1f);
+            DrawIcon(g, sprConfirm1, Position);
         }
 
         public static void DrawFingerIcon(CustomSpriteBatch g, Vector2 Position, float Scale)
         {
             g.Draw(sprFinger1, Position, null, Color.White, 0f, Vector2.Zero, Scale, SpriteEffects.None, 0f);
+        }
+
+        public static void DrawIcon(CustomSpriteBatch g, Texture2D sprIcon, Vector2 Position)
+        {
+            float Ratio = Constants.Height / 720f;
+            g.Draw(sprIcon, Position, null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0f);
         }
     }
 }

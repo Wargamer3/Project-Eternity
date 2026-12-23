@@ -77,7 +77,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// PowerUpWeapon raises the weapon a level and empties its sockets. Escape lets the player leave the dungeon, StandIn changes
         /// a fallen character. AddPackSlots, AddMaximumHP and AddMaximumWater raise those by Amount. The four amulets each ward off one ailment from a
         /// quick slot (the game checks items 132 to 135 by number in BtCheckDamageProc).
-        /// FavouriteFood raises the defense of one character. SpeedBoost is the feather.
+        /// FavouriteFood raises the defense of the one character whose favourite food it is. SpeedBoost is the feather.
         /// </summary>
         public enum SpecialEffects
         {
@@ -105,9 +105,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// with the ailment of its Freeze, Poison or Goo use. A Blast is the bomb's explosion: ThrowDamage to monsters and to Toan within 20 units.
         /// A Burst is the gem effect: every ThrowWait + 1 ticks for ThrowTicks - 1 ticks (or as long as it shows when ThrowTicks is NoThrowTicks)
         /// it hurts monsters within 10 units for ThrowDamage with the element of its use, only Undead ones when HurtsOnlyUndead. It shows the
-        /// ThrowMotion of ThrowModelPath once.
+        /// ThrowMotion of ThrowModelPath once. The damage of a Blast or a Burst is multiplied by the dungeon's number, counted from 1.
         /// </summary>
         public enum ThrowEffects { None, Blow, Blast, Burst }
+
+        /// <summary>
+        /// What time does to a copy in the pack (CMenuItemStep::CheckItemVolume). One that Melts loses 1 of its volume a second and keeps those
+        /// next to it fresh; one that Rots loses 1 a second too, unless something melts next to it. At 0 the copy becomes AgedItemPath.
+        /// </summary>
+        public enum AgingRules { Lasts, Melts, Rots }
 
         public const string ContentPath = "Content/Bright Sky/Items/";
         public const string FileExtension = ".bsi";
@@ -137,6 +143,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private MonsterMotion _ThrowMotion;
         private int _BuyPrice;
         private int _SellPrice;
+        private AgingRules _AgingRule;
+        private string _AgedItemPath;
 
         public Item()
         {
@@ -149,6 +157,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _ThrowMotion = new MonsterMotion();
             _BuyPrice = 0;
             _SellPrice = 0;
+            _AgingRule = AgingRules.Lasts;
+            _AgedItemPath = string.Empty;
         }
 
         /// <summary>
@@ -196,6 +206,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _ThrowMotion = new MonsterMotion(BR);
             _BuyPrice = BR.ReadInt32();
             _SellPrice = BR.ReadInt32();
+            _AgingRule = (AgingRules)BR.ReadByte();
+            _AgedItemPath = BR.ReadString();
         }
 
         public void Save(BinaryWriter BW)
@@ -221,6 +233,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _ThrowMotion.Save(BW);
             BW.Write(_BuyPrice);
             BW.Write(_SellPrice);
+            BW.Write((byte)_AgingRule);
+            BW.Write(_AgedItemPath);
+        }
+
+        /// <summary>
+        /// Whether both describe one item of the content. A shop or a save may read an item's file again, so two descriptions of it can go around.
+        /// </summary>
+        public bool IsSameItem(Item Other)
+        {
+            if (Other == null)
+            {
+                return false;
+            }
+
+            return Other == this || (RelativePath.Length > 0 && RelativePath == Other.RelativePath);
         }
 
         public bool HasUse(ItemUses Use)
@@ -257,7 +284,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         [Category("General"),
-        Description("Text shown under the name in the menus."),
+        Description("Text shown under the name in the menus. A character's name between braces, {Toan}, shows the name the player gave it."),
         DefaultValue("")]
         public string Description
         {
@@ -452,7 +479,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         [Category("Throw"),
-        Description("Damage of the hit, the explosion or each hit of the burst, before the monster's defense."),
+        Description("Damage of the hit, the explosion or each hit of the burst in the first dungeon, before the monster's defense. An explosion or a burst is multiplied by the dungeon's number."),
         DefaultValue(0)]
         public int ThrowDamage
         {
@@ -552,6 +579,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             set
             {
                 _ThrowMotion = value;
+            }
+        }
+
+        [Category("Aging"),
+        Description("What time does to a copy in the pack: nothing, melt and keep those next to it fresh, or rot. Its amount is the seconds it takes."),
+        DefaultValue(AgingRules.Lasts)]
+        public AgingRules AgingRule
+        {
+            get
+            {
+                return _AgingRule;
+            }
+            set
+            {
+                _AgingRule = value;
+            }
+        }
+
+        [Category("Aging"),
+        Description("Item a melted or rotten copy becomes, as a path in Content/Bright Sky/Items. Empty when nothing is left of it."),
+        DefaultValue("")]
+        public string AgedItemPath
+        {
+            get
+            {
+                return _AgedItemPath;
+            }
+            set
+            {
+                _AgedItemPath = value;
             }
         }
 

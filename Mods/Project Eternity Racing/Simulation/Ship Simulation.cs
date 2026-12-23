@@ -244,6 +244,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
         /// </summary>
         public bool IsDisabled;
         /// <summary>
+        /// A replay holds the ship on its recorded poses and states: the simulation computes nothing and the damage and effect layer show what the replay sets.
+        /// </summary>
+        public bool IsReplayed;
+        /// <summary>
         /// Seconds since the ship last touched the track or another body, the largest float before its first contact.
         /// </summary>
         public float TimeSinceContact = float.MaxValue;
@@ -382,6 +386,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
         {
             this.DeltaTime = DeltaTime;
             this.RealDeltaTime = RealDeltaTime;
+
+            if (IsReplayed)
+            {
+                ReadPhysicsState();
+                return;
+            }
 
             Damage.Update(DeltaTime);
             if (Damage.IsExploding() && !IsDisabled)

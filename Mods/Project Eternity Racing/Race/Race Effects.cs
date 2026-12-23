@@ -30,12 +30,17 @@ namespace ProjectEternity.GameScreens.RacingScreen
         private readonly SceneryModel EffectsModel;
         private readonly SceneryModel MapScenery;
         private readonly List<SceneryParticleSystem> ListPlayedSystem;
+        /// <summary>
+        /// The recorder of the race's replay, which keeps every system and mesh the race starts; null when the race records none.
+        /// </summary>
+        public RaceReplayEffectRecorder EffectRecorder;
 
         public RaceEffects(GraphicsDevice g, SceneryModel MapScenery)
         {
             this.MapScenery = MapScenery;
             EffectsModel = new SceneryModel(g, EffectsFilePath);
             ListPlayedSystem = new List<SceneryParticleSystem>();
+            EffectRecorder = null;
         }
 
         /// <summary>
@@ -51,14 +56,27 @@ namespace ProjectEternity.GameScreens.RacingScreen
         /// </summary>
         public SceneryParticleSystem StartSystem(string SystemName, Matrix ComponentToSimulation)
         {
+            return StartSystem(SystemName, ComponentToSimulation, 0f);
+        }
+
+        /// <summary>
+        /// Starts a system the race keeps at the placement as if it had already run for the seconds, or returns null.
+        /// </summary>
+        public SceneryParticleSystem StartSystem(string SystemName, Matrix ComponentToSimulation, float PrerollTime)
+        {
             SceneryParticleSystemTemplate StartedTemplate = EffectsModel.FindParticleSystemTemplate(SystemName);
             if (StartedTemplate == null)
             {
                 return null;
             }
 
-            SceneryParticleSystem StartedSystem = new SceneryParticleSystem(StartedTemplate, ComponentToSimulation, 0f);
+            SceneryParticleSystem StartedSystem = new SceneryParticleSystem(StartedTemplate, ComponentToSimulation, PrerollTime);
             MapScenery.ListParticleSystem.Add(StartedSystem);
+            if (EffectRecorder != null)
+            {
+                EffectRecorder.StartSystem(StartedSystem, SystemName);
+            }
+
             return StartedSystem;
         }
 
@@ -80,6 +98,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
         {
             MapScenery.ListParticleSystem.Remove(RemovedSystem);
             ListPlayedSystem.Remove(RemovedSystem);
+            if (EffectRecorder != null)
+            {
+                EffectRecorder.EndSystem(RemovedSystem);
+            }
         }
 
         /// <summary>
@@ -104,6 +126,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
             SceneryInstance PlacedInstance = new SceneryInstance(MeshName, PlacedMesh, GetMeshToScenery(MeshToSimulation), null, SceneryInstance.SortedPass, 0f);
             MapScenery.ListPlacedInstance.Add(PlacedInstance);
+            if (EffectRecorder != null)
+            {
+                EffectRecorder.StartMesh(PlacedInstance, MeshName, false);
+            }
+
             return PlacedInstance;
         }
 
@@ -120,6 +147,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
             SceneryInstance PlacedInstance = new SceneryInstance(MeshName, PlacedMesh, GetMeshToScenery(MeshToSimulation), null, SceneryInstance.SortedPass, 0f);
             MapScenery.ListPlacedInstance.Add(PlacedInstance);
+            if (EffectRecorder != null)
+            {
+                EffectRecorder.StartMesh(PlacedInstance, MeshName, true);
+            }
+
             return PlacedInstance;
         }
 
@@ -147,6 +179,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
         public void RemoveMesh(SceneryInstance RemovedInstance)
         {
             MapScenery.ListPlacedInstance.Remove(RemovedInstance);
+            if (EffectRecorder != null)
+            {
+                EffectRecorder.EndMesh(RemovedInstance);
+            }
         }
 
         /// <summary>
@@ -155,6 +191,14 @@ namespace ProjectEternity.GameScreens.RacingScreen
         public static Matrix GetMeshToScenery(Matrix MeshToSimulation)
         {
             return SimulationToScenery * MeshToSimulation * SimulationToScenery;
+        }
+
+        /// <summary>
+        /// Takes a mesh's placement in the scenery's axes back to simulation space, which swapping Y and Z again does.
+        /// </summary>
+        public static Matrix GetMeshToSimulation(Matrix MeshToScenery)
+        {
+            return SimulationToScenery * MeshToScenery * SimulationToScenery;
         }
 
         /// <summary>
@@ -248,6 +292,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
             {
                 if (ListPlayedSystem[S].IsFinished())
                 {
+                    if (EffectRecorder != null)
+                    {
+                        EffectRecorder.EndSystem(ListPlayedSystem[S]);
+                    }
+
                     MapScenery.ListParticleSystem.Remove(ListPlayedSystem[S]);
                     ListPlayedSystem.RemoveAt(S);
                 }

@@ -16,6 +16,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const int LeastRingSections = 6;
         // A dome rises in rings this high, each narrower than the one below it, and closes on top with strips this wide.
         private const float DomeLevelFeet = 5f;
+        // A creature this close to a section, past the space it takes, is adjacent to it: creatures don't stand on a grid.
+        private const float AdjacentGapFeet = 2.5f;
         // A line between two creatures runs from the middle of one body to the middle of the other, this high above their feet.
         public static readonly Vector3 LineRise = new Vector3(0f, 0f, PhysicsManager.CharacterLength * .5f);
 
@@ -353,6 +355,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Fight.ReportOutcome(DamageLine);
+            if (Section.IsDestroyed)
+            {
+                ApplySectionFallMoment(Fight, Section);
+            }
+        }
+
+        // The spell acts on the creatures in the space of a section that falls or adjacent to it, as steel that shatters.
+        private void ApplySectionFallMoment(Skirmish Fight, BarrierSection FallenSection)
+        {
+            foreach (PlayerCharacter Combatant in new List<PlayerCharacter>(Fight.Bodies))
+            {
+                Vector3 CombatantPoint = ToBarrierFrame(Combatant.Position, CombatFrame.FrameOf(Combatant));
+                float ReachUnits = Combatant.CreatureSize.GetSpaceRadiusUnits() + PracticeMath.ToUnits(AdjacentGapFeet);
+                if (Combatant.CurrentHP > 0 && FallenSection.GetGroundDistance(CombatantPoint) <= ReachUnits)
+                {
+                    SourceSpell.SourceCastableSpell.ApplyMoment(Fight, SourceSpell, Combatant, LifeSimRequirement.BarrierSectionDestroyedRequirementName, false);
+                }
+            }
+        }
+
+        // True when the creature stands in the space of a standing section and is small enough to shelter in it.
+        public bool Shelters(PlayerCharacter Creature)
+        {
+            CharacterAncestry.CharacterSizes Size = Creature.CreatureSize.GetSize();
+            if (Form.ShelterCoverBonus == 0 || Size > CharacterAncestry.CharacterSizes.Medium || (Size == CharacterAncestry.CharacterSizes.Medium && !Creature.Combat.Prone))
+            {
+                return false;
+            }
+
+            Vector3 CreaturePoint = ToBarrierFrame(Creature.Position, CombatFrame.FrameOf(Creature));
+            foreach (BarrierSection Section in ListSection)
+            {
+                if (!Section.IsDestroyed && Section.GetGroundDistance(CreaturePoint) <= 0f)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // A barrier that stays once the encounter is over, as a wall of stone, becomes part of the world: each standing section is a wall piece of its chunk, or

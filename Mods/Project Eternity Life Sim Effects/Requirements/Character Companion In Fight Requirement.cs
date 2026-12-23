@@ -31,8 +31,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
+            // The options of a spell are asked before anything of the fight started.
             PlayerCharacter Self = Params.BattleContext.Self;
-            foreach (PlayerCharacter Body in Params.BattleContext.Fight.Bodies)
+            if (Self.Combat.CombatEncounter == null)
+            {
+                return false;
+            }
+
+            foreach (PlayerCharacter Body in Self.Combat.CombatEncounter.Fight.Bodies)
             {
                 if (Body.Combat.Owner == Self && Body.CurrentHP > 0 && (_CompanionClassPath.Length == 0 || Body.Class.RelativePath == _CompanionClassPath))
                 {

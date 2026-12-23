@@ -39,7 +39,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private const int ScrollbarX = 1741;
         private const int GametypesPerWheelNotch = 3;
 
-        private readonly RoomInformations Room;
+        protected readonly RoomInformations Room;
         private readonly GameOptionsScreen Owner;
 
         int PanelY;

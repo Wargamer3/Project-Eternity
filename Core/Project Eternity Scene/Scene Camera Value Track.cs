@@ -10,6 +10,8 @@ namespace ProjectEternity.Core.Scene
     {
         private readonly SceneCameraValueKey[] ArrayKey;
         private readonly int[] ArrayFrame;
+        public readonly int FirstFrame;
+        private readonly int FirstKeyIndex;
 
         public SceneCameraValueTrack(List<SceneCameraValueKey> ListKey)
         {
@@ -32,6 +34,9 @@ namespace ProjectEternity.Core.Scene
             {
                 ArrayFrame[K] = ArrayKey[K].Frame;
             }
+
+            FirstFrame = ArrayFrame[0];
+            FirstKeyIndex = SceneKeyIndex.FindFirstKey(ArrayFrame);
         }
 
         public float Sample(float InitialValue, float Frame)
@@ -108,7 +113,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public float SampleFrom(float StartValue, int StartFrame, float Frame)
         {
-            SceneCameraValueKey FirstKey = ArrayKey[0];
+            SceneCameraValueKey FirstKey = ArrayKey[FirstKeyIndex];
             SceneKeyMovement FirstMovement = new SceneKeyMovement();
             if (!FirstKey.Cut)
             {

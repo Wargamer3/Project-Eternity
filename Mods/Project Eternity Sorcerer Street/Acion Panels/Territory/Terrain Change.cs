@@ -439,37 +439,40 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            ActionPanelPlayerDefault.DrawLandInformationTop(g, Map, Territory);
+            ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, Owner);
+            ActionPanelPlayerDefault.DrawLandInformationBottom(g, Map, Territory);
+
+            float Ratio = Constants.Height / 720f;
+            float WindowX = 691 * Ratio;
+            float WindowY = 52 * Ratio;
+            int ReturnRowY = 60 + 36 * ListElement.Count;
             string CurrentElement = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
             bool CanAffordChange = CanChangeTerrain(Map, Owner, Territory);
             int Price = GetChangePrice(CurrentElement, Territory.LandLevel);
-            int LineHeight = Map.fntMenuText.LineSpacing + 8;
-            int BoxWidth = Math.Min(360, Constants.Width - 32);
-            int BoxX = Constants.Width - BoxWidth - 24;
-            int BoxY = Constants.Height / 7;
-            MenuHelper.DrawNamedBox(g, "Menu", new Vector2(BoxX, BoxY), BoxWidth, 7 * LineHeight);
 
-            int TextX = BoxX + 42;
-            int TextY = BoxY + 12;
-            g.DrawString(Map.fntMenuText, "Change terrain to which element?", new Vector2(TextX, TextY), Color.White);
-            TextY += LineHeight;
-            for (int E = 0; E < ListElement.Count; E++)
+            MenuHelper.DrawNamedBox(g, "Menu", new Vector2(WindowX, WindowY), Convert.ToInt32(493 * Ratio), Convert.ToInt32((ReturnRowY + 59) * Ratio));
+            g.DrawString(Map.fntMenuText, "Make it what terrain?", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), Color.White);
+
+            float RowY = WindowY + 60 * Ratio;
+            foreach (string Element in ListElement)
             {
-                string Element = ListElement[E];
                 Color TextColor = Color.Gray;
                 if (CanAffordChange && IsAvailableElement(Map, CurrentElement, Element))
                 {
                     TextColor = Color.White;
                 }
-                g.DrawString(Map.fntMenuText, Element, new Vector2(TextX, TextY), TextColor);
-                g.DrawStringRightAligned(Map.fntMenuText, Price + "G", new Vector2(BoxX + BoxWidth - 20, TextY), TextColor);
-                TextY += LineHeight;
+
+                g.DrawString(Map.fntMenuText, Element, new Vector2(WindowX + 70 * Ratio, RowY), TextColor);
+                MenuHelper.DrawIcon(g, Map.Symbols.sprMenuG, new Vector2(WindowX + 340 * Ratio, RowY - Ratio));
+                g.DrawStringRightAligned(Map.fntMenuText, Price.ToString(), new Vector2(WindowX + 438 * Ratio, RowY), TextColor);
+                RowY += 36 * Ratio;
             }
-            g.DrawString(Map.fntMenuText, "Return", new Vector2(TextX, TextY), Color.White);
+
+            g.DrawString(Map.fntMenuText, "Return", new Vector2(WindowX + 70 * Ratio, WindowY + ReturnRowY * Ratio), Color.White);
 
             if (ActionMenuCursor >= 0)
             {
-                MenuHelper.DrawFingerIcon(g, new Vector2(BoxX + 4, BoxY + 12 + LineHeight * (ActionMenuCursor + 1)));
+                MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * ActionMenuCursor) * Ratio), Ratio);
             }
         }
     }

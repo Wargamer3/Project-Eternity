@@ -10,20 +10,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// The dungeon menu's icon bar (BattleMenuCursor and BattleMenuDraw in dungeon mode): Item, Weapon, Allies, GeoramaParts, Leave dungeon
-    /// and Options; the Manuals icon stays hidden until the game unlocks it. The icons slide in from the left while the scene darkens to half.
+    /// and Options, then the Manuals once Toan has the Manual (IsManualOwned). The icons slide in from the left while the scene darkens to half.
     /// Up or Left and Down or Right move the hand, Confirm opens the icon's page and Cancel slides the icons out. A page sends the other icons
-    /// off the left edge and lifts the chosen one to its corner; closing it brings them back. Bright Sky has the item page (Weapon opens it
-    /// on its weapon board) and the Leave dungeon page; Allies, GeoramaParts and Options are refused. The dungeon waits while the menu shows.
+    /// off the left edge and lifts the chosen one to its corner; closing it brings them back. GeoramaParts shows the Atla board of the dungeon's
+    /// town, whose chips may be set there but whose parts are only placed in the town. The dungeon waits while the menu shows.
     /// </summary>
     public class DungeonMenu
     {
         public enum MenuStates { Closed, Appear, Main, PageOpen, Page, PageClose, Exit }
 
-        public enum MenuPages { Item, Weapon, Allies, GeoramaParts, LeaveDungeon, Options, Move, Save }
+        public enum MenuPages { Item, Weapon, Allies, GeoramaParts, LeaveDungeon, Options, Move, Save, Manual }
 
         /// <summary>
-        /// The dungeon's six slots; the town has seven (BtlDrawTbl: Item, Weapon, Allies, GeoramaParts, Move, Save, Options), the Manuals
-        /// hidden in both until the game unlocks them. BattleMenuAppear and ToFromSelect count the icons as arrived once six have.
+        /// The dungeon's six slots; the town has seven (BtlDrawTbl: Item, Weapon, Allies, GeoramaParts, Move, Save, Options), and both one more
+        /// for the Manuals (GetGameFlagForManualMenu). BattleMenuAppear and ToFromSelect count the icons as arrived once six have.
         /// </summary>
         public const int IconCount = 6;
         public const int MaximumSlotCount = 8;
@@ -77,6 +77,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int HelpRows = 4;
         private const int LimitTextX = 0x44;
         private const int LimitTextY = 0x156;
+        private const int LimitRows = 3;
 
         /// <summary>
         /// MenuIcon[LANG_USA] for the dungeon's icons 0, 1, 2, 3, 7 and 4 (0x2945A0 in the executable): where each icon is taken from the
@@ -109,15 +110,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const string InteriorOutHelp = "\"Go outside\"\nLeave this building.";
         private const string InteriorOutQuestion = "Go outside the \nbuilding?";
-        private const int InteriorOutArt = 8;
+        private const int InteriorOutArt = 9;
 
         private static readonly MenuPages[] ArrayDungeonSlot = { MenuPages.Item, MenuPages.Weapon, MenuPages.Allies, MenuPages.GeoramaParts,
             MenuPages.LeaveDungeon, MenuPages.Options };
         private static readonly MenuPages[] ArrayTownSlot = { MenuPages.Item, MenuPages.Weapon, MenuPages.Allies, MenuPages.GeoramaParts, MenuPages.Move,
             MenuPages.Save, MenuPages.Options };
+        private static readonly MenuPages[] ArrayDungeonManualSlot = { MenuPages.Item, MenuPages.Weapon, MenuPages.Allies, MenuPages.GeoramaParts,
+            MenuPages.LeaveDungeon, MenuPages.Options, MenuPages.Manual };
+        private static readonly MenuPages[] ArrayTownManualSlot = { MenuPages.Item, MenuPages.Weapon, MenuPages.Allies, MenuPages.GeoramaParts, MenuPages.Move,
+            MenuPages.Save, MenuPages.Options, MenuPages.Manual };
 
         private readonly BrightSkyInterface Interface;
         private readonly ItemMenu ItemPage;
+        private readonly WeaponMenu WeaponPage;
         private readonly EscapeMenu LeavePage;
         private readonly AlliesMenu AlliesPage;
         private readonly OptionMenu OptionPage;
@@ -127,6 +133,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public readonly SaveBoardMenu SaveBoard;
         public readonly AtlaBoard AtlaPage;
+
+        /// <summary>
+        /// The Manuals page, whose messages the screen gives.
+        /// </summary>
+        public readonly ManualPage Manual;
 
         /// <summary>
         /// The town's Move page outside a house: the world map, with what the screen gave it to show (PrepareWorldMap).
@@ -143,11 +154,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public byte[] ArrayMenuMessage;
         public byte[] ArrayBoardMessage;
         public byte[] ArraySystemMessage;
+
+        /// <summary>
+        /// WeaponRules' story flag, given by the screen before the menu opens.
+        /// </summary>
+        public bool IsSerpentSwordFree;
+
+        /// <summary>
+        /// Whether Toan has the Manual, given by the screen before the menu opens.
+        /// </summary>
+        public bool IsManualOwned;
         private MenuPages[] ArraySlotPage;
         private bool IsTown;
         private bool IsInInterior;
         private GeoramaGround Ground;
         private GraphicsDevice Device;
+
+        /// <summary>
+        /// The picture under the menu, which the weapon page fades into toward its sides; the screen gives it each frame.
+        /// </summary>
+        public Texture2D Scene;
         private readonly float[] ArrayIconX;
         private readonly float[] ArrayIconY;
 
@@ -182,22 +208,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         static DungeonMenu()
         {
-            //By MenuPages: icons 0, 1, 2, 3, 7 (Leave dungeon), 4 (Options), 8 (Move, the world map's) and 5 (Save); the Move icon inside a house
-            //is 0xC (Go outside), the last entry.
-            ArrayIconSelectedU = new int[] { 0x246, 0x20C, 0x1D2, 0x198, 0x78, 0x124, 0x40, 0x15E, 0x108 };
-            ArrayIconSelectedV = new int[] { 0, 0, 0, 0, 0, 0, 0, 0, 0xAC };
-            ArrayIconU = new int[] { 0x250, 0x220, 0x1F0, 0x1C0, 0xD0, 0x160, 0xA0, 0x190, 0xD8 };
-            ArrayIconV = new int[] { 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0xA4 };
-            ArrayLabelU = new int[] { 0x1E0, 0x1E0, 0x22E, 0x1E0, 0x1E0, 0x170, 0x140, 0x170, 0x210 };
-            ArrayLabelV = new int[] { 0x48, 0x66, 0x66, 0xA2, 0xC0, 0x66, 0x84, 0x48, 0x48 };
-            ArrayLabelWidth = new int[] { 0x30, 0x4E, 0x4B, 0x8E, 0x98, 0x4B, 0xAA, 0x35, 0x70 };
-            ArrayLabelHeight = new int[] { 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E };
+            //By MenuPages: icons 0, 1, 2, 3, 7 (Leave dungeon), 4 (Options), 8 (Move, the world map's), 5 (Save) and 6 (Manuals); the Move icon
+            //inside a house is 0xC (Go outside), the last entry.
+            ArrayIconSelectedU = new int[] { 0x246, 0x20C, 0x1D2, 0x198, 0x78, 0x124, 0x40, 0x15E, 0xA0, 0x108 };
+            ArrayIconSelectedV = new int[] { 0, 0, 0, 0, 0, 0, 0, 0, 0x84, 0xAC };
+            ArrayIconU = new int[] { 0x250, 0x220, 0x1F0, 0x1C0, 0xD0, 0x160, 0xA0, 0x190, 0x1A, 0xD8 };
+            ArrayIconV = new int[] { 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x28, 0x48, 0xA4 };
+            ArrayLabelU = new int[] { 0x1E0, 0x1E0, 0x22E, 0x1E0, 0x1E0, 0x170, 0x140, 0x170, 0x1F1, 0x210 };
+            ArrayLabelV = new int[] { 0x48, 0x66, 0x66, 0xA2, 0xC0, 0x66, 0x84, 0x48, 0x84, 0x48 };
+            ArrayLabelWidth = new int[] { 0x30, 0x4E, 0x4B, 0x8E, 0x98, 0x4B, 0xAA, 0x35, 0x5C, 0x70 };
+            ArrayLabelHeight = new int[] { 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E, 0x1E };
 
             //ToFromSelect's home[], by slot.
             ArrayPageIconX = new int[] { 70, 100, 86, 50, 90, 94, 80, 70 };
             ArrayPageIconY = new int[] { 28, 48, 38, 40, 40, 30, 40, 28 };
 
-            //allmenu.mes 0x0B to 0x10, with its colour codes as GaijiFont's marks.
+            //allmenu.mes 0x0B to 0x10, 0x11, 0x18 and 0x1A, with its colour codes as GaijiFont's marks.
             ArrayHelp = new string[]
             {
                 "\"Item\"\nUse current item or\nSet active items.",
@@ -208,6 +234,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 "\"Options\"\nChange game\nconfigurations.",
                 "\"Go to other areas\"\nMove to other areas\non the map.",
                 "\"Save\"\nSave game progress.",
+                "\"Manuals\"\nInstruction on controls.",
             };
 
             //By EscapeMenu.EscapeModes: allmenu.mes 0x1B, 0x1C and 0x0F.
@@ -230,15 +257,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsJumping;
         public int JumpMap;
 
-        public DungeonMenu(BrightSkyInterface Interface, ItemMenu ItemPage, EscapeMenu LeavePage, AlliesMenu AlliesPage, OptionMenu OptionPage)
+        public DungeonMenu(BrightSkyInterface Interface, ItemMenu ItemPage, WeaponMenu WeaponPage, EscapeMenu LeavePage, AlliesMenu AlliesPage, OptionMenu OptionPage)
         {
             this.Interface = Interface;
             this.ItemPage = ItemPage;
+            this.WeaponPage = WeaponPage;
             this.LeavePage = LeavePage;
             this.AlliesPage = AlliesPage;
             this.OptionPage = OptionPage;
             SaveBoard = new SaveBoardMenu(Interface);
             AtlaPage = new AtlaBoard(Interface);
+            Manual = new ManualPage(Interface);
             WorldMap = new WorldMapPage(Interface);
             WorldMapModel = null;
             ArrayWorldMapVisited = new bool[WorldMapPage.PlaceCount];
@@ -269,13 +298,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             IsTown = false;
             IsInInterior = false;
+            Ground = null;
             ArraySlotPage = ArrayDungeonSlot;
+            if (IsManualOwned)
+            {
+                ArraySlotPage = ArrayDungeonManualSlot;
+            }
+
             Begin(Player, MonsterCount, ArrayMember, CurrentMember, LimitZone);
         }
 
         /// <summary>
+        /// The Atla board of the dungeon's town (cur_georama) for the menu just opened in a dungeon; null keeps GeoramaParts refused.
+        /// </summary>
+        public void SetDungeonBoard(GeoramaGround Board, GraphicsDevice Device)
+        {
+            Ground = Board;
+            this.Device = Device;
+        }
+
+        /// <summary>
+        /// Whether the dungeon's Atla board shows, whose memories change the music while the dungeon waits.
+        /// </summary>
+        public bool IsDungeonBoardShown
+        {
+            get
+            {
+                return !IsTown && IsPageShown(MenuPages.GeoramaParts);
+            }
+        }
+
+        /// <summary>
         /// BattleMenuInit in town mode (from the town's Triangle): the town's seven slots, its Move page by whether Toan is in a house, and the
-        /// ground of the town whose Atla board the GeoramaParts page shows.
+        /// ground of the town whose Atla board the GeoramaParts page opens on.
         /// </summary>
         public void OpenTown(DungeonPlayer Player, DungeonPartyMember[] ArrayMember, int CurrentMember, bool IsInInterior, GeoramaGround Ground,
             GraphicsDevice Device)
@@ -285,6 +340,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Ground = Ground;
             this.Device = Device;
             ArraySlotPage = ArrayTownSlot;
+            if (IsManualOwned)
+            {
+                ArraySlotPage = ArrayTownManualSlot;
+            }
+
             SaveBoard.LoadSheets(Device, new List<string>());
             Begin(Player, 0, ArrayMember, CurrentMember, DungeonLimitZone.LimitZones.None);
         }
@@ -309,6 +369,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 return IsOpen && Page == MenuPages.Move && !IsInInterior && WorldMap.IsMapShown;
+            }
+        }
+
+        /// <summary>
+        /// Whether the screen draws the 3D weapons of the weapon page under the page's front sprites.
+        /// </summary>
+        public bool IsWeaponPageShown
+        {
+            get
+            {
+                return IsPageShown(MenuPages.Weapon);
             }
         }
 
@@ -490,9 +561,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             switch (NewPage)
             {
-                //The dungeon's board (ATORA_OPEN_VIEW) is not ported; outside a house the town's Move is the world map, which is not either.
                 case MenuPages.GeoramaParts:
-                    if (!IsTown || Ground == null)
+                    if (Ground == null)
                     {
                         Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                         return;
@@ -546,10 +616,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 SaveBoard.Open(SaveBoardMenu.MenuModes.Save, BrightSkySaveFile.ReadAll(), BrightSkySaveFile.ReadLastSlot(), ArrayMenuMessage);
             }
+            else if (Page == MenuPages.Manual)
+            {
+                Manual.Open(Device, new List<string>());
+            }
             else if (Page == MenuPages.GeoramaParts)
             {
-                AtlaPage.Open(Device, Ground, ArrayBoardMessage, ArrayMenuMessage, ArraySystemMessage, new List<string>());
-                AtlaPage.IsWarnMode = true;
+                AtlaBoard.OpenModes OpenMode = AtlaBoard.OpenModes.View;
+                if (IsTown)
+                {
+                    OpenMode = AtlaBoard.OpenModes.Warn;
+                }
+
+                AtlaPage.Open(Device, Ground, OpenMode, ArrayBoardMessage, ArrayMenuMessage, ArraySystemMessage, new List<string>());
+            }
+            else if (Page == MenuPages.Weapon)
+            {
+                WeaponPage.Open(ArrayMember, CurrentMember, LimitZone, IsSerpentSwordFree);
             }
 
             IsLeavePageAsking = false;
@@ -608,24 +691,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            if (Page == MenuPages.Weapon)
+            {
+                WeaponPage.Update();
+                if (IsArrived && WeaponPage.State == WeaponMenu.PageStates.Opened)
+                {
+                    State = MenuStates.Page;
+                    EffectTicks = 0f;
+                    PageTicks = 0;
+                    WeaponPage.StartSelect();
+                }
+
+                return;
+            }
+
             ++PageTicks;
             if (IsArrived && PageTicks >= ItemPageTicks)
             {
                 State = MenuStates.Page;
                 EffectTicks = 0f;
                 PageTicks = 0;
-                ItemPage.Open(Player, GetItemBoardPage(), LimitZone);
+                ItemPage.IsSerpentSwordFree = IsSerpentSwordFree;
+                ItemPage.Open(Player, ArrayMember, CurrentMember);
             }
-        }
-
-        private ItemMenu.BoardPages GetItemBoardPage()
-        {
-            if (Page == MenuPages.Weapon)
-            {
-                return ItemMenu.BoardPages.Weapons;
-            }
-
-            return ItemMenu.BoardPages.Items;
         }
 
         private void UpdatePage()
@@ -693,6 +781,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            if (Page == MenuPages.Weapon)
+            {
+                WeaponPage.Update();
+                if (WeaponPage.State == WeaponMenu.PageStates.Closing)
+                {
+                    StartPageClose();
+                }
+
+                return;
+            }
+
             ItemPage.Update();
             if (!ItemPage.IsOpen)
             {
@@ -702,15 +801,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The pages that run while the icons move and close by themselves: Options, Save and the town's Atla board.
+        /// The pages that run while the icons move and close by themselves: Options, Save, the Manuals and the town's Atla board.
         /// </summary>
         private bool IsBoardPage()
         {
-            return Page == MenuPages.Options || Page == MenuPages.Save || Page == MenuPages.GeoramaParts || (Page == MenuPages.Move && !IsInInterior);
+            return Page == MenuPages.Options || Page == MenuPages.Save || Page == MenuPages.Manual || Page == MenuPages.GeoramaParts
+                || (Page == MenuPages.Move && !IsInInterior);
         }
 
         /// <summary>
-        /// BattleMenuOptionKey, BattleMenuSaveKey and BattleMenuAtoraKey: the page's own frame, its sound passed on.
+        /// BattleMenuOptionKey, BattleMenuSaveKey, BattleManualKey and BattleMenuAtoraKey: the page's own frame, its sound passed on.
         /// </summary>
         private void UpdateBoardPage(int PadBits, bool AreIconsArrived)
         {
@@ -732,6 +832,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 SaveBoard.Update(PadBits);
                 Sound = SaveBoard.SoundToPlay;
                 SaveBoard.SoundToPlay = SaveBoardMenu.NoSound;
+            }
+            else if (Page == MenuPages.Manual)
+            {
+                Manual.Update(PadBits);
+                Sound = Manual.SoundToPlay;
+                Manual.SoundToPlay = SaveBoardMenu.NoSound;
             }
             else
             {
@@ -759,6 +865,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Page == MenuPages.Save)
             {
                 return SaveBoard.IsFadingOut || !SaveBoard.IsOpen;
+            }
+
+            if (Page == MenuPages.Manual)
+            {
+                return Manual.IsClosing;
             }
 
             if (Page == MenuPages.Move)
@@ -805,6 +916,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 AlliesPage.Update();
                 ++PageTicks;
                 IsDone = IsArrived && PageTicks > MovePageTicks;
+            }
+            else if (Page == MenuPages.Weapon)
+            {
+                WeaponPage.Update();
+                ++PageTicks;
+                IsDone = IsArrived && PageTicks > MovePageTicks;
+                if (IsDone)
+                {
+                    WeaponPage.Close();
+                }
             }
             else
             {
@@ -905,6 +1026,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The weapon page's sprites under its 3D weapons.
+        /// </summary>
+        public void DrawWeaponPageBack(CustomSpriteBatch g)
+        {
+            WeaponPage.DrawBack(g, Scene);
+        }
+
+        /// <summary>
+        /// Whether the item page shows, with its member's 3D figure between its two layers.
+        /// </summary>
+        public bool IsItemPageShown
+        {
+            get
+            {
+                return State == MenuStates.Page && Page == MenuPages.Item;
+            }
+        }
+
+        /// <summary>
+        /// The item page's sprites under the figure.
+        /// </summary>
+        public void DrawItemPageBack(CustomSpriteBatch g)
+        {
+            ItemPage.DrawBack(g);
+        }
+
+        /// <summary>
         /// The page, the help window and the icons, over the background (and the world map's 3D model, which the screen draws between).
         /// </summary>
         public void DrawFront(CustomSpriteBatch g)
@@ -923,6 +1071,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
             }
 
+            // BtlMenuDrawSpecialFlag: a memory hides the icons and the help.
+            if (IsPageShown(MenuPages.GeoramaParts) && AtlaPage.IsMemoryRunning)
+            {
+                return;
+            }
+
             if (State == MenuStates.Main || State == MenuStates.Exit)
             {
                 DrawHelp(g);
@@ -935,7 +1089,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 DrawBoardHelp(g);
             }
-            else if (IsAlliesPageShown())
+            else if (IsWeaponPageShown)
+            {
+                Interface.DrawHelpWindow(g, HelpWindowX, HelpWindowY, HelpWindowColumns, HelpWindowRows, HelpAlpha);
+                DrawHelpLines(g, WeaponPage.GetHelpLines());
+            }
+            else if (IsPageShown(MenuPages.Item))
+            {
+                Interface.DrawHelpWindow(g, HelpWindowX, HelpWindowY, HelpWindowColumns, HelpWindowRows, HelpAlpha);
+                if (IsItemPageShown)
+                {
+                    DrawHelpLines(g, ItemPage.GetHelpLines());
+                }
+            }
+            else if (IsPageShown(MenuPages.Allies))
             {
                 if (!AlliesPage.IsHelpShown)
                 {
@@ -970,27 +1137,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void DrawMain(CustomSpriteBatch g)
         {
-            Interface.DrawMenuBrackets(g, ArrayIconX[Selected] - BracketOffsetX, ArrayIconY[Selected] - BracketOffsetY, ArrayLabelWidth[Selected] + BracketExtraWidth,
+            Interface.DrawMenuBrackets(g, ArrayIconX[Selected] - BracketOffsetX, ArrayIconY[Selected] - BracketOffsetY,
+                ArrayLabelWidth[GetIconArt(Selected)] + BracketExtraWidth,
                 BracketHeight, BracketPhase, BrightSkyInterface.FullIntensity);
             BracketPhase = (BracketPhase + 1) % BrightSkyInterface.BracketCycle;
             Interface.DrawHand(g, (int)CursorPosition.X, (int)CursorPosition.Y, VibeTicks, BrightSkyInterface.PointingHandU);
         }
 
         /// <summary>
-        /// DrawBattleMain: in a zone, its line stays at the bottom left (GetLimmitMsg, CommonMenuMes1 at 0x44, 0x156).
+        /// DrawBattleMain: in a zone, its line stays at the bottom left (GetLimmitMsg, CommonMenuMes1 at 0x44, 0x156) in
+        /// its frame, in the middle of 3 rows.
         /// </summary>
         private void DrawLimitMessage(CustomSpriteBatch g)
         {
             string LimitMessage = DungeonLimitZone.GetMenuMessage(LimitZone);
             if (LimitMessage != null)
             {
-                Interface.DrawText(g, LimitMessage, LimitTextX, LimitTextY, GaijiFont.MenuStyle, BrightSkyInterface.FullIntensity);
+                List<string> ListLine = new List<string>(LimitMessage.Split('\n'));
+                Interface.DrawFramedLines(g, ListLine, LimitTextX, LimitTextY + GaijiFont.MenuStyle.CharHeight * (LimitRows - ListLine.Count) / 2);
             }
         }
 
-        private bool IsAlliesPageShown()
+        private bool IsPageShown(MenuPages ShownPage)
         {
-            return Page == MenuPages.Allies && (State == MenuStates.PageOpen || State == MenuStates.Page || State == MenuStates.PageClose);
+            return Page == ShownPage && (State == MenuStates.PageOpen || State == MenuStates.Page || State == MenuStates.PageClose);
         }
 
         private void DrawPage(CustomSpriteBatch g)
@@ -1004,6 +1174,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Page == MenuPages.Save)
             {
                 SaveBoard.Draw(g);
+                return;
+            }
+
+            if (Page == MenuPages.Manual)
+            {
+                Manual.Draw(g);
                 return;
             }
 
@@ -1042,9 +1218,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            if (Page == MenuPages.Weapon)
+            {
+                WeaponPage.DrawFront(g, Scene);
+                return;
+            }
+
             if (State == MenuStates.Page)
             {
-                ItemPage.Draw(g);
+                ItemPage.DrawFront(g);
             }
         }
 
@@ -1113,22 +1295,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return false;
             }
 
-            DungeonEventMessage HelpMessage = new DungeonEventMessage(ArrayCode);
+            DungeonEventMessage HelpMessage = new DungeonEventMessage(ArrayCode, string.Empty, CharacterNameTag.GetNames(Interface.ArrayMember));
             if (HelpMessage.ListPage.Count == 0)
             {
                 return false;
             }
 
             Interface.DrawHelpWindow(g, HelpWindowX, HelpWindowY, HelpWindowColumns, HelpWindowRows, HelpAlpha);
-            List<DungeonEventLine> ListLine = HelpMessage.ListPage[0];
-            int LineCount = Math.Min(ListLine.Count, HelpRows);
-            int CentreY = GaijiFont.MenuStyle.CharHeight * (HelpRows - LineCount) / 2;
-            for (int L = 0; L < LineCount; ++L)
+            List<string> ListLine = new List<string>();
+            foreach (DungeonEventLine ActiveLine in HelpMessage.ListPage[0])
             {
-                Interface.DrawText(g, ListLine[L].Text, HelpTextX, HelpTextY + CentreY + L * GaijiFont.MenuStyle.CharHeight, GaijiFont.MenuStyle, HelpAlpha);
+                ListLine.Add(ActiveLine.MarkedText);
             }
 
+            DrawHelpLines(g, ListLine);
             return true;
+        }
+
+        private void DrawHelpLines(CustomSpriteBatch g, List<string> ListLine)
+        {
+            Interface.DrawHelpLines(g, ListLine, HelpTextX, HelpTextY, HelpAlpha);
         }
 
         private void DrawHelpText(CustomSpriteBatch g, string Text)
@@ -1187,6 +1373,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The place of a slot's icon in the pictures' lists: its page's, or the Go outside one inside a house.
+        /// </summary>
+        private int GetIconArt(int Slot)
+        {
+            if (ArraySlotPage[Slot] == MenuPages.Move && IsInInterior)
+            {
+                return InteriorOutArt;
+            }
+
+            return (int)ArraySlotPage[Slot];
+        }
+
         private void DrawIcon(CustomSpriteBatch g, int Slot, int X, int Y, bool IsSelected, int Alpha)
         {
             if (Alpha <= 0)
@@ -1194,12 +1393,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            int Icon = (int)ArraySlotPage[Slot];
-            if (ArraySlotPage[Slot] == MenuPages.Move && IsInInterior)
-            {
-                Icon = InteriorOutArt;
-            }
-
+            int Icon = GetIconArt(Slot);
             Color IconColor = BrightSkyInterface.GetAlpha(Alpha);
             if (IsSelected)
             {

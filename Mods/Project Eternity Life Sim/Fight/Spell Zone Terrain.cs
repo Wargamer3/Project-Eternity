@@ -4,8 +4,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // flyers only, or a path of ice its user strides along freely.
     public sealed class SpellZoneTerrain
     {
-        // OthersThanAllies: every creature but the spell user and its allies.
-        public enum SlowedCreatures : byte { Everyone, OthersThanSpellUser, OthersThanAllies }
+        // OthersThanAllies: every creature but the spell user and its allies. OthersThanCenter: every creature but the one the zone moves with, as a wind around it.
+        // MediumAndLarger: the smaller ones pass between what stands there.
+        public enum SlowedCreatures : byte { Everyone, OthersThanSpellUser, OthersThanAllies, OthersThanCenter, MediumAndLarger }
 
         public enum SlowedMoves : byte { Ground, Flight, GroundAndFlight }
 
@@ -18,25 +19,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SlowedMove = SlowedMove;
         }
 
-        public bool Slows(PlayerCharacter SpellUser, PlayerCharacter Mover, bool IsFlying)
+        // CenterCreature: the creature the zone moves with (SpellZone.CenterCreature).
+        public bool Slows(PlayerCharacter SpellUser, PlayerCharacter CenterCreature, PlayerCharacter Mover, bool IsFlying)
         {
             if ((IsFlying && SlowedMove == SlowedMoves.Ground) || (!IsFlying && SlowedMove == SlowedMoves.Flight))
             {
                 return false;
             }
 
-            if (SlowedCreature == SlowedCreatures.Everyone)
+            switch (SlowedCreature)
             {
-                return true;
-            }
+                case SlowedCreatures.OthersThanSpellUser:
+                    return Mover != SpellUser;
 
-            if (Mover == SpellUser)
-            {
-                return false;
-            }
+                case SlowedCreatures.OthersThanAllies:
+                    OverworldEncounter Encounter = SpellUser.Combat.CombatEncounter;
+                    return Mover != SpellUser && (Encounter == null || !Encounter.Fight.Relations.IsAlliedForSupport(SpellUser, Mover));
 
-            OverworldEncounter Encounter = SpellUser.Combat.CombatEncounter;
-            return SlowedCreature == SlowedCreatures.OthersThanSpellUser || Encounter == null || !Encounter.Fight.Relations.IsAlliedForSupport(SpellUser, Mover);
+                case SlowedCreatures.OthersThanCenter:
+                    return Mover != CenterCreature;
+
+                case SlowedCreatures.MediumAndLarger:
+                    return Mover.CreatureSize.GetSize() >= CharacterAncestry.CharacterSizes.Medium;
+
+                default:
+                    return true;
+            }
         }
     }
 }

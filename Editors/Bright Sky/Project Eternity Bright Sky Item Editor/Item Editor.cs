@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using ProjectEternity.Core.Editor;
+using ProjectEternity.Editors.BrightSkyControls;
 using ProjectEternity.GameScreens.BrightSkyScreen;
 
 namespace ProjectEternity.Editors.BrightSkyItemEditor
@@ -60,8 +61,16 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
             string ItemPath = GetRelativePath(ItemFilePath);
 
             ActiveItem = new Item(ItemPath);
-            pgItem.SelectedObject = ActiveItem;
+            FillPages();
             Text = ItemPath + " - Item Editor";
+        }
+
+        private void FillPages()
+        {
+            FieldPage GeneralPage = new FieldPage("General", ItemFields.CreateItemPanel(), ActiveItem);
+            tcItem.TabPages.Clear();
+            tcItem.TabPages.Add(GeneralPage);
+            PropertyPage.AddOtherPage(tcItem, ActiveItem, GeneralPage.GetPropertyNames());
         }
 
         /// <summary>
@@ -87,6 +96,8 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
 
         private void tsmSave_Click(object sender, EventArgs e)
         {
+            // Clicking the menu does not leave the field being typed in.
+            Validate();
             SaveItem(FilePath, null);
         }
     }

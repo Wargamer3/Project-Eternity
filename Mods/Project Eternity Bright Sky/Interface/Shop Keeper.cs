@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const float CameraDistance = 30f;
         public const float Projection = 800f;
         public const int MenuScreenWidth = 640;
-        public const int MenuScreenHeight = 480;
+        public const int MenuScreenHeight = 448;
         public const int LetterWidth = 12;
 
         private const int IdleTalkTicks = 0x140;
@@ -42,6 +42,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int MessageNumber;
         public int DrawDelay;
         public int Motion;
+
+        /// <summary>
+        /// The party's names by character number, which the keeper calls the player by.
+        /// </summary>
+        public string[] ArrayCharacterName;
         private byte[] ArrayMessage;
 
         public ShopKeeper(Random Randomizer)
@@ -60,6 +65,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MessageNumber = NoMessage;
             DrawDelay = 0;
             Motion = IdleMotion;
+            ArrayCharacterName = new string[0];
             ArrayMessage = null;
         }
 
@@ -106,7 +112,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The menu camera's view and projection: projection 800 over the 640 by 448 menu screen.
+        /// The menu camera's view and projection: projection 800 over the 640 by 448 menu screen, which the lines under it carry on.
         /// </summary>
         public static Matrix GetView()
         {
@@ -115,8 +121,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public static Matrix GetProjection()
         {
-            float FieldOfView = 2f * (float)Math.Atan(MenuScreenHeight / 2f / Projection);
-            return Matrix.CreatePerspectiveFieldOfView(FieldOfView, MenuScreenWidth / (float)MenuScreenHeight, 1f, 1000f);
+            float HalfWidth = MenuScreenWidth / 2f / Projection;
+            float Top = MenuScreenHeight / 2f / Projection;
+            float Bottom = Top - BrightSkyInterface.ScreenHeight / Projection;
+            return Matrix.CreatePerspectiveOffCenter(-HalfWidth, HalfWidth, Bottom, Top, 1f, 1000f);
         }
 
         /// <summary>
@@ -219,7 +227,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Window.Open(new DungeonEventMessage(ArrayCode));
+            Window.Open(new DungeonEventMessage(ArrayCode, string.Empty, ArrayCharacterName));
             int Columns;
             int Rows;
             Window.GetTextSize(out Columns, out Rows);
@@ -227,8 +235,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// SetShopTalkMsgPos: the balloon placed for the keeper's point on the menu screen, the 640 by 448 menu stretched over the screen's
-        /// height.
+        /// SetShopTalkMsgPos: the balloon placed for the keeper's point on the menu screen.
         /// </summary>
         public void PlaceBubble()
         {

@@ -129,6 +129,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Dictionary<string, PlayerCharacterSkin> DicOwnedCharacterAlt;//Alts for Character the player doesn't have yet. UnitTypeAndPath + SkinTypeAndPath
         public Dictionary<string, MissionInfo> DicOwnedMission;
         public Dictionary<string, Bot> DicOwnedBot;
+        public List<string> ListStoryAnswer;
 
         public PlayerCharacterInfo Character;
         public byte ActiveSkinIndex;
@@ -146,6 +147,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicOwnedCharacter = new Dictionary<string, PlayerCharacterInfo>();
             DicOwnedMission = new Dictionary<string, MissionInfo>();
             DicOwnedBot = new Dictionary<string, Bot>();
+            ListStoryAnswer = new List<string>();
         }
 
         public void Load(BinaryReader BR, ContentManager Content, Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffect, Dictionary<string,
@@ -214,6 +216,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             MatchesWithoutNewCard = BR.ReadByte();
+
+            int ListStoryAnswerCount = BR.ReadInt32();
+            ListStoryAnswer = new List<string>(ListStoryAnswerCount);
+            for (int A = 0; A < ListStoryAnswerCount; ++A)
+            {
+                ListStoryAnswer.Add(BR.ReadString());
+            }
         }
 
         public void Save(BinaryWriter BW)
@@ -250,6 +259,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             BW.Write(MatchesWithoutNewCard);
+
+            BW.Write(ListStoryAnswer.Count);
+            foreach (string StoryAnswer in ListStoryAnswer)
+            {
+                BW.Write(StoryAnswer);
+            }
         }
 
         public void UseBook(CardBook NewCardBook)

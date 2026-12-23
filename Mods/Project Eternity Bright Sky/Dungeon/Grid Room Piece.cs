@@ -45,7 +45,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
-                return IsShown && IsInTime && Part.IsShown;
+                return IsShown && IsInTime && Part.IsShown && !Part.IsInCameraWay;
             }
         }
 

@@ -40,13 +40,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             StrikeRoll Roll = Params.BattleContext.Roll;
-            Roll.VersatileType = _DamageType.ToString();
-            if (Roll.RequestedType == Roll.VersatileType)
+            string VersatileType = _DamageType.ToString();
+            Roll.ListVersatileType.Add(VersatileType);
+            if (Roll.RequestedType == VersatileType)
             {
-                Roll.DamageType = Roll.VersatileType;
+                Roll.DamageType = VersatileType;
             }
 
-            return "Versatile " + Roll.VersatileType;
+            return "Versatile " + VersatileType;
         }
 
         protected override BaseEffect DoCopy()

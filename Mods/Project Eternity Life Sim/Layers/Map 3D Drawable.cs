@@ -299,6 +299,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Shift = ChunkOrigin.Near(Map.Chunk);
             foreach (PlayerCharacter ActiveCharacter in Map.ListCharacter)
             {
+                if (ActiveCharacter.SceneHold != null)
+                {
+                    continue;
+                }
+
                 if (!ActiveCharacter.Movement.DungeonPose)
                 {
                     ActiveCharacter.Animation.PlayClipForBodyState(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
@@ -313,8 +318,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     ActiveCharacter.Animation.BodyModel.Update(gameTime);
-                    if (ActiveCharacter.Animation.CombatMotionPlaying || ActiveCharacter.Animation.Downed)
+                    if (ActiveCharacter.Animation.FightOwnsPose)
                     {
+                        ActiveCharacter.Movement.ShieldMovement.PoseBody(ActiveCharacter, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                        ActiveCharacter.Animation.SecondWeapon.PoseBody(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                        ActiveCharacter.Animation.GrappleHold.PoseGrip(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                         continue;
                     }
 
@@ -330,6 +338,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ActiveCharacter.Movement.OneHandedMovement.PoseBody(ActiveCharacter, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     ActiveCharacter.Movement.TwoHandedMovement.PoseBody(ActiveCharacter, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     ActiveCharacter.Movement.ShieldMovement.PoseBody(ActiveCharacter, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                    ActiveCharacter.Animation.SecondWeapon.PoseBody(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     ActiveCharacter.Movement.TraversalEquipment.PoseBody(ActiveCharacter, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     FootPlant.Apply(ActiveCharacter, Shift);
                     if (ActiveCharacter.Animation.BodySprings != null)

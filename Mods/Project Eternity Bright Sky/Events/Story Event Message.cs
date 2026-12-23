@@ -137,6 +137,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public string SecondName;
         public int ItemCount;
 
+        /// <summary>
+        /// _SET_MES_VALUE's numbers by slot from 0, and how a program's own text calls each of them.
+        /// </summary>
+        private const int NumberCount = 4;
+        private static readonly string[] ArrayNumberMark = { "[Number1]", "[Number2]", "[Number3]", "[Number4]" };
+        private static readonly string[] ArrayWideNumberMark = { "[数値１]", "[数値２]", "[数値３]", "[数値４]" };
+        private readonly int[] ArrayNumber;
+
         private bool HasNotice;
         private bool IsTextDark;
         private bool IsOpen;
@@ -160,6 +168,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ItemName = string.Empty;
             SecondName = string.Empty;
             ItemCount = 0;
+            ArrayNumber = new int[NumberCount];
             Clear();
         }
 
@@ -214,11 +223,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// _SET_MES_VALUE: a number the next text says, by its slot from 1.
+        /// </summary>
+        public void SetNumber(int Slot, int Number)
+        {
+            ItemCount = Number;
+            if (Slot > 0 && Slot <= NumberCount)
+            {
+                ArrayNumber[Slot - 1] = Number;
+            }
+        }
+
+        /// <summary>
         /// _MES_MAKE: a new text, written from its first letter.
         /// </summary>
         public void SetText(string Text)
         {
             Text = ActionCommandWindow.Fill(Text, ItemName, SecondName, ItemCount, ItemCount);
+            for (int N = 0; N < NumberCount; ++N)
+            {
+                Text = Text.Replace(ArrayNumberMark[N], ArrayNumber[N].ToString()).Replace(ArrayWideNumberMark[N], ArrayNumber[N].ToString());
+            }
+
             HasNotice = Text.StartsWith(NoticeMark);
             if (HasNotice)
             {

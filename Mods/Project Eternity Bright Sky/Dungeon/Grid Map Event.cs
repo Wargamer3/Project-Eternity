@@ -38,6 +38,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// A door of any kind, and the two ends of a ladder with its height.
         /// </summary>
         public bool IsDoor;
+        public bool IsClosedDoor;
         public bool IsLadderBottom;
         public bool IsLadderTop;
         public float LadderHeight;
@@ -46,6 +47,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// A treasure box: what it holds, and FUNC_FLAG, the flag of the map that keeps it opened.
         /// </summary>
         public bool IsTreasureBox;
+
+        /// <summary>
+        /// A book or a screen that gives the ideas of the invention of ItemNumber, 0 for none, in the text of that number.
+        /// </summary>
+        public bool IsBook;
+        public int BookText;
+
         public int ItemNumber;
         public int ItemCount;
         public int Flag;
@@ -95,6 +103,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Target = string.Empty;
             DoorSound = 0;
             IsDoor = false;
+            IsClosedDoor = false;
             IsLadderBottom = false;
             IsLadderTop = false;
             LadderHeight = 0f;

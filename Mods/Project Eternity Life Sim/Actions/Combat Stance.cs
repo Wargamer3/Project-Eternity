@@ -49,5 +49,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             return Attack;
         }
+
+        // The range increment, in feet, of a weapon thrown in this stance that comes back to the hand at the end of the turn. 0 for a weapon the stance doesn't bring back.
+        public virtual float GetReturningThrowRangeFeet(Weapon ThrownWeapon)
+        {
+            return 0f;
+        }
     }
 }

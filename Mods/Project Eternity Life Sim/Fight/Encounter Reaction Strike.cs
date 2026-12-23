@@ -21,7 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Fight = Fight;
             this.Context = Context;
             ListActiveSkill = new List<BaseAutomaticSkill>();
-            ReactionStrike = new EncounterStrike(Fight, Context, true);
+            ReactionStrike = new EncounterStrike(Fight, Context);
             Stage = Stages.BeginReaction;
         }
 

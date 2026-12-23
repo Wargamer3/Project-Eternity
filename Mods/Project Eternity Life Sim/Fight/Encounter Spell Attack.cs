@@ -126,7 +126,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     // A creature at a guessed space also asks the flat check, which a miss doesn't tell.
                     ConditionRules.EndOnHostileAction(Target);
-                    SpellUser.ActiveSpells.NoteHostileAction();
+                    NoteHostileAction();
                     if (AtGuessedSpace)
                     {
                         Fight.Report(EncounterGuessedSpace.CreateMissLine(SpellUser, SpellName));
@@ -159,6 +159,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Natural = DefensiveRoll.SelectedNatural;
                 }
 
+                NudgeAttack();
                 StartWouldHitReactions();
             }
 
@@ -263,10 +264,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string AttackSource = ReactionTrigger.GetAttackSource(SpellName, IsRanged);
             int StatusPenalty = Math.Max(Math.Max(SpellUser.Combat.StatusPenalty("Attack"), SpellUser.Combat.StatusPenalty("Spell")), ConditionRules.GetStatusPenaltyAgainst(SpellUser, Target, "Attack"));
             StatusPenalty = Math.Max(StatusPenalty, ConditionRules.GetSameAttackPenalty(SpellUser, AttackSource));
-            Bonus = SpellAttackBonus + SpellUser.ActiveSpells.GetAttackBonus("Status", AttackSource) + SpellUser.ActiveSpells.GetBonus("Circumstance", "Attack") - StatusPenalty
-                - Math.Max(SpellUser.Combat.CircumstancePenalty("Attack"), ConditionRules.GetCircumstancePenaltyAgainst(SpellUser, Target, "Attack"));
+            int CircumstancePenalty = Math.Max(SpellUser.Combat.CircumstancePenalty("Attack"), ConditionRules.GetCircumstancePenaltyAgainst(SpellUser, Target, "Attack"));
+            if (SpellUser.ActiveSpells.IgnoresAttackHindrances())
+            {
+                CircumstancePenalty = 0;
+            }
+
+            int StatusBonus = Math.Max(SpellUser.ActiveSpells.GetAttackBonus("Status", AttackSource), SpellUser.ActiveSpells.GetBonus("Status", RollNames.SpellAttack));
+            StatusBonus = Math.Max(StatusBonus, SpellUser.ActiveSpells.GetBonusAgainst("Status", RollNames.Attack, Target));
+            Bonus = SpellAttackBonus + StatusBonus + SpellUser.ActiveSpells.GetBonus("Circumstance", "Attack") - StatusPenalty - CircumstancePenalty;
             Roll.CircumstanceDamageBonus -= ConditionRules.GetCircumstancePenaltyAgainst(SpellUser, Target, "Damage");
-            Roll.StatusDamageBonus = SpellUser.ActiveSpells.GetBonus("Status", "Damage");
+            Roll.StatusDamageBonus = Math.Max(SpellUser.ActiveSpells.GetBonus("Status", "Damage"), SpellUser.ActiveSpells.GetBonusAgainst("Status", "Damage", Target));
             MultipleAttackPenalty = 0;
             if (Roll.StrikesAlreadyMade > 0)
             {
@@ -279,15 +287,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HasMisfortune = true;
             }
 
+            bool UsesFortune = SpellUser.ActiveSpells.UseRollFortune(RollNames.SpellAttack, HasMisfortune);
             if (HasMisfortune)
             {
-                Natural = FightRoll.RollWithMisfortune(SpellUser, Natural, Natural, false);
+                Natural = FightRoll.RollWithMisfortune(SpellUser, Natural, Natural, UsesFortune);
+                UsesFortune = false;
+            }
+            else if (UsesFortune)
+            {
+                Natural = FightRoll.RollWithFortune(SpellUser, Natural);
             }
 
             StrikeDegree Degree = Roll.SpellOutcome.GetAttackDegree(Target, PracticeMath.Degree(Natural, Bonus, MultipleAttackPenalty, Armor));
             ConditionRules.EndConditionsAfterAttackRoll(SpellUser);
             SpellUser.ActiveSpells.EndSpellsForAttack(AttackSource);
-            DefensiveRoll = Fight.AskDefensiveRoll(SpellUser, Target, DefensiveRollKinds.Attack, Degree, Natural, false);
+            SpellUser.ActiveSpells.EndSpellsForRoll(RollNames.SpellAttack);
+            DefensiveRoll = Fight.AskDefensiveRoll(SpellUser, Target, DefensiveRollKinds.Attack, Degree, Natural, UsesFortune);
         }
 
         // The target's Armor Class against the attack, with the highest circumstance bonus among its defenses, the reactions used against the attack and, for a ranged
@@ -304,12 +319,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (IsRanged)
             {
                 Defense = Math.Max(Defense, Fight.GetRangedCover(SpellUser, Target, AttackingBarrier).ArmorBonus);
+                if (BlockedHit.FromSpellRoll(Roll, true, false).IsPhysicalAttack())
+                {
+                    Defense = Math.Max(Defense, Target.ActiveSpells.GetBonus("Circumstance", CharacterActiveSpells.PhysicalRangedArmorRoll));
+                }
             }
+
+            Defense = Math.Max(Defense, Target.ActiveSpells.GetCircumstanceDefense(Roll.ListSpellTraitPath));
 
             Defense = Math.Max(0, Defense - Roll.SpellOutcome.CircumstanceArmorReduction);
             // A countermeasure against the cast gives its target a status bonus to its Armor Class against it, which doesn't stack with its own.
             int ExtraStatusArmor = Math.Max(0, AttackSpell.DefenseStatusBonus - Target.ActiveSpells.GetBonus("Status", "AC"));
+            ExtraStatusArmor = Math.Max(ExtraStatusArmor, Target.ActiveSpells.GetExtraStatusBonusAgainst("AC", SpellUser));
             return Fight.ArmorOf(Target, 0, Defense) + ExtraStatusArmor;
+        }
+
+        // An attack that fails gains the bonus of a spell that nudges fate when it improves its degree, which ends the spell.
+        private void NudgeAttack()
+        {
+            StrikeDegree RolledDegree = GetDegree();
+            int Nudge = SpellUser.ActiveSpells.GetRollNudge(RollNames.SpellAttack);
+            if (RolledDegree >= StrikeDegree.Success || Nudge <= 0)
+            {
+                return;
+            }
+
+            Bonus += Nudge;
+            if (GetDegree() > RolledDegree)
+            {
+                SpellUser.ActiveSpells.SpendRollNudge(RollNames.SpellAttack);
+            }
+            else
+            {
+                Bonus -= Nudge;
+            }
         }
 
         // Asks the creatures of the fight about an attack that would hit once the target kept its roll. One that misses asks nothing.
@@ -389,12 +432,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Stage = Stages.OfferDamageReactions;
         }
 
+        // An attack a lasting spell makes by itself is no hostile action of its user.
+        private void NoteHostileAction()
+        {
+            if (!Roll.SpellOutcome.ActsByItself)
+            {
+                SpellUser.ActiveSpells.NoteHostileAction();
+            }
+        }
+
         // The attack's outcome goes to the creature that takes the hit: the target, or one a reaction put in its place, which takes it without its own defenses.
         // The target keeps what being attacked does to it, as the immunity a spell grants.
         private void ApplyAttack()
         {
             ConditionRules.EndOnHostileAction(Target);
-            SpellUser.ActiveSpells.NoteHostileAction();
+            NoteHostileAction();
             StrikeDegree Degree = GetDegree();
             // A reaction can make the attacker pay for an attack that ends badly.
             Reactions.ApplyBacklash(Fight, SpellUser, Degree);
@@ -480,18 +532,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Roll.SpellOutcome.GiveSpellUserHitPoints(SpellUser, HitTaker, Degree, HitPointsBefore - HitTaker.CurrentHP, DamageReactions.GetDamageTakenByType(Target), Fight);
             Roll.SpellOutcome.AfflictCreature(SpellUser, HitTaker, Degree, Fight);
+            Roll.SpellOutcome.HelpRecover(HitTaker, Degree, Fight);
             Roll.SpellOutcome.MoveCreature(SpellUser, HitTaker, Roll, Degree);
             Roll.SpellOutcome.MakeCreatureFall(HitTaker, Degree);
             Roll.SpellOutcome.GroundCreature(HitTaker, Degree);
             Roll.SpellOutcome.PlaceZones(Degree, Fight);
             Roll.SpellOutcome.RaiseBarriers(HitTaker, Degree, Fight);
             Roll.SpellOutcome.GiveLastingEffect(HitTaker, Degree, Fight);
+            Roll.SpellOutcome.GiveTimedOutcome(HitTaker, Degree, Fight);
             Roll.SpellOutcome.EndForCreature(HitTaker, Degree);
             Roll.SpellOutcome.ChangeZonesForCreature(HitTaker, Degree, false, Fight);
+            Roll.SpellOutcome.EndSpell(Degree);
+            SpellAttackAftermath.AddSequences(Fight, SpellUser, HitTaker, SpellName, Roll, Degree, ListFollowUpSequence);
             ConditionRules.EndConditionsAfterAttackAgainst(Target);
             if (!Roll.Hit)
             {
                 MissReaction = new EncounterMissReaction(Fight, Reactions, Target, SpellUser, false, IsRanged, Roll, SpellName, Degree);
+            }
+            else if (!IsRanged && SpellUser != HitTaker)
+            {
+                Fight.OfferTouch(SpellUser, HitTaker);
             }
         }
 

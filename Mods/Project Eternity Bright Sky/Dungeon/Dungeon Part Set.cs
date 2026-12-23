@@ -61,6 +61,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int EveningPeriod = 1;
         public const int NightPeriod = 2;
         public const int MorningPeriod = 3;
+        public const int PeriodCount = 4;
         private const float DayStartClock = 11.5f;
         private const float EveningStartClock = 2.5f;
         private const float NightStartClock = 5.5f;
@@ -260,6 +261,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int MusicNumber;
 
         /// <summary>
+        /// SE_AMBIENT_OFF: the map's sound set plays no ambience of the hour.
+        /// </summary>
+        public bool IsAmbientOff;
+
+        /// <summary>
         /// An interior's PROJECTION (MGSetRenderInfo, 450 in Chief Bonga's house), or NoProjection.
         /// </summary>
         public float Projection;
@@ -315,6 +321,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             HasLightPresets = false;
             IsTimeStopped = false;
+            IsAmbientOff = false;
             Clock = 0f;
             BackgroundColor2 = Color.Black;
             ListGround = new List<DungeonGroundPlace>();
@@ -563,6 +570,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     IsTimeStopped = true;
                 }
+                else if (Command == "SE_AMBIENT_OFF")
+                {
+                    IsAmbientOff = true;
+                }
                 else if (Command == "SOUND_SET" && ListArgument.Count >= 1)
                 {
                     SoundSetNumber = ParseInt(ListArgument[0]);
@@ -805,6 +816,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return MorningPeriod;
+        }
+
+        /// <summary>
+        /// EdAmbientPlay: the sound set's ambient sequence for the hour, one behind the periods (0 morning, 1 day, 2 evening, 3 night). A map whose
+        /// clock stands is at 10:00, by day.
+        /// </summary>
+        public int GetAmbientTrack()
+        {
+            float Hour = Clock;
+            if (IsTimeStopped)
+            {
+                Hour = 0f;
+            }
+
+            return (GetTimePeriod(Hour) + 1) % PeriodCount;
         }
 
         /// <summary>

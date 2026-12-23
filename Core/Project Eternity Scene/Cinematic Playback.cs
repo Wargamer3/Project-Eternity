@@ -40,6 +40,8 @@ namespace ProjectEternity.Core.Scene
         private const int PageSkipDuration = 15;
         // Frames a mouth stays closed, then open, while the text of a line without a voice appears.
         private const int TextMouthFrames = 6;
+        // Frames the answers are shown before confirm chooses one, so the press that ends the text doesn't choose too.
+        private const int AnswerDelay = 15;
         // The scene the playback starts with, then each scene it chains to, loaded before the first one plays.
         private readonly List<CinematicStage> ListStage;
         private CinematicStage Stage;
@@ -66,6 +68,23 @@ namespace ProjectEternity.Core.Scene
         private readonly Dictionary<string, Timeline> DicDialogueTimelineByType;
         private SceneDialogue ActiveDialogue;
         private int DialoguePageIndex;
+        private int SelectedAnswerIndex;
+        private double AnswerWaitFrames;
+        // Made for the first choice.
+        private SceneAnswerMenu AnswerMenu;
+        // Those of the dialogue on screen that the answers given so far allow.
+        private List<SceneAnswer> ListOfferedAnswer;
+        // The answers given so far, in order: those of the player and those the scene took by itself.
+        private readonly List<SceneGivenAnswer> ListChosenAnswer;
+        // The story answers the conditions still look at: once a scene is played again, what it leads to only knows the answers given this time.
+        private readonly List<string> ListRememberedAnswer;
+        // The answers an editor shows the scene through; empty in a game.
+        private HashSet<SceneAnswer> SetShownAnswer;
+        // The one it has open, shown in its whole length even while it holds nothing; null in a game.
+        private SceneAnswer OpenAnswer;
+        // The first scene played through those answers, and every answer it goes through.
+        private CinematicScene ShownScene;
+        private readonly List<SceneGivenAnswer> ListShownAnswer;
         private int DialogueStartupUpdates;
         private bool DialogueCanReveal;
         private double DialogueRevealFrames;
@@ -107,11 +126,29 @@ namespace ProjectEternity.Core.Scene
         private readonly ModelLibrary Library;
         // A view an editor looks through instead of the scene's cameras. It shows the stage alone, without shake, video, overlay, dialogue or fade; null for the scene's own cameras.
         public SceneCameraPose FreeCamera;
+        // The names of the answers the player gave in the scenes played before, for the conditions that ask for them. A game that keeps them adds them before it plays the scene.
+        public readonly List<string> ListStoryAnswer;
 
         public int Frame { get; private set; }
         public string PlayingScenePath { get; private set; } = string.Empty;
         // The scene being played: the one the playback was given, or one it chained to.
-        public CinematicScene PlayingScene => Scene;
+        public CinematicScene PlayingScene
+        {
+            get
+            {
+                return Stage.WrittenScene;
+            }
+        }
+
+        // The same scene played through the answers chosen or shown so far. Its frames are those of the playback.
+        public CinematicScene PlayingRoute
+        {
+            get
+            {
+                return Scene;
+            }
+        }
+
         public bool WaitingForConfirm { get; private set; }
         public bool Finished { get; private set; }
         // A scrubbed video starts playing to decode its frame, then pauses on it when Draw receives it.
@@ -119,6 +156,32 @@ namespace ProjectEternity.Core.Scene
         public bool IsPlayingVideo => PlayingVideo != null;
         public string PendingSignal { get; private set; } = "";
         public event EventHandler SignalRequested;
+        // Raised when the scene goes on with an answer, chosen by the player or taken by itself; ChosenAnswer is that one.
+        public event EventHandler AnswerChosen;
+
+        // The last answer given; null before the first one.
+        public SceneAnswer ChosenAnswer
+        {
+            get
+            {
+                if (ListChosenAnswer.Count == 0)
+                {
+                    return null;
+                }
+
+                return ListChosenAnswer[ListChosenAnswer.Count - 1].Answer;
+            }
+        }
+
+        // Whether the answers of the dialogue on screen are shown.
+        public bool ChoosingAnswer
+        {
+            get
+            {
+                return ActiveDialogue != null && AsksPlayer() && ActiveDialogue.Frame == Frame && PageSkipSpeed == 0
+                    && DialoguePageIndex == ActiveDialogue.ListPage.Count - 1 && DialogueRevealFrames >= FullDialogueRevealFrames;
+            }
+        }
 
         // The page whose timeline is playing, and the frame it is on.
         public SceneDialoguePage MovingPage
@@ -162,6 +225,12 @@ namespace ProjectEternity.Core.Scene
             this.World = World;
             this.Library = Library;
             ListLentCharacter = new List<CinematicWorldCharacter>();
+            ListOfferedAnswer = new List<SceneAnswer>();
+            ListChosenAnswer = new List<SceneGivenAnswer>();
+            ListStoryAnswer = new List<string>();
+            ListRememberedAnswer = new List<string>();
+            ListShownAnswer = new List<SceneGivenAnswer>();
+            SetShownAnswer = new HashSet<SceneAnswer>();
             this.StoryPlayerName = StoryPlayerName;
             this.StoryPlayerModelPath = StoryPlayerModelPath;
             this.StoryPlayerPortraitAnimationPath = StoryPlayerPortraitAnimationPath;
@@ -186,13 +255,18 @@ namespace ProjectEternity.Core.Scene
             }
 
             ListStage.Add(new CinematicStage(Scene, string.Empty, Device, Content, DicDialogueTimelineByType, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, World, ListLentCharacter, Library));
+            ShownScene = ListStage[0].JoinedScene;
             Audio.LoadSounds(Scene);
             for (int S = 0; S < ListStage.Count; S++)
             {
-                string NextScenePath = ListStage[S].Scene.NextScene.ScenePath;
-                if (!string.IsNullOrEmpty(NextScenePath) && GetLoadedStage(NextScenePath) == null)
+                LoadNextStage(ListStage[S].Scene.NextScene.ScenePath);
+                foreach (SceneAnswer StageAnswer in ListStage[S].Scene.GetAllAnswers())
                 {
-                    ListStage.Add(LoadChainedStage(NextScenePath));
+                    AnswerMenu = GetAnswerMenu();
+                    if (StageAnswer.Destination == SceneAnswer.Destinations.AnotherScene)
+                    {
+                        LoadNextStage(StageAnswer.NextScenePath);
+                    }
                 }
             }
 
@@ -207,13 +281,24 @@ namespace ProjectEternity.Core.Scene
             bool UsesColors = false;
             foreach (CinematicStage LoadedStage in ListStage)
             {
-                UsesFocus |= LoadedStage.ListCameraFocus.Count > 0;
-                UsesColors |= LoadedStage.ListColorGrade.Count > 0;
+                foreach (CinematicScene SceneTimeline in LoadedStage.WrittenScene.GetAllTimelines())
+                {
+                    UsesFocus |= SceneTimeline.ListCameraFocus.Count > 0;
+                    UsesColors |= SceneTimeline.ListColorGrade.Count > 0;
+                }
             }
 
             if (UsesFocus || UsesColors)
             {
                 StagePicture.Prepare(UsesFocus, UsesColors);
+            }
+        }
+
+        private void LoadNextStage(string NextScenePath)
+        {
+            if (!string.IsNullOrEmpty(NextScenePath) && GetLoadedStage(NextScenePath) == null)
+            {
+                ListStage.Add(LoadChainedStage(NextScenePath));
             }
         }
 
@@ -242,9 +327,19 @@ namespace ProjectEternity.Core.Scene
             if (Stage != null)
             {
                 Stage.ReleaseToWorld();
+                foreach (SceneAnswer PlayedAnswer in Stage.WrittenScene.GetAllAnswers())
+                {
+                    ListRememberedAnswer.Remove(PlayedAnswer.Name);
+                }
             }
 
             Stage = NextStage;
+            if (Stage.Scene != Stage.JoinedScene)
+            {
+                // It was played before, through answers the player can give again.
+                Stage.ShowScene(Stage.JoinedScene);
+            }
+
             Stage.TakeFromWorld();
             Scene = NextStage.Scene;
             PlayingScenePath = NextStage.ScenePath;
@@ -258,7 +353,7 @@ namespace ProjectEternity.Core.Scene
 
         public void PlayFrom(int StartFrame)
         {
-            ResetToFirstScene();
+            ShowFirstSceneFrom(StartFrame);
             SetFrame(StartFrame);
             StartAudioAt(Frame + StoryOffset);
             StartFramePlayback();
@@ -282,6 +377,7 @@ namespace ProjectEternity.Core.Scene
                 ActiveDialogue = FindDialogueAtFrame(false);
                 if (ActiveDialogue != null)
                 {
+                    OfferAnswers();
                     UpdateTimedDialogue(true);
                 }
             }
@@ -291,12 +387,13 @@ namespace ProjectEternity.Core.Scene
 
         public void ScrubTo(int TargetFrame)
         {
-            ResetToFirstScene();
+            ResetToFirstScene(ShownScene, ListShownAnswer, TargetFrame);
             SetFrame(TargetFrame);
             StartVideoAtFrame(true);
             ActiveDialogue = FindDialogueAtFrame(true);
             if (ActiveDialogue != null)
             {
+                OfferAnswers();
                 if (ActiveDialogue.WaitForConfirm)
                 {
                     DialoguePageIndex = 0;
@@ -322,13 +419,15 @@ namespace ProjectEternity.Core.Scene
         /// <summary>
         /// Shows a frame of a dialogue page's timeline. The pages before it are played through.
         /// </summary>
-        public void ScrubToPage(SceneDialogue Dialogue, int PageIndex, int PageFrame)
+        public void ScrubToPage(SceneDialogue PageDialogue, int PageIndex, int PageFrame)
         {
-            ResetToFirstScene();
+            SceneDialogue Dialogue = GetPlayedDialogue(ShownScene, PageDialogue);
+            ResetToFirstScene(ShownScene, ListShownAnswer, Dialogue.Frame);
             SetFrame(Dialogue.Frame);
             StartVideoAtFrame(true);
             ActiveDialogue = Dialogue;
             DialoguePageIndex = PageIndex;
+            OfferAnswers();
             StoryOffset = Stage.Motion.GetPageStoryFrame(Dialogue, PageIndex, 0) - Frame;
             PageMotion = Stage.Motion.GetPageSegment(DialoguePage);
             if (PageMotion != null)
@@ -346,10 +445,16 @@ namespace ProjectEternity.Core.Scene
         /// <summary>
         /// Plays the scene from a frame of a dialogue page's timeline.
         /// </summary>
-        public void PlayFromPage(SceneDialogue Dialogue, int PageIndex, int PageFrame)
+        public void PlayFromPage(SceneDialogue PageDialogue, int PageIndex, int PageFrame)
         {
-            ResetToFirstScene();
-            SetFrame(Dialogue.Frame);
+            int DialogueFrame = GetPlayedDialogue(ShownScene, PageDialogue).Frame;
+            ShowFirstSceneFrom(DialogueFrame);
+            SetFrame(DialogueFrame);
+            PlayPage(GetPlayedDialogue(Scene, PageDialogue), PageIndex, PageFrame);
+        }
+
+        private void PlayPage(SceneDialogue Dialogue, int PageIndex, int PageFrame)
+        {
             int StoryFrame = Stage.Motion.GetPageStoryFrame(Dialogue, PageIndex, PageFrame);
             if (Stage.Motion.GetPageSegment(Dialogue.ListPage[PageIndex]) == null)
             {
@@ -364,14 +469,118 @@ namespace ProjectEternity.Core.Scene
             UpdateAnimations(true);
         }
 
-        private void ResetToFirstScene()
+        /// <summary>
+        /// The dialogue of a played scene that shows the pages of a written one: an answer before it gives it another frame.
+        /// </summary>
+        private static SceneDialogue GetPlayedDialogue(CinematicScene PlayedScene, SceneDialogue PageDialogue)
+        {
+            foreach (SceneDialogue PlayedDialogue in PlayedScene.ListDialogue)
+            {
+                if (PlayedDialogue.ListPage == PageDialogue.ListPage)
+                {
+                    return PlayedDialogue;
+                }
+            }
+
+            return PageDialogue;
+        }
+
+        /// <summary>
+        /// Gets the answers of the dialogue on screen ready. The selected one is that an editor shows the scene through, or the first one.
+        /// </summary>
+        private void OfferAnswers()
+        {
+            ListOfferedAnswer = ActiveDialogue.GetOfferedAnswers(ListChosenAnswer, ListRememberedAnswer);
+            SelectedAnswerIndex = 0;
+            for (int A = 0; A < ListOfferedAnswer.Count; A++)
+            {
+                if (SetShownAnswer.Contains(ListOfferedAnswer[A]))
+                {
+                    SelectedAnswerIndex = A;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Whether the player has to choose an answer to the dialogue on screen.
+        /// </summary>
+        private bool AsksPlayer()
+        {
+            return ListOfferedAnswer.Count > 0 && !ListOfferedAnswer[0].Automatic;
+        }
+
+        /// <summary>
+        /// Shows the first scene through the answers before a frame. Those of the choices still to come are left to the player.
+        /// </summary>
+        private void ShowFirstSceneFrom(int StartFrame)
+        {
+            List<SceneGivenAnswer> ListGivenAnswer = new List<SceneGivenAnswer>();
+            CinematicScene PlayedScene = SceneRoute.CreateShownScene(ListStage[0].JoinedScene, SetShownAnswer, OpenAnswer, StartFrame, ListGivenAnswer, ListStoryAnswer);
+            ResetToFirstScene(PlayedScene, ListGivenAnswer, StartFrame);
+        }
+
+        private void ResetToFirstScene(CinematicScene PlayedScene, List<SceneGivenAnswer> ListGivenAnswer, int StartFrame)
         {
             Audio.StopAll();
+            ListChosenAnswer.Clear();
+            ListChosenAnswer.AddRange(SceneGivenAnswer.GetAnswersBefore(ListGivenAnswer, StartFrame));
             if (Stage != ListStage[0])
             {
                 ClearStage();
                 SetStage(ListStage[0]);
             }
+
+            ListRememberedAnswer.Clear();
+            ListRememberedAnswer.AddRange(ListStoryAnswer);
+            ShowScene(PlayedScene);
+        }
+
+        /// <summary>
+        /// Goes on with the scene as the answers of the player change it. What it already played is the same.
+        /// </summary>
+        private void ShowScene(CinematicScene PlayedScene)
+        {
+            if (Scene == PlayedScene)
+            {
+                return;
+            }
+
+            Stage.ShowScene(PlayedScene);
+            Scene = PlayedScene;
+            Array.Resize(ref ArrayDialogueHoldFramesAtCue, Stage.Motion.StoryLength);
+            foreach (SceneAnimation AnimationCue in Scene.ListAnimation)
+            {
+                // An animation that ends after the choice has another cue now, but goes on.
+                WorldAnimation PlayingAnimation;
+                if (AnimationCue.GetWrittenCue() != AnimationCue && RemovePlayingAnimation(AnimationCue.GetWrittenCue(), out PlayingAnimation))
+                {
+                    DicPlayingAnimation.Add(AnimationCue, PlayingAnimation);
+                }
+            }
+        }
+
+        private bool RemovePlayingAnimation(SceneAnimation WrittenCue, out WorldAnimation PlayingAnimation)
+        {
+            foreach (SceneAnimation PlayingCue in DicPlayingAnimation.Keys)
+            {
+                if (PlayingCue.GetWrittenCue() == WrittenCue)
+                {
+                    return DicPlayingAnimation.Remove(PlayingCue, out PlayingAnimation);
+                }
+            }
+
+            PlayingAnimation = null;
+            return false;
+        }
+
+        /// <summary>
+        /// Shows the first scene through these answers from the next scrub on; playing it still asks the choices after the frame it starts from. For an editor.
+        /// </summary>
+        public void ShowAnswers(HashSet<SceneAnswer> SetShownAnswer, SceneAnswer OpenAnswer)
+        {
+            this.SetShownAnswer = SetShownAnswer;
+            this.OpenAnswer = OpenAnswer;
+            ShownScene = SceneRoute.CreateShownScene(ListStage[0].JoinedScene, SetShownAnswer, OpenAnswer, int.MaxValue, ListShownAnswer, ListStoryAnswer);
         }
 
         private bool PlayNextScene()
@@ -601,11 +810,32 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// Moves the scene to the frame where the playing video ends, or to the next scene when the video ends this one.
+        /// Moves the scene to the next choice asked during the playing video. Without one, to the frame where the video ends, or to the next scene when the video ends this one.
         /// </summary>
         public void SkipVideo()
         {
             int VideoEndFrame = PlayingVideoCue.Frame + Convert.ToInt32(Math.Ceiling(PlayingVideo.Duration.TotalSeconds * Timeline.FramesPerSeconds));
+            int FirstFrame = Frame + 1;
+            if (ActiveDialogue != null && AsksPlayer() && ActiveDialogue.Frame == Frame)
+            {
+                FirstFrame = Frame;
+            }
+
+            SceneDialogue NextChoice = Scene.GetNextChoice(FirstFrame);
+            if (NextChoice != null && NextChoice.Frame < VideoEndFrame)
+            {
+                if (ActiveDialogue == NextChoice && DialoguePageIndex == NextChoice.ListPage.Count - 1)
+                {
+                    DialogueRevealFrames = FullDialogueRevealFrames;
+                    return;
+                }
+
+                Audio.StopAll();
+                SetFrame(NextChoice.Frame);
+                PlayPage(NextChoice, NextChoice.ListPage.Count - 1, 0);
+                return;
+            }
+
             StopVideo();
             if (VideoEndFrame >= Scene.FrameCount - 1)
             {
@@ -637,7 +867,11 @@ namespace ProjectEternity.Core.Scene
             MediaState VideoState = ScenePlayer.State;
             if (SceneClockHeld && VideoState == MediaState.Playing)
             {
-                ScenePlayer.Pause();
+                // Paused any sooner, a video that just started would show nothing.
+                if (ScenePlayer.LatestFramePosition >= VideoStartPosition)
+                {
+                    ScenePlayer.Pause();
+                }
             }
             else if (!SceneClockHeld && VideoState == MediaState.Paused)
             {
@@ -700,6 +934,8 @@ namespace ProjectEternity.Core.Scene
             WaitingForConfirm = DialogueCue.WaitForConfirm;
             DialogueStartupUpdates = 0;
             DialogueCanReveal = false;
+            OfferAnswers();
+            AnswerWaitFrames = 0;
             ShowDialoguePage(PageIndex, PageFrame, true);
         }
 
@@ -862,6 +1098,17 @@ namespace ProjectEternity.Core.Scene
                 return;
             }
 
+            if (ChoosingAnswer)
+            {
+                AnswerWaitFrames += ElapsedSeconds * Timeline.FramesPerSeconds;
+                if (ConfirmPressed && AnswerWaitFrames >= AnswerDelay)
+                {
+                    ChooseAnswer(SelectedAnswerIndex);
+                }
+
+                return;
+            }
+
             if (ConfirmPressed)
             {
                 Audio.PlaySound(ActiveDialogue.ConfirmSoundPath, ActiveDialogue.ConfirmSoundVolume);
@@ -869,13 +1116,9 @@ namespace ProjectEternity.Core.Scene
                 {
                     DialogueRevealFrames = FullDialogueRevealFrames;
                 }
-                else if (PageMotion != null && PageMotionFrames < PageMotion.Length)
-                {
-                    PageSkipSpeed = Math.Max(1, (PageMotion.Length - PageMotionFrames) / PageSkipDuration);
-                }
                 else
                 {
-                    ShowNextPage();
+                    LeavePage();
                 }
             }
             else
@@ -884,11 +1127,183 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
+        /// <summary>
+        /// Shows the next page, once the rest of this one's motion has quickly played.
+        /// </summary>
+        private void LeavePage()
+        {
+            if (PageMotion != null && PageMotionFrames < PageMotion.Length)
+            {
+                PageSkipSpeed = Math.Max(1, (PageMotion.Length - PageMotionFrames) / PageSkipDuration);
+            }
+            else
+            {
+                ShowNextPage();
+            }
+        }
+
+        /// <summary>
+        /// Moves the selection in the list of answers, from the last one back to the first.
+        /// </summary>
+        public void MoveAnswerSelection(int Step)
+        {
+            if (ChoosingAnswer)
+            {
+                int AnswerCount = ListOfferedAnswer.Count;
+                SelectedAnswerIndex = (SelectedAnswerIndex + Step + AnswerCount) % AnswerCount;
+            }
+        }
+
+        /// <summary>
+        /// Gives the player's answer to the dialogue on screen, counted among those offered. The scene goes on with it.
+        /// </summary>
+        public void ChooseAnswer(int AnswerIndex)
+        {
+            if (ChoosingAnswer)
+            {
+                SelectedAnswerIndex = AnswerIndex;
+                Audio.PlaySound(ActiveDialogue.ConfirmSoundPath, ActiveDialogue.ConfirmSoundVolume);
+                LeavePage();
+            }
+        }
+
+        /// <summary>
+        /// The answer shown at a point of the canvas; -1 when there is none.
+        /// </summary>
+        public int GetAnswerAt(Rectangle Canvas, Vector2 CanvasPoint)
+        {
+            if (!ChoosingAnswer || FreeCamera != null)
+            {
+                return -1;
+            }
+
+            return GetAnswerMenu().GetAnswerAt(Canvas, ListOfferedAnswer, CanvasPoint);
+        }
+
+        /// <summary>
+        /// One of the answers offered by the dialogue on screen.
+        /// </summary>
+        public SceneAnswer GetOfferedAnswer(int AnswerIndex)
+        {
+            return ListOfferedAnswer[AnswerIndex];
+        }
+
+        private SceneAnswerMenu GetAnswerMenu()
+        {
+            if (AnswerMenu == null)
+            {
+                AnswerMenu = new SceneAnswerMenu(Content);
+            }
+
+            return AnswerMenu;
+        }
+
+        private void GoOnWithAnswer()
+        {
+            SceneDialogue AskingDialogue = ActiveDialogue;
+            SceneAnswer GivenAnswer = ListOfferedAnswer[SelectedAnswerIndex];
+            EndDialogue();
+            GiveAnswer(AskingDialogue, GivenAnswer);
+        }
+
+        private void GiveAnswer(SceneDialogue AskingDialogue, SceneAnswer GivenAnswer)
+        {
+            ListChosenAnswer.Add(new SceneGivenAnswer(GivenAnswer, AskingDialogue.Frame));
+            ShowScene(SceneRoute.CreateAnsweredScene(Scene, AskingDialogue, GivenAnswer, OpenAnswer));
+            if (AnswerChosen != null)
+            {
+                AnswerChosen(this, EventArgs.Empty);
+            }
+        }
+
+        /// <summary>
+        /// Skips to the next choice of the scene and of those it chains to. False when the player has nothing left to answer: the scene can end.
+        /// </summary>
+        public bool SkipToChoice()
+        {
+            bool HasChoice = false;
+            foreach (CinematicStage LoadedStage in ListStage)
+            {
+                HasChoice |= LoadedStage.JoinedScene.GetNextChoice(0) != null;
+            }
+
+            if (!HasChoice)
+            {
+                return false;
+            }
+
+            int FirstFrame = Frame + 1;
+            if (ActiveDialogue != null && ListOfferedAnswer.Count > 0 && ActiveDialogue.Frame == Frame)
+            {
+                if (AsksPlayer() && DialoguePageIndex == ActiveDialogue.ListPage.Count - 1)
+                {
+                    DialogueRevealFrames = FullDialogueRevealFrames;
+                    return true;
+                }
+
+                FirstFrame = Frame;
+            }
+
+            Audio.StopAll();
+            SceneDialogue AskingDialogue = SkipToQuestion(FirstFrame);
+            for (int S = 0; S < ListStage.Count && AskingDialogue == null && !string.IsNullOrEmpty(Scene.NextScene.ScenePath); S++)
+            {
+                PlaceWorldCharactersAtEnd();
+                ClearStage();
+                SetStage(GetLoadedStage(Scene.NextScene.ScenePath));
+                Stage.StartFromWorld();
+                AskingDialogue = SkipToQuestion(0);
+            }
+
+            if (AskingDialogue == null)
+            {
+                return false;
+            }
+
+            SetFrame(AskingDialogue.Frame);
+            PlayPage(AskingDialogue, AskingDialogue.ListPage.Count - 1, 0);
+            return true;
+        }
+
+        /// <summary>
+        /// The next dialogue of the scene that leaves a choice to the player, once the answers the scene takes by itself before it are given; null when there is none.
+        /// </summary>
+        private SceneDialogue SkipToQuestion(int FirstFrame)
+        {
+            SceneDialogue AskingDialogue = Scene.GetNextChoice(FirstFrame);
+            while (AskingDialogue != null)
+            {
+                List<SceneAnswer> ListNextAnswer = AskingDialogue.GetOfferedAnswers(ListChosenAnswer, ListRememberedAnswer);
+                if (ListNextAnswer.Count > 0)
+                {
+                    if (!ListNextAnswer[0].Automatic)
+                    {
+                        return AskingDialogue;
+                    }
+
+                    if (ActiveDialogue != null)
+                    {
+                        EndDialogue();
+                    }
+
+                    GiveAnswer(AskingDialogue, ListNextAnswer[0]);
+                }
+
+                AskingDialogue = Scene.GetNextChoice(AskingDialogue.Frame + 1);
+            }
+
+            return null;
+        }
+
         private void ShowNextPage()
         {
             if (DialoguePageIndex + 1 < ActiveDialogue.ListPage.Count)
             {
                 ShowDialoguePage(DialoguePageIndex + 1, 0, true);
+            }
+            else if (ListOfferedAnswer.Count > 0)
+            {
+                GoOnWithAnswer();
             }
             else
             {
@@ -1294,7 +1709,7 @@ namespace ProjectEternity.Core.Scene
             {
                 if (StageObject.Placement.Name == ObjectName)
                 {
-                    InitialRotation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(StageObject.Placement.Yaw));
+                    InitialRotation = StageObject.Placement.GetPlacedRotation();
                     if (StageObject.WorldCharacter != null)
                     {
                         InitialRotation = StageObject.StartRotation;
@@ -1331,6 +1746,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public void ReloadPlacements()
         {
+            ShownScene = SceneRoute.CreateShownScene(ListStage[0].JoinedScene, SetShownAnswer, OpenAnswer, int.MaxValue, ListShownAnswer, ListStoryAnswer);
             Stage.ReloadPlacements();
         }
 
@@ -1402,7 +1818,7 @@ namespace ProjectEternity.Core.Scene
                     continue;
                 }
 
-                Animated3DModel Model = StageObject.Model;
+                IPosedModel Model = StageObject.Model;
                 DrawModelClip(StageObject, Frame);
                 Matrix World = GetModelWorld(StageObject, Frame, 0);
                 List<int> ListNodeIndex = Model.GetAttachedNodes(ListBoneName);
@@ -1431,11 +1847,7 @@ namespace ProjectEternity.Core.Scene
             {
                 if (StageObject.Placement.Name == ModelName)
                 {
-                    foreach (VisualEffectAnimation.EffectMaterial ModelMaterial in StageObject.Model.Definition.Materials)
-                    {
-                        ListMaterialName.Add(ModelMaterial.Name);
-                    }
-
+                    ListMaterialName.AddRange(StageObject.ListMaterialName);
                     break;
                 }
             }
@@ -2063,7 +2475,7 @@ namespace ProjectEternity.Core.Scene
 
                 DrawModelClip(ShadowObject, SampleFrame);
                 Matrix World = GetModelWorld(StageObject, SampleFrame, 0);
-                ShadowVolumes.Add(ShadowObject.Model, World, GetShadowDirection(ShadowCue, StageObject.Placement.LightingGroup, SampleFrame), World.Translation.Y - ShadowCue.Reach, ShadowCue.Darkness * Opacity);
+                ShadowVolumes.Add(ShadowObject.DrawnModel, World, GetShadowDirection(ShadowCue, StageObject.Placement.LightingGroup, SampleFrame), World.Translation.Y - ShadowCue.Reach, ShadowCue.Darkness * Opacity);
             }
         }
 
@@ -2091,21 +2503,21 @@ namespace ProjectEternity.Core.Scene
 
             ApplyModelMaterials(StageObject, SampleFrame);
             DrawModelClip(StageObject, SampleFrame);
-            StageObject.Model.SetTextureSeconds(IdleSeconds);
+            StageObject.DrawnModel.SetTextureSeconds(IdleSeconds);
             SceneLighting Lighting = GetGroupLighting(Placement.LightingGroup, SampleFrame);
-            if (StageObject.Model.Lighting != Lighting)
+            if (StageObject.DrawnModel.Lighting != Lighting)
             {
-                StageObject.Model.Lighting = Lighting;
+                StageObject.DrawnModel.Lighting = Lighting;
             }
 
             Matrix World = GetModelWorld(StageObject, SampleFrame, 0);
             if (UseModelDrawBatch)
             {
-                ModelDrawBatch.Add(StageObject.Model, ModelEffect, World, Opacity, OverShadows);
+                ModelDrawBatch.Add(StageObject.DrawnModel, ModelEffect, World, Opacity, OverShadows);
             }
             else
             {
-                StageObject.Model.Draw(Device, new GameTime(), ModelEffect, View, Projection, World, Opacity);
+                StageObject.DrawnModel.Draw(Device, new GameTime(), ModelEffect, View, Projection, World, Opacity);
             }
         }
 
@@ -2130,7 +2542,7 @@ namespace ProjectEternity.Core.Scene
             }
 
             Vector3 InitialPosition = CinematicScene.ReadVector(Placement.PositionText, Vector3.Zero);
-            Quaternion InitialRotation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(Placement.Yaw));
+            Quaternion InitialRotation = Placement.GetPlacedRotation();
             Matrix World = StageObject.ModelUnitScale * GetObjectTransform(Placement.Name, InitialPosition, InitialRotation, new Vector3(Placement.Scale), Frame);
             if (!string.IsNullOrEmpty(Placement.ParentModelName) && ParentDepth < Stage.ListStageModel.Count)
             {
@@ -2182,7 +2594,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         private void SetGestures(CinematicStageModel StageObject, float StoryFrame)
         {
-            Animated3DModel Model = StageObject.Model;
+            IPosedModel Model = StageObject.Model;
             float MotionFrame = StoryFrame + Convert.ToSingle(DialogueHoldFrames);
             bool LayerChanged = false;
             for (int G = 0; G < StageObject.ListGesture.Count; G++)
@@ -2212,7 +2624,7 @@ namespace ProjectEternity.Core.Scene
 
         private void SetModelClip(CinematicStageModel StageObject, float Frame)
         {
-            Animated3DModel Model = StageObject.Model;
+            IPosedModel Model = StageObject.Model;
             List<SceneModelClip> ListClip = StageObject.ListClip;
             // The clips of a stage model start and end on story frames.
             float StoryFrame = GetStoryFrame(Frame);
@@ -2265,7 +2677,7 @@ namespace ProjectEternity.Core.Scene
         private void SetBlendedClipPose(CinematicStageModel StageObject, int ActiveClipIndex, float MotionFrame)
         {
             List<SceneModelClip> ListClip = StageObject.ListClip;
-            Animated3DModel Model = StageObject.Model;
+            IPosedModel Model = StageObject.Model;
             int FirstBlendIndex = ActiveClipIndex;
             while (FirstBlendIndex > 0)
             {
@@ -2342,12 +2754,12 @@ namespace ProjectEternity.Core.Scene
             return Frame >= Clip.Frame && (Clip.EndFrame < 0 || Frame < Clip.EndFrame) && HasClip(StageObject.Model, Clip.Clip);
         }
 
-        private static double GetSceneClipTime(Animated3DModel Model, SceneModelClip Clip, float ClipFrame)
+        private static double GetSceneClipTime(IPosedModel Model, SceneModelClip Clip, float ClipFrame)
         {
             return GetClipTime(Model, Clip.Clip, Clip.GetClipFrame(ClipFrame) / Timeline.FramesPerSeconds, Clip.Loop);
         }
 
-        private static bool HasClip(Animated3DModel Model, string Clip)
+        private static bool HasClip(IPosedModel Model, string Clip)
         {
             foreach (string AvailableClip in Model.AnimationNames)
             {
@@ -2360,7 +2772,7 @@ namespace ProjectEternity.Core.Scene
             return false;
         }
 
-        private static double GetClipTime(Animated3DModel Model, string Clip, double Seconds, bool Loop)
+        private static double GetClipTime(IPosedModel Model, string Clip, double Seconds, bool Loop)
         {
             double Duration = Model.AnimationDuration(Clip);
             if (Loop && Duration > 0)
@@ -2383,9 +2795,9 @@ namespace ProjectEternity.Core.Scene
             float StoryFrame = GetStoryFrame(Frame);
             bool MouthOpen = StageObject.ListMouthTexture.Count > 0 && IsMouthOpen(StageObject.Placement.Name, Frame);
             bool MaterialSamplesChanged = false;
-            for (int M = 0; M < StageObject.Model.Definition.Materials.Count; M++)
+            for (int M = 0; M < StageObject.ListMaterialName.Count; M++)
             {
-                string MaterialName = StageObject.Model.Definition.Materials[M].Name;
+                string MaterialName = StageObject.ListMaterialName[M];
                 string MaterialSlot = M.ToString(CultureInfo.InvariantCulture);
                 bool ReplaceOpacity = Scene.SampleOpacity(StageObject.Placement.Name, Frame, out float MaterialOpacity, MaterialName, MaterialSlot);
                 bool HasUvOffset = Scene.SampleMaterialUv(StageObject.Placement.Name, MaterialName, MaterialSlot, Frame, out Vector2 TextureOffset);
@@ -2600,7 +3012,7 @@ namespace ProjectEternity.Core.Scene
                 if (StagePlacement.Name == PointLightCue.PositionNode)
                 {
                     Vector3 InitialPosition = CinematicScene.ReadVector(StagePlacement.PositionText, Vector3.Zero);
-                    Quaternion InitialRotation = Quaternion.CreateFromAxisAngle(Vector3.Up, MathHelper.ToRadians(StagePlacement.Yaw));
+                    Quaternion InitialRotation = StagePlacement.GetPlacedRotation();
                     Matrix World = GetObjectTransform(StagePlacement.Name, InitialPosition, InitialRotation, new Vector3(StagePlacement.Scale), Frame);
                     return Vector3.Transform(Position, World);
                 }
@@ -2814,6 +3226,10 @@ namespace ProjectEternity.Core.Scene
             if (PortraitAnimation != null)
             {
                 PortraitAnimation.DrawPortrait(g, Canvas, SpriteEffects.None);
+            }
+            if (ChoosingAnswer)
+            {
+                GetAnswerMenu().Draw(g, Canvas, ListOfferedAnswer, SelectedAnswerIndex);
             }
         }
 

@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly int DistanceFeet;
         // The spell whose zone goes there instead of the chooser, as an orb it rolls (MovingZoneRules). Null when the chooser goes there itself.
         public readonly ActiveSpell MovedSpell;
+        // The creature that moves instead of the chooser, the whole distance in the direction of the space (EncounterChosenMovement). Null when the chooser goes there itself.
+        public readonly PlayerCharacter MovedCreature;
         // The chooser must see the space, as one it teleports to.
         public readonly bool NeedsSight;
         public bool Answered;
@@ -34,6 +36,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : this(Chooser, Prompt, Origin, DistanceFeet, false)
         {
             this.MovedSpell = MovedSpell;
+        }
+
+        public SpaceChoice(PlayerCharacter Chooser, string Prompt, Vector3 Origin, int DistanceFeet, PlayerCharacter MovedCreature)
+            : this(Chooser, Prompt, Origin, DistanceFeet, false)
+        {
+            this.MovedCreature = MovedCreature;
+        }
+
+        // The creature that takes the space.
+        public PlayerCharacter GetMover()
+        {
+            if (MovedCreature != null)
+            {
+                return MovedCreature;
+            }
+
+            return Chooser;
+        }
+
+        // Where the creature ends when the point is chosen: at the point, or the whole distance toward it for a creature that is moved.
+        public Vector3 GetDestination(Vector3 Point)
+        {
+            if (MovedCreature == null)
+            {
+                return Point;
+            }
+
+            Vector3 Direction = Point - Origin;
+            Direction.Z = 0f;
+            if (Direction.LengthSquared() < .01f)
+            {
+                return Origin;
+            }
+
+            return Origin + Vector3.Normalize(Direction) * PracticeMath.ToUnits(DistanceFeet);
         }
 
         public void Choose(Vector3 Destination)

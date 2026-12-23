@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.IO;
+using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.Core.Scene
 {
@@ -21,6 +22,19 @@ namespace ProjectEternity.Core.Scene
         public override float GetValue()
         {
             return _Roll;
+        }
+
+        public override Vector4 SamplePose(SceneMotion Motion, float StoryFrame)
+        {
+            return new Vector4(Motion.GetCameraRoll(_CameraName, StoryFrame), 0, 0, 0);
+        }
+
+        public override SceneMovingKey CreateKeyTo(Vector4 Pose)
+        {
+            SceneCameraRoll CreatedKey = new SceneCameraRoll();
+            CreatedKey.CameraName = _CameraName;
+            CreatedKey.Roll = Pose.X;
+            return CreatedKey;
         }
 
         public override void Load(BinaryReader BR)

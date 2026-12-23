@@ -13,9 +13,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly List<DarkCloud2Townsperson> ListTownsperson;
 
+        /// <summary>
+        /// The names of everyone, those who never join the party too.
+        /// </summary>
+        private readonly Dictionary<int, string> DicNameByNumber;
+
         public DarkCloud2Townspeople(List<string> ListLoadError)
         {
             ListTownsperson = new List<DarkCloud2Townsperson>();
+            DicNameByNumber = new Dictionary<int, string>();
             string FilePath = BrightSky2Content.DataPath + FileName;
             if (!File.Exists(FilePath))
             {
@@ -25,6 +31,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(FilePath))))
             {
+                if (ActiveStatement.Tag == "NPC_INFO")
+                {
+                    DicNameByNumber[ActiveStatement.GetInteger(0)] = ActiveStatement.GetText(1);
+                }
+
                 if (ActiveStatement.Tag != "NPC_INFO" || ActiveStatement.ListArgument.Count < 11 || ActiveStatement.GetInteger(10) == 0)
                 {
                     continue;
@@ -42,6 +53,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 ListTownsperson.Add(NewTownsperson);
             }
+        }
+
+        /// <summary>
+        /// GetNPCName: empty for a number without anyone.
+        /// </summary>
+        public string GetName(int Number)
+        {
+            string Name;
+            if (DicNameByNumber.TryGetValue(Number, out Name))
+            {
+                return Name;
+            }
+
+            return string.Empty;
         }
 
         /// <summary>

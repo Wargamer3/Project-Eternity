@@ -73,6 +73,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
+        // The body of the party loaded from the save. Null when it hasn't joined.
+        public PlayerCharacter GetSavedCharacter(Guid CharacterSaveId)
+        {
+            foreach (PartyMember ActiveMember in Roster)
+            {
+                if (ActiveMember.Body != null && ActiveMember.Body.CharacterSaveId == CharacterSaveId)
+                {
+                    return ActiveMember.Body;
+                }
+            }
+
+            return null;
+        }
+
         public PartyMember Find(string Id)
         {
             for (int R = 0; R < Roster.Count; R++)

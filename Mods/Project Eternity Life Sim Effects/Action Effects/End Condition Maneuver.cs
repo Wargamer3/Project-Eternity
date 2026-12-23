@@ -33,6 +33,13 @@
                 }
             }
 
+            if (BattleCondition.Listed(EndedCondition.Flag, ConditionRules.InteractionLowersValueFlag) && EndedCondition.Value > 1)
+            {
+                EndedCondition.Value--;
+                Fight.Report(new CombatLogLine().AddCombatant(Character).AddText("'s ").AddCondition(EndedCondition.Name).AddText(" goes down to ").AddNumber(EndedCondition.Value).AddText("."));
+                return;
+            }
+
             EndedCondition.InteractionsToEnd--;
             if (EndedCondition.InteractionsToEnd <= 0)
             {

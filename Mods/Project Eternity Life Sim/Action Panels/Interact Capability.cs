@@ -24,7 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Target.PrepareCapabilityActivation(Capability);
             Capability.ActivateFromMenu();
-            RemoveAllSubActionPanels();
+            CloseMenus();
         }
 
         public override void DoUpdate(GameTime gameTime)

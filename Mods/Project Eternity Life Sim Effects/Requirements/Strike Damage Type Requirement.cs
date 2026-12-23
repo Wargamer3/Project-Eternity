@@ -32,7 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override bool CanActivatePassive()
         {
             StrikeRoll Roll = Params.BattleContext.Roll;
-            if (Roll.Weapon != null && DamageTypeGroups.CoversAny(_DamageTypes, Roll.Weapon.DamageType))
+            if (Roll.Weapon != null && DamageTypeGroups.CoversAny(_DamageTypes, Roll.DamageType))
             {
                 return true;
             }

@@ -20,10 +20,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListNextChoice.Clear();
             AddChoiceToCurrentPanel(new ActionPanelPracticeStride(Owner, MapManager, ListActionMenuChoice));
             AddChoiceToCurrentPanel(new ActionPanelPracticeStrike(Owner, MapManager, ListActionMenuChoice));
-            string Versatile = VersatileChoice();
-            if (!string.IsNullOrEmpty(Versatile))
+            foreach (string VersatileType in GetVersatileTypes())
             {
-                AddChoiceToCurrentPanel(new ActionPanelPracticeTypedStrike(Owner, MapManager, ListActionMenuChoice, Versatile));
+                AddChoiceToCurrentPanel(new ActionPanelPracticeTypedStrike(Owner, MapManager, ListActionMenuChoice, VersatileType));
             }
 
             AddChoiceToCurrentPanel(new ActionPanelPracticeEndTurn(Owner, MapManager, ListActionMenuChoice));
@@ -62,14 +61,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.EndKeys();
         }
 
-        string VersatileChoice()
+        private List<string> GetVersatileTypes()
         {
             if (Owner.Session == null || Owner.Session.Practice == null || Owner.Session.Practice.Fighter == null)
             {
-                return null;
+                return new List<string>();
             }
 
-            return PracticeMath.VersatileOffer(Owner.Session.Practice.Fighter, Owner.Session.Practice.Fighter.Combat.EquippedWeapon());
+            return PracticeMath.GetVersatileTypes(Owner.Session.Practice.Fighter, Owner.Session.Practice.Fighter.Combat.EquippedWeapon());
         }
 
         void Watch()

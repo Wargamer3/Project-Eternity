@@ -15,13 +15,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int HandLoweredFrames = 3;
         private const int HandPressingFrames = 12;
         private const int HandCycleFrames = 38;
+        //The outer pieces have a transparent column where they touch the middle one, it would leave a visible line.
+        private const int JointWidth = 2;
 
         private static readonly Vector2 LeftPosition = new Vector2(0, 389);
-        private static readonly Vector2 LeftSize = new Vector2(462, 332);
-        private static readonly Vector2 MiddlePosition = new Vector2(460.781f, 389);
-        private static readonly Vector2 MiddleSize = new Vector2(562, 332);
-        private static readonly Vector2 RightPosition = new Vector2(1020.7f, 389);
-        private static readonly Vector2 RightSize = new Vector2(183, 332);
+        private static readonly Vector2 LeftSize = new Vector2(460, 332);
+        private static readonly Vector2 MiddlePosition = new Vector2(460, 389);
+        private static readonly Vector2 MiddleSize = new Vector2(562.7f, 332);
+        private static readonly Vector2 RightPosition = new Vector2(1022.7f, 389);
+        private static readonly Vector2 RightSize = new Vector2(181, 332);
         private static readonly Vector2 NamePosition = new Vector2(375, 495);
         private static readonly Vector2 TextPosition = new Vector2(400, 534);
         private static readonly Vector2 HandCenter = new Vector2(1060, 640);
@@ -49,9 +51,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void Draw(CustomSpriteBatch g, Vector2 Position, Vector2 Scale, string SpeakerName, string Text, int VisibleCharacterCount, Color Tint, float Depth)
         {
-            DrawPiece(g, Left, Position + LeftPosition * Scale, LeftSize * Scale, Tint, Depth);
-            DrawPiece(g, Middle, Position + MiddlePosition * Scale, MiddleSize * Scale, Tint, Depth);
-            DrawPiece(g, Right, Position + RightPosition * Scale, RightSize * Scale, Tint, Depth);
+            Rectangle LeftSource = new Rectangle(0, 0, Left.Width - JointWidth, Left.Height);
+            Rectangle RightSource = new Rectangle(JointWidth, 0, Right.Width - JointWidth, Right.Height);
+            DrawPiece(g, Left, LeftSource, Position + LeftPosition * Scale, LeftSize * Scale, Tint, Depth);
+            DrawPiece(g, Middle, Middle.Bounds, Position + MiddlePosition * Scale, MiddleSize * Scale, Tint, Depth);
+            DrawPiece(g, Right, RightSource, Position + RightPosition * Scale, RightSize * Scale, Tint, Depth);
 
             float TextDepth = Math.Max(0, Depth - 0.001f);
             float FontScale = LineHeight / TextFont.LineSpacing;
@@ -79,10 +83,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.Draw(HandImage, Position + HandCenter * Scale, null, Tint, 0, HandOrigin, Scale, SpriteEffects.None, Math.Max(0, Depth - 0.001f));
         }
 
-        private static void DrawPiece(CustomSpriteBatch g, Texture2D PieceImage, Vector2 PiecePosition, Vector2 PieceSize, Color Tint, float Depth)
+        private static void DrawPiece(CustomSpriteBatch g, Texture2D PieceImage, Rectangle PieceSource, Vector2 PiecePosition, Vector2 PieceSize, Color Tint, float Depth)
         {
-            Vector2 PieceScale = PieceSize / new Vector2(PieceImage.Width, PieceImage.Height);
-            g.Draw(PieceImage, PiecePosition, null, Tint, 0, Vector2.Zero, PieceScale, SpriteEffects.None, Depth);
+            Vector2 PieceScale = PieceSize / new Vector2(PieceSource.Width, PieceSource.Height);
+            g.Draw(PieceImage, PiecePosition, PieceSource, Tint, 0, Vector2.Zero, PieceScale, SpriteEffects.None, Depth);
         }
 
         private Texture2D GetHandImage(double ConfirmWaitFrames)

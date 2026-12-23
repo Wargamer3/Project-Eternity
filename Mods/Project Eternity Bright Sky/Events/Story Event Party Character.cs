@@ -67,6 +67,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Player.Motion.SetTime(Time);
         }
 
+        public override void SetMotionStep(float StepRate)
+        {
+            Player.Motion.StepRate = StepRate;
+        }
+
         public override bool CheckMotionEnd()
         {
             return Player.Motion.CheckMotionEnd();

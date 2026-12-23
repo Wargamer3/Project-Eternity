@@ -95,9 +95,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void OfferReaction()
         {
-            if (!Fight.HasReaction(HelpedCreature, OfferedReaction.ReactionName) || !CanUseOfferedReaction()
+            if (!OfferedReaction.IsAvailable(Fight) || !CanUseOfferedReaction()
                 || (OverworldEncounter.GetManualUser(HelpedCreature) == null && !OfferedReaction.IsWorthAI(Fight, LifeSimRequirement.AllyReactionBenefitRequirementName, Trigger)))
             {
+                return;
+            }
+
+            if (OfferedReaction.ActsWithoutReaction)
+            {
+                UseOfferedReaction(null);
                 return;
             }
 
@@ -115,11 +121,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Once it used one, it is asked about no other.
         private void UseOfferedReaction(PlayerCharacter CastTarget)
         {
-            if (OfferedReaction.IsKept() && CanUseOfferedReaction() && Fight.SpendReaction(HelpedCreature, OfferedReaction.ReactionName))
+            if (OfferedReaction.IsKept() && CanUseOfferedReaction() && OfferedReaction.Spend(Fight))
             {
                 EncounterSequence ReactionCast = OfferedReaction.Activate(Fight, LifeSimRequirement.AllyReactionBenefitRequirementName, Trigger, CastTarget);
                 ReactionFollowUp = new EncounterReactionFollowUp(Fight, OfferedReaction, CastTarget, ReactionCast);
-                NextReactionIndex = ListReaction.Count;
+                if (!OfferedReaction.ActsWithoutReaction)
+                {
+                    NextReactionIndex = ListReaction.Count;
+                }
             }
         }
 

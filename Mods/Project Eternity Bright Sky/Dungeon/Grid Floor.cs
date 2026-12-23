@@ -31,6 +31,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The collision grid reaches past the floor's by the two rings of border trees.
         /// </summary>
         private const int BorderCellCount = 2;
+        private const int ShiftJisCodePage = 932;
 
         /// <summary>
         /// Where d01's floor start (program 1010) puts the player: the event's frame stands on the way in part (_GET_DUN_WORLD_COORD kind 2),
@@ -52,8 +53,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string EnglishVacancyPieceStart = "npclive1";
         private const string PositionAttribute = "POSITION";
 
+        /// <summary>
+        /// How far behind what a photo shows a subject still counts.
+        /// </summary>
+        private const float SubjectDepth = 10f;
+
         public readonly GridFloorGenerator Generator;
         public readonly GridMapScript Map;
+
+        /// <summary>
+        /// The sky pack the map may have beside it, such as map/g/g03/g03.sky.
+        /// </summary>
+        public readonly string SkyPath;
         public readonly DungeonCollision Collision;
         public readonly DungeonCollision CameraCollision;
         public readonly List<PlacedPartModel> ListPlacedModel;
@@ -66,9 +77,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<PlacedPartModel> ListBlendedModel;
 
         /// <summary>
+        /// The models in view with materials the game subtracts, and what turns the screen over around them.
+        /// </summary>
+        private readonly List<PlacedPartModel> ListSubtractedModel;
+        private readonly ScreenInversion SubtractionInversion;
+
+        /// <summary>
         /// The event boxes of the placed templates, such as each way on's gate (event 300).
         /// </summary>
         public readonly List<GridPlacedEvent> ListEvent;
+
+        /// <summary>
+        /// What Max's camera takes ideas from.
+        /// </summary>
+        private readonly List<GridPlacedSubject> ListSubject;
         public readonly List<GridPlacedSound> ListSound;
 
         /// <summary>
@@ -86,6 +108,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public Vector3 WayInPosition;
         public float WayInRotation;
+        public string WayInPartName;
 
         /// <summary>
         /// The pieces of a finished map with motions of their own (TYPE 3), such as the train's engine.
@@ -127,6 +150,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Dictionary<string, GridMapTextures> DicTexturesByPath;
         private readonly List<string> ListTexturesPath;
         private readonly int Hour;
+
+        /// <summary>
+        /// The hour the clocks and the night lights of the map follow.
+        /// </summary>
+        private int CurrentHour;
+
+        /// <summary>
+        /// What the materials of a model with coloured frames look like in all its places: the game's pieces of one model share its frames, so an
+        /// animation that colours one colours them all.
+        /// </summary>
+        private readonly Dictionary<string, Dictionary<int, ModelMaterialSample>> DicSharedSampleByPath;
+        private readonly List<string> ListColoredModelPath;
         private readonly float ShownDistance;
         private readonly Dictionary<string, Animated3DModel> DicModelByPath;
         private readonly Dictionary<string, DungeonCollisionMesh> DicMeshByPath;
@@ -156,6 +191,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Collision.IsGroundTwoSided = true;
             CameraCollision = new DungeonCollision(-BorderCellCount * CellWidth, -BorderCellCount * CellDepth, CellSize, ColumnCount, RowCount);
             ReadPaintedMaterials();
+            SetStart();
 
             for (int R = 0; R < Generator.GridHeight; ++R)
             {
@@ -165,6 +201,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (ActiveCell.Part < 0 || ActiveCell.Part >= Generator.ListPartsInfo.Count)
                     {
                         continue;
+                    }
+
+                    // The Ocean's Roar Cave has no closed door for some of its rooms: they stay open rather than leave a hole in the floor.
+                    if ((ActiveCell.Kind & GridPartsInfo.KindClosed) != 0 && Map.GetTemplate(Generator.ListPartsInfo[ActiveCell.Part].Name) == null)
+                    {
+                        Generator.UnlockRoom(ActiveCell);
                     }
 
                     PlaceTemplate(g, Content, Generator.ListPartsInfo[ActiveCell.Part].Name, C, R);
@@ -187,8 +229,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 PlaceMountain(g, Content);
             }
-
-            SetStart();
         }
 
         /// <summary>
@@ -209,6 +249,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Room.AddedMapName != string.Empty)
             {
                 AddMap(Room.AddedMapFolder, Room.AddedMapName);
+            }
+
+            foreach (string DistrictFolder in Room.ArrayDistrictFolder)
+            {
+                AddDistrict(DistrictFolder);
             }
 
             Map.SetHour(Hour);
@@ -240,7 +285,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             foreach (GridMapAnimation ActiveAnimation in Map.ListAnimation)
             {
-                AddAnimation(ActiveAnimation);
+                if (!ActiveAnimation.IsOfTemplate)
+                {
+                    AddAnimation(ActiveAnimation);
+                    continue;
+                }
+
+                foreach (GridMapPlacedPart ActivePart in Map.ListPlacedPart)
+                {
+                    if (ActivePart.TemplateName == ActiveAnimation.PartName)
+                    {
+                        AddAnimation(new GridMapAnimation(ActiveAnimation, ActivePart.Name));
+                    }
+                }
             }
         }
 
@@ -261,7 +318,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             RiverView = null;
             ListGroundModel = new List<PlacedPartModel>();
             ListBlendedModel = new List<PlacedPartModel>();
+            ListSubtractedModel = new List<PlacedPartModel>();
+            SubtractionInversion = new ScreenInversion(g);
             ListEvent = new List<GridPlacedEvent>();
+            ListSubject = new List<GridPlacedSubject>();
             ListSound = new List<GridPlacedSound>();
             ListHealingPoint = new List<Vector3>();
             ListMissingPath = new List<string>();
@@ -271,6 +331,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListRoomPartName = new List<string>();
             ListCharacterPiece = new List<GridRoomPiece>();
             ListAnimation = new List<GridMapAnimation>();
+            DicSharedSampleByPath = new Dictionary<string, Dictionary<int, ModelMaterialSample>>();
+            ListColoredModelPath = new List<string>();
             ListAnimatedModel = new List<PlacedPartModel>();
             ListAnimatedWorld = new List<Matrix>();
             ListModelPack = new List<GridModelPack>();
@@ -283,10 +345,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StartFacing = 0f;
             WayInPosition = Vector3.Zero;
             WayInRotation = 0f;
+            WayInPartName = string.Empty;
             this.Generator = Generator;
 
             Map = ReadMap(FloorFolder, FloorName);
+            SkyPath = FloorFolder + "/" + FloorName + BrightSky2Content.SkyExtension;
             this.Hour = Map.GetShownHour(Hour);
+            CurrentHour = this.Hour;
             AddPacks(Map, ModelPackPath);
             AddTextures(FloorFolder, FloorName);
         }
@@ -332,6 +397,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Map.AddTemplates(AddedMap);
             AddPacks(AddedMap, BrightSky2Content.GetFloorModelPackPath(AddedMapFolder, AddedMapName));
             AddTextures(AddedMapFolder, AddedMapName);
+        }
+
+        /// <summary>
+        /// A map shown together with the room's: its parts and models, and the event boxes of the .cfg beside it.
+        /// </summary>
+        private void AddDistrict(string DistrictFolder)
+        {
+            string DistrictName = Path.GetFileName(DistrictFolder);
+            GridMapScript District = ReadMap(DistrictFolder, DistrictName);
+            Map.AddDistrict(District, DistrictName);
+            AddPacks(District, BrightSky2Content.GetFloorModelPackPath(DistrictFolder, DistrictName));
+            AddTextures(DistrictFolder, DistrictName);
         }
 
         private void AddTextures(string MapFolder, string MapName)
@@ -437,11 +514,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int PackIndex;
             GetModelType(Piece.ModelName, out PackIndex);
             string ModelPath = GetModelPath(PackIndex, Piece.ModelName);
-            foreach (Node ActiveNode in ModelRoot.Load(ModelPath).LogicalNodes)
+            foreach (Node ActiveNode in LoadModelRoot(ModelPath).LogicalNodes)
             {
                 if (GetFrameName(ActiveNode.Name) == NewAnimation.FrameName)
                 {
                     AnimatedModel.AddSwitchNode(NewAnimation.FrameName, ActiveNode.LogicalIndex, ActiveNode.LocalMatrix);
+                    if (IsColoring(NewAnimation))
+                    {
+                        AnimatedModel.SetObjectMaterials(NewAnimation.FrameName, DungeonModelNodes.GetMaterialIndices(ActiveNode));
+                    }
                 }
             }
 
@@ -476,6 +557,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Map.SetHour(NewHour);
             int ShownHour = Map.GetShownHour(NewHour);
+            CurrentHour = ShownHour;
             foreach (GridRoomPart ActivePart in DicRoomPart.Values)
             {
                 foreach (GridRoomPiece ActivePiece in ActivePart.ListPiece)
@@ -504,7 +586,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             for (int A = 0; A < ListAnimation.Count; ++A)
             {
-                ListAnimation[A].Step();
+                ListAnimation[A].Step(CurrentHour);
                 Vector3 Value = ListAnimation[A].GetValue();
                 switch (ListAnimation[A].ValueKind)
                 {
@@ -526,6 +608,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                             ListAnimatedModel[A].SetObjectScale(ListAnimation[A].FrameName, Value);
                         }
 
+                        break;
+
+                    case GridMapAnimation.ValueKinds.Color:
+                        ListAnimatedModel[A].SetObjectColor(ListAnimation[A].FrameName, Value);
+                        break;
+
+                    case GridMapAnimation.ValueKinds.Alpha:
+                        ListAnimatedModel[A].SetObjectAlpha(ListAnimation[A].FrameName, Value.X);
                         break;
                 }
             }
@@ -570,6 +660,54 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The name of the template a part a script holds by its number was made from, or empty.
+        /// </summary>
+        public string GetRoomPartTemplateName(int PartNumber)
+        {
+            if (PartNumber < 0 || PartNumber >= ListRoomPartName.Count)
+            {
+                return string.Empty;
+            }
+
+            return DicRoomPart[ListRoomPartName[PartNumber]].TemplateName;
+        }
+
+        /// <summary>
+        /// The model of a piece a script or a monster takes a frame of (CFrame::SearchFrame: the first of that name), and where the frame stands in its
+        /// parent; null when the piece is not drawn or has no such frame.
+        /// </summary>
+        public PlacedPartModel GetFrameModel(GridRoomPiece RoomPiece, string FrameName, out Vector3 OwnPosition)
+        {
+            OwnPosition = Vector3.Zero;
+            PlacedPartModel PieceModel;
+            if (!DicPlacedByPiece.TryGetValue(GetRoomPieceKey(RoomPiece.Part.Name, RoomPiece.Piece.Name), out PieceModel))
+            {
+                return null;
+            }
+
+            int PackIndex;
+            GetModelType(RoomPiece.Piece.ModelName, out PackIndex);
+            DungeonModelNodes Nodes = DungeonModelNodes.Get(GetModelPath(PackIndex, RoomPiece.Piece.ModelName), null);
+            for (int N = 0; N < Nodes.ListName.Count; ++N)
+            {
+                if (GetFrameName(Nodes.ListName[N]) != FrameName)
+                {
+                    continue;
+                }
+
+                OwnPosition = new Vector3(Nodes.ListLocal[N].Translation.X, Nodes.ListLocal[N].Translation.Y, Nodes.ListLocal[N].Translation.Z);
+                if (!PieceModel.HasSwitchObject(FrameName))
+                {
+                    PieceModel.AddSwitchNode(FrameName, Nodes.ListIndex[N], Nodes.ListLocal[N]);
+                }
+
+                return PieceModel;
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Puts the pieces a script moved where they are now: the drawn ones' models, and the triangles of the collision ones that are shown.
         /// </summary>
         public void PlaceRoomPart(GridRoomPart RoomPart)
@@ -577,6 +715,51 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             foreach (GridRoomPiece ActivePiece in RoomPart.ListPiece)
             {
                 PlaceRoomPiece(ActivePiece);
+            }
+        }
+
+        /// <summary>
+        /// The parts a fixed camera looks through are not drawn while the view is from it.
+        /// </summary>
+        public void ClearCameraWay(Vector3 CameraPosition)
+        {
+            foreach (GridRoomPart ActivePart in DicRoomPart.Values)
+            {
+                bool IsInWay = ActivePart.GroupName != string.Empty && Map.IsGroupHidden(ActivePart.GroupName, CameraPosition);
+                if (IsInWay != ActivePart.IsInCameraWay)
+                {
+                    ActivePart.IsInCameraWay = IsInWay;
+                    PlaceRoomPart(ActivePart);
+                }
+            }
+        }
+
+        /// <summary>
+        /// _SET_MAPOBJ_SHOW: a part of the room, or one of its pieces, whichever the room has.
+        /// </summary>
+        public void ShowRoomPart(string PartName, bool IsShown)
+        {
+            GridRoomPart RoomPart = GetRoomPart(PartName);
+            if (RoomPart != null)
+            {
+                RoomPart.IsShown = IsShown;
+                PlaceRoomPart(RoomPart);
+            }
+        }
+
+        public void ShowRoomPiece(string PartName, string PieceName, bool IsShown)
+        {
+            GridRoomPart RoomPart = GetRoomPart(PartName);
+            if (RoomPart == null)
+            {
+                return;
+            }
+
+            GridRoomPiece RoomPiece = RoomPart.GetPiece(PieceName);
+            if (RoomPiece != null)
+            {
+                RoomPiece.IsShown = IsShown;
+                PlaceRoomPiece(RoomPiece);
             }
         }
 
@@ -642,11 +825,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (RoomPiece.IsDrawn && PieceModel != null)
             {
                 PlacedModel = new PlacedPartModel(PieceModel, RoomPiece.GetWorld(), RoomPiece.Part.Position);
-                if (RoomPiece.Piece.ListMaterial.Count > 0)
-                {
-                    PlacedModel.DicMaterialSample = GetPieceSamples(PieceModel, ModelPath, RoomPiece.Piece, null, Vector3.One);
-                }
-
+                SetPlacedSamples(PlacedModel, ModelPath, RoomPiece.Piece);
                 DicPlacedByPiece.Add(PieceKey, PlacedModel);
                 ListPlacedModel.Add(PlacedModel);
             }
@@ -665,7 +844,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             PlaceTemplate(Device, Content, TemplateName, PlacedName, EditPart.GetWorld(), 0, 0);
             foreach (GridMapAnimation ActiveAnimation in Map.ListAnimation)
             {
-                if (ActiveAnimation.PartName == TemplateName)
+                if (ActiveAnimation.IsOfTemplate && ActiveAnimation.PartName == TemplateName)
                 {
                     AddAnimation(new GridMapAnimation(ActiveAnimation, PlacedName));
                 }
@@ -696,17 +875,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The placed part of that name is the ground the river cuts through.
+        /// The river cuts through every part of that template: the garden of the palace also has its ground among the map's own parts.
         /// </summary>
-        public void SetGroundPart(string PlacedName)
+        public void SetGroundTemplate(string TemplateName)
         {
-            foreach (GridRoomPiece ActivePiece in GetRoomPart(PlacedName).ListPiece)
+            foreach (GridRoomPart ActivePart in DicRoomPart.Values)
             {
-                PlacedPartModel GroundModel;
-                if (DicPlacedByPiece.TryGetValue(GetRoomPieceKey(PlacedName, ActivePiece.Piece.Name), out GroundModel))
+                if (ActivePart.TemplateName != TemplateName)
                 {
-                    ListPlacedModel.Remove(GroundModel);
-                    ListGroundModel.Add(GroundModel);
+                    continue;
+                }
+
+                foreach (GridRoomPiece ActivePiece in ActivePart.ListPiece)
+                {
+                    PlacedPartModel GroundModel;
+                    if (DicPlacedByPiece.TryGetValue(GetRoomPieceKey(ActivePart.Name, ActivePiece.Piece.Name), out GroundModel) && ListPlacedModel.Remove(GroundModel))
+                    {
+                        ListGroundModel.Add(GroundModel);
+                    }
                 }
             }
         }
@@ -719,6 +905,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int PackIndex;
             GetModelType(ModelName, out PackIndex);
             return GetModel(Device, Content, GetModelPath(PackIndex, ModelName));
+        }
+
+        /// <summary>
+        /// The triangles of a model of the map, or null when the content does not have them.
+        /// </summary>
+        public DungeonCollisionMesh GetMapMesh(string ModelName)
+        {
+            int PackIndex;
+            GetModelType(ModelName, out PackIndex);
+            return GetMesh(GetMemberPath(PackIndex, ModelName));
         }
 
         /// <summary>
@@ -765,6 +961,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (ListEvent[E].PartName == PlacedName)
                 {
                     ListEvent.RemoveAt(E);
+                }
+            }
+
+            for (int S = ListSubject.Count - 1; S >= 0; --S)
+            {
+                if (ListSubject[S].PartName == PlacedName)
+                {
+                    ListSubject.RemoveAt(S);
                 }
             }
 
@@ -903,6 +1107,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// CMap::InScreenFunc: the nearest subject in the middle of a picture, not behind what the picture shows there, or null.
+        /// </summary>
+        public GridMapSubject GetSubject(Vector3 CameraPosition, Vector3 CameraDirection, float ShownDistance)
+        {
+            GridMapSubject Nearest = null;
+            float NearestDistance = ShownDistance + SubjectDepth;
+            foreach (GridPlacedSubject ActiveSubject in ListSubject)
+            {
+                GridRoomPart SubjectPart = GetRoomPart(ActiveSubject.PartName);
+                if (SubjectPart != null && !SubjectPart.IsShown)
+                {
+                    continue;
+                }
+
+                float Distance = ActiveSubject.GetHitDistance(CameraPosition, CameraDirection);
+                if (Distance != GridPlacedSubject.NoHit && Distance <= NearestDistance)
+                {
+                    Nearest = ActiveSubject.Definition;
+                    NearestDistance = Distance;
+                }
+            }
+
+            return Nearest;
+        }
+
+        /// <summary>
         /// _FUNC_POINT_SHOW: the event boxes of that name of a part, or of the map itself without a part's name, answer or not.
         /// </summary>
         public void ShowEvent(string PartName, string EventName, bool IsShown)
@@ -913,6 +1143,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     ActiveEvent.IsShown = IsShown;
                 }
+            }
+
+            GridMapPointLight PointLight = Map.GetPointLight(EventName);
+            if (PartName == string.Empty && PointLight != null)
+            {
+                PointLight.IsShown = IsShown;
             }
         }
 
@@ -957,8 +1193,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Every piece of a template at a cell: drawn pieces as part models, collision pieces into the floor's collision. A part with an event or a
-        /// moving frame gets a name of its own, the template's and its cell's, so that the event's script can hold it.
+        /// Every piece of a template at a cell: drawn pieces as part models, collision pieces into the floor's collision. The way in and a part with an
+        /// event or a moving frame get a name of their own, the template's and its cell's, so that the event's script can hold them.
         /// </summary>
         private void PlaceTemplate(GraphicsDevice g, ContentManager Content, string TemplateName, int Column, int Row)
         {
@@ -967,16 +1203,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             GridMapTemplate ActiveTemplate = Map.GetTemplate(TemplateName);
             if (ActiveTemplate != null)
             {
-                string CellName = TemplateName + "," + Column + "," + Row;
+                string CellName = GetCellPartName(TemplateName, Column, Row);
                 foreach (GridMapAnimation ActiveAnimation in Map.ListAnimation)
                 {
-                    if (ActiveAnimation.PartName == TemplateName)
+                    if (ActiveAnimation.IsOfTemplate && ActiveAnimation.PartName == TemplateName)
                     {
                         ListPartAnimation.Add(new GridMapAnimation(ActiveAnimation, CellName));
                     }
                 }
 
-                if (ActiveTemplate.ListEvent.Count > 0 || ListPartAnimation.Count > 0)
+                if (ActiveTemplate.ListEvent.Count > 0 || ListPartAnimation.Count > 0 || CellName == WayInPartName)
                 {
                     PlacedName = CellName;
                     GridMapPlacedPart CellPart = new GridMapPlacedPart(CellName, true);
@@ -991,6 +1227,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 AddAnimation(ActiveAnimation);
             }
+        }
+
+        private static string GetCellPartName(string TemplateName, int Column, int Row)
+        {
+            return TemplateName + "," + Column + "," + Row;
         }
 
         /// <summary>
@@ -1025,6 +1266,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ListEvent.Add(new GridPlacedEvent(ActiveEvent, ActiveEvent.Local * PartWorld, PlacedName, Column, Row));
             }
 
+            foreach (GridMapSubject ActiveSubject in ActiveTemplate.ListSubject)
+            {
+                ListSubject.Add(new GridPlacedSubject(ActiveSubject, ActiveSubject.Local * PartWorld, PlacedName));
+            }
+
             foreach (GridMapSound ActiveSound in ActiveTemplate.ListSound)
             {
                 ListSound.Add(new GridPlacedSound(ActiveSound, PartWorld, PlacedName));
@@ -1053,11 +1299,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (PieceModel != null)
                     {
                         PlacedPartModel NewPlacedModel = new PlacedPartModel(PieceModel, World, PartWorld.Translation);
-                        if (ActivePiece.ListMaterial.Count > 0)
-                        {
-                            NewPlacedModel.DicMaterialSample = GetPieceSamples(PieceModel, ModelPath, ActivePiece, null, Vector3.One);
-                        }
-
+                        SetPlacedSamples(NewPlacedModel, ModelPath, ActivePiece);
                         ListPlacedModel.Add(NewPlacedModel);
                         if (PlacedName != string.Empty)
                         {
@@ -1247,6 +1489,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             float Sine = (float)System.Math.Sin(EventRotation);
             WayInPosition = GetCellCenter(Column, Row);
             WayInRotation = PartRotation;
+            WayInPartName = GetCellPartName(Generator.ListPartsInfo[WayIn.Part].Name, Column, Row);
             StartPosition = WayInPosition + new Vector3(StartEventX * Cosine, 0f, -StartEventX * Sine);
             StartFacing = MathHelper.WrapAngle(EventRotation - MathHelper.PiOver2);
         }
@@ -1297,6 +1540,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MapTextures.SetMaterialBlends(Root);
             PartModel = new Animated3DModel(g, Content, Root, BrightSkyModelMetadata.Instance, null);
             MapTextures.Dress(PartModel, Root);
+            ModelSubtraction.Add(PartModel, Root);
+            ModelBounds.Add(PartModel, Root);
             Dictionary<int, ModelMaterialSample> DicDepthSample = GetDepthSamples(Root);
             if (DicDepthSample.Count > 0)
             {
@@ -1332,8 +1577,53 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return DicDepthSample;
         }
 
+        private void SetPlacedSamples(PlacedPartModel PlacedModel, string ModelPath, GridMapPiece Piece)
+        {
+            if (!PlacedModel.HasSubtraction && !ListColoredModelPath.Contains(ModelPath))
+            {
+                if (Piece.ListMaterial.Count > 0)
+                {
+                    PlacedModel.DicMaterialSample = GetPieceSamples(PlacedModel.Model, ModelPath, Piece, null, Vector3.One);
+                }
+
+                return;
+            }
+
+            Dictionary<int, ModelMaterialSample> DicSharedSample;
+            if (!DicSharedSampleByPath.TryGetValue(ModelPath, out DicSharedSample))
+            {
+                DicSharedSample = GetPieceSamples(PlacedModel.Model, ModelPath, Piece, null, Vector3.One);
+                DicSharedSampleByPath.Add(ModelPath, DicSharedSample);
+            }
+
+            PlacedModel.DicMaterialSample = DicSharedSample;
+        }
+
+        private static bool IsColoring(GridMapAnimation Animation)
+        {
+            return Animation.ValueKind == GridMapAnimation.ValueKinds.Color || Animation.ValueKind == GridMapAnimation.ValueKinds.Alpha;
+        }
+
+        private GridMapTemplate GetAnimatedTemplate(GridMapAnimation Animation)
+        {
+            if (Animation.IsOfTemplate)
+            {
+                return Map.GetTemplate(Animation.PartName);
+            }
+
+            foreach (GridMapPlacedPart ActivePart in Map.ListPlacedPart)
+            {
+                if (ActivePart.Name == Animation.PartName)
+                {
+                    return Map.GetTemplate(ActivePart.TemplateName);
+                }
+            }
+
+            return null;
+        }
+
         /// <summary>
-        /// The frames PIECE_MATERIAL colours in each model of the map's packs.
+        /// The frames PIECE_MATERIAL or an animation colours in each model of the map's packs.
         /// </summary>
         private void ReadPaintedMaterials()
         {
@@ -1348,6 +1638,52 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     DicPaintedMaterialByPath[GetModelPath(PackIndex, ActivePiece.ModelName)] = ActivePiece.ListMaterial;
+                }
+            }
+
+            foreach (GridMapAnimation ActiveAnimation in Map.ListAnimation)
+            {
+                GridMapTemplate ActiveTemplate = GetAnimatedTemplate(ActiveAnimation);
+                if (IsColoring(ActiveAnimation) && ActiveTemplate != null)
+                {
+                    AddColoredFrame(ActiveTemplate, ActiveAnimation);
+                }
+            }
+        }
+
+        private void AddColoredFrame(GridMapTemplate Template, GridMapAnimation ColorAnimation)
+        {
+            foreach (GridMapPiece ActivePiece in Template.ListPiece)
+            {
+                int PackIndex;
+                if (ActivePiece.Name != ColorAnimation.PieceName || GetModelType(ActivePiece.ModelName, out PackIndex) != GridModelPack.TypeDrawn)
+                {
+                    continue;
+                }
+
+                string ModelPath = GetModelPath(PackIndex, ActivePiece.ModelName);
+                if (!ListColoredModelPath.Contains(ModelPath))
+                {
+                    ListColoredModelPath.Add(ModelPath);
+                }
+
+                List<GridPieceMaterial> ListColored = new List<GridPieceMaterial>();
+                List<GridPieceMaterial> ListPainted;
+                if (DicPaintedMaterialByPath.TryGetValue(ModelPath, out ListPainted))
+                {
+                    ListColored.AddRange(ListPainted);
+                }
+
+                bool IsKnown = false;
+                foreach (GridPieceMaterial ActiveMaterial in ListColored)
+                {
+                    IsKnown = IsKnown || ActiveMaterial.FrameName == ColorAnimation.FrameName;
+                }
+
+                if (!IsKnown)
+                {
+                    ListColored.Add(new GridPieceMaterial(ColorAnimation.FrameName, 0, Vector3.One, GridPieceMaterial.NoPaintSlot));
+                    DicPaintedMaterialByPath[ModelPath] = ListColored;
                 }
             }
         }
@@ -1505,11 +1841,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// A file whose texts are shown to the player, with the game's own characters in them.
+        /// </summary>
+        public static string ReadShownText(string FilePath)
+        {
+            return CodePagesEncodingProvider.Instance.GetEncoding(ShiftJisCodePage).GetString(File.ReadAllBytes(FilePath));
+        }
+
+        /// <summary>
         /// The solid parts of every model come before the first blended one, which the solid parts of a model drawn later would otherwise cover.
         /// </summary>
         public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Vector3 ViewCenter)
         {
             ListBlendedModel.Clear();
+            ListSubtractedModel.Clear();
             foreach (PlacedPartModel ActiveGroundModel in ListGroundModel)
             {
                 ActiveGroundModel.Draw(g, gameTime, ModelEffect, View, Projection);
@@ -1528,9 +1873,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
+                // A node a script or an animation moved can stand out of the model's own bounds.
+                if (!ActivePlacedModel.HasHiddenNodes && !ModelBounds.Get(ActivePlacedModel.Model).IsInView(ActivePlacedModel.World, View, Projection))
+                {
+                    continue;
+                }
+
                 if (ActivePlacedModel.DrawStage(g, ModelEffect, View, Projection, Animated3DModel.DrawStages.Solid))
                 {
                     ListBlendedModel.Add(ActivePlacedModel);
+                }
+
+                if (ActivePlacedModel.HasSubtraction)
+                {
+                    ListSubtractedModel.Add(ActivePlacedModel);
                 }
             }
 
@@ -1538,6 +1894,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ActiveBlendedModel.DrawStage(g, ModelEffect, View, Projection, Animated3DModel.DrawStages.Blended);
             }
+
+            if (ListSubtractedModel.Count == 0)
+            {
+                return;
+            }
+
+            SubtractionInversion.Draw(g);
+            foreach (PlacedPartModel ActiveSubtractedModel in ListSubtractedModel)
+            {
+                ActiveSubtractedModel.DrawSubtracted(g, ModelEffect, View, Projection);
+            }
+
+            SubtractionInversion.Draw(g);
         }
     }
 }

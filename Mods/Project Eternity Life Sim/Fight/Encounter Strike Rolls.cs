@@ -1,16 +1,32 @@
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// The rolls of one prepared Strike, played one stage at a time: the reactions to it before it is rolled, the attack roll, the reroll of the target,
-    /// the reactions to a Strike that would hit, then to one that hits, the damage roll, then the reactions to the Strike once it is rolled, as an ally's quick reload. It stops while a creature has a question to answer and goes on once the answer is written.
+    /// The rolls of one prepared Strike, played one stage at a time: the answers of the target to a hostile action, the reactions of those watching an attacker that shoots,
+    /// the reactions to the Strike before it is rolled, the attack roll, the reroll of the target, the reactions to a Strike that would hit, then to one that hits, the damage roll, then the reactions to the Strike once it is
+    /// rolled, as an ally's quick reload. It stops while a creature has a question to answer and goes on once the answer is written.
     /// The damage is left in the context, not applied.
     /// </summary>
     public sealed class EncounterStrikeRolls : EncounterSequence
     {
-        public enum Stages { OfferBeforeRollReactions, RollAttack, OfferDefensiveRoll, OfferWouldHitReactions, OfferHitReactions, RollDamage, OfferAfterRollReactions }
+        public enum Stages
+        {
+            WaitForHostileActionAnswers,
+            OfferWatcherReactions,
+            OfferBeforeRollReactions,
+            RollAttack,
+            OfferDefensiveRoll,
+            OfferWouldHitReactions,
+            OfferHitReactions,
+            RollDamage,
+            OfferAfterRollReactions
+        }
 
         public readonly StrikeContext Context;
         private readonly Skirmish Fight;
+        private readonly HostileAction StrikeAction;
+        private readonly EncounterHostileActionOffer HostileActionOffer;
+        // Null for a melee Strike, and for one made outside an encounter.
+        private readonly EncounterWatcherReactions WatcherReactions;
         private readonly EncounterAttackReactionOffer BeforeRollReactionOffer;
         private EncounterAttackReactionOffer WouldHitReactionOffer;
         private EncounterAttackReactionOffer HitReactionOffer;
@@ -18,8 +34,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Stages Stage;
         private DefensiveRollChoice DefensiveRoll;
 
-        // Set when the flat check fails: the Strike ends there, without a damage roll.
-        public bool FlatCheckFailed;
+        // Set when the target's answer makes the attacker waste it, when the flat check fails, or when the attacker falls to a reaction to its Strike: the Strike ends there,
+        // without a damage roll.
+        public bool IsStrikeLost;
 
         public EncounterStrikeRolls(Skirmish Fight, StrikeContext Context)
         {
@@ -27,11 +44,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Context = Context;
             BeforeRollReactionOffer = new EncounterAttackReactionOffer(Fight, Context.Attacker, Context.Target, true, Context.Ranged, Context.Roll, Context.Attack.Name,
                 StrikeDegree.Failure, LifeSimRequirement.BeforeTargetedByAttackRequirementName, Context.Reactions);
-            Stage = Stages.OfferBeforeRollReactions;
+            StrikeAction = new HostileAction(Fight, Context.Attacker, Context.Target, true);
+            HostileActionOffer = new EncounterHostileActionOffer(Fight, StrikeAction);
+            Stage = Stages.WaitForHostileActionAnswers;
+            OverworldEncounter Encounter = Context.Attacker.Combat.CombatEncounter;
+            if (Context.Ranged && Encounter != null)
+            {
+                WatcherReactions = new EncounterWatcherReactions(Encounter, Context.Attacker, EncounterWatcherReactions.Openings.RangedAttack);
+            }
         }
 
         public override void PlayStages()
         {
+            if (Stage == Stages.WaitForHostileActionAnswers)
+            {
+                HostileActionOffer.PlayStages();
+                if (!HostileActionOffer.IsComplete)
+                {
+                    return;
+                }
+
+                if (StrikeAction.IsWasted)
+                {
+                    IsStrikeLost = true;
+                    IsComplete = true;
+                    return;
+                }
+
+                Stage = Stages.OfferWatcherReactions;
+            }
+
+            if (Stage == Stages.OfferWatcherReactions)
+            {
+                if (WatcherReactions != null)
+                {
+                    WatcherReactions.PlayStages();
+                    if (!WatcherReactions.IsComplete)
+                    {
+                        return;
+                    }
+
+                    if (WatcherReactions.IsInterrupted)
+                    {
+                        IsStrikeLost = true;
+                        IsComplete = true;
+                        return;
+                    }
+                }
+
+                Stage = Stages.OfferBeforeRollReactions;
+            }
+
             if (Stage == Stages.OfferBeforeRollReactions)
             {
                 BeforeRollReactionOffer.PlayStages();
@@ -58,7 +121,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    FlatCheckFailed = true;
+                    IsStrikeLost = true;
                     IsComplete = true;
                     return;
                 }
@@ -71,6 +134,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
+                Fight.Strikes.NudgeAttack(Context);
                 StartWouldHitReactions();
             }
 
@@ -150,7 +214,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Asks the creatures of the fight about a Strike that would hit once the target kept its roll. A Strike an image takes, or one that misses, asks nothing.
         private void StartWouldHitReactions()
         {
-            StrikeDegree Degree = PracticeMath.Degree(Context.Natural, Context.AttackBonus, Context.AttackPenalty, Context.Armor);
+            StrikeDegree Degree = Context.GetDegree();
             if (Context.Target.Combat.Images > 0 || (Degree != StrikeDegree.Success && Degree != StrikeDegree.CriticalSuccess))
             {
                 Stage = Stages.RollDamage;
@@ -165,7 +229,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Asks the creatures of the fight about a Strike that still hits once the reactions to a hit that would land are over, before its damage roll.
         private void StartHitReactions()
         {
-            StrikeDegree Degree = PracticeMath.Degree(Context.Natural, Context.AttackBonus, Context.AttackPenalty, Context.Armor);
+            StrikeDegree Degree = Context.GetDegree();
             if (Degree != StrikeDegree.Success && Degree != StrikeDegree.CriticalSuccess)
             {
                 Stage = Stages.RollDamage;

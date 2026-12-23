@@ -7,15 +7,27 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public class ActionPanelCities : ActionPanelLifeSimPlayer
+    /// <summary>
+    /// The towns, the people on the road between them, and what the character can do in the town they stand in.
+    /// </summary>
+    public class ActionPanelCities : ActionPanelScrollingMenu
     {
+        // What the map marks for a line, written when the line is added. A line may have nothing to mark.
+        private readonly Dictionary<ActionPanel, TownRecord> DicTownByChoice;
+        private readonly Dictionary<ActionPanel, TownPerson> DicTravelerByChoice;
+
         public ActionPanelCities(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
-            : base("Cities", Owner, MapManager, ListActionMenuChoice, true)
+            : base("Cities", Owner, MapManager, ListActionMenuChoice)
         {
+            DicTownByChoice = new Dictionary<ActionPanel, TownRecord>();
+            DicTravelerByChoice = new Dictionary<ActionPanel, TownPerson>();
         }
 
         public override void OnSelect()
         {
+            ClearChoices();
+            DicTownByChoice.Clear();
+            DicTravelerByChoice.Clear();
             TownLife.Collect(MapManager);
             TownBook Book = TownLife.Book;
             if (Book == null || Book.Towns.Count == 0)
@@ -27,29 +39,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int T = 0; T < Book.Towns.Count; T++)
             {
                 TownRecord Town = Book.Towns[T];
-                AddChoiceToCurrentPanel(new ActionPanelCityAim(Owner, MapManager, ListActionMenuChoice, Town.X, Town.Z, Town.Name));
-                List<TownPerson> ListHere = Book.Group(T);
-                for (int H = 0; H < ListHere.Count; H++)
+                int ResidentCount = Book.GetPlayableResidents(T).Count;
+                ActionPanel TownChoice;
+                if (ResidentCount > 0)
                 {
-                    if (!ListHere[H].Playable)
-                    {
-                        continue;
-                    }
-
-                    string Label = Book.Towns[T].Name + ": " + ListHere[H].Name;
-                    AddChoiceToCurrentPanel(new ActionPanelCityPerson(Owner, MapManager, ListActionMenuChoice, ListHere[H].Id, Label));
+                    TownChoice = new ActionPanelCityTown(Owner, MapManager, ListActionMenuChoice, Town, T, ResidentCount);
                 }
+                else
+                {
+                    TownChoice = new ActionPanelCityAim(Owner, MapManager, ListActionMenuChoice, Town.X, Town.Z, Town.Name, Town.Name);
+                }
+
+                AddChoiceToCurrentPanel(TownChoice);
+                DicTownByChoice.Add(TownChoice, Town);
             }
 
-            List<TownPerson> ListRoad = Book.OnTheRoad();
-            for (int R = 0; R < ListRoad.Count; R++)
+            foreach (TownPerson Traveler in Book.OnTheRoad())
             {
-                if (!ListRoad[R].Playable)
+                if (Traveler.Playable)
                 {
-                    continue;
+                    ActionPanel TravelerChoice = new ActionPanelCityPerson(Owner, MapManager, ListActionMenuChoice, Traveler, "Traveling: " + Traveler.Name);
+                    AddChoiceToCurrentPanel(TravelerChoice);
+                    DicTravelerByChoice.Add(TravelerChoice, Traveler);
                 }
-
-                AddChoiceToCurrentPanel(new ActionPanelCityPerson(Owner, MapManager, ListActionMenuChoice, ListRoad[R].Id, "Traveling: " + ListRoad[R].Name));
             }
 
             PlayerCharacter Who;
@@ -71,20 +83,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AddChoiceToCurrentPanel(new ActionPanelCityMailTowns(Owner, MapManager, ListActionMenuChoice, Who.CityId));
         }
 
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-        }
-
-        protected override void OnCancelPanel()
-        {
-        }
-
         public override void DoRead(ByteReader BR)
         {
         }
@@ -100,15 +98,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float MarkX = 0f;
-            float MarkZ = 0f;
-            string MarkName = null;
-            bool Marked = false;
-            if (ActionMenuCursor >= 0 && ActionMenuCursor < ListNextChoice.Count)
+            ActionPanel HighlightedChoice = GetHighlightedChoice();
+            int MenuRight = BaseMenuX + ActionMenuWidth;
+            if (DicTownByChoice.ContainsKey(HighlightedChoice))
             {
-                Marked = Spot(ListNextChoice[ActionMenuCursor], out MarkX, out MarkZ, out MarkName);
+                TownRecord Town = DicTownByChoice[HighlightedChoice];
+                DrawMap(g, Owner, MenuRight, Town.X, Town.Z, true, Town.Name);
+            }
+            else if (DicTravelerByChoice.ContainsKey(HighlightedChoice))
+            {
+                TownPerson Traveler = DicTravelerByChoice[HighlightedChoice];
+                DrawMap(g, Owner, MenuRight, Traveler.X, Traveler.Z, true, Traveler.Name);
+            }
+            else
+            {
+                DrawMap(g, Owner, MenuRight, 0f, 0f, false, string.Empty);
             }
 
+            base.Draw(g);
+        }
+
+        // The map to the right of a menu of the towns.
+        public static void DrawMap(CustomSpriteBatch g, PlayerOverseer Owner, int MenuRight, float MarkX, float MarkZ, bool Marked, string MarkName)
+        {
             PlayerCharacter Who;
             if (Owner.Session == null)
             {
@@ -118,40 +130,76 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Who = Owner.Session.Controlled;
             }
-            IslandMap.Draw(g, IslandMap.Sheet(g.GraphicsDevice.Viewport, FinalMenuX + ActionMenuWidth), Who, MarkX, MarkZ, Marked, MarkName);
-            DrawNextChoice(g);
+
+            IslandMap.Draw(g, IslandMap.Sheet(g.GraphicsDevice.Viewport, MenuRight), Who, MarkX, MarkZ, Marked, MarkName);
+        }
+    }
+
+    /// <summary>
+    /// What to do about a town: ride there, or choose one of the people in it.
+    /// </summary>
+    public class ActionPanelCityTown : ActionPanelScrollingMenu
+    {
+        readonly TownRecord Town;
+        readonly int TownIndex;
+        readonly int ResidentCount;
+        private readonly Dictionary<ActionPanel, TownPerson> DicResidentByChoice;
+
+        public ActionPanelCityTown(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, TownRecord Town, int TownIndex, int ResidentCount)
+            : base("CityTown", Owner, MapManager, ListActionMenuChoice)
+        {
+            this.Town = Town;
+            this.TownIndex = TownIndex;
+            this.ResidentCount = ResidentCount;
+            DicResidentByChoice = new Dictionary<ActionPanel, TownPerson>();
         }
 
-        internal static bool Spot(ActionPanel Row, out float X, out float Z, out string Name)
+        public override void OnSelect()
         {
-            X = 0f;
-            Z = 0f;
-            Name = null;
-            ActionPanelCityAim Town = Row as ActionPanelCityAim;
-            if (Town != null)
+            ClearChoices();
+            DicResidentByChoice.Clear();
+            AddChoiceToCurrentPanel(new ActionPanelCityAim(Owner, MapManager, ListActionMenuChoice, Town.X, Town.Z, Town.Name, "Ride there"));
+            foreach (TownPerson Resident in TownLife.Book.GetPlayableResidents(TownIndex))
             {
-                X = Town.X;
-                Z = Town.Z;
-                Name = Town.Called;
-                return true;
+                ActionPanel ResidentChoice = new ActionPanelCityPerson(Owner, MapManager, ListActionMenuChoice, Resident, Resident.Name);
+                AddChoiceToCurrentPanel(ResidentChoice);
+                DicResidentByChoice.Add(ResidentChoice, Resident);
+            }
+        }
+
+        public override void DoRead(ByteReader BR)
+        {
+        }
+
+        public override void DoWrite(ByteWriter BW)
+        {
+        }
+
+        protected override ActionPanel Copy()
+        {
+            return new ActionPanelCityTown(Owner, MapManager, ListActionMenuChoice, Town, TownIndex, ResidentCount);
+        }
+
+        public override string ToString()
+        {
+            return Town.Name + " (" + ResidentCount + ") >";
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            ActionPanel HighlightedChoice = GetHighlightedChoice();
+            int MenuRight = BaseMenuX + ActionMenuWidth;
+            if (DicResidentByChoice.ContainsKey(HighlightedChoice))
+            {
+                TownPerson Resident = DicResidentByChoice[HighlightedChoice];
+                ActionPanelCities.DrawMap(g, Owner, MenuRight, Resident.X, Resident.Z, true, Resident.Name);
+            }
+            else
+            {
+                ActionPanelCities.DrawMap(g, Owner, MenuRight, Town.X, Town.Z, true, Town.Name);
             }
 
-            ActionPanelCityPerson Person = Row as ActionPanelCityPerson;
-            if (Person == null || TownLife.Book == null)
-            {
-                return false;
-            }
-
-            TownPerson Found = TownLife.Book.Find(Person.PersonId);
-            if (Found == null)
-            {
-                return false;
-            }
-
-            X = Found.X;
-            Z = Found.Z;
-            Name = Found.Name;
-            return true;
+            base.Draw(g);
         }
     }
 
@@ -167,7 +215,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            RemoveAllSubActionPanels();
+            CloseMenus();
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -201,44 +249,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public class ActionPanelCityPerson : ActionPanelLifeSimPlayer
+    public class ActionPanelCityPerson : ActionPanelScrollingMenu
     {
-        readonly string Id;
+        readonly TownPerson Person;
         readonly string Label;
 
-        public string PersonId
+        public ActionPanelCityPerson(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, TownPerson Person, string Label)
+            : base("CityPerson", Owner, MapManager, ListActionMenuChoice)
         {
-            get
-            {
-                return Id;
-            }
-        }
-
-        public ActionPanelCityPerson(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, string Id, string Label)
-            : base("CityPerson", Owner, MapManager, ListActionMenuChoice, true)
-        {
-            this.Id = Id;
+            this.Person = Person;
             this.Label = Label;
         }
 
         public override void OnSelect()
         {
-            AddChoiceToCurrentPanel(new ActionPanelCityRide(Owner, MapManager, ListActionMenuChoice, Id));
-            AddChoiceToCurrentPanel(new ActionPanelCityControl(Owner, MapManager, ListActionMenuChoice, Id));
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-        }
-
-        protected override void OnCancelPanel()
-        {
+            ClearChoices();
+            AddChoiceToCurrentPanel(new ActionPanelCityRide(Owner, MapManager, ListActionMenuChoice, Person.Id));
+            AddChoiceToCurrentPanel(new ActionPanelCityControl(Owner, MapManager, ListActionMenuChoice, Person.Id));
         }
 
         public override void DoRead(ByteReader BR)
@@ -251,7 +278,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelCityPerson(Owner, MapManager, ListActionMenuChoice, Id, Label);
+            return new ActionPanelCityPerson(Owner, MapManager, ListActionMenuChoice, Person, Label);
         }
 
         public override string ToString()
@@ -261,35 +288,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            float MarkX;
-            float MarkZ;
-            string MarkName;
-            bool Marked = ActionPanelCities.Spot(this, out MarkX, out MarkZ, out MarkName);
-            PlayerCharacter Who;
-            if (Owner.Session == null)
-            {
-                Who = null;
-            }
-            else
-            {
-                Who = Owner.Session.Controlled;
-            }
-            IslandMap.Draw(g, IslandMap.Sheet(g.GraphicsDevice.Viewport, FinalMenuX + ActionMenuWidth), Who, MarkX, MarkZ, Marked, MarkName);
-            DrawNextChoice(g);
+            ActionPanelCities.DrawMap(g, Owner, BaseMenuX + ActionMenuWidth, Person.X, Person.Z, true, Person.Name);
+            base.Draw(g);
         }
     }
 
     public class ActionPanelCityAim : ActionPanelLifeSimPlayer
     {
-        public readonly float X;
-        public readonly float Z;
-        public readonly string Called;
+        readonly float X;
+        readonly float Z;
+        // The name of the place in the riding directions. The line itself can say something else.
+        readonly string Called;
+        readonly string Label;
 
-        public ActionPanelCityAim(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, float X, float Z, string Called)
+        public ActionPanelCityAim(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, float X, float Z, string Called, string Label)
             : base("CityAim", Owner, MapManager, ListActionMenuChoice, true)
         {
             this.X = X;
             this.Z = Z;
+            this.Label = Label;
             if (Called != null)
             {
                 this.Called = Called;
@@ -313,7 +330,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (RideGuide.Aim(Who, X, Z, Called))
             {
-                RemoveAllSubActionPanels();
+                CloseMenus();
                 return;
             }
 
@@ -338,12 +355,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelCityAim(Owner, MapManager, ListActionMenuChoice, X, Z, Called);
+            return new ActionPanelCityAim(Owner, MapManager, ListActionMenuChoice, X, Z, Called, Label);
         }
 
         public override string ToString()
         {
-            return Called;
+            return Label;
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -383,7 +400,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             if (Person != null && RideGuide.Aim(Who, Person.X, Person.Z, Person.Name))
             {
-                RemoveAllSubActionPanels();
+                CloseMenus();
                 return;
             }
 
@@ -434,11 +451,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void OnSelect()
         {
             PlayerCharacter Who = TownLife.Possess(MapManager, Id);
-            RemoveAllSubActionPanels();
-            if (Who != null)
+            if (Who == null)
             {
-                Owner.ControlCharacter(Who);
+                CloseMenus();
+                return;
             }
+
+            RemoveAllSubActionPanels();
+            Owner.ControlCharacter(Who);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -491,7 +511,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Who = Owner.Session.Controlled;
             }
             TownLife.Gather(Who);
-            RemoveAllSubActionPanels();
+            CloseMenus();
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -525,53 +545,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public class ActionPanelCityCarryPeople : ActionPanelLifeSimPlayer
+    public class ActionPanelCityCarryPeople : ActionPanelScrollingMenu
     {
         readonly int Town;
 
         public ActionPanelCityCarryPeople(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, int Town)
-            : base("CityCarryPeople", Owner, MapManager, ListActionMenuChoice, true)
+            : base("CityCarryPeople", Owner, MapManager, ListActionMenuChoice)
         {
             this.Town = Town;
         }
 
         public override void OnSelect()
         {
+            ClearChoices();
             TownBook Book = TownLife.Book;
             if (Book == null)
             {
                 return;
             }
 
-            List<TownPerson> ListHere = Book.Group(Town);
-            for (int H = 0; H < ListHere.Count; H++)
+            List<TownPerson> ListResident = Book.GetPlayableResidents(Town);
+            foreach (TownPerson Resident in ListResident)
             {
-                if (!ListHere[H].Playable)
-                {
-                    continue;
-                }
-
-                AddChoiceToCurrentPanel(new ActionPanelCityCarryTowns(Owner, MapManager, ListActionMenuChoice, ListHere[H].Id, Town));
+                AddChoiceToCurrentPanel(new ActionPanelCityCarryTowns(Owner, MapManager, ListActionMenuChoice, Resident.Id, Town));
             }
 
-            if (ListHere.Count == 0)
+            if (ListResident.Count == 0)
             {
                 AddChoiceToCurrentPanel(new ActionPanelCityLine(Owner, MapManager, ListActionMenuChoice, "Nobody here"));
             }
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-        }
-
-        protected override void OnCancelPanel()
-        {
         }
 
         public override void DoRead(ByteReader BR)
@@ -591,20 +593,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             return "Carry";
         }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            DrawNextChoice(g);
-        }
     }
 
-    public class ActionPanelCityCarryTowns : ActionPanelLifeSimPlayer
+    public class ActionPanelCityCarryTowns : ActionPanelScrollingMenu
     {
         readonly string Id;
         readonly int From;
 
         public ActionPanelCityCarryTowns(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, string Id, int From)
-            : base("CityCarryTowns", Owner, MapManager, ListActionMenuChoice, true)
+            : base("CityCarryTowns", Owner, MapManager, ListActionMenuChoice)
         {
             this.Id = Id;
             this.From = From;
@@ -612,6 +609,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
+            ClearChoices();
             TownBook Book = TownLife.Book;
             if (Book == null)
             {
@@ -627,20 +625,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 AddChoiceToCurrentPanel(new ActionPanelCityCarryGoods(Owner, MapManager, ListActionMenuChoice, Id, From, T));
             }
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-        }
-
-        protected override void OnCancelPanel()
-        {
         }
 
         public override void DoRead(ByteReader BR)
@@ -676,21 +660,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Person.Name;
             }
         }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            DrawNextChoice(g);
-        }
     }
 
-    public class ActionPanelCityCarryGoods : ActionPanelLifeSimPlayer
+    public class ActionPanelCityCarryGoods : ActionPanelScrollingMenu
     {
         readonly string Id;
         readonly int From;
         readonly int Destination;
 
         public ActionPanelCityCarryGoods(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, string Id, int From, int Destination)
-            : base("CityCarryGoods", Owner, MapManager, ListActionMenuChoice, true)
+            : base("CityCarryGoods", Owner, MapManager, ListActionMenuChoice)
         {
             this.Id = Id;
             this.From = From;
@@ -699,6 +678,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
+            ClearChoices();
             TownBook Book = TownLife.Book;
             if (Book == null)
             {
@@ -727,20 +707,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-        }
-
-        protected override void OnCancelPanel()
-        {
-        }
-
         public override void DoRead(ByteReader BR)
         {
         }
@@ -764,11 +730,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             return Book.Towns[Destination].Name;
         }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            DrawNextChoice(g);
-        }
     }
 
     public class ActionPanelCityCarrySend : ActionPanelLifeSimPlayer
@@ -790,7 +751,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void OnSelect()
         {
             TownLife.Send(Id, Destination, Item, Count);
-            RemoveAllSubActionPanels();
+            CloseMenus();
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -824,18 +785,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public class ActionPanelCityMailTowns : ActionPanelLifeSimPlayer
+    public class ActionPanelCityMailTowns : ActionPanelScrollingMenu
     {
         readonly int From;
 
         public ActionPanelCityMailTowns(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, int From)
-            : base("CityMailTowns", Owner, MapManager, ListActionMenuChoice, true)
+            : base("CityMailTowns", Owner, MapManager, ListActionMenuChoice)
         {
             this.From = From;
         }
 
         public override void OnSelect()
         {
+            ClearChoices();
             TownBook Book = TownLife.Book;
             if (Book == null)
             {
@@ -851,20 +813,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 AddChoiceToCurrentPanel(new ActionPanelCityMailGoods(Owner, MapManager, ListActionMenuChoice, From, T));
             }
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-        }
-
-        protected override void OnCancelPanel()
-        {
         }
 
         public override void DoRead(ByteReader BR)
@@ -884,20 +832,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             return "Mail";
         }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            DrawNextChoice(g);
-        }
     }
 
-    public class ActionPanelCityMailGoods : ActionPanelLifeSimPlayer
+    public class ActionPanelCityMailGoods : ActionPanelScrollingMenu
     {
         readonly int From;
         readonly int Destination;
 
         public ActionPanelCityMailGoods(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, int From, int Destination)
-            : base("CityMailGoods", Owner, MapManager, ListActionMenuChoice, true)
+            : base("CityMailGoods", Owner, MapManager, ListActionMenuChoice)
         {
             this.From = From;
             this.Destination = Destination;
@@ -905,6 +848,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
+            ClearChoices();
             TownBook Book = TownLife.Book;
             if (Book == null)
             {
@@ -933,20 +877,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-        }
-
-        protected override void OnCancelPanel()
-        {
-        }
-
         public override void DoRead(ByteReader BR)
         {
         }
@@ -970,11 +900,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             return Book.Towns[Destination].Name;
         }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            DrawNextChoice(g);
-        }
     }
 
     public class ActionPanelCityMailSend : ActionPanelLifeSimPlayer
@@ -995,8 +920,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            TownLife.Post(From, Destination, Item, Count, TownLife.Now(MapManager));
-            RemoveAllSubActionPanels();
+            TownLife.Post(From, Destination, Item, Count);
+            CloseMenus();
         }
 
         public override void DoUpdate(GameTime gameTime)

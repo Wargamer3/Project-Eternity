@@ -157,7 +157,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Aspect = 1.6f;
             }
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 4f, Far);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, 4f, Far);
             GroundProjection = Projection;
             Vector3 Origin = new Vector3(-(float)WorldAnchor.X, 0f, -(float)WorldAnchor.Z);
             SkyDraw.FarFogSpan = Math.Max(24000f, Span * 0.35f);

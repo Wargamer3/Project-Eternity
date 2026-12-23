@@ -78,6 +78,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             switch (Definition.SpecialEffect)
             {
                 case Item.SpecialEffects.FavouriteFood:
+                    if (Definition.RelativePath != Player.Character.FavouriteFoodPath)
+                    {
+                        return false;
+                    }
+
                     int Bonus = Definition.Amount + UseRandom.Next(Math.Max(1, Definition.SecondAmount));
                     Player.Defense = Math.Min(DungeonPlayer.MaximumDefense, Player.Defense + Bonus);
                     return true;
@@ -86,12 +91,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return Pack.AddCells(Definition.Amount);
 
                 case Item.SpecialEffects.AddMaximumHP:
-                    if (Player.MaximumHP >= DungeonPlayer.MaximumHPLimit)
+                    if (Player.MaximumHP >= Player.Character.MaximumHPLimit)
                     {
                         return false;
                     }
 
-                    Player.MaximumHP = Math.Min(DungeonPlayer.MaximumHPLimit, Player.MaximumHP + Definition.Amount);
+                    Player.MaximumHP = Math.Min(Player.Character.MaximumHPLimit, Player.MaximumHP + Definition.Amount);
                     Player.HP = Player.MaximumHP;
                     return true;
 
@@ -106,22 +111,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return true;
             }
 
+            // The throwing fruits have an effect too, but no cure: they go on to the ailment they bring.
+            bool IsUsed = false;
             if (Definition.HasKind(Item.ItemKinds.HasEffect))
             {
-                return CureOrStrengthen(Definition, Player);
+                IsUsed = CureOrStrengthen(Definition, Player);
             }
 
-            if (Definition.HasKind(Item.ItemKinds.Thrown))
+            if (Definition.HasKind(Item.ItemKinds.Thrown) && !Player.IsInTown && InflictOnSelf(Definition, Player))
             {
-                return InflictOnSelf(Definition, Player);
+                IsUsed = true;
             }
 
-            return false;
+            return IsUsed;
         }
 
         /// <summary>
         /// The cures, each only when its ailment is there. Mighty Healing clears every ailment but stamina once any of the four is there.
-        /// The Stamina Drink gives stamina unless the character is frozen.
+        /// The Stamina Drink gives stamina unless the character is frozen, and only in a dungeon.
         /// </summary>
         private static bool CureOrStrengthen(Item Definition, DungeonPlayer Player)
         {
@@ -143,7 +150,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Cure(Definition, Item.ItemUses.CureGoo, DungeonPlayer.Ailments.Goo, Player);
             }
 
-            if (Definition.HasUse(Item.ItemUses.Stamina) && !Player.HasAilment(DungeonPlayer.Ailments.Freeze))
+            if (Definition.HasUse(Item.ItemUses.Stamina) && !Player.HasAilment(DungeonPlayer.Ailments.Freeze) && !Player.IsInTown)
             {
                 Player.ActiveAilments |= DungeonPlayer.Ailments.Stamina;
                 Player.AilmentTicks = DungeonPlayer.StaminaTicks;

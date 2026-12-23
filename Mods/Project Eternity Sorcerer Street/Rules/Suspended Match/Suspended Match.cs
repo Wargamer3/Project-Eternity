@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 BW.Write(Map.BattleMapPath);
                 BW.Write(Map.GameRule.Name);
                 BW.Write(Map.ListActiveMutator.Count);
-                foreach (SorcererStreetMutator ActiveMutator in Map.ListActiveMutator)
+                foreach (BoardMutator ActiveMutator in Map.ListActiveMutator)
                 {
                     BW.Write(ActiveMutator.Name);
                 }

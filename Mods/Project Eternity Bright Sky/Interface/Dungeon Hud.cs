@@ -137,7 +137,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Interface.DrawSprite(g, Interface.ItemPackSheet, GaugeIconX, StatusY, 0x40, 0xA0, 16, 16, BrightSkyInterface.GetAlpha(PartAlpha));
             DrawGaugeFrame(g, StatusY, CellCount, PartAlpha);
-            DrawGaugeFill(g, StatusY, CellCount, Ratio, BrightSkyInterface.GetColor(0x40, 0xC1, 0x82, 0x80), BrightSkyInterface.GetColor(0x00, 0x81, 0xFF, 0x80));
+            DrawGaugeFill(g, StatusY, CellCount, Ratio, BrightSkyInterface.GetPlainColor(0x40, 0xC1, 0x82, 0x80), BrightSkyInterface.GetPlainColor(0x00, 0x81, 0xFF, 0x80));
             DrawValues(g, (CellCount - 1) * 4 + 0x38, StatusY + 7, HP, MaximumHP, PartAlpha);
         }
 
@@ -154,15 +154,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Interface.DrawSprite(g, Interface.ItemPackSheet, GaugeIconX, StatusY + 0x10, 0x40, 0xB0, 16, 16, BrightSkyInterface.GetAlpha(PartAlpha));
             DrawGaugeFrame(g, Y, CellCount, PartAlpha);
-            DrawGaugeFill(g, Y, CellCount, Ratio, BrightSkyInterface.GetColor(0xFF, 0x80, 0x00, 0x80), BrightSkyInterface.GetColor(0xFF, 0x20, 0x00, 0x80));
+            DrawGaugeFill(g, Y, CellCount, Ratio, BrightSkyInterface.GetPlainColor(0xFF, 0x80, 0x00, 0x80), BrightSkyInterface.GetPlainColor(0xFF, 0x20, 0x00, 0x80));
             DrawValues(g, (CellCount - 1) * 4 + 0x38, StatusY + 0x18, (int)Math.Ceiling(Weapon.WHP), Weapon.MaximumWHP, PartAlpha);
 
             int AbsBarWidth = (int)(WHPGaugeScale * Weapon.MaximumWHP) - 1;
             int AbsBarY = ((StatusY + 31) >> 1) * 2;
-            Interface.FillBox(g, 52, AbsBarY, AbsBarWidth, 2, BrightSkyInterface.GetColor(0x40, 0x40, 0x40, 0x80));
+            Interface.FillBox(g, 52, AbsBarY, AbsBarWidth, 2, BrightSkyInterface.GetPlainColor(0x40, 0x40, 0x40, 0x80));
             int AbsForNextLevel = Math.Max(1, Weapon.AbsForNextLevel);
             int AbsFillWidth = (int)(Math.Min(Weapon.Abs, AbsForNextLevel) * AbsBarWidth / (float)AbsForNextLevel) - 1;
-            Interface.FillBox(g, 52, AbsBarY, AbsFillWidth, 2, BrightSkyInterface.GetColor(0x00, 0xA2, 0xFF, 0x80));
+            Interface.FillBox(g, 52, AbsBarY, AbsFillWidth, 2, BrightSkyInterface.GetPlainColor(0x00, 0xA2, 0xFF, 0x80));
         }
 
         /// <summary>
@@ -190,13 +190,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (Ratio <= AlarmRatio)
             {
-                LeftColor = BrightSkyInterface.GetColor(0xFF, 0x00, 0x00, (int)(192 - 128 * Math.Sin(AlarmTime)));
-                RightColor = BrightSkyInterface.GetColor(0x3F, 0x00, 0x00, 0x80);
+                LeftColor = BrightSkyInterface.GetPlainColor(0xFF, 0x00, 0x00, (int)(192 - 128 * Math.Sin(AlarmTime)));
+                RightColor = BrightSkyInterface.GetPlainColor(0x3F, 0x00, 0x00, 0x80);
             }
             else if (Ratio <= LowRatio)
             {
-                LeftColor = BrightSkyInterface.GetColor(0xFF, 0x00, 0xC6, 0x80);
-                RightColor = BrightSkyInterface.GetColor(0x3F, 0x00, 0x31, 0x80);
+                LeftColor = BrightSkyInterface.GetPlainColor(0xFF, 0x00, 0xC6, 0x80);
+                RightColor = BrightSkyInterface.GetPlainColor(0x3F, 0x00, 0x31, 0x80);
             }
 
             Interface.DrawGradient(g, GaugeFillX, Y + 4, FillLength, 7, LeftColor, RightColor);

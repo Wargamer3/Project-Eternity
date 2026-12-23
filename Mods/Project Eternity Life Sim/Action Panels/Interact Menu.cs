@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
@@ -7,13 +6,13 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public class ActionPanelInteract : ActionPanelLifeSimPlayer
+    public class ActionPanelInteract : ActionPanelScrollingMenu
     {
         readonly List<InteractTarget> ListInteractionTarget;
         readonly InteractTarget Single;
 
         public ActionPanelInteract(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, List<InteractTarget> ListInteractionTarget)
-            : base("Interact", Owner, MapManager, ListActionMenuChoice, true)
+            : base("Interact", Owner, MapManager, ListActionMenuChoice)
         {
             if (ListInteractionTarget != null)
             {
@@ -27,17 +26,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public ActionPanelInteract(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, InteractTarget Single)
-            : base(GetMenuTitle(Single, "Interact"), Owner, MapManager, ListActionMenuChoice, true)
+            : base(GetMenuTitle(Single, "Interact"), Owner, MapManager, ListActionMenuChoice)
         {
             this.Single = Single;
             Place();
         }
 
+        // Right of the orders of the character, which the cursor of the world writes under its hints.
         void Place()
         {
             BaseMenuX = 360;
             BaseMenuY = 140;
-            UpdateFinalMenuPosition();
         }
 
         internal static string GetMenuTitle(InteractTarget Target, string DefaultTitle)
@@ -49,19 +48,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Target.Label;
         }
 
-        internal static string GetMenuTitle(string Label)
-        {
-            if (string.IsNullOrEmpty(Label))
-            {
-                return "Use";
-            }
-            return Label;
-        }
-
         public override void OnSelect()
         {
-            ListNextChoice.Clear();
-            ActionMenuCursor = 0;
+            ClearChoices();
             if (Single != null)
             {
                 FillActions(Single);
@@ -73,8 +62,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     AddChoiceToCurrentPanel(new ActionPanelInteractTarget(Owner, MapManager, ListActionMenuChoice, ListInteractionTarget[T]));
                 }
             }
-
-            UpdateFinalMenuPosition();
         }
 
         void FillActions(InteractTarget Target)
@@ -93,33 +80,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddChoiceToCurrentPanel(new ActionPanelInteractCapability(Owner, MapManager, ListActionMenuChoice, Target, OfferedCapability));
             }
 
-            if (Target.Person != null && (Owner.Session == null || Target.Person != Owner.Session.LifeSelection))
+            // The body of another player is not offered.
+            if (Target.Person != null && Target.Person.AI.AIControlled && Target.Person != Owner.Session.InformationCharacter)
             {
-                PlayerCharacter Who = Target.Person;
-                AddChoiceToCurrentPanel(new ActionPanelInteractRun(Owner, MapManager, ListActionMenuChoice, "Control", () =>
-                {
-                    if (Owner.Session != null)
-                    {
-                        Owner.Session.LifeSelection = Who;
-                    }
-                }));
+                AddChoiceToCurrentPanel(new ActionPanelInteractControl(Owner, MapManager, ListActionMenuChoice, Target.Person));
             }
-        }
-
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-
-            Owner.EndKeys();
-        }
-
-        protected override void OnCancelPanel()
-        {
         }
 
         public override void DoRead(ByteReader BR)
@@ -138,11 +103,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return new ActionPanelInteract(Owner, MapManager, ListActionMenuChoice, ListInteractionTarget);
-        }
-
-        public override void Draw(CustomSpriteBatch g)
-        {
-            DrawNextChoice(g);
         }
     }
 
@@ -210,7 +170,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Owner.Session.PracticeNote = "That weapon is no longer within reach or cannot be carried.";
             }
-            RemoveAllSubActionPanels();
+            CloseMenus();
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -239,24 +199,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public class ActionPanelInteractRun : ActionPanelLifeSimPlayer
+    /// <summary>
+    /// Selects a person for the cursor of the world. A player who controls a character takes the person instead.
+    /// </summary>
+    public class ActionPanelInteractControl : ActionPanelLifeSimPlayer
     {
-        readonly Action Run;
+        private readonly PlayerCharacter Person;
 
-        public ActionPanelInteractRun(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, string Label, Action Run)
-            : base(ActionPanelInteract.GetMenuTitle(Label), Owner, MapManager, ListActionMenuChoice, true)
+        public ActionPanelInteractControl(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, PlayerCharacter Person)
+            : base("Control", Owner, MapManager, ListActionMenuChoice, true)
         {
-            this.Run = Run;
+            this.Person = Person;
         }
 
         public override void OnSelect()
         {
-            if (Run != null)
+            if (Owner.Session.Controlled == null)
             {
-                Run();
+                Owner.Session.LifeSelection = Person;
+                CloseMenus();
+                return;
             }
 
-            RemoveAllSubActionPanels();
+            AddToPanelListAndSelect(new ActionPanelTakeCharacter(Owner, MapManager, ListActionMenuChoice, Person));
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -277,7 +242,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelInteractRun(Owner, MapManager, ListActionMenuChoice, Name, Run);
+            return new ActionPanelInteractControl(Owner, MapManager, ListActionMenuChoice, Person);
         }
 
         public override void Draw(CustomSpriteBatch g)

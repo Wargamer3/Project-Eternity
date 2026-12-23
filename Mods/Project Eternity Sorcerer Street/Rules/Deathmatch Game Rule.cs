@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class DeathmatchGameInfo : GameModeInfo
     {
         public const string ModeName = "Deathmatch";
+        public const string ModeDescription = "Free match. Reach the magic goal and return to the castle first.";
 
         private int _ResapwnLimit;
         private int _ResapwnLimitMin;
@@ -22,7 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int _UnitValueLimitMax;
 
         public DeathmatchGameInfo(bool IsUnlocked, Texture2D sprPreview)
-            : base(ModeName, "Gain points for kills and assists, respawn on death.", CategoryPVP, IsUnlocked, sprPreview)
+            : base(ModeName, ModeDescription, CategoryPVP, IsUnlocked, sprPreview)
         {
             _ResapwnLimit = 3000;
             _ResapwnLimitMin = 0;

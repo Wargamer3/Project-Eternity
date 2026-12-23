@@ -21,7 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The path of a Stride on the ground, the first movement step. Null for another move.
         private readonly FollowPath StridePath;
         private Stages Stage;
-        private EncounterMovementReactions OpeningReactions;
+        private EncounterWatcherReactions OpeningReactions;
         // The zones of spells the mover begins the move in, as a web that can hold it there.
         private readonly EncounterZoneMoveStart ZoneMoveStart;
 
@@ -91,7 +91,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                if (OpeningReactions.MovementInterrupted)
+                if (OpeningReactions.IsInterrupted)
                 {
                     Encounter.StopWatchingMovement(Mover);
                     IsComplete = true;

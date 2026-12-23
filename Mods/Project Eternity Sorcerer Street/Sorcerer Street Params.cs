@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SpellActivationContext GlobalSpellContext;
 
         public bool RememberEffects;
+        public bool IsSimulation;//A battle that the AI plays to choose. It is never shown, so its effects load no images.
         public new SorcererStreetMap Map;
 
         public static readonly ConcurrentDictionary<string, SorcererStreetBattleParams> DicParams = new ConcurrentDictionary<string, SorcererStreetBattleParams>();

@@ -29,6 +29,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int LockOn = 17;
         public const int EffectChime = 19;
         public const int Warning = 22;
+        public const int WeaponEquip = 23;
         public const int WeaponRepair = 24;
 
         /// <summary>
@@ -126,8 +127,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int WeaponLevelUpSpecial = 25;
 
         /// <summary>
+        /// The special sounds of a status break (0x1A), of a build up (0x1C) and of a build up into a last weapon (0x15).
+        /// </summary>
+        public const int StatusBreakSpecial = 26;
+        public const int WeaponBuildUpSpecial = 28;
+        public const int LastWeaponBuildUpSpecial = 21;
+
+        /// <summary>
         /// The fanfare of a treasure box's item (SndSPSePlay(2), sound/special/sp2.snd).
         /// </summary>
         public const int BoxItemSpecial = 2;
+
+        /// <summary>
+        /// The fanfare of the items that raise a value for good, and of the Revival Powder (SndSPSePlay(0x14)).
+        /// </summary>
+        public const int ItemUseSpecial = 20;
     }
 }

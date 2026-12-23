@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Owner.Session.WatchFight(Character);
-            if (Encounter.IsMoving(Character))
+            if (Encounter.IsMoving(Character) || Encounter.HasActiveSequence() || Encounter.IsChoosingDisplacement(Owner))
             {
                 Owner.EndKeys();
                 return;

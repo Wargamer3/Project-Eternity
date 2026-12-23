@@ -175,7 +175,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 || Steps[0] is EncounterSurfaceStride || Steps[0] is EncounterFlyStep;
         }
 
-        internal void SuspendDungeonTownBody()
+        // Takes the character out of the physics of the world, for a dungeon or a scene that moves it.
+        internal void SuspendTownBody()
         {
             if (Physics != null)
             {
@@ -183,7 +184,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal void RestoreDungeonTownBody()
+        internal void RestoreTownBody()
         {
             if (!Character.AI.AIControlled)
             {
@@ -509,17 +510,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            Next = new Vector3(Next.X, Next.Y, StairHeight(Next));
-            MapInfo Chunk = Character.SharedMapContex.CurrentMapInfo;
-            if (!DungeonPose && !IgnoreTownSolids && Chunk != null && Chunk.Kind == GroundKind.Heightmap && ChunkCross.Outside(Chunk, Next.X, Next.Y))
+            EnterPoint(new Vector3(Next.X, Next.Y, StairHeight(Next)));
+        }
+
+        // Puts the character at a point in the frame of its chunk at once, as a push or a teleport does. It is then in the chunk the point lies in.
+        public void PlaceAt(Vector3 Point)
+        {
+            EnterPoint(Point);
+            if (Physics != null)
+            {
+                Physics.Teleport(Character);
+            }
+        }
+
+        // The character stands at the point, in the next chunk when it lies past the border of its own.
+        private void EnterPoint(Vector3 Point)
+        {
+            MapInfo Chunk = CombatFrame.FrameOf(Character);
+            if (!DungeonPose && !IgnoreTownSolids && Chunk != null && Chunk.Kind == GroundKind.Heightmap && ChunkCross.Outside(Chunk, Point.X, Point.Y))
             {
                 Vector3 Origin = ChunkOrigin.Shift(Chunk);
-                ChunkCross.Settle(Character, Origin.X + Next.X, Origin.Z + Next.Y, Next.Z);
+                ChunkCross.Settle(Character, Origin.X + Point.X, Origin.Z + Point.Y, Point.Z);
             }
             else
             {
-                Character.Position = Next;
+                Character.Position = Point;
             }
+
             Character.WorldMatrix = Character.RotationMatrix * Matrix.CreateTranslation(Character.Position);
         }
 
@@ -725,7 +742,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (!PhysicsDriven)
             {
-                SetPosition(Destination);
+                PlaceAt(Destination);
                 return true;
             }
 
@@ -735,7 +752,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            SetPosition(Point);
+            PlaceAt(Point);
             return true;
         }
 

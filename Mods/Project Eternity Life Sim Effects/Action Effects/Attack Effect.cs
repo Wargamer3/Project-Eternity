@@ -3,6 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core;
@@ -92,7 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HoverCharacter = FoundCharacter;
             }
 
-            if (HoverCharacter != null && HoverCharacter != Params.Owner && ActiveInputManager.InputConfirmPressed())
+            if (HoverCharacter != null && HoverCharacter != Params.Owner && (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed()))
             {
                 Params.ActivationContext.ActivatedAction = ActionToExecute;
                 Params.ActivationContext.User = Params.Owner;
@@ -119,7 +120,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Encounter.TryStrike(Params.Owner, HoverCharacter);
                     }
 
-                    RemoveAllSubActionPanels();
+                    CloseTargeting();
                     Camera.Update(gameTime);
                     return;
                 }
@@ -131,10 +132,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ActionEffectToActivate.ActivateAutomatedAction();
                 }
 
-                RemoveAllSubActionPanels();
+                CloseTargeting();
             }
 
             Camera.Update(gameTime);
+        }
+
+        // The panel under the menus takes the view back from this one's camera.
+        private void CloseTargeting()
+        {
+            CloseMenus();
+            ListActionMenuChoice.Last().OnSelect();
         }
 
         protected override void OnCancelPanel()

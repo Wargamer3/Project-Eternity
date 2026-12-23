@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework.Content;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
+using ProjectEternity.Core.Scene;
 using ProjectEternity.Core.Skill;
 using ProjectEternity.Core.Units;
 using ProjectEternity.GameScreens.BattleMapScreen;
@@ -470,34 +471,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void InitFirstTimeInventory()
         {
-            string StarterBookFolder = "Content/Sorcerer Street/Starter Books";
-            List<string> ListStarterBookFile = new List<string>(Directory.GetFiles(ContentPaths.GetReadPath(StarterBookFolder), "*.ini", SearchOption.TopDirectoryOnly));
-            ListStarterBookFile.Sort(StringComparer.OrdinalIgnoreCase);
-            string StarterBookName = Path.GetFileNameWithoutExtension(ListStarterBookFile[RandomHelper.Next(ListStarterBookFile.Count)]);
-            IniFile IniStarterBook = IniFile.ReadFromFile(StarterBookFolder + "/" + StarterBookName + ".ini");
+            List<string> ListStarterBookName = StarterBook.GetNames();
+            StarterBook FirstStarterBook = new StarterBook(ListStarterBookName[RandomHelper.Next(ListStarterBookName.Count)]);
+            CardBook FirstBook = FirstStarterBook.CreateBook(FirstStarterBook.Name);
 
-            foreach (string ActiveKey in IniStarterBook.ReadAllKeys())
+            foreach (CardInfo StarterCard in FirstStarterBook.ListCard)
             {
-                string CardPath = IniStarterBook.ReadField(ActiveKey, "Path");
-                string CardQuantity = IniStarterBook.ReadField(ActiveKey, "Quantity");
-                Card LoadedCard = Card.LoadCard(CardPath, GameScreen.ContentFallback, PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
-
-                Inventory.GlobalBook.AddCard(new CardInfo(LoadedCard, byte.Parse(CardQuantity)));
+                Inventory.GlobalBook.AddCard(StarterCard);
             }
 
-            CardBook StarterBook = new CardBook(StarterBookName);
-            StarterBook.LastModification = DateTime.Now;
-            for (int C = 0; C < 50 && C < Inventory.GlobalBook.ListCard.Count; ++C)
-            {
-                CardInfo OwnedCard = Inventory.GlobalBook.ListCard[C];
-                Card BookCard = OwnedCard.Card.Copy(PlayerManager.DicRequirement, PlayerManager.DicEffect, PlayerManager.DicAutomaticSkillTarget, PlayerManager.DicManualSkillTarget);
-                StarterBook.AddCard(new CardInfo(BookCard, OwnedCard.QuantityOwned));
-            }
-
-            StarterBook.Category = Inventory.GlobalBook.ListCard[0].Card.Category;
-
-            Inventory.ActiveBook = StarterBook;
-            Inventory.AddBook(StarterBook);
+            Inventory.ActiveBook = FirstBook;
+            Inventory.AddBook(FirstBook);
 
             AddDefaultCharacters(GameScreen.ContentFallback, true);
 
@@ -566,6 +550,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Inventory.Save(BW);
             UnlockInventory.SaveLocally(Name);
+        }
+
+        // The other answers of the scene come from an earlier time the player saw it, so they are forgotten.
+        public void RememberStoryAnswers(List<SceneAnswer> ListSceneAnswer, List<string> ListGivenAnswerName)
+        {
+            if (!IsPlayerControlled)
+            {
+                return;
+            }
+
+            bool AnswersChanged = false;
+            foreach (SceneAnswer EarlierAnswer in ListSceneAnswer)
+            {
+                if (!ListGivenAnswerName.Contains(EarlierAnswer.Name))
+                {
+                    AnswersChanged |= Inventory.ListStoryAnswer.Remove(EarlierAnswer.Name);
+                }
+            }
+
+            foreach (string GivenAnswerName in ListGivenAnswerName)
+            {
+                if (GivenAnswerName.Length > 0 && !Inventory.ListStoryAnswer.Contains(GivenAnswerName))
+                {
+                    Inventory.ListStoryAnswer.Add(GivenAnswerName);
+                    AnswersChanged = true;
+                }
+            }
+
+            if (AnswersChanged)
+            {
+                SaveLocally();
+            }
         }
 
         public void UseBot(Bot SelectedBot)

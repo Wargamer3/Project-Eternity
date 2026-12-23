@@ -1,6 +1,4 @@
-﻿using System.Threading.Tasks;
-using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Input;
+﻿using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -11,7 +9,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly Bot EditedBot;
         private readonly GameScreen CoveredScreen;
 
-        private Task<string> TypedProfile;
+        private LobbyKeyboard ProfileKeyboard;
 
         public EditAIProfileScreen(Player ActivePlayer, Bot EditedBot, GameScreen CoveredScreen)
         {
@@ -24,19 +22,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Load()
         {
-            TypedProfile = KeyboardInput.Show("AI Profile", "Enter a profile for this AI character.", EditedBot.Profile);
+            ProfileKeyboard = new LobbyKeyboard("AI Profile", "Enter a profile for this AI character.");
+            ProfileKeyboard.Open(EditedBot.Profile);
         }
 
         public override void Update(GameTime gameTime)
         {
-            if (!TypedProfile.IsCompleted)
+            ProfileKeyboard.Update();
+            if (!ProfileKeyboard.IsClosed())
             {
                 return;
             }
 
-            if (TypedProfile.Result != null)
+            if (!ProfileKeyboard.WasCancelled())
             {
-                EditedBot.Profile = TypedProfile.Result.Trim();
+                EditedBot.Profile = ProfileKeyboard.GetText();
                 ActivePlayer.SaveLocally();
             }
 

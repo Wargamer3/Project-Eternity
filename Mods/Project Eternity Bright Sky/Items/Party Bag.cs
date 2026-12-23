@@ -58,6 +58,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly PartyBagSlot[] ArraySlot;
         public readonly PartyBagSlot[][] ArrayActiveItem;
+        public readonly DarkCloud2PartyFishing Fishing;
         /// <summary>
         /// CMonsterBox's badges, by number less 1 (GetMonsterBajjiData takes 1 to 63).
         /// </summary>
@@ -115,6 +116,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            Fishing = new DarkCloud2PartyFishing();
             ArrayBadge = new MonsterBadge[BadgeCount];
             for (int B = 0; B < BadgeCount; ++B)
             {
@@ -159,6 +161,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ActiveBadge.Save(BW);
             }
+
+            Fishing.Save(BW);
         }
 
         public void Load(BinaryReader BR)
@@ -187,6 +191,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ActiveBadge.Load(BR);
             }
+
+            Fishing.Load(BR);
         }
 
         /// <summary>
@@ -276,6 +282,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int Removed = Math.Min(Count, ActiveSlot.Count);
             ActiveSlot.Remove(Removed);
             return Removed;
+        }
+
+        /// <summary>
+        /// LeaveMonicaItemCheck: a character who leaves puts the items of the quick-use slots back on the board, onto a pile of the same item or
+        /// into an empty cell; without one the item stays in its slot.
+        /// </summary>
+        public void ReturnActiveItems(int CharacterNumber, DarkCloud2ItemTable ItemTable)
+        {
+            foreach (PartyBagSlot ActiveSlot in ArrayActiveItem[CharacterNumber])
+            {
+                if (ActiveSlot.IsEmpty)
+                {
+                    continue;
+                }
+
+                PartyBagSlot Target = null;
+                for (int S = 0; S < BoardSize && Target == null; ++S)
+                {
+                    if (ArraySlot[S].ItemNumber == ActiveSlot.ItemNumber && ItemTable.GetInfo(ActiveSlot.ItemNumber).IsStackable)
+                    {
+                        Target = ArraySlot[S];
+                    }
+                }
+
+                int Empty = GetEmptySlot();
+                if (Target == null && Empty >= 0)
+                {
+                    Target = ArraySlot[Empty];
+                    Target.ItemNumber = ActiveSlot.ItemNumber;
+                    Target.Count = 0;
+                }
+
+                if (Target != null)
+                {
+                    Target.Count += ActiveSlot.Count;
+                    ActiveSlot.Remove(ActiveSlot.Count);
+                }
+            }
         }
 
         /// <summary>
@@ -502,6 +546,43 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 ++Target.Count;
             }
+        }
+
+        /// <summary>
+        /// GetFishInAquarium: a caught fish into the first empty cell, else into the aquarium the party has, else among the items over. True when it
+        /// went over or was lost.
+        /// </summary>
+        public bool StoreFish(int ItemNumber, DarkCloud2Fish NewFish)
+        {
+            PartyBagSlot Place = null;
+            int Empty = GetEmptySlot();
+            if (Empty >= 0)
+            {
+                Place = ArraySlot[Empty];
+            }
+            else if (GetCount(DarkCloud2ItemTable.ItemAquarium) > 0)
+            {
+                Place = Fishing.GetEmptyPlace(DarkCloud2PartyFishing.TankFirst);
+            }
+
+            bool IsOver = Place == null;
+            for (int S = BoardSize; S < ArraySlot.Length && Place == null; ++S)
+            {
+                if (ArraySlot[S].IsEmpty)
+                {
+                    Place = ArraySlot[S];
+                }
+            }
+
+            if (Place != null)
+            {
+                Place.Clear();
+                Place.ItemNumber = ItemNumber;
+                Place.Count = 1;
+                Place.Fish.Copy(NewFish);
+            }
+
+            return IsOver;
         }
 
         /// <summary>

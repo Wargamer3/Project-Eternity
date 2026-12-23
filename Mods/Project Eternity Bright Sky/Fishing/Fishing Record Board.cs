@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int ShownRanks = 20;
         private const int LastPageTop = 0x10;
         private const int TopAfterLastPage = 0xF;
+        private const int TitleWidth = 0x10C;
         private const int HeadU = 0x160;
         private const int HeadV = 0x1A;
         private const int HeadWidth = 0x44;
@@ -74,6 +75,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Color SheetColor = BrightSkyInterface.GetAlpha(Alpha);
+            DrawTitle(g, Sheet, TitleWidth, SheetColor);
             Interface.DrawSprite(g, Sheet, BoardX, BoardY, 0, 0, BoardWidth, BoardHeight, SheetColor);
             int HeadX = BoardX + 0x10;
             for (int H = 0; H < HeadCount; ++H)
@@ -139,7 +141,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             DrawDigits(g, ActiveRank.Size, X + SizeRight, Y + 0x18, ActiveDigitV, SheetColor);
             Interface.DrawSprite(g, Sheet, X + SizeRight, Y + 0x16, DigitU + DigitWidth * 10, ActiveDigitV, DigitWidth * 2, DigitHeight, SheetColor);
-            Interface.DrawText(g, FishingMessages.GetLine(ArrayMessage, FishKind.GetNameMessage(ActiveRank.Kind)), X + NameLeft, Y + 0x14, GaijiFont.MenuStyle, Alpha);
+            Interface.DrawText(g, FishingMessages.GetLine(ArrayMessage, FishKind.GetNameMessage(ActiveRank.Kind)), X + NameLeft, Y + 0x14, GaijiFont.MenuNameStyle, Alpha);
         }
 
         /// <summary>

@@ -28,6 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int FightEdgePixels = 12;
         float RightDragPixels;
         bool RightClicked;
+        ActionPanel RightPressedPanel;
 
         public PlayerInput ActiveInputManager;
         public ActionPanelHolder ActionHolder;
@@ -55,14 +56,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool ReportPendingCharacterSave;
 
         readonly List<GamepadInput> Pads;
-        readonly ProjectEternity.GameScreens.BattleMapScreen.KeyboardInput Keyboard;
+        readonly PaneKeyboardInput Keyboard;
         private PlayerInput _deviceInput;
 
         public PlayerOverseer(NavMapGameManager MapManager, MapInfo CurrentMapInfo)
         {
             CursorInput = new CursorInput();
             Pads = new List<GamepadInput>();
-            Keyboard = new ProjectEternity.GameScreens.BattleMapScreen.KeyboardInput();
+            Keyboard = new PaneKeyboardInput(this);
             this.MapManager = MapManager;
 
             Session = new PlaySession();
@@ -740,7 +741,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TrackRightClick();
             if (ActionHolder.HasSubPanels)
             {
-                ActionHolder.Last().Update(gameTime);
+                UpdateOpenPanel(gameTime);
             }
             else if (ActionHolder.HasMainPanel)
             {
@@ -748,6 +749,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             UpdateFightCamera(gameTime);
+        }
+
+        // The open menu belongs to this player, so the input of this player closes it and not that of the whole machine.
+        void UpdateOpenPanel(GameTime gameTime)
+        {
+            ActionPanel OpenPanel = ActionHolder.Last();
+            if (OpenPanel.CanCancel && CancelPressed())
+            {
+                MapManager.sndCancel.Play();
+                OpenPanel.CancelPanel();
+            }
+            else
+            {
+                OpenPanel.DoUpdate(gameTime);
+            }
+
+            EndKeys();
         }
 
         // The wheel zooms the view of the pane under the mouse, unless a menu of the player used it this frame.
@@ -827,19 +845,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A right press released without moving the mouse is a click; one that moved it turned the camera.
+        // The click is for the panel that was open at the press: the panel under one that the press closed stays open.
         void TrackRightClick()
         {
             RightClicked = false;
             if (MouseHelper.InputRightButtonPressed())
             {
                 RightDragPixels = 0f;
+                RightPressedPanel = ActionHolder.Last();
             }
             else if (MouseHelper.InputRightButtonHold())
             {
                 RightDragPixels += Math.Abs(MouseHelper.MouseStateCurrent.X - MouseHelper.MouseStateLast.X) + Math.Abs(MouseHelper.MouseStateCurrent.Y - MouseHelper.MouseStateLast.Y);
             }
 
-            if (MouseHelper.InputRightButtonReleased() && RightDragPixels < RightClickDragLimit && IsMouseInPane())
+            if (MouseHelper.InputRightButtonReleased() && RightDragPixels < RightClickDragLimit && ActionHolder.Last() == RightPressedPanel && IsMouseInPane())
             {
                 RightClicked = true;
             }
@@ -853,9 +873,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            if (ActiveInputManager != Keyboard && ActiveInputManager.InputCancelPressed())
+            // A replay can replace the controls while the physical devices are still assigned.
+            if (ActiveInputManager != _deviceInput && ActiveInputManager.InputCancelPressed())
             {
                 return true;
+            }
+
+            for (int P = 0; P < Pads.Count; P++)
+            {
+                if (Pads[P].InputCancelPressed())
+                {
+                    return true;
+                }
             }
 
             return RightClicked;
@@ -935,7 +964,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return PendingMessage;
             }
             PlayerCharacter Character = Member.Body;
-            if (Session.InDungeon || Character.Combat.CombatEncounter != null || Character.Combat.InPractice || Character.Combat.Dying || Character.Life.Away.Busy)
+            if (Session.InDungeon || Character.SceneHold != null || Character.Combat.CombatEncounter != null || Character.Combat.InPractice || Character.Combat.Dying || Character.Life.Away.Busy)
             {
                 return PendingMessage;
             }
@@ -980,7 +1009,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ForegroundPanel = ActionHolder.Last();
             }
-            if (ForegroundPanel is ActionPanelAdminMenu)
+            // The admin menu and a scene draw the whole pane themselves.
+            if (ForegroundPanel is ActionPanelAdminMenu || ForegroundPanel is ActionPanelPlayScene)
             {
                 ForegroundPanel.Draw(g);
                 g.GraphicsDevice.Viewport = Previous;

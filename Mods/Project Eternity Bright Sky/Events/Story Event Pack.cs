@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -34,6 +35,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public string ModelName;
         public string ShadowModelName;
 
+        /// <summary>
+        /// BODY_SIZE's height, and the frame its lock-on would aim at (OBJECT_NAME2 of the first group), empty without one.
+        /// </summary>
+        public float BodyHeight;
+        public string TargetNodeName;
+
+        /// <summary>
+        /// SCALE: a model whose root turns loses the scale of its own file, and the pack gives it back (e438_shigu.chr).
+        /// </summary>
+        public Vector3 Scale;
+
         private readonly Encoding ShiftJis;
 
         public StoryEventPack()
@@ -46,6 +58,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListPictureFolder = new List<string>();
             ModelName = string.Empty;
             ShadowModelName = string.Empty;
+            BodyHeight = 0f;
+            TargetNodeName = string.Empty;
+            Scale = Vector3.One;
             ShiftJis = CodePagesEncodingProvider.Instance.GetEncoding(932);
         }
 
@@ -124,6 +139,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     case "SHADOW_MODEL":
                         ShadowModelName = ActiveStatement.GetText(0);
+                        break;
+
+                    case "BODY_SIZE":
+                        BodyHeight = ActiveStatement.GetNumber(0);
+                        break;
+
+                    case "OBJECT_NAME2":
+                        if (ActiveStatement.GetInteger(0) == ActionEntryObject.GroupTarget && TargetNodeName == string.Empty)
+                        {
+                            TargetNodeName = ActiveStatement.GetText(1);
+                        }
+
+                        break;
+
+                    case "SCALE":
+                        Scale = new Vector3(ActiveStatement.GetNumber(0), ActiveStatement.GetNumber(1), ActiveStatement.GetNumber(2));
                         break;
 
                     case "KEY":

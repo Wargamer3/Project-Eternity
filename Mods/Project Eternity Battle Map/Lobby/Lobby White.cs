@@ -211,7 +211,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             DrawY = (int)(122 * Ratio);
             HelpButton = new TextButton(Content, "", "Deathmatch/Lobby Menu/Interactive/Button Help", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, OpenHelpMenu);
             DrawX += (int)(180 * Ratio);
-            OptionsButton = new TextButton(Content, "", "Deathmatch/Lobby Menu/Interactive/Button Settings", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, null);
+            OptionsButton = new TextButton(Content, "", "Deathmatch/Lobby Menu/Interactive/Button Settings", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, OpenOptions);
 
             DrawX = (int)(2932 * Ratio);
             DrawY = (int)(768 * Ratio);
@@ -609,6 +609,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         protected virtual void OpenHelpMenu()
         {
             PushScreen(new IntroPopup(this));
+        }
+
+        protected virtual void OpenOptions()
+        {
         }
 
         #endregion

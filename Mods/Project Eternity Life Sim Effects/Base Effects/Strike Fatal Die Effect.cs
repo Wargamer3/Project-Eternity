@@ -38,17 +38,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             StrikeRoll Roll = Params.BattleContext.Roll;
-            if (_DiceFaces > Roll.DiceFaces)
+            int FatalDieFaces = PracticeMath.GetLargerDieFaces(_DiceFaces, Roll.FatalDieSteps);
+            if (FatalDieFaces > Roll.DiceFaces)
             {
-                Roll.DiceFaces = _DiceFaces;
+                Roll.DiceFaces = FatalDieFaces;
             }
 
-            if (_DiceFaces > Roll.AdditionalCriticalDieFaces)
+            if (FatalDieFaces > Roll.AdditionalCriticalDieFaces)
             {
-                Roll.AdditionalCriticalDieFaces = _DiceFaces;
+                Roll.AdditionalCriticalDieFaces = FatalDieFaces;
             }
 
-            return "Fatal d" + _DiceFaces;
+            return "Fatal d" + FatalDieFaces;
         }
 
         protected override BaseEffect DoCopy()

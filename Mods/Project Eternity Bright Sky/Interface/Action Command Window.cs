@@ -44,6 +44,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const char NumberPlace = '\u0002';
         public const char SecondNamePlace = '\u0003';
         public const char SecondNumberPlace = '\u0004';
+        public const char ThirdNamePlace = '\u0005';
 
         private readonly BrightSky2Interface Interface;
         private readonly MessageWindow Window;
@@ -374,7 +375,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Point Corner = MessageWindow.GetBubblePlace(Width, Height, TextAnchor.X, TextAnchor.Y);
-            return new Rectangle(Corner.X, Corner.Y, Width, Height);
+            int Y = Math.Max(0, Math.Min(Corner.Y, BrightSky2Interface.MenuHeight - MessageWindow.BubbleScreen.Y - Height));
+            return new Rectangle(Corner.X, Y, Width, Height);
         }
 
         public void Draw(CustomSpriteBatch g)

@@ -58,24 +58,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // In an encounter, the spell needs its actions, and a spell cast in minutes cannot be cast, nor a reaction spell, cast when its trigger happens
-        // (CharacterReaction). Outside one, a spell that detects what is around its user
-        // or lights an item it carries can be cast, and a spell that travels can be cast when a town is within its distance.
+        // (CharacterReaction). Outside one, a spell can be cast that does something there (OutsideSpellCast), and one that travels when a town is within its distance.
         public override bool CanActivate(CharacterCapability Capability)
         {
             PlayerCharacter SpellUser = Params.Owner;
             if (SpellUser.Combat.CombatEncounter == null)
             {
                 CastableSpell SpellToCast = CreateCastableSpell();
-                if (!SpellToCast.CanCast())
-                {
-                    return false;
-                }
-
-                return SpellToCast.CanCastOutsideEncounter() || SpellToCast.GetTravelDistanceFeet() > 0 && WorldTravel.GetTownsWithin(SpellUser, SpellToCast.GetTravelDistanceFeet()).Count > 0;
+                return CanTravel(SpellToCast) || OutsideSpellCast.GetCastWays(Params.RootMapContainer, SpellToCast).Count > 0;
             }
 
             return LoadedSpell.CastingTime != Spell.CastingTimes.Minutes && LoadedSpell.CastingTime != Spell.CastingTimes.Reaction
                 && SpellUser.Combat.ActionsLeft >= SpellUser.Combat.GetDiscountedActionCost(Capability) && CreateManeuver(Capability).CanUse(SpellUser);
+        }
+
+        private static bool CanTravel(CastableSpell SpellToCast)
+        {
+            int DistanceFeet = SpellToCast.GetTravelDistanceFeet();
+            return DistanceFeet > 0 && SpellToCast.CanCast() && SpellToCast.CanBeginCasting() && WorldTravel.GetTownsWithin(SpellToCast.SpellUser, DistanceFeet).Count > 0;
         }
 
         public override void ActivateFromMenu(CharacterCapability Capability)
@@ -85,27 +85,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CastableSpell SpellToCast = CreateCastableSpell();
             if (Encounter == null)
             {
-                if (!SpellToCast.CanCastOutsideEncounter())
+                if (CanTravel(SpellToCast))
                 {
                     OpenTravelTowns(Capability, SpellToCast);
                     return;
                 }
 
-                List<string> ListOutsideChoice = SpellToCast.GetCastChoices();
-                if (ListOutsideChoice.Count == 0)
-                {
-                    SpellToCast.CastOutsideEncounter();
-                    return;
-                }
-
-                List<ActionPanel> ListOutsideChoicePanel = new List<ActionPanel>();
-                foreach (string CastChoice in ListOutsideChoice)
-                {
-                    ListOutsideChoicePanel.Add(new ActionPanelSpellCastOutsideEncounter(Params.User, Params.RootMapContainer, Params.User.ActionHolder, SpellToCast.CreateWithChoice(CastChoice)));
-                }
-
-                Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelExplorationChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder,
-                    Capability.Name + "    Choose an option", ListOutsideChoicePanel));
+                ActionPanelSpellCastOutsideEncounter.OpenCastWays(Params.User, Params.RootMapContainer, Capability.Name + "    Choose an option", false,
+                    OutsideSpellCast.GetCastWays(Params.RootMapContainer, SpellToCast));
                 return;
             }
 
@@ -142,7 +129,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Prompt = Capability.Name + "    Choose how to cast it";
             }
 
-            if (ListCastChoice.Count == 0)
+            bool HasOptions = ListCastChoice.Count > 0;
+            if (!HasOptions)
             {
                 ListCastChoice.Add(string.Empty);
             }
@@ -152,7 +140,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<ActionPanel> ListChoicePanel = new List<ActionPanel>();
             foreach (int ActionsSpent in ListActionsSpent)
             {
-                foreach (string CastChoice in ListCastChoice)
+                List<string> ListOfferedChoice = SpellToCast.GetCastChoices(ActionsSpent);
+                if (ListOfferedChoice.Count == 0 && !HasOptions)
+                {
+                    ListOfferedChoice.Add(string.Empty);
+                }
+
+                foreach (string CastChoice in ListOfferedChoice)
                 {
                     ListChoicePanel.Add(new ActionPanelOverworldEncounterSpellCastChoice(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, SpellUser,
                         Capability, SpellToCast.CreateWithChoice(CastChoice), ActionsSpent, ActionsSpent - Discount));

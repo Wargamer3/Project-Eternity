@@ -161,7 +161,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string Item = string.Empty;
         public int Count;
         public int Destination;
-        public double Arrive;
+        public double HoursLeft;
     }
 
     [FirstUpdateMethods(nameof(Step), nameof(Deliver))]
@@ -169,8 +169,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // Format 6 adds each person's job, work lot and shift. Format 7 saves the spell each item of a resident's inventory holds,
         // format 8 its daily uses and whether it is broken, format 9 the charges of a staff and whether its carrier prepares it,
-        // format 10 whether its light is lit, the hours it still burns and the light a spell gave it.
-        public const int Format = 10;
+        // format 10 whether its light is lit, the hours it still burns and the light a spell gave it, format 11 the damage type its weapons are set to.
+        public const int Format = 11;
         public const float MetersPerHour = 80f;
         public const float DefaultRadius = 220f;
 
@@ -430,6 +430,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListFound;
         }
 
+        public List<TownPerson> GetPlayableResidents(int Town)
+        {
+            List<TownPerson> ListResident = new List<TownPerson>();
+            foreach (TownPerson Resident in Group(Town))
+            {
+                if (Resident.Playable)
+                {
+                    ListResident.Add(Resident);
+                }
+            }
+
+            return ListResident;
+        }
+
         public List<TownPerson> OnTheRoad()
         {
             List<TownPerson> ListFound = new List<TownPerson>();
@@ -578,7 +592,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        public bool SendParcel(int From, int Destination, string Item, int Count, double Now, Dictionary<string, int> Home)
+        public bool SendParcel(int From, int Destination, string Item, int Count, Dictionary<string, int> Home)
         {
             if (From < 0 || Destination < 0 || From >= Towns.Count || Destination >= Towns.Count || From == Destination || Count <= 0)
             {
@@ -600,7 +614,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Parcel.Item = Item;
             Parcel.Count = Count;
             Parcel.Destination = Destination;
-            Parcel.Arrive = Now + Hours;
+            Parcel.HoursLeft = Hours;
             Mail.Add(Parcel);
             return true;
         }
@@ -653,13 +667,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Arrived;
         }
 
-        public bool Deliver(double Now, Dictionary<string, int> Home)
+        // The parcels travel for some hours of the world, and those that arrive join the pile of their town. True when one arrived.
+        public bool Deliver(double Hours, Dictionary<string, int> Home)
         {
             bool Any = false;
             for (int M = Mail.Count - 1; M >= 0; M--)
             {
                 TownMail Parcel = Mail[M];
-                if (Now < Parcel.Arrive)
+                Parcel.HoursLeft -= Hours;
+                if (Parcel.HoursLeft > 0d)
                 {
                     continue;
                 }
@@ -885,7 +901,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BW.Write(ItemOrDefault);
                 BW.Write(Mail[M].Count);
                 BW.Write(Mail[M].Destination);
-                BW.Write(Mail[M].Arrive);
+                BW.Write(Mail[M].HoursLeft);
             }
 
             BW.Flush();
@@ -994,7 +1010,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Parcel.Item = BR.ReadString();
                 Parcel.Count = BR.ReadInt32();
                 Parcel.Destination = BR.ReadInt32();
-                Parcel.Arrive = BR.ReadDouble();
+                Parcel.HoursLeft = BR.ReadDouble();
                 Book.Mail.Add(Parcel);
             }
 

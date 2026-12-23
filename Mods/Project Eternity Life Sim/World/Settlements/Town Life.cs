@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    [FirstUpdateMethods(nameof(Advance), nameof(Deliver))]
+    [FirstUpdateMethods(nameof(Advance))]
     public static class TownLife
     {
         public const float TownReach = TownBook.DefaultRadius;
@@ -54,20 +54,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Book.Save(Slot.CitiesPath);
         }
 
-        public static void Deliver(double Now)
-        {
-            if (Book == null)
-            {
-                return;
-            }
-
-            Dictionary<string, int> DicHome = Pantry();
-            if (Book.Deliver(Now, DicHome))
-            {
-                Save();
-            }
-        }
-
         public static void Advance(NavMapGameManager Manager, double Hours)
         {
             if (Book == null || Manager == null || Hours <= 0)
@@ -81,7 +67,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ArrayWas[P] = Book.People[P].Traveling;
             }
 
-            bool Arrived = Book.Step(Hours, Pantry());
+            Dictionary<string, int> DicHome = Pantry();
+            bool Arrived = Book.Step(Hours, DicHome);
+            if (Book.Deliver(Hours, DicHome))
+            {
+                Arrived = true;
+            }
+
             for (int P = 0; P < Book.People.Count; P++)
             {
                 if (!ArrayWas[P])
@@ -424,19 +416,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Person != null && Person.SharedMapContex.User == null && Person.Combat.CombatEncounter == null && !Person.Life.Away.Busy && !Held(Game, Person);
         }
 
-        static void EndPlacementOrders(PlayerCharacter Person)
-        {
-            while (Person.Orders.TopObjective() != null)
-            {
-                Person.Orders.PopTopObjective();
-            }
-            if (Person.Movement.Seating.Active)
-            {
-                Person.Movement.Seating.Cancel(Person);
-            }
-            Person.Orders.ReleaseFurnitureReservations();
-        }
-
         internal static bool PlaceAt(NavMapGameManager Manager, TownPerson Resident, PlayerCharacter Person, Vector3 Point)
         {
             int X = Convert.ToInt32(Math.Floor(Point.X / Slot.ChunkSize));
@@ -447,7 +426,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
             Manager.AwakeMap(Destination);
-            EndPlacementOrders(Person);
+            Person.Orders.EndAllOrders();
             Resident.Template = Person.RelativePath;
             ReturnPlacement(Destination, Person, Resident, Point);
             return true;
@@ -475,7 +454,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return false;
             }
-            EndPlacementOrders(Person);
+            Person.Orders.EndAllOrders();
             MapInfo Here = Person.Movement.ResidentChunk;
             if (Here != null)
             {
@@ -573,9 +552,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        public static bool Post(int From, int Destination, string Item, int Count, double Now)
+        public static bool Post(int From, int Destination, string Item, int Count)
         {
-            if (Book == null || !Book.SendParcel(From, Destination, Item, Count, Now, Pantry()))
+            if (Book == null || !Book.SendParcel(From, Destination, Item, Count, Pantry()))
             {
                 return false;
             }
@@ -603,16 +582,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             TownPerson Person = Book.Find(Who.TownPersonId);
             return Person != null && Person.Traveling;
-        }
-
-        public static double Now(NavMapGameManager Manager)
-        {
-            if (Manager == null || Manager.Clock == null)
-            {
-                return 0;
-            }
-
-            return Manager.Clock.Day * Manager.Clock.HoursInDay + Manager.Clock.Hour;
         }
 
         static PlayerCharacter Place(NavMapGameManager Manager, TownPerson Person)
@@ -891,6 +860,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static bool Held(NavMapGameManager Manager, PlayerCharacter Who)
         {
+            if (Who.SceneHold != null)
+            {
+                return true;
+            }
+
             if (Manager == null || Manager.ListLocalPlayer == null)
             {
                 return false;

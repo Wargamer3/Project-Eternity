@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterHurt : EncounterSequence
     {
-        public enum Stages { OfferBeforeHurt, TakeHurt, OfferAfterHurt, WaitForDeath }
+        public enum Stages { ShareDamage, OfferBeforeHurt, TakeHurt, OfferAfterHurt, WaitForDeath }
 
         private readonly Skirmish Fight;
         public readonly HurtEvent Hurt;
@@ -22,11 +22,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             this.Fight = Fight;
             this.Hurt = Hurt;
-            Stage = Stages.OfferBeforeHurt;
+            Stage = Stages.ShareDamage;
         }
 
         public override void PlayStages()
         {
+            if (Stage == Stages.ShareDamage)
+            {
+                Hurt.Target.ActiveSpells.ShareDamage(Hurt, Fight);
+                Stage = Stages.OfferBeforeHurt;
+            }
+
             if (Stage == Stages.OfferBeforeHurt)
             {
                 if (ReactionOffer == null && FightRoll.WouldReduceToZeroHitPoints(Hurt))
@@ -57,8 +63,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Fight.ReportOutcome(new CombatLogLine().AddCombatant(Hurt.Target).AddText(" has ").AddNumber(Hurt.Target.CurrentHP).AddText(" HP left."));
                 }
 
+                foreach (HurtHealing ActiveHealing in Hurt.ListHealing)
+                {
+                    ActiveHealing.Heal(Hurt, Fight);
+                }
+
+                foreach (HurtLateOutcome ActiveOutcome in Hurt.ListLateOutcome)
+                {
+                    ActiveOutcome.Give(Fight);
+                }
+
                 if (Hurt.ReducedToZeroHitPoints)
                 {
+                    Hurt.Target.ActiveSpells.EndDamageShares();
                     ReactionOffer = new EncounterCreatureReactionOffer(Fight, EncounterCreatureReactionOffer.CreatureMoments.ReducedToZeroHitPoints, Hurt);
                 }
 

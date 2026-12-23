@@ -41,7 +41,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int FlyStartY = 0x94;
         private const int PlateX = 0xB4;
         private const int PlateY = ScreenHeight - 0x5E;
-        private const float KeeperDrop = 0.5f;
         private const int DigitHeight = 12;
 
         /// <summary>
@@ -106,7 +105,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StockY = StockRestY;
             int Keeper3 = GetKeeperIndex(ShopNumber) * 3;
             OpenMenu(ShopNumber - FirstStorageNumber, Pack, ArrayStock, ArrayEquipped, ArrayJoined, ArrayDefaultWeapon, ArrayRepairedDefault, Player,
-                ArrayMenuMessage, ArrayKeeperMessage, KeeperCharacter, new Vector3(ArrayKeeperPlace[Keeper3], ArrayKeeperPlace[Keeper3 + 1] - KeeperDrop, 1f),
+                ArrayMenuMessage, ArrayKeeperMessage, KeeperCharacter, new Vector3(ArrayKeeperPlace[Keeper3], ArrayKeeperPlace[Keeper3 + 1], 1f),
                 new Vector3(ArrayKeeperTurn[Keeper3], ArrayKeeperTurn[Keeper3 + 1], ArrayKeeperTurn[Keeper3 + 2]), ArrayKeeperPlace[Keeper3 + 2]);
             Side = Sides.Personal;
         }
@@ -759,16 +758,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Plate = PersonalPlate;
                 }
 
-                DrawMenuWindow(g, Plate, PlateX, PlateY);
+                DrawMenuWindow(g, Plate, PlateX, PlateY, PlateRows);
             }
 
             if (TalkMode == TalkModes.PutPrompt)
             {
-                DrawMenuWindow(g, PutQuestion, 0x96, 0xBE);
+                DrawMenuWindow(g, PutQuestion, 0x96, 0xBE, QuestionRows);
             }
             else if (TalkMode == TalkModes.TakePrompt)
             {
-                DrawMenuWindow(g, TakeQuestion, 0x14A, 0xBE);
+                DrawMenuWindow(g, TakeQuestion, 0x14A, 0xBE, QuestionRows);
             }
         }
 

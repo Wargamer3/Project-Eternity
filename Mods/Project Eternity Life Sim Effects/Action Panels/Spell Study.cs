@@ -22,12 +22,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            if (Student.StudiedSpells.CanBeginStudy(Student))
+            if (Student.TimedActivity.CanBegin())
             {
-                Student.StudiedSpells.BeginStudy(Student, OfferedStudy);
+                Student.TimedActivity.Begin(new SpellStudyActivity(OfferedStudy));
             }
 
-            RemoveAllSubActionPanels();
+            CloseMenus();
         }
 
         public override void DoUpdate(GameTime gameTime)

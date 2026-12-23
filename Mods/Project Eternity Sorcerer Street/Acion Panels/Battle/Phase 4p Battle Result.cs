@@ -42,6 +42,51 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Combatant.Creature.CurrentHP > 0 && !Combatant.DisplacedFromBattle;
         }
 
+        private static string GetInvaderResult(BattleCreatureInfo Invader, BattleCreatureInfo Defender)
+        {
+            if (!IsStanding(Invader))
+            {
+                return GetDepartureResult(Invader);
+            }
+
+            if (IsStanding(Defender))
+            {
+                return "survived";
+            }
+
+            return "took the land";
+        }
+
+        private static string GetDefenderResult(BattleCreatureInfo Defender)
+        {
+            if (!IsStanding(Defender))
+            {
+                return GetDepartureResult(Defender);
+            }
+
+            return "defended the land";
+        }
+
+        private static string GetDepartureResult(BattleCreatureInfo DepartedCreature)
+        {
+            if (DepartedCreature.DefeatReturnSucceeded)
+            {
+                return "returned to the hand";
+            }
+
+            if (!DepartedCreature.DisplacedFromBattle)
+            {
+                return "was destroyed";
+            }
+
+            if (DepartedCreature.ExitDestination == SorcererStreetBattleContext.BattleExitDestinations.Hand)
+            {
+                return "returned to the hand";
+            }
+
+            return "was blown away";
+        }
+
         private static List<string> GetElementFrameNames(CreatureCard Winner)
         {
             CreatureCard.ElementalAffinity[] ArrayElement = Winner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity;
@@ -91,9 +136,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SpokeResult = true;
                 BattleCreatureInfo Invader = Map.GlobalSorcererStreetBattleContext.InvaderCreature;
                 BattleCreatureInfo Defender = Map.GlobalSorcererStreetBattleContext.DefenderCreature;
-                bool InvaderStanding = Invader.Creature.CurrentHP > 0 && !Invader.DisplacedFromBattle;
-                bool DefenderStanding = Defender.Creature.CurrentHP > 0 && !Defender.DisplacedFromBattle;
-                SorcererStreetAudio.PlayBattleResult(Map, InvaderStanding, DefenderStanding);
+                SorcererStreetAudio.PlayBattleResult(Map, IsStanding(Invader), IsStanding(Defender));
             }
 
             if (AnimationTime < 1)
@@ -113,7 +156,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             else
             {
                 RemoveFromPanelList(this);
-                if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature.CurrentHP > 0 && !Map.GlobalSorcererStreetBattleContext.DefenderCreature.DisplacedFromBattle)
+                if (IsStanding(Map.GlobalSorcererStreetBattleContext.DefenderCreature))
                 {
                     Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelBattleDefenderWinPhase(Map));
                 }
@@ -169,7 +212,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 PlayerCharacter Character = Defender.Owner.Inventory.Character.Character;
-                if (Defender.Creature.CurrentHP > 0 && !Defender.DisplacedFromBattle)
+                if (IsStanding(Defender))
                 {
                     return ActionPanelDialogPhase.ShowQuote(Map, Defender.Owner, Character.SuccessfulDefense, Invader.Owner);
                 }
@@ -177,8 +220,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return ActionPanelDialogPhase.ShowQuote(Map, Defender.Owner, Character.FailedDefense, Invader.Owner);
             }
 
-            if (Invader.Creature.CurrentHP > 0 && !Invader.DisplacedFromBattle && ActionPanelDialogPhase.CanSpeak(Invader.Owner)
-                && !Invader.Owner.IsPlayerControlled && RandomHelper.Next(100) < 60)
+            if (IsStanding(Invader) && ActionPanelDialogPhase.CanSpeak(Invader.Owner) && !Invader.Owner.IsPlayerControlled && RandomHelper.Next(100) < 60)
             {
                 return ActionPanelDialogPhase.ShowQuote(Map, Invader.Owner, Invader.Owner.Inventory.Character.Character.FailedInvasion);
             }
@@ -218,20 +260,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (AnimationTime < 1)
             {
-                if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature.CurrentHP > 0)
+                bool InvaderStanding = IsStanding(Map.GlobalSorcererStreetBattleContext.InvaderCreature);
+                if (IsStanding(Map.GlobalSorcererStreetBattleContext.DefenderCreature))
                 {
                     DefenderReturnToTerrain(g);
-                    if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature.CurrentHP > 0)
+                    if (InvaderStanding)
                     {
                         InvaderLoseAndLeave(g);
                     }
                 }
-                else
+                else if (InvaderStanding)
                 {
-                    if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature.CurrentHP > 0)
-                    {
-                        InvaderWinAndLeave(g);
-                    }
+                    InvaderWinAndLeave(g);
                 }
             }
 
@@ -298,7 +338,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BoxWidth = Constants.Width - Constants.Width / 8;
             g.Draw(BattleAssets.sprBattle, new Vector2(Constants.Width / 2, Y + 16 * Ratio), null, Color.White, 0f, new Vector2(Convert.ToInt32(Math.Truncate((BattleAssets.sprBattle.Width / 2f))), BattleAssets.sprBattle.Height), Ratio, SpriteEffects.None, 0f);
             Y += Convert.ToInt32(Math.Truncate(23 * Ratio));
-            MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Constants.Height / 5, 1);
+            MenuHelper.DrawBox(g, new Vector2(BoxX, Y), BoxWidth, Constants.Height / 5);
             Y = Convert.ToInt32(Math.Truncate((190 * Ratio)));
             g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
             g.DrawStringMiddleAligned(BattleAssets.fntMenuText, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Owner.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
@@ -308,24 +348,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature.Name, new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
             g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature.Name, new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
             Y += Convert.ToInt32(Math.Truncate(36 * Ratio));
-            if (Map.GlobalSorcererStreetBattleContext.DefenderCreature.Creature.CurrentHP > 0 && !Map.GlobalSorcererStreetBattleContext.DefenderCreature.DisplacedFromBattle)
-            {
-                if (Map.GlobalSorcererStreetBattleContext.InvaderCreature.Creature.CurrentHP > 0)
-                {
-                    g.DrawStringMiddleAligned(Map.fntMenuText, "survived", new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-                }
-                else
-                {
-                    g.DrawStringMiddleAligned(Map.fntMenuText, "was destroyed", new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-                }
-
-                g.DrawStringMiddleAligned(Map.fntMenuText, "defended the land", new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-            }
-            else
-            {
-                g.DrawStringMiddleAligned(Map.fntMenuText, "took the land", new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-                g.DrawStringMiddleAligned(Map.fntMenuText, "was destroyed", new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
-            }
+            BattleCreatureInfo Invader = Map.GlobalSorcererStreetBattleContext.InvaderCreature;
+            BattleCreatureInfo Defender = Map.GlobalSorcererStreetBattleContext.DefenderCreature;
+            g.DrawStringMiddleAligned(Map.fntMenuText, GetInvaderResult(Invader, Defender), new Vector2(Constants.Width / 4, Y), SorcererStreetMap.TextColor);
+            g.DrawStringMiddleAligned(Map.fntMenuText, GetDefenderResult(Defender), new Vector2(Constants.Width - Constants.Width / 4, Y), SorcererStreetMap.TextColor);
         }
     }
 }

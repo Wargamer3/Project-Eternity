@@ -160,7 +160,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SafeScale = 1f;
             }
-            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, SafeNear, SafeFar);
+            Matrix Projection = Matrix.CreatePerspectiveFieldOfView(Camera.FieldOfView, Aspect, SafeNear, SafeFar);
             Paint(Clock, World, Eye);
 
             Effect.Parameters["WorldViewProj"].SetValue(Matrix.CreateScale(SafeScale) * Matrix.CreateTranslation(Eye) * View * Projection);

@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public sealed class ArmedTraversal
     {
+        private enum EquipmentKinds { Weapon, SecondWeapon, Shield }
+
         public TraversalEquipmentPhases Phase { get; private set; }
         public float Progress { get; private set; }
         public bool Preparing
@@ -27,6 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         Weapon HeldWeapon;
         WeaponVisual Shield;
         WeaponVisual MainVisual;
+        // The weapon in the left hand, which goes to the back at the same time as the main one. Null for none.
+        WeaponVisual SecondVisual;
         GltfModel Body;
         NodeInstance Spine;
         bool[] ArrayArms;
@@ -36,8 +40,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         float DrawDuration;
         float PrepareSeconds;
         XnaMatrix WeaponOffset;
+        XnaMatrix SecondWeaponOffset;
         XnaMatrix ShieldOffset;
         XnaMatrix WeaponSocket;
+        XnaMatrix SecondWeaponSocket;
         XnaMatrix ShieldSocket;
         readonly List<Matrix4x4> ListBase;
         readonly List<Matrix4x4> ListEntry;
@@ -65,10 +71,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.Animation.BodyModel.PrepareAnimation(Prefix + "Traversal Draw");
         }
 
-        // A one- or two-handed melee weapon shown in the right hand, which the body stows to climb and draws again after.
+        // A one- or two-handed weapon shown in the right hand, which the body stows to climb and draws again after.
         static bool IsStowable(Weapon Equipped)
         {
-            if (Equipped == null || Equipped.Visual == null || Equipped.WeaponType != Weapon.WeaponTypes.Melee || string.IsNullOrWhiteSpace(Equipped.Visual.ModelPath))
+            if (Equipped == null || Equipped.GetShownVisual() == null)
             {
                 return false;
             }
@@ -78,7 +84,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return Equipped.Visual.BoneName == "RightHand" || Equipped.Visual.BoneName.EndsWith(":RightHand", StringComparison.Ordinal);
+            return Equipped.GetShownVisual().IsInRightHand();
         }
 
         static string GetClipPrefix(Weapon Equipped, WeaponVisual Shield)
@@ -107,7 +113,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             HeldWeapon = Equipped;
-            MainVisual = Equipped.Visual;
+            MainVisual = Equipped.GetShownVisual();
+            SecondVisual = Owner.Animation.SecondWeapon.GetVisual();
             Shield = Owner.Combat.CarriedShieldVisual();
             Body = Owner.Animation.BodyModel;
             string Prefix = GetClipPrefix(Equipped, Shield);
@@ -130,7 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 string Name = ListNodes[N].Name;
                 ArrayArms[N] = IsArm(Name, "Right");
-                if (Shield != null || Equipped.HandType == Weapon.HandTypes.TwoHands)
+                if (Shield != null || SecondVisual != null || Equipped.HandType == Weapon.HandTypes.TwoHands)
                 {
                     ArrayArms[N] |= IsArm(Name, "Left");
                 }
@@ -172,14 +179,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!Stored && Progress >= .60f)
             {
                 SavePose();
-                SampleArms(StowTrack, StowDuration * .60f);
+                SampleArms(Owner, StowTrack, StowDuration * .60f);
                 XnaMatrix Inverse = XnaMatrix.Invert(SpineWorld());
-                WeaponOffset = HeldWeapon.Visual.AttachmentWorld(Body, XnaMatrix.Identity) * Inverse;
-                WeaponSocket = Socket(HeldWeapon.Visual, false) * Inverse;
+                WeaponOffset = HeldWeapon.GetShownVisual().AttachmentWorld(Body, XnaMatrix.Identity) * Inverse;
+                WeaponSocket = Socket(HeldWeapon.GetShownVisual(), EquipmentKinds.Weapon) * Inverse;
+                if (SecondVisual != null)
+                {
+                    SecondWeaponOffset = SecondVisual.AttachmentWorld(Body, XnaMatrix.Identity) * Inverse;
+                    SecondWeaponSocket = Socket(SecondVisual, EquipmentKinds.SecondWeapon) * Inverse;
+                }
+
                 if (Shield != null)
                 {
                     ShieldOffset = Shield.AttachmentWorld(Body, XnaMatrix.Identity) * Inverse;
-                    ShieldSocket = Socket(Shield, true) * Inverse;
+                    ShieldSocket = Socket(Shield, EquipmentKinds.Shield) * Inverse;
                 }
         
                 RestorePose();
@@ -238,7 +251,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             SavePose();
-            SampleArms(Track, Time);
+            SampleArms(Owner, Track, Time);
             IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
             for (int N = 0; N < ListNodes.Count; N++)
             {
@@ -295,11 +308,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
         
                 float Weight = SeatMotion.Smooth((StowProgress - .60f) / .28f);
-                if (Visual == HeldWeapon.Visual)
+                if (Visual == HeldWeapon.GetShownVisual())
                 {
                     return BlendAttachment(WeaponOffset, WeaponSocket, Weight) * SpineWorld() * World;
                 }
         
+                if (Visual == SecondVisual)
+                {
+                    return BlendAttachment(SecondWeaponOffset, SecondWeaponSocket, Weight) * SpineWorld() * World;
+                }
+
                 if (Visual == Shield)
                 {
                     return BlendAttachment(ShieldOffset, ShieldSocket, Weight) * SpineWorld() * World;
@@ -309,7 +327,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Visual.AttachmentWorld(Owner.Animation.BodyModel, World);
         }
 
-        XnaMatrix Socket(WeaponVisual Visual, bool ForShield)
+        XnaMatrix Socket(WeaponVisual Visual, EquipmentKinds StowedKind)
         {
             IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
             Vector3 Center = Spine.ModelMatrix.Translation;
@@ -317,7 +335,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Right = Vector3.Normalize(ListNodes[SeatMotion.Find(ListNodes, "RightShoulder")].ModelMatrix.Translation - ListNodes[SeatMotion.Find(ListNodes, "LeftShoulder")].ModelMatrix.Translation);
             Vector3 Back = Vector3.Normalize(Vector3.Cross(Right, Up));
             string Side = "Right";
-            if (ForShield)
+            if (StowedKind != EquipmentKinds.Weapon)
             {
                 Side = "Left";
             }
@@ -339,7 +357,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Direction = Up;
             }
         
-            if (ForShield)
+            if (StowedKind == EquipmentKinds.SecondWeapon)
+            {
+                PalmOffset = -.026f;
+                Target = Center + (-Right * .14f + Back * .23f + Up * .10f) * Metres;
+            }
+            else if (StowedKind == EquipmentKinds.Shield)
             {
                 PalmOffset = -.026f;
                 Target = Center + (-Right * .10f + Back * .30f - Up * .15f) * Metres;
@@ -380,8 +403,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            if (Owner.Combat.Incapacitated || Owner.Animation.BodyModel != Body || Owner.Combat.CurrentWeapon() != HeldWeapon || HeldWeapon.Visual != MainVisual
-                || Owner.Combat.CarriedShieldVisual() != Shield)
+            if (Owner.Combat.Incapacitated || Owner.Animation.BodyModel != Body || Owner.Combat.CurrentWeapon() != HeldWeapon || HeldWeapon.GetShownVisual() != MainVisual
+                || Owner.Animation.SecondWeapon.GetVisual() != SecondVisual || Owner.Combat.CarriedShieldVisual() != Shield)
             {
                 Reset();
                 return;
@@ -400,6 +423,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Progress = 0f;
             HeldWeapon = null;
             MainVisual = null;
+            SecondVisual = null;
             Shield = null;
             Body = null;
         }
@@ -431,9 +455,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        void SampleArms(int Track, float Seconds)
+        void SampleArms(PlayerCharacter Owner, int Track, float Seconds)
         {
             Body.Armature.SampleMotionFrame(Track, Seconds, false);
+            if (SecondVisual != null)
+            {
+                Owner.Animation.SecondWeapon.GetMirror().MirrorRightArm();
+            }
+
             IReadOnlyList<NodeInstance> ListNodes = Body.Armature.LogicalNodes;
             for (int N = 0; N < ListNodes.Count; N++)
             {

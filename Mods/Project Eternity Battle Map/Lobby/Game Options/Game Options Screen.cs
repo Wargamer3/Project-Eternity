@@ -114,6 +114,17 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             MutatorsButton.Disable();
             BotsConfigButton.Disable();
 
+            if (Room.GameMode.Length > 0)
+            {
+                OnGametypeUpdate();
+            }
+
+            if (Room.GameInfo != null)
+            {
+                GameRulesButton.Enable();
+                GameRuleScreen.UpdateGameParameters();
+            }
+
             ArrayUIElement = new IUIElement[]
             {
                 GametypeButton, SelectMapButton, GameRulesButton, MutatorsButton, BotsConfigButton,
@@ -212,6 +223,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public void OnGametypeUpdate()
         {
             SelectMapScreen.UpdateMaps();
+            MutatorsScreen.UpdateAvailableMutators();
             SelectMapButton.Enable();
             MutatorsButton.Enable();
         }

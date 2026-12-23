@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using ProjectEternity.Core.Editor;
+using ProjectEternity.Editors.BrightSkyControls;
 using ProjectEternity.GameScreens.BrightSkyScreen;
 
 namespace ProjectEternity.Editors.BrightSkyItemEditor
@@ -60,8 +61,16 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
             string AttachmentPath = GetRelativePath(AttachmentFilePath);
 
             ActiveAttachment = new Attachment(AttachmentPath);
-            pgAttachment.SelectedObject = ActiveAttachment;
+            FillPages();
             Text = AttachmentPath + " - Attachment Editor";
+        }
+
+        private void FillPages()
+        {
+            FieldPage GeneralPage = new FieldPage("General", ItemFields.CreateAttachmentPanel(), ActiveAttachment);
+            tcAttachment.TabPages.Clear();
+            tcAttachment.TabPages.Add(GeneralPage);
+            PropertyPage.AddOtherPage(tcAttachment, ActiveAttachment, GeneralPage.GetPropertyNames());
         }
 
         /// <summary>
@@ -87,6 +96,8 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
 
         private void tsmSave_Click(object sender, EventArgs e)
         {
+            // Clicking the menu does not leave the field being typed in.
+            Validate();
             SaveItem(FilePath, null);
         }
     }

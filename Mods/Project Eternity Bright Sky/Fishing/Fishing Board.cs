@@ -19,6 +19,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int BoardY = 0x6A;
         protected const int BoardWidth = 0x160;
         protected const int BoardHeight = 0xD0;
+        private const int TitleX = 0x50;
+        private const int TitleY = 0x32;
+        private const int TitleHeight = 0x28;
         protected const int RowLeft = 0x16;
         protected const int RowTop = 0x14;
         protected const int BarX = 0x144;
@@ -131,6 +134,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         protected abstract void UpdateBoard(int PadBits);
+
+        /// <summary>
+        /// FishImageIconDraw: the board's icon and title, under the board on its sheet.
+        /// </summary>
+        protected void DrawTitle(CustomSpriteBatch g, Texture2D Sheet, int TitleWidth, Color SheetColor)
+        {
+            Interface.DrawSprite(g, Sheet, TitleX, TitleY, 0, BoardHeight, TitleWidth, TitleHeight, SheetColor);
+        }
 
         protected abstract void DrawBoard(CustomSpriteBatch g, int Alpha);
 

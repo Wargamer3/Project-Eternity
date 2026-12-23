@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
@@ -107,7 +108,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.ListPassedTerrain.Clear();
             Map.ListHighlightedTerrain.Clear();
             DeleteBattleInformation();
-            foreach (SorcererStreetMutator ActiveMutator in Map.ListActiveMutator)
+            foreach (BoardMutator ActiveMutator in Map.ListActiveMutator)
             {
                 ActiveMutator.StartPlayerTurn(Map.ActivePlayerIndex);
             }
@@ -389,29 +390,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            int BoxHeight = 200;
-            int BoxPostion = 100;
-            for (int P = 0; P < Map.ListPlayer.Count; ++P)
+            float Ratio = Constants.Height / 720f;
+            float PlayerWindowY = 52 * Ratio;
+            foreach (Player SeatedPlayer in Map.ListPlayer)
             {
-                if (Map.ListPlayer[P].Inventory == null)
+                if (SeatedPlayer.Inventory == null)
                 {
                     continue;
                 }
 
-                DrawPlayerInformation(g, Map, Map.ListPlayer[P], 160, BoxPostion);
-                BoxPostion += BoxHeight;
+                DrawPlayerInformation(g, Map, SeatedPlayer, 96 * Ratio, PlayerWindowY);
+                PlayerWindowY += 148 * Ratio;
             }
 
-            int BoxWidth = 400;
+            int BoxWidth = Convert.ToInt32(268 * Ratio);
             //Draw Player Name's turn
-            System.Collections.Generic.List<string> ListLine = TurnBannerWrap.WrapToWidth(Map.fntMenuText, Map.ListPlayer[Map.ActivePlayerIndex].Name + "'s turn", BoxWidth);
-            BoxHeight = 62 + Map.fntMenuText.LineSpacing + Map.fntMenuText.LineSpacing * ListLine.Count;
+            List<string> ListLine = TurnBannerWrap.WrapToWidth(Map.fntMenuText, Map.ListPlayer[Map.ActivePlayerIndex].Name + "'s turn", BoxWidth);
+            int BoxHeight = Convert.ToInt32(42 * Ratio) + Map.fntMenuText.LineSpacing * (ListLine.Count + 1);
             float X = (Constants.Width - BoxWidth) / 2;
-            float Y = 830 - BoxHeight / 2;
+            float Y = 553 * Ratio - BoxHeight / 2;
             MenuHelper.DrawBorderlessBox(g, new Vector2(X, Y), BoxWidth, BoxHeight);
-            MenuHelper.DrawConfirmIcon(g, new Vector2(X + BoxWidth - 70, Y + BoxHeight - 80));
-            X += 70;
-            Y += 26;
+            MenuHelper.DrawConfirmIcon(g, new Vector2(X + BoxWidth - 47 * Ratio, Y + BoxHeight - 53 * Ratio));
+            X += 47 * Ratio;
+            Y += 17 * Ratio;
             //Draw Round + round number
             g.DrawString(Map.fntMenuText, "Round " + Map.GameTurn, new Vector2(X, Y), SorcererStreetMap.TextColor);
             Y += Map.fntMenuText.LineSpacing;
@@ -420,12 +421,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void DrawPhase(CustomSpriteBatch g, SorcererStreetMap Map, string PhaseName)
         {
-            int ActionInfoBoxX = 160;
-            int ActionInfoBoxY = 446;
-            int ActionInfoBoxWidth = 620;
-            int ActionInfoBoxHeight = 90;
-            MenuHelper.DrawBorderlessBox(g, new Vector2(ActionInfoBoxX, ActionInfoBoxY), ActionInfoBoxWidth, ActionInfoBoxHeight);
-            g.DrawStringCentered(Map.fntMenuText, PhaseName, new Vector2(ActionInfoBoxX + ActionInfoBoxWidth / 2, ActionInfoBoxY + ActionInfoBoxHeight / 2 + 6), SorcererStreetMap.TextColor);
+            float Ratio = Constants.Height / 720f;
+            MenuHelper.DrawBorderlessBox(g, new Vector2(95, 297) * Ratio, Convert.ToInt32(430 * Ratio), Convert.ToInt32(60 * Ratio));
+            g.DrawStringCentered(Map.fntMenuText, PhaseName, new Vector2(310, 331) * Ratio, SorcererStreetMap.TextColor);
+        }
+
+        public static void DrawCommandDescription(CustomSpriteBatch g, SorcererStreetMap Map, TextWrapCache DescriptionWrap, string Description)
+        {
+            float Ratio = Constants.Height / 720f;
+            int TextWidth = Convert.ToInt32(390 * Ratio);
+            MenuHelper.DrawNamedBox(g, "Command", new Vector2(698, 52) * Ratio, Convert.ToInt32(470 * Ratio), Convert.ToInt32(437 * Ratio));
+            List<string> ListLine = DescriptionWrap.WrapToWidth(Map.fntMenuText, Description, TextWidth);
+            TextHelper.DrawTextMultiline(g, Map.fntMenuText, ListLine, TextHelper.TextAligns.Left, 738 * Ratio + TextWidth / 2, 76 * Ratio, TextWidth, SorcererStreetMap.TextColor);
         }
 
         public static void DrawPlayerInformation(CustomSpriteBatch g, SorcererStreetMap Map, Player ActivePlayer)
@@ -534,14 +541,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public static void DrawLandInformationTop(CustomSpriteBatch g, SorcererStreetMap Map, TerrainSorcererStreet HoverTerrain)
-        {
-            DrawLandInformation(g, Map, HoverTerrain, 160, 100);
-        }
-
         public static void DrawLandInformationBottom(CustomSpriteBatch g, SorcererStreetMap Map, TerrainSorcererStreet HoverTerrain)
         {
-            DrawLandInformation(g, Map, HoverTerrain, Constants.Width / 16f, Constants.Height - Constants.Height / 3.5f);
+            float Ratio = Constants.Height / 720f;
+            DrawLandInformation(g, Map, HoverTerrain, 96 * Ratio, 469 * Ratio);
         }
 
         public static void DrawLandInformation(CustomSpriteBatch g, SorcererStreetMap Map, TerrainSorcererStreet HoverTerrain, float X, float Y)

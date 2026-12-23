@@ -18,6 +18,7 @@
     <ProjectReference Include="..\SorcererStreet\SorcererStreet.UWP.csproj"><Name>SorcererStreet.UWP</Name></ProjectReference>
     <Compile Include="$(RuntimeSource)Cutscene Scripts\Play Cinematic.cs"><Link>Shared\Cutscene Scripts\Play Cinematic.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Map Conditions\Campaign Progression.cs"><Link>Shared\Map Conditions\Campaign Progression.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Map Conditions\Story Answer.cs"><Link>Shared\Map Conditions\Story Answer.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Map Triggers\Add Player.cs"><Link>Shared\Map Triggers\Add Player.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Map Triggers\Map Dialogue Page.cs"><Link>Shared\Map Triggers\Map Dialogue Page.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Map Triggers\Show Dialogue.cs"><Link>Shared\Map Triggers\Show Dialogue.cs</Link></Compile>

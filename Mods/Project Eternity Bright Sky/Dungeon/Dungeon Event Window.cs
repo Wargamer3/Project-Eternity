@@ -243,8 +243,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The page's text from a balloon's text corner (ClsMes::DrawMesWin): the rows the hand is not on dimmed, the hand two letters and 12
-        /// left of the text (PAL), 4 up, and the page arrow under the middle of the balloon's columns.
+        /// The page's text from a balloon's text corner (ClsMes::DrawMesWin): the rows the hand is not on dimmed, the hand 12 left of the text
+        /// (the choices start with spaces), 4 up, and the page arrow under the middle of the balloon's columns.
         /// </summary>
         public void DrawText(CustomSpriteBatch g, BrightSkyInterface Interface, int TextX, int TextY, int Columns, int Rows, GaijiTextStyle Style)
         {
@@ -281,7 +281,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (_Cursor != NoCursor)
             {
-                int HandX = TextX - BalloonHandLeft - Style.CharWidth * 2;
+                int HandX = TextX - BalloonHandLeft;
                 int HandY = TextY + (int)CursorY - BalloonHandUp;
                 Interface.DrawSprite(g, Interface.GaijiSheet, HandX, HandY, HandU, HandV, HandSize, HandSize);
             }

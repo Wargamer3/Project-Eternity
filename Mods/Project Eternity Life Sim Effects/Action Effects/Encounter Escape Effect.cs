@@ -86,7 +86,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             private readonly Weapon UnarmedAttack;
 
             internal EscapeRules(CheckTypes Check, string CooldownKey, Weapon UnarmedAttack)
-                : base(true, true, false, true)
+                : base(true, true, false, true, ManeuverMotion.Escape)
             {
                 this.Check = Check;
                 this.CooldownKey = CooldownKey;
@@ -105,6 +105,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return Character.Combat.GetEscapableCondition() != null;
                 }
                 return Character.Combat.IsHeldBy(Target);
+            }
+
+            // A spell can free the creature from anything but the spells of a higher rank.
+            private static bool EscapesFreely(PlayerCharacter Character, ActiveCondition Binding)
+            {
+                foreach (ActiveCondition HeldCondition in Character.Combat.Conditions)
+                {
+                    if (!BattleCondition.Listed(HeldCondition.Flag, ConditionRules.EscapesFreelyFlag))
+                    {
+                        continue;
+                    }
+
+                    // A condition kept in a save no longer knows its spell: it frees the creature from everything but spells.
+                    bool IsBoundBySpell = Binding != null && Binding.OriginSpell != null;
+                    if (!IsBoundBySpell || (HeldCondition.OriginSpell != null && Binding.OriginSpell.CastRank <= HeldCondition.OriginSpell.CastRank))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             }
 
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
@@ -126,12 +147,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DC = 10 + Target.Combat.GetAthleticsModifier() - Target.Combat.CircumstancePenalty("Athletics") + Target.Combat.GetStanceEscapeDifficultyBonus();
                 }
                 StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, GetCheckKind(), GetCheckSkillName(), Natural, GetCheckModifier(Character), Penalty, DC);
+                if (EscapesFreely(Character, Binding))
+                {
+                    Degree = StrikeDegree.Success;
+                }
+
                 Character.Combat.StrikesThisTurn++;
                 if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
                 {
                     if (Binding != null)
                     {
-                        Character.Combat.Conditions.Remove(Binding);
+                        Character.Combat.EndCondition(Binding);
                     }
                     else
                     {

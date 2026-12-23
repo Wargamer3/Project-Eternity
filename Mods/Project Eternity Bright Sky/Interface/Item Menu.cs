@@ -9,40 +9,110 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// The item page of the dungeon menu (ItemMenuMainKey and ItemMenuModeDraw). The player picks a copy up from the board and drops it
-    /// where it should go: on another cell, a quick-use slot, the character (to use it), the weapon (Repair or Powerup Powder, or an
-    /// attachment to put in it) or the trash. Triangle sends a copy to a quick-use slot, Square sorts the board or empties a slot.
-    /// The dungeon waits while the page is open.
+    /// where it should go: on another cell, a quick-use slot, the character (to use it), the weapon (Repair or Powerup Powder) or the trash. Triangle sends a copy to a quick-use slot, Square sorts the board or empties a slot.
+    /// The weapon tab shows the ten places of each character of the party: a weapon moves among its owner's, and the powders work on it there. On the left,
+    /// L and R turn the panel from one member of the party to the next, and what is used there works on that one. The dungeon waits while the page is open.
     /// </summary>
     public class ItemMenu
     {
-        public enum MenuAreas { QuickSlots, Character, Weapon, Board, Trash }
+        public enum MenuAreas { QuickSlots, Character, Weapon, Defense, Board, Trash }
 
         public enum BoardPages { Items, Weapons, Attachments }
 
         public enum HeldOrigins { None, Board, QuickSlot }
 
-        private const int BoardColumnCount = 5;
-        private const int VisibleRowCount = 4;
-        private const int CellSize = 40;
-        private const int BoardLeft = 0x167;
-        private const int BoardTop = 0x7E;
-        private const int WeaponBoardSize = WeaponStock.Capacity;
-        private const int NoticeTicks = 90;
-        private const int BreathTicks = 30;
-        private const int HelpWindowX = 0x36;
-        private const int HelpWindowY = 0x16C;
-        private const int HelpWindowWidth = 640 - 2 * 0x36;
-        private const int HelpWindowHeight = 0x48;
-        private const int CharacterBarScale = 153;
+        private const int NoOrigin = -1;
+
+        private const int WeaponRowCount = WeaponStock.Capacity / PersonalBoard.ColumnCount;
+        private const Item.ItemUses AilmentUses = Item.ItemUses.Freeze | Item.ItemUses.Poison | Item.ItemUses.Curse | Item.ItemUses.Goo;
+
+        /// <summary>
+        /// The window of the buttons' help on the left (AtoraNameMes): three rows, the lines in their middle. The description goes in the menu's own.
+        /// </summary>
+        private const int ButtonHelpX = 0x36;
+        private const int ButtonHelpY = 0x154;
+        private const float ButtonHelpColumns = 12.7f;
+        private const float ButtonHelpRows = 1.2f;
+        private const int ButtonHelpTextX = 0x4A;
+        private const int ButtonHelpTextY = 0x158;
+        private const int ButtonHelpLineCount = 3;
+        private const int SlotButtonsMessage = 0xB4;
+        private const int BoardButtonsMessage = 0xB5;
+        private const int OrganizeButtonMessage = 0xB6;
+        private const int DefenseMessage = 0xBD;
+        private const int TrashMessage = 0xBE;
+        private const int WeaponMessage = 0xBF;
+        private const int CharacterMessage = 0xC1;
+
+        /// <summary>
+        /// DrawBtlMenuLRCursor's places: around the character's tabs, or around the board's.
+        /// </summary>
+        private const int MemberArrowsX = 0x32;
+        private const int MemberArrowsY = 0x9C;
+        private const int MemberArrowsWidth = 0xE8;
+        private const int BoardArrowsX = 0x146;
+        private const int BoardArrowsY = 0x2A;
+        private const int BoardArrowsWidth = 0xE6;
+
+        /// <summary>
+        /// ItemNaviCursor: the blinking arrows over where the held item can go.
+        /// </summary>
+        private const int GuideCycle = 60;
+        private const int GuideShownTicks = 30;
+        private const int GuideWidth = 0x28;
+        private const int GuideHeight = 0x14;
+        private const int GuideTipU = 0xD8;
+
+        /// <summary>
+        /// The hand over something to take, and the hand holding: how far they move from the plain hand's place, and their pictures (DrawMenuObjectVibe).
+        /// </summary>
+        private const int OpenHandShift = 0x18;
+        private const int HoldingHandShiftX = 0x1C;
+        private const int HoldingHandShiftY = 0xD;
+        private const int OpenHandU = 0x60;
+        private const int HoldingHandU = 0x80;
+        private const int HeldShiftX = 2;
+        private const int HeldShiftY = -0xC;
+        private const int SlotPlateX = 0x5C;
+        private const int SlotPlateY = 0x69;
+        private const int SlotPlateStep = 64;
+
+        /// <summary>
+        /// PersonalBoardKey: Left goes from the board's first two rows to the quick-use slots, from the others to the character.
+        /// </summary>
+        private const int CharacterFirstRow = 2;
+        private const int YesRow = 0;
+        private const int NoRow = 1;
+        private const int PowerUpQuestionMessage = 188;
+        private const int QuestionTextX = 0xE2;
+        private const int QuestionTextY = 0x92;
+        private const int QuestionSocketsX = 0x13C;
+        private const int QuestionSocketsY = 0x5A;
+        private const int YesNoX = 0x114;
+        private const int YesNoY = 0xE6;
+        private const int YesNoWidth = 0x60;
+        private const int YesNoHeight = 0x20;
+        private const int YesNoStep = 0x1C;
 
         private readonly BrightSkyInterface Interface;
         private readonly ItemPack Pack;
         private readonly Random MenuRandom;
+        private readonly MenuMessages Messages;
+        private readonly PersonalBoard Board;
+        private readonly WeaponStatusBoard StatusBoard;
+        private readonly List<ItemFlight> ListFlight;
 
-        private WeaponStock Stock;
-        private DungeonLimitZone.LimitZones LimitZone;
-        private Weapon RepairedBrokenWeapon;
-        private string CharacterName;
+        /// <summary>
+        /// The panel of the member shown, whose figure the screen loads and draws.
+        /// </summary>
+        public readonly ItemCharacterPanel Panel;
+
+        /// <summary>
+        /// The effect of the item just used, which the screen loads and draws over the page.
+        /// </summary>
+        public readonly ItemUseEffect Effect;
+
+        private DungeonPartyMember[] ArrayMember;
         private DungeonPlayer Player;
         private MenuAreas Area;
         private BoardPages Page;
@@ -51,55 +121,60 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int TopRow;
         private OwnedItem HeldItem;
         private Attachment HeldAttachment;
+        private OwnedWeapon HeldWeapon;
+        private int HeldWeaponOwner;
         private HeldOrigins HeldOrigin;
         private int HeldOriginIndex;
         private Item.ItemCategories NextSortCategory;
-        private string Notice;
-        private int NoticeTicksLeft;
         private int MenuTicks;
         private Vector2 CursorPosition;
 
-        public bool IsOpen;
+        /// <summary>
+        /// The weapon a Powerup Powder is about to raise, or null while the question isn't asked, with the row of the answer under the hand.
+        /// </summary>
+        private OwnedWeapon AskedWeapon;
+        private int AnswerRow;
 
         /// <summary>
-        /// Stock holds the character's weapons, shown on the weapon page. RepairedBrokenWeapon is what Repair Powder turns the character's
-        /// broken weapon into.
+        /// WeaponRules' story flag, given by the screen before the page opens.
         /// </summary>
-        public ItemMenu(BrightSkyInterface Interface, ItemPack Pack, WeaponStock Stock, Weapon RepairedBrokenWeapon, Random MenuRandom, string CharacterName)
+        public bool IsSerpentSwordFree;
+
+        public bool IsOpen;
+
+        public ItemMenu(BrightSkyInterface Interface, ItemPack Pack, MenuMessages Messages, Random MenuRandom)
         {
+            this.Messages = Messages;
             this.Interface = Interface;
             this.Pack = Pack;
-            this.Stock = Stock;
-            this.RepairedBrokenWeapon = RepairedBrokenWeapon;
             this.MenuRandom = MenuRandom;
-            this.CharacterName = CharacterName;
-            Notice = string.Empty;
+            Board = new PersonalBoard(Interface);
+            StatusBoard = new WeaponStatusBoard(Interface, Messages);
+            Panel = new ItemCharacterPanel(Interface);
+            ListFlight = new List<ItemFlight>();
+            Effect = new ItemUseEffect();
+            ArrayMember = new DungeonPartyMember[0];
             NextSortCategory = Item.ItemCategories.Food;
         }
 
         /// <summary>
-        /// The controlled character changed: the pages show its weapons, name and broken weapon from now on.
+        /// ArrayMember is the party, whose weapons the weapon tab shows; the panel starts on the member CurrentMember, whom Player controls.
         /// </summary>
-        public void SetCharacter(WeaponStock Stock, Weapon RepairedBrokenWeapon, string CharacterName)
-        {
-            this.Stock = Stock;
-            this.RepairedBrokenWeapon = RepairedBrokenWeapon;
-            this.CharacterName = CharacterName;
-        }
-
-        /// <summary>
-        /// The Item icon opens the board on its items, the Weapon icon on its weapons. LimitZone is the floor's zone, which may keep the weapon.
-        /// </summary>
-        public void Open(DungeonPlayer Player, BoardPages StartPage, DungeonLimitZone.LimitZones LimitZone)
+        public void Open(DungeonPlayer Player, DungeonPartyMember[] ArrayMember, int CurrentMember)
         {
             this.Player = Player;
-            this.LimitZone = LimitZone;
+            this.ArrayMember = ArrayMember;
+            Panel.Show(ArrayMember, CurrentMember);
+            ListFlight.Clear();
             IsOpen = true;
+            AskedWeapon = null;
+            Effect.Stop();
+            Board.Trash.Rest();
+            QuickSlotIndex = 0;
             Area = MenuAreas.Board;
-            Page = StartPage;
+            Page = BoardPages.Items;
             BoardCell = 0;
             TopRow = 0;
-            NoticeTicksLeft = 0;
             CursorPosition = GetCursorTarget();
         }
 
@@ -109,15 +184,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Close()
         {
             ReturnHeld();
+            ListFlight.Clear();
             IsOpen = false;
         }
 
         public void Update()
         {
             ++MenuTicks;
-            if (NoticeTicksLeft > 0)
+            Panel.Step();
+            Board.Trash.Step();
+            for (int F = ListFlight.Count - 1; F >= 0; --F)
             {
-                --NoticeTicksLeft;
+                if (ListFlight[F].Step())
+                {
+                    ListFlight.RemoveAt(F);
+                }
+            }
+
+            if (Effect.IsShown)
+            {
+                UpdateEffect();
+                return;
+            }
+
+            if (AskedWeapon != null)
+            {
+                UpdateQuestion();
+                CursorPosition += (GetCursorTarget() - CursorPosition) * 0.25f;
+                return;
             }
 
             if (InputHelper.InputCommand2Pressed())
@@ -131,6 +225,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (IsHolding())
                 {
                     ReturnHeld();
+                    Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 }
                 else
                 {
@@ -140,13 +235,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            if (InputHelper.InputLButtonPressed())
+            MenuAreas LastArea = Area;
+            BoardPages LastPage = Page;
+            int LastCell = BoardCell;
+            int LastQuickSlot = QuickSlotIndex;
+            if (MenuKeys.IsPreviousPressed())
             {
-                ChangePage(-1);
+                PressPageKey(-1);
             }
-            else if (InputHelper.InputRButtonPressed())
+            else if (MenuKeys.IsNextPressed())
             {
-                ChangePage(1);
+                PressPageKey(1);
             }
             else if (InputHelper.InputLeftPressed())
             {
@@ -177,26 +276,110 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 PressSquare();
             }
 
+            if (Area != LastArea || Page != LastPage || BoardCell != LastCell || QuickSlotIndex != LastQuickSlot)
+            {
+                Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);
+            }
+
             CursorPosition += (GetCursorTarget() - CursorPosition) * 0.25f;
+        }
+
+        /// <summary>
+        /// ITEM_MENU_STATE_EFFECT: the page waits for the end of the motion, then for a button when the effect has a message.
+        /// </summary>
+        private void UpdateEffect()
+        {
+            Effect.Step(Player.Sounds);
+            if (Effect.IsFinished && (InputHelper.InputConfirmPressed() || InputHelper.InputCancelPressed()))
+            {
+                Effect.Stop();
+            }
+        }
+
+        /// <summary>
+        /// ITEM_MENU_STATE_POWERUP_CONFIRM: Yes raises the weapon a level with the attachments set in it, and the powder is spent.
+        /// </summary>
+        private void UpdateQuestion()
+        {
+            if (InputHelper.InputUpPressed() || InputHelper.InputDownPressed())
+            {
+                AnswerRow = NoRow - AnswerRow;
+                Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);
+                return;
+            }
+
+            if (InputHelper.InputCancelPressed() || (InputHelper.InputConfirmPressed() && AnswerRow == NoRow))
+            {
+                AskedWeapon = null;
+                Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
+                return;
+            }
+
+            if (!InputHelper.InputConfirmPressed())
+            {
+                return;
+            }
+
+            if (ItemUse.UseOnWeapon(HeldItem.Definition, AskedWeapon, MenuRandom))
+            {
+                HeldItem = null;
+                ShowWeaponEffect();
+            }
+
+            AskedWeapon = null;
+        }
+
+        /// <summary>
+        /// The effect of a powder, on the weapon of the character's panel or on the board's cell.
+        /// </summary>
+        private void ShowWeaponEffect()
+        {
+            if (Area == MenuAreas.Weapon)
+            {
+                Effect.StartOnEquippedWeapon(Player.Sounds);
+            }
+            else
+            {
+                Effect.StartOnBoardWeapon(BoardCell % PersonalBoard.ColumnCount, BoardCell / PersonalBoard.ColumnCount - TopRow, Player.Sounds);
+            }
         }
 
         private bool IsHolding()
         {
-            return HeldItem != null || HeldAttachment != null;
+            return HeldItem != null || HeldAttachment != null || HeldWeapon != null;
         }
 
-        private void ShowNotice(string NewNotice)
+        private void Refuse()
         {
-            Notice = NewNotice;
-            NoticeTicksLeft = NoticeTicks;
+            Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
         }
 
         /// <summary>
-        /// L and R switch the board between items, weapons and attachments. A held copy has to be put down first.
+        /// L and R turn the board's pages from the board and the trash, and the party's members from the areas on the left (ChangeMenuChara).
+        /// </summary>
+        private void PressPageKey(int Step)
+        {
+            if (Area == MenuAreas.Board || Area == MenuAreas.Trash)
+            {
+                ChangePage(Step);
+            }
+            else if (Panel.ChangeMember(Step))
+            {
+                Player.Sounds.Play(DungeonSoundNumbers.MenuCursor);
+            }
+            else if (Area == MenuAreas.Character)
+            {
+                Refuse();
+            }
+        }
+
+        /// <summary>
+        /// L and R switch the board between items, weapons and attachments. A held copy has to be put down first, but an item can be brought over the
+        /// weapons, for the powders.
         /// </summary>
         private void ChangePage(int Step)
         {
-            if (IsHolding())
+            if (HeldAttachment != null || HeldWeapon != null)
             {
                 return;
             }
@@ -219,7 +402,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return Pack.Size;
 
                 case BoardPages.Weapons:
-                    return WeaponBoardSize;
+                    return ArrayMember.Length * WeaponStock.Capacity;
 
                 default:
                     return ItemPack.AttachmentCapacity;
@@ -228,21 +411,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private int GetBoardRowCount()
         {
-            return (GetBoardCellCount() + BoardColumnCount - 1) / BoardColumnCount;
+            return (GetBoardCellCount() + PersonalBoard.ColumnCount - 1) / PersonalBoard.ColumnCount;
         }
 
         private void SelectBoardCell(int Cell)
         {
             Area = MenuAreas.Board;
             BoardCell = Math.Max(0, Math.Min(GetBoardCellCount() - 1, Cell));
-            int Row = BoardCell / BoardColumnCount;
+            int Row = BoardCell / PersonalBoard.ColumnCount;
             if (Row < TopRow)
             {
                 TopRow = Row;
             }
-            else if (Row >= TopRow + VisibleRowCount)
+            else if (Row >= TopRow + PersonalBoard.VisibleRowCount)
             {
-                TopRow = Row - VisibleRowCount + 1;
+                TopRow = Row - PersonalBoard.VisibleRowCount + 1;
             }
         }
 
@@ -255,18 +438,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case MenuAreas.Character:
+                    Area = MenuAreas.Defense;
+                    break;
+
+                case MenuAreas.Defense:
                     Area = MenuAreas.Weapon;
                     break;
 
                 case MenuAreas.Board:
-                    if (BoardCell % BoardColumnCount > 0)
+                    if (BoardCell % PersonalBoard.ColumnCount > 0)
                     {
                         SelectBoardCell(BoardCell - 1);
                     }
-                    else if (BoardCell / BoardColumnCount - TopRow <= 0)
+                    else if (BoardCell / PersonalBoard.ColumnCount - TopRow < CharacterFirstRow)
                     {
                         Area = MenuAreas.QuickSlots;
-                        QuickSlotIndex = ItemPack.QuickSlotCount - 1;
+                        QuickSlotIndex = Math.Max(0, ItemPack.QuickSlotCount - 1);
                     }
                     else
                     {
@@ -275,7 +462,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case MenuAreas.Trash:
-                    SelectBoardCell((TopRow + VisibleRowCount - 1) * BoardColumnCount + BoardColumnCount - 1);
+                    SelectBoardCell((TopRow + PersonalBoard.VisibleRowCount - 1) * PersonalBoard.ColumnCount + PersonalBoard.ColumnCount - 1);
                     break;
             }
         }
@@ -291,24 +478,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                     else
                     {
-                        SelectBoardCell(TopRow * BoardColumnCount);
+                        SelectBoardCell(TopRow * PersonalBoard.ColumnCount);
                     }
                     break;
 
                 case MenuAreas.Weapon:
+                    Area = MenuAreas.Defense;
+                    break;
+
+                case MenuAreas.Defense:
                     Area = MenuAreas.Character;
                     break;
 
                 case MenuAreas.Character:
-                    SelectBoardCell((TopRow + 1) * BoardColumnCount);
+                    SelectBoardCell((TopRow + 1) * PersonalBoard.ColumnCount);
                     break;
 
                 case MenuAreas.Board:
-                    if (BoardCell % BoardColumnCount < BoardColumnCount - 1 && BoardCell + 1 < GetBoardCellCount())
+                    if (BoardCell % PersonalBoard.ColumnCount < PersonalBoard.ColumnCount - 1 && BoardCell + 1 < GetBoardCellCount())
                     {
                         SelectBoardCell(BoardCell + 1);
                     }
-                    else if (BoardCell % BoardColumnCount == BoardColumnCount - 1)
+                    else if (BoardCell % PersonalBoard.ColumnCount == PersonalBoard.ColumnCount - 1)
                     {
                         Area = MenuAreas.Trash;
                     }
@@ -322,23 +513,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 case MenuAreas.Character:
                     Area = MenuAreas.QuickSlots;
-                    QuickSlotIndex = 1;
+                    QuickSlotIndex = Math.Max(0, Math.Min(1, ItemPack.QuickSlotCount - 1));
                     break;
 
                 case MenuAreas.Weapon:
+                case MenuAreas.Defense:
                     Area = MenuAreas.QuickSlots;
                     QuickSlotIndex = 0;
                     break;
 
                 case MenuAreas.Board:
-                    if (BoardCell >= BoardColumnCount)
+                    if (BoardCell >= PersonalBoard.ColumnCount)
                     {
-                        SelectBoardCell(BoardCell - BoardColumnCount);
+                        SelectBoardCell(BoardCell - PersonalBoard.ColumnCount);
                     }
                     break;
 
                 case MenuAreas.Trash:
-                    SelectBoardCell((TopRow + VisibleRowCount - 1) * BoardColumnCount + BoardColumnCount - 1);
+                    SelectBoardCell((TopRow + PersonalBoard.VisibleRowCount - 1) * PersonalBoard.ColumnCount + PersonalBoard.ColumnCount - 1);
                     break;
             }
         }
@@ -348,13 +540,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             switch (Area)
             {
                 case MenuAreas.QuickSlots:
+                    if (QuickSlotIndex == 0)
+                    {
+                        Area = MenuAreas.Weapon;
+                    }
+                    else
+                    {
+                        Area = MenuAreas.Character;
+                    }
+                    break;
+
+                case MenuAreas.Weapon:
+                case MenuAreas.Defense:
                     Area = MenuAreas.Character;
                     break;
 
                 case MenuAreas.Board:
-                    if (BoardCell + BoardColumnCount < GetBoardCellCount())
+                    if (BoardCell + PersonalBoard.ColumnCount < GetBoardCellCount())
                     {
-                        SelectBoardCell(BoardCell + BoardColumnCount);
+                        SelectBoardCell(BoardCell + PersonalBoard.ColumnCount);
                     }
                     break;
             }
@@ -390,6 +594,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     UseOnWeapon();
                     break;
 
+                case MenuAreas.Defense:
+                    Refuse();
+                    break;
+
                 case MenuAreas.Board:
                     PressBoardCell();
                     break;
@@ -405,8 +613,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void PressQuickSlot()
         {
-            if (HeldAttachment != null)
+            if (HeldAttachment != null || HeldWeapon != null || ListFlight.Count > 0)
             {
+                Refuse();
                 return;
             }
 
@@ -416,6 +625,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (TakenCopy != null)
                 {
                     Hold(TakenCopy, HeldOrigins.QuickSlot, QuickSlotIndex);
+                    Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+                }
+                else
+                {
+                    Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 }
 
                 return;
@@ -424,113 +638,160 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             OwnedItem SwappedCopy;
             if (!Pack.PlaceInQuickSlot(HeldItem, QuickSlotIndex, out SwappedCopy))
             {
-                ShowNotice(HeldItem.Definition.Name + " can't go there.");
+                Refuse();
                 return;
             }
 
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
             HeldItem = null;
             if (SwappedCopy != null)
             {
-                Hold(SwappedCopy, HeldOrigins.Board, -1);
+                Hold(SwappedCopy, HeldOrigins.Board, NoOrigin);
             }
         }
 
+        /// <summary>
+        /// ItemUseFunc on the member shown, who may not be the one the player controls: only that one is told whether the party is in a town.
+        /// </summary>
         private void UseOnCharacter()
         {
             if (HeldItem == null)
             {
+                Refuse();
                 return;
             }
 
-            if (!ItemUse.UseOnCharacter(HeldItem.Definition, Player, Pack, MenuRandom))
+            DungeonPlayer Target = Panel.ShownMember.Player;
+            Target.IsInTown = Player.IsInTown;
+            Item UsedItem = HeldItem.Definition;
+            int Before = GetRaisedValue(UsedItem, Target);
+            if (!ItemUse.UseOnCharacter(UsedItem, Target, Pack, MenuRandom))
             {
-                ShowNotice(CharacterName + " can't use " + HeldItem.Definition.Name + " now.");
+                Refuse();
                 return;
             }
 
-            ShowNotice(CharacterName + " used " + HeldItem.Definition.Name + ".");
             HeldItem = null;
+            if (UsedItem.HasKind(Item.ItemKinds.Thrown) && (UsedItem.Uses & AilmentUses) != Item.ItemUses.None)
+            {
+                Player.Sounds.Play(DungeonSoundNumbers.StatusAilment);
+            }
+
+            Effect.StartOnCharacter(UsedItem, Panel.ShownMember.Name, GetRaisedValue(UsedItem, Target) - Before, Player.Sounds);
         }
 
         /// <summary>
-        /// A cell of the weapon page: what is held goes onto the equipped weapon, and another weapon of the stock is equipped in its place,
-        /// unless a curse or a zone without weapon change keeps the weapon (WEP_ACTION_EQUIP's warnings 3 and 4, with the refusal sound).
+        /// GetMenuItemUseVolume: what the news of an item counts, the value it raises for good.
+        /// </summary>
+        private int GetRaisedValue(Item UsedItem, DungeonPlayer Target)
+        {
+            switch (UsedItem.SpecialEffect)
+            {
+                case Item.SpecialEffects.FavouriteFood:
+                    return Target.Defense;
+
+                case Item.SpecialEffects.AddMaximumHP:
+                    return Target.MaximumHP;
+
+                case Item.SpecialEffects.AddMaximumWater:
+                    return (int)Target.MaximumWater;
+
+                case Item.SpecialEffects.AddPackSlots:
+                    return Pack.Size;
+
+                default:
+                    return 0;
+            }
+        }
+
+        private DungeonPartyMember GetCellMember(int Cell)
+        {
+            return ArrayMember[Cell / WeaponStock.Capacity];
+        }
+
+        private OwnedWeapon GetCellWeapon(int Cell)
+        {
+            return GetCellMember(Cell).Stock.ArrayWeapon[Cell % WeaponStock.Capacity];
+        }
+
+        /// <summary>
+        /// PersonalBoardWeaponPush: a powder works on the cell's weapon; a weapon is picked up, or put down among its owner's.
         /// </summary>
         private void PressWeaponCell()
         {
-            OwnedWeapon CellWeapon = Stock.ArrayWeapon[BoardCell];
-            if (CellWeapon == null)
+            OwnedWeapon CellWeapon = GetCellWeapon(BoardCell);
+            if (HeldItem != null)
             {
-                return;
-            }
-
-            if (CellWeapon == Player.Weapon || IsHolding())
-            {
-                UseOnWeapon();
-                return;
-            }
-
-            if (Player.HasAilment(DungeonPlayer.Ailments.Curse))
-            {
-                Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
-                ShowNotice(DungeonLimitZone.CursedWeaponNotice);
-                return;
-            }
-
-            if (LimitZone == DungeonLimitZone.LimitZones.NoWeaponChange)
-            {
-                Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
-                ShowNotice(DungeonLimitZone.NoWeaponChangeNotice);
-                return;
-            }
-
-            Player.Weapon = CellWeapon;
-            ShowNotice(CellWeapon.Name + " is equipped.");
-        }
-
-        /// <summary>
-        /// Repair Powder or Powerup Powder on the weapon; Repair Powder turns a broken weapon back into the character's own.
-        /// A held attachment goes into a free socket.
-        /// </summary>
-        private void UseOnWeapon()
-        {
-            if (HeldAttachment != null)
-            {
-                if (!Player.Weapon.CanAttach(HeldAttachment))
+                if (CellWeapon == null)
                 {
-                    ShowNotice(HeldAttachment.Name + " doesn't fit " + Player.Weapon.Name + ".");
+                    Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                     return;
                 }
 
-                Player.Weapon.ListAttachment.Add(HeldAttachment);
-                ShowNotice(HeldAttachment.Name + " is set on " + Player.Weapon.Name + ".");
-                HeldAttachment = null;
+                UsePowder(GetCellMember(BoardCell), CellWeapon);
                 return;
             }
 
+            int Owner = BoardCell / WeaponStock.Capacity;
+            if ((HeldWeapon == null && CellWeapon == null) || (HeldWeapon != null && HeldWeaponOwner != Owner))
+            {
+                Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
+                return;
+            }
+
+            GetCellMember(BoardCell).Stock.ArrayWeapon[BoardCell % WeaponStock.Capacity] = HeldWeapon;
+            HeldWeapon = CellWeapon;
+            HeldWeaponOwner = Owner;
+            HeldOriginIndex = BoardCell;
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+        }
+
+        /// <summary>
+        /// A Repair Powder fills the weapon's WHP or turns the broken weapon into its owner's first one; a Powerup Powder asks first.
+        /// </summary>
+        private void UsePowder(DungeonPartyMember Owner, OwnedWeapon UsedWeapon)
+        {
+            Item Powder = HeldItem.Definition;
+            if (Powder.SpecialEffect == Item.SpecialEffects.PowerUpWeapon && !UsedWeapon.IsBroken && !UsedWeapon.CanLevelUp && UsedWeapon.Level < OwnedWeapon.MaximumLevel
+                && !WeaponRules.IsHeldBack(UsedWeapon.Definition, IsSerpentSwordFree))
+            {
+                AskedWeapon = UsedWeapon;
+                AnswerRow = NoRow;
+                Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+                return;
+            }
+
+            if (Powder.SpecialEffect == Item.SpecialEffects.RepairWeapon && UsedWeapon.IsBroken)
+            {
+                OwnedWeapon RepairedWeapon = new OwnedWeapon(Owner.StartingWeapon, false);
+                Owner.Stock.Replace(UsedWeapon, RepairedWeapon);
+                if (Owner.Player.Weapon == UsedWeapon)
+                {
+                    Owner.Player.Weapon = RepairedWeapon;
+                }
+            }
+            else if (Powder.SpecialEffect != Item.SpecialEffects.RepairWeapon || !ItemUse.UseOnWeapon(Powder, UsedWeapon, MenuRandom))
+            {
+                Refuse();
+                return;
+            }
+
+            HeldItem = null;
+            ShowWeaponEffect();
+        }
+
+        /// <summary>
+        /// Repair Powder or Powerup Powder on the equipped weapon of the member shown; Repair Powder turns a broken weapon back into the character's own.
+        /// </summary>
+        private void UseOnWeapon()
+        {
             if (HeldItem == null)
             {
+                Refuse();
                 return;
             }
 
-            if (Player.Weapon.IsBroken && HeldItem.Definition.SpecialEffect == Item.SpecialEffects.RepairWeapon)
-            {
-                OwnedWeapon RepairedWeapon = new OwnedWeapon(RepairedBrokenWeapon, false);
-                Stock.Replace(Player.Weapon, RepairedWeapon);
-                Player.Weapon = RepairedWeapon;
-                ShowNotice(Player.Weapon.Name + " is repaired.");
-                HeldItem = null;
-                return;
-            }
-
-            if (!ItemUse.UseOnWeapon(HeldItem.Definition, Player.Weapon, MenuRandom))
-            {
-                ShowNotice(HeldItem.Definition.Name + " can't be used on " + Player.Weapon.Name + " now.");
-                return;
-            }
-
-            ShowNotice(HeldItem.Definition.Name + " was used on " + Player.Weapon.Name + ".");
-            HeldItem = null;
+            UsePowder(Panel.ShownMember, Panel.ShownMember.Player.Weapon);
         }
 
         private void PressBoardCell()
@@ -557,11 +818,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void PressItemCell()
         {
-            if (HeldAttachment != null)
-            {
-                return;
-            }
-
             OwnedItem CellCopy = Pack.ArrayItem[BoardCell];
             if (HeldItem == null)
             {
@@ -569,6 +825,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     Pack.ArrayItem[BoardCell] = null;
                     Hold(CellCopy, HeldOrigins.Board, BoardCell);
+                    Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+                }
+                else
+                {
+                    Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 }
 
                 return;
@@ -576,34 +837,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (Pack.IsMarkedCell(BoardCell))
             {
-                ShowNotice("That cell is kept for the quick-use slots.");
+                Refuse();
                 return;
             }
 
             Pack.ArrayItem[BoardCell] = HeldItem;
             HeldItem = null;
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
             if (CellCopy != null)
             {
-                Hold(CellCopy, HeldOrigins.Board, -1);
+                Hold(CellCopy, HeldOrigins.Board, NoOrigin);
             }
         }
 
         private void PressAttachmentCell()
         {
-            if (HeldItem != null)
+            Attachment CellAttachment = Pack.ArrayAttachment[BoardCell];
+            if (HeldItem != null || (HeldAttachment == null && CellAttachment == null))
             {
+                Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 return;
             }
 
-            Attachment CellAttachment = Pack.ArrayAttachment[BoardCell];
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
             if (HeldAttachment == null)
             {
-                if (CellAttachment != null)
-                {
-                    Pack.ArrayAttachment[BoardCell] = null;
-                    HoldAttachment(CellAttachment, BoardCell);
-                }
-
+                Pack.ArrayAttachment[BoardCell] = null;
+                HoldAttachment(CellAttachment, BoardCell);
                 return;
             }
 
@@ -611,35 +871,50 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HeldAttachment = null;
             if (CellAttachment != null)
             {
-                HoldAttachment(CellAttachment, -1);
+                HoldAttachment(CellAttachment, NoOrigin);
             }
         }
 
         /// <summary>
-        /// The trash takes any attachment, and any item that is not kept.
+        /// The trash takes any attachment, any item that is not kept, and the weapons ItemTrushKey lets go: not the one equipped, nor the characters'
+        /// first weapons, broken or not, nor the held back Serpent Sword.
         /// </summary>
         private void ThrowAway()
         {
             if (HeldAttachment != null)
             {
-                ShowNotice(HeldAttachment.Name + " was thrown away.");
                 HeldAttachment = null;
-                return;
             }
-
-            if (HeldItem == null)
+            else if (HeldWeapon != null)
             {
-                return;
-            }
+                DungeonPartyMember Owner = ArrayMember[HeldWeaponOwner];
+                if (HeldWeapon.IsBroken || HeldWeapon == Owner.Player.Weapon || HeldWeapon.Definition.RelativePath == Owner.StartingWeapon.RelativePath
+                    || WeaponRules.IsHeldBack(HeldWeapon.Definition, IsSerpentSwordFree))
+                {
+                    Refuse();
+                    return;
+                }
 
-            if (HeldItem.Definition.HasKind(Item.ItemKinds.Kept))
+                HeldWeapon = null;
+            }
+            else if (HeldItem != null)
             {
-                ShowNotice(HeldItem.Definition.Name + " can't be thrown away.");
+                if (HeldItem.Definition.HasKind(Item.ItemKinds.Kept))
+                {
+                    Refuse();
+                    return;
+                }
+
+                HeldItem = null;
+            }
+            else
+            {
+                Player.Sounds.Play(DungeonSoundNumbers.MenuRefuse);
                 return;
             }
 
-            ShowNotice(HeldItem.Definition.Name + " was thrown away.");
-            HeldItem = null;
+            Board.Trash.Throw();
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
         }
 
         /// <summary>
@@ -647,47 +922,107 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void PressTriangle()
         {
-            if (IsHolding())
+            if (Area == MenuAreas.Board)
             {
-                return;
-            }
-
-            if (Area == MenuAreas.Board && Page == BoardPages.Items)
-            {
-                if (Pack.ArrayItem[BoardCell] != null && !Pack.SendToQuickSlot(BoardCell))
-                {
-                    ShowNotice(Pack.ArrayItem[BoardCell].Definition.Name + " can't go in a quick-use slot.");
-                }
+                SendToSlot();
             }
             else if (Area == MenuAreas.QuickSlots)
             {
-                Pack.PullToQuickSlot(QuickSlotIndex);
+                PullToSlot();
+            }
+            else if (Area == MenuAreas.Trash)
+            {
+                Refuse();
+            }
+        }
+
+        private void SendToSlot()
+        {
+            if (Page != BoardPages.Items || Pack.ArrayItem[BoardCell] == null || ListFlight.Count > 0)
+            {
+                Refuse();
+                return;
+            }
+
+            int[] ArrayLastCount = new int[ItemPack.QuickSlotCount];
+            for (int S = 0; S < ItemPack.QuickSlotCount; ++S)
+            {
+                ArrayLastCount[S] = Pack.ArrayQuickSlot[S].Count;
+            }
+
+            Item SentItem = Pack.ArrayItem[BoardCell].Definition;
+            if (!Pack.SendToQuickSlot(BoardCell))
+            {
+                Refuse();
+                return;
+            }
+
+            for (int S = 0; S < ItemPack.QuickSlotCount; ++S)
+            {
+                if (Pack.ArrayQuickSlot[S].Count != ArrayLastCount[S])
+                {
+                    StartFlight(SentItem, S, BoardCell);
+                }
+            }
+
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+        }
+
+        private void PullToSlot()
+        {
+            Item PulledItem = Pack.ArrayQuickSlot[QuickSlotIndex].Definition;
+            int PulledCell = 0;
+            while (PulledCell < Pack.Size && (Pack.ArrayItem[PulledCell] == null || !Pack.ArrayItem[PulledCell].Definition.IsSameItem(PulledItem)))
+            {
+                ++PulledCell;
+            }
+
+            if (!Pack.PullToQuickSlot(QuickSlotIndex))
+            {
+                Refuse();
+                return;
+            }
+
+            StartFlight(PulledItem, QuickSlotIndex, PulledCell);
+            Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
+        }
+
+        /// <summary>
+        /// IconMoveTarSet: an item that leaves a cell in sight goes to its slot on the screen.
+        /// </summary>
+        private void StartFlight(Item FlyingItem, int Slot, int Cell)
+        {
+            int Row = Cell / PersonalBoard.ColumnCount - TopRow;
+            if (Page == BoardPages.Items && Row >= 0 && Row < PersonalBoard.VisibleRowCount)
+            {
+                Point CellPosition = PersonalBoard.GetCellPosition(Cell, TopRow);
+                ListFlight.Add(new ItemFlight(FlyingItem, Slot, new Vector2(CellPosition.X, CellPosition.Y)));
             }
         }
 
         /// <summary>
-        /// Square: the board is sorted, each press putting the next group first, or a quick-use slot empties back into the pack.
+        /// Square: the board is sorted, each press putting the next group first, from the character's panel too; a quick-use slot empties back into the
+        /// pack.
         /// </summary>
         private void PressSquare()
         {
-            if (IsHolding())
+            if (Area == MenuAreas.QuickSlots)
             {
-                return;
+                ListFlight.Clear();
+                Pack.ReturnQuickSlot(QuickSlotIndex);
+                Refuse();
             }
-
-            if (Area == MenuAreas.Board && Page == BoardPages.Items)
+            else if (Area != MenuAreas.Weapon && Page == BoardPages.Items)
             {
                 Pack.SortItems(NextSortCategory);
                 int CategoryCount = (int)Item.ItemCategories.Rotten + 1;
                 NextSortCategory = (Item.ItemCategories)(((int)NextSortCategory + 1) % CategoryCount);
+                Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
             }
-            else if (Area == MenuAreas.Board && Page == BoardPages.Attachments)
+            else if (Area != MenuAreas.Weapon && Page == BoardPages.Attachments)
             {
                 Pack.SortAttachments();
-            }
-            else if (Area == MenuAreas.QuickSlots)
-            {
-                Pack.ReturnQuickSlot(QuickSlotIndex);
+                Player.Sounds.Play(DungeonSoundNumbers.MenuConfirm);
             }
         }
 
@@ -710,6 +1045,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 HeldAttachment = null;
             }
 
+            if (HeldWeapon != null)
+            {
+                WeaponStock OwnerStock = ArrayMember[HeldWeaponOwner].Stock;
+                if (OwnerStock.ArrayWeapon[HeldOriginIndex % WeaponStock.Capacity] == null)
+                {
+                    OwnerStock.ArrayWeapon[HeldOriginIndex % WeaponStock.Capacity] = HeldWeapon;
+                }
+                else
+                {
+                    OwnerStock.Add(HeldWeapon);
+                }
+
+                HeldWeapon = null;
+            }
+
             if (HeldItem == null)
             {
                 return;
@@ -719,7 +1069,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 OwnedItem SwappedCopy;
                 QuickSlot OriginSlot = Pack.ArrayQuickSlot[HeldOriginIndex];
-                if ((OriginSlot.IsEmpty || OriginSlot.Definition == HeldItem.Definition) && Pack.PlaceInQuickSlot(HeldItem, HeldOriginIndex, out SwappedCopy))
+                if ((OriginSlot.IsEmpty || OriginSlot.Definition.IsSameItem(HeldItem.Definition)) && Pack.PlaceInQuickSlot(HeldItem, HeldOriginIndex, out SwappedCopy))
                 {
                     HeldItem = null;
                     return;
@@ -738,40 +1088,152 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HeldItem = null;
         }
 
-        private Vector2 GetCursorTarget()
+        /// <summary>
+        /// Where the plain hand points at the area the cursor is on.
+        /// </summary>
+        private Point GetAreaPosition()
         {
             switch (Area)
             {
                 case MenuAreas.QuickSlots:
-                    return new Vector2(64 * QuickSlotIndex + 0x3E, 0x68);
+                    return new Point(64 * QuickSlotIndex + 0x3E, 0x68);
 
                 case MenuAreas.Character:
-                    return new Vector2(0xB2, 0xE2);
+                    return new Point(0xB2, 0xE2);
 
                 case MenuAreas.Weapon:
-                    return new Vector2(0x2D, 0xBF);
+                    return new Point(0x2D, 0xBF);
+
+                case MenuAreas.Defense:
+                    return new Point(0x59, 0xBF);
 
                 case MenuAreas.Trash:
-                    return new Vector2(0x216, 0x110);
+                    return new Point(0x216, 0x110);
 
                 default:
-                    return new Vector2(0x148 + CellSize * (BoardCell % BoardColumnCount), 0x7C + CellSize * (BoardCell / BoardColumnCount - TopRow));
+                    return new Point(0x148 + PersonalBoard.CellSize * (BoardCell % PersonalBoard.ColumnCount),
+                        0x7C + PersonalBoard.CellSize * (BoardCell / PersonalBoard.ColumnCount - TopRow));
             }
         }
 
         /// <summary>
-        /// The dungeon menu darkens the scene under the page.
+        /// Whether the cursor is on something the hand can take.
         /// </summary>
-        public void Draw(CustomSpriteBatch g)
+        private bool IsOverContent()
+        {
+            if (Area == MenuAreas.QuickSlots)
+            {
+                return !Pack.ArrayQuickSlot[QuickSlotIndex].IsEmpty;
+            }
+
+            if (Area != MenuAreas.Board)
+            {
+                return false;
+            }
+
+            switch (Page)
+            {
+                case BoardPages.Items:
+                    return Pack.ArrayItem[BoardCell] != null;
+
+                case BoardPages.Weapons:
+                    return GetCellWeapon(BoardCell) != null;
+
+                default:
+                    return Pack.ArrayAttachment[BoardCell] != null;
+            }
+        }
+
+        private Vector2 GetCursorTarget()
+        {
+            if (AskedWeapon != null)
+            {
+                return new Vector2(YesNoX - 0x22, YesNoY - 6 + AnswerRow * YesNoStep);
+            }
+
+            Point AreaPosition = GetAreaPosition();
+            if (IsHolding())
+            {
+                return new Vector2(AreaPosition.X + HoldingHandShiftX, AreaPosition.Y + HoldingHandShiftY);
+            }
+
+            if (IsOverContent())
+            {
+                return new Vector2(AreaPosition.X + OpenHandShift, AreaPosition.Y + OpenHandShift);
+            }
+
+            return new Vector2(AreaPosition.X, AreaPosition.Y);
+        }
+
+        /// <summary>
+        /// ItemMenuModeDraw up to the character's figure, which the screen draws after it.
+        /// </summary>
+        public void DrawBack(CustomSpriteBatch g)
         {
             DrawActiveItemPanel(g);
             DrawBoard(g);
-            DrawTrash(g);
-            DrawMoney(g);
-            DrawCharacterPanel(g);
-            DrawPageArrows(g);
-            DrawHelpWindow(g);
-            DrawCursor(g);
+            Board.DrawTrash(g, Area == MenuAreas.Trash, BrightSkyInterface.FullIntensity);
+            Interface.DrawMoneyBoard(g, 0x163, 0x120, Player.Money, BrightSkyInterface.FullIntensity);
+            foreach (ItemFlight ActiveFlight in ListFlight)
+            {
+                Interface.DrawItemIcon(g, ActiveFlight.Definition, (int)ActiveFlight.Position.X, (int)ActiveFlight.Position.Y, BrightSkyInterface.IconSize,
+                    BrightSkyInterface.FullIntensity);
+            }
+
+            Panel.DrawBack(g);
+        }
+
+        /// <summary>
+        /// The rest of the page, over the figure.
+        /// </summary>
+        public void DrawFront(CustomSpriteBatch g)
+        {
+            Panel.DrawFront(g);
+            if (Area == MenuAreas.Board || Area == MenuAreas.Trash)
+            {
+                Interface.DrawPageArrows(g, BoardArrowsX, BoardArrowsY, BoardArrowsWidth, MenuTicks, BrightSkyInterface.FullIntensity);
+            }
+            else if (Panel.MemberCount > 1)
+            {
+                Interface.DrawPageArrows(g, MemberArrowsX, MemberArrowsY, MemberArrowsWidth, MenuTicks, BrightSkyInterface.FullIntensity);
+            }
+
+            DrawButtonHelp(g);
+            if (AskedWeapon != null)
+            {
+                DrawQuestion(g);
+            }
+            else if (!Effect.IsShown)
+            {
+                DrawCursor(g);
+            }
+        }
+
+        /// <summary>
+        /// The news of an item once its effect's motion is over, over the effect's model.
+        /// </summary>
+        public void DrawEffectFront(CustomSpriteBatch g)
+        {
+            if (Effect.IsFinished)
+            {
+                Interface.DrawCentredLines(g, Messages.GetLines(Effect.Message, Effect.Name, Effect.Value.ToString()));
+            }
+        }
+
+        /// <summary>
+        /// The question of a Powerup Powder, how many of the weapon's sockets are filled, the sockets over it and the answers under it.
+        /// </summary>
+        private void DrawQuestion(CustomSpriteBatch g)
+        {
+            List<string> ListLine = Messages.GetLines(PowerUpQuestionMessage, string.Empty, AskedWeapon.ListAttachment.Count.ToString(),
+                WeaponStatusBoard.GetSocketCount(AskedWeapon.Definition).ToString());
+            Interface.DrawFramedLines(g, ListLine, QuestionTextX, QuestionTextY);
+            StatusBoard.DrawSockets(g, QuestionSocketsX, QuestionSocketsY, AskedWeapon, BrightSkyInterface.FullIntensity);
+            Interface.DrawSprite(g, Interface.BattleStatusSheet, YesNoX, YesNoY, 0, 0, YesNoWidth, YesNoHeight);
+            Interface.DrawSprite(g, Interface.BattleStatusSheet, YesNoX, YesNoY + 0x1A, 0, YesNoHeight, YesNoWidth, YesNoHeight);
+            Interface.DrawMenuBrackets(g, YesNoX - 8, YesNoY - 8 + AnswerRow * YesNoStep, YesNoWidth, 0x18, MenuTicks % BrightSkyInterface.BracketCycle,
+                BrightSkyInterface.FullIntensity);
+            Interface.DrawHand(g, (int)CursorPosition.X, (int)CursorPosition.Y, MenuTicks, BrightSkyInterface.PointingHandU);
         }
 
         /// <summary>
@@ -784,18 +1246,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             for (int S = 0; S < ItemPack.QuickSlotCount; ++S)
             {
                 QuickSlot ActiveSlot = Pack.ArrayQuickSlot[S];
-                if (ActiveSlot.IsEmpty)
+                int Count = ActiveSlot.Count;
+                foreach (ItemFlight ActiveFlight in ListFlight)
+                {
+                    if (ActiveFlight.Slot == S)
+                    {
+                        --Count;
+                    }
+                }
+
+                if (ActiveSlot.IsEmpty || Count <= 0)
                 {
                     continue;
                 }
 
-                int PlateX = 0x5C + 64 * S;
-                int PlateY = 0x69;
-                Interface.DrawSprite(g, Interface.StatusSheet, PlateX, PlateY, 0x128, 0, 0x2C, 0x2C);
-                Interface.DrawItemIcon(g, ActiveSlot.Definition, PlateX + 6, PlateY + 6, BrightSkyInterface.IconSize, BrightSkyInterface.FullIntensity);
-                if (ActiveSlot.Count > 1)
+                int PlateX = SlotPlateX + SlotPlateStep * S;
+                Interface.DrawSprite(g, Interface.StatusSheet, PlateX, SlotPlateY, 0x128, 0, 0x2C, 0x2C);
+                Interface.DrawItemIcon(g, ActiveSlot.Definition, PlateX + 6, SlotPlateY + 6, BrightSkyInterface.IconSize, BrightSkyInterface.FullIntensity);
+                if (Count > 1)
                 {
-                    Interface.DrawNumber(g, Interface.PersonalBoardSheet, ActiveSlot.Count, PlateX + 0x26, PlateY + 0x1E, 0x90, 0xDC, 12, 12, 0, Color.White);
+                    Interface.DrawNumber(g, Interface.PersonalBoardSheet, Count, PlateX + 0x26, SlotPlateY + 0x1E, 0x90, 0xDC, 12, 12, 0, Color.White);
                 }
             }
         }
@@ -805,32 +1275,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void DrawBoard(CustomSpriteBatch g)
         {
-            DrawBoardTabs(g);
-
+            Board.DrawTabs(g, (int)Page, BrightSkyInterface.FullIntensity, BrightSkyInterface.FullIntensity);
+            Board.DrawCells(g, BrightSkyInterface.FullIntensity);
             int CellCount = GetBoardCellCount();
-            for (int R = TopRow; R < TopRow + VisibleRowCount; ++R)
+            for (int C = TopRow * PersonalBoard.ColumnCount; C < (TopRow + PersonalBoard.VisibleRowCount) * PersonalBoard.ColumnCount && C < CellCount; ++C)
             {
-                int RowY = BoardTop + CellSize * (R - TopRow);
-                for (int C = 0; C < BoardColumnCount; ++C)
-                {
-                    int Cell = R * BoardColumnCount + C;
-                    if (Cell >= CellCount)
-                    {
-                        continue;
-                    }
+                Point CellPosition = PersonalBoard.GetCellPosition(C, TopRow);
+                DrawBoardIcon(g, C, CellPosition.X, CellPosition.Y);
+            }
 
-                    int CellX = BoardLeft + CellSize * C;
-                    Interface.DrawSprite(g, Interface.PersonalBoardSheet, CellX, RowY, 0x20, 0x14, 0x28, 0x28);
-                    DrawBoardIcon(g, Cell, CellX, RowY);
+            if (Page == BoardPages.Weapons)
+            {
+                for (int R = TopRow; R < TopRow + PersonalBoard.VisibleRowCount; ++R)
+                {
+                    if (R > 0 && R % WeaponRowCount == 0)
+                    {
+                        Board.DrawSeparator(g, R - TopRow, BrightSkyInterface.FullIntensity);
+                    }
                 }
             }
 
-            Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x154, 0x79, 0, 0, 0x14, 0xC0);
-            Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x168, 0x79, 0x14, 0, 0xC8, 0x14);
-            Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x230, 0x79, 0xDC, 0, 0x24, 0xC0);
-            Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x168, 0x119, 0x14, 0xA0, 0xC8, 0x20);
-
-            DrawScrollBar(g);
+            Board.DrawFrame(g, BrightSkyInterface.FullIntensity);
+            Board.DrawScrollBar(g, TopRow, GetBoardRowCount(), BrightSkyInterface.FullIntensity);
             DrawCountPlate(g);
         }
 
@@ -853,13 +1319,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case BoardPages.Weapons:
-                    OwnedWeapon CellWeapon = Stock.ArrayWeapon[Cell];
+                    OwnedWeapon CellWeapon = GetCellWeapon(Cell);
                     if (CellWeapon != null)
                     {
                         Interface.DrawWeaponIcon(g, CellWeapon.Definition, IconX, IconY, BrightSkyInterface.IconSize, BrightSkyInterface.FullIntensity);
                     }
 
-                    if (CellWeapon != null && CellWeapon == Player.Weapon)
+                    if (CellWeapon != null && CellWeapon == GetCellMember(Cell).Player.Weapon)
                     {
                         Interface.DrawSprite(g, Interface.PersonalBoardSheet, CellX, RowY, 0x114, 0xC0, 0x28, 0x28);
                     }
@@ -874,351 +1340,191 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        /// <summary>
-        /// PersonalBoardTagDraw: three tab plates, the selected one drawn last, and the yellow labels.
-        /// </summary>
-        private void DrawBoardTabs(CustomSpriteBatch g)
-        {
-            int[] ArrayLabelWidth = new int[] { 0x34, 0x45, 0x4E };
-            int[] ArrayLabelU = new int[] { 0, 0x34, 0x79 };
-            int[] ArrayLabelOffset = new int[] { 2, -8, -16 };
-            int SelectedTab = (int)Page;
-
-            for (int T = 0; T < ArrayLabelWidth.Length; ++T)
-            {
-                if (T != SelectedTab)
-                {
-                    Interface.DrawStretchedSprite(g, Interface.PersonalBoardSheet, new Rectangle(0x154, 0x4A, 0x100, 0x2F), 0x100, T * 0x30, 0x100, 0x30, Color.White);
-                }
-            }
-
-            Interface.DrawStretchedSprite(g, Interface.PersonalBoardSheet, new Rectangle(0x154, 0x4A, 0x100, 0x2F), 0x100, SelectedTab * 0x30, 0x100, 0x30, Color.White);
-
-            for (int T = 0; T < ArrayLabelWidth.Length; ++T)
-            {
-                Color LabelColor = Color.White;
-                if (T != SelectedTab)
-                {
-                    LabelColor = BrightSkyInterface.GetColor(0x60, 0x60, 0x60, 0x80);
-                }
-
-                Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x154 + 0x12 + T * 0x44 + ArrayLabelOffset[T], 0x2D, ArrayLabelU[T], 0xC0, ArrayLabelWidth[T], 0x1C, LabelColor);
-            }
-        }
-
-        private void DrawScrollBar(CustomSpriteBatch g)
-        {
-            int RowCount = GetBoardRowCount();
-            if (RowCount <= VisibleRowCount)
-            {
-                return;
-            }
-
-            int MiddleHeight = Math.Min(456 / RowCount - 8, 105);
-            int BarY = 0x8E + 114 * TopRow / RowCount;
-            Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x23C, BarY, 0xAE, 0x14, 8, 4);
-            Interface.DrawStretchedSprite(g, Interface.PersonalBoardSheet, new Rectangle(0x23C, BarY + 4, 8, MiddleHeight), 0xAE, 0x18, 8, 4, Color.White);
-            Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x23C, BarY + 4 + MiddleHeight, 0xAE, 0x1C, 8, 4);
-        }
-
-        /// <summary>
-        /// The count plate: how many the board holds over its capacity, the count in the second digit row while there is room.
-        /// </summary>
         private void DrawCountPlate(CustomSpriteBatch g)
         {
-            int Count = 1;
-            int Capacity = WeaponBoardSize;
-            if (Page == BoardPages.Items)
+            int Count = 0;
+            int Capacity = GetBoardCellCount();
+            switch (Page)
             {
-                Count = Pack.HeldCount;
-                Capacity = Pack.Size;
-            }
-            else if (Page == BoardPages.Attachments)
-            {
-                Count = Pack.AttachmentCount;
-                Capacity = ItemPack.AttachmentCapacity;
-            }
+                case BoardPages.Items:
+                    Count = Pack.HeldCount;
+                    break;
 
-            int CountRowV = 0xDC;
-            if (Count < Capacity)
-            {
-                CountRowV = 0xE8;
-            }
+                case BoardPages.Attachments:
+                    Count = Pack.AttachmentCount;
+                    break;
 
-            Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x226, 0x51, 0x100, 0x90, 0x30, 0x30);
-            Interface.DrawNumber(g, Interface.PersonalBoardSheet, Capacity, 0x24B, 0x6A, 0x90, 0xDC, 12, 12, 0, Color.White);
-            Interface.DrawNumber(g, Interface.PersonalBoardSheet, Count, 0x248, 0x56, 0x90, CountRowV, 12, 12, 0, Color.White);
-        }
-
-        private void DrawTrash(CustomSpriteBatch g)
-        {
-            int TrashU = 0x190;
-            if (Area == MenuAreas.Trash)
-            {
-                TrashU = 0x130;
+                default:
+                    foreach (DungeonPartyMember ActiveMember in ArrayMember)
+                    {
+                        Count += ActiveMember.Stock.Count;
+                    }
+                    break;
             }
 
-            Interface.DrawStretchedSprite(g, Interface.PersonalBoardSheet, new Rectangle(0x232, 0x10D, 0x30, 0x2F), TrashU, 0x90, 0x30, 0x30, Color.White);
-        }
-
-        private void DrawMoney(CustomSpriteBatch g)
-        {
-            Interface.DrawMoneyBoard(g, 0x163, 0x120, Player.Money, BrightSkyInterface.FullIntensity);
+            Board.DrawCountPlate(g, Count, Capacity, BrightSkyInterface.FullIntensity);
         }
 
         /// <summary>
-        /// ItemMenuCharaStatusDraw: the character panel with the weapon, the defense, the HP and WHP bars and the water drops.
-        /// The game shows the character's model in the window; Bright Sky writes the name there.
+        /// What Square and Triangle do where the cursor is.
         /// </summary>
-        private void DrawCharacterPanel(CustomSpriteBatch g)
+        private void DrawButtonHelp(CustomSpriteBatch g)
         {
-            Interface.DrawStretchedSprite(g, Interface.StatusSheet, new Rectangle(0x3A, 0xB5, 0xFC, 0x86), 0, 0x50, 0xFC, 0x86, Color.White);
-            Interface.DrawWeaponIcon(g, Player.Weapon.Definition, 0x50, 0xC4, BrightSkyInterface.IconSize, BrightSkyInterface.FullIntensity);
-            Interface.DrawNumber(g, Interface.StatusSheet, Player.Defense, 0x9E, 0xD8, 0x100, 0x60, 12, 14, 0, Color.White);
-            Interface.DrawText(g, CharacterName, 0xC4, 0xC0, GaijiFont.MenuNameStyle, BrightSkyInterface.FullIntensity);
-
-            int HPWidth = Math.Max(4, Player.MaximumHP * CharacterBarScale / 200);
-            float HPRatio = Player.HP / (float)Math.Max(1, Player.MaximumHP);
-            Color HPLeftColor = BrightSkyInterface.GetColor(0x40, 0xC1, 0x82, 0x80);
-            Color HPRightColor = BrightSkyInterface.GetColor(0x00, 0x81, 0xFF, 0x80);
-            DrawCharacterBar(g, 0xF5, HPWidth, 0x154, HPRatio, HPLeftColor, HPRightColor);
-            DrawCharacterValues(g, 0x5C + HPWidth + 0xE, 0xF7, Player.HP, Player.MaximumHP, HPRatio);
-
-            OwnedWeapon Weapon = Player.Weapon;
-            int WHPWidth = Math.Max(4, CharacterBarScale * Weapon.MaximumWHP / 99);
-            float WHPRatio = Weapon.WHP / Math.Max(1, Weapon.MaximumWHP);
-            Color WHPLeftColor = BrightSkyInterface.GetColor(0xFF, 0x80, 0x00, 0x80);
-            Color WHPRightColor = BrightSkyInterface.GetColor(0xFF, 0x20, 0x00, 0x80);
-            DrawCharacterBar(g, 0x106, WHPWidth, 0x158, WHPRatio, WHPLeftColor, WHPRightColor);
-            DrawCharacterValues(g, 0x5C + WHPWidth + 0xE, 0x108, (int)Math.Ceiling(Weapon.WHP), Weapon.MaximumWHP, WHPRatio);
-
-            DrawCharacterWater(g);
-        }
-
-        private void DrawCharacterBar(CustomSpriteBatch g, int Y, int Width, int CapU, float Ratio, Color LeftColor, Color RightColor)
-        {
-            Interface.DrawStretchedSprite(g, Interface.StatusSheet, new Rectangle(0x5C, Y, Width, 16), 0x154, 0, 4, 16, Color.White);
-            Interface.DrawSprite(g, Interface.StatusSheet, 0x5C + Width, Y, CapU, 0, 0xA, 0x10);
-
-            if (Ratio < 0.15f)
+            int Message = OrganizeButtonMessage;
+            if (Area == MenuAreas.QuickSlots)
             {
-                LeftColor = BrightSkyInterface.GetColor(0xFF, 0x00, 0x00, 0x80);
-                RightColor = BrightSkyInterface.GetColor(0x3F, 0x00, 0x00, 0x80);
+                Message = SlotButtonsMessage;
             }
-            else if (Ratio < 0.3f)
+            else if (Area == MenuAreas.Board)
             {
-                LeftColor = BrightSkyInterface.GetColor(0xFF, 0x00, 0xC6, 0x80);
-                RightColor = BrightSkyInterface.GetColor(0x3F, 0x00, 0x31, 0x80);
+                Message = BoardButtonsMessage;
             }
 
-            int FillWidth = (int)((Width + 3) * MathHelper.Clamp(Ratio, 0f, 1f));
-            Interface.DrawGradient(g, 0x59 + 3, Y + 4, FillWidth, 6, LeftColor, RightColor);
+            Interface.DrawHelpWindow(g, ButtonHelpX, ButtonHelpY, ButtonHelpColumns, ButtonHelpRows, BrightSkyInterface.FullIntensity);
+            List<string> ListLine = Messages.GetLines(Message);
+            int CentreY = GaijiFont.MenuStyle.CharHeight * (ButtonHelpLineCount - ListLine.Count) / 2;
+            Interface.DrawLines(g, ListLine, ButtonHelpTextX, ButtonHelpTextY + CentreY);
         }
 
         /// <summary>
-        /// DrawStatusNumberNowAndMax: the stay frame digits, in their second row under 30%.
+        /// The lines of the menu's help window (CommonMenuMes2): what is under the cursor, none over an empty cell or slot.
         /// </summary>
-        private void DrawCharacterValues(CustomSpriteBatch g, int X, int Y, int Value, int MaximumValue, float Ratio)
+        public List<string> GetHelpLines()
         {
-            int DigitRowV = 176;
-            if (Ratio < 0.3f)
-            {
-                DigitRowV += 12;
-            }
-
-            string ValueText = Math.Max(0, Value) + "/" + MaximumValue;
-            for (int D = 0; D < ValueText.Length; ++D)
-            {
-                int DigitU = 0x78;
-                if (ValueText[D] != '/')
-                {
-                    DigitU = (ValueText[D] - '0') * 12;
-                }
-
-                Interface.DrawSprite(g, Interface.StayFrameSheet, X + D * 10, Y, DigitU, DigitRowV, 12, 12);
-            }
-        }
-
-        private void DrawCharacterWater(CustomSpriteBatch g)
-        {
-            int MaximumDrops = (int)Player.MaximumWater / 10;
-            for (int D = 0; D < MaximumDrops - 1; ++D)
-            {
-                Interface.DrawSprite(g, Interface.StatusSheet, 0x58 + 18 * D, 0x118, 0x154, 0x10, 0x12, 0x14);
-            }
-
-            Interface.DrawSprite(g, Interface.StatusSheet, 0x58 + 18 * Math.Max(0, MaximumDrops - 1), 0x118, 0x166, 0x10, 0x18, 0x14);
-
-            int WaterValue = (int)Player.Water;
-            int FullDrops = WaterValue / 10;
-            for (int D = 0; D < FullDrops; ++D)
-            {
-                Interface.DrawSprite(g, Interface.StatusSheet, 0x5A + 18 * D, 0x114, 0x128, 0x2C, 16, 20);
-            }
-
-            int Remainder = WaterValue % 10;
-            if (Remainder > 0)
-            {
-                Interface.DrawSprite(g, Interface.StatusSheet, 0x5A + 18 * FullDrops, 0x114, 0x128 + (3 - (int)(Remainder / 2.5f)) * 16, 0x2C, 16, 20);
-            }
-        }
-
-        /// <summary>
-        /// DrawBtlMenuLRCursor: the L and R arrows on each side of the tabs, bobbing 4 pixels.
-        /// </summary>
-        private void DrawPageArrows(CustomSpriteBatch g)
-        {
-            int Bob = (int)(4 * Math.Sin(MenuTicks * MathHelper.TwoPi / BreathTicks));
-            Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x146 - 0x1A - Bob, 0x2A, 0x62, 0x14, 0x1A, 0x18);
-            Interface.DrawSprite(g, Interface.PersonalBoardSheet, 0x146 + 0xE6 + Bob, 0x2A, 0x7C, 0x14, 0x1A, 0x18);
-        }
-
-        /// <summary>
-        /// The help window under the page: the name and description of what the cursor or the hand holds, or the last notice.
-        /// </summary>
-        private void DrawHelpWindow(CustomSpriteBatch g)
-        {
-            Interface.DrawWindow(g, HelpWindowX, HelpWindowY, HelpWindowWidth, HelpWindowHeight, 100);
-
-            string Title;
-            string Description;
-            GetHelpText(out Title, out Description);
-            if (NoticeTicksLeft > 0)
-            {
-                Title = Notice;
-                Description = string.Empty;
-            }
-
-            GaijiTextStyle Style = GaijiFont.ItemStyle;
-            Interface.DrawText(g, Title, 0x4A, HelpWindowY + 10, Style, GaijiFont.Gold, BrightSkyInterface.FullIntensity);
-            List<string> ListLine = Interface.Font.FitToWidth(Description, HelpWindowWidth - 40, Style);
-            for (int L = 0; L < ListLine.Count && L < 2; ++L)
-            {
-                Interface.DrawText(g, ListLine[L], 0x4A, HelpWindowY + 10 + (L + 1) * Style.CharHeight, Style, BrightSkyInterface.FullIntensity);
-            }
-        }
-
-        private void GetHelpText(out string Title, out string Description)
-        {
-            Title = string.Empty;
-            Description = string.Empty;
-
-            if (HeldItem != null)
-            {
-                Title = HeldItem.Definition.Name;
-                Description = HeldItem.Definition.Description;
-                return;
-            }
-
-            if (HeldAttachment != null)
-            {
-                Title = HeldAttachment.Name;
-                Description = HeldAttachment.Description;
-                return;
-            }
-
             switch (Area)
             {
                 case MenuAreas.QuickSlots:
                     QuickSlot ActiveSlot = Pack.ArrayQuickSlot[QuickSlotIndex];
-                    if (!ActiveSlot.IsEmpty)
+                    if (ActiveSlot.IsEmpty)
                     {
-                        Title = ActiveSlot.Definition.Name + " x" + ActiveSlot.Count;
-                        Description = ActiveSlot.Definition.Description;
+                        return new List<string>();
                     }
-                    break;
+
+                    return MenuMessages.GetDescriptionLines(Interface, ActiveSlot.Definition.Name, 0, ActiveSlot.Definition.Description);
 
                 case MenuAreas.Character:
-                    Title = CharacterName;
-                    Description = "HP " + Player.HP + "/" + Player.MaximumHP + "   Water " + (int)Player.Water + "/" + (int)Player.MaximumWater + "   Defense " + Player.Defense;
-                    break;
+                    return Messages.GetLines(CharacterMessage, Panel.ShownMember.Name, string.Empty);
 
                 case MenuAreas.Weapon:
-                    GetWeaponHelpText(Player.Weapon, out Title, out Description);
-                    break;
+                    OwnedWeapon ShownWeapon = Panel.ShownMember.Player.Weapon;
+                    return Messages.GetLines(WeaponMessage, MenuMessages.GetValueName(ShownWeapon.Name, ShownWeapon.Level), string.Empty);
+
+                case MenuAreas.Defense:
+                    return Messages.GetLines(DefenseMessage);
 
                 case MenuAreas.Trash:
-                    Title = "Trash";
-                    Description = "Throw away the item you hold.";
-                    break;
+                    if (IsHolding())
+                    {
+                        return new List<string>();
+                    }
 
-                case MenuAreas.Board:
-                    GetBoardHelpText(out Title, out Description);
-                    break;
+                    return Messages.GetLines(TrashMessage);
+
+                default:
+                    return GetBoardHelpLines();
             }
         }
 
-        private void GetBoardHelpText(out string Title, out string Description)
+        private List<string> GetBoardHelpLines()
         {
-            Title = string.Empty;
-            Description = string.Empty;
-
             if (Page == BoardPages.Items && Pack.ArrayItem[BoardCell] != null)
             {
-                Title = Pack.ArrayItem[BoardCell].Definition.Name;
-                Description = Pack.ArrayItem[BoardCell].Definition.Description;
+                Item CellItem = Pack.ArrayItem[BoardCell].Definition;
+                return MenuMessages.GetDescriptionLines(Interface, CellItem.Name, 0, CellItem.Description);
             }
-            else if (Page == BoardPages.Attachments && Pack.ArrayAttachment[BoardCell] != null)
-            {
-                Title = Pack.ArrayAttachment[BoardCell].Name;
-                Description = Pack.ArrayAttachment[BoardCell].Description;
-            }
-            else if (Page == BoardPages.Weapons && Stock.ArrayWeapon[BoardCell] != null)
-            {
-                GetWeaponHelpText(Stock.ArrayWeapon[BoardCell], out Title, out Description);
-            }
-        }
 
-        private void GetWeaponHelpText(OwnedWeapon Weapon, out string Title, out string Description)
-        {
-            Title = Weapon.Name + "  Lv " + Weapon.Level;
-            Description = "Attack " + Weapon.GetTotalAttack() + "   WHP " + (int)Math.Ceiling(Weapon.WHP) + "/" + Weapon.MaximumWHP + "   ABS " + (int)Weapon.Abs + "/" + Weapon.AbsForNextLevel;
-            foreach (Attachment ActiveAttachment in Weapon.ListAttachment)
+            if (Page == BoardPages.Attachments && Pack.ArrayAttachment[BoardCell] != null)
             {
-                Description += "   + " + ActiveAttachment.Name;
+                Attachment CellAttachment = Pack.ArrayAttachment[BoardCell];
+                return MenuMessages.GetDescriptionLines(Interface, CellAttachment.Name, CellAttachment.ValueMark, CellAttachment.Description);
             }
+
+            if (Page == BoardPages.Weapons && GetCellWeapon(BoardCell) != null)
+            {
+                OwnedWeapon CellWeapon = GetCellWeapon(BoardCell);
+                return MenuMessages.GetDescriptionLines(Interface, CellWeapon.Name, CellWeapon.Level, CellWeapon.Definition.Description);
+            }
+
+            return new List<string>();
         }
 
         /// <summary>
-        /// DrawMenuWaku and DrawMenuObjectVibe: breathing brackets around the target and the hand, pointing, or holding the held copy.
-        /// The brackets are set to frame the cells and slot plates the cursor points at.
+        /// ItemNaviCursor: arrows blink over the character for what a member can eat, over the quick-use slots for what goes there and over the weapon for the
+        /// two powders.
+        /// </summary>
+        private void DrawGuides(CustomSpriteBatch g)
+        {
+            if (HeldItem == null || MenuTicks % GuideCycle >= GuideShownTicks)
+            {
+                return;
+            }
+
+            Item Definition = HeldItem.Definition;
+            bool IsRevival = Definition.SpecialEffect == Item.SpecialEffects.Revive;
+            bool IsAilmentFruit = Definition.HasKind(Item.ItemKinds.Thrown) && (Definition.Uses & AilmentUses) != Item.ItemUses.None && !Player.IsInTown;
+            if (Definition.Category == Item.ItemCategories.Food || IsAilmentFruit || (IsRevival && Panel.ShownMember.Player.HP <= 0))
+            {
+                DrawGuide(g, 0x104, 0xAC);
+            }
+
+            if (Definition.QuickUse != Item.QuickUses.None || IsRevival)
+            {
+                DrawGuide(g, 0x10C, 0x46);
+            }
+
+            if (Definition.SpecialEffect == Item.SpecialEffects.RepairWeapon || Definition.SpecialEffect == Item.SpecialEffects.PowerUpWeapon)
+            {
+                DrawGuide(g, 0x64, 0xAA);
+            }
+        }
+
+        private void DrawGuide(CustomSpriteBatch g, int X, int Y)
+        {
+            Interface.DrawSprite(g, Interface.BattleStatusSheet, X, Y, GuideTipU, 0, GuideWidth, GuideHeight);
+            Interface.DrawSprite(g, Interface.BattleStatusSheet, X, Y - GuideHeight, GuideTipU - GuideWidth, 0, GuideWidth, GuideHeight);
+        }
+
+        /// <summary>
+        /// DrawMenuWaku and DrawMenuObjectVibe: the brackets around the target, what the hand holds and the hand, pointing, open over something or holding.
         /// </summary>
         private void DrawCursor(CustomSpriteBatch g)
         {
-            int CursorX = (int)CursorPosition.X;
-            int CursorY = (int)CursorPosition.Y;
-            int BracketWidth = 0x2E;
-            int BracketHeight = 0x2E;
+            Point AreaPosition = GetAreaPosition();
+            Rectangle Frame = new Rectangle(AreaPosition.X + 0x17, AreaPosition.Y - 2, 0x2A, 0x22);
             if (Area == MenuAreas.Character)
             {
-                BracketWidth = 0x68;
-                BracketHeight = 0x68;
+                Frame = new Rectangle(AreaPosition.X + 0xE, AreaPosition.Y - 0x26, 0x68, 0x68);
             }
 
-            int Inset = (int)(3 - 3 * Math.Cos(MenuTicks * MathHelper.TwoPi / BreathTicks));
-            int BracketX = CursorX + 0x1C;
-            int BracketY = CursorY;
-            Interface.DrawSprite(g, Interface.StayFrameSheet, BracketX + Inset, BracketY + Inset, 0x4A, 0x48, 16, 16);
-            Interface.DrawSprite(g, Interface.StayFrameSheet, BracketX + BracketWidth - 16 - Inset, BracketY + Inset, 0x5A, 0x48, 16, 16);
-            Interface.DrawSprite(g, Interface.StayFrameSheet, BracketX + Inset, BracketY + BracketHeight - 16 - Inset, 0x4A, 0x58, 16, 16);
-            Interface.DrawSprite(g, Interface.StayFrameSheet, BracketX + BracketWidth - 16 - Inset, BracketY + BracketHeight - 16 - Inset, 0x5A, 0x58, 16, 16);
+            DrawGuides(g);
+            Point HandPosition = BrightSkyInterface.GetHandPosition((int)CursorPosition.X, (int)CursorPosition.Y, MenuTicks);
+            int HeldX = HandPosition.X + HeldShiftX;
+            int HeldY = HandPosition.Y + HeldShiftY;
+            int HandU = BrightSkyInterface.PointingHandU;
+            if (IsHolding())
+            {
+                HandU = HoldingHandU;
+            }
+            else if (IsOverContent())
+            {
+                HandU = OpenHandU;
+            }
 
-            int HandX = CursorX + (int)(7 * Math.Cos(0.0806 * MenuTicks));
-            int HandY = CursorY + (int)(5 * Math.Sin(0.1164 * MenuTicks));
-            int HandU = 0x40;
             if (HeldItem != null)
             {
-                Interface.DrawItemIcon(g, HeldItem.Definition, HandX + 14, HandY - 10, BrightSkyInterface.IconSize, BrightSkyInterface.FullIntensity);
-                HandU = 0x80;
+                Interface.DrawItemIcon(g, HeldItem.Definition, HeldX, HeldY, BrightSkyInterface.IconSize, BrightSkyInterface.FullIntensity);
             }
             else if (HeldAttachment != null)
             {
-                Interface.DrawAttachmentIcon(g, HeldAttachment, HandX + 14, HandY - 10, BrightSkyInterface.IconSize, BrightSkyInterface.FullIntensity);
-                HandU = 0x80;
+                Interface.DrawAttachmentIcon(g, HeldAttachment, HeldX, HeldY, BrightSkyInterface.IconSize, BrightSkyInterface.FullIntensity);
+            }
+            else if (HeldWeapon != null)
+            {
+                Interface.DrawWeaponIcon(g, HeldWeapon.Definition, HeldX, HeldY, BrightSkyInterface.IconSize, BrightSkyInterface.FullIntensity);
             }
 
-            Interface.DrawSprite(g, Interface.StayFrameSheet, HandX + 5, HandY + 3, HandU, 0x28, 32, 32, BrightSkyInterface.GetColor(0, 0, 0, 100));
-            Interface.DrawSprite(g, Interface.StayFrameSheet, HandX, HandY, HandU, 0x28, 32, 32);
+            Interface.DrawMenuBrackets(g, Frame.X, Frame.Y, Frame.Width, Frame.Height, MenuTicks % BrightSkyInterface.BracketCycle, BrightSkyInterface.FullIntensity);
+            Interface.DrawHand(g, (int)CursorPosition.X, (int)CursorPosition.Y, MenuTicks, HandU);
         }
     }
 }

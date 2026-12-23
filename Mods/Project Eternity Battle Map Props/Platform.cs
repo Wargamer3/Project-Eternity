@@ -1,21 +1,26 @@
 ﻿using System;
 using System.IO;
 using System.ComponentModel;
+#if !WINDOWS_UAP
 using System.Drawing.Design;
 using System.Collections.Generic;
 using System.Windows.Forms.Design;
+#endif
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Units;
+#if !WINDOWS_UAP
 using ProjectEternity.Core.Editor;
+#endif
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.BattleMapScreen
 {
     public class PlatformSpawner : InteractiveProp
     {
+#if !WINDOWS_UAP
         public class MapSelector : UITypeEditor
         {
             public override UITypeEditorEditStyle GetEditStyle(ITypeDescriptorContext context)
@@ -38,6 +43,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 return value;
             }
         }
+#endif
 
         private readonly BattleMap Map;
 
@@ -96,8 +102,9 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             NewMap.BattleMapPath = _MapPath.Remove(0, MapType.Length + 1);
             NewMap.ListGameScreen = Map.ListGameScreen;
 
+            //The map knows it is a platform before Load and Init, so a map type can leave the sounds and the game to its parent.
+            NewMap.IsAPlatform = true;
             NewMap.Load();
-            //The map knows it is a platform before Init, so a map type can skip starting a game of its own.
             Platform.SetMap(NewMap, Map);
             NewMap.Init();
             NewMap.TogglePreview(true);
@@ -186,8 +193,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             return NewProp;
         }
 
-        [Editor(typeof(MapSelector), typeof(UITypeEditor)),
-        CategoryAttribute("Platform"),
+#if !WINDOWS_UAP
+        [Editor(typeof(MapSelector), typeof(UITypeEditor))]
+#endif
+        [CategoryAttribute("Platform"),
         DescriptionAttribute("The Weapon path."),
         DefaultValueAttribute(0)]
         public string MapPath

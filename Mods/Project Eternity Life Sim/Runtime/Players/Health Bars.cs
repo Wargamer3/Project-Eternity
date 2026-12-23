@@ -189,7 +189,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Node.Name == BoneName || (Node.Name != null && Node.Name.EndsWith(":" + BoneName, System.StringComparison.Ordinal));
         }
 
-        static int GetControlledBarTop(int PaneHeight)
+        public static int GetControlledBarTop(int PaneHeight)
         {
             return PaneHeight - Margin - MainBarHeight;
         }

@@ -12,14 +12,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SorcererStreetCinematics : GameScreen
     {
+        private SpriteFont fntOxanimumBoldTitle;
+        private SpriteFont fntOxanimumRegular;
+        private SpriteFont fntMenuText;
+
         private readonly Player StoryPlayer;
         private string[] ArraySceneFile;
-        private SpriteFont SceneListFont;
-        private int SelectedSceneIndex;
+        private LobbyMenuList SceneList;
 
         public SorcererStreetCinematics(Player StoryPlayer)
         {
             this.StoryPlayer = StoryPlayer;
+            RequireFocus = true;
             RequireDrawFocus = true;
         }
 
@@ -34,54 +38,66 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ArraySceneFile = ListSceneFile.ToArray();
             }
 
-            SceneListFont = Content.Load<SpriteFont>("Fonts/Arial30");
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial18");
+            fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
+            fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
+
+            SceneList = new LobbyMenuList(Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top"), fntOxanimumRegular);
+            foreach (string SceneFile in ArraySceneFile)
+            {
+                SceneList.ListRow.Add(Path.GetFileNameWithoutExtension(SceneFile));
+            }
+
+            SceneList.ListRow.Add("Return");
         }
 
         public override void Update(GameTime gameTime)
         {
+            SorcererStreetInventoryScreen.CubeBackground.Update(gameTime);
+
+            SceneList.Update(gameTime);
+
             if (InputHelper.InputCancelPressed())
             {
                 RemoveScreen(this);
             }
-            else if (ArraySceneFile.Length != 0)
+            else if (InputHelper.InputConfirmPressed())
             {
-                if (InputHelper.InputUpPressed())
+                if (SceneList.CursorIndex < ArraySceneFile.Length)
                 {
-                    SelectedSceneIndex = (SelectedSceneIndex + ArraySceneFile.Length - 1) % ArraySceneFile.Length;
+                    PushScreen(new SorcererStreetCinematicScreen(ArraySceneFile[SceneList.CursorIndex], StoryPlayer, true));
                 }
-                else if (InputHelper.InputDownPressed())
+                else
                 {
-                    SelectedSceneIndex = (SelectedSceneIndex + 1) % ArraySceneFile.Length;
-                }
-                else if (InputHelper.InputConfirmPressed())
-                {
-                    PushScreen(new SorcererStreetCinematicScreen(ArraySceneFile[SelectedSceneIndex], StoryPlayer, true));
+                    RemoveScreen(this);
                 }
             }
         }
 
+        public override void BeginDraw(CustomSpriteBatch g)
+        {
+            SorcererStreetInventoryScreen.CubeBackground.BeginDraw(g);
+        }
+
         public override void Draw(CustomSpriteBatch g)
         {
-            int LineHeight = SceneListFont.LineSpacing + 10;
-            int VisibleScenes = Math.Max(1, (Constants.Height - 100) / LineHeight);
-            int FirstScene = Math.Max(0, SelectedSceneIndex - VisibleScenes + 1);
-            g.Draw(sprPixel, new Rectangle(0, 0, Constants.Width, Constants.Height), null, new Color(22, 30, 39), 0, Vector2.Zero, SpriteEffects.None, 1);
-            g.DrawString(SceneListFont, "Cutscene Preview", new Vector2(42, 25), Color.White);
+            float Ratio = Constants.Height / 2160f;
+            Color ColorText = Color.FromNonPremultiplied(65, 70, 65, 255);
+
+            SorcererStreetInventoryScreen.CubeBackground.Draw(g, true);
+
+            g.DrawString(fntOxanimumBoldTitle, "CUTSCENE PREVIEW", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), ColorText);
+
+            SceneList.Draw(g);
+
+            string SceneHelp = "Choose the cutscene to watch";
             if (ArraySceneFile.Length == 0)
             {
-                g.DrawString(SceneListFont, "No Sorcerer Street scenes found.", new Vector2(42, 88), Color.White);
+                SceneHelp = "No Sorcerer Street scenes found.";
             }
 
-            for (int S = FirstScene; S < Math.Min(ArraySceneFile.Length, FirstScene + VisibleScenes); S++)
-            {
-                Color TextColor = Color.White;
-                if (S == SelectedSceneIndex)
-                {
-                    TextColor = Color.Gold;
-                }
-
-                g.DrawString(SceneListFont, Path.GetFileNameWithoutExtension(ArraySceneFile[S]), new Vector2(42, 88 + (S - FirstScene) * LineHeight), TextColor);
-            }
+            g.DrawString(fntOxanimumRegular, SceneHelp, new Vector2((int)(212 * Ratio), (int)(2008 * Ratio)), ColorText);
+            SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntMenuText, "Confirm", "Return", ColorText);
         }
     }
 
@@ -90,10 +106,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const string LoadingText = "Loading";
 
         private readonly string ScenePath;
+        private readonly Player StoryPlayer;
         private readonly string StoryPlayerName;
         private readonly string StoryPlayerModelPath;
         private readonly string StoryPlayerPortraitAnimationPath;
-        private readonly bool PreviewSignals;
+        private readonly bool IsPreview;
+        // The names of the answers given since the screen opened.
+        private readonly List<string> ListGivenAnswerName;
         private CinematicPlayback Playback;
         private SpriteFont SignalFont;
         private SpriteFont LoadingFont;
@@ -112,22 +131,40 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return Playback.PendingSignal;
             }
         }
+
+        // The last answer the player chose; null before the first one.
+        public SceneAnswer ChosenAnswer
+        {
+            get
+            {
+                if (Playback == null)
+                {
+                    return null;
+                }
+
+                return Playback.ChosenAnswer;
+            }
+        }
+
         public event EventHandler SignalRequested;
+        public event EventHandler AnswerChosen;
         public event EventHandler SceneEnded;
 
-        public SorcererStreetCinematicScreen(string ScenePath, string StoryPlayerName = "", bool PreviewSignals = false)
+        public SorcererStreetCinematicScreen(string ScenePath, string StoryPlayerName = "", bool IsPreview = false)
         {
             this.ScenePath = ScenePath;
             this.StoryPlayerName = StoryPlayerName;
             StoryPlayerModelPath = string.Empty;
             StoryPlayerPortraitAnimationPath = string.Empty;
-            this.PreviewSignals = PreviewSignals;
+            this.IsPreview = IsPreview;
+            ListGivenAnswerName = new List<string>();
             RequireDrawFocus = true;
         }
 
-        public SorcererStreetCinematicScreen(string ScenePath, Player StoryPlayer, bool PreviewSignals = false)
-            : this(ScenePath, "", PreviewSignals)
+        public SorcererStreetCinematicScreen(string ScenePath, Player StoryPlayer, bool IsPreview = false)
+            : this(ScenePath, "", IsPreview)
         {
+            this.StoryPlayer = StoryPlayer;
             if (StoryPlayer != null)
             {
                 StoryPlayerName = StoryPlayer.Name;
@@ -143,7 +180,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void Load()
         {
             LoadingFont = Content.Load<SpriteFont>("Fonts/Arial30");
-            if (PreviewSignals)
+            if (IsPreview)
             {
                 SignalFont = Content.Load<SpriteFont>("Fonts/Arial30");
             }
@@ -154,7 +191,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CinematicScene Scene = new CinematicScene(ScenePath);
             Playback = new CinematicPlayback(Scene, GraphicsDevice, Content, StoryPlayerName, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath);
             Playback.SignalRequested += RequestSignal;
+            Playback.AnswerChosen += TellChosenAnswer;
             PreviousConfirmHeld = InputHelper.InputConfirmHold();
+            if (StoryPlayer != null)
+            {
+                Playback.ListStoryAnswer.AddRange(StoryPlayer.Inventory.ListStoryAnswer);
+            }
+
             Playback.PlayFrom(0);
         }
 
@@ -176,7 +219,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     Playback.SkipVideo();
                 }
-                else
+                else if (!Playback.SkipToChoice())
                 {
                     FinishScene();
                 }
@@ -184,13 +227,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
+            if (InputHelper.InputUpPressed())
+            {
+                Playback.MoveAnswerSelection(-1);
+            }
+            else if (InputHelper.InputDownPressed())
+            {
+                Playback.MoveAnswerSelection(1);
+            }
+
             bool ConfirmHeld = InputHelper.InputConfirmHold();
             bool ConfirmPressed = ConfirmHeld && !PreviousConfirmHeld;
             PreviousConfirmHeld = ConfirmHeld;
-            if (PreviewSignals && ConfirmPressed && !Playback.WaitingForConfirm && !string.IsNullOrEmpty(PendingSignal))
+            if (IsPreview && ConfirmPressed && !Playback.WaitingForConfirm && !string.IsNullOrEmpty(PendingSignal))
             {
                 CompleteSignal(PendingSignal);
                 return;
+            }
+
+            if (Playback.ChoosingAnswer && MouseHelper.InputLeftButtonPressed())
+            {
+                // A click gives the answer under the mouse, not the selected one.
+                ConfirmPressed = false;
+                Vector2 MousePosition = new Vector2(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y);
+                int ClickedAnswer = Playback.GetAnswerAt(new Rectangle(0, 0, Constants.Width, Constants.Height), MousePosition);
+                if (ClickedAnswer >= 0)
+                {
+                    Playback.ChooseAnswer(ClickedAnswer);
+                }
             }
 
             Playback.Update(gameTime.ElapsedGameTime.TotalSeconds, ConfirmPressed, ConfirmHeld);
@@ -209,7 +273,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Playback.Draw(g, new Rectangle(0, 0, Constants.Width, Constants.Height));
-            if (PreviewSignals && !Playback.WaitingForConfirm && !string.IsNullOrEmpty(PendingSignal))
+            if (IsPreview && !Playback.WaitingForConfirm && !string.IsNullOrEmpty(PendingSignal))
             {
                 g.DrawString(SignalFont, "Confirm to complete " + PendingSignal, new Vector2(22, 22), Color.Gold);
             }
@@ -241,6 +305,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private void TellChosenAnswer(object sender, EventArgs e)
+        {
+            if (StoryPlayer != null && !IsPreview)
+            {
+                ListGivenAnswerName.Add(Playback.ChosenAnswer.Name);
+                StoryPlayer.RememberStoryAnswers(Playback.PlayingScene.GetAllAnswers(), ListGivenAnswerName);
+            }
+
+            if (AnswerChosen != null)
+            {
+                AnswerChosen(this, e);
+            }
+        }
+
         private void FinishScene()
         {
             RemoveScreen(this);
@@ -255,6 +333,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (Playback != null)
             {
                 Playback.SignalRequested -= RequestSignal;
+                Playback.AnswerChosen -= TellChosenAnswer;
                 Playback.Dispose();
             }
         }

@@ -153,6 +153,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Gives the condition the rules of this content. The condition keeps the duration it carries, and takes the default clock when it carries none.
+        // The flags of what gives the condition join its own, as a sickness that also turns the creature against its allies.
         public void ApplyRules(RollCondition GivenCondition)
         {
             GivenCondition.Status = _StatusRolls;
@@ -168,7 +169,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             GivenCondition.ActionLossOverlap = _ActionLossOverlap;
             GivenCondition.LosesReaction = _LosesReaction;
             GivenCondition.PreventsActions = _PreventsActions;
-            GivenCondition.Flag = _Flags;
+            GivenCondition.Flag = AddFlags(_Flags, GivenCondition.Flag);
             GivenCondition.FlatCheck = _TargetFlatCheck;
             GivenCondition.SightCheck = _SightFlatCheck;
             GivenCondition.CastCheck = _CastFlatCheck;
@@ -184,6 +185,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 GivenCondition.Clock = _DefaultClock;
             }
+        }
+
+        private static string AddFlags(string Flags, string AddedFlags)
+        {
+            string AllFlags = Flags;
+            foreach (string AddedFlag in AddedFlags.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (AllFlags.Length == 0)
+                {
+                    AllFlags = AddedFlag;
+                }
+                else if (!BattleCondition.Listed(AllFlags, AddedFlag))
+                {
+                    AllFlags += "," + AddedFlag;
+                }
+            }
+
+            return AllFlags;
         }
 
         // True when the condition keeps the creature from using the capability: one of its traits is disabled and the capability is not one left allowed.

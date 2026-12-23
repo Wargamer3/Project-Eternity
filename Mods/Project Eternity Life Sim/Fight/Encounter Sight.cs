@@ -17,6 +17,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Ignoring concealment leaves out the concealment of the creature, not its being hidden.
         public static int GetFlatCheckDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment)
         {
+            if (SenseRules.SensesPrecisely(Observer, Target))
+            {
+                return 0;
+            }
+
             return Math.Max(GetConcealmentDifficulty(Fight, Observer, Target, IgnoreConcealment, false), GetDetectionDifficulty(Fight, Observer, Target));
         }
 
@@ -180,7 +185,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            EncounterLight.LightLevels TargetLight = EncounterLight.GetLightLevel(Fight, Target);
+            EncounterLight.LightLevels TargetLight = SenseRules.GetSeenLight(Observer, EncounterLight.GetLightLevel(Fight, Target));
             if (TargetLight == EncounterLight.LightLevels.Darkness || EncounterLight.HasUnlitMagicalDarknessBetween(Fight, Observer, Target))
             {
                 return HiddenDifficulty;

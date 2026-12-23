@@ -103,7 +103,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static Weapon GetReachableAttack(PlayerCharacter Character, PlayerCharacter Target)
         {
             Weapon Attack = UnarmedStrikeActionEffect.GetManeuverAttack(Character);
-            if (Attack != null && CombatFrame.Distance(Character, Target) <= PracticeMath.WeaponReach(Attack) + PracticeMath.ToUnits(Character.Combat.ReachBonusFeet))
+            if (Attack != null && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, Attack))
             {
                 return Attack;
             }
@@ -315,7 +315,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            AscentStrike = Fight.Strikes.StartSubordinateStrike(ManeuverUser, Target, Attack, Natural, "Godbreaker", null, false, true);
+            AscentStrike = Fight.Strikes.StartSubordinateStrike(ManeuverUser, Target, Attack, Natural, "Godbreaker", null, false);
             Stage = Stages.WaitForStrike;
         }
 

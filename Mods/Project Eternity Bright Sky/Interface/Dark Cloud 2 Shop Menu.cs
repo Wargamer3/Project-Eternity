@@ -31,6 +31,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int MessageNoRoom = 1012;
         private const int MessageSell = 1020;
         private const int MessageSellAsk = 1014;
+        private const int MessageGiftAsk = 1080;
         private const int MessageTooDearOffset = 1;
         private const int MessageAskOffset = 3;
         private static readonly int[] ArrayBuyMessage = { 1010, 1030, 1060 };
@@ -485,6 +486,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             UnitPrice = Shop.GetBuyPrice(ItemNumber, Bag);
+            if (Shop.IsGift)
+            {
+                TradeCount = 1;
+                Step = Steps.Ask;
+                ListSound.Add(SoundDecide);
+                Commands.OpenAsk(ActionCommandWindow.Fill(Messages.GetText(MessageGiftAsk), ItemTable.GetName(ItemNumber), TradeCount), ChoiceNo);
+                return;
+            }
+
             OpenTrade();
         }
 
@@ -710,6 +720,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case ActionCommandWindow.WindowResults.No:
                     ListSound.Add(SoundRefused);
                     Step = Steps.Trade;
+                    if (Shop.IsGift)
+                    {
+                        LeaveTrade();
+                    }
                     break;
 
                 case ActionCommandWindow.WindowResults.Yes:
@@ -726,6 +740,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Party.AddFunds(Shop.Currency, -UnitPrice * TradeCount);
                 Party.BuyItem(TradedItem, TradeCount);
+                Shop.EndPurchase(TradedItem);
             }
             else
             {
@@ -779,7 +794,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             bool IsTrading = Step == Steps.Trade || Step == Steps.Ask || (Step == Steps.Warning && TradeCount > 0);
             bool IsOnBoard = Step == Steps.Board || (IsSale && (Step == Steps.Trade || Step == Steps.Ask || Step == Steps.Warning));
             DrawEntryTexts(g, IsOnBoard);
-            if (IsTrading)
+            if (IsTrading && !Shop.IsGift)
             {
                 DrawTradeBoard(g);
             }
@@ -1000,7 +1015,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ShownCount = EntrySlot.Count;
                 }
 
-                if (Shop.Currency == DarkCloud2Shop.Currencies.Gilda && (EntryWeapon != null || EntrySlot != null))
+                if (Shop.Currency == DarkCloud2Shop.Currencies.Gilda && !Shop.IsGift && (EntryWeapon != null || EntrySlot != null))
                 {
                     DrawPriceWindow(g, EntryPrice);
                 }

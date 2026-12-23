@@ -11,6 +11,8 @@ namespace ProjectEternity.Core.Scene
     {
         private readonly SceneRotation[] ArrayKey;
         private readonly int[] ArrayFrame;
+        public readonly int FirstFrame;
+        private readonly int FirstKeyIndex;
 
         public SceneRotationTrack(List<SceneRotation> ListKey)
         {
@@ -33,6 +35,9 @@ namespace ProjectEternity.Core.Scene
             {
                 ArrayFrame[K] = ArrayKey[K].Frame;
             }
+
+            FirstFrame = ArrayFrame[0];
+            FirstKeyIndex = SceneKeyIndex.FindFirstKey(ArrayFrame);
         }
 
         public Quaternion Sample(Quaternion InitialRotation, float Frame)
@@ -107,7 +112,7 @@ namespace ProjectEternity.Core.Scene
         /// <summary>
         /// The shortest turn between two orientations, in degrees around each axis.
         /// </summary>
-        private static Vector3 GetTurn(Quaternion StartRotation, Quaternion EndRotation)
+        public static Vector3 GetTurn(Quaternion StartRotation, Quaternion EndRotation)
         {
             Quaternion Turn = EndRotation * Quaternion.Inverse(StartRotation);
             if (Turn.W < 0)
@@ -155,7 +160,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public Quaternion SampleFrom(Quaternion StartRotation, int StartFrame, float Frame)
         {
-            SceneRotation FirstKey = ArrayKey[0];
+            SceneRotation FirstKey = ArrayKey[FirstKeyIndex];
             SceneKeyMovement FirstMovement = new SceneKeyMovement();
             if (!FirstKey.Cut)
             {

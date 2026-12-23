@@ -101,7 +101,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AddArea(AimedArea, AimedArea.Frame, MapManager, MovedZoneColor);
         }
 
+        // Shows the way a creature would move, as its mover points the direction. The point is in the frame of the chooser's chunk.
+        public static void AddMovement(SpaceChoice Choice, Vector3 Point, NavMapGameManager MapManager)
+        {
+            Vector3 Shift = ChunkOrigin.Shift(CombatFrame.FrameOf(Choice.Chooser));
+            List<Vector3> ListPoint = new List<Vector3>();
+            ListPoint.Add(ChunkOrigin.ModelWorld(Choice.Origin, Shift));
+            ListPoint.Add(ChunkOrigin.ModelWorld(Choice.GetDestination(Point), Shift));
+            MapManager.AddGroundPath(ListPoint, 6f, MovedZoneColor);
+        }
+
         private static void AddArea(SpellDamageArea ZoneArea, MapInfo Frame, NavMapGameManager MapManager, Color OutlineColor)
+        {
+            foreach (SpellDamageArea AreaPiece in ZoneArea.GetPieces())
+            {
+                AddPiece(AreaPiece, Frame, MapManager, OutlineColor);
+            }
+        }
+
+        private static void AddPiece(SpellDamageArea ZoneArea, MapInfo Frame, NavMapGameManager MapManager, Color OutlineColor)
         {
             Vector3 Shift = ChunkOrigin.Shift(Frame);
             if (ZoneArea.Shape == SpellDamageArea.Shapes.Sphere)

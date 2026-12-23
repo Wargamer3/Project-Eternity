@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivate(CharacterCapability Capability)
         {
-            return Params.Owner.StudiedSpells.CanBeginStudy(Params.Owner) && GetSpellStudies().Count > 0;
+            return Params.Owner.TimedActivity.CanBegin() && GetSpellStudies().Count > 0;
         }
 
         public override void ActivateFromMenu(CharacterCapability Capability)

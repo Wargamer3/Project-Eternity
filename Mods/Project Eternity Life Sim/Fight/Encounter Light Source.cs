@@ -61,7 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (LitZone != null)
             {
-                SpellDamageArea ZoneArea = LitZone.GetArea(Frame);
+                SpellDamageArea ZoneArea = LitZone.GetArea(Frame).GetPieceAt(Position);
                 return new SpellDamageArea(Frame, ZoneArea.Shape, ZoneArea.Origin, ZoneArea.Direction, ZoneArea.Size * 2f, ZoneArea.HalfWidth * 2f).Contains(Position);
             }
 

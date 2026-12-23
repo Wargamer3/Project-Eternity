@@ -8,12 +8,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
 {
     /// <summary>
     /// The single player menu, the original's 00_SinglePlayer: a quick race, the career and the training, each shown with its logo, then a race
-    /// of bots alone to watch, which the original does not have and which shows the quick race's logo. The quick race and the race of bots share the quick race's choices, kept while this menu is open.
+    /// of bots alone to watch and the saved replays, which show the quick race's logo. The quick race and the race of bots share the quick race's choices, kept while this menu is open.
     /// Confirm opens the choice on top and cancel goes back to the main menu.
     /// </summary>
     public sealed class RacingSinglePlayerScreen : GameScreen
     {
-        private enum MenuChoices { QuickRace, Career, Training, WatchBots }
+        private enum MenuChoices { QuickRace, Career, Training, WatchBots, Replays }
 
         private readonly List<MenuChoices> ListChoice;
         private readonly RacingMenuSounds Sounds;
@@ -36,6 +36,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
             ListChoice.Add(MenuChoices.Career);
             ListChoice.Add(MenuChoices.Training);
             ListChoice.Add(MenuChoices.WatchBots);
+            ListChoice.Add(MenuChoices.Replays);
             IsChoiceOpen = false;
         }
 
@@ -47,6 +48,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
             ListEntry.Add(new RacingMenuEntry("Career Mode", true, Art.sprCareerLogo));
             ListEntry.Add(new RacingMenuEntry("Training", true, Art.sprTrainingLogo));
             ListEntry.Add(new RacingMenuEntry("Watch Bots", true, Art.sprQuickRaceLogo));
+            ListEntry.Add(new RacingMenuEntry("Replays", true, Art.sprQuickRaceLogo));
 
             List<RacingMenuButtonHint> ListButtonHint = new List<RacingMenuButtonHint>();
             ListButtonHint.Add(new RacingMenuButtonHint(RacingMenuButtonHint.ButtonACoordinates, "Select"));
@@ -97,6 +99,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
                 case MenuChoices.WatchBots:
                     PushScreen(new RacingQuickRaceScreen(Sounds, Art, QuickRaceSettings, RacingQuickRaceScreen.PlayerSetups.NoPlayer));
+                    break;
+
+                case MenuChoices.Replays:
+                    PushScreen(new RacingReplaysScreen(Sounds, Art));
                     break;
             }
         }

@@ -25,6 +25,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public readonly Dictionary<string, Color> DicColorByPart;
 
+        /// <summary>
+        /// The form's rgba[3], over the colours of its parts, 1 for a form fully there.
+        /// </summary>
+        public float Opacity;
+
+        /// <summary>
+        /// The frames the parts with a PARTVIBER have swayed, or NoSway to leave them at their places.
+        /// </summary>
+        public int SwayFrames;
+        public const int NoSway = -1;
+
         private readonly BrightSky2Interface Interface;
         private readonly Dictionary<string, Texture2D> DicSheetByName;
         private readonly Dictionary<string, Texture2D> DicDarkenedSheetByName;
@@ -42,6 +53,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicSheetByName = new Dictionary<string, Texture2D>();
             DicDarkenedSheetByName = new Dictionary<string, Texture2D>();
             IsDarkened = false;
+            Opacity = 1f;
+            SwayFrames = NoSway;
         }
 
         public void AddSheet(string SheetName, Texture2D Sheet)
@@ -99,7 +112,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return Place;
             }
 
-            return new Vector2(ActivePart.X, ActivePart.Y);
+            Place = new Vector2(ActivePart.X, ActivePart.Y);
+            if (SwayFrames != NoSway && ActivePart.SwayFramesX != 0)
+            {
+                Place.X += ActivePart.SwayX * (float)Math.Cos(MathHelper.Pi / ActivePart.SwayFramesX * SwayFrames);
+            }
+
+            if (SwayFrames != NoSway && ActivePart.SwayFramesY != 0)
+            {
+                Place.Y += ActivePart.SwayY * (float)Math.Sin(MathHelper.Pi / ActivePart.SwayFramesY * SwayFrames);
+            }
+
+            return Place;
         }
 
         /// <summary>
@@ -157,7 +181,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     case MenuFormPart.PartKinds.FillBox:
                         int BoxAlpha = Math.Min(255, ActivePart.PartColor.A * 255 / 128);
                         Interface.FillBox(g, X, Y, X + ActivePart.Width, Y + ActivePart.Height,
-                            Color.FromNonPremultiplied(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, BoxAlpha));
+                            Color.FromNonPremultiplied(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, BoxAlpha) * Opacity);
                         break;
 
                     case MenuFormPart.PartKinds.ClutReload:
@@ -197,10 +221,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Color PartColor = BrightSkyInterface.GetColor(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, ActivePart.PartColor.A);
+            Color PartColor = BrightSkyInterface.GetColor(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, ActivePart.PartColor.A) * Opacity;
             if (ActivePart.HasShadow)
             {
-                Color Shadow = BrightSkyInterface.GetColor(0, 0, 0, ActivePart.PartColor.A / 3);
+                Color Shadow = BrightSkyInterface.GetColor(0, 0, 0, ActivePart.PartColor.A / 3) * Opacity;
                 g.Draw(Sheet, new Rectangle(X + ActivePart.ShadowOffset, Y + ActivePart.ShadowOffset, Width, Height), Source, Shadow);
             }
 
@@ -256,7 +280,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 PartColor = ActivePart.PartColor;
             }
 
-            Color DigitColor = BrightSkyInterface.GetColor(PartColor.R, PartColor.G, PartColor.B, PartColor.A);
+            Color DigitColor = BrightSkyInterface.GetColor(PartColor.R, PartColor.G, PartColor.B, PartColor.A) * Opacity;
             int Remaining = Value;
             for (int D = 0; D < DigitCount; ++D)
             {

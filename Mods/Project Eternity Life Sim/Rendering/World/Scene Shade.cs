@@ -39,6 +39,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
         static VertexPositionTexture[] Quad;
         static bool Failed;
+        // Writes the depth of the quad's shader everywhere and leaves the picture alone.
+        static readonly BlendState KeepPicture = new BlendState { ColorWriteChannels = ColorWriteChannels.None };
+        static readonly DepthStencilState ReplaceDepth = new DepthStencilState { DepthBufferFunction = CompareFunction.Always };
         static int SceneSampleRequest = -1;
         static Viewport Full;
         static RenderTargetBinding[] Output;
@@ -75,13 +78,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             Viewport Pane = new Viewport(0, 0, Math.Max(1, Scene.Width / 2), Math.Max(1, Scene.Height / 2));
             Matrix View;
+            float FieldOfView;
             if (Camera != null)
             {
                 View = Camera.View;
+                FieldOfView = Camera.FieldOfView;
             }
             else
             {
                 View = Matrix.Identity;
+                FieldOfView = Camera3D.DefaultFieldOfView;
             }
             float Aspect;
             if (Scene.Height > 0)
@@ -100,7 +106,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Aspect, 1f, 10000f);
+                Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, Aspect, 1f, 10000f);
             }
             float NearClip = Projection.M43 / Projection.M33;
             float FarClip = Projection.M43 / (Projection.M33 + 1f);
@@ -236,6 +242,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.DepthStencilState = DepthStencilState.None;
             Device.RasterizerState = RasterizerState.CullNone;
             DrawQuad(Device);
+            Device.DepthStencilState = DepthStencilState.Default;
+        }
+
+        // Gives the target the scene was presented on the depth the scene was drawn with, so the world hides what is drawn behind it afterwards.
+        public static void PresentDepth(GraphicsDevice Device)
+        {
+            if (Failed || Effect == null)
+            {
+                return;
+            }
+
+            Texture2D WorldDepth = CopySurfaceDepth(Device);
+            Device.SetRenderTargets(Output);
+            Device.Viewport = Full;
+            Device.BlendState = KeepPicture;
+            Device.DepthStencilState = ReplaceDepth;
+            Device.RasterizerState = RasterizerState.CullNone;
+            Effect.Parameters["DepthMap"].SetValue(WorldDepth);
+            Effect.CurrentTechnique = Effect.Techniques["PresentDepth"];
+            DrawQuad(Device);
+            Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
         }
 

@@ -29,7 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CountsFlatHealing = false;
         }
 
-        public bool Harms(PlayerCharacter Creature)
+        // HealingSpellPath: the path of the spell that heals, which can count the creature as undead (ActiveSpellAddedTrait).
+        public bool Harms(PlayerCharacter Creature, string HealingSpellPath)
         {
             if (!IsRequested)
             {
@@ -39,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool HasListedTrait = false;
             foreach (string TraitPath in TraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
-                if (Creature.HasCreatureTrait(TraitPath))
+                if (Creature.HasCreatureTrait(TraitPath) || Creature.ActiveSpells.CountsAsHavingTrait(TraitPath, HealingSpellPath))
                 {
                     HasListedTrait = true;
                 }

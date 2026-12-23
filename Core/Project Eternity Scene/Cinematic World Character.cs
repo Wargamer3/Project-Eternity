@@ -9,13 +9,13 @@ namespace ProjectEternity.Core.Scene
     public sealed class CinematicWorldCharacter
     {
         public readonly string Name;
-        public readonly Animated3DModel Model;
+        public readonly IPosedModel Model;
         public Vector3 Position;
         public Quaternion Rotation;
         public Vector3 Scale;
         public float Opacity;
 
-        public CinematicWorldCharacter(string Name, Animated3DModel Model, Vector3 Position, Quaternion Rotation, Vector3 Scale)
+        public CinematicWorldCharacter(string Name, IPosedModel Model, Vector3 Position, Quaternion Rotation, Vector3 Scale)
         {
             this.Name = Name;
             this.Model = Model;

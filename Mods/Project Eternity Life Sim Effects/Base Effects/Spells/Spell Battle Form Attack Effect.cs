@@ -59,7 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<string> ListTraitPath = new List<string>(_TraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
-            LastingSpell.Form.ListAttack.Add(new BattleFormAttack(_AttackName, _DamageDice, _DamageType, ListTraitPath, _ReachFeet));
+            LastingSpell.Form.ListAttack.Add(new SpellUnarmedAttack(_AttackName, _DamageDice, _DamageType, Weapon.WeaponGroups.Brawling, ListTraitPath, _ReachFeet));
             return _AttackName;
         }
 

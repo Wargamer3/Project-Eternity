@@ -213,7 +213,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int CursorSlotIndex = CursorIndex - FirstShownCard;
             Vector2 CursorPosition = new Vector2((92 + CardSpacingX * (CursorSlotIndex % CardsPerRow)) * Ratio, (256 + CardSpacingY * (CursorSlotIndex / CardsPerRow)) * Ratio);
-            MenuHelper.DrawFingerIcon(g, new Vector2(CursorPosition.X - 48 * Ratio, CursorPosition.Y));
+            MenuHelper.DrawFingerIcon(g, new Vector2(CursorPosition.X - 64 * Ratio, CursorPosition.Y - 16 * Ratio), Ratio);
         }
 
         private void DrawPrizeCard(CustomSpriteBatch g, CardInfo PrizeCard, Vector2 CardPosition, float Ratio)

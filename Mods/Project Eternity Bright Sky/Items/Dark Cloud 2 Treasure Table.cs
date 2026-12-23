@@ -1,13 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// TRESURE_BOX_FLOOR_INFO: what the treasure boxes of a dungeon may hold (dungeon/cfg_file/tbox_d0n.cfg): groups of items (GROUP then its
-    /// ITEM lines of item, rank and count) and the groups of each floor (FLOOR, its number, its count of groups and the groups).
+    /// What the treasure boxes of a dungeon hold: an item drawn from the groups of the floor.
     /// </summary>
     public class DarkCloud2TreasureTable
     {
@@ -15,49 +12,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// PickupRandomItem draws until an item suits; here the last item drawn is kept after this many.
         /// </summary>
         private const int PickTries = 1000;
-        private const int ItemArgumentCount = 3;
 
-        private readonly Dictionary<int, List<DarkCloud2TreasureItem>> DicItemByGroup;
-        private readonly Dictionary<int, List<int>> DicGroupByFloor;
+        private readonly GridDungeonDefinition Definition;
 
-        public DarkCloud2TreasureTable(int Dungeon, List<string> ListLoadError)
+        public DarkCloud2TreasureTable(GridDungeonDefinition Definition)
         {
-            DicItemByGroup = new Dictionary<int, List<DarkCloud2TreasureItem>>();
-            DicGroupByFloor = new Dictionary<int, List<int>>();
-            string TablePath = BrightSky2Content.GetTreasureTablePath(Dungeon);
-            if (!File.Exists(TablePath))
-            {
-                ListLoadError.Add("Missing " + TablePath);
-                return;
-            }
-
-            List<DarkCloud2TreasureItem> ListItem = new List<DarkCloud2TreasureItem>();
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(Encoding.Latin1.GetString(File.ReadAllBytes(TablePath))))
-            {
-                if (ActiveStatement.Tag == "GROUP")
-                {
-                    ListItem = new List<DarkCloud2TreasureItem>();
-                    DicItemByGroup[ActiveStatement.GetInteger(0)] = ListItem;
-                }
-                else if (ActiveStatement.Tag == "ITEM")
-                {
-                    for (int A = 0; A + ItemArgumentCount <= ActiveStatement.ListArgument.Count; A += ItemArgumentCount)
-                    {
-                        ListItem.Add(new DarkCloud2TreasureItem(ActiveStatement.GetInteger(A), ActiveStatement.GetInteger(A + 1), ActiveStatement.GetInteger(A + 2)));
-                    }
-                }
-                else if (ActiveStatement.Tag == "FLOOR")
-                {
-                    List<int> ListGroup = new List<int>();
-                    int GroupCount = ActiveStatement.GetInteger(1);
-                    for (int G = 0; G < GroupCount && 2 + G < ActiveStatement.ListArgument.Count; ++G)
-                    {
-                        ListGroup.Add(ActiveStatement.GetInteger(2 + G));
-                    }
-
-                    DicGroupByFloor[ActiveStatement.GetInteger(0)] = ListGroup;
-                }
-            }
+            this.Definition = Definition;
         }
 
         /// <summary>
@@ -66,21 +26,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public DarkCloud2TreasureItem GetRandomItem(int FloorNumber, int Value, Random TreasureRandom)
         {
-            List<int> ListGroup;
-            if (!DicGroupByFloor.TryGetValue(FloorNumber, out ListGroup))
+            GridFloorDefinition TreasureFloor = Definition.GetFloor(FloorNumber);
+            if (TreasureFloor == null)
             {
                 return null;
             }
 
             int HighestRank = 0;
             List<List<DarkCloud2TreasureItem>> ListFloorGroup = new List<List<DarkCloud2TreasureItem>>();
-            foreach (int GroupNumber in ListGroup)
+            foreach (int GroupNumber in TreasureFloor.ListTreasureGroupNumber)
             {
-                List<DarkCloud2TreasureItem> ListItem;
-                if (DicItemByGroup.TryGetValue(GroupNumber, out ListItem) && ListItem.Count > 0)
+                DarkCloud2TreasureGroup FloorGroup = Definition.GetTreasureGroup(GroupNumber);
+                if (FloorGroup != null && FloorGroup.ListItem.Count > 0)
                 {
-                    ListFloorGroup.Add(ListItem);
-                    foreach (DarkCloud2TreasureItem ActiveItem in ListItem)
+                    ListFloorGroup.Add(FloorGroup.ListItem);
+                    foreach (DarkCloud2TreasureItem ActiveItem in FloorGroup.ListItem)
                     {
                         HighestRank = Math.Max(HighestRank, ActiveItem.Rank);
                     }

@@ -48,6 +48,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Divisor = 1;
         // The creature that inflicted a persistent damage, which deals it each turn. Null when no creature did, as an affliction's.
         public PlayerCharacter Source;
+        // A spell inflicted the persistent damage, which a resistance against spells counts for.
+        public bool IsSpellDamage;
+        // The resistance of the creature to its type doesn't count against a persistent damage, as that of a greater flaming weapon.
+        public bool IgnoresResistance;
+        // On a critical hit, as much damage arcs from the struck creature to this many creatures around it, as the electricity of a shock weapon (StrikeDamageArc).
+        public int ArcCreatureCount;
+        public int ArcRadiusFeet;
+
+        // The same dice of the same type, for another roll.
+        public DamagePacket CopyDice()
+        {
+            DamagePacket DicePacket = new DamagePacket();
+            DicePacket.Count = Count;
+            DicePacket.Faces = Faces;
+            DicePacket.Flat = Flat;
+            DicePacket.Type = Type;
+            DicePacket.When = When;
+            DicePacket.IsMagical = IsMagical;
+            return DicePacket;
+        }
     }
 
     public class RollCondition
@@ -76,6 +96,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int EscapeDifficulty;
         public string Clock = "";
         public int Rounds;
+        // The faces of the die that sets how many rounds each creature keeps the condition. 0 for a duration that isn't rolled.
+        public int RoundsDieFaces;
+        // The numbers of the die rolled once for the whole cast that give the condition, as the color of a splash. 0 faces for a condition that needs none.
+        public int CastDieFaces;
+        public int CastDieMinimum;
+        public int CastDieMaximum;
         public string Flag = "";
         public int Speed;
         public bool LosesReaction;
@@ -126,6 +152,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public ActiveSpell OriginSpell;
         // The content of the condition of this name, whose rules it follows, such as the traits it disables. Null for a condition a spell names after itself.
         public Condition Asset;
+
+        // True when the die of the cast, rolled the first time one of the conditions of the spell is about to be given, shows one of the numbers of the condition.
+        public bool IsDrawnByCastDie()
+        {
+            if (CastDieFaces == 0)
+            {
+                return true;
+            }
+
+            int CastDie = OriginSpell.GetCastDie(CastDieFaces);
+            return CastDie >= CastDieMinimum && CastDie <= CastDieMaximum;
+        }
+
+        // Rolls the rounds of a duration that a die sets, for the creature about to get the condition.
+        public void RollRounds()
+        {
+            if (RoundsDieFaces > 0)
+            {
+                Rounds = RandomHelper.Next(RoundsDieFaces) + 1;
+            }
+        }
     }
 
     public class StrikeRoll
@@ -133,6 +180,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public PlayerCharacter Who;
         public PlayerCharacter Attacker;
+        // The Strike is made as a reaction.
+        public bool IsReaction;
         public Weapon Weapon;
         public bool IsMagical;
         public bool IgnoresResistance;
@@ -140,12 +189,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal List<string> ListStrikeMaterial;
         internal SpellResistanceBypass ResistanceBypass;
         public readonly List<string> ListSpellTraitPath;
+        // The types of damage the target's resistance doesn't count against, as the fire of a greater flaming weapon.
+        public readonly List<string> ListIgnoredResistanceType;
         public int StrikesAlreadyMade;
         public int StrikesWithThisWeapon;
+        // The first Strike with any weapon, and the first with this one, since the attacker's last turn started (RoundStrikes).
+        public bool IsFirstWeaponStrikeOfRound;
+        public bool IsFirstStrikeOfRoundWithWeapon;
         public bool AttackedAnotherTargetWithThisWeapon;
+        // The attacker already attacked this turn with another weapon of the same type, as with the first of a pair of twin blades.
+        public bool AttackedWithAnotherWeaponOfType;
         public bool MissedWithThisWeapon;
         public int UntypedPenalty;
         public int CircumstanceBonus;
+        // The status bonus to the attack roll that only this Strike has, as one made as a reaction. The best status bonus counts.
+        public int StatusBonus;
         public int CircumstancePenalty;
         public bool NonlethalStrike;
         public bool UseLethalDamage;
@@ -154,7 +212,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int AttackAbility;
         public int DamageAbility;
         public int DiceCount;
+        // How many of those dice are the weapon's own, which a striking rune raises: the dice other effects add count on top.
+        public int WeaponDiceCount;
         public int DiceFaces;
+        // How many sizes larger the die of a fatal weapon is, as when both barrels are fired.
+        public int FatalDieSteps;
         public int FlatBonus;
         public int ExtraDamage;
         public int CircumstanceDamageBonus;
@@ -169,16 +231,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int PrecisionDamage;
         public int PrecisionFaces;
         public bool Critical;
+        // The natural d20 the attack kept, once the rerolls are over.
+        public int Natural;
         public bool CriticalSpecializationAvailable;
         public bool Hit;
         public int DamageDealt;
         public float Distance;
         public bool OffGuard;
+        // The item bonus of the weapon to the attack roll, as its potency rune's.
         public int Potency;
+        // The lowest natural roll with which a hit is a critical hit, as 19 for a keen blade. A natural 20 has its own rule.
+        public int CriticalNatural = 20;
+        // The traits the weapon has for this Strike only, as the runes a spell put on it. Their skills act at the later moments of the Strike.
+        public readonly List<Trait> ListAddedTrait;
         public int AdditionalCriticalDieFaces;
         public string RequestedType;
-        public string VersatileType;
+        // The attacker threw the weapon.
+        public bool IsThrown;
+        // It fires every barrel of its weapon at once.
+        public bool FiresAllBarrels;
+        // The types a versatile weapon can deal instead of its usual one.
+        public readonly List<string> ListVersatileType;
+        // The type of the weapon damage: the weapon's own, or the one the attacker chose for this Strike.
         public string DamageType;
+        // The types whose defenses of the target can count against the weapon damage instead of those of its own type: the ones that protect the target least do
+        // (FightRoll.GetWeakestDefenseType), as for a bullet that both crushes and pierces.
+        public readonly List<string> ListDefenseType;
+        // More damage for a thing the Strike damages, as a wall or the shield that blocks it. A critical hit does not double it.
+        public int ObjectDamage;
+        // Damage of the weapon's type that a hit also deals to the target and to every creature within the radius of it. A critical hit does not double it.
+        public int SplashDamage;
+        public int SplashRadiusFeet;
         public List<DamagePacket> Packets;
         public List<RollCondition> Conditions;
         public int IgnoreCircumstance;
@@ -192,19 +275,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<string> ListDamageDetail;
         // How the creatures a spell affects come out of it, such as its incapacitation. Empty rules for a roll that is not a spell's.
         public SpellOutcomeRules SpellOutcome;
+        // Its damage comes from a spell, which a resistance against spells counts for.
+        public bool DealsSpellDamage;
 
         public StrikeRoll()
         {
             SpellOutcome = new SpellOutcomeRules();
             ListDamageDetail = new List<string>();
             ListSpellTraitPath = new List<string>();
+            ListIgnoredResistanceType = new List<string>();
+            ListDefenseType = new List<string>();
+            ListVersatileType = new List<string>();
+            ListAddedTrait = new List<Trait>();
             Packets = new List<DamagePacket>();
             Conditions = new List<RollCondition>();
         }
 
         internal int GetResistanceBypass(string DamageType)
         {
-            if (IgnoresResistance)
+            if (IgnoresResistance || ListIgnoredResistanceType.Contains(DamageType))
             {
                 return int.MaxValue;
             }
@@ -218,6 +307,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The roll follows the outcome rules of its spell, and its damage counts as the spell's materials, such as silver.
         public void TakeSpellOutcome(SpellOutcomeRules Outcome)
         {
+            DealsSpellDamage = true;
             SpellOutcome = Outcome.Copy();
             foreach (string DamageMaterial in Outcome.ListDamageMaterial)
             {
@@ -260,6 +350,97 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // The degree of the attack roll against the Armor Class.
+        public StrikeDegree GetDegree(int Natural, int Bonus, int Penalty, int ArmorClass)
+        {
+            StrikeDegree Degree = PracticeMath.Degree(Natural, Bonus, Penalty, ArmorClass);
+            if (Degree == StrikeDegree.Success && Natural >= CriticalNatural)
+            {
+                return StrikeDegree.CriticalSuccess;
+            }
+
+            return Degree;
+        }
+
+        // The dice of the weapon itself, before what the attacker adds to them.
+        public void SetWeaponDice(StrikeRoll Prepared)
+        {
+            DiceCount = Prepared.DiceCount;
+            WeaponDiceCount = Prepared.WeaponDiceCount;
+            DiceFaces = Prepared.DiceFaces;
+            FlatBonus = Prepared.FlatBonus;
+        }
+
+        // A potency rune gives its item bonus to the attack. The highest counts. The attacks of a polymorph form have their own numbers, which no item changes.
+        public void RaisePotency(int ItemBonus)
+        {
+            if (!Who.BattleForm.IsFormWeapon(Weapon))
+            {
+                Potency = Math.Max(Potency, ItemBonus);
+            }
+        }
+
+        // A striking rune sets how many damage dice the weapon has. A weapon with as many keeps its own, and one without dice gets none.
+        public void RaiseWeaponDice(int Count)
+        {
+            if (WeaponDiceCount > 0 && Count > WeaponDiceCount && !Who.BattleForm.IsFormWeapon(Weapon))
+            {
+                DiceCount += Count - WeaponDiceCount;
+                WeaponDiceCount = Count;
+            }
+        }
+
+        // True when the damage is only that of the packets, with no weapon damage of its own.
+        public bool DealsOnlyPackets()
+        {
+            return Packets.Count > 0 && DiceCount == 0 && FlatBonus == 0;
+        }
+
+        // Status bonuses to damage don't add up: the highest counts.
+        public void RaiseStatusDamageBonus(int Amount)
+        {
+            StatusDamageBonus = Math.Max(StatusDamageBonus, Amount);
+        }
+
+        // True when the weapon has the trait on its own or for this Strike only.
+        public bool HasWeaponTrait(string TraitPath)
+        {
+            foreach (Trait AddedTrait in ListAddedTrait)
+            {
+                if (AddedTrait.AssetPath == TraitPath)
+                {
+                    return true;
+                }
+            }
+
+            return Weapon.HasTraitAsset(TraitPath);
+        }
+
+        // Circumstance bonuses to damage don't add up either.
+        public void RaiseCircumstanceDamageBonus(int Amount)
+        {
+            CircumstanceDamageBonus = Math.Max(CircumstanceDamageBonus, Amount);
+        }
+
+        // The splash of the Strike: the highest damage counts, with its radius.
+        public void RaiseSplash(int Damage, int RadiusFeet)
+        {
+            if (Damage > SplashDamage)
+            {
+                SplashDamage = Damage;
+                SplashRadiusFeet = RadiusFeet;
+            }
+        }
+
+        public void RaiseObjectDamage(int Amount)
+        {
+            ObjectDamage = Math.Max(ObjectDamage, Amount);
+        }
+
+        public void RaiseStatusBonus(int Amount)
+        {
+            StatusBonus = Math.Max(StatusBonus, Amount);
+        }
 
         public void RaiseCircumstanceBonus(int Amount)
         {

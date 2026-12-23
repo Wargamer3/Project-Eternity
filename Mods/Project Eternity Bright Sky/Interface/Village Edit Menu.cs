@@ -1175,7 +1175,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             string TitleText = ActionCommandWindow.Fill(Messages.GetText(MessageMakeTitle), MadePart.Name, MakeCount);
-            Boards.DrawMaterials(g, MakeBoardTop, MadePart, TitleText, MakeCount, MakeCursor, Stock, ItemTable);
+            Boards.DrawMaterials(g, MakeBoardTop, MadePart.ListMaterial, TitleText, MakeCount, MakeCursor, Stock.Bag, ItemTable);
             if (Step == Steps.Make)
             {
                 Interface.BeginMenu(g, false, Rectangle.Empty);

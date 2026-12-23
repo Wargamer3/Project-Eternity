@@ -10,22 +10,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// The georama edit menu (EditMenuInit, EditMenuLoop, EditMenuDraw), opened from the placement editor with Triangle or Circle: its icons
     /// slide in over the darkened town, and Cross on one opens the Atla board (whose plates hand a part to the placement editor), goes to
     /// Move/Remove (the editor picks up and removes parts), or shows the Diorama Analysis (three bars: Atlas gathered, parts made whole,
-    /// wishes met), opens the save board (Save) or the Options screen. Circle slides the icons away and
+    /// wishes met), opens the save board (Save), the Options screen or, once Toan has the Manual, its pages. Circle slides the icons away and
     /// gives the editor back. Reopened while a part from the board is held, the menu opens straight on the board.
     /// </summary>
     public class GeoramaEditMenu
     {
         public enum MenuResults { None, Closed, Place, Move }
 
-        private enum MenuStates { Closed, Start, Select, AtlaIn, Atla, AtlaOut, AnalyzeIn, Analyze, AnalyzeOut, Save, Option, Exit }
+        private enum MenuStates { Closed, Start, Select, AtlaIn, Atla, AtlaOut, AnalyzeIn, Analyze, AnalyzeOut, Save, Option, Manual, Exit }
 
-        public const int IconCount = 5;
+        /// <summary>
+        /// The icons with the Manuals; one less without the Manual (GetEditMenuMax).
+        /// </summary>
+        public const int MaximumIconCount = 6;
 
         private const int AtlaIcon = 0;
         private const int MoveIcon = 1;
         private const int AnalyzeIcon = 2;
         private const int SaveIcon = 3;
         private const int OptionIcon = 4;
+        private const int ManualIcon = 5;
         private const int StartTicks = 17;
         private const int ExitTicks = 21;
         private const int AnalyzeOutTicks = 16;
@@ -35,11 +39,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ExitBright = 3;
         private const int HelpFade = 8;
         private const int FirstHelpMessage = 21;
-        private const int OffScreenX = -262;
+        private const int AnalysisFloorY = 284;
+        private const int OffScreenX = -250;
         private const int ExitX = -220;
         private const int IconY = 74;
         private const int IconStep = 40;
         private const int CursorX = 48;
+        private const int CursorOffsetX = 32;
         private const int CursorY = 76;
         private const int BarCount = 3;
         private const int BarMaximum = 144;
@@ -47,22 +53,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int BackdropCycle = 270;
 
         /// <summary>
-        /// MenuIcon's rows for the edit menu's icons (EditMenuIconID 13, 10, 11, 5, 4), all in the stay frame sheet: the selected icon's
+        /// MenuIcon's rows for the edit menu's icons (EditMenuIconID 13, 10, 11, 5, 4, 6), all in the stay frame sheet: the selected icon's
         /// texel corner, the plain one's, the label's corner and width, and the allmenu.mes help.
         /// </summary>
-        private static readonly int[] ArraySelectedU = { 0x198, 0xEA, 0xB0, 0x15E, 0x124 };
-        private static readonly int[] ArraySelectedV = { 0, 0, 0, 0, 0 };
-        private static readonly int[] ArrayIconU = { 0x1C0, 0x130, 0x100, 0x190, 0x160 };
-        private static readonly int[] ArrayIconV = { 0x28, 0x28, 0x28, 0x28, 0x28 };
-        private static readonly int[] ArrayLabelU = { 0xA0, 0x140, 0xA0, 0x170, 0x170 };
-        private static readonly int[] ArrayLabelV = { 0x48, 0xC0, 0x66, 0x48, 0x66 };
-        private static readonly int[] ArrayLabelWidth = { 0xAD, 0x89, 0xB4, 0x35, 0x4B };
-        private static readonly int[] ArrayHelpMessage = { 21, 22, 23, 24, 16 };
+        private static readonly int[] ArraySelectedU = { 0x198, 0xEA, 0xB0, 0x15E, 0x124, 0xA0 };
+        private static readonly int[] ArraySelectedV = { 0, 0, 0, 0, 0, 0x84 };
+        private static readonly int[] ArrayIconU = { 0x1C0, 0x130, 0x100, 0x190, 0x160, 0x1A };
+        private static readonly int[] ArrayIconV = { 0x28, 0x28, 0x28, 0x28, 0x28, 0x48 };
+        private static readonly int[] ArrayLabelU = { 0xA0, 0x140, 0xA0, 0x170, 0x170, 0x1F1 };
+        private static readonly int[] ArrayLabelV = { 0x48, 0xC0, 0x66, 0x48, 0x66, 0x84 };
+        private static readonly int[] ArrayLabelWidth = { 0xAD, 0x89, 0xB4, 0x35, 0x4B, 0x5C };
+        private static readonly int[] ArrayHelpMessage = { 21, 22, 23, 24, 16, 26 };
+        private static readonly int[] ArrayStartX = { -192, -176, -160, -144, -128, -112 };
+
+        /// <summary>
+        /// GetEditMenuIconPos: where the icons rest, five of them or six; the hand stands CursorOffsetX before them.
+        /// </summary>
         private static readonly int[] ArrayRestX = { 80, 96, 112, 128, 112 };
-        private static readonly int[] ArrayStartX = { -192, -176, -160, -144, -128 };
-        private static readonly int[] ArrayCursorX = { 48, 64, 80, 96, 80 };
+        private static readonly int[] ArrayManualRestX = { 80, 96, 112, 128, 128, 112 };
         private static readonly Vector2[] ArrayPageIconTarget = { new Vector2(80, 52), new Vector2(80, 52), new Vector2(80, 32), new Vector2(94, 30),
-            new Vector2(80, 52) };
+            new Vector2(80, 52), new Vector2(80, 52) };
 
         public readonly AtlaBoard Board;
 
@@ -71,6 +81,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public readonly SaveBoardMenu SaveBoard;
         private readonly OptionMenu OptionPage;
+
+        /// <summary>
+        /// The Manuals page, whose messages the screen gives.
+        /// </summary>
+        public readonly ManualPage Manual;
+
+        /// <summary>
+        /// Whether Toan has the Manual, given by the screen before the menu opens.
+        /// </summary>
+        public bool IsManualOwned;
         public MenuResults Result;
         public int ResultPlot;
         public int SoundToPlay;
@@ -105,7 +125,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.OptionPage = OptionPage;
             Board = new AtlaBoard(Interface);
             SaveBoard = new SaveBoardMenu(Interface);
-            ArrayIconPosition = new Vector2[IconCount];
+            Manual = new ManualPage(Interface);
+            IsManualOwned = false;
+            ArrayIconPosition = new Vector2[MaximumIconCount];
             ArrayFill = new int[BarCount];
             ArrayFillTarget = new int[BarCount];
             ArrayPercent = new int[BarCount];
@@ -138,6 +160,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 return State != MenuStates.Closed;
             }
+        }
+
+        public int IconCount
+        {
+            get
+            {
+                if (IsManualOwned)
+                {
+                    return MaximumIconCount;
+                }
+
+                return MaximumIconCount - 1;
+            }
+        }
+
+        private int GetRestX(int Icon)
+        {
+            if (IsManualOwned)
+            {
+                return ArrayManualRestX[Icon];
+            }
+
+            return ArrayRestX[Icon];
         }
 
         /// <summary>
@@ -174,7 +219,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 ArrayIconPosition[AtlaIcon] = ArrayPageIconTarget[AtlaIcon];
-                Board.Open(Device, Ground, ArrayBoardMessage, ArrayMenuMessage, ArraySystemMessage, ListLoadError);
+                Board.Open(Device, Ground, AtlaBoard.OpenModes.Place, ArrayBoardMessage, ArrayMenuMessage, ArraySystemMessage, ListLoadError);
                 State = MenuStates.Atla;
                 return;
             }
@@ -193,6 +238,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Close()
         {
             State = MenuStates.Closed;
+        }
+
+        /// <summary>
+        /// Whether the Atla board is the open page, whose memories change the music while the town stands still.
+        /// </summary>
+        public bool IsBoardShown
+        {
+            get
+            {
+                return State == MenuStates.Atla;
+            }
         }
 
         #region Ticks
@@ -277,7 +333,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         IsHelpShown = true;
                         Selection = AnalyzeIcon;
-                        Cursor = new Vector2(ArrayCursorX[AnalyzeIcon], CursorY + IconStep * AnalyzeIcon);
+                        Cursor = new Vector2(GetRestX(AnalyzeIcon) - CursorOffsetX, CursorY + IconStep * AnalyzeIcon);
                         State = MenuStates.Select;
                         EffectTicks = 0;
                     }
@@ -289,6 +345,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case MenuStates.Option:
                     UpdateOption(PadBits);
+                    break;
+
+                case MenuStates.Manual:
+                    UpdateManual(PadBits);
                     break;
 
                 case MenuStates.Exit:
@@ -306,7 +366,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             for (int I = 0; I < IconCount; ++I)
             {
-                ArrayIconPosition[I].X += (ArrayRestX[I] - ArrayIconPosition[I].X) / 4f;
+                ArrayIconPosition[I].X += (GetRestX(I) - ArrayIconPosition[I].X) / 4f;
             }
 
             if (Brightness > DimBrightness)
@@ -360,7 +420,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Selection == AtlaIcon)
             {
                 SoundToPlay = DungeonSoundNumbers.MenuConfirm;
-                Board.Open(Device, Ground, ArrayBoardMessage, ArrayMenuMessage, ArraySystemMessage, new List<string>());
+                Board.Open(Device, Ground, AtlaBoard.OpenModes.Place, ArrayBoardMessage, ArrayMenuMessage, ArraySystemMessage, new List<string>());
                 State = MenuStates.AtlaIn;
             }
             else if (Selection == MoveIcon)
@@ -388,6 +448,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 SoundToPlay = DungeonSoundNumbers.MenuConfirm;
                 OptionPage.Open();
                 State = MenuStates.Option;
+            }
+            else if (Selection == ManualIcon)
+            {
+                SoundToPlay = DungeonSoundNumbers.MenuConfirm;
+                Manual.Open(Device, new List<string>());
+                IsHelpShown = false;
+                HelpAlpha = 0;
+                State = MenuStates.Manual;
             }
             else
             {
@@ -451,6 +519,35 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             MoveIconsFrom(OptionIcon);
+        }
+
+        /// <summary>
+        /// EdMenuManualKey: the icons fly off (the Manuals to its corner) while its page runs; once it closes they come back, and the icon list
+        /// returns when they have arrived and the page has closed.
+        /// </summary>
+        private void UpdateManual(int PadBits)
+        {
+            Manual.Update(PadBits);
+            if (Manual.SoundToPlay != SaveBoardMenu.NoSound)
+            {
+                SoundToPlay = Manual.SoundToPlay;
+                Manual.SoundToPlay = SaveBoardMenu.NoSound;
+            }
+
+            if (Manual.IsClosing)
+            {
+                if (MoveIconsTo() && !Manual.IsOpen)
+                {
+                    IsHelpShown = true;
+                    Selection = ManualIcon;
+                    State = MenuStates.Select;
+                    EffectTicks = 0;
+                }
+
+                return;
+            }
+
+            MoveIconsFrom(ManualIcon);
         }
 
         /// <summary>
@@ -527,7 +624,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             bool IsArrived = true;
             for (int I = 0; I < IconCount; ++I)
             {
-                IsArrived &= EaseIcon(I, new Vector2(ArrayRestX[I], IconY + IconStep * I), 2f);
+                IsArrived &= EaseIcon(I, new Vector2(GetRestX(I), IconY + IconStep * I), 2f);
             }
 
             return IsArrived;
@@ -707,7 +804,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case MenuStates.Atla:
                     Board.Draw(g);
-                    DrawIcon(g, AtlaIcon, true, FullBrightness);
+                    if (!Board.IsMemoryRunning)
+                    {
+                        DrawIcon(g, AtlaIcon, true, FullBrightness);
+                    }
                     break;
 
                 case MenuStates.AnalyzeIn:
@@ -725,9 +825,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     OptionPage.Draw(g);
                     DrawIcons(g);
                     break;
+
+                case MenuStates.Manual:
+                    Manual.Draw(g);
+                    DrawIcons(g);
+                    break;
             }
 
-            DrawHelp(g);
+            if (State != MenuStates.Atla || !Board.IsMemoryRunning)
+            {
+                DrawHelp(g);
+            }
         }
 
         private void DrawIcons(CustomSpriteBatch g)
@@ -740,14 +848,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Bright = Math.Max(FullBrightness - 8 * EffectTicks, 0);
                 }
 
-                bool IsSelected = I == Selection && (State == MenuStates.Start || State == MenuStates.Select || State == MenuStates.Exit
-                    || State == MenuStates.Save || State == MenuStates.Option);
-                DrawIcon(g, I, IsSelected, Bright);
+                DrawIcon(g, I, I == Selection, Bright);
             }
         }
 
         /// <summary>
-        /// DrawMainMenuIcon: the icon and its label; the selected one larger, 6 left and 2 up (8 left on the way in).
+        /// DrawMainMenuIcon: the icon and its label; the selected one larger, 6 left and 2 up (8 left on the way in, 4 up once it stands over a
+        /// page other than the Atla's, DrawMenuIcon). The label stays with the icon over the pages.
         /// </summary>
         private void DrawIcon(CustomSpriteBatch g, int Icon, bool IsSelected, int Bright)
         {
@@ -763,14 +870,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 Y -= 2;
-                Interface.DrawStretchedSprite(g, Interface.StayFrameSheet, new Rectangle(X, Y, 56, 39), ArraySelectedU[Icon], ArraySelectedV[Icon], 56, 40,
-                    BrightSkyInterface.GetColor(FullBrightness, FullBrightness, FullBrightness, FullBrightness));
-                if (State == MenuStates.Start || State == MenuStates.Select || State == MenuStates.Exit)
+                if (State != MenuStates.Atla && ArrayIconPosition[Icon] == ArrayPageIconTarget[Icon])
                 {
-                    Interface.DrawStretchedSprite(g, Interface.StayFrameSheet, new Rectangle(X + 68, Y + 1, ArrayLabelWidth[Icon], 29), ArrayLabelU[Icon],
-                        ArrayLabelV[Icon], ArrayLabelWidth[Icon], 30, IconColor);
+                    Y -= 2;
                 }
 
+                Interface.DrawStretchedSprite(g, Interface.StayFrameSheet, new Rectangle(X, Y, 56, 39), ArraySelectedU[Icon], ArraySelectedV[Icon], 56, 40,
+                    BrightSkyInterface.GetColor(FullBrightness, FullBrightness, FullBrightness, FullBrightness));
+                Interface.DrawStretchedSprite(g, Interface.StayFrameSheet, new Rectangle(X + 68, Y + 1, ArrayLabelWidth[Icon], 29), ArrayLabelU[Icon],
+                    ArrayLabelV[Icon], ArrayLabelWidth[Icon], 30, BrightSkyInterface.GetColor(FullBrightness, FullBrightness, FullBrightness, FullBrightness));
                 return;
             }
 
@@ -784,7 +892,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void DrawSelection(CustomSpriteBatch g)
         {
-            int TargetX = ArrayCursorX[Selection];
+            int TargetX = GetRestX(Selection) - CursorOffsetX;
             int TargetY = CursorY + IconStep * Selection;
             Interface.DrawMenuBrackets(g, TargetX + 18, TargetY - 15, ArrayLabelWidth[Selection] + 74, 40, BracketPhase, BrightSkyInterface.FullIntensity);
             Cursor.X += (TargetX - Cursor.X) / 4f;
@@ -793,7 +901,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The help window (318, 352) with the icon's help (allmenu.mes) or the board's (atrames.bin), fading in 8 a tick.
+        /// The help window (318, 320) with the icon's help (allmenu.mes) or the board's (atrames.bin), fading in 8 a tick.
         /// </summary>
         private void DrawHelp(CustomSpriteBatch g)
         {
@@ -802,7 +910,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Interface.DrawHelpWindow(g, 318, 352, 15.6f, 2.7f, HelpAlpha);
+            Interface.DrawHelpWindow(g, 318, 320, 15.6f, 2.7f, HelpAlpha);
             byte[] ArrayMessage = ArrayMenuMessage;
             int Message = ArrayHelpMessage[Selection];
             if (State == MenuStates.Option && OptionPage.HelpMessage != OptionMenu.NoHelp)
@@ -831,24 +939,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            DungeonEventMessage HelpMessage = new DungeonEventMessage(ArrayCode);
+            DungeonEventMessage HelpMessage = new DungeonEventMessage(ArrayCode, string.Empty, CharacterNameTag.GetNames(Interface.ArrayMember));
             if (HelpMessage.ListPage.Count == 0)
             {
                 return;
             }
 
-            GaijiTextStyle Style = GaijiFont.MenuStyle;
-            List<DungeonEventLine> ListLine = HelpMessage.ListPage[0];
-            for (int L = 0; L < ListLine.Count && L < 4; ++L)
+            List<string> ListLine = new List<string>();
+            foreach (DungeonEventLine ActiveLine in HelpMessage.ListPage[0])
             {
-                int Color = Style.DefaultColor;
-                if (L == 0)
-                {
-                    Color = GaijiFont.Gold;
-                }
-
-                Interface.DrawText(g, ListLine[L].Text, 338, 364 + L * Style.CharHeight, Style, Color, HelpAlpha);
+                ListLine.Add(ActiveLine.MarkedText);
             }
+
+            Interface.DrawHelpLines(g, ListLine, 338, 332, HelpAlpha);
         }
 
         /// <summary>
@@ -903,17 +1006,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (Visible > 0)
                 {
                     int Cut = Math.Max(0, Sweep - HeadingX);
-                    g.Draw(AnalyzeSheet, new Rectangle(HeadingX + Cut, 330, 126 - Cut, 80), new Rectangle(128 + Cut, 80 * K, 126 - Cut, 80), Color.White);
+                    g.Draw(AnalyzeSheet, new Rectangle(HeadingX + Cut, AnalysisFloorY + 26, 126 - Cut, 80), new Rectangle(128 + Cut, 80 * K, 126 - Cut, 80), Color.White);
                 }
             }
 
-            Interface.DrawStretchedSprite(g, AnalyzeBarSheet, new Rectangle(0, 304, Strip, 24), 0, 54, 32, 24, Color.White);
+            Interface.DrawStretchedSprite(g, AnalyzeBarSheet, new Rectangle(0, AnalysisFloorY, Strip, 24), 0, 54, 32, 24, Color.White);
             int[] ArrayTickX = { 117, 298, 479 };
             for (int K = 0; K < BarCount; ++K)
             {
                 if (ArrayTickX[K] < Strip && (State == MenuStates.AnalyzeIn || ArrayFill[K] > 0))
                 {
-                    Interface.DrawStretchedSprite(g, AnalyzeBarSheet, new Rectangle(ArrayTickX[K], 304, Math.Min(Strip - ArrayTickX[K], 60), 15), 32, 54, 54, 15,
+                    Interface.DrawStretchedSprite(g, AnalyzeBarSheet, new Rectangle(ArrayTickX[K], AnalysisFloorY, Math.Min(Strip - ArrayTickX[K], 60), 15), 32, 54, 54, 15,
                         Color.White);
                 }
             }
@@ -930,7 +1033,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// AnalyzeBackDraw: 13 by 5 tiles of 54 drifting right a texel every 5 ticks, between 80 and 304.
+        /// AnalyzeBackDraw: 13 by 5 tiles of 54 drifting right a texel every 5 ticks, between 80 and the floor strip.
         /// </summary>
         private void DrawBackdrop(CustomSpriteBatch g, int Alpha, int Bright)
         {
@@ -940,7 +1043,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 int Y = 60 + 54 * R;
                 int Top = Math.Max(Y, 80);
-                int Bottom = Math.Min(Y + 54, 304);
+                int Bottom = Math.Min(Y + 54, AnalysisFloorY);
                 if (Bottom <= Top)
                 {
                     continue;
@@ -960,13 +1063,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             int X = 120 + 181 * Bar;
             int Fill = ArrayFill[Bar];
-            int Top = 306 - Fill;
+            int Top = AnalysisFloorY + 2 - Fill;
             if (Fill > 0)
             {
                 Interface.DrawStretchedSprite(g, AnalyzeBarSheet, new Rectangle(X, Top, 54, Fill), 0, 16 * Bar + 8, 54, 7, Color.White);
                 Interface.DrawStretchedSprite(g, AnalyzeBarSheet, new Rectangle(X, Top, 54, (int)Math.Min(8, 0.08f * Fill)), 0, 16 * Bar, 54, 8, Color.White);
                 int ShadowTop = Top + (int)(0.1f * Fill);
-                Interface.DrawStretchedSprite(g, AnalyzeBarSheet, new Rectangle(X + 54, ShadowTop, 10, 304 - ShadowTop), 86, 54, 10, 9, Color.White);
+                Interface.DrawStretchedSprite(g, AnalyzeBarSheet, new Rectangle(X + 54, ShadowTop, 10, AnalysisFloorY - ShadowTop), 86, 54, 10, 9, Color.White);
             }
 
             int Number = Math.Min(100 * Fill / BarMaximum, ArrayPercent[Bar]);

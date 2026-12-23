@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Destination = Character.Position;
             HasPickedDestination = false;
-            Encounter.Fight.LastResult = "Choose where " + SpellToCast.CastSpell.Name + " teleports, within " + RangeFeet + " feet.";
+            Encounter.Fight.ShowPrompt("Choose where " + SpellToCast.CastSpell.Name + " teleports, within " + RangeFeet + " feet.");
         }
 
         public override void DoUpdate(GameTime Time)
@@ -64,7 +64,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    Encounter.Fight.LastResult = "Choose an unoccupied space you can see within " + RangeFeet + " feet.";
+                    Encounter.Fight.ShowPrompt("Choose an unoccupied space you can see within " + RangeFeet + " feet.");
                 }
             }
 

@@ -147,9 +147,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            float RangeFeet = GetThrowRules().GetRangeFeet(HeldWeapon);
+            float RangeFeet = GetThrowRules().GetReturningThrowRangeFeet(HeldWeapon);
 
-            return RangeFeet > 0f && StanceUser.Combat.CombatEncounter.CanTargetWithThrownStrike(new EncounterWeaponFlight(StanceUser, HeldWeapon, RangeFeet), Target);
+            return RangeFeet > 0f && StanceUser.Combat.CombatEncounter.CanTargetWithThrownStrike(new EncounterWeaponFlight(StanceUser, HeldWeapon, RangeFeet, true), Target);
         }
 
         /// <summary>
@@ -213,15 +213,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            public override float GetRangeFeet(Weapon Weapon)
+            public override float GetReturningThrowRangeFeet(Weapon ThrownWeapon)
             {
-                if (Weapon.WeaponType != Weapon.WeaponTypes.Melee || Weapon.WeaponCategory == Weapon.WeaponCategories.Unarmed
-                    || !Weapon.HasTraitAsset(RequiredWeaponTrait) || !Weapon.HasTraitAsset(RequiredAttackTrait))
+                if (ThrownWeapon.WeaponType != Weapon.WeaponTypes.Melee || ThrownWeapon.WeaponCategory == Weapon.WeaponCategories.Unarmed
+                    || !ThrownWeapon.HasTraitAsset(RequiredWeaponTrait) || !ThrownWeapon.HasTraitAsset(RequiredAttackTrait))
                 {
                     return 0f;
                 }
-                Weapon.EnsureTraits();
-                return Math.Max(MinimumRangeFeet, Weapon.ThrownRangeFeet);
+
+                ThrownWeapon.EnsureTraits();
+                return Math.Max(MinimumRangeFeet, ThrownWeapon.ThrownRangeFeet);
             }
         }
 

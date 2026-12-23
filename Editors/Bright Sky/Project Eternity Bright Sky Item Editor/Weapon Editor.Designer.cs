@@ -28,20 +28,19 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
         /// </summary>
         private void InitializeComponent()
         {
-            this.pgWeapon = new System.Windows.Forms.PropertyGrid();
+            this.tcWeapon = new System.Windows.Forms.TabControl();
             this.mnuToolBar = new System.Windows.Forms.MenuStrip();
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
             this.mnuToolBar.SuspendLayout();
             this.SuspendLayout();
             //
-            // pgWeapon
+            // tcWeapon
             //
-            this.pgWeapon.Dock = System.Windows.Forms.DockStyle.Fill;
-            this.pgWeapon.LineColor = System.Drawing.SystemColors.ControlDark;
-            this.pgWeapon.Location = new System.Drawing.Point(0, 24);
-            this.pgWeapon.Name = "pgWeapon";
-            this.pgWeapon.Size = new System.Drawing.Size(464, 637);
-            this.pgWeapon.TabIndex = 1;
+            this.tcWeapon.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.tcWeapon.Location = new System.Drawing.Point(0, 24);
+            this.tcWeapon.Name = "tcWeapon";
+            this.tcWeapon.Size = new System.Drawing.Size(990, 637);
+            this.tcWeapon.TabIndex = 1;
             //
             // mnuToolBar
             //
@@ -49,7 +48,7 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
             this.tsmSave});
             this.mnuToolBar.Location = new System.Drawing.Point(0, 0);
             this.mnuToolBar.Name = "mnuToolBar";
-            this.mnuToolBar.Size = new System.Drawing.Size(464, 24);
+            this.mnuToolBar.Size = new System.Drawing.Size(990, 24);
             this.mnuToolBar.TabIndex = 0;
             this.mnuToolBar.Text = "menuStrip1";
             //
@@ -64,8 +63,8 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(464, 661);
-            this.Controls.Add(this.pgWeapon);
+            this.ClientSize = new System.Drawing.Size(990, 661);
+            this.Controls.Add(this.tcWeapon);
             this.Controls.Add(this.mnuToolBar);
             this.MainMenuStrip = this.mnuToolBar;
             this.Name = "WeaponEditor";
@@ -79,7 +78,7 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
 
         #endregion
 
-        private System.Windows.Forms.PropertyGrid pgWeapon;
+        private System.Windows.Forms.TabControl tcWeapon;
         private System.Windows.Forms.MenuStrip mnuToolBar;
         private System.Windows.Forms.ToolStripMenuItem tsmSave;
     }

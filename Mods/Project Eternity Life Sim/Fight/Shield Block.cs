@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                if (Defender.Combat.BlockHardness <= 0 || !(Defender.Combat.RaisedShield || Defender.Combat.CircumstanceArmor > 0) || !Hit.IsPhysicalAttack())
+                if (Defender.Combat.BlockHardness <= 0 || !Defender.Combat.RaisedShield || !Hit.IsPhysicalAttack())
                 {
                     return Damage;
                 }
@@ -46,8 +46,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Damage;
             }
 
+            Defender.Animation.BlockWithShield();
             int Left = Math.Max(0, Damage - Hardness);
-            Defender.Combat.CircumstanceArmor = 0;
             Fight.Report(new CombatLogLine().AddCombatant(Defender).AddText(" used ").AddAction("Shield Block").AddText(": ").AddNumber(Left).AddText(" damage gets through."));
             if (ShieldSpell != null)
             {
@@ -82,7 +82,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellShield RaisedShield = ShieldSpell.Shield;
             if (RaisedShield.HasHitPoints && !BattleCondition.Listed(RaisedShield.ImmuneDamageTypes.Replace('|', ','), Hit.DamageType))
             {
-                RaisedShield.HitPoints = Math.Max(0, RaisedShield.HitPoints - Left);
+                int ShieldDamage = Left;
+                if (Left > 0)
+                {
+                    ShieldDamage += Hit.ObjectDamage;
+                }
+
+                RaisedShield.HitPoints = Math.Max(0, RaisedShield.HitPoints - ShieldDamage);
                 if (RaisedShield.HitPoints == 0)
                 {
                     RaisedShield.IsDestroyed = true;
@@ -142,6 +148,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListAttacker.Add(Attacker);
                 SaveEffect RetaliationEffect = new SaveEffect(Defender, ShieldSpell.CastSpell.Name, ShieldSpell.CastSpell.ListTraitsRelativePath, new List<string>(), true, false, ListAttacker,
                     0, null, null, true, null);
+                RetaliationEffect.HasBasicSave = true;
+                foreach (DamagePacket RetaliationPacket in RaisedShield.ListRetaliation)
+                {
+                    RetaliationEffect.ListDamageType.Add(RetaliationPacket.Type);
+                }
+
                 DefensiveSave RetaliationSave = Fight.RollDefensiveSave(RetaliationEffect, Attacker, RaisedShield.RetaliationSave, RandomHelper.Next(20) + 1,
                     Attacker.Combat.GetSaveModifier(RaisedShield.RetaliationSave, 0), 0, ShieldSpell.DifficultyClass, 0);
                 Fight.StartSequence(new EncounterShieldShardDamage(RetaliationSave, Rolled), Defender);

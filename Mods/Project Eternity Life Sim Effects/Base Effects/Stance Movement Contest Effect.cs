@@ -62,7 +62,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "No difficulty";
             }
 
-            ContestContext.Reach = PracticeMath.WeaponReach(Attack) + PracticeMath.ToUnits(Protector.Combat.ReachBonusFeet);
+            ContestContext.Reach = PracticeMath.ToUnits(MeleeReach.GetFeet(Protector, Attack));
             ContestContext.Difficulty = ClassDc.GetValue(Protector);
             AddMoverChecks(Mover, ContestContext.ListCheck);
 
@@ -97,7 +97,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int AcrobaticsPenalty = Math.Max(Mover.Combat.StatusPenalty("Acrobatics"), Mover.Combat.StatusPenalty("DEX")) + Mover.Combat.CircumstancePenalty("Acrobatics");
             int Athletics = Mover.Combat.GetAthleticsModifier();
-            int AthleticsPenalty = Mover.Combat.CircumstancePenalty("Athletics") + Math.Max(0, Mover.Combat.StatusPenalty("Athletics") - Mover.Combat.StatusPenalty("STR"));
+            int AthleticsPenalty = Mover.Combat.CircumstancePenalty("Athletics");
             ListCheck.Add(new MovementContestCheck("Reflex", Mover.Combat.Reflex, ReflexPenalty, true));
             ListCheck.Add(new MovementContestCheck("Acrobatics", Acrobatics, AcrobaticsPenalty, false));
             ListCheck.Add(new MovementContestCheck("Athletics", Athletics, AthleticsPenalty, false));

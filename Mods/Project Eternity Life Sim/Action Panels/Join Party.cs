@@ -8,16 +8,16 @@ using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public class ActionPanelJoinParty : ActionPanelLifeSimPlayer
+    public class ActionPanelJoinParty : ActionPanelScrollingMenu
     {
         public ActionPanelJoinParty(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice)
-            : base("JoinParty", Owner, MapManager, ListActionMenuChoice, true)
+            : base("JoinParty", Owner, MapManager, ListActionMenuChoice)
         {
         }
 
         public override void OnSelect()
         {
-            ListNextChoice.Clear();
+            ClearChoices();
             DungeonParty Party = MapManager.Home.Party;
             JoinKind Kind = DungeonParty.Kind(Party.Started, false, Party.Uncontrolled());
             if (Kind == JoinKind.PickNew)
@@ -60,20 +60,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public override void DoUpdate(GameTime gameTime)
-        {
-            if (NavigateThroughNextChoices(MapManager.sndSelection))
-            {
-            }
-            else if (ConfirmNextChoices(MapManager.sndConfirm))
-            {
-            }
-        }
-
-        protected override void OnCancelPanel()
-        {
-        }
-
         public override void DoRead(ByteReader BR)
         {
         }
@@ -104,7 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             TextHelper.DrawText(g, Line, new Vector2(40, 48), Color.White);
-            DrawNextChoice(g);
+            base.Draw(g);
         }
 
         public override string ToString()

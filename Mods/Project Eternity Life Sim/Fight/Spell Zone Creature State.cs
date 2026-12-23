@@ -8,6 +8,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasStrideCost;
         public int StrideCost;
         public bool StrideCostEndsWithTurn;
+        // The creature can't move into the zone.
+        public bool IsBarred;
         // The creature doesn't get what the spell gives in its zone until the end of its turn.
         public bool IsSparedUntilTurnEnd;
         // The round and the turn during which the zone doesn't act on the creature again. -1 for none.

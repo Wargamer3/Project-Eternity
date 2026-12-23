@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The character spends its reaction to make a melee Strike against the opponent that moves, with its weapon or its unarmed attack.
+    // The reaction of the character is a melee Strike against the opponent that moves or gives it another opening, with its weapon or its unarmed attack.
     // The skills that follow this effect are activated once that Strike is over.
     public sealed class MovementReactionStrikeEffect : LifeSimEffect
     {
@@ -32,7 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PlayerCharacter Reactor = Params.BattleContext.Self;
 
-            return Reactor.Combat.CombatEncounter.IsStrikeTarget(Reactor, Params.BattleContext.Opponent, GetReactionWeapon(Reactor));
+            return GetReactionWeapon(Reactor, Params.BattleContext.Opponent) != null;
         }
 
         protected override string DoExecuteEffect()
@@ -40,15 +40,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Reactor = Params.BattleContext.Self;
             PlayerCharacter Mover = Params.BattleContext.Opponent;
             Skirmish Fight = Params.BattleContext.Fight;
-            LifeSimMovementReactionContext ReactionContext = Params.MovementReactionContext;
+            LifeSimWatcherReactionContext ReactionContext = Params.WatcherReactionContext;
             string ReactionName = ReactionContext.ReactionName;
-            if (!Fight.SpendReaction(Reactor, ReactionName))
-            {
-                return "No reaction left";
-            }
-
             // The Strike can play other skills before it comes back: nothing is read from the contexts after it.
-            EncounterReactionStrike StartedStrike = Fight.Strikes.StartReactionStrike(Reactor, Mover, GetReactionWeapon(Reactor), RandomHelper.Next(20) + 1, ReactionName, 0, true);
+            EncounterReactionStrike StartedStrike = Fight.Strikes.StartReactionStrike(Reactor, Mover, GetReactionWeapon(Reactor, Mover), RandomHelper.Next(20) + 1, ReactionName, 0, true);
             if (StartedStrike != null)
             {
                 StartedStrike.ListActiveSkill.AddRange(ListFollowingSkill);
@@ -70,18 +65,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        private static Weapon GetReactionWeapon(PlayerCharacter Reactor)
+        // The melee attack of a basic Strike when it reaches the mover, otherwise the first of its unarmed attacks that does. Null for none.
+        private static Weapon GetReactionWeapon(PlayerCharacter Reactor, PlayerCharacter Mover)
         {
+            OverworldEncounter Encounter = Reactor.Combat.CombatEncounter;
             Weapon Attack = OverworldEncounter.GetEncounterStrikeWeapon(Reactor);
-            if (Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Melee && Reactor.Combat.AllowsStrike(Attack))
+            if (Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Melee && Encounter.IsStrikeTarget(Reactor, Mover, Attack))
             {
                 return Attack;
             }
 
-            Weapon UnarmedAttack = Reactor.Combat.UnarmedAttack;
-            if (UnarmedAttack != null && UnarmedAttack.WeaponType == Weapon.WeaponTypes.Melee && Reactor.Combat.AllowsStrike(UnarmedAttack))
+            foreach (Weapon UnarmedAttack in Reactor.UnarmedAttacks.GetWeapons())
             {
-                return UnarmedAttack;
+                if (Encounter.IsStrikeTarget(Reactor, Mover, UnarmedAttack))
+                {
+                    return UnarmedAttack;
+                }
             }
 
             return null;

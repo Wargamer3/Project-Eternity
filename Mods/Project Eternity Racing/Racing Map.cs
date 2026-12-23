@@ -90,6 +90,18 @@ namespace ProjectEternity.GameScreens.RacingScreen
         private RaceLaps Laps;
         private RaceSplitTimes SplitTimes;
         /// <summary>
+        /// A solo time attack's ghost: its recording of the player's race, and the map's best race flying beside it.
+        /// </summary>
+        private RaceGhostRun GhostRun;
+        /// <summary>
+        /// Records the race for its replay, null in a test race and in a replay. The replay that is watched has its recording and its run: where it is
+        /// and which ship it follows; both are null in a race.
+        /// </summary>
+        private RaceReplayRecorder ReplayRecorder;
+        private RaceReplayRecording PlayedReplay;
+        private RaceReplayRun ReplayRun;
+        private List<RaceTrackMine> ListReplayMine;
+        /// <summary>
         /// The player's best races, and the one on this map in this mode.
         /// </summary>
         private RaceRecords PlayerRaceRecords;
@@ -241,6 +253,15 @@ namespace ProjectEternity.GameScreens.RacingScreen
         {
         }
 
+        /// <summary>
+        /// A saved race to watch again: its map and its ships, flying the poses they were recorded on, with nobody racing.
+        /// </summary>
+        public RacingMap(RaceReplayRecording Replay, RacingMenuSounds MenuSounds, RacingMenuArt MenuArt)
+            : this(Replay.MapPath, new List<RaceLocalPlayer>(), BotDifficultyConstants.Difficulties.Expert, 0f, Replay.RaceMode, false, null, false, null, MenuSounds, MenuArt)
+        {
+            PlayedReplay = Replay;
+        }
+
         private RacingMap(string MapPath, List<RaceLocalPlayer> ListLocalPlayer, BotDifficultyConstants.Difficulties Difficulty, float DifficultyBlending, RaceModes RaceMode,
             bool HasSeriesRun, RacingCareerSeriesRun SeriesRun, bool HasTrainingRun, RacingTrainingRun TrainingRun, RacingMenuSounds MenuSounds, RacingMenuArt MenuArt)
         {
@@ -387,6 +408,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
             if (IsEditor)
             {
+                return;
+            }
+
+            if (PlayedReplay != null)
+            {
+                StartReplay();
                 return;
             }
 
@@ -653,6 +680,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 AddPlayerShip(ListLocalPlayer[P], ListRaceBot.Count + P);
             }
 
+            GhostRun = null;
+            if (RaceMode == RaceModes.TimeAttack && ListLocalPlayer.Count == 1)
+            {
+                GhostRun = CreateGhostRun();
+            }
+
             if (RaceMode == RaceModes.Vampire)
             {
                 ActiveVampireRace = new VampireRace(Standings, Weapons, End);
@@ -675,6 +708,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 TutorialTipsHud = new RaceTutorialTipsHud(TutorialTips, MenuArt, Options);
             }
 
+            ReplayRecorder = null;
+            if (!IsTestRace)
+            {
+                ReplayRecorder = new RaceReplayRecorder(Standings, Effects, TrackMines, MapPath, RaceMode);
+            }
+
             StartViews();
             Sounds.WatchedShip = ListView[0].WatchedShip;
             List<SceneryPhysicalMaterial> ListSceneryMaterial = World.GetListSceneryMaterial();
@@ -685,6 +724,167 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
             WeaponSounds = new RaceWeaponSounds(Weapons, TrackMines, Standings, Sounds);
             EventSounds = new RaceEventSounds(Standings, ActiveKnockoutRace, Sounds);
+        }
+
+        /// <summary>
+        /// Puts every ship of the replay on the start grid with the craft it flew, held by the replay's run, and follows the first with the view.
+        /// </summary>
+        private void StartReplay()
+        {
+            List<Vehicule> ListReplayShip = new List<Vehicule>();
+            for (int S = 0; S < PlayedReplay.ListShipRecording.Count; ++S)
+            {
+                RacingCraft ReplayCraft = new RacingCraft(PlayedReplay.ListShipRecording[S].ArrayCraftByte);
+                RacingVehicle ReplayVehicle = new RacingVehicle(ReplayCraft.VehiclePath);
+                Vehicule ReplayShip = new Vehicule3D(GraphicsDevice, GetStartPosition(S), ReplayCraft.Paint, ReplayVehicle.Model, ReplayCraft.GetListModelPart(ReplayVehicle),
+                    ReplayVehicle.Effects);
+                ReplayShip.SoundSettings = ReplayVehicle.Sounds;
+                ReplayShip.ImpactSettings = ReplayVehicle.Impacts;
+                ReplayShip.Rotate(GetStartYaw(S), 0f, 0f);
+                World.Add(ReplayShip, ReplayVehicle, ReplayCraft);
+                ReplayShip.Load(Content, GraphicsDevice);
+                ListVehicule.Add(ReplayShip);
+                ListReplayShip.Add(ReplayShip);
+            }
+
+            ListReplayMine = new List<RaceTrackMine>();
+            foreach (TrackMine PlacedMine in ListTrackMine)
+            {
+                ListReplayMine.Add(new RaceTrackMine(PlacedMine));
+            }
+
+            RaceTrackMineRenderer = new TrackMineRenderer(GraphicsDevice);
+            RaceReplayEffectPlayer EffectPlayer = new RaceReplayEffectPlayer(Effects, PlayedReplay.ListEffectTrack);
+            ReplayRun = new RaceReplayRun(PlayedReplay, ListReplayShip, ListReplayMine, EffectPlayer, World);
+            for (int S = 0; S < ListReplayShip.Count; ++S)
+            {
+                ListReplayShip[S].ListActionMenuChoice.Add(new ActionPanelRacingReplay(ListReplayShip[S], ReplayRun, S));
+            }
+
+            DisposeViews();
+            RaceView ReplayView = new RaceView(0, 1, ReplayRun.GetWatchedShip(), new RaceReplayCamera(GraphicsDevice, ReplayRun), CreateSceneTarget());
+            Viewport ViewViewport = ReplayView.GetViewport(GraphicsDevice.PresentationParameters);
+            ReplayView.Camera.SetAspectRatio(ViewViewport.Width / (float)ViewViewport.Height);
+            ListView.Add(ReplayView);
+            Sounds.WatchedShip = ReplayView.WatchedShip;
+            if (ScenerySounds != null)
+            {
+                ScenerySounds.StartMusic();
+            }
+        }
+
+        /// <summary>
+        /// The replay's buttons: left and right seek, held they scrub, up and down change the speed, confirm pauses, the left and right buttons follow another
+        /// ship, X changes the camera, Y opens the standings, where up and down choose a pilot and confirm follows it, and back closes the standings or leaves
+        /// the replay for the menu. Returns whether the replay was left.
+        /// </summary>
+        private bool UpdateReplayInput(float RealDeltaTime)
+        {
+            if (InputHelper.InputCancelPressed() || ListPauseInput[0].IsPausePressed())
+            {
+                if (ReplayRun.IsStandingsOpen)
+                {
+                    InputHelper.ResetState();
+                    ReplayRun.ToggleStandings();
+                    return false;
+                }
+
+                InputHelper.ResetState();
+                MenuSounds.PlaySceneClosed();
+                MenuSounds.StartMenuMusic();
+                RemoveScreen(this);
+                return true;
+            }
+
+            if (InputHelper.InputCommand2Pressed())
+            {
+                ReplayRun.ToggleStandings();
+            }
+            else if (InputHelper.InputCommand1Pressed())
+            {
+                ReplayRun.ChangeCameraMode();
+            }
+
+            if (InputHelper.InputLButtonPressed())
+            {
+                ReplayRun.ChangeWatchedShip(-1);
+            }
+            else if (InputHelper.InputRButtonPressed())
+            {
+                ReplayRun.ChangeWatchedShip(1);
+            }
+
+            if (ReplayRun.IsStandingsOpen)
+            {
+                if (InputHelper.InputConfirmPressed())
+                {
+                    ReplayRun.ChooseStandingsSelection();
+                }
+                else if (InputHelper.InputUpPressed())
+                {
+                    ReplayRun.MoveStandingsSelection(-1);
+                }
+                else if (InputHelper.InputDownPressed())
+                {
+                    ReplayRun.MoveStandingsSelection(1);
+                }
+            }
+            else if (InputHelper.InputConfirmPressed())
+            {
+                ReplayRun.TogglePause();
+            }
+            else if (InputHelper.InputUpPressed())
+            {
+                ReplayRun.ChangeSpeed(1);
+            }
+            else if (InputHelper.InputDownPressed())
+            {
+                ReplayRun.ChangeSpeed(-1);
+            }
+
+            int ScrubDirection = 0;
+            if (InputHelper.InputLeftHold())
+            {
+                ScrubDirection = -1;
+            }
+            else if (InputHelper.InputRightHold())
+            {
+                ScrubDirection = 1;
+            }
+
+            ReplayRun.UpdateScrub(ScrubDirection, RealDeltaTime);
+            ShowWatchedReplayShip();
+
+            return false;
+        }
+
+        /// <summary>
+        /// The view and the sounds follow the ship the replay watches.
+        /// </summary>
+        private void ShowWatchedReplayShip()
+        {
+            RaceView ReplayView = ListView[0];
+            Vehicule WatchedShip = ReplayRun.GetWatchedShip();
+            if (ReplayView.WatchedShip != WatchedShip)
+            {
+                ReplayView.WatchedShip = WatchedShip;
+                Sounds.WatchedShip = WatchedShip;
+            }
+        }
+
+        /// <summary>
+        /// The race just raced as a replay, ended where it is now, for the player to keep; null when the race records none.
+        /// </summary>
+        public RaceReplayRecording GetRecordedReplay()
+        {
+            if (ReplayRecorder == null)
+            {
+                return null;
+            }
+
+            ReplayRecorder.Stop();
+
+            return ReplayRecorder.Recording;
         }
 
         /// <summary>
@@ -813,6 +1013,32 @@ namespace ProjectEternity.GameScreens.RacingScreen
             }
 
             return WeaponDistribution.GetRankHeader(RaceMode);
+        }
+
+        /// <summary>
+        /// The map's best race, when there is one, flies again from the start line as a ship that nothing touches.
+        /// </summary>
+        private RaceGhostRun CreateGhostRun()
+        {
+            RaceProgress PlayerProgress = ListLocalPlayer[0].Progress;
+            if (!RaceGhostRecording.HasGhostFile(MapPath))
+            {
+                return new RaceGhostRun(MapPath, Standings, PlayerProgress, World);
+            }
+
+            RaceGhostRecording BestRecording = RaceGhostRecording.LoadFile(MapPath);
+            RacingCraft GhostCraft = new RacingCraft(BestRecording.ArrayCraftByte);
+            RacingVehicle GhostVehicle = new RacingVehicle(GhostCraft.VehiclePath);
+            Vehicule GhostShip = new Vehicule3D(GraphicsDevice, GetStartPosition(0), GhostCraft.Paint, GhostVehicle.Model, GhostCraft.GetListModelPart(GhostVehicle), GhostVehicle.Effects);
+            GhostShip.SoundSettings = GhostVehicle.Sounds;
+            GhostShip.ImpactSettings = GhostVehicle.Impacts;
+            GhostShip.Rotate(GetStartYaw(0), 0f, 0f);
+            World.Add(GhostShip, GhostVehicle, GhostCraft);
+            GhostShip.Load(Content, GraphicsDevice);
+            GhostShip.ListActionMenuChoice.Add(new ActionPanelRacingGhost(GhostShip));
+            ListVehicule.Add(GhostShip);
+
+            return new RaceGhostRun(MapPath, Standings, PlayerProgress, World, BestRecording, GhostShip);
         }
 
         private void AddPlayerShip(RaceLocalPlayer LocalPlayer, int GridIndex)
@@ -1302,6 +1528,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 PauseInput.Update();
             }
 
+            if (ReplayRun != null && UpdateReplayInput((float)gameTime.ElapsedGameTime.TotalSeconds))
+            {
+                return;
+            }
+
             if (End != null && !End.IsRaceOver && !IsShowingResults)
             {
                 for (int I = 0; I < ListPauseInput.Count; ++I)
@@ -1349,8 +1580,14 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
             if (SceneryRenderer != null)
             {
+                float ParticleDeltaTime = DeltaTime;
+                if (ReplayRun != null)
+                {
+                    ParticleDeltaTime = ReplayRun.GetEffectDeltaTime(DeltaTime);
+                }
+
                 SceneryRenderer.AdvanceTime(DeltaTime);
-                Scenery.TickParticles(DeltaTime);
+                Scenery.TickParticles(ParticleDeltaTime);
             }
 
             if (Standings != null)
@@ -1429,6 +1666,22 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 UpdateRaceEnd(DeltaTime);
             }
 
+            if (GhostRun != null)
+            {
+                GhostRun.Update();
+            }
+
+            if (ReplayRecorder != null)
+            {
+                ReplayRecorder.Update((float)gameTime.ElapsedGameTime.TotalSeconds, End.IsRaceOver);
+            }
+
+            if (ReplayRun != null)
+            {
+                ReplayRun.Update((float)gameTime.ElapsedGameTime.TotalSeconds);
+            }
+
+
             if (World != null)
             {
                 World.WorldTimeDilation = WorldTimeDilation;
@@ -1442,9 +1695,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
             if (Effects != null)
             {
-                for (int V = ListVehicule.Count - 1; V >= 0; --V)
+                if (ReplayRun == null)
                 {
-                    ListVehicule[V].UpdateEffects(Effects, DeltaTime);
+                    for (int V = ListVehicule.Count - 1; V >= 0; --V)
+                    {
+                        ListVehicule[V].UpdateEffects(Effects, DeltaTime);
+                    }
                 }
 
                 if (WeaponEffects != null)
@@ -1686,6 +1942,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
             }
 
             IsNewBestRaceTime = PlayerRaceRecord.IsNewBestRaceTime(PlayerProgress);
+            if (IsNewBestRaceTime && GhostRun != null)
+            {
+                GhostRun.SaveNewRecording(ListLocalPlayer[0].Craft);
+            }
+
             IsNewBestCombatPoints = PlayerRaceRecord.IsNewBestCombatPoints(PlayerProgress);
             if (PlayerRaceRecord.RecordFinishedRace(PlayerProgress))
             {
@@ -1752,12 +2013,12 @@ namespace ProjectEternity.GameScreens.RacingScreen
             foreach (RaceView ActiveView in ListView)
             {
                 Viewport ViewViewport = ActiveView.GetViewport(Presentation);
-                ActiveView.SceneTarget.Begin(ViewViewport.Width, ViewViewport.Height, Color.CornflowerBlue);
+                ActiveView.SceneTarget.Begin(ViewViewport.Width, ViewViewport.Height, Color.Black);
                 DrawMap(g, ActiveView);
 
                 for (int V = ListVehicule.Count - 1; V >= 0; --V)
                 {
-                    if (ListVehicule[V].Simulation.Damage.State != ShipDamage.DamageStates.Sploded)
+                    if (ListVehicule[V].Simulation.Damage.State != ShipDamage.DamageStates.Sploded && !ListVehicule[V].IsHidden)
                     {
                         ListVehicule[V].Draw(g, ActiveView.Camera.View, ActiveView.Camera.Projection);
                     }
@@ -1769,6 +2030,10 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 if (Weapons != null)
                 {
                     RaceTrackMineRenderer.Draw(TrackMines.ListMine, ActiveView.Camera.View, ActiveView.Camera.Projection);
+                }
+                else if (ReplayRun != null)
+                {
+                    RaceTrackMineRenderer.Draw(ListReplayMine, ActiveView.Camera.View, ActiveView.Camera.Projection);
                 }
 
                 ActiveView.SceneTarget.End(GetSceneryPostProcess(ActiveView));
@@ -1806,6 +2071,11 @@ namespace ProjectEternity.GameScreens.RacingScreen
                 TutorialTipsHud.Draw(g, HudMaterialTime);
             }
 
+            if (ReplayRun != null)
+            {
+                RaceReplayHud.Draw(g, MenuArt, HudMaterialTime, ReplayRun);
+            }
+
             g.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend);
         }
 
@@ -1835,7 +2105,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
         {
             RaceView EditorView = ListView[0];
             Viewport ActiveViewport = GraphicsDevice.Viewport;
-            EditorView.SceneTarget.Begin(ActiveViewport.Width, ActiveViewport.Height, Color.CornflowerBlue);
+            EditorView.SceneTarget.Begin(ActiveViewport.Width, ActiveViewport.Height, Color.Black);
             DrawMap(g, EditorView);
             DrawMapBlended(EditorView);
             DrawEditorMarkers(EditorView.Camera);
@@ -1927,7 +2197,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
             ShipDepthDrawer.Begin(ActiveView.SceneTarget.SceneDepthTarget, ActiveView.Camera.View, ActiveView.Camera.Projection, 1f / SceneryToWorld.Right.Length());
             for (int V = ListVehicule.Count - 1; V >= 0; --V)
             {
-                if (ListVehicule[V].Simulation.Damage.State != ShipDamage.DamageStates.Sploded)
+                if (ListVehicule[V].Simulation.Damage.State != ShipDamage.DamageStates.Sploded && !ListVehicule[V].IsHidden)
                 {
                     ListVehicule[V].DrawSceneDepth(ShipDepthDrawer);
                 }

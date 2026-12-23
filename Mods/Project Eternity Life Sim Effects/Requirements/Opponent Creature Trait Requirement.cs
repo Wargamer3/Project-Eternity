@@ -45,7 +45,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool HasListedTrait = false;
             foreach (string TraitPath in _TraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
-                if (Opponent.HasCreatureTrait(TraitPath))
+                bool CountsForSpell = Params.SpellCastContext.LastingSpell != null
+                    && Opponent.ActiveSpells.CountsAsHavingTrait(TraitPath, Params.SpellCastContext.LastingSpell.CastSpell.RelativePath);
+                if (Opponent.HasCreatureTrait(TraitPath) || CountsForSpell)
                 {
                     HasListedTrait = true;
                 }

@@ -96,14 +96,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The message's first page in a box, its text at (TextX, TextY).
         /// </summary>
-        public static void DrawFramed(CustomSpriteBatch g, BrightSkyInterface Interface, DungeonEventMessage Message, int TextX, int TextY, int Alpha)
+        public static void DrawFramed(CustomSpriteBatch g, BrightSkyInterface Interface, DungeonEventMessage Message, int TextX, int TextY, GaijiTextStyle Style,
+            int Alpha)
         {
             if (Message == null)
             {
                 return;
             }
 
-            GaijiTextStyle Style = GaijiFont.MenuStyle;
             List<DungeonEventLine> ListLine = Message.ListPage[0];
             Interface.DrawWindow(g, TextX - FrameWidth, TextY - FrameHeight, GetFrameWidth(Interface, ListLine, Style), GetFrameHeight(ListLine, Style),
                 WindowAlpha * Alpha / BrightSkyInterface.FullIntensity);
@@ -125,7 +125,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             List<DungeonEventLine> ListLine = Message.ListPage[0];
             int X = GetPlace(AreaX, AreaWidth, GetFrameWidth(Interface, ListLine, Style), Column);
             int Y = GetPlace(AreaY, AreaHeight, GetFrameHeight(ListLine, Style), Row);
-            DrawFramed(g, Interface, Message, X + FrameWidth, Y + FrameHeight, Alpha);
+            DrawFramed(g, Interface, Message, X + FrameWidth, Y + FrameHeight, Style, Alpha);
         }
 
         /// <summary>

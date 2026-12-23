@@ -214,11 +214,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// The model a character holds for a weapon, from the weapon's item model such as dun/item/main_wep/c01w00: commenu/weapon/c01w00.chr,
-        /// which LoadWeapon2 loads for every weapon (dun/mainchara/c01w.pac only holds the first 20).
+        /// which LoadWeapon2 loads for every weapon (dun/mainchara/c01w.pac only holds the first 20). Its MODEL line does not always bear the
+        /// pack's name: Flamingo's c04w11.chr holds c04w12.mds and Matador's c04w12.chr holds c04w13.mds.
         /// </summary>
         public static string GetHeldWeaponModelPath(string WeaponModelPath)
         {
-            return GetCharacterModelPath(HeldWeaponFolder + Path.GetFileName(WeaponModelPath));
+            return FindCharacterModelPath(HeldWeaponFolder + Path.GetFileName(WeaponModelPath));
         }
     }
 }

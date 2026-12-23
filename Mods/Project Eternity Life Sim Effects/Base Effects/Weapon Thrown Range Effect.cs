@@ -5,7 +5,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Gives the weapon a thrown range increment. Its melee reach does not change.
+    // The weapon can be thrown, with this range increment, or with its own range for a weapon only made to be thrown. Its melee reach does not change.
     public sealed class WeaponThrownRangeEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Weapon Thrown Range";
@@ -40,9 +40,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             Weapon ConfiguredWeapon = Params.WeaponPropertiesContext.Weapon;
-            ConfiguredWeapon.ThrownRangeFeet = Math.Max(ConfiguredWeapon.ThrownRangeFeet, _RangeFeet);
+            float ThrownRangeFeet = _RangeFeet;
+            if (_RangeFeet == 0)
+            {
+                ThrownRangeFeet = ConfiguredWeapon.FarRange / PracticeMath.FeetToMeters;
+            }
 
-            return "Thrown range " + _RangeFeet;
+            ConfiguredWeapon.ThrownRangeFeet = Math.Max(ConfiguredWeapon.ThrownRangeFeet, ThrownRangeFeet);
+
+            return "Thrown range " + ThrownRangeFeet;
         }
 
         protected override BaseEffect DoCopy()
@@ -64,7 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Throw")]
-        [Description("Thrown range increment in feet.")]
+        [Description("Thrown range increment in feet. 0 for the range of the weapon itself.")]
         [DefaultValue(10)]
         public int RangeFeet
         {

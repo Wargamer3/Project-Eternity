@@ -69,7 +69,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [DisplayName("Goods"),
+        [Browsable(false),
+        DisplayName("Goods"),
         Category("Shop"),
         Description("What the shop sells, in its board's order.")]
         public List<DungeonBoxItem> ListGoods

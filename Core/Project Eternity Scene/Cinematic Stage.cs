@@ -14,18 +14,23 @@ namespace ProjectEternity.Core.Scene
     /// Everything one scene of a cinematic shows, loaded before it plays: its models, the images its overlays and texture cues use,
     /// the dialog box and portrait animations of its pages, an effect animation for each animation cue and its videos,
     /// with the models, textures and sounds those animations use. Playing the scene then loads nothing; what an editor adds after loading
-    /// is loaded when it is first asked for. The stage keeps its animations: a cue played again restarts the same one.
+    /// is loaded when it is first asked for. What the answers of the player show is loaded too, whether they are chosen or not. The stage keeps its animations: a cue played again restarts the same one.
     /// </summary>
     public sealed class CinematicStage : IDisposable
     {
-        public readonly CinematicScene Scene;
+        // The scene as its file describes it.
+        public readonly CinematicScene WrittenScene;
+        // The scene that plays before any answer: the written one, or its boxes one after the other.
+        public readonly CinematicScene JoinedScene;
+        // The scene being played: the joined one, or the one the answers of the player lead through.
+        public CinematicScene Scene;
         public SceneMotion Motion;
         // The camera follow cues at their story frames, in the order they start.
         public List<SceneCameraFollow> ListCameraFollow;
         public List<SceneCameraFocus> ListCameraFocus;
         public List<SceneColorGrade> ListColorGrade;
         // The texture cues at their story frames.
-        public readonly List<SceneTexture> ListTexture;
+        public List<SceneTexture> ListTexture;
         // The Content-relative path another scene names to chain to this one; empty for the scene a playback starts with.
         public readonly string ScenePath;
         public readonly List<CinematicStageModel> ListStageModel;
@@ -46,15 +51,12 @@ namespace ProjectEternity.Core.Scene
         public CinematicStage(CinematicScene Scene, string ScenePath, GraphicsDevice Device, ContentManager Content, Dictionary<string, Timeline> DicDialogueTimelineByType, string StoryPlayerModelPath, string StoryPlayerPortraitAnimationPath,
             ICinematicWorld World, List<CinematicWorldCharacter> ListLentCharacter, ModelLibrary Library)
         {
-            this.Scene = Scene;
+            WrittenScene = Scene;
             this.Library = Library;
             this.World = World;
             this.ScenePath = ScenePath;
-            Motion = new SceneMotion(Scene);
-            ListCameraFollow = Motion.GetOrderedFollows();
-            ListCameraFocus = Motion.GetOrderedFocuses();
-            ListColorGrade = Motion.GetOrderedColorGrades();
-            ListTexture = Motion.GetStoryTextures();
+            JoinedScene = SceneRoute.CreateJoinedScene(Scene);
+            SetScene(JoinedScene);
             this.Device = Device;
             this.Content = Content;
             this.DicDialogueTimelineByType = DicDialogueTimelineByType;
@@ -78,7 +80,20 @@ namespace ProjectEternity.Core.Scene
                 EffectAnimation.LoadResources(Device);
             }
 
-            foreach (SceneOverlay OverlayCue in Scene.ListOverlay)
+            foreach (SceneMouthTexture MouthTexture in Scene.ListMouthTexture)
+            {
+                GetTexture(MouthTexture.OpenTexture);
+            }
+
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
+            {
+                LoadPictures(SceneTimeline);
+            }
+        }
+
+        private void LoadPictures(CinematicScene SceneTimeline)
+        {
+            foreach (SceneOverlay OverlayCue in SceneTimeline.ListOverlay)
             {
                 if (!string.IsNullOrEmpty(OverlayCue.TexturePath))
                 {
@@ -86,7 +101,7 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            foreach (SceneTexture TextureCue in ListTexture)
+            foreach (SceneTexture TextureCue in SceneTimeline.ListTexture)
             {
                 if (!string.IsNullOrEmpty(TextureCue.TexturePath))
                 {
@@ -94,12 +109,7 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            foreach (SceneMouthTexture MouthTexture in Scene.ListMouthTexture)
-            {
-                GetTexture(MouthTexture.OpenTexture);
-            }
-
-            foreach (SceneVideo VideoCue in Scene.ListVideo)
+            foreach (SceneVideo VideoCue in SceneTimeline.ListVideo)
             {
                 if (!string.IsNullOrWhiteSpace(VideoCue.VideoPath))
                 {
@@ -108,15 +118,36 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
+        private void SetScene(CinematicScene PlayedScene)
+        {
+            Scene = PlayedScene;
+            Motion = new SceneMotion(Scene);
+            ListCameraFollow = Motion.GetOrderedFollows();
+            ListCameraFocus = Motion.GetOrderedFocuses();
+            ListColorGrade = Motion.GetOrderedColorGrades();
+            ListTexture = Motion.GetStoryTextures();
+        }
+
+        /// <summary>
+        /// Plays the scene through the answers of the player, or as written, with what the stage already loaded.
+        /// </summary>
+        public void ShowScene(CinematicScene PlayedScene)
+        {
+            SetScene(PlayedScene);
+            List<SceneModelClip> ListOrderedClip = Motion.GetOrderedClips();
+            List<SceneGesture> ListOrderedGesture = Motion.GetOrderedGestures();
+            foreach (CinematicStageModel StageObject in ListStageModel)
+            {
+                StageObject.ReplaceClips(ListOrderedClip, ListOrderedGesture);
+            }
+        }
+
         /// <summary>
         /// Takes the keys and placements an editor changed since the stage was loaded.
         /// </summary>
         public void ReloadPlacements()
         {
-            Motion = new SceneMotion(Scene);
-            ListCameraFollow = Motion.GetOrderedFollows();
-            ListCameraFocus = Motion.GetOrderedFocuses();
-            ListColorGrade = Motion.GetOrderedColorGrades();
+            SetScene(Scene);
             foreach (SceneWorldModel WorldModel in Scene.ListWorldModel)
             {
                 foreach (CinematicStageModel StageObject in ListStageModel)
@@ -170,12 +201,15 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            foreach (SceneShadow ShadowCue in Scene.ListShadow)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                string ShadowModelPath = GetContentPath(ShadowCue.ShadowModelPath);
-                if (File.Exists(ShadowModelPath))
+                foreach (SceneShadow ShadowCue in SceneTimeline.ListShadow)
                 {
-                    Library.Read(ShadowModelPath);
+                    string ShadowModelPath = GetContentPath(ShadowCue.ShadowModelPath);
+                    if (File.Exists(ShadowModelPath))
+                    {
+                        Library.Read(ShadowModelPath);
+                    }
                 }
             }
 
@@ -199,27 +233,30 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         private void ReadAnimations(string StoryPlayerPortraitAnimationPath)
         {
-            foreach (SceneDialogue DialogueCue in Scene.ListDialogue)
+            foreach (CinematicScene SceneTimeline in WrittenScene.GetAllTimelines())
             {
-                if (DialogueCue.BoxAnimationPath.Length > 0)
+                foreach (SceneDialogue DialogueCue in SceneTimeline.ListDialogue)
                 {
-                    ReadDialogueAnimation(DialogueCue.BoxAnimationPath);
-                }
-
-                foreach (SceneDialoguePage DialoguePage in DialogueCue.ListPage)
-                {
-                    string PortraitAnimationPath = GetPortraitAnimationPath(DialoguePage, StoryPlayerPortraitAnimationPath);
-
-                    if (PortraitAnimationPath.Length > 0)
+                    if (DialogueCue.BoxAnimationPath.Length > 0)
                     {
-                        ReadDialogueAnimation(PortraitAnimationPath);
+                        ReadDialogueAnimation(DialogueCue.BoxAnimationPath);
+                    }
+
+                    foreach (SceneDialoguePage DialoguePage in DialogueCue.ListPage)
+                    {
+                        string PortraitAnimationPath = GetPortraitAnimationPath(DialoguePage, StoryPlayerPortraitAnimationPath);
+
+                        if (PortraitAnimationPath.Length > 0)
+                        {
+                            ReadDialogueAnimation(PortraitAnimationPath);
+                        }
                     }
                 }
-            }
 
-            foreach (SceneAnimation AnimationCue in Scene.ListAnimation)
-            {
-                ReadEffectAnimation(AnimationCue);
+                foreach (SceneAnimation AnimationCue in SceneTimeline.ListAnimation)
+                {
+                    ReadEffectAnimation(AnimationCue);
+                }
             }
         }
 
@@ -282,20 +319,23 @@ namespace ProjectEternity.Core.Scene
                 }
                 else if (WorldModel.WorldName.Length > 0)
                 {
-                    ListStageModel.Add(new CinematicStageModel(WorldModel, GetLentCharacter(WorldModel.WorldName, ListLentCharacter), Scene, ListTexture, ListOrderedClip, ListOrderedGesture));
+                    ListStageModel.Add(new CinematicStageModel(WorldModel, GetLentCharacter(WorldModel.WorldName, ListLentCharacter), Scene, ListOrderedClip, ListOrderedGesture));
                 }
             }
         }
 
         private void LoadShadowModels(CinematicStageModel StageObject, List<SceneModelClip> ListOrderedClip, List<SceneGesture> ListOrderedGesture)
         {
-            foreach (SceneShadow ShadowCue in Scene.ListShadow)
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
-                string ShadowModelPath = GetContentPath(ShadowCue.ShadowModelPath);
-                if (ShadowCue.ModelName == StageObject.Placement.Name && !StageObject.DicShadowModelByPath.ContainsKey(ShadowCue.ShadowModelPath) && File.Exists(ShadowModelPath))
+                foreach (SceneShadow ShadowCue in SceneTimeline.ListShadow)
                 {
-                    Animated3DModel ShadowModel = new Animated3DModel(Device, Content, Library.Read(ShadowModelPath));
-                    StageObject.DicShadowModelByPath.Add(ShadowCue.ShadowModelPath, new CinematicStageModel(StageObject.Placement, ShadowModel, Scene, ListOrderedClip, ListOrderedGesture, false));
+                    string ShadowModelPath = GetContentPath(ShadowCue.ShadowModelPath);
+                    if (ShadowCue.ModelName == StageObject.Placement.Name && !StageObject.DicShadowModelByPath.ContainsKey(ShadowCue.ShadowModelPath) && File.Exists(ShadowModelPath))
+                    {
+                        Animated3DModel ShadowModel = new Animated3DModel(Device, Content, Library.Read(ShadowModelPath));
+                        StageObject.DicShadowModelByPath.Add(ShadowCue.ShadowModelPath, new CinematicStageModel(StageObject.Placement, ShadowModel, Scene, ListOrderedClip, ListOrderedGesture, false));
+                    }
                 }
             }
         }
@@ -389,8 +429,9 @@ namespace ProjectEternity.Core.Scene
         /// <summary>
         /// The effect animation the cue plays, with what its tracks draw and play loaded; null when its file is missing.
         /// </summary>
-        public WorldAnimation GetEffectAnimation(SceneAnimation AnimationCue)
+        public WorldAnimation GetEffectAnimation(SceneAnimation PlayedCue)
         {
+            SceneAnimation AnimationCue = PlayedCue.GetWrittenCue();
             if (DicEffectAnimationByCue.TryGetValue(AnimationCue, out WorldAnimation EffectAnimation))
             {
                 if (DicEffectAnimationPathByCue[AnimationCue] == AnimationCue.AnimationPath)
@@ -418,12 +459,12 @@ namespace ProjectEternity.Core.Scene
             {
                 if (OwnedModel.WorldCharacter == null)
                 {
-                    OwnedModel.Model.Dispose();
+                    OwnedModel.DrawnModel.Dispose();
                 }
 
                 foreach (CinematicStageModel ShadowObject in OwnedModel.DicShadowModelByPath.Values)
                 {
-                    ShadowObject.Model.Dispose();
+                    ShadowObject.DrawnModel.Dispose();
                 }
             }
 

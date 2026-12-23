@@ -516,7 +516,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int CentreY = GaijiFont.MenuStyle.CharHeight * (HelpRows - LineCount) / 2;
             for (int L = 0; L < LineCount; ++L)
             {
-                Interface.DrawText(g, ListLine[L].Text, HelpWindowX + HelpTextX, HelpWindowY + HelpTextY + CentreY + L * GaijiFont.MenuStyle.CharHeight,
+                Interface.DrawText(g, ListLine[L].MarkedText, HelpWindowX + HelpTextX, HelpWindowY + HelpTextY + CentreY + L * GaijiFont.MenuStyle.CharHeight,
                     GaijiFont.MenuStyle, Alpha);
             }
         }

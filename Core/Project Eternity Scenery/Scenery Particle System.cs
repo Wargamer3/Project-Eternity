@@ -25,7 +25,7 @@ namespace ProjectEternity.Core.Scenery
 
         public readonly SceneryParticleSystemTemplate Template;
         public readonly List<SceneryParticleEmitterInstance> ListEmitterInstance;
-        private readonly Dictionary<string, Vector3> DicParameterByName;
+        public readonly Dictionary<string, Vector3> DicParameterByName;
         public readonly Dictionary<string, Vector4> DicMaterialParameterByName;
         public Matrix ComponentToWorld;
         public Matrix WorldToComponent;

@@ -32,19 +32,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
+            StrikeRoll Roll = Params.BattleContext.Roll;
             PlayerCharacter Attacker = Params.BattleContext.Self;
-            int Strength = Attacker.STR - Attacker.Combat.StatusPenalty("STR");
-            // A negative modifier applies in full.
-            if (Strength < 0)
+            Roll.DamageAbility = GetStrengthDamage(Attacker.STR - Attacker.Combat.StatusPenalty("STR"));
+            // Printed bestiary damage already holds the ability. Only what a status penalty takes off is left.
+            if (Roll.Weapon.HasPrintedAttackBonus)
             {
-                Params.BattleContext.Roll.DamageAbility = Strength;
-            }
-            else
-            {
-                Params.BattleContext.Roll.DamageAbility = Strength / 2;
+                Roll.DamageAbility -= GetStrengthDamage(Attacker.STR);
             }
 
             return "Half Strength on the damage";
+        }
+
+        private static int GetStrengthDamage(int Strength)
+        {
+            // A negative modifier applies in full.
+            if (Strength < 0)
+            {
+                return Strength;
+            }
+
+            return Strength / 2;
         }
 
         protected override BaseEffect DoCopy()

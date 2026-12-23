@@ -30,6 +30,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void InitializePlayerCatalogs()
         {
             SorcererStreetBattleParams Params = new SorcererStreetBattleParams(new SorcererStreetBattleContext());
+            Params.ActiveParser = new SorcererStreetFormulaParser(Params);
             PlayerManager.DicUnitType = ProjectEternity.Core.Units.Unit.LoadAllUnits();
             PlayerManager.DicRequirement = Params.DicRequirement;
             PlayerManager.DicEffect = Params.DicEffect;
@@ -127,6 +128,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void OpenHelpMenu()
         {
             PushScreen(new IntroPopup(this));
+        }
+
+        protected override void OpenOptions()
+        {
+            if (ScreenOptions.CanChooseScreenSize())
+            {
+                PushScreen(new ChooseScreenSizeScreen());
+                sndButtonClick.Play();
+            }
         }
     }
 }

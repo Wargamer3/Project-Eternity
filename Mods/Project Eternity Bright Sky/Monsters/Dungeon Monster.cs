@@ -1392,16 +1392,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// once for both and must stay under the monster's status chance; a Poison weapon then poisons on a further roll of 10 or less, whatever
         /// ailment the monster has, and a Stop weapon freezes on a roll of 4 or less, or thaws a frozen monster.
         /// </summary>
-        public void ReceiveWeaponAilments(Weapon HitWeapon, float StatusRoll, float PoisonRoll, float StopRoll)
+        public void ReceiveWeaponAilments(Weapon.WeaponAbilities HitAbilities, float StatusRoll, float PoisonRoll, float StopRoll)
         {
             bool IsStatusRolled = StatusRoll < Definition.StatusChance;
 
-            if (HitWeapon.Poison && PoisonRoll <= WeaponPoisonChance && IsStatusRolled)
+            if ((HitAbilities & Weapon.WeaponAbilities.Poison) != 0 && PoisonRoll <= WeaponPoisonChance && IsStatusRolled)
             {
                 Poison();
             }
 
-            if (HitWeapon.Stop && StopRoll <= WeaponStopChance && IsStatusRolled)
+            if ((HitAbilities & Weapon.WeaponAbilities.Stop) != 0 && StopRoll <= WeaponStopChance && IsStatusRolled)
             {
                 ToggleFreeze();
             }

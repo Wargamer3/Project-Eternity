@@ -264,6 +264,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The picture of the last frame, whole once EndScene is past, or null before the first.
+        /// </summary>
+        public Texture2D Picture
+        {
+            get
+            {
+                return SceneTarget;
+            }
+        }
+
+        /// <summary>
         /// The picture goes where the device drew before BeginScene.
         /// </summary>
         public void EndScene(GraphicsDevice g)

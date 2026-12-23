@@ -14,6 +14,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The zones entering or leaving which costs more movement, as a trench, and those of them the move is in.
         private readonly List<SpellZone> ListEdgedZone;
         private readonly List<SpellZone> ListEnteredZone;
+        // The zones the mover can't move into, and those of them it is in, which it can leave.
+        private readonly List<SpellZone> ListBarringZone;
+        private readonly List<SpellZone> ListLeavableZone;
         private readonly bool RequiresClearTerrain;
         private readonly Vector3 Start;
         private bool LeftStartingTile;
@@ -48,8 +51,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Start = Start;
             ListEdgedZone = new List<SpellZone>();
             ListEnteredZone = new List<SpellZone>();
+            ListBarringZone = new List<SpellZone>();
+            ListLeavableZone = new List<SpellZone>();
             foreach (SpellZone ActiveZone in ListZone)
             {
+                if (ActiveZone.Bars(Mover))
+                {
+                    ListBarringZone.Add(ActiveZone);
+                    if (ActiveZone.ContainsPoint(Start, Area))
+                    {
+                        ListLeavableZone.Add(ActiveZone);
+                    }
+                }
+
                 if (ActiveZone.Edge != null)
                 {
                     ListEdgedZone.Add(ActiveZone);
@@ -110,7 +124,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Surcharge = 0;
                 }
 
-                if (!CrossEdges(Center))
+                if (IsBarredAt(Center) || !CrossEdges(Center))
                 {
                     break;
                 }
@@ -160,7 +174,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Surcharge = 0;
                 }
 
-                if (!CrossEdges(Center))
+                if (IsBarredAt(Center) || !CrossEdges(Center))
                 {
                     break;
                 }
@@ -228,6 +242,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (SpellZoneLeveling GroundLeveling in ListLeveling)
             {
                 if (GroundLeveling.Levels(TerrainSpell))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when the point is in a zone the mover can't move into. It can still leave one it is in.
+        private bool IsBarredAt(Vector3 Point)
+        {
+            foreach (SpellZone BarringZone in ListBarringZone)
+            {
+                if (!BarringZone.ContainsPoint(Point, Frame))
+                {
+                    ListLeavableZone.Remove(BarringZone);
+                }
+                else if (!ListLeavableZone.Contains(BarringZone))
                 {
                     return true;
                 }

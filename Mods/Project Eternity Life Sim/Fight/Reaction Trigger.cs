@@ -70,6 +70,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        // A hostile action, which threatens every foe it is taken against.
+        public ReactionTrigger(HostileAction TriggeringAction)
+            : this(TriggeringAction.ActingCreature, TriggeringAction.ListFoe, "", null)
+        {
+        }
+
         // A move or another trigger that threatens no creature.
         public ReactionTrigger(PlayerCharacter TriggeringCreature)
             : this(TriggeringCreature, new List<PlayerCharacter>(), "", null)

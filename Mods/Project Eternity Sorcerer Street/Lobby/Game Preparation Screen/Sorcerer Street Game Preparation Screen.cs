@@ -22,14 +22,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private ActionPanelHolder ListActionMenuChoice;
 
-        public const int BoxWidth = 185;
-        public const int BoxHeight = 296;
+        public const int BoxWidth = 325;
+        private const int BoxHeight = 410;
+        private const int BoxY = 120;
+        private const int BookY = 310;
+        private const int ListedRefusedCardCount = 5;
         private int DrawY = 35;
 
         private new SorcererStreetRoomInformations Room;
         private readonly bool IsOfflineRoom;
         private LobbyQuestionBox BookNotice;
+        private LobbyQuestionBox SeatQuestion;
         private bool ShowsBookNotice;
+        private SeatBookSummary BookSummary;
 
         public SorcererStreetGamePreparationScreen(BattleMapOnlineClient OnlineGameClient, CommunicationClient OnlineCommunicationClient, RoomInformations Room)
             : base(OnlineGameClient, OnlineCommunicationClient, Room)
@@ -54,9 +59,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprArrowDown = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Buttons/Arrow Down");
             sprIconHuman = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Buttons/Icon Human");
             sprIconBot = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Buttons/Icon Bot");
-            BookNotice = new LobbyQuestionBox(Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top"), Content.Load<SpriteFont>("Fonts/Oxanium Regular"));
+            Texture2D sprFrameTop = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top");
+            SpriteFont fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
+            BookNotice = new LobbyQuestionBox(sprFrameTop, fntOxanimumRegular);
+            SeatQuestion = new LobbyQuestionBox(sprFrameTop, fntOxanimumRegular);
+            BookSummary = new SeatBookSummary(Room, Content.Load<SpriteFont>("Fonts/Arial15"), new Rectangle(5, BoxY + BookY, BoxWidth, BoxHeight - BookY));
 
-            ListActionMenuChoice.AddToPanelListAndSelect(new PlayerPreparationDefaultActionPanel(ListActionMenuChoice, fntText, Room, this));
+            ListActionMenuChoice.AddToPanelListAndSelect(new PlayerPreparationDefaultActionPanel(ListActionMenuChoice, SeatQuestion, Room, this));
         }
 
         public override void Unload()
@@ -85,15 +94,60 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 CardBook PlayedBook = RoomPlayer.Inventory.ActiveBook;
                 if (PlayedBook.TotalCards != CardBook.PlayableCardCount)
                 {
-                    BookNotice.Ask(RoomPlayer.Name + " uses the book \"" + PlayedBook.BookName + "\",\nwhich has " + PlayedBook.TotalCards + " card(s).\nA match needs exactly "
-                        + CardBook.PlayableCardCount + " cards.", 0);
-                    BookNotice.ListChoice.Add("OK");
-                    ShowsBookNotice = true;
+                    ShowBookNotice(RoomPlayer, "It has " + PlayedBook.TotalCards + " card(s), a match needs exactly " + CardBook.PlayableCardCount + ".");
                     return;
+                }
+
+                foreach (SorcererStreetMutator ActiveMutator in Room.ListMutator)
+                {
+                    List<Card> ListRefusedCard = GetRefusedCards(ActiveMutator, PlayedBook);
+                    if (ListRefusedCard.Count > 0)
+                    {
+                        ShowBookNotice(RoomPlayer, GetRefusedCardsText(ActiveMutator, ListRefusedCard));
+                        return;
+                    }
                 }
             }
 
             base.StartGame();
+        }
+
+        private List<Card> GetRefusedCards(SorcererStreetMutator BookMutator, CardBook PlayedBook)
+        {
+            List<Card> ListRefusedCard = new List<Card>();
+            foreach (CardInfo BookCard in PlayedBook.ListCard)
+            {
+                if (!BookMutator.IsCardAllowed(Room, BookCard.Card))
+                {
+                    ListRefusedCard.Add(BookCard.Card);
+                }
+            }
+
+            return ListRefusedCard;
+        }
+
+        private string GetRefusedCardsText(SorcererStreetMutator BookMutator, List<Card> ListRefusedCard)
+        {
+            string RefusedCardsText = BookMutator.GetAllowedCardsText(Room) + "\nThe book also has:";
+            int ListedCardCount = Math.Min(ListedRefusedCardCount, ListRefusedCard.Count);
+            for (int C = 0; C < ListedCardCount; ++C)
+            {
+                RefusedCardsText += "\n" + ListRefusedCard[C].GetNameWithSeries();
+            }
+
+            if (ListRefusedCard.Count > ListedCardCount)
+            {
+                RefusedCardsText += "\nand " + (ListRefusedCard.Count - ListedCardCount) + " more";
+            }
+
+            return RefusedCardsText + "\nChange the book, or remove the mutator\n\"" + BookMutator.Name + "\" in the room settings.";
+        }
+
+        private void ShowBookNotice(Player RoomPlayer, string BookProblem)
+        {
+            BookNotice.Ask(RoomPlayer.Name + " uses the book \"" + RoomPlayer.Inventory.ActiveBook.BookName + "\".\n" + BookProblem, 0);
+            BookNotice.ListChoice.Add("OK");
+            ShowsBookNotice = true;
         }
 
         protected override void AddPlayersToMap(BattleMap NewMap)
@@ -113,6 +167,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 BookNotice.Update();
                 ShowsBookNotice = BookNotice.ChosenIndex == LobbyQuestionBox.NothingChosen;
+                return;
+            }
+
+            if (ListActionMenuChoice.HasSubPanels)
+            {
+                ListActionMenuChoice.Last().Update(gameTime);
                 return;
             }
 
@@ -149,6 +209,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 BookNotice.Draw(g);
             }
+            else if (ListActionMenuChoice.HasSubPanels)
+            {
+                ListActionMenuChoice.Last().Draw(g);
+            }
         }
 
         protected override void DrawPlayers(CustomSpriteBatch g)
@@ -170,7 +234,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MagicGoal.ToString(), new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
             }
 
-            DrawY = 120;
+            DrawY = BoxY;
             for (int P = 0; P < Room.ListRoomPlayer.Count; P++)
             {
                 int X = 5 + P * BoxWidth;
@@ -250,12 +314,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            if (ListActionMenuChoice.HasMainPanel)
+            BookSummary.Draw(g);
+
+            if (ListActionMenuChoice.HasMainPanel && !ListActionMenuChoice.HasSubPanels)
             {
                 ListActionMenuChoice.Last().Draw(g);
             }
 
-            DrawY = 120;
+            DrawY = BoxY;
 
             g.End();
             g.Begin();
@@ -351,11 +417,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void LoadGameTypes()
         {
-            GameModeInfo GametypeCampaign = new GameModeInfo("Campaign", "Classic mission based mode, no respawn.", GameModeInfo.CategoryPVE, true, null);
+            GameModeInfo GametypeCampaign = new GameModeInfo(CampaignGameInfo.ModeName, CampaignGameInfo.ModeDescription, GameModeInfo.CategoryPVE, true, null);
 
-            GameModeInfo GametypeDeathmatch = new GameModeInfo("Deathmatch", "Gain points for kills and assists, respawn on death.", GameModeInfo.CategoryPVP, true, null);
+            GameModeInfo GametypeDeathmatch = new GameModeInfo(DeathmatchGameInfo.ModeName, DeathmatchGameInfo.ModeDescription, GameModeInfo.CategoryPVP, true, null);
 
             SelectedGametype = GametypeCampaign;
+            if (Room.GameMode == DeathmatchGameInfo.ModeName)
+            {
+                SelectedGametype = GametypeDeathmatch;
+            }
+
             ArrayGametypeCategory = new GametypeCategory[2];
             ArrayGametypeCategory[0] = new GametypeCategory("PVE", new GameModeInfo[] { GametypeCampaign });
             ArrayGametypeCategory[1] = new GametypeCategory("PVP", new GameModeInfo[]

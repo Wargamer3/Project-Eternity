@@ -22,12 +22,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            if (SpellToCast.CanCast())
+            if (SpellToCast.CanCast() && SpellToCast.CanBeginCasting())
             {
-                SpellToCast.CastTravel(MapManager, DestinationTown);
+                if (SpellToCast.GetHoursToCast() > 0d)
+                {
+                    SpellToCast.SpellUser.TimedActivity.Begin(new SpellTravelActivity(MapManager, SpellToCast, DestinationTown));
+                }
+                else
+                {
+                    SpellToCast.CastTravel(MapManager, DestinationTown);
+                }
             }
 
-            RemoveAllSubActionPanels();
+            CloseMenus();
         }
 
         public override void DoUpdate(GameTime gameTime)

@@ -55,7 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public ActionPanelViewLogs(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, PlayerCharacter LoggedCharacter, FightRecord ShownFight,
             PlayerCharacter FilterCombatant, LogViews ShownView)
-            : base(PanelName, Owner, MapManager, ListActionMenuChoice, false)
+            : base(PanelName, Owner, MapManager, ListActionMenuChoice, true)
         {
             this.LoggedCharacter = LoggedCharacter;
             ListFightRecord = MapManager.Encounters.ListFightRecord;
@@ -90,14 +90,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (Owner.CancelPressed())
-            {
-                MapManager.sndCancel.Play();
-                CancelPanel();
-                Owner.EndKeys();
-                return;
-            }
-
             bool ShowsFight = GetShowsFight();
             if (Owner.KeyPressed(Keys.Tab))
             {

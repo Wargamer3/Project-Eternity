@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public List<Card> ListRewardCard;
         public Dictionary<BoardCardReward.RewardCategories, List<Card>> DicListRewardCardByCategory;
 
-        public CardRewardPool()
+        public CardRewardPool(string CardSeries)
         {
             ListRewardCard = new List<Card>();
             DicListRewardCardByCategory = new Dictionary<BoardCardReward.RewardCategories, List<Card>>();
@@ -15,6 +15,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (CardInfo GlobalCard in CardBook.LoadAllCardsBook().ListCard)
             {
                 if (GlobalCard.Card.Rarity == Card.CardRarities.Extra)
+                {
+                    continue;
+                }
+
+                if (CardSeries.Length > 0 && GlobalCard.Card.Category != CardSeries)
                 {
                     continue;
                 }

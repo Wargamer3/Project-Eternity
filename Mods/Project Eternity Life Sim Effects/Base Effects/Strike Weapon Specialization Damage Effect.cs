@@ -46,6 +46,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             StrikeRoll Roll = Params.BattleContext.Roll;
+            // Printed damage, as a battle form's, is the full damage: the character's specialization is not added to it.
+            if (Roll.Weapon != null && Roll.Weapon.HasPrintedAttackBonus)
+            {
+                return "Weapon specialization 0";
+            }
+
             int Damage = 0;
             switch (PracticeMath.GetWeaponProficiencyRank(Roll.Who, Roll.Weapon))
             {

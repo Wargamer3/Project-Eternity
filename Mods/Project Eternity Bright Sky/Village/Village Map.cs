@@ -43,6 +43,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public VillageRiver River;
 
         /// <summary>
+        /// The hole the pond makes in the ground, null in a village whose layout has none.
+        /// </summary>
+        private VillageArea PondMask;
+
+        /// <summary>
         /// The map's floor while the party is in the village, and what draws the river, null where there is none.
         /// </summary>
         private GridFloor Floor;
@@ -62,6 +67,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListPlacedPart = new List<VillagePlacedPart>();
             DicRiverBed = new Dictionary<int, VillageArea>();
             River = null;
+            PondMask = null;
             Floor = null;
             RiverView = null;
             PlacedCount = 0;
@@ -92,6 +98,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return ListReadPart;
+        }
+
+        /// <summary>
+        /// What the village's river is made of: the garden of the palace has a stream of its own.
+        /// </summary>
+        public VillagePart GetRiverPart()
+        {
+            foreach (VillagePart ActivePart in ListPart)
+            {
+                if (ActivePart.IsRiver)
+                {
+                    return ActivePart;
+                }
+            }
+
+            return null;
         }
 
         public void PlaceStoryTrees()
@@ -185,7 +207,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            RiverView.SetRiver(River, DicRiverBed, Floor.GetMapModel(Layout.WaterModelName));
+            UpdateRiverView();
+        }
+
+        private void UpdateRiverView()
+        {
+            List<Matrix> ListPondWorld = new List<Matrix>();
+            if (PondMask != null)
+            {
+                foreach (VillagePlacedPart ActivePond in GetPlacedParts(Layout.PondPartNumber))
+                {
+                    ListPondWorld.Add(Matrix.CreateRotationY(VillagePlacedPart.GetAngle(ActivePond.Turn)) * Matrix.CreateTranslation(ActivePond.Position));
+                }
+            }
+
+            RiverView.SetRiver(River, DicRiverBed, Floor.GetMapModel(Layout.WaterModelName), PondMask, ListPondWorld);
             Floor.SetRiverSounds(RiverView.ListWaterPosition);
         }
 
@@ -310,6 +346,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 DungeonCollisionMesh BedMesh = Floor.GetPlacingMesh(ActiveTemplate.Value, out BedLocal);
                 DicRiverBed.Add(ActiveTemplate.Key, new VillageArea(BedMesh, BedLocal));
             }
+
+            if (Layout.PondMaskName != string.Empty)
+            {
+                PondMask = new VillageArea(Floor.GetMapMesh(Layout.PondMaskName), Matrix.Identity);
+            }
         }
 
         private void ShowPart(VillagePlacedPart PlacedPart)
@@ -323,7 +364,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (PlacedPart.Part.IsGround && RiverView != null)
             {
-                Floor.SetGroundPart(PlacedPart.Name);
+                Floor.SetGroundTemplate(PlacedPart.Part.TemplateName);
             }
         }
 
@@ -337,6 +378,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             NewPart.ListBase.AddRange(ListBase);
             ListPlacedPart.Add(NewPart);
             ShowPart(NewPart);
+            if (PondMask != null && Part.Number == Layout.PondPartNumber)
+            {
+                UpdateRiverView();
+            }
+
             return NewPart;
         }
 
@@ -352,11 +398,97 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ListRemoved.Add(RemovedPart);
             Floor.RemoveEditPart(RemovedPart.Name);
+            if (PondMask != null && RemovedPart.Part.Number == Layout.PondPartNumber)
+            {
+                UpdateRiverView();
+            }
+
             for (int P = ListPlacedPart.Count - 1; P >= 0; --P)
             {
                 if (P < ListPlacedPart.Count && ListPlacedPart[P].ListBase.Contains(RemovedPart))
                 {
                     RemovePart(ListPlacedPart[P], ListRemoved);
+                }
+            }
+        }
+
+        /// <summary>
+        /// PlaceBurnParts: something in the village can burn.
+        /// </summary>
+        public bool HasBurntPart()
+        {
+            foreach (VillagePlacedPart ActivePart in ListPlacedPart)
+            {
+                if (ActivePart.Part.IsBurnt)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// CEditMap::BurnEditParts: the cinders of the last fire leave, then what burns does with all that stands on it, some of it for new cinders. What
+        /// comes back in ListRemoved did not burn itself.
+        /// </summary>
+        public void BurnParts(List<VillagePlacedPart> ListRemoved)
+        {
+            List<VillagePlacedPart> ListTaken = new List<VillagePlacedPart>();
+            int SmallCount = GetPlacedCount(VillagePart.SmallCinders);
+            int LargeCount = GetPlacedCount(VillagePart.LargeCinders);
+            foreach (VillagePlacedPart ActivePart in new List<VillagePlacedPart>(ListPlacedPart))
+            {
+                if (ActivePart.Part.Number == VillagePart.SmallCinders || ActivePart.Part.Number == VillagePart.LargeCinders)
+                {
+                    RemovePart(ActivePart, ListTaken);
+                }
+            }
+
+            VillagePlaceCheck Check = new VillagePlaceCheck();
+            foreach (VillagePlacedPart ActivePart in new List<VillagePlacedPart>(ListPlacedPart))
+            {
+                if (!ActivePart.Part.IsBurnt || !ListPlacedPart.Contains(ActivePart))
+                {
+                    continue;
+                }
+
+                RemovePart(ActivePart, ListTaken);
+                if (!ActivePart.Part.HasCinders)
+                {
+                    continue;
+                }
+
+                VillagePart Cinders = GetPart(VillagePart.SmallCinders);
+                int CindersCount = SmallCount;
+                if (ActivePart.Part.IsHouse)
+                {
+                    Cinders = GetPart(VillagePart.LargeCinders);
+                    CindersCount = LargeCount;
+                }
+
+                Rules.CheckPart(Cinders, ActivePart.Position, ActivePart.Turn, Check);
+                if (CindersCount >= Cinders.MaximumCount || !Check.IsAllowed)
+                {
+                    continue;
+                }
+
+                PlacePart(Cinders, ActivePart.Position, ActivePart.Turn, Check.ListBase);
+                if (ActivePart.Part.IsHouse)
+                {
+                    ++LargeCount;
+                }
+                else
+                {
+                    ++SmallCount;
+                }
+            }
+
+            foreach (VillagePlacedPart ActivePart in ListTaken)
+            {
+                if (!ActivePart.Part.IsBurnt)
+                {
+                    ListRemoved.Add(ActivePart);
                 }
             }
         }
@@ -491,8 +623,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            RiverView.SetRiver(River, DicRiverBed, Floor.GetMapModel(Layout.WaterModelName));
-            Floor.SetRiverSounds(RiverView.ListWaterPosition);
+            UpdateRiverView();
         }
 
         private void ShowRiver(int Column, int Row)
@@ -563,7 +694,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public int GetPlacedCount(int PartNumber)
         {
-            if (PartNumber == VillagePart.River)
+            if (PartNumber == VillagePart.River || PartNumber == VillagePart.PetalStream)
             {
                 return GetRiverCells().Count;
             }

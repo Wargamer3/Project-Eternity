@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             TownLife.FileStanding(Spawned);
 
-            RemoveAllSubActionPanels();
+            CloseMenus();
         }
 
         public override void DoUpdate(GameTime gameTime)

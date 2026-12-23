@@ -105,6 +105,8 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
         private const int MagicGoal = 6000;
         private const int LowestDieRoll = 1;
         private const int HighestDieRoll = 8;
+        private const string CardSeries = "Saga";
+        private const string RecommendedMutator = "Recommended Cards";
         private const string BoardTilesetName = "Culdcept";
 
         private readonly byte[] ArrayImage;
@@ -210,6 +212,9 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             TargetMap.MagicGoal = MagicGoal;
             TargetMap.LowestDieRoll = LowestDieRoll;
             TargetMap.HighestDieRoll = HighestDieRoll;
+            TargetMap.CardSeries = CardSeries;
+            TargetMap.ListMandatoryMutator.Clear();
+            TargetMap.ListMandatoryMutator.Add(RecommendedMutator);
             TargetMap.ListGameType.Clear();
             TargetMap.ListGameType.Add(new GameModeInfoHolder(DeathmatchGameInfo.ModeName, TargetMap.GetAvailableGameModes()[DeathmatchGameInfo.ModeName].Copy()));
 

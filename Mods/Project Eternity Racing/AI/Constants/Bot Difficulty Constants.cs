@@ -9,13 +9,13 @@ namespace ProjectEternity.GameScreens.RacingScreen
     public class BotDifficultyConstants
     {
         /// <summary>
-        /// The original's difficulty classes (FIAIBuilder.Initialize): the four of the menus, TopMaster that only Master blends toward, and TutorialCombat,
-        /// the combat training's, its session difficulty 4.
+        /// The original's difficulty classes (FIAIBuilder.Initialize): the four of the menus, TopMaster that only Master blends toward, TutorialCombat,
+        /// the combat training's, its session difficulty 4, and Invitational, the invitational training's, difficulty 5 of the PlayStation 3 release.
         /// </summary>
-        public enum Difficulties { Beginner, Standard, Expert, Master, TopMaster, TutorialCombat }
+        public enum Difficulties { Beginner, Standard, Expert, Master, TopMaster, TutorialCombat, Invitational }
 
         /// <summary>
-        /// The difficulty the race's rules read. TutorialCombat's values race as Beginner, as FIGameInfo.InitGame sets the game's difficulty
+        /// The difficulty the race's rules read. TutorialCombat's and Invitational's values race as Beginner, as FIGameInfo.InitGame sets the game's difficulty
         /// back to 0 once the bots' class is built.
         /// </summary>
         public readonly Difficulties Difficulty;
@@ -389,12 +389,55 @@ namespace ProjectEternity.GameScreens.RacingScreen
                     KillMagnetTimerMultiplier = 1f;
                     TooManyMagnetsMultiplier = 1.3f;
                     break;
+
+                case Difficulties.Invitational:
+                    this.Difficulty = Difficulties.Beginner;
+                    StartingLineBoostModifier = 1f;
+                    StartingLineBoostMultiplier = 0f;
+                    MinSkillForStartingLineBoost = 0.7f;
+                    MaxSkillForStartingLineBoostError = 0.5f;
+                    BaseChanceOfStartingLineBoostError = 0.05f;
+                    StartingLineBoostErrorSkillMultiplier = 0f;
+                    BrakeBoostSuccessBase = 0f;
+                    BrakeBoostSuccessRange = 0f;
+                    EnginePower = 1f;
+                    BrakePower = 1.2f;
+                    RubberBandToTimeSkillSpread = 0.5f;
+                    RubberBandSpeedupMultiplier = 0.02f;
+                    RubberBandSpeedupMax = 0.2f;
+                    RubberBandSlowdownMultiplier = -0.04f;
+                    RubberBandSlowdownMax = -0.2f;
+                    RubberBandToRankSpeedupMultiplier = 0.001f;
+                    RubberBandToRankSlowdownMultiplier = -0.001f;
+                    RubberBandRankDampeningMultiplier = 1f;
+                    RubberBandPositionAdjustment = 200f;
+                    MaxPerformanceSpeedupMultiplier = 0.4f;
+                    FiringDelay = 5f;
+                    MaxDistanceAheadForTargeting = 80000f;
+                    ExpectedTrackTimeMultiplier = 1.8f;
+                    FakeCombatPointFactor = 2f;
+                    MagnetFakeCombatPointFactor = 1f;
+                    VelocityModeSpeedMultiplier = 1.2f;
+                    VelocityModeRubberBandSpeedupMultiplier = 1.2f;
+                    CollisionDelayFactor = 0.5f;
+                    MinWeaponHitDelay = 0.2f;
+                    MaxWeaponHitDelay = 2f;
+                    VelocityModeForceDampening = 0.9f;
+                    VampireBaseThrust = 1.5f;
+                    VampireSimulationSpeed = 355f;
+                    WeaponPickupDelay = 10f;
+                    PickupFiringDelay = 4f;
+                    IntelligentPathingSkillMultiplier = 3f;
+                    IntelligentPathingBaseChance = -1.85f;
+                    KillMagnetTimerMultiplier = 1f;
+                    TooManyMagnetsMultiplier = 1.3f;
+                    break;
             }
         }
 
         /// <summary>
         /// A career event's difficulty, as FIAIBuilder.Initialize and BlendDifficulties (0x82d20578 in default.xex) make it: the difficulty's values,
-        /// with the ones the original blends moved toward the next difficulty's by the blending, clamped from 0 to 1. TopMaster and TutorialCombat blend with themselves.
+        /// with the ones the original blends moved toward the next difficulty's by the blending, clamped from 0 to 1. TopMaster, TutorialCombat and Invitational blend with themselves.
         /// </summary>
         public BotDifficultyConstants(Difficulties Difficulty, float Blending)
             : this(Difficulty)
@@ -424,7 +467,7 @@ namespace ProjectEternity.GameScreens.RacingScreen
 
         private static Difficulties GetNextDifficulty(Difficulties Difficulty)
         {
-            if (Difficulty == Difficulties.TopMaster || Difficulty == Difficulties.TutorialCombat)
+            if (Difficulty == Difficulties.TopMaster || Difficulty == Difficulties.TutorialCombat || Difficulty == Difficulties.Invitational)
             {
                 return Difficulty;
             }

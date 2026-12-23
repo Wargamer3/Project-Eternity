@@ -1,6 +1,5 @@
 ﻿using System.Collections.Generic;
 using System.IO;
-using System.Text;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -28,6 +27,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int AttackActions = 0x7F;
 
         /// <summary>
+        /// floor_status: what the floor's seal forbids.
+        /// </summary>
+        private const int SealMax = 0x1;
+        private const int SealMonica = 0x2;
+        private const int SealHealing = 0x4;
+
+        /// <summary>
         /// The DamageKind values (monster_react's practice_actions) that are not Max's melee.
         /// </summary>
         private const int KindMaxLaser = 2;
@@ -37,9 +43,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int KindMonsterOther = 21;
         private const int KindItem = 25;
 
-        private const string InfoTag = "RF_INFO";
-        private const string TaskTag = "RF_INFO2";
-        private const string TitleTag = "RI_TITLE";
         private const double TimeUnitsPerSecond = 60.0;
 
         /// <summary>
@@ -66,6 +69,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public double PlaySeconds;
         public bool IsBattleClear;
 
+        /// <summary>
+        /// DNG_BATTLE_AREA::floor_status: the seal of the floor while it holds.
+        /// </summary>
+        public int Seals;
+
         public ActionFloorTask()
         {
             DicListRecordByDungeon = new Dictionary<int, List<ActionFloorRecord>>();
@@ -75,16 +83,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Ticks = 0;
             PlaySeconds = 0;
             IsBattleClear = true;
+            Seals = 0;
         }
 
         /// <summary>
-        /// The dungeon's floors from their two files.
+        /// The dungeon the party comes to: what its floors ask, beside what the party did there.
         /// </summary>
-        public void Read(int DungeonNumber, string TaskPath, string TitlePath, List<string> ListLoadError)
+        public void SetFloors(int DungeonNumber, GridDungeonDefinition Definition)
         {
             SetDungeon(DungeonNumber);
-            ReadFile(TaskPath, ListLoadError);
-            ReadFile(TitlePath, ListLoadError);
+            foreach (GridFloorDefinition ActiveFloor in Definition.ListFloor)
+            {
+                ActionFloorRecord FloorRecord = GetRecord(ActiveFloor.Number);
+                FloorRecord.Title = ActiveFloor.Title;
+                FloorRecord.HasGeostone = ActiveFloor.HasGeostone;
+                FloorRecord.ClearTime = ActiveFloor.ClearTime;
+                FloorRecord.SealType = ActiveFloor.SealType;
+                FloorRecord.TaskType = ActiveFloor.TaskType;
+                FloorRecord.TaskParameter = ActiveFloor.TaskParameter;
+                FloorRecord.FishingRecord = 0;
+                if (ActiveFloor.HasFishing)
+                {
+                    FloorRecord.FishingRecord = ActiveFloor.FishingRecord;
+                }
+            }
         }
 
         private void SetDungeon(int DungeonNumber)
@@ -111,6 +133,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     BW.Write(ActiveRecord.FloorNumber);
                     BW.Write(ActiveRecord.BestTime);
                     BW.Write(ActiveRecord.IsTaskDone);
+                    BW.Write(ActiveRecord.IsFishingDone);
                 }
             }
         }
@@ -130,35 +153,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ActionFloorRecord LoadedRecord = GetRecord(BR.ReadInt32());
                     LoadedRecord.BestTime = BR.ReadInt32();
                     LoadedRecord.IsTaskDone = BR.ReadBoolean();
-                }
-            }
-        }
-
-        private void ReadFile(string FilePath, List<string> ListLoadError)
-        {
-            if (!File.Exists(FilePath))
-            {
-                ListLoadError.Add("Missing " + FilePath);
-                return;
-            }
-
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(Encoding.Latin1.GetString(File.ReadAllBytes(FilePath))))
-            {
-                if (ActiveStatement.Tag == InfoTag)
-                {
-                    ActionFloorRecord InfoRecord = GetRecord(ActiveStatement.GetInteger(0));
-                    InfoRecord.HasGeostone = ActiveStatement.GetInteger(1) != 0;
-                    InfoRecord.ClearTime = ActiveStatement.GetInteger(2);
-                }
-                else if (ActiveStatement.Tag == TaskTag)
-                {
-                    ActionFloorRecord TaskRecord = GetRecord(ActiveStatement.GetInteger(0));
-                    TaskRecord.TaskType = (ActionFloorRecord.TaskTypes)ActiveStatement.GetInteger(1);
-                    TaskRecord.TaskParameter = ActiveStatement.GetInteger(2);
-                }
-                else if (ActiveStatement.Tag == TitleTag)
-                {
-                    GetRecord(ActiveStatement.GetInteger(0)).Title = ActiveStatement.GetText(1);
+                    LoadedRecord.IsFishingDone = BR.ReadBoolean();
                 }
             }
         }
@@ -188,6 +183,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Ticks = 0;
             PlaySeconds = 0;
             IsBattleClear = !HasMonsters;
+            Seals = 0;
+            if (Record.SealType != GridFloorDefinition.SealTypes.None)
+            {
+                Seals = 1 << ((int)Record.SealType - 1);
+            }
+        }
+
+        /// <summary>
+        /// GetEnableCharaChangeFlag: whether the floor's seal keeps the character out.
+        /// </summary>
+        public bool IsSealedFor(int CharacterNumber)
+        {
+            if (CharacterNumber == ActionCharacter.CharacterMax || CharacterNumber == ActionCharacter.CharacterRidepod)
+            {
+                return (Seals & SealMax) != 0;
+            }
+
+            return (Seals & SealMonica) != 0;
+        }
+
+        public bool IsSealed()
+        {
+            return Seals != 0;
+        }
+
+        public bool IsHealingSealed()
+        {
+            return (Seals & SealHealing) != 0;
         }
 
         /// <summary>
@@ -306,6 +329,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Record.IsTaskDone = true;
             Bag.AddMedal(1);
             return TaskResults.Cleared;
+        }
+
+        /// <summary>
+        /// CheckFishingRecord: the first fish of the floor as long as it asks gives a medal.
+        /// </summary>
+        public bool CheckFishingRecord(int FishSize, PartyBag Bag)
+        {
+            if (Record.FishingRecord <= 0 || Record.IsFishingDone || FishSize < Record.FishingRecord)
+            {
+                return false;
+            }
+
+            Record.IsFishingDone = true;
+            Bag.AddMedal(1);
+            return true;
         }
 
         /// <summary>

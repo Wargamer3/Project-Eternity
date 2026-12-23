@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Text;
 using System.ComponentModel;
@@ -55,6 +56,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FS.Close();
         }
 
+        /// <summary>
+        /// A copy of another attachment whose values can then change, as a SynthSphere's do.
+        /// </summary>
+        public Attachment(Attachment Original)
+        {
+            RelativePath = Original.RelativePath;
+            _Name = Original.Name;
+            _Description = Original.Description;
+            _Category = Original.Category;
+            _Attack = Original.Attack;
+            _Endurance = Original.Endurance;
+            _Speed = Original.Speed;
+            _Magic = Original.Magic;
+            _Attributes = new WeaponAttributes();
+            _Attributes.CopyFrom(Original.Attributes);
+            _IconIndex = Original.IconIndex;
+            _BuyPrice = Original.BuyPrice;
+            _SellPrice = Original.SellPrice;
+        }
+
         public Attachment(BinaryReader BR)
         {
             RelativePath = string.Empty;
@@ -89,6 +110,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(_IconIndex);
             BW.Write(_BuyPrice);
             BW.Write(_SellPrice);
+        }
+
+        /// <summary>
+        /// The +1 to +3 an attachment that raises a weapon's values shows in the menus: the highest of them, 0 for the other attachments.
+        /// </summary>
+        [Browsable(false)]
+        public int ValueMark
+        {
+            get
+            {
+                if (_Category != AttachmentCategories.Stat)
+                {
+                    return 0;
+                }
+
+                return Math.Max(Math.Max(_Attack, _Endurance), Math.Max(_Speed, _Magic));
+            }
         }
 
         #region Properties

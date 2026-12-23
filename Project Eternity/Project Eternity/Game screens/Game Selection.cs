@@ -207,10 +207,9 @@ namespace ProjectEternity
                         Constants.Width = 1920;
                         Constants.Height = 1080;
                         Constants.ScreenSize = 0;
-                        Constants.graphics.PreferredBackBufferWidth = Constants.Width;
-                        Constants.graphics.PreferredBackBufferHeight = Constants.Height;
                         Constants.graphics.PreferMultiSampling = true;
-                        Constants.graphics.ApplyChanges();
+                        GameScreens.SorcererStreetScreen.ScreenOptions.LoadOptions();
+                        GameScreens.SorcererStreetScreen.ScreenOptions.ApplyScreenSize();
                         PushScreen(new GameScreens.SorcererStreetScreen.SorcererStreetLobby(true));
                         break;
 

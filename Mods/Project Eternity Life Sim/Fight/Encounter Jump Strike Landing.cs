@@ -19,6 +19,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 JumpStep.FinishJumpAfterStrike();
                 IsComplete = true;
             }
+            else
+            {
+                JumpStep.HoldLanding();
+            }
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -126,9 +127,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            int Y = Constants.Height - Constants.Height / 4;
-            MenuHelper.DrawBorderlessBox(g, new Vector2(Constants.Width / 4, Y), Constants.Width / 2, 170);
-            Y += 10;
+            float Ratio = Constants.Height / 720f;
+            MenuHelper.DrawBorderlessBox(g, new Vector2(305, 463) * Ratio, Convert.ToInt32(670 * Ratio), Convert.ToInt32(132 * Ratio));
+
             bool IsSpellInvasion = Map.ActiveSpellInvasion != null;
             string ResultTitle = "Toll";
             if (IsSpellInvasion)
@@ -136,21 +137,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ResultTitle = "Invasion ended";
             }
 
-            g.DrawStringMiddleAligned(Map.fntMenuText, ResultTitle, new Vector2(Constants.Width / 2, Y), Color.White);
-            Y = Constants.Height - Constants.Height / 5;
-            Y += 20;
-            g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner.Name, new Vector2(Constants.Width / 2 - 120, Y), Color.White);
-            g.DrawStringMiddleAligned(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Owner.Name, new Vector2(Constants.Width / 2 + 120, Y), Color.White);
-            Y += 40;
+            g.DrawStringCentered(Map.fntMenuText, ResultTitle, new Vector2(640, 497) * Ratio, Color.White);
+            g.DrawStringCentered(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner.Name, new Vector2(474, 532) * Ratio, Color.White);
+            g.DrawStringCentered(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Owner.Name, new Vector2(806, 532) * Ratio, Color.White);
             if (!IsSpellInvasion)
             {
-                g.DrawStringMiddleAligned(Map.fntMenuText, "-" + TollPaid, new Vector2(Constants.Width / 2 - 120, Y), Color.White);
-                g.DrawStringMiddleAligned(Map.fntMenuText, "+" + TollPaid, new Vector2(Constants.Width / 2 + 120, Y), Color.White);
-                MenuHelper.DrawRightArrow(g);
+                g.DrawStringCentered(Map.fntMenuText, "-" + TollPaid, new Vector2(466, 568) * Ratio, Color.White);
+                g.DrawStringCentered(Map.fntMenuText, "+" + TollPaid, new Vector2(814, 568) * Ratio, Color.White);
+                MenuHelper.DrawRightArrow(g, new Vector2(640, 532) * Ratio);
             }
 
-            Y += 10;
-            MenuHelper.DrawConfirmIcon(g, new Vector2(Constants.Width / 4 + Constants.Width / 2 - 90, Y - 40));
+            MenuHelper.DrawConfirmIcon(g, new Vector2(625, 550) * Ratio);
         }
     }
 }

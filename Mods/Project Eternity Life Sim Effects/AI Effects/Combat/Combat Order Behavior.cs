@@ -98,7 +98,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static bool HasPreviewedOutcome(AIActionPreview CapabilityPreview)
         {
-            return CapabilityPreview.ExpectedDamage > 0 || CapabilityPreview.ExpectedHealing > 0 || CapabilityPreview.ExpectedHostileTargetCount > 0
+            return CapabilityPreview.ExpectedDamage > 0 || CapabilityPreview.ExpectedHealing > 0 || CapabilityPreview.ExpectedAddedStrikeDamage > 0
+                || CapabilityPreview.ExpectedHostileTargetCount > 0
                 || CapabilityPreview.ExpectedStrikeCount > 0 || CapabilityPreview.ExpectedThrownWeapon != null;
         }
     }

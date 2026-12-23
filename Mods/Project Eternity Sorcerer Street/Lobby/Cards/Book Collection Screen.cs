@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class BookCollectionScreen : GameScreen
     {
-        public enum Filters { AllCreatures, NeutralCreatures, FireCreatures, WaterCreatures, EarthCreatures, AirCreatures, MultiCreatures, Items, Spells, NewCards, AllCards, Catalog }
+        public enum Filters { AllCreatures, NeutralCreatures, FireCreatures, WaterCreatures, EarthCreatures, AirCreatures, MultiCreatures, Items, Spells, NewCards, AllCards, Catalog, Enchants }
 
         #region Ressources
 
@@ -30,14 +30,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly CardBook WorkingBook;
         private readonly Filters Filter;
         private readonly string FilterHelp;
-        private readonly List<Card> ListShownCard;
+        private readonly CardFolderGrid CardGrid;
 
-        private LobbyCardGrid CardGrid;
         private LobbyQuestionBox QuestionBox;
         private bool ShowsMessage;
         private bool ShowsInformation = true;
 
-        public BookCollectionScreen(CardSymbols Symbols, IconHolder Icons, Player ActivePlayer, CardBook WorkingBook, Filters Filter, string FilterHelp)
+        public BookCollectionScreen(CardSymbols Symbols, IconHolder Icons, Player ActivePlayer, CardBook WorkingBook, CardFolderGrid CardGrid, Filters Filter, string FilterHelp)
         {
             RequireFocus = true;
             RequireDrawFocus = true;
@@ -45,46 +44,41 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             this.Icons = Icons;
             this.ActivePlayer = ActivePlayer;
             this.WorkingBook = WorkingBook;
+            this.CardGrid = CardGrid;
             this.Filter = Filter;
             this.FilterHelp = FilterHelp;
-
-            ListShownCard = new List<Card>();
         }
 
         public override void Load()
         {
-            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial12");
+            fntMenuText = Content.Load<SpriteFont>("Fonts/Arial18");
             fntOxanimumRegular = Content.Load<SpriteFont>("Fonts/Oxanium Regular");
             fntOxanimumBoldTitle = GameScreen.ContentFallback.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
             sprExtraFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame 2");
             sprFrameTop = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Room/Frame Top");
 
-            FillShownCards();
-            CardGrid = new LobbyCardGrid();
-            CardGrid.CellCount = ListShownCard.Count;
+            CardGrid.ShowCards(GetShownCards());
             QuestionBox = new LobbyQuestionBox(sprFrameTop, fntOxanimumRegular);
         }
 
-        private void FillShownCards()
+        private List<CardInfo> GetShownCards()
         {
             if (Filter == Filters.Catalog)
             {
-                foreach (CardInfo CatalogCard in CardBook.LoadAllCardsBook().ListCard)
-                {
-                    ListShownCard.Add(CatalogCard.Card);
-                }
-
-                return;
+                return CardBook.LoadAllCardsBook().ListCard;
             }
 
+            List<CardInfo> ListShownCard = new List<CardInfo>();
             foreach (CardInfo OwnedCard in ActivePlayer.Inventory.GlobalBook.ListCard)
             {
                 if (OwnedCard.QuantityOwned > 0 && IsInFilter(OwnedCard, Filter))
                 {
-                    ListShownCard.Add(OwnedCard.Card);
+                    ListShownCard.Add(OwnedCard);
                 }
             }
+
+            return ListShownCard;
         }
 
         public static bool IsInFilter(CardInfo OwnedCard, Filters Filter)
@@ -122,6 +116,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case Filters.NewCards:
                     return OwnedCard.IsNewlyAcquired;
 
+                case Filters.Enchants:
+                    SpellCard OwnedSpell = OwnedCard.Card as SpellCard;
+                    return OwnedSpell != null && OwnedSpell.IsEnchant() && OwnedSpell.ListSpell.Count > 0;
+
                 default:
                     return true;
             }
@@ -155,17 +153,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CardGrid.Update(gameTime);
 
-            if (InputHelper.InputConfirmPressed() && ListShownCard.Count > 0)
+            if (InputHelper.InputConfirmPressed())
             {
-                OpenCardCount(ListShownCard[CardGrid.CursorIndex]);
+                if (CardGrid.IsCardSelected())
+                {
+                    OpenCardCount(CardGrid.GetSelectedCard().Card);
+                }
+                else
+                {
+                    CardGrid.OpenSelectedFolder();
+                }
             }
             else if (InputHelper.InputCancelPressed())
             {
                 if (Filter == Filters.NewCards)
                 {
-                    foreach (Card SeenCard in ListShownCard)
+                    foreach (CardInfo SeenCard in CardGrid.GetOpenFolder().ListCard)
                     {
-                        ActivePlayer.Inventory.GlobalBook.GetCard(SeenCard).IsNewlyAcquired = false;
+                        SeenCard.IsNewlyAcquired = false;
                     }
                 }
 
@@ -213,9 +218,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(fntOxanimumBoldTitle, "BOOK EDIT", new Vector2((int)(210 * Ratio), (int)(58 * Ratio)), ColorText);
             SorcererStreetInventoryScreen.DrawBookIsReady(g, fntMenuText, ActivePlayer.Name, WorkingBook);
 
-            for (int C = CardGrid.GetFirstVisibleCell(); C < CardGrid.GetLastVisibleCell(); ++C)
+            CardGrid.DrawFolders(g);
+            List<CardInfo> ListShownCard = CardGrid.GetOpenFolder().ListCard;
+            for (int C = CardGrid.GetFirstVisibleCard(); C < CardGrid.GetLastVisibleCard(); ++C)
             {
-                Card ShownCard = ListShownCard[C];
+                Card ShownCard = ListShownCard[C].Card;
                 CardInfo OwnedCard = ActivePlayer.Inventory.GlobalBook.GetCard(ShownCard);
                 CardInfo BookCard = WorkingBook.GetCard(ShownCard);
                 byte QuantityInBook = 0;
@@ -224,7 +231,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     QuantityInBook = BookCard.QuantityOwned;
                 }
 
-                Rectangle Cell = CardGrid.GetCellRectangle(C, Ratio);
+                Rectangle Cell = CardGrid.GetCardRectangle(C, Ratio);
                 if (OwnedCard == null || OwnedCard.QuantityOwned == 0)
                 {
                     g.Draw(MenuHelper.sprCardBack, Cell, null, Color.White, 0f, Vector2.Zero, SpriteEffects.None, 0.5f);
@@ -243,14 +250,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SorcererStreetInventoryScreen.DrawBookInformationSmall(g, sprExtraFrame, fntMenuText, "Book Information", Symbols, Icons, WorkingBook);
             }
 
-            string HelpText = FilterHelp;
-            if (ListShownCard.Count > 0)
+            string HelpText;
+            if (CardGrid.IsCardSelected())
             {
-                HelpText = ListShownCard[CardGrid.CursorIndex].Name;
+                HelpText = CardGrid.GetSelectedCard().Card.GetNameWithSeries();
+            }
+            else
+            {
+                HelpText = CardGrid.GetFolderHelp(FilterHelp);
             }
 
             g.DrawString(fntOxanimumRegular, HelpText, new Vector2((int)(212 * Ratio), (int)(2008 * Ratio)), ColorText);
-            SorcererStreetInventoryScreen.DrawConfirmCancelHints(g, fntMenuText, "Select", "Return", ColorText);
+            CardGrid.DrawHints(g, fntMenuText, "Select", ColorText);
 
             if (ShowsMessage)
             {

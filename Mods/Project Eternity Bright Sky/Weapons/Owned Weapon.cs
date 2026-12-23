@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class OwnedWeapon
     {
         public const int MaximumLevel = 99;
+        private const int FreshChanceRange = 1000;
+        private const int FreshAbilityChance = 10;
         public const int MaximumStat = 99;
 
         /// <summary>
@@ -30,7 +32,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int GateFamilyLossBase = 2;
         private const int GateFamilyLossRange = 2;
 
-        public readonly Weapon Definition;
+        /// <summary>
+        /// Status break needs a weapon of this level or more.
+        /// </summary>
+        public const int StatusBreakLevel = 5;
+
+        /// <summary>
+        /// The Element of a weapon that strikes without one.
+        /// </summary>
+        public const int NoElement = -1;
+
         public readonly bool IsBroken;
         public readonly WeaponAttributes Attributes;
         public readonly List<Attachment> ListAttachment;
@@ -44,9 +55,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int Magic;
 
         /// <summary>
+        /// The weapon's own abilities: those of its file, then those its spheres left at each level and those of the weapons it was built up into.
+        /// </summary>
+        public Weapon.WeaponAbilities Abilities;
+
+        /// <summary>
+        /// best_elem: the element the weapon strikes with (0 to 4, fire to holy), or NoElement. It starts as the highest of the weapon's file
+        /// and only changes when the player chooses another or when nothing gives it a value any more.
+        /// </summary>
+        public int Element;
+
+        /// <summary>
         /// fusion_point: the synth points a Dark Cloud 2 weapon has.
         /// </summary>
         public int SynthPoints;
+
+        private Weapon _Definition;
+
+        /// <summary>
+        /// The weapon's file. Building the weapon up changes it.
+        /// </summary>
+        public Weapon Definition
+        {
+            get
+            {
+                return _Definition;
+            }
+        }
 
         public string Name
         {
@@ -72,15 +107,55 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        public bool CanBreakStatus
+        {
+            get
+            {
+                return !IsBroken && Level >= StatusBreakLevel;
+            }
+        }
+
         /// <summary>
         /// IsBroken marks the weapon a character falls back to once theirs breaks: it never wears and never gains ABS.
         /// </summary>
         public OwnedWeapon(Weapon Definition, bool IsBroken)
         {
-            this.Definition = Definition;
+            _Definition = Definition;
             this.IsBroken = IsBroken;
             Attributes = new WeaponAttributes();
             ListAttachment = new List<Attachment>();
+            ReturnToBase();
+        }
+
+        /// <summary>
+        /// WepDataListToHaveCopy: a weapon as it is found, bought or won. One in a hundred is Durable and one in a hundred Fragile, whatever its file
+        /// says, except a character's starting weapon.
+        /// </summary>
+        public static OwnedWeapon CreateFresh(Weapon Definition, bool IsStartingWeapon, Random WeaponRandom)
+        {
+            OwnedWeapon NewWeapon = new OwnedWeapon(Definition, false);
+            if (!IsStartingWeapon)
+            {
+                int Chance = WeaponRandom.Next(FreshChanceRange);
+                if (Chance < FreshAbilityChance)
+                {
+                    NewWeapon.Abilities |= Weapon.WeaponAbilities.Durable;
+                }
+                else if (Chance >= FreshChanceRange - FreshAbilityChance)
+                {
+                    NewWeapon.Abilities |= Weapon.WeaponAbilities.Fragile;
+                }
+            }
+
+            return NewWeapon;
+        }
+
+        /// <summary>
+        /// The weapon as its file describes it, at level 0 with empty sockets, as a character's first weapon is again after a status break.
+        /// </summary>
+        public void ReturnToBase()
+        {
+            ListAttachment.Clear();
             Attributes.CopyFrom(Definition.Attributes);
             Level = 0;
             Abs = 0f;
@@ -90,7 +165,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Endurance = Definition.Endurance;
             Speed = Definition.Speed;
             Magic = Definition.Magic;
+            Abilities = Definition.GetAbilities();
+            Element = GetHighestElement();
             SynthPoints = Definition.SynthPoints;
+        }
+
+        /// <summary>
+        /// CWeaponLevelUp::SetBuildUp: the weapon becomes Target at level 0 without ABS. It keeps its attack, magic, elements, anti-monster values
+        /// and WHP, the better endurance, speed and maximum WHP of the two, and its abilities with the target's.
+        /// </summary>
+        public void BuildUp(Weapon Target)
+        {
+            _Definition = Target;
+            Endurance = Math.Max(Endurance, Target.Endurance);
+            Speed = Math.Max(Speed, Target.Speed);
+            MaximumWHP = Math.Max(MaximumWHP, Target.WHP);
+            Abilities = Weapon.RemoveOpposites(Abilities | Target.GetAbilities());
+            Level = 0;
+            Abs = 0f;
         }
 
         /// <summary>
@@ -106,8 +198,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             int SocketCount = 0;
             int SynthesisSocketCount = 0;
-            Weapon.SlotKinds[] ArraySlot = new Weapon.SlotKinds[] { Definition.Slot1, Definition.Slot2, Definition.Slot3, Definition.Slot4, Definition.Slot5, Definition.Slot6 };
-            foreach (Weapon.SlotKinds ActiveSlot in ArraySlot)
+            foreach (Weapon.SlotKinds ActiveSlot in Definition.GetSlots())
             {
                 if (ActiveSlot != Weapon.SlotKinds.None)
                 {
@@ -143,32 +234,164 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Attack of the weapon with the attachments in its slots, as a hit deals it.
+        /// The attachment each of the six sockets shows: the spheres fill the synthesis sockets first, the others the plain ones first.
+        /// Null for an empty socket.
         /// </summary>
-        public int GetTotalAttack()
+        public Attachment[] GetSocketAttachments()
         {
-            int TotalAttack = Attack;
+            Weapon.SlotKinds[] ArraySlot = Definition.GetSlots();
+            Attachment[] ArraySocketAttachment = new Attachment[ArraySlot.Length];
             foreach (Attachment ActiveAttachment in ListAttachment)
             {
-                TotalAttack += ActiveAttachment.Attack;
+                if (ActiveAttachment.Category == Attachment.AttachmentCategories.SynthesisSphere)
+                {
+                    FillSocket(ArraySlot, ArraySocketAttachment, ActiveAttachment, Weapon.SlotKinds.Synthesis);
+                }
             }
 
-            return TotalAttack;
+            foreach (Attachment ActiveAttachment in ListAttachment)
+            {
+                if (ActiveAttachment.Category != Attachment.AttachmentCategories.SynthesisSphere
+                    && !FillSocket(ArraySlot, ArraySocketAttachment, ActiveAttachment, Weapon.SlotKinds.Attachment))
+                {
+                    FillSocket(ArraySlot, ArraySocketAttachment, ActiveAttachment, Weapon.SlotKinds.Synthesis);
+                }
+            }
+
+            return ArraySocketAttachment;
+        }
+
+        private static bool FillSocket(Weapon.SlotKinds[] ArraySlot, Attachment[] ArraySocketAttachment, Attachment NewAttachment, Weapon.SlotKinds Kind)
+        {
+            for (int S = 0; S < ArraySlot.Length; ++S)
+            {
+                if (ArraySlot[S] == Kind && ArraySocketAttachment[S] == null)
+                {
+                    ArraySocketAttachment[S] = NewAttachment;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
-        /// The element the weapon strikes with: the highest of its five elements, the first one on a tie, or -1 without any.
+        /// SetWeaponAttachStatus: every value of a hit counts what is set in the weapon, up to the weapon's maximum attack and magic and to 99
+        /// for the rest. This is the attack.
         /// </summary>
-        public int GetBestElement()
+        public int GetTotalAttack()
         {
-            int BestElement = -1;
+            int AddedAttack = 0;
+            foreach (Attachment ActiveAttachment in ListAttachment)
+            {
+                AddedAttack += ActiveAttachment.Attack;
+            }
+
+            return GetTotal(Attack, AddedAttack, Definition.AttackMaximum);
+        }
+
+        public int GetTotalEndurance()
+        {
+            int AddedEndurance = 0;
+            foreach (Attachment ActiveAttachment in ListAttachment)
+            {
+                AddedEndurance += ActiveAttachment.Endurance;
+            }
+
+            return GetTotal(Endurance, AddedEndurance, MaximumStat);
+        }
+
+        public int GetTotalSpeed()
+        {
+            int AddedSpeed = 0;
+            foreach (Attachment ActiveAttachment in ListAttachment)
+            {
+                AddedSpeed += ActiveAttachment.Speed;
+            }
+
+            return GetTotal(Speed, AddedSpeed, MaximumStat);
+        }
+
+        public int GetTotalMagic()
+        {
+            int AddedMagic = 0;
+            foreach (Attachment ActiveAttachment in ListAttachment)
+            {
+                AddedMagic += ActiveAttachment.Magic;
+            }
+
+            return GetTotal(Magic, AddedMagic, Definition.MagicMaximum);
+        }
+
+        /// <summary>
+        /// One element or anti-monster value (see WeaponAttributes.GetValue).
+        /// </summary>
+        public int GetTotalAttribute(int Index)
+        {
+            int AddedValue = 0;
+            foreach (Attachment ActiveAttachment in ListAttachment)
+            {
+                AddedValue += ActiveAttachment.Attributes.GetValue(Index);
+            }
+
+            return GetTotal(Attributes.GetValue(Index), AddedValue, MaximumStat);
+        }
+
+        /// <summary>
+        /// A weapon with nothing set keeps its value as it is; a maximum of 0 is none.
+        /// </summary>
+        private static int GetTotal(int OwnValue, int AddedValue, int Maximum)
+        {
+            if (AddedValue == 0)
+            {
+                return OwnValue;
+            }
+
+            if (Maximum <= 0)
+            {
+                return OwnValue + AddedValue;
+            }
+
+            return Math.Min(OwnValue + AddedValue, Maximum);
+        }
+
+        /// <summary>
+        /// The weapon's abilities with those of the spheres set in it, opposites removed.
+        /// </summary>
+        public Weapon.WeaponAbilities GetTotalAbilities()
+        {
+            Weapon.WeaponAbilities TotalAbilities = Abilities;
+            foreach (Attachment ActiveAttachment in ListAttachment)
+            {
+                SynthesisSphere ActiveSphere = ActiveAttachment as SynthesisSphere;
+                if (ActiveSphere != null)
+                {
+                    TotalAbilities |= ActiveSphere.Abilities;
+                }
+            }
+
+            return Weapon.RemoveOpposites(TotalAbilities);
+        }
+
+        public bool HasAbility(Weapon.WeaponAbilities Ability)
+        {
+            return (GetTotalAbilities() & Ability) != 0;
+        }
+
+        /// <summary>
+        /// The highest of the weapon's own five elements, the first one on a tie, or NoElement without any.
+        /// </summary>
+        private int GetHighestElement()
+        {
+            int BestElement = NoElement;
             int BestValue = 0;
 
             for (int E = 0; E < WeaponAttributes.ElementCount; ++E)
             {
-                if (Attributes.GetValue(E) > BestValue)
+                int ElementValue = Attributes.GetValue(E);
+                if (ElementValue > BestValue)
                 {
-                    BestValue = Attributes.GetValue(E);
+                    BestValue = ElementValue;
                     BestElement = E;
                 }
             }
@@ -177,8 +400,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// WeaponMenuCheckElemValue, each time an attachment is set or taken off: an element without a value left is dropped. A weapon that
+        /// can't strike without element (PlayerCharacter.NeedsWeaponElement) takes its own highest instead, fire when it has none.
+        /// </summary>
+        public void CheckElement(bool NeedsElement)
+        {
+            if (Element != NoElement && GetTotalAttribute(Element) <= 0)
+            {
+                Element = NoElement;
+            }
+
+            if (Element == NoElement && NeedsElement)
+            {
+                Element = Math.Max(0, GetHighestElement());
+            }
+        }
+
+        /// <summary>
         /// Damage of one weapon hit on a monster (hitvalue.cpp), without the game's random part: the damage the hit carries minus defense,
-        /// raised by the weapon's strongest element and the monster's weakness to it, raised by the weapon's value against the monster's family,
+        /// raised by the element the weapon strikes with and the monster's weakness to it, raised by the weapon's value against the monster's family,
         /// then scaled by CharacterDamageRate, the percentage the hit body sphere lets the character deal (100 unless the monster's script set it),
         /// and by Multiplier. HitDamage is what the game records with the hit: the attack already scaled by the swing or the shot.
         /// </summary>
@@ -222,16 +462,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Damage = 1f;
             }
 
-            int BestElement = GetBestElement();
-            if (BestElement >= 0)
+            if (Element != NoElement)
             {
-                float BonusRate = EmotionEngineFloat.Add(EmotionEngineFloat.Multiply(0.005f, Magic),
-                    EmotionEngineFloat.Multiply(0.004f, Attributes.GetValue(BestElement)));
+                float BonusRate = EmotionEngineFloat.Add(EmotionEngineFloat.Multiply(0.005f, GetTotalMagic()),
+                    EmotionEngineFloat.Multiply(0.004f, GetTotalAttribute(Element)));
                 Damage = EmotionEngineFloat.Add(Damage, EmotionEngineFloat.Multiply(Damage, BonusRate));
-                Damage = EmotionEngineFloat.Multiply(Damage, EmotionEngineFloat.Multiply(0.01f, ArrayElementRate[BestElement]));
+                Damage = EmotionEngineFloat.Multiply(Damage, EmotionEngineFloat.Multiply(0.01f, ArrayElementRate[Element]));
             }
 
-            float FamilyRate = EmotionEngineFloat.Multiply(0.015f, Attributes.GetValue(WeaponAttributes.ElementCount + (int)Target.Family));
+            float FamilyRate = EmotionEngineFloat.Multiply(0.015f, GetTotalAttribute(WeaponAttributes.ElementCount + (int)Target.Family));
             Damage = EmotionEngineFloat.Add(Damage, EmotionEngineFloat.Multiply(Damage, FamilyRate));
             Damage = EmotionEngineFloat.Multiply(EmotionEngineFloat.Divide(Damage, 100f), CharacterDamageRate);
             Damage = EmotionEngineFloat.Multiply(Damage, Multiplier);
@@ -289,7 +528,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Wear of one hit (hitvalue.cpp): (1.5 - 0.01 x endurance) x amount + 0.1 x hardness. Durable halves the amount, Fragile doubles it.
+        /// Wear of one hit (hitvalue.cpp): (1.5 - 0.01 x endurance) x amount + 0.1 x hardness. Durable halves the amount, Fragile doubles it;
+        /// only the weapon's own flags count there, not those of its spheres.
         /// Returns true when the weapon breaks.
         /// </summary>
         public bool Wear(float Amount, int MonsterHardness)
@@ -299,26 +539,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return false;
             }
 
-            if (Definition.Durable)
+            if ((Abilities & Weapon.WeaponAbilities.Durable) != 0)
             {
                 Amount *= 0.5f;
             }
 
-            if (Definition.Fragile)
+            if ((Abilities & Weapon.WeaponAbilities.Fragile) != 0)
             {
                 Amount *= 2f;
             }
 
-            WHP -= (1.5f - 0.01f * Endurance) * Amount + 0.1f * MonsterHardness;
+            WHP -= (1.5f - 0.01f * GetTotalEndurance()) * Amount + 0.1f * MonsterHardness;
             return WHP <= 0f;
         }
 
         /// <summary>
         /// The game's weapon level-up (weaponlevelup.cpp): the attachments are absorbed for good, then attack, endurance, speed and magic gain 1,
-        /// the maximum WHP gains 1 to 3, the ABS empties and the level rises. Attack and magic stop at the weapon's maximums, the rest at 99.
+        /// the maximum WHP gains 1 to 3, the ABS empties and the level rises. The spheres leave their abilities to the weapon. Attack and magic stop at the weapon's maximums, the rest at 99.
         /// </summary>
         public void LevelUp(Random LevelRandom)
         {
+            Abilities = GetTotalAbilities();
             foreach (Attachment ActiveAttachment in ListAttachment)
             {
                 Attack += ActiveAttachment.Attack;
