@@ -13,6 +13,11 @@ namespace ProjectEternity.Editors.BrightSkyControls
         private const int GroupSpacing = 8;
 
         public readonly Type EditedType;
+
+        /// <summary>
+        /// The kind of object the panel is for, empty when the type tells enough.
+        /// </summary>
+        private readonly string KindName;
         private readonly List<FieldGroup> ListGroup;
         private int ColumnLeft;
         private int ColumnWidth;
@@ -29,11 +34,31 @@ namespace ProjectEternity.Editors.BrightSkyControls
         public event EventHandler FieldEntered;
 
         public FieldPanel(Type EditedType)
+            : this(EditedType, string.Empty)
+        {
+        }
+
+        public FieldPanel(Type EditedType, string KindName)
         {
             this.EditedType = EditedType;
+            this.KindName = KindName;
             ListGroup = new List<FieldGroup>();
             Dock = DockStyle.Fill;
             AutoScroll = true;
+        }
+
+        /// <summary>
+        /// Whether the panel has the fields of an object.
+        /// </summary>
+        public bool IsFor(object ShownObject)
+        {
+            if (ShownObject.GetType() != EditedType)
+            {
+                return false;
+            }
+
+            IKindObject ShownKind = ShownObject as IKindObject;
+            return ShownKind == null || ShownKind.KindName == KindName;
         }
 
         /// <summary>

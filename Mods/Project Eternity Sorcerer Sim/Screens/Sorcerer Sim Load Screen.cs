@@ -1,0 +1,85 @@
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core;
+using ProjectEternity.Core.Graphics;
+using ProjectEternity.GameScreens.LifeSimScreen;
+
+namespace ProjectEternity.GameScreens.SorcererSimScreen
+{
+    /// <summary>
+    /// Shows that the game is loading, then opens the world of a sorcerer and puts them in it.
+    /// </summary>
+    public sealed class SorcererSimLoadScreen : GameScreen
+    {
+        private readonly SorcererSimTitleScreen TitleScreen;
+        private readonly string SorcererName;
+        // Null to continue a saved game.
+        private readonly StartingSorcerer Start;
+        private SpriteFont fntNotice;
+        private bool IsNoticeShown;
+
+        public SorcererSimLoadScreen(SorcererSimTitleScreen TitleScreen, string SorcererName, StartingSorcerer Start)
+        {
+            RequireDrawFocus = true;
+            this.TitleScreen = TitleScreen;
+            this.SorcererName = SorcererName;
+            this.Start = Start;
+        }
+
+        public override void Load()
+        {
+            fntNotice = Content.Load<SpriteFont>("Fonts/Arial15");
+        }
+
+        public override void Update(GameTime gameTime)
+        {
+            if (!IsNoticeShown)
+            {
+                return;
+            }
+
+            Sorcerer PlayedSorcerer;
+            if (Start != null)
+            {
+                PlayedSorcerer = new Sorcerer(SorcererName, Start);
+                PlayedSorcerer.CreateWorld(Start.WorldName);
+                PlayedSorcerer.Save();
+            }
+            else
+            {
+                PlayedSorcerer = new Sorcerer(SorcererName);
+            }
+
+            OpenDisplay();
+            LifeSimCharacterParams.Init();
+            SorcererSimWorld World = new SorcererSimWorld(WorldSlot.ReadFolder(PlayedSorcerer.GetWorldFolder()), PlayedSorcerer);
+            PushScreen(World);
+            World.EnterSorcerer();
+            RemoveScreen(TitleScreen);
+            RemoveScreen(this);
+        }
+
+        // The world draws for this size and reads its smoothing from its own options.
+        private static void OpenDisplay()
+        {
+            Constants.Width = 1920;
+            Constants.Height = 1080;
+            Constants.ScreenSize = 0;
+            Constants.graphics.PreferredBackBufferWidth = Constants.Width;
+            Constants.graphics.PreferredBackBufferHeight = Constants.Height;
+            Constants.graphics.PreferMultiSampling = PictureOptions.Msaa;
+            Constants.graphics.ApplyChanges();
+            Constants.graphics.GraphicsDevice.Viewport = new Viewport(0, 0, Constants.Width, Constants.Height);
+        }
+
+        public override void Draw(CustomSpriteBatch g)
+        {
+            g.End();
+            g.BeginUnscaled(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+            g.Draw(sprPixel, new Rectangle(0, 0, GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height), new Color(24, 20, 34));
+            g.DrawString(fntNotice, "Opening the world of " + SorcererName + "...", new Vector2(60, 60), Color.White);
+            NextUpdateLoadsContent = !IsNoticeShown;
+            IsNoticeShown = true;
+        }
+    }
+}

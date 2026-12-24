@@ -29,6 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The bonuses, penalties and temporary Hit Points spells give the character for a time.
         private readonly List<TimedModifier> ListTimedModifier;
         private readonly List<TimedHitPoints> ListTimedHitPoints;
+        // The bonuses the character has for one roll against one creature. They end with the fight.
+        private readonly List<NextRollModifier> ListNextRollModifier;
         // The casts of other creatures it shares for a time. Those of its master come on top (GetCastShares).
         private readonly List<CastShare> ListCastShare;
         // The spells whose effects the character gets, cast by itself or by another creature.
@@ -44,6 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTimedResistance = new List<TimedResistance>();
             ListTimedModifier = new List<TimedModifier>();
             ListTimedHitPoints = new List<TimedHitPoints>();
+            ListNextRollModifier = new List<NextRollModifier>();
             ListCastShare = new List<CastShare>();
             ListAffectingSpell = new List<ActiveSpell>();
         }
@@ -313,6 +316,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ActiveShare.Clock.CountOnTurnsOf(Character);
             }
+
+            ListNextRollModifier.Clear();
         }
 
         // The character prepares for the day: the spells it cast that last until then end.
@@ -405,12 +410,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // What the character does with a weapon in each hand, as a parry, ends once it no longer holds both.
-        public void EndSpellsWithoutMeleePair()
+        // What the character does with the weapons it holds, as a parry, ends once it no longer holds them as it needs to.
+        public void EndSpellsWithoutNeededWeapons()
         {
             foreach (ActiveSpell OwnSpell in new List<ActiveSpell>(ListCastSpell))
             {
-                if (OwnSpell.NeedsMeleePair && !WeaponGrip.HoldsMeleePair(Character) && ListCastSpell.Contains(OwnSpell))
+                if (!WeaponGrip.Holds(Character, OwnSpell.NeededWeapons) && ListCastSpell.Contains(OwnSpell))
+                {
+                    End(OwnSpell);
+                }
+            }
+        }
+
+        // The shield of the character is no longer raised: the spells of its own that last with it end.
+        public void EndSpellsWithRaisedShield()
+        {
+            foreach (ActiveSpell OwnSpell in new List<ActiveSpell>(ListCastSpell))
+            {
+                if (OwnSpell.LastsWithRaisedShield && ListCastSpell.Contains(OwnSpell))
                 {
                     End(OwnSpell);
                 }
@@ -471,21 +488,49 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTimedResistance.Add(AddedResistance);
         }
 
-        // The highest resistance the timed resistances give the character against the damage type, which a Strike of an excepted material ignores.
-        public int GetTimedResistance(string DamageType, List<string> ListStrikeMaterial)
+        // The resistances the spells give the character, for as long as they last or for a time.
+        public void AddResistances(List<DamageResistance> ListDamageResistance)
         {
-            int Amount = 0;
             foreach (TimedResistance ActiveResistance in ListTimedResistance)
             {
-                Amount = Math.Max(Amount, ActiveResistance.GetResistance(DamageType, ListStrikeMaterial));
+                foreach (string DamageType in ActiveResistance.DamageTypes.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    ListDamageResistance.Add(new DamageResistance(DamageType, ActiveResistance.Amount, ActiveResistance.ExceptMaterial, false));
+                }
             }
 
-            return Amount;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                foreach (ActiveSpellResistance SpellResistance in AffectingSpell.ListResistance)
+                {
+                    foreach (string DamageType in SpellResistance.ListDamageType)
+                    {
+                        ListDamageResistance.Add(new DamageResistance(DamageType, SpellResistance.Amount, string.Empty, false));
+                    }
+                }
+            }
         }
 
         public void AddTimedModifier(TimedModifier AddedModifier)
         {
             ListTimedModifier.Add(AddedModifier);
+        }
+
+        public void AddNextRollModifier(NextRollModifier AddedModifier)
+        {
+            ListNextRollModifier.Add(AddedModifier);
+        }
+
+        // The character made the roll against the opponent, as an attack, or was attacked by it for its AC: the bonuses it had for one such roll are used.
+        public void UseNextRollModifiers(string Roll, PlayerCharacter Opponent)
+        {
+            for (int M = ListNextRollModifier.Count - 1; M >= 0; M--)
+            {
+                if (ListNextRollModifier[M].CountsFor(Roll, Opponent))
+                {
+                    ListNextRollModifier.RemoveAt(M);
+                }
+            }
         }
 
         public void AddTimedHitPoints(TimedHitPoints AddedHitPoints)
@@ -850,6 +895,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
                 if (AffectingSpell.NegatesConcealment)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when a spell on the character shows it clearly to the observer, whatever the light and what conceals it, as to the hunter that marked it.
+        public bool IsShownTo(PlayerCharacter Observer)
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.ShowsCreatureTo(Observer))
                 {
                     return true;
                 }
@@ -1596,6 +1655,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Best = Math.Max(Best, GetTimedBonus(Kind, Roll, Opponent));
+            Best = Math.Max(Best, GetNextRollBonus(Kind, Roll, Opponent));
+            if (Kind == "Circumstance" && Roll == RollNames.Attack && Opponent != null)
+            {
+                Best = Math.Max(Best, ConditionRules.GetAttackerCircumstanceBonus(Character, Opponent));
+            }
+
             return Math.Max(Best, Math.Max(GetMarkBonus(Kind, Roll, Opponent), GetWardBonus(Kind, Roll, Opponent)));
         }
 
@@ -1609,6 +1674,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ActiveModifier.Opponent == Opponent && SpellModifier.Kind == Kind && SpellModifier.Value > Best && BattleCondition.Listed(SpellModifier.Rolls, Roll))
                 {
                     Best = SpellModifier.Value;
+                }
+            }
+
+            return Best;
+        }
+
+        private int GetNextRollBonus(string Kind, string Roll, PlayerCharacter Opponent)
+        {
+            int Best = 0;
+            foreach (NextRollModifier ActiveModifier in ListNextRollModifier)
+            {
+                if (ActiveModifier.Modifier.Kind == Kind && ActiveModifier.CountsFor(Roll, Opponent))
+                {
+                    Best = Math.Max(Best, ActiveModifier.Modifier.Value);
                 }
             }
 
@@ -1769,7 +1848,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How much higher the character's status and circumstance bonuses to a check with the skill are against the opponent than against any other creature.
         public int GetExtraSkillBonusAgainst(string SkillName, PlayerCharacter Opponent)
         {
-            return GetExtraSkillBonusAgainst("Status", SkillName, Opponent) + GetExtraSkillBonusAgainst("Circumstance", SkillName, Opponent);
+            return GetExtraSkillBonusAgainst("Status", SkillName, Opponent) + GetExtraSkillBonusAgainst("Circumstance", SkillName, Opponent) - GetExtraSkillPenaltyAgainst(SkillName, Opponent);
+        }
+
+        // How much worse the character's status penalty to a check with the skill is against the opponent than against any other creature.
+        private int GetExtraSkillPenaltyAgainst(string SkillName, PlayerCharacter Opponent)
+        {
+            int PenaltyAgainst = Math.Max(GetPenaltyAgainst("Skill", Opponent), GetPenaltyAgainst(SkillName, Opponent));
+            return Math.Max(0, PenaltyAgainst - Character.Combat.StatusPenalty(SkillName));
+        }
+
+        // The worst status penalty the spells affecting the character, and those it cast that bind it too, give to the roll against the opponent. 0 when none does.
+        public int GetPenaltyAgainst(string Roll, PlayerCharacter Opponent)
+        {
+            int Worst = 0;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                foreach (ActiveSpellPenaltyAgainst GivenPenalty in AffectingSpell.ListPenaltyAgainst)
+                {
+                    if (GivenPenalty.Value > Worst && GivenPenalty.Hinders(AffectingSpell, Character, Opponent, Roll))
+                    {
+                        Worst = GivenPenalty.Value;
+                    }
+                }
+            }
+
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                foreach (ActiveSpellPenaltyAgainst GivenPenalty in OwnSpell.ListPenaltyAgainst)
+                {
+                    if (GivenPenalty.Value > Worst && GivenPenalty.HindersSpellUser(OwnSpell, Opponent, Roll))
+                    {
+                        Worst = GivenPenalty.Value;
+                    }
+                }
+            }
+
+            return Worst;
         }
 
         private int GetExtraSkillBonusAgainst(string Kind, string SkillName, PlayerCharacter Opponent)
@@ -1791,6 +1906,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (ActiveSpell LastingSpell in GetLastingCasts(SpellPath))
             {
                 if (LastingSpell.IsCastAt(SpellPath, Target))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True while a cast of the spell, from any creature, affects the character.
+        public bool IsAffectedBy(string SpellPath)
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.CastSpell.RelativePath == SpellPath)
                 {
                     return true;
                 }
@@ -2113,10 +2242,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetBonus("Status", "Perception") + GetBonus("Circumstance", "Perception");
         }
 
-        // The best status bonus to Speed, from the character's actions or from the spells affecting it.
+        // The best status bonus to Speed, from the character's actions, from the terrain it favors or from the spells affecting it.
         public int GetStatusSpeedBonusFeet()
         {
-            return Math.Max(Character.Combat.StatusSpeedBonusFeet, GetBonus("Status", "Speed"));
+            return Math.Max(Math.Max(Character.Combat.StatusSpeedBonusFeet, Character.Combat.WildSkills.GetSpeedBonusFeet()), GetBonus("Status", "Speed"));
         }
 
         // The extra feet per foot moved that difficult terrain doesn't cost the character: the most one of its spells gives.

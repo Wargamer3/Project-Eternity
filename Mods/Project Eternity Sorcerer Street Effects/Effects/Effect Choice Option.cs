@@ -74,6 +74,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return SpellUserTarget;
             }
 
+            if (_Scope == OpenEffectChoiceMenu.Scopes.AllPlayers)
+            {
+                return new SorcererStreetAllPlayerTargetType(Params);
+            }
+
             SorcererStreetAllCreaturesTargetType CreatureTarget = new SorcererStreetAllCreaturesTargetType(Params);
             if (_Scope == OpenEffectChoiceMenu.Scopes.OwnedCreatures || _Scope == OpenEffectChoiceMenu.Scopes.OwnedCreaturesInRandomArea)
             {
@@ -106,7 +111,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Effects")]
-        [Description("The creatures this choice can affect.")]
+        [Description("The players or creatures this choice affects.")]
         [DefaultValue(OpenEffectChoiceMenu.Scopes.SpellUser)]
         public OpenEffectChoiceMenu.Scopes Scope
         {

@@ -78,6 +78,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// _GET_EVENT_DATA's kinds: the button that started the event, and the place, the part and the turn of its box.
         /// </summary>
+        private const int DataFirstArgument = 3;
+        private const int DataSecondArgument = 4;
         private const int DataButton = 6;
         private const int DataPlace = 8;
         private const int DataPart = 9;
@@ -128,6 +130,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int StickArguments = 2;
         private const int NoTreasureBox = -1;
         private const int FishRecordSize = 2;
+        private const int FuncCloseDoor = 0;
         private const int FuncResetEdit = 1;
         private const float CentimetresPerMetre = 100f;
         private const int MenuKeyword = 5;
@@ -141,6 +144,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _GET_SAVEDATA_ETC's kind with a rod before the answer: the bait on it, which this mod's rod never has.
         /// </summary>
         private const int SaveRodBait = 3;
+        private const int SaveCaptionOff = 5;
         private const int SaveMonsterForm = 1;
 
         /// <summary>
@@ -253,6 +257,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// EVENT_REQUEST_RESET_EDIT: the program of a door keeps the party out.
         /// </summary>
         public bool IsDoorKeptShut;
+
+        /// <summary>
+        /// The door whose program runs turns out to be closed: the player tries it all the same.
+        /// </summary>
+        public bool IsDoorClosed;
         private readonly Dictionary<int, int> DicFlagByNumber;
         private readonly Dictionary<int, int> DicLocalFlagByNumber;
 
@@ -387,6 +396,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Sepia = new StoryEventSepia();
             Stopwatch = new StoryEventStopwatch(Interface, Window);
             IsDoorKeptShut = false;
+            IsDoorClosed = false;
             ArrayMessage = new StoryEventMessage[MessageCount];
             for (int M = 0; M < MessageCount; ++M)
             {
@@ -586,6 +596,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public List<int> GetVillagerCharacters()
         {
             return new List<int>(DicVillagerByCharacter.Keys);
+        }
+
+        /// <summary>
+        /// The seat of a passenger of the train is empty while the passenger goes along with the party.
+        /// </summary>
+        public void ShowPassenger(int TownspersonNumber, bool IsSeated)
+        {
+            foreach (KeyValuePair<int, int> ActiveVillager in DicVillagerByCharacter)
+            {
+                if (ActiveVillager.Value == TownspersonNumber)
+                {
+                    Scene.GetCharacter(ActiveVillager.Key).IsActive = IsSeated;
+                }
+            }
         }
 
         /// <summary>
@@ -964,6 +988,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             for (int M = 0; M < MessageCount; ++M)
             {
+                if (Movie.AreCaptionsHidden && Voice.IsPlaying && ArrayMessage[M].WindowMode == StoryEventMessage.ModeSubtitle)
+                {
+                    continue;
+                }
+
                 ArrayMessage[M].Draw(g, Voice.IsPlaying, View, Projection);
             }
         }
@@ -1375,7 +1404,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Machine.SetFloat(A, KeptTime);
                     return true;
 
-                case 583: // _SET_FUNC_ETC(what): the door whose program runs stays shut
+                case 583: // _SET_FUNC_ETC(what): the door whose program runs is closed, or stays shut before the player even walks to it
+                    IsDoorClosed |= Machine.GetInteger(A) == FuncCloseDoor;
                     IsDoorKeptShut |= Machine.GetInteger(A) == FuncResetEdit;
                     return true;
 
@@ -1468,6 +1498,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         }
 
                         Machine.SetInteger(A + 2, IsFormHeld);
+                        return true;
+                    }
+
+                    if (Machine.GetInteger(A) == SaveCaptionOff)
+                    {
+                        Machine.SetInteger(A + 1, GetFlag(Movie.AreCaptionsHidden));
                         return true;
                     }
 
@@ -2704,7 +2740,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private void LoadHouseResident(int CharacterNumber)
         {
-            string PackPath = Stage.GetTownspersonPackPath(Stage.GetHouseResident());
+            string PackPath = Stage.GetTownspersonPackPath(Stage.GetHouseResident(), false);
             GridMapPoint Point = Stage.GetFloor().Map.GetPoint(VillageHouseRoom.ResidentPointName);
             if (PackPath == string.Empty)
             {
@@ -2731,6 +2767,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             switch (Machine.GetInteger(A))
             {
+                case DataFirstArgument:
+                    Machine.SetInteger(A + 1, EventBox.Definition.FirstArgument);
+                    break;
+
+                case DataSecondArgument:
+                    Machine.SetInteger(A + 1, EventBox.Definition.SecondArgument);
+                    break;
+
                 case DataButton:
                     Machine.SetInteger(A + 1, EventButton);
                     break;
@@ -2932,7 +2976,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return true;
 
                 case 1027: // _CTRLC_MOVE_RANGE(near height, far height, least distance, most distance)
-                    Stage.SetEventCameraRange(Machine.GetFloat(A + 2), Machine.GetFloat(A + 3));
+                    Stage.SetEventCameraRange(Machine.GetFloat(A), Machine.GetFloat(A + 1), Machine.GetFloat(A + 2), Machine.GetFloat(A + 3));
                     return true;
 
                 case 1216: // _CTRLC_ROT_BACK(angle)
@@ -2970,7 +3014,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 1023: // _CTRLC_STEP
                     Vector3 EyePosition;
                     Vector3 EyeReference;
-                    Stage.StepEventCamera(out EyePosition, out EyeReference);
+                    Stage.StepEventCamera(Scene.GetFollowRise(), out EyePosition, out EyeReference);
                     Scene.SetCamera(Scene.Origin.GetScenePosition(EyePosition), Scene.Origin.GetScenePosition(EyeReference));
                     return true;
 

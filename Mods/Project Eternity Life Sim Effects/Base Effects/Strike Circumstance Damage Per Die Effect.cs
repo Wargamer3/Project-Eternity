@@ -11,6 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Name = "Life Sim Strike Circumstance Damage Per Die";
 
         private int _AmountPerDie = 1;
+        private int _Flat = 0;
 
         public StrikeCircumstanceDamagePerDieEffect()
             : base(Name, false)
@@ -25,11 +26,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _AmountPerDie = BR.ReadInt32();
+            _Flat = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_AmountPerDie);
+            BW.Write(_Flat);
         }
 
         public override bool CanActivate()
@@ -40,7 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             StrikeRoll Roll = Params.BattleContext.Roll;
-            int Amount = _AmountPerDie * Roll.WeaponDiceCount;
+            int Amount = (_AmountPerDie * Roll.WeaponDiceCount) + _Flat;
             Roll.RaiseCircumstanceDamageBonus(Amount);
 
             return "Circumstance bonus to damage +" + Amount;
@@ -51,6 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeCircumstanceDamagePerDieEffect NewEffect = new StrikeCircumstanceDamagePerDieEffect(Params);
 
             NewEffect._AmountPerDie = _AmountPerDie;
+            NewEffect._Flat = _Flat;
 
             return NewEffect;
         }
@@ -60,6 +64,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeCircumstanceDamagePerDieEffect CopyEffect = (StrikeCircumstanceDamagePerDieEffect)Copy;
 
             _AmountPerDie = CopyEffect._AmountPerDie;
+            _Flat = CopyEffect._Flat;
         }
 
         #region Properties
@@ -76,6 +81,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _AmountPerDie = value;
+            }
+        }
+
+        [Category("Damage")]
+        [Description("What is added to the bonus whatever the number of dice.")]
+        [DefaultValue(0)]
+        public int Flat
+        {
+            get
+            {
+                return _Flat;
+            }
+            set
+            {
+                _Flat = value;
             }
         }
 

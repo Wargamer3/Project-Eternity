@@ -9,11 +9,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The player's other characters come along from this far.
         const float GatherFeet = 60f;
 
-        // Leaves the dungeon the party is in, and brings the player's group to the floor, at the stairs up.
+        // Leaves the dungeon the party may be in, and brings the player's group to the floor, at the stairs up.
         public static void Start(NavMapGameManager Manager, PlaySession Session, DungeonRun Run, DungeonFloor Floor)
         {
             PlayerCharacter Visitor = Run.Party.Find(Session.PartyId).Body;
-            Run.LeaveWithParty(Session.PartyId);
+            DungeonRun LeftRun = Manager.Home.RunFor(Session);
+            if (LeftRun.FloorOf.ContainsKey(Session.PartyId))
+            {
+                LeftRun.LeaveWithParty(Session.PartyId);
+            }
+
             DungeonGroup LeftGroup = WorldStream.DungeonPlaces.GetGroupOf(Visitor);
             if (LeftGroup != null)
             {

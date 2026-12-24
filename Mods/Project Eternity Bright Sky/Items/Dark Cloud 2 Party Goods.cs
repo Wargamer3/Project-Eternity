@@ -88,6 +88,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return ListWeapon;
         }
 
+        /// <summary>
+        /// The member whose bag has the weapon, or null when no bag has it.
+        /// </summary>
+        public ActionPartyMember GetBagOwner(OwnedWeapon BagWeapon)
+        {
+            foreach (ActionPartyMember Member in ListPartyMember)
+            {
+                if (Member.ListBagWeapon.Contains(BagWeapon))
+                {
+                    return Member;
+                }
+            }
+
+            return null;
+        }
+
         public void RemoveWeapon(OwnedWeapon LostWeapon)
         {
             foreach (ActionPartyMember Member in ListPartyMember)
@@ -99,7 +115,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The item of a weapon file, found by its name among the weapons or the ridepod parts.
+        /// The item of a weapon, found by its file among the weapons or the ridepod parts: the editor can give a weapon another name.
         /// </summary>
         public DarkCloud2ItemInfo GetWeaponInfo(OwnedWeapon BagWeapon)
         {
@@ -109,7 +125,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 UsedType = DarkCloud2ItemInfo.UsedTypes.RidepodPart;
             }
 
-            return ItemTable.FindByName(BagWeapon.Definition.Name, UsedType);
+            return ItemTable.FindByWeaponFile(Path.GetFileName(BagWeapon.Definition.RelativePath), UsedType);
         }
 
         private int CountWeapon(OwnedWeapon ActiveWeapon, int ItemNumber)

@@ -74,12 +74,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void ApplyDamage(PlayerCharacter Target, string DamageType, int Damage, bool Nonlethal = false)
         {
-            FightRoll.Hurt(Target, FightRoll.ApplyResistance(Target, DamageType, Damage, null, 0, 0), Nonlethal, null);
+            FightRoll.Hurt(Target, GetDamageAfterResistance(Target, DamageType, Damage), Nonlethal, null);
         }
 
+        // What the target would take of damage that comes with neither a weapon nor a spell, as from a fall.
         public static int GetDamageAfterResistance(PlayerCharacter Target, string DamageType, int Damage)
         {
-            return FightRoll.ApplyResistance(Target, DamageType, Damage, null, 0, 0);
+            return GetDamageAfterResistance(Target, DamageType, Damage, new StrikeRoll());
+        }
+
+        // DamageRoll is what the damage comes with against the defenses of the target, such as the material of a weapon.
+        public static int GetDamageAfterResistance(PlayerCharacter Target, string DamageType, int Damage, StrikeRoll DamageRoll)
+        {
+            return FightRoll.ApplyResistance(Target, DamageType, Damage, DamageRoll);
         }
 
         public static bool AddPersistentDamage(PlayerCharacter Target, DamagePacket Packet, PlayerCharacter Source)
@@ -148,6 +155,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // The flat check DC that ends persistent damage.
         private const int PersistentCheckDifficulty = 15;
+        // Damage high enough to tell which of two types the defenses of a creature let more of through.
+        private const int DefenseComparisonDamage = 1000;
 
         internal static bool FailsFlatCheck(Skirmish Field, PlayerCharacter Attacker, PlayerCharacter Target, bool IgnoreConcealment = false)
         {
@@ -156,7 +165,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            int DC = Math.Max(EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoreConcealment), GetOwnSightCheck(Attacker, IgnoreConcealment));
+            int DC = Math.Max(EncounterSight.GetTargetingDifficulty(Field, Attacker, Target, IgnoreConcealment), GetOwnSightCheck(Attacker, IgnoreConcealment));
             return FailsFlatCheckAgainst(Field, Attacker, DC);
         }
 
@@ -170,7 +179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool IgnoresConcealment = Roll.IgnoresConcealment || Target.ActiveSpells.NegatesConcealment();
-            int SightDifficulty = EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoresConcealment);
+            int SightDifficulty = EncounterSight.GetTargetingDifficulty(Field, Attacker, Target, IgnoresConcealment);
             if (Roll.SeesInvisibleAsConcealed && ConditionRules.IsInvisible(Target))
             {
                 SightDifficulty = Math.Min(SightDifficulty, EncounterSight.ConcealedDifficulty);
@@ -200,6 +209,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            return RollFlatCheck(Field) < DC;
+        }
+
+        // The die of a flat check.
+        public static int RollFlatCheck(Skirmish Field)
+        {
             int Flat;
             if (Field.NextFlatCheck > 0)
             {
@@ -209,8 +224,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Flat = RandomHelper.Next(20) + 1;
             }
+
             Field.NextFlatCheck = 0;
-            return Flat < DC;
+            return Flat;
         }
 
         // The one flat check the conditions of the acting creature ask before an action, at the highest DC of them all, as for an auditory action while deafened or for a spell
@@ -224,17 +240,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            int Flat;
-            if (Field.NextFlatCheck > 0)
-            {
-                Flat = Field.NextFlatCheck;
-            }
-            else
-            {
-                Flat = RandomHelper.Next(20) + 1;
-            }
-
-            Field.NextFlatCheck = 0;
+            int Flat = RollFlatCheck(Field);
             if (Flat >= DC)
             {
                 return false;
@@ -332,10 +338,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal static int SumPackets(StrikeRoll Roll, StrikeDegree Degree, int DieFace)
         {
             int DamageBonus = Roll.WeaponSpecializationDamage + Roll.CircumstanceDamageBonus + Roll.StatusDamageBonus;
-            int Total = SumWhen(Roll, "Hit", DieFace, Degree == StrikeDegree.CriticalSuccess, 2) + DamageBonus;
+            bool DoublesDamage = Degree == StrikeDegree.CriticalSuccess && !Roll.TargetIgnoresCriticalHits;
+            int Total = SumWhen(Roll, "Hit", DieFace, DoublesDamage, 2) + DamageBonus;
             if (Degree == StrikeDegree.CriticalSuccess)
             {
-                Total += SumWhen(Roll, "Critical", DieFace, false, 2) + DamageBonus;
+                Total += SumWhen(Roll, "Critical", DieFace, false, 2);
+            }
+
+            if (DoublesDamage)
+            {
+                Total += DamageBonus;
             }
 
             return Total;
@@ -402,6 +414,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DicDamageByType;
         }
 
+        // Takes the amount off the damage, from one type then the next.
+        public static void LowerDamage(Dictionary<string, int> DicDamageByType, int Amount)
+        {
+            int AmountLeft = Amount;
+            foreach (string DamageType in new List<string>(DicDamageByType.Keys))
+            {
+                int LoweredAmount = Math.Min(AmountLeft, DicDamageByType[DamageType]);
+                DicDamageByType[DamageType] -= LoweredAmount;
+                AmountLeft -= LoweredAmount;
+            }
+        }
+
         // The damage a spell's save deals to the creature by type at the degree of its result, before its defenses: the damage rolled for every creature,
         // as the degree says, basic or not, and the damage of the degree itself.
         internal static Dictionary<string, int> GetSavedDamageByType(StrikeRoll Roll, Dictionary<string, int> DicDamageByType, SavingThrowResult SaveResult)
@@ -451,7 +475,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Dictionary<string, int> DicDamageByType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             int HitBonus = Roll.CircumstanceDamageBonus + Roll.StatusDamageBonus;
-            if (Degree == StrikeDegree.CriticalSuccess)
+            bool DoublesDamage = Degree == StrikeDegree.CriticalSuccess && !Roll.TargetIgnoresCriticalHits;
+            if (DoublesDamage)
             {
                 HitBonus *= 2;
             }
@@ -461,7 +486,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Damage = 0;
                 if ((Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess) && Packet.When == "Hit" && !Packet.Basic)
                 {
-                    Damage = PacketAmount(Packet, DieFace, Degree == StrikeDegree.CriticalSuccess) + HitBonus;
+                    Damage = PacketAmount(Packet, DieFace, DoublesDamage) + HitBonus;
                     HitBonus = 0;
                 }
                 else if (Degree == StrikeDegree.Failure && Packet.When == "Failure" && !Packet.Basic)
@@ -534,75 +559,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The damage the creature takes once its defenses count: its immunities, weaknesses and resistances to each type, which the reactions to the effect
-        // can raise, and at least ReactionResistance, as a reaction's against an area. The reactions record what each type left and keep what their resistance prevented.
-        // A resistance against spells counts for each type a spell deals, and a weakness to a trait, as water, once for the whole damage.
+        // The damage the creature takes once its defenses count (HitDefenses), with the resistances the reactions to the effect give it and ReactionResistance against all
+        // damage, as a reaction's against an area. The reactions record what each type left and which defenses counted, and keep what their resistance prevented.
         public static int ApplyDamageDefenses(PlayerCharacter Target, Dictionary<string, int> DicDamageByType, StrikeRoll Roll, DamageReactions Reactions, int ReactionResistance)
         {
-            int Total = GetTraitWeakness(Target, DicDamageByType, Roll);
-            if (Roll.DealsSpellDamage)
-            {
-                int SpellResistance = Math.Max(Target.Combat.Resistance(DamageTypeGroups.Spells), Target.ActiveSpells.GetTimedResistance(DamageTypeGroups.Spells, Roll.ListStrikeMaterial));
-                ReactionResistance = Math.Max(ReactionResistance, SpellResistance);
-            }
-
+            HitDefenses Defenses = new HitDefenses(Target, Roll.GetDamageTraits());
+            Defenses.AddResistance(DamageTypeGroups.All, ReactionResistance);
+            Reactions.AddResistances(Target, Defenses);
+            List<string> ListMaterial = Roll.GetMaterials();
             foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
             {
-                int Resistance = Math.Max(ReactionResistance, Reactions.GetResistance(Target, ActiveDamage.Key));
-                int Damage = ApplyResistance(Target, ActiveDamage.Key, ActiveDamage.Value, Roll.ListStrikeMaterial, Resistance, Roll.GetResistanceBypass(ActiveDamage.Key));
-                Reactions.RecordResistedDamage(Target, ActiveDamage.Key, ActiveDamage.Value, Damage);
-                Total += Damage;
+                Defenses.AddDamage(ActiveDamage.Key, ActiveDamage.Key, ActiveDamage.Value, 0, ListMaterial, Roll.GetResistanceBypass(ActiveDamage.Key));
             }
 
-            return Math.Max(0, Total);
-        }
-
-        // The target's highest weakness to a trait of the spell that hurts it, as water or holy, when that trait isn't itself a type of damage. A trait the damage counts
-        // as made of is a material's weakness (ApplyResistance). 0 when nothing hurts it.
-        private static int GetTraitWeakness(PlayerCharacter Target, Dictionary<string, int> DicDamageByType, StrikeRoll Roll)
-        {
-            int DamageBeforeDefenses = 0;
-            foreach (int TypeDamage in DicDamageByType.Values)
+            Defenses.Apply();
+            foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
             {
-                DamageBeforeDefenses += TypeDamage;
+                Reactions.RecordResistedDamage(Target, ActiveDamage.Key, ActiveDamage.Value, Defenses.GetDamage(ActiveDamage.Key));
             }
 
-            if (DamageBeforeDefenses <= 0)
-            {
-                return 0;
-            }
-
-            int Highest = 0;
-            foreach (string SpellTraitPath in Roll.ListSpellTraitPath)
-            {
-                Highest = Math.Max(Highest, GetWeaknessToTrait(Target, SpellTraitPath, Roll));
-            }
-
-            return Highest;
-        }
-
-        private static int GetWeaknessToTrait(PlayerCharacter Target, string TraitPath, StrikeRoll Roll)
-        {
-            string TraitName = SaveEffect.GetTraitName(TraitPath);
-            bool IsMaterial = Roll.ListStrikeMaterial != null && Roll.ListStrikeMaterial.Contains(TraitName);
-            if (IsMaterial || DamageTypeGroups.IsDamageType(TraitName))
-            {
-                return 0;
-            }
-
-            return Target.Combat.Weakness(TraitName);
-        }
-
-        // The target's highest weakness to a trait the Strike was given, as holy, which counts once for the whole hit. 0 when nothing hurts it.
-        public static int GetStrikeTraitWeakness(PlayerCharacter Target, StrikeRoll Roll)
-        {
-            int Highest = 0;
-            foreach (Trait AddedTrait in Roll.ListAddedTrait)
-            {
-                Highest = Math.Max(Highest, GetWeaknessToTrait(Target, AddedTrait.AssetPath, Roll));
-            }
-
-            return Highest;
+            Reactions.RecordDefenses(Target, Defenses);
+            return Defenses.GetTotalDamage();
         }
 
         internal static int PacketAmount(DamagePacket Packet, int DieFace, bool Double)
@@ -754,6 +731,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static int ApplyPersistentDamage(PlayerCharacter Who, DamagePacket Packet, Dictionary<string, int> DicDamageByType, DamageReactions Reactions, Skirmish Fight)
         {
             StrikeRoll PersistentRoll = new StrikeRoll();
+            PersistentRoll.IsMagical = Packet.IsMagical;
             PersistentRoll.DealsSpellDamage = Packet.IsSpellDamage;
             PersistentRoll.IgnoresResistance = Packet.IgnoresResistance;
             int Amount = ApplyDamageDefenses(Who, DicDamageByType, PersistentRoll, Reactions, 0);
@@ -823,51 +801,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // The damage of one type the target takes after its immunity, its weakness and the highest resistance that applies: to the type, to a material of the Strike,
-        // from a reaction or to all damage. Resistance to all damage reduces each type of a hit separately, so callers pass each type of damage on its own.
-        public static int ApplyResistance(PlayerCharacter Target, string Type, int Damage, List<string> ListStrikeMaterial, int ReactionResistance, int ResistanceBypass)
+        // What the target takes of damage of one type, dealt apart from any other, once its defenses count (HitDefenses). The roll is what the damage comes with, such as
+        // the material of the weapon.
+        public static int ApplyResistance(PlayerCharacter Target, string Type, int Damage, StrikeRoll Roll)
         {
-            return ApplyResistance(Target, Type, Type, Damage, ListStrikeMaterial, ReactionResistance, ResistanceBypass);
+            string DefenseType = Type;
+            if (Type == Roll.DamageType)
+            {
+                DefenseType = GetWeakestDefenseType(Target, Roll);
+            }
+
+            return ApplyResistance(Target, Type, DefenseType, Damage, Roll);
         }
 
-        // DefenseType is the type whose immunity and resistance of the target count, its own or another one the damage also is (GetWeakestDefenseType).
-        public static int ApplyResistance(PlayerCharacter Target, string Type, string DefenseType, int Damage, List<string> ListStrikeMaterial, int ReactionResistance,
-            int ResistanceBypass)
+        private static int ApplyResistance(PlayerCharacter Target, string Type, string DefenseType, int Damage, StrikeRoll Roll)
         {
-            if (Target == null || Damage <= 0)
-            {
-                return Damage;
-            }
-
-            if (Target.Combat.IsImmune(DefenseType))
-            {
-                return 0;
-            }
-
-            Damage += Target.Combat.Weakness(Type);
-            int Resistance = Math.Max(ReactionResistance, Target.Combat.Resistance(DefenseType));
-            if (ListStrikeMaterial != null)
-            {
-                foreach (string ActiveMaterial in ListStrikeMaterial)
-                {
-                    if (string.Equals(ActiveMaterial, Type, StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-
-                    if (Target.Combat.IsImmune(ActiveMaterial))
-                    {
-                        return 0;
-                    }
-                    Damage += Target.Combat.Weakness(ActiveMaterial);
-                    Resistance = Math.Max(Resistance, Target.Combat.Resistance(ActiveMaterial));
-                }
-            }
-
-            Resistance = Math.Max(Resistance, Target.Combat.GetStanceResistance());
-            Resistance = Math.Max(Resistance, Target.ActiveSpells.GetTimedResistance(DefenseType, ListStrikeMaterial));
-            Resistance -= Target.ActiveSpells.GetPenalty("Untyped", CharacterActiveSpells.ResistancesRoll);
-            return Math.Max(0, Damage - Math.Max(0, Resistance - ResistanceBypass));
+            HitDefenses Defenses = new HitDefenses(Target, Roll.GetDamageTraits());
+            Defenses.AddDamage(Type, DefenseType, Damage, 0, Roll.GetMaterials(), Roll.GetResistanceBypass(Type));
+            Defenses.Apply();
+            return Defenses.GetTotalDamage();
         }
 
         // The type whose immunity and resistance of the target count against the weapon damage of the roll: its own type, or the one of its other defense types
@@ -875,29 +827,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static string GetWeakestDefenseType(PlayerCharacter Target, StrikeRoll Roll)
         {
             string WeakestType = Roll.DamageType;
-            int LowestProtection = GetTypeProtection(Target, WeakestType, Roll.ListStrikeMaterial);
+            if (Roll.ListDefenseType.Count == 0)
+            {
+                return WeakestType;
+            }
+
+            int HighestDamage = ApplyResistance(Target, Roll.DamageType, WeakestType, DefenseComparisonDamage, Roll);
             foreach (string DefenseType in Roll.ListDefenseType)
             {
-                int Protection = GetTypeProtection(Target, DefenseType, Roll.ListStrikeMaterial);
-                if (Protection < LowestProtection)
+                int DamageLeft = ApplyResistance(Target, Roll.DamageType, DefenseType, DefenseComparisonDamage, Roll);
+                if (DamageLeft > HighestDamage)
                 {
                     WeakestType = DefenseType;
-                    LowestProtection = Protection;
+                    HighestDamage = DamageLeft;
                 }
             }
 
             return WeakestType;
-        }
-
-        // The resistance of the target to damage of the type. An immunity protects more than any resistance.
-        private static int GetTypeProtection(PlayerCharacter Target, string DamageType, List<string> ListStrikeMaterial)
-        {
-            if (Target.Combat.IsImmune(DamageType))
-            {
-                return int.MaxValue;
-            }
-
-            return Math.Max(Target.Combat.Resistance(DamageType), Target.ActiveSpells.GetTimedResistance(DamageType, ListStrikeMaterial));
         }
 
         internal static void TryPersistentRecovery(PlayerCharacter Who, string Types, int Flat)
@@ -1089,6 +1035,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal static bool AddPersistentPacket(PlayerCharacter Target, DamagePacket Packet, bool IsMagical, int Multiplier, int Divisor, List<RollCondition> ListLinkedCondition,
             PlayerCharacter Source)
         {
+            if (Target.Combat.IsImmune(Packet.Type))
+            {
+                EffectImmunity.ReportImmunity(Target, Packet.Type);
+                return false;
+            }
+
             int Score = (Packet.Count * Math.Max(1, Packet.Faces) + Packet.Flat) * Multiplier / Divisor;
             for (int P = 0; P < Target.Combat.Persistent.Count; P++)
             {
@@ -1373,8 +1325,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The damage left once the creature's Hardness took its share: its own less what the spells on it take from it, unless the hurt ignores that much.
+        // Nothing hurts a weapon that fights on its own.
         public static int GetDamageAfterHardness(HurtEvent Hurt)
         {
+            if (Hurt.Target.Combat.FreedWeapon != null)
+            {
+                return 0;
+            }
+
             int Hardness = GetHardness(Hurt.Target);
             if (Hardness <= Hurt.IgnoredHardness)
             {

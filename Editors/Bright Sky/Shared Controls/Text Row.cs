@@ -9,8 +9,8 @@ namespace ProjectEternity.Editors.BrightSkyControls
     /// </summary>
     public class TextRow : FieldRow
     {
-        private const int LongTextHeight = 46;
-        private const int LongRowHeight = 52;
+        private const int LongTextHeight = 60;
+        private const int LongRowHeight = 66;
         private const int ButtonWidth = 44;
         private const int ButtonHeight = 23;
         private const int ButtonSpacing = 6;

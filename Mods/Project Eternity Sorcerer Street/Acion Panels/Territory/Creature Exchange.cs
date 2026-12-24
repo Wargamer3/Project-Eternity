@@ -70,7 +70,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private static bool CanExchange(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
         {
             return !Map.IsOnlineClient && Map.OnlineServer == null && Territory.PlayerOwner == Owner && Territory.DefendingCreature != null && Owner.ListSummonedCreature.Contains(Territory)
-                && Map.ListSummonedCreature.Contains(Territory) && !Map.GetGlobalCreatureAbilities().DisableMoveAndExchange;
+                && Map.ListSummonedCreature.Contains(Territory) && !Map.GetGlobalCreatureAbilities().DisableMoveAndExchange
+                && !Territory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).ExchangeLimit;
         }
 
         public override void OnSelect()

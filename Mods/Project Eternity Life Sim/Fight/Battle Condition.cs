@@ -258,8 +258,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public string Type = "";
         public int Resistance;
+        // What gets through the resistance, and whether it is twice as high against damage that isn't magical (DamageResistance).
+        public string ResistanceExceptions = "";
+        public bool DoubledAgainstNonmagical;
         public int Weakness;
         public bool Immune;
+
+        public TypedDefense Copy()
+        {
+            TypedDefense CopyDefense = new TypedDefense();
+            CopyDefense.Type = Type;
+            CopyDefense.Resistance = Resistance;
+            CopyDefense.ResistanceExceptions = ResistanceExceptions;
+            CopyDefense.DoubledAgainstNonmagical = DoubledAgainstNonmagical;
+            CopyDefense.Weakness = Weakness;
+            CopyDefense.Immune = Immune;
+            return CopyDefense;
+        }
     }
 
     public static class BattleCondition
@@ -376,7 +391,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when a condition's list of rolls counts for the roll: it names the roll, or it names every check and the roll isn't an attribute, whose penalty also lowers damage.
         public static bool AffectsRoll(string List, string Roll)
         {
-            return Listed(List, Roll) || (Listed(List, ChecksRollName) && Array.IndexOf(ArrayAttributeName, Roll) < 0);
+            return Listed(List, Roll) || (Listed(List, ChecksRollName) && !IsAttribute(Roll));
+        }
+
+        public static bool IsAttribute(string Roll)
+        {
+            return Array.IndexOf(ArrayAttributeName, Roll) >= 0;
         }
 
         public static bool Harms(RollCondition Condition)

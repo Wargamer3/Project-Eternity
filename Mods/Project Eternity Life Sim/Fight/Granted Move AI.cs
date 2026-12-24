@@ -79,7 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Move.Target;
             }
 
-            return ApproachAI.GetTarget(Move.Mover);
+            return ApproachAI.GetTargetBesides(Move.Mover, Move.Rules.LeftCreature);
         }
 
         private static bool ApproachTarget(OverworldEncounter Encounter, GrantedMove Move, GrantedMoveRules.Moves Kind, PlayerCharacter Target)

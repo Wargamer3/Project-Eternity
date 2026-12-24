@@ -46,7 +46,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
             {
-                Target.Combat.Prone = true;
+                Target.Combat.KnockProne(SlamUser);
             }
             if (Degree == StrikeDegree.CriticalSuccess)
             {

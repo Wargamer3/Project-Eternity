@@ -196,6 +196,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly int[] ArrayAttackKindRate;
         private readonly string[] ArraySparePictureBank;
         public Dictionary<int, Texture2D> DicSpareTexture;
+        public string SpareBankPath;
         private readonly int[] ArrayVariable;
         private readonly int[] ArraySecondVariable;
         public readonly ActionPalette HitPalette;
@@ -426,6 +427,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Array.Copy(Definition.ArrayAttackKindRate, ArrayAttackKindRate, ArrayAttackKindRate.Length);
             ArraySparePictureBank = new string[SparePictureCount];
             DicSpareTexture = null;
+            SpareBankPath = string.Empty;
             ArrayVariable = new int[VariableCount];
             ArraySecondVariable = new int[SecondVariableCount];
             HitPalette = new ActionPalette();
@@ -1828,7 +1830,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 57: // _TRANS_RESERV_IMG(set): the model wears that set until the next
-                    DicSpareTexture = Manager.SparePictures.GetMaterialTextures(ArraySparePictureBank[Machine.GetInteger(A)], Model);
+                    SpareBankPath = ArraySparePictureBank[Machine.GetInteger(A)];
+                    DicSpareTexture = Manager.SparePictures.GetMaterialTextures(SpareBankPath, Model);
                     break;
 
                 case 118: // _LOAD_RESERV_IMG(set, bank)

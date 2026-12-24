@@ -458,8 +458,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             int Toll = ApplyTollModifiers(Defender, Territory.CurrentToll);
-            float OwnerMultiplier = TerritoryOwner.GetCurrentAbilities(EffectActivationPhases.Enchant).CollectedTollMultiplier;
-            return Convert.ToInt32(Math.Truncate(Toll * PaidTollMultiplier * OwnerMultiplier));
+            Player.PlayerAbilities OwnerAbilities = TerritoryOwner.GetCurrentAbilities(EffectActivationPhases.Enchant);
+            if (OwnerAbilities.FixedToll >= 0)
+            {
+                Toll = OwnerAbilities.FixedToll;
+            }
+
+            return Convert.ToInt32(Math.Truncate(Toll * PaidTollMultiplier * OwnerAbilities.CollectedTollMultiplier));
         }
 
         public static int ApplyTollModifiers(CreatureCard Defender, int Toll)

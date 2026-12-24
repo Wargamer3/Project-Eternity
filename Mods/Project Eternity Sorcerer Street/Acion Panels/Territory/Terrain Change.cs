@@ -74,10 +74,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.RelocationLandChanges.StartLandChange(PlacementTerritory);
         }
 
-        public static int GetChangePrice(string CurrentElement, int LandLevel)
+        public static int GetChangePrice(SorcererStreetMap Map, TerrainSorcererStreet Territory)
         {
-            int Price = LandLevel * 100;
-            if (ListElement.Contains(CurrentElement))
+            int CreaturePrice = Territory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TerrainChangePrice;
+            if (CreaturePrice >= 0)
+            {
+                return CreaturePrice;
+            }
+
+            int Price = Territory.LandLevel * 100;
+            if (ListElement.Contains(Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex]))
             {
                 Price += 200;
             }
@@ -86,35 +92,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static bool CanChangeTerrain(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
         {
-            string CurrentElement;
-            if (!LandAllowsTerrainChange(Map, Owner, Territory, out CurrentElement))
-            {
-                return false;
-            }
-
-            return Owner.Gold >= GetChangePrice(CurrentElement, Territory.LandLevel);
+            return LandAllowsTerrainChange(Map, Owner, Territory) && Owner.Gold >= GetChangePrice(Map, Territory);
         }
 
         public static bool ChangeBlockedByMagic(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
         {
-            string CurrentElement;
-            if (!LandAllowsTerrainChange(Map, Owner, Territory, out CurrentElement))
-            {
-                return false;
-            }
-
-            return Owner.Gold < GetChangePrice(CurrentElement, Territory.LandLevel);
+            return LandAllowsTerrainChange(Map, Owner, Territory) && Owner.Gold < GetChangePrice(Map, Territory);
         }
 
-        private static bool LandAllowsTerrainChange(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory, out string CurrentElement)
+        private static bool LandAllowsTerrainChange(SorcererStreetMap Map, Player Owner, TerrainSorcererStreet Territory)
         {
-            CurrentElement = "";
             if (Territory.PlayerOwner != Owner || Territory.DefendingCreature == null)
             {
                 return false;
             }
 
-            CurrentElement = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
+            string CurrentElement = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
             if (!ListElement.Contains(CurrentElement) && CurrentElement != TerrainSorcererStreet.NeutralElement && CurrentElement != TerrainSorcererStreet.MultiElement
                 && CurrentElement != TerrainSorcererStreet.MorphElement)
             {
@@ -144,8 +137,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            Owner.Gold -= GetChangePrice(CurrentElement, Territory.LandLevel);
+            Owner.Gold -= GetChangePrice(Map, Territory);
             ChangeTerrainElement(Map, Territory, NewElement);
+            Map.ActivateLandCommand(Territory);
             Map.PayTollAndEndPlayerPhase();
             return true;
         }
@@ -194,7 +188,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private static bool IsTerrainChangeAffordableAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
         {
-            return CanChangeTerrain(Decision.Map, Decision.ActivePlayer, Territory) && GetChangePrice(Decision.GetTerrainType(Territory), Territory.LandLevel) <= Decision.SpendableGold;
+            return CanChangeTerrain(Decision.Map, Decision.ActivePlayer, Territory) && GetChangePrice(Decision.Map, Territory) <= Decision.SpendableGold;
         }
 
         private static bool IsLandElementChangedForAI(AITerritoryCommands Decision, TerrainSorcererStreet Territory)
@@ -448,7 +442,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int ReturnRowY = 60 + 36 * ListElement.Count;
             string CurrentElement = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
             bool CanAffordChange = CanChangeTerrain(Map, Owner, Territory);
-            int Price = GetChangePrice(CurrentElement, Territory.LandLevel);
+            int Price = GetChangePrice(Map, Territory);
 
             MenuHelper.DrawNamedBox(g, "Menu", new Vector2(WindowX, WindowY), Convert.ToInt32(493 * Ratio), Convert.ToInt32((ReturnRowY + 59) * Ratio));
             g.DrawString(Map.fntMenuText, "Make it what terrain?", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), Color.White);

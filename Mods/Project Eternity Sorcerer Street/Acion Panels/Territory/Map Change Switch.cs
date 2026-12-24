@@ -19,6 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private int ActivePlayerIndex;
         private int MovementRemaining;
+        private readonly bool TurnedBySpell;
         private Steps Step;
         private float StepSeconds;
         private MapChangeSwitchCamera SwitchCamera;
@@ -34,6 +35,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
             this.MovementRemaining = MovementRemaining;
+        }
+
+        public ActionPanelMapChangeSwitch(SorcererStreetMap Map, int ActivePlayerIndex)
+            : base(PanelName, Map, false)
+        {
+            this.ActivePlayerIndex = ActivePlayerIndex;
+            TurnedBySpell = true;
         }
 
         public override void OnSelect()
@@ -167,7 +175,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             RemoveFromPanelList(this);
 
-            if (MovementRemaining <= 0)
+            if (MovementRemaining <= 0 && !TurnedBySpell)
             {
                 Player ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
                 AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false));
@@ -197,7 +205,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void Draw(CustomSpriteBatch g)
         {
-            MenuHelper.DrawDiceHolder(g, new Vector2(Constants.Width / 8, Constants.Height / 4), MovementRemaining);
+            if (!TurnedBySpell)
+            {
+                MenuHelper.DrawDiceHolder(g, new Vector2(Constants.Width / 8, Constants.Height / 4), MovementRemaining);
+            }
         }
     }
 }

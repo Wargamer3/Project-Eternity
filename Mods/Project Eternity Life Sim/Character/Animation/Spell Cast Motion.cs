@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The body motion of a spell: its clip, when the spell leaves the hands in it, and when the body goes back to what it was doing.
@@ -79,15 +81,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // An action that has its user Strike, make a maneuver, reload a weapon or duck behind something is seen by that alone.
+        private static bool HasOwnMotion(LifeSimSpellCastContext SpellCastContext)
+        {
+            bool MakesBlow = SpellCastContext.ListStrike.Count > 0 || SpellCastContext.ListManeuver.Count > 0;
+            return MakesBlow || SpellCastContext.WeaponHandling.ReloadsWeapon || TakenCover.IsGivenBy(SpellCastContext);
+        }
+
+        private static bool IsCry(LifeSimSpellCastContext SpellCastContext, bool AimsAtCreature)
+        {
+            List<string> ListTraitPath = SpellCastContext.CastSpell.ListTraitsRelativePath;
+            if (AimsAtCreature)
+            {
+                return SaveEffect.HasTraitName(ListTraitPath, "Fear");
+            }
+
+            return SaveEffect.HasTraitName(ListTraitPath, "Rage") || SaveEffect.HasTraitName(ListTraitPath, "Emotion")
+                || SaveEffect.HasTraitName(ListTraitPath, "Auditory") || SaveEffect.HasTraitName(SpellCastContext.ListActionTraitPath, "Auditory");
+        }
+
         // A spell a creature defends against is sent at it, and one with an area around its user strikes the ground. The others are raised, with both hands when they
-        // place something instead of reaching a creature. An action that isn't a spell points a creature out, as a prey, or fires its user up. HandsName: Unarmed,
-        // One Handed or Two Handed, for such an action.
+        // place something instead of reaching a creature. An action that isn't a spell is a cry when it frightens creatures or fires its user up, points a creature out,
+        // as a prey, or draws the eyes with a hand, as a diversion. HandsName: Unarmed, One Handed or Two Handed, for such an action. Null for one without a gesture.
         public static SpellCastMotion GetMotion(LifeSimSpellCastContext SpellCastContext, string HandsName)
         {
             bool AimsAtCreature = SpellCastContext.CastSpell.TargetType != Spell.TargetTypes.None;
-            if (SpellCastContext.CastSpell.IsAction() && !AimsAtCreature)
+            if (SpellCastContext.CastSpell.IsAction())
             {
-                return GetBattleCry(HandsName);
+                if (HasOwnMotion(SpellCastContext))
+                {
+                    return null;
+                }
+
+                if (IsCry(SpellCastContext, AimsAtCreature))
+                {
+                    return GetBattleCry(HandsName);
+                }
+
+                bool DrawsEyes = SaveEffect.HasTraitName(SpellCastContext.ListActionTraitPath, "Manipulate");
+                if (!AimsAtCreature && SpellCastContext.Area == Spell.Areas.None && !DrawsEyes)
+                {
+                    return null;
+                }
             }
 
             // A spell whose user makes Strikes is raised first: its attack swings, shoots or hurls the weapon.

@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.Outcome.TimedOutcome.ListMark.Add(new SpellCreatureMark(_When, false, _ClockEnd, _TurnCount, "Barred", false, true));
+            Params.SpellCastContext.Outcome.TimedOutcome.ListMark.Add(new SpellCreatureMark(_When, false, _ClockEnd, _TurnCount, "Barred", false, true, null));
             return "Attacks barred";
         }
 

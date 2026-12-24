@@ -236,7 +236,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     Combatant.Combat.StartAbilityCooldown(ImmunityKey, 10, 1d / 60d);
                     if (!Fight.Relations.IsHostile(RoarUser, Combatant) || Combatant.Combat.FindCondition("Deafened") != null
-                        || Combatant.Combat.IsImmune("Fear") || Combatant.Combat.IsImmune("Mental") || Combatant.Combat.IsImmune("Emotion"))
+                        || Combatant.Combat.IsImmune("Fear") || Combatant.Combat.IsImmune("Mental") || Combatant.Combat.IsImmune("Emotion") || Combatant.Combat.IsImmune("Frightened"))
                     {
                         continue;
                     }

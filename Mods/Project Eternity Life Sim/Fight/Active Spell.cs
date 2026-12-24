@@ -27,11 +27,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerCharacter CastTarget;
         // The DC of the spell user's spells when it cast the spell, which a counteract check is against. 0 for a spell user without a spellcasting source.
         public int DifficultyClass;
+        // The DC an effect of the spell gave it, which holds at every moment of the spell. Null for a spell with the DC of its user.
+        public FixedDifficulty FixedDifficulty;
         // The option chosen when the spell was cast, such as a damage type. Empty for a spell without options.
         // Sustaining the spell with another one can replace it (SpellSustainRules.ListKeptChoice).
         public string Choice;
         // The option its user last cast or Sustained the spell with.
         public string LastChoice;
+        // What its user named as it cast the spell, as the action it forbids.
+        public readonly SpellNaming Naming;
         // The range of the spell as it was cast.
         public int RangeFeet;
         // The spell was cast with its amp: its later moments, such as a Sustain, act as amped.
@@ -96,6 +100,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Attacks against the creatures it affects ignore their concealment, and count their cover this many degrees lower, as while a trail of light follows them.
         public bool NegatesConcealment;
         public int CoverDegreesRemoved;
+        // The spell user sees the creatures it affects clearly, whatever the light and what conceals them, and so do those it shares this other cast of its own with, as
+        // its Hunt Prey. Empty path for the spell user alone.
+        public bool ShowsCreature;
+        public string ShownSharingPath;
         // Null for a spell that does not make its user fly.
         public EncounterFlightRule FlightRule;
         // The battle form the spell gives the creatures it affects. Null for a spell that gives none.
@@ -177,6 +185,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<ActiveSpellStruckDamage> ListStruckDamage;
         // The bonuses the spell user and its allies get against the other creatures the spell affects, as a ward against one enemy.
         public readonly List<ActiveSpellModifier> ListWardModifier;
+        // The status penalties the creatures it affects have against some creatures only.
+        public readonly List<ActiveSpellPenaltyAgainst> ListPenaltyAgainst;
+        // The creatures it affects know what it answers (KnownSpellTriggers), as an omen announced to its target.
+        public bool IsTriggerKnown;
+        // The attacks it makes by itself, whose multiple attack penalty is its own. Null for a spell whose attacks count with those of its user.
+        public SpellOwnAttacks OwnAttacks;
         public readonly List<ActiveSpellSense> ListSense;
         public readonly List<ActiveSpellConditionRelief> ListConditionRelief;
         // The traits the spells listed with them treat the creatures as having, as undead for one that heals the undead.
@@ -305,8 +319,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<string> ListUserCastPath;
         // The spell ends for a creature it affects once that one has more than this percentage of its Hit Points, as the wrath of one badly hurt. 0 for none.
         public int MaximumHitPointsPercent;
-        // It lasts only while its user wields two melee weapons, one in each hand.
-        public bool NeedsMeleePair;
+        // It lasts only while its user holds this.
+        public WeaponGrip.HeldWeapons NeededWeapons;
+        // It lasts only while the shield of its user is raised.
+        public bool LastsWithRaisedShield;
         // The condition that no longer keeps the creatures it affects from any action while the spell lasts, as a moment of calm in a rage. Empty for none.
         public string LiftedConditionName = "";
         // The light the spell sheds or takes away. Null for a spell that changes no light.
@@ -326,6 +342,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LastChoice = Choice;
             SustainRules = new SpellSustainRules();
             Amped = SourceCastableSpell.Amped;
+            Naming = SourceCastableSpell.Naming;
             this.RoundsLeft = RoundsLeft;
             RoundCounter = new WorldRoundCounter(SpellUser.SimHour);
             ListStrikeDamage = new List<DamagePacket>();
@@ -337,6 +354,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAffected = new List<PlayerCharacter>();
             KeptSpaces = new KeptSpaces();
             ListUnarmedAttack = new List<GivenUnarmedAttack>();
+            ShownSharingPath = string.Empty;
             ListUserCastPath = new List<string>();
             ListFallenWeapon = new List<FallenWeapon>();
             ListReach = new List<SpellReach>();
@@ -353,6 +371,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListMarkModifier = new List<ActiveSpellMarkModifier>();
             ListStruckDamage = new List<ActiveSpellStruckDamage>();
             ListWardModifier = new List<ActiveSpellModifier>();
+            ListPenaltyAgainst = new List<ActiveSpellPenaltyAgainst>();
             ListSense = new List<ActiveSpellSense>();
             ListConditionRelief = new List<ActiveSpellConditionRelief>();
             ListAddedTrait = new List<ActiveSpellAddedTrait>();
@@ -719,7 +738,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasLastingEffects()
         {
             bool ChangesSight = InvisibleUntilMoveAction || ConcealedWhileMoving || ConcealedOutsideBrightLight || Conceals || Light != null || Vision != CreatureVision.Visions.Normal
-                || SeesInvisible || ListSense.Count > 0 || GlowColor != Vector3.Zero || NegatesConcealment || CoverDegreesRemoved > 0;
+                || SeesInvisible || ListSense.Count > 0 || GlowColor != Vector3.Zero || NegatesConcealment || CoverDegreesRemoved > 0
+                || ShowsCreature;
             bool ChangesDefenses = Shield != null || Armor != null || ListResistance.Count > 0 || ListSaveModifier.Count > 0 || TemporaryHitPoints > 0 || MeleeAttackFlatCheck > 0
                 || RangedAttackFlatCheck > 0 || ListCircumstanceDefense.Count > 0 || ListTraitModifier.Count > 0 || ListImprovedSaveTraitPath.Count > 0 || ListImmunity.Count > 0;
             bool ChangesBody = Form != null || ListUnarmedAttack.Count > 0 || ListReach.Count > 0 || MinimumReachFeet > 0 || GivesSize || ConjuredWeapon != null
@@ -729,7 +749,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool ChangesActions = FlightRule != null || ListStrikeDamage.Count > 0 || ForcesLethalStrikes || ListModifier.Count > 0 || ListUntrainedSkill.Count > 0
                 || GrantedSpellPath.Length > 0 || ListRollFortune.Count > 0 || IgnoresAttackHindrances || GivesReactions || ListGrantedFeat.Count > 0
                 || DamageShare != null || RollNudge > 0 || RerolledNumber > 0 || IgnoredMoveCost > 0 || CrossesSpaces || LeapFeet > 0 || LiftedConditionName.Length > 0
-                || ListCastTrait.Count > 0 || ChangesUserPassiveBonuses;
+                || ListCastTrait.Count > 0 || ChangesUserPassiveBonuses || ListPenaltyAgainst.Count > 0;
             bool LeavesSomething = SummonsCreature || ListZone.Count > 0 || ListBarrier.Count > 0 || PlacesZonesOnResult || PlacesBarriersOnResult || HoldsConditions;
             bool ActsLater = RepeatsOnSustain || ActsOnUserTurnEnd || ActsOnUserTurnStart || ActsOnTurns || ActsOnEnd || ActsOnDamageDealtByTarget || ActsOnDamageDealtByUser
                 || ActsOnUserCast || ActsOnDismiss || ActsOnTargetStrikes || ActsOnTargetStrikeDamage || ActsOnStrikeReceived || CanBeDismissedOnHit || ChangesPassiveBonuses || KeepsWeaponInHand;
@@ -744,6 +764,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (ActiveSpellMarkModifier MarkModifier in ListMarkModifier)
             {
                 if (MarkModifier.Helps(this, SpellUser))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when the spell shows the creatures it affects to the observer (ShowsCreature).
+        public bool ShowsCreatureTo(PlayerCharacter Observer)
+        {
+            if (!ShowsCreature || Observer == SpellUser)
+            {
+                return ShowsCreature;
+            }
+
+            foreach (ActiveSpell SharedCast in SpellUser.ActiveSpells.GetLastingCasts(ShownSharingPath))
+            {
+                if (Observer.ActiveSpells.SharesCast(SharedCast))
                 {
                     return true;
                 }

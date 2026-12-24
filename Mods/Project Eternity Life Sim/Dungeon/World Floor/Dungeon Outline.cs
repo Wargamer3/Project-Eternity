@@ -48,10 +48,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Point Start = DungeonSides.GetStart(FirstCell, Side);
             Point End = DungeonSides.GetStart(LastCell, Side) + Along;
-            DungeonCell First = Plan.Floor.At(FirstCell.X, FirstCell.Y);
+            DungeonCell First = Plan.Ground.GetGroundCell(FirstCell);
 
             return new DungeonWallRun(Plan.GetGroupIndex(First), First.RoomId, Start.ToVector2() * DungeonKit.CellSize, End.ToVector2() * DungeonKit.CellSize,
-                Marks.GetBase(FirstCell, Side), Marks.GetTop(FirstCell, Side), GetEndTurn(LastCell, Side));
+                Marks.GetBase(FirstCell, Side), Marks.GetTop(FirstCell, Side), 0f, DungeonWallRun.GetEndReach(GetEndTurn(LastCell, Side), false));
         }
 
         // The wall along a cell's side goes straight on along the next cell's: same room, same group and same levels.
@@ -62,27 +62,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            DungeonCell Here = Plan.Floor.At(Cell.X, Cell.Y);
-            DungeonCell Next = Plan.Floor.At(NextCell.X, NextCell.Y);
+            DungeonCell Here = Plan.Ground.GetGroundCell(Cell);
+            DungeonCell Next = Plan.Ground.GetGroundCell(NextCell);
 
             return Here.RoomId == Next.RoomId && Plan.GetGroupIndex(Here) == Plan.GetGroupIndex(Next)
                 && Marks.GetBase(Cell, Side) == Marks.GetBase(NextCell, Side) && Marks.GetTop(Cell, Side) == Marks.GetTop(NextCell, Side);
         }
 
-        DungeonWallRun.Turns GetEndTurn(Point Cell, DungeonSides.Sides Side)
+        // How much the line turns after the cell, in radians.
+        float GetEndTurn(Point Cell, DungeonSides.Sides Side)
         {
             if (Marks.IsMarked(Cell, DungeonSides.GetNext(Side)))
             {
-                return DungeonWallRun.Turns.Closing;
+                return MathHelper.PiOver2;
             }
 
             Point Ahead = Cell + DungeonSides.GetAlong(Side);
             if (!Marks.IsMarked(Ahead, Side) && Marks.IsMarked(Ahead + DungeonSides.GetOutward(Side), DungeonSides.GetPrevious(Side)))
             {
-                return DungeonWallRun.Turns.Opening;
+                return -MathHelper.PiOver2;
             }
 
-            return DungeonWallRun.Turns.None;
+            return 0f;
         }
     }
 }

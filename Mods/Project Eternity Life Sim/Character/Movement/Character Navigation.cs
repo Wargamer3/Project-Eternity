@@ -104,19 +104,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddLaidSpellBarriers(Chunk, ListCuts, ListSurfaces);
                 int OpenCutCount = ListCuts.Count;
                 CutOutBarringZones(Chunk, ListCuts);
-                ListSegments = LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, null, null, null,
-                    RoadTravel.Preference(Character), null, ListSurfaces);
+                ListSegments = FindLocalPath(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
+                if (ListSegments.Count == 0)
+                {
+                    ListSegments = FindDungeonPath(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
+                }
+
                 if (ListSegments.Count == 0 && ListCuts.Count > OpenCutCount)
                 {
                     // No way around the zones, as to a creature that stands in one: the path goes as far as their edge, where its budget ends it (StrideBudget).
                     ListCuts.RemoveRange(OpenCutCount, ListCuts.Count - OpenCutCount);
-                    ListSegments = LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, null, null, null,
-                        RoadTravel.Preference(Character), null, ListSurfaces);
+                    ListSegments = FindLocalPath(Chunk, Goal, Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
                 }
             }
 
             GroundGait.Apply(ListSegments, Running, Character.Movement.Body);
             return new FollowPath(Character, ListSegments);
+        }
+
+        private List<PathSegment> FindLocalPath(MapInfo Chunk, Vector3 Goal, RouteStyle Style, bool PreferLinks, List<NavCut> ListCuts, List<NavOffMeshLink> ListLinks, List<NavTriangle> ListSurfaces)
+        {
+            return LocalPathQuery.Find(Chunk, Character.Position, Goal, Character.Movement.Body, Style, PreferLinks, ListCuts, ListLinks, null, null, null, null,
+                RoadTravel.Preference(Character), null, ListSurfaces);
+        }
+
+        // The way of a combatant around the walls of a dungeon, which goes further aside than the local search looks. The search finds its first stretch, as long as a move,
+        // around the other combatants, and the way of the dungeon goes on from there. Empty anywhere else, or when the others leave no room to pass.
+        private List<PathSegment> FindDungeonPath(MapInfo Chunk, Vector3 Goal, RouteStyle Style, bool PreferLinks, List<NavCut> ListCuts, List<NavOffMeshLink> ListLinks, List<NavTriangle> ListSurfaces)
+        {
+            List<PathSegment> ListWay = WorldStream.DungeonPlaces.GetWay(Character, Chunk, Goal);
+            if (ListWay.Count == 0)
+            {
+                return ListWay;
+            }
+
+            for (float Length = PracticeMath.StrideUnits(Character) + DungeonKit.CellSize; Length > NavMeshLimits.AgentRadius; Length *= 0.5f)
+            {
+                PathSegment Rest = DungeonRoute.GetRest(ListWay[0], Length);
+                List<PathSegment> ListStretch = FindLocalPath(Chunk, Rest.Polyline[0], Style, PreferLinks, ListCuts, ListLinks, ListSurfaces);
+                if (ListStretch.Count > 0)
+                {
+                    ListStretch.Add(Rest);
+                    return ListStretch;
+                }
+            }
+
+            return new List<PathSegment>();
         }
 
         public FollowPath PlanPath(LifeSimMap Map, Vector3 Goal, bool Hurried)

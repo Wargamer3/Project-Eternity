@@ -43,6 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // The targets first: checking each one prepares the cast again.
             List<PlayerCharacter> ListAITarget = Maneuver.GetAITargets(Encounter.Fight, SpellUser, AimTarget);
+            SpellToCast = SpellNamingAI.CreateNamedAI(Encounter.Fight, SpellToCast, AimTarget, ActionCost);
             LifeSimSpellCastContext SpellCastContext = SpellToCast.Prepare(SpellToCast.GetCastRank(), ActionCost, AimTarget);
             if (SpellCastContext.Shield.IsRequested)
             {
@@ -86,6 +87,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Encounter.Fight.Relations.IsHostile(SpellUser, AimTarget))
             {
                 AverageDamage += SpellTriggerAI.GetAITriggeredDamage(Encounter.Fight, SpellToCast, PreviewSpell, AimTarget);
+                if (AverageDamage <= 0)
+                {
+                    List<PlayerCharacter> ListWardedCreature = SpellToCast.GetAffectedCreatures(Encounter.Fight, ListAITarget, SpellCastContext);
+                    int AnswerDamage = SpellWardAI.GetAIAnswerDamage(Encounter.Fight, SpellToCast, PreviewSpell, ListWardedCreature);
+                    if (AnswerDamage > 0)
+                    {
+                        Params.AIActionPreview.ExpectedHostileTargetCount = 1;
+                        Params.AIActionPreview.ExpectedDamage = AnswerDamage;
+                        return true;
+                    }
+                }
             }
 
             // A spell that makes a target that isn't invisible yet invisible, such as invisibility: the hostiles that can strike it this round need the DC 11 flat check
@@ -118,6 +130,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (AimTarget == SpellUser)
             {
                 SpellSelfHelpAI.PreviewSelfHelpAI(Params, Encounter, SpellToCast, SpellCastContext);
+                if (SpellToCast.CastSpell.IsAction())
+                {
+                    Params.AIActionPreview.ExpectedArmorBonus = GetAIAddedArmor(SpellUser, PreviewSpell);
+                }
+
+                if (GivesFlagAI(SpellCastContext, TakenCover.Flag))
+                {
+                    Params.AIActionPreview.ExpectedArmorBonus = TakenCover.GetAIAddedBonus(Encounter.Fight, SpellUser);
+                    return true;
+                }
             }
 
             if (AverageHealing > 0)
@@ -132,6 +154,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Params.AIActionPreview.ExpectedHealing = GetAIAreaHealing(Encounter.Fight, SpellToCast, ListAITarget, SpellCastContext, AverageHealing);
                 }
 
+                return true;
+            }
+
+            if (AverageDamage <= 0 && GivesConditions && SpellCastContext.Outcome.UserCheck != null)
+            {
+                PreviewWeakeningAI(Params, Encounter.Fight, SpellToCast, SpellCastContext, ListAITarget);
                 return true;
             }
 
@@ -153,6 +181,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (IsAimedAtFoe && PreviewSpell.HelpsUserAgainstTarget())
                     {
                         PreviewMarkAI(Params, Encounter.Fight, PreviewSpell, SpellUser, AimTarget);
+                    }
+
+                    if (IsAimedAtFoe && HindersAttacksAI(PreviewSpell, AimTarget))
+                    {
+                        Params.AIActionPreview.ExpectedHostileTargetCount = 1;
+                        Params.AIActionPreview.ExpectedWeakenedPercent = 100;
                     }
 
                     // What it has an ally do with its reaction, as to Escape, is worth a little, for an action its user has no better use for.
@@ -177,6 +211,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListAffected = SpellToCast.GetAffectedCreatures(Encounter.Fight, ListAITarget, SpellCastContext);
             }
 
+            ListAffected = GetHurtCreaturesAI(SpellToCast, SpellCastContext, ListAffected);
+
             foreach (PlayerCharacter AffectedCreature in ListAffected)
             {
                 if (!Encounter.Fight.Relations.IsHostile(SpellUser, AffectedCreature))
@@ -198,6 +234,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.AIActionPreview.ExpectedHostileTargetCount = ListAffected.Count;
             Params.AIActionPreview.ExpectedDamage = ExpectedDamage;
             return true;
+        }
+
+        // What an action such as a parry adds to the circumstance bonus to Armor Class its user already has.
+        private static int GetAIAddedArmor(PlayerCharacter SpellUser, ActiveSpell PreviewSpell)
+        {
+            int CurrentBonus = Math.Max(SpellUser.ActiveSpells.GetBonus("Circumstance", "AC"), SpellUser.Combat.GetStanceArmor());
+            int BestBonus = CurrentBonus;
+            foreach (ActiveSpellModifier GivenModifier in PreviewSpell.ListModifier)
+            {
+                if (GivenModifier.Kind == "Circumstance" && GivenModifier.Value > BestBonus && BattleCondition.Listed(GivenModifier.Rolls, "AC"))
+                {
+                    BestBonus = GivenModifier.Value;
+                }
+            }
+
+            return BestBonus - CurrentBonus;
+        }
+
+        // The creatures the spell reaches, without those that ignore it for one of its traits.
+        private static List<PlayerCharacter> GetHurtCreaturesAI(CastableSpell SpellToCast, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListReachedCreature)
+        {
+            List<PlayerCharacter> ListHurtCreature = new List<PlayerCharacter>();
+            foreach (PlayerCharacter ReachedCreature in ListReachedCreature)
+            {
+                if (!SpellToCast.IsIgnoredBy(ReachedCreature, SpellCastContext))
+                {
+                    ListHurtCreature.Add(ReachedCreature);
+                }
+            }
+
+            return ListHurtCreature;
         }
 
         // The Hit Points a healing area gives back to the creatures of its user's side, less those it gives back to its foes.
@@ -366,6 +433,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     int StrikeDamage = GetAIStrikeDamage(Fight, SpellUser, SpellCastContext, MadeStrikeRules, StruckCreature);
+                    if (MadeStrikeRules.NeedsPreviousHit)
+                    {
+                        // It is made about half of the time.
+                        StrikeDamage /= 2;
+                    }
+
                     if (!HasArea)
                     {
                         StrikeDamage += AverageDamage;
@@ -482,16 +555,72 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A condition given by name, such as invisible, takes the rules of its content first, as it does when the cast gives it.
         private static bool MakesInvisible(LifeSimSpellCastContext SpellCastContext)
         {
+            return GivesFlagAI(SpellCastContext, EncounterSight.InvisibleFlag) || SpellCastContext.LastingSpell.InvisibleUntilMoveAction;
+        }
+
+        private static bool GivesFlagAI(LifeSimSpellCastContext SpellCastContext, string Flag)
+        {
             foreach (RollCondition GivenCondition in SpellCastContext.ListCondition)
             {
                 BattleCondition.Ensure(GivenCondition);
-                if (BattleCondition.Listed(GivenCondition.Flag, EncounterSight.InvisibleFlag))
+                if (BattleCondition.Listed(GivenCondition.Flag, Flag))
                 {
                     return true;
                 }
             }
 
-            return SpellCastContext.LastingSpell.InvisibleUntilMoveAction;
+            return false;
+        }
+
+        // A cast that only gives conditions by the check of its user, as a threat, is worth its chance to weaken each foe it isn't wasted on: one that ignores it for its
+        // traits or that has one of the conditions already.
+        private static void PreviewWeakeningAI(LifeSimCharacterParams Params, Skirmish Fight, CastableSpell SpellToCast, LifeSimSpellCastContext SpellCastContext,
+            List<PlayerCharacter> ListAITarget)
+        {
+            foreach (PlayerCharacter ReachedCreature in SpellToCast.GetAffectedCreatures(Fight, ListAITarget, SpellCastContext))
+            {
+                if (!Fight.Relations.IsHostile(SpellToCast.SpellUser, ReachedCreature) || SpellToCast.IsIgnoredBy(ReachedCreature, SpellCastContext)
+                    || HasGivenConditionAI(ReachedCreature, SpellCastContext))
+                {
+                    continue;
+                }
+
+                Params.AIActionPreview.ExpectedHostileTargetCount++;
+                Params.AIActionPreview.ExpectedWeakenedPercent += SpellCastContext.Outcome.UserCheck.GetAISuccessChance(ReachedCreature);
+            }
+        }
+
+        // True when the foe would have a penalty to attack the creature it attacked last, as the ally of the one that challenges it. False once such a cast affects it.
+        private static bool HindersAttacksAI(ActiveSpell PreviewSpell, PlayerCharacter Foe)
+        {
+            PlayerCharacter AttackedCreature = Foe.Combat.RoundStrikes.LastAttackedCreature;
+            if (AttackedCreature == null || Foe.ActiveSpells.IsAffectedBy(PreviewSpell.CastSpell.RelativePath))
+            {
+                return false;
+            }
+
+            foreach (ActiveSpellPenaltyAgainst GivenPenalty in PreviewSpell.ListPenaltyAgainst)
+            {
+                if (GivenPenalty.Hinders(PreviewSpell, Foe, AttackedCreature, "Attack"))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool HasGivenConditionAI(PlayerCharacter Creature, LifeSimSpellCastContext SpellCastContext)
+        {
+            foreach (RollCondition GivenCondition in SpellCastContext.ListCondition)
+            {
+                if (Creature.Combat.FindCondition(GivenCondition.Name) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The average damage the creature would not take this round once unseen: two Strikes from each hostile that detects it and reaches it with a Stride,

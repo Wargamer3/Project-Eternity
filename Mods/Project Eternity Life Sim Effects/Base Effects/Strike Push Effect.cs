@@ -45,8 +45,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Attacker = Params.BattleContext.Self;
             PlayerCharacter Target = Params.BattleContext.Opponent;
             Vector3 Away = CombatFrame.PositionSeenBy(Attacker, Target) - Attacker.Position;
-            SpellMovementStopRule StopRule = new SpellMovementStopRule(Attacker, new StrikeRoll());
-            Attacker.Combat.CombatEncounter.ForceCombatantMovement(Attacker, Target, Away, _DistanceFeet / 5, _ChoosesDistance, StopRule);
+            ShovePushSkills PushSkills = new ShovePushSkills(Attacker, true, true);
+            Attacker.Combat.CombatEncounter.ForceCombatantMovement(Attacker, Target, Away, _DistanceFeet / 5, _ChoosesDistance, PushSkills);
 
             return "Knocked away " + _DistanceFeet + " feet";
         }

@@ -123,7 +123,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Result.Target.Combat.ReleaseGrapple(Thrower);
                 if (Critical)
                 {
-                    Result.Target.Combat.Prone = true;
+                    Result.Target.Combat.KnockProne(Thrower);
                 }
 
                 int DamageSteps = Result.MovedSteps;

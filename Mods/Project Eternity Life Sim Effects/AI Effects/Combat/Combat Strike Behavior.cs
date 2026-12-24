@@ -16,6 +16,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // The share of a hostile's attack rolls, in percent, that each +1 to AC turns into misses.
         private const int ArmorMissPercent = 5;
+        // A weakened hostile attacks worse, and is as much easier to hit for the others.
+        private const int WeakenedMissPercent = ArmorMissPercent * 2;
+        // Under this chance, in percent, a threat isn't worth the breath.
+        private const int LeastWeakeningChance = 30;
 
         public CombatStrikeBehavior()
             : base("Combat Strike", 40)
@@ -128,7 +132,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
-            CharacterCapability StrikePairCapability = ChooseAIStrikePair(AITarget);
+            // A Strike that a spell on the owner would answer with as much damage isn't worth it, nor a pair of them.
+            bool AvoidsStrike = AITarget != null && StrikeWeapon != null && StrikeValueAI.AvoidsStrikeAI(Owner, AITarget, StrikeWeapon);
+            CharacterCapability StrikePairCapability = null;
+            if (!AvoidsStrike)
+            {
+                StrikePairCapability = ChooseAIStrikePair(AITarget);
+            }
+
             if (!InStrikeRange && StrikePairCapability == null)
             {
                 CombatStrikeStep HandThrow = PlanAIHandThrow(AITarget);
@@ -155,12 +166,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // After two Strikes, another one takes the full multiple attack penalty and rarely hits. It is still worth it with a weapon that lowers that penalty,
             // such as an agile one, or against a target nearly down. Otherwise the last action steps a ranged attacker out of melee or raises a shield.
-            if (Owner.Combat.StrikesThisTurn >= 2 && !StrikeValueAI.IsThirdStrikeWorthAI(Owner, StrikeWeapon, AITarget))
+            if (AvoidsStrike || (Owner.Combat.StrikesThisTurn >= 2 && !StrikeValueAI.IsThirdStrikeWorthAI(Owner, StrikeWeapon, AITarget)))
             {
                 CombatTurnStep LastStep = PlanAIStrikeFollowUp(AITarget);
                 if (LastStep == null)
                 {
-                    LastStep = PlanAIDefensiveAction(StrikeWeapon);
+                    LastStep = PlanAIDefensiveAction(AITarget, StrikeWeapon);
                 }
 
                 if (LastStep == null && !StrikeWeapon.Load.IsReady())
@@ -383,11 +394,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         /// <summary>
         /// The last action of a turn that has no worthwhile Strike left: a ranged attacker within a hostile's melee reach steps away from it; otherwise a Hide
-        /// when it beats a raised shield or a parry, otherwise the best of these. Null when none applies.
+        /// when it beats a raised shield, a parry, cover or a threat, otherwise the best of these. Null when none applies.
         /// Hidden, the owner makes the attacks of each hostile it hid from miss half the time on the DC 11 flat check: a Hide is worth half its chance to succeed.
         /// Each +1 to AC turns about 1 attack roll in 20 into a miss, and a raised shield gives +2.
         /// </summary>
-        private CombatTurnStep PlanAIDefensiveAction(Weapon StrikeWeapon)
+        private CombatTurnStep PlanAIDefensiveAction(PlayerCharacter AITarget, Weapon StrikeWeapon)
         {
             PlayerCharacter Owner = Params.Owner;
             OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
@@ -408,31 +419,117 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ShieldMissPercent = Owner.Combat.ShieldBonus * ArmorMissPercent;
             }
 
-            CharacterCapability ParryCapability = GetAICapability(RaiseWeaponEffect.Name);
-            int ParryMissPercent = 0;
-            if (ParryCapability != null)
+            CharacterCapability GuardCapability = GetAIGuardCapability();
+            int GuardMissPercent = 0;
+            if (GuardCapability != null)
             {
-                ParryMissPercent = GetAIPreview(ParryCapability, Owner).ExpectedArmorBonus * ArmorMissPercent;
+                GuardMissPercent = GetAIPreview(GuardCapability, Owner).ExpectedArmorBonus * ArmorMissPercent;
+            }
+
+            CharacterCapability WeakeningCapability = GetAIWeakeningCapability(AITarget);
+            int WeakeningMissPercent = 0;
+            if (WeakeningCapability != null)
+            {
+                WeakeningMissPercent = GetAIPreview(WeakeningCapability, AITarget).ExpectedWeakenedPercent * WeakenedMissPercent / 100;
             }
 
             CharacterCapability HideCapability = GetAICapability(EncounterHideEffect.Name);
             int HideChance = GetAIHideChance();
-            if (HideCapability != null && HideChance > 0 && HideChance / 2 > Math.Max(ShieldMissPercent, ParryMissPercent))
+            if (HideCapability != null && HideChance > 0 && HideChance / 2 > Math.Max(ShieldMissPercent, Math.Max(GuardMissPercent, WeakeningMissPercent)))
             {
                 return new CombatCapabilityStep(Owner, Encounter, HideCapability, null, null);
             }
 
-            if (CanRaiseShield && ShieldMissPercent >= ParryMissPercent)
+            if (CanRaiseShield && ShieldMissPercent >= Math.Max(GuardMissPercent, WeakeningMissPercent))
             {
                 return new CombatRaiseShieldStep(Owner, Encounter);
             }
 
-            if (ParryCapability != null)
+            if (GuardCapability != null && GuardMissPercent >= WeakeningMissPercent)
             {
-                return new CombatCapabilityStep(Owner, Encounter, ParryCapability, Owner, null);
+                return new CombatCapabilityStep(Owner, Encounter, GuardCapability, Owner, null);
+            }
+
+            if (WeakeningCapability != null)
+            {
+                return new CombatCapabilityStep(Owner, Encounter, WeakeningCapability, AITarget, null);
             }
 
             return null;
+        }
+
+        // The capability that raises the Armor Class of the owner the most until its next turn, as a parry or cover, its own or one the encounter shares. Null for none.
+        private CharacterCapability GetAIGuardCapability()
+        {
+            PlayerCharacter Owner = Params.Owner;
+            CharacterCapability BestGuard = null;
+            int BestBonus = 0;
+            foreach (CharacterCapability EncounterCapability in Owner.Combat.CombatEncounter.GetCapabilitiesInEncounter(Owner))
+            {
+                EncounterCapability.Init(Params);
+                if (!CanUseNowAI(EncounterCapability))
+                {
+                    continue;
+                }
+
+                int ArmorBonus = GetAIPreview(EncounterCapability, Owner).ExpectedArmorBonus;
+                if (ArmorBonus > BestBonus)
+                {
+                    BestBonus = ArmorBonus;
+                    BestGuard = EncounterCapability;
+                }
+            }
+
+            return BestGuard;
+        }
+
+        // The capability the most likely to weaken the target without damage, as a threat, its own or one the encounter shares. Null when none is likely enough.
+        private CharacterCapability GetAIWeakeningCapability(PlayerCharacter AITarget)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            CharacterCapability BestWeakening = null;
+            int BestPercent = LeastWeakeningChance - 1;
+            if (AITarget == null || !CanAimAt(AITarget))
+            {
+                return BestWeakening;
+            }
+
+            foreach (CharacterCapability EncounterCapability in Owner.Combat.CombatEncounter.GetCapabilitiesInEncounter(Owner))
+            {
+                EncounterCapability.Init(Params);
+                if (!CanUseNowAI(EncounterCapability))
+                {
+                    continue;
+                }
+
+                int WeakenedPercent = GetAIPreview(EncounterCapability, AITarget).ExpectedWeakenedPercent;
+                if (WeakenedPercent > BestPercent)
+                {
+                    BestPercent = WeakenedPercent;
+                    BestWeakening = EncounterCapability;
+                }
+            }
+
+            return BestWeakening;
+        }
+
+        // True when the owner has the actions for the capability and all its effects can take place.
+        private bool CanUseNowAI(CharacterCapability EncounterCapability)
+        {
+            if (Params.Owner.Combat.ActionsLeft < Params.Owner.Combat.GetDiscountedActionCost(EncounterCapability))
+            {
+                return false;
+            }
+
+            foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
+            {
+                if (!ActiveEffect.CanActivate(EncounterCapability))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -519,7 +616,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         /// <summary>
         /// The stance worth entering before striking, or null. A stance is worth it when its attack reaches the target,
-        /// or when its AI preview expects to throw a weapon at a target the current strike of the owner cannot reach.
+        /// when its AI preview expects to throw a weapon at a target the current strike of the owner cannot reach,
+        /// or when it expects to help the strike of the owner on a target within its range.
         /// </summary>
         private CharacterCapability ChooseAIStance(PlayerCharacter Target)
         {
@@ -543,7 +641,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 EncounterCapability.Init(Params);
-                if (!IsInStrikeRange(Target) && GetAIPreview(EncounterCapability, Target).ExpectedThrownWeapon != null)
+                AIActionPreview StancePreview = GetAIPreview(EncounterCapability, Target);
+                bool IsTargetInRange = IsInStrikeRange(Target);
+                if ((!IsTargetInRange && StancePreview.ExpectedThrownWeapon != null) || (IsTargetInRange && StancePreview.HelpsStrikes))
                 {
                     return EncounterCapability;
                 }

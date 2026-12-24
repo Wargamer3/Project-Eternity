@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // A resistance a spell gives a creature for a turn, which ends at the start or the end of a creature's turn, as fire eaten until the end of the turn in progress,
@@ -20,28 +17,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Amount = Amount;
             this.ExceptMaterial = ExceptMaterial;
             this.Clock = Clock;
-        }
-
-        // The resistance against the damage type, or 0 when it doesn't count against it or the damage has the excepted material.
-        public int GetResistance(string DamageType, List<string> ListStrikeMaterial)
-        {
-            if (!DamageTypeGroups.CoversAny(DamageTypes, DamageType))
-            {
-                return 0;
-            }
-
-            if (ExceptMaterial.Length > 0 && ListStrikeMaterial != null)
-            {
-                foreach (string StrikeMaterial in ListStrikeMaterial)
-                {
-                    if (string.Equals(StrikeMaterial, ExceptMaterial, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return 0;
-                    }
-                }
-            }
-
-            return Amount;
         }
     }
 }

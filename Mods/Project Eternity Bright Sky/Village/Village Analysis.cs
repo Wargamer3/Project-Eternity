@@ -1,50 +1,32 @@
 ﻿using System.Collections.Generic;
 using System.IO;
-using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// What a village has done for the future (CEditData::Analize, CEditMap::CultureAnalyze): its conditions, its requests and its culture points.
     /// </summary>
-    public abstract class VillageAnalysis
+    public class VillageAnalysis
     {
-        private static readonly int[] ArrayTree = { 7, 0x13, 0x1D, 0x23, 0x28, 0x29, 0x2A };
+        /// <summary>
+        /// The request of Sindain that brings Elder Jurak back.
+        /// </summary>
+        public const int JurakRequest = 3;
+
+        /// <summary>
+        /// The flag of the story: Mount Gundor's fire is out, and nothing burns in Heim Rada anymore.
+        /// </summary>
+        public const int FireOutFlag = 520;
 
         public readonly List<VillageCondition> ListCondition;
         public readonly List<VillageRequest> ListRequest;
         public int CulturePoint;
 
-        /// <summary>
-        /// The village of that number in geo1.cfg; ArrayConditionRequest has the request each condition stands for.
-        /// </summary>
-        protected VillageAnalysis(string Text, int VillageNumber, int[] ArrayConditionRequest)
+        public VillageAnalysis(VillageFuture Future)
         {
-            ListCondition = new List<VillageCondition>();
-            ListRequest = new List<VillageRequest>();
+            ListCondition = Future.ListCondition;
+            ListRequest = Future.ListRequest;
             CulturePoint = 0;
-            bool IsVillage = false;
-            VillageRequest ActiveRequest = null;
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(Text))
-            {
-                if (ActiveStatement.Tag == "GEO_ANALYZE")
-                {
-                    IsVillage = ActiveStatement.GetInteger(0) == VillageNumber;
-                }
-                else if (IsVillage && ActiveStatement.Tag == "CONDITION")
-                {
-                    ListCondition.Add(new VillageCondition(ActiveStatement.GetText(1), ActiveStatement.GetInteger(2), ArrayConditionRequest[ListCondition.Count]));
-                }
-                else if (IsVillage && ActiveStatement.Tag == "ANALYZE")
-                {
-                    ActiveRequest = new VillageRequest(ActiveStatement.GetText(2), ActiveStatement.GetInteger(3));
-                    ListRequest.Add(ActiveRequest);
-                }
-                else if (IsVillage && ActiveRequest != null)
-                {
-                    ActiveRequest.Read(ActiveStatement);
-                }
-            }
         }
 
         /// <summary>
@@ -79,35 +61,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 CulturePoint += GetCulturePoint(Map, ActivePart);
             }
 
-            UpdateConditions(Map, StoryEvents);
+            VillageRuleCheck Check = new VillageRuleCheck(Map, StoryEvents, CulturePoint, ListCondition);
             foreach (VillageCondition ActiveCondition in ListCondition)
             {
-                if (ActiveCondition.Request != VillageCondition.NoRequest)
+                ActiveCondition.IsMet = Check.IsKept(ActiveCondition.Rule);
+            }
+
+            // CEditData::Analyze: what a request brings back can make another one's condition true.
+            bool IsChanged = true;
+            while (IsChanged)
+            {
+                IsChanged = false;
+                foreach (VillageCondition ActiveCondition in ListCondition)
                 {
-                    ActiveCondition.IsMet = AreConditionsMet(ActiveCondition.Request);
+                    if (ActiveCondition.Rule.Kind == VillageRule.Kinds.Requests && !ActiveCondition.IsMet && AreRequestsMet(ActiveCondition.Rule))
+                    {
+                        ActiveCondition.IsMet = true;
+                        IsChanged = true;
+                    }
                 }
             }
         }
 
-        /// <summary>
-        /// The conditions that stand for no request.
-        /// </summary>
-        protected abstract void UpdateConditions(VillageMap Map, StoryEventPlayer StoryEvents);
-
-        /// <summary>
-        /// CEditData::Analyze: a request's conditions, through the requests they stand for.
-        /// </summary>
-        protected bool AreConditionsMet(int Request)
+        private bool AreRequestsMet(VillageRule Rule)
         {
-            foreach (int ConditionIndex in ListRequest[Request].ListCondition)
+            foreach (int RequestNumber in Rule.ArrayValue)
             {
-                VillageCondition ActiveCondition = ListCondition[ConditionIndex];
-                if (ActiveCondition.Request != VillageCondition.NoRequest)
-                {
-                    ActiveCondition.IsMet = AreConditionsMet(ActiveCondition.Request);
-                }
-
-                if (!ActiveCondition.IsMet)
+                if (RequestNumber != VillageRule.None && !IsRequestMet(RequestNumber))
                 {
                     return false;
                 }
@@ -179,31 +159,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return HousePoint;
-        }
-
-        protected static int GetTreeCount(VillageMap Map)
-        {
-            int TreeCount = 0;
-            foreach (int TreeNumber in ArrayTree)
-            {
-                TreeCount += Map.GetPlacedCount(TreeNumber);
-            }
-
-            return TreeCount;
-        }
-
-        protected static int GetResidentCount(VillageMap Map)
-        {
-            int ResidentCount = 0;
-            foreach (VillagePlacedPart ActivePart in Map.ListPlacedPart)
-            {
-                if (ActivePart.Part.IsHouse && ActivePart.Resident != VillagePlacedPart.NoResident)
-                {
-                    ++ResidentCount;
-                }
-            }
-
-            return ResidentCount;
         }
 
         public static int CountType(List<VillagePlacedPart> ListPlacedPart, int PartType)

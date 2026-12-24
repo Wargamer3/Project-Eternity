@@ -21,11 +21,14 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private static readonly Dictionary<string, Vector4> DicPlainValue = new Dictionary<string, Vector4>()
         {
             { "AlphaChannel", new Vector4(0, 0, 0, 1) },
+            { "BackChannel", new Vector4(0, 0, 0, 1) },
             { "BackColor", Vector4.One },
             { "BaseColor", Vector4.One },
+            { "ColorDepth", new Vector4(0, 1, 0, 0) },
             { "ColorLimit", Vector4.One },
             { "ColorScale", Vector4.One },
             { "DetailFadeChannel", new Vector4(0, 1, 0, 0) },
+            { "DetailGain", new Vector4(0, 0, 0, 1) },
             { "DetailNormalPower", Vector4.One },
             { "EdgeShine", new Vector4(2, 0, 0, 0) },
             { "FresnelBias", Vector4.One },
@@ -37,8 +40,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             { "ReflectionColor", Vector4.One },
             { "ReflectionMaskRange", new Vector4(0, 1, 0, 0) },
             { "Reflectivity", Vector4.One },
+            { "ShineColor", Vector4.One },
             { "ShineRange", new Vector4(64, 1, 0, 0) },
             { "StandingShadowColor", Vector4.One },
+            { "StrandBack", new Vector4(1, 0, 0, 0) },
             { "WaterScale", Vector4.One },
         };
 

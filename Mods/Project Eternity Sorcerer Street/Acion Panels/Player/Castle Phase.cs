@@ -69,6 +69,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Fluctuation = Total - BasicBonus - TerritoryBonus - SymbolBonus;
             ActivePlayer.Gold += Total;
             Map.ActivateLapBonusEnchants(ActivePlayer, Total);
+            Map.ActivateLapBonusCreatures(ActivePlayer);
             ActivePlayer.ListPassedCheckpoint.Clear();
             Map.UpdateTotalMagic();
 

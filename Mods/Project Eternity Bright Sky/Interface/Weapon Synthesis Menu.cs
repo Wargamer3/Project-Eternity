@@ -106,7 +106,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<string> ListTargetName;
 
         private PartyBag Bag;
-        private ActionPartyMember Member;
+        private readonly DarkCloud2PartyGoods Goods;
         private OwnedWeapon ActiveWeapon;
         private DarkCloud2ItemInfo ActiveInfo;
         private PartyBagSlot ActiveSlot;
@@ -189,7 +189,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         public WeaponSynthesisMenu(GraphicsDevice Device, BrightSky2Interface Interface, ActionItemMenu ItemMenu, ActionCommandWindow Window, MenuMessageBank Messages,
-            IMonsterBoxOwner Owner, DarkCloud2ItemTable ItemTable, MonsterKillCounts KillCounts, CharacterModel BuildUpModel, List<string> ListLoadError)
+            IMonsterBoxOwner Owner, DarkCloud2ItemTable ItemTable, DarkCloud2PartyGoods Goods, MonsterKillCounts KillCounts, CharacterModel BuildUpModel,
+            List<string> ListLoadError)
         {
             this.Interface = Interface;
             this.ItemMenu = ItemMenu;
@@ -197,6 +198,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Messages = Messages;
             this.Owner = Owner;
             this.ItemTable = ItemTable;
+            this.Goods = Goods;
             this.KillCounts = KillCounts;
             this.BuildUpModel = BuildUpModel;
             Painter = new MenuFormPainter(Interface, ItemMenu.Layout);
@@ -249,10 +251,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// ITEM_MENU_COMMAND_SPECTRUMIZE on a weapon of the bag or on an item pile (the other null): a pile asks how many first.
         /// </summary>
-        public void OpenSpectrumize(PartyBag NewBag, ActionPartyMember NewMember, OwnedWeapon NewWeapon, DarkCloud2ItemInfo NewInfo, PartyBagSlot NewSlot)
+        public void OpenSpectrumize(PartyBag NewBag, OwnedWeapon NewWeapon, DarkCloud2ItemInfo NewInfo, PartyBagSlot NewSlot)
         {
             Bag = NewBag;
-            Member = NewMember;
             ActiveWeapon = NewWeapon;
             ActiveInfo = NewInfo;
             ActiveSlot = NewSlot;
@@ -321,10 +322,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// CheckSpectolFusion: the Synth Sphere of the pile put on a weapon, of the bag or in the lens.
         /// </summary>
-        public void OpenFusion(PartyBag NewBag, ActionPartyMember NewMember, PartyBagSlot SphereSlot, OwnedWeapon Target, bool IsTargetInBag)
+        public void OpenFusion(PartyBag NewBag, PartyBagSlot SphereSlot, OwnedWeapon Target, bool IsTargetInBag)
         {
             Bag = NewBag;
-            Member = NewMember;
             ActiveWeapon = Target;
             ActiveSlot = SphereSlot;
             this.IsTargetInBag = IsTargetInBag;
@@ -364,9 +364,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// NextModeBuildUpInfo: what the weapon can become, named only once it is strong enough.
         /// </summary>
-        public void OpenBuildUp(ActionPartyMember NewMember, OwnedWeapon Source, List<Weapon> ListNewTarget)
+        public void OpenBuildUp(OwnedWeapon Source, List<Weapon> ListNewTarget)
         {
-            Member = NewMember;
             ActiveWeapon = Source;
             ListTarget = ListNewTarget;
             Fusion = null;
@@ -598,7 +597,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (ActiveWeapon != null)
             {
-                return Member.ListBagWeapon.IndexOf(ActiveWeapon);
+                return Goods.GetBagWeapons().IndexOf(ActiveWeapon);
             }
 
             return GetSlotEntry(Array.IndexOf(Bag.ArraySlot, ActiveSlot));
@@ -606,7 +605,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private int GetSlotEntry(int SlotIndex)
         {
-            return Member.ListBagWeapon.Count + ActionItemMenu.GetBoardItems(Bag).IndexOf(SlotIndex);
+            return Goods.GetBagWeapons().Count + ActionItemMenu.GetBoardItems(Bag).IndexOf(SlotIndex);
         }
 
         private Vector2 GetCellMiddle(int Entry)
@@ -659,8 +658,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (ActiveWeapon != null)
             {
-                Member.ListBagWeapon.Remove(ActiveWeapon);
-                --Bag.WeaponCount;
+                Goods.RemoveWeapon(ActiveWeapon);
                 SphereSlot = Bag.GetEmptySlot();
                 if (ItemMenu.StatusWeapon == ActiveWeapon)
                 {
@@ -710,7 +708,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Effect.Place = LensPlace;
             if (IsTargetInBag)
             {
-                Effect.Place = ItemMenu.GetCell(Member.ListBagWeapon.IndexOf(ActiveWeapon)) + new Vector2(CellIconShift, CellIconShift);
+                Effect.Place = ItemMenu.GetCell(Goods.GetBagWeapons().IndexOf(ActiveWeapon)) + new Vector2(CellIconShift, CellIconShift);
             }
         }
 
@@ -838,7 +836,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Mode == Modes.BuildingUp && BuildUpModel != null && BuildUpMotion != null)
             {
                 BuildUpMotion.Pose(BuildUpModel);
-                Stage.DrawEffect(Device, gameTime, ModelEffect, BuildUpModel);
+                Stage.DrawEffect(Device, gameTime, ModelEffect, BuildUpModel, ItemMenuStage.BuildUpScale);
             }
         }
 

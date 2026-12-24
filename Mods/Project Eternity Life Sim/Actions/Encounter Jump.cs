@@ -24,10 +24,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public abstract class EncounterJumpStrike
     {
         public readonly bool CanEndInAir;
+        // How many Strikes the jump gives. A single one is made where it ends. Several can each be made at any point of it, and count toward the multiple attack penalty once
+        // all are made.
+        public readonly int StrikeCount;
 
         protected EncounterJumpStrike(bool CanEndInAir)
+            : this(CanEndInAir, 1)
+        {
+        }
+
+        protected EncounterJumpStrike(bool CanEndInAir, int StrikeCount)
         {
             this.CanEndInAir = CanEndInAir;
+            this.StrikeCount = StrikeCount;
         }
 
         public abstract Weapon GetAttack(OverworldEncounter Encounter, PlayerCharacter Character, PlayerCharacter Target);

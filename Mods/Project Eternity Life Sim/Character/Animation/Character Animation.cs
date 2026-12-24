@@ -215,11 +215,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 // The roster importer exports a standard standing body at 35.42 model units tall.
                 const float RosterReferenceHeight = 35.42f;
+                if (!HasHumanSkeleton())
+                {
+                    // The body of a creature is exported as a Medium one of its shape, long or tall, and serves creatures of every size.
+                    BodyScale = GetSizeHeight(Character.CreatureSize.GetSize()) / RosterReferenceHeight;
+                    return;
+                }
+
                 BodyScale = PhysicsManager.CharacterLength / RosterReferenceHeight;
                 // It is drawn at the height of its own size, and grows from there with the spells that make it bigger.
                 CharacterAncestry.CharacterSizes OwnSize = Character.CreatureSize.GetOwnSize();
                 BodyScale *= GetSizeHeight(Character.ActiveSpells.GetGrownSize(OwnSize)) / GetSizeHeight(OwnSize);
             }
+        }
+
+        // False for the body of a creature of another shape. It has no feet to plant and no hands to pose or to fill, so it only plays its clips.
+        public bool HasHumanSkeleton()
+        {
+            return LadderHips >= 0;
         }
 
         // The body the character wears takes its new size. One still being read takes it once the character wears it.
@@ -341,6 +354,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PosedYaw = ThirdPersonRig.YawOf(Character.RotationMatrix);
                 double PreviousSeconds = BodyModel.AnimationSeconds;
                 BodyModel.Update(gameTime);
+                if (!HasHumanSkeleton())
+                {
+                    CreatureSteps.FollowGround(BodyModel, PreviousSeconds, gameTime.ElapsedGameTime.TotalSeconds, GroundSpeed / BodyScale);
+                    EaseCombatTransition(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                    return;
+                }
+
                 Leap.PoseClip();
                 if (LadderDescending && PlayingLadderClip())
                 {
@@ -1110,9 +1130,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The weapons drawn in hand: the one of the strike being played, then the main and other hand's weapons that have a model,
         // one per hand bone, with the shield's hand left to the shield. A bow is alone, as the other hand draws its string. A weapon thrown is drawn where it flies.
+        // The body of a creature is modeled with the weapon it has.
         public void CopyShownWeapons(List<Weapon> ListShownWeapon, WeaponVisual Shield)
         {
             ListShownWeapon.Clear();
+            if (!HasHumanSkeleton())
+            {
+                return;
+            }
+
             if (StrikeClipWeapon != null && IsPlayingCombatClip(StrikeClip))
             {
                 AddShownWeapon(ListShownWeapon, StrikeClipWeapon, Shield);

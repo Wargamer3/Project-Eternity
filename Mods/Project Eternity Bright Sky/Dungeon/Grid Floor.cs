@@ -127,6 +127,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private readonly Dictionary<string, PlacedPartModel> DicPlacedByPiece;
         private readonly Dictionary<string, GridRoomPart> DicRoomPart;
+        private readonly Dictionary<string, GridPartLight> DicPartLightByName;
+        public readonly GridFloorLights Lights;
 
         /// <summary>
         /// The names of the parts the scripts can hold, whose places in the list are the parts' numbers (EVENT_DATA_MAP_PARTS_NO).
@@ -162,7 +164,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private readonly Dictionary<string, Dictionary<int, ModelMaterialSample>> DicSharedSampleByPath;
         private readonly List<string> ListColoredModelPath;
-        private readonly float ShownDistance;
+        public readonly float ShownDistance;
 
         /// <summary>
         /// What Palm Brinks shows of its districts, none in another map.
@@ -241,7 +243,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// A finished map: the parts it places itself (MAP_PARTS), its own event boxes, sounds and moving frames, and the event boxes of
         /// the .cfg beside it when it has one.
         /// </summary>
-        public GridFloor(GraphicsDevice g, ContentManager Content, FinishedRoom Room, int FloorNumber, float Hour, GridRoomScript RoomScript,
+        public GridFloor(GraphicsDevice g, ContentManager Content, FinishedRoom Room, int Chapter, int FloorNumber, float Hour, GridRoomScript RoomScript,
             Dictionary<string, Animated3DModel> DicModelByPath, Dictionary<string, DungeonCollisionMesh> DicMeshByPath,
             Dictionary<string, GridMapTextures> DicTexturesByPath)
             : this(g, Content, Room.Folder, Room.Name, RoomScript, new GridFloorGenerator(GridPartsTable.CreatePartsInfo(), RoomScript, 0, FloorNumber,
@@ -252,7 +254,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Collision = new DungeonCollision(Origin, Origin, RoomCellSize, Room.CellCount, Room.CellCount);
             Collision.IsGroundTwoSided = true;
             CameraCollision = new DungeonCollision(Origin, Origin, RoomCellSize, Room.CellCount, Room.CellCount);
-            if (Room.AddedMapName != string.Empty)
+            if (TownRoom.IsIxionInPlaceOfTrain(Room, Chapter))
+            {
+                AddMap(TownRoom.IxionFolder, TownRoom.IxionName);
+            }
+            else if (Room.AddedMapName != string.Empty)
             {
                 AddMap(Room.AddedMapFolder, Room.AddedMapName);
             }
@@ -351,6 +357,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicTriangleByPiece = new Dictionary<string, List<CollisionTriangle>>();
             DicPlacedByPiece = new Dictionary<string, PlacedPartModel>();
             DicRoomPart = new Dictionary<string, GridRoomPart>();
+            DicPartLightByName = new Dictionary<string, GridPartLight>();
             ListRoomPartName = new List<string>();
             ListCharacterPiece = new List<GridRoomPiece>();
             ListAnimation = new List<GridMapAnimation>();
@@ -372,6 +379,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Generator = Generator;
 
             Map = ReadMap(FloorFolder, FloorName);
+            Lights = new GridFloorLights(Map);
             SkyPath = FloorFolder + "/" + FloorName + BrightSky2Content.SkyExtension;
             this.Hour = Map.GetShownHour(Hour);
             CurrentHour = this.Hour;
@@ -483,6 +491,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DicRoomPart.Add(PlacedPart.Name, RoomPart);
+            DicPartLightByName.Add(PlacedPart.Name, Lights.AddPart(ActiveTemplate, PlacedPart.Name, RoomPart, Matrix.Identity));
             ListRoomPartName.Add(PlacedPart.Name);
             foreach (GridMapPiece ActivePiece in ActiveTemplate.ListPiece)
             {
@@ -633,6 +642,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void StepTextures()
         {
+            Lights.Step();
             foreach (string ActivePath in ListTexturesPath)
             {
                 DicTexturesByPath[ActivePath].Step();
@@ -904,6 +914,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 PlacedModel = new PlacedPartModel(PieceModel, RoomPiece.GetWorld(), RoomPiece.Part.Position);
                 SetPlacedSamples(PlacedModel, ModelPath, RoomPiece.Piece);
+                LightPiece(PlacedModel, DicPartLightByName[RoomPiece.Part.Name], RoomPiece.Piece);
                 DicPlacedByPiece.Add(PieceKey, PlacedModel);
                 ListPlacedModel.Add(PlacedModel);
                 if (Districts != null)
@@ -1032,6 +1043,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EditPart.IsShown = false;
             PlaceRoomPart(EditPart);
             DicRoomPart.Remove(PlacedName);
+            Lights.ListPart.Remove(DicPartLightByName[PlacedName]);
+            DicPartLightByName.Remove(PlacedName);
             ListRoomPartName.Remove(PlacedName);
             foreach (GridRoomPiece ActivePiece in EditPart.ListPiece)
             {
@@ -1227,11 +1240,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            GridMapPointLight PointLight = Map.GetPointLight(EventName);
-            if (PartName == string.Empty && PointLight != null)
-            {
-                PointLight.IsShown = IsShown;
-            }
+            Lights.ShowPoint(PartName, EventName, IsShown);
         }
 
         /// <summary>
@@ -1394,6 +1403,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            GridPartLight PartLight;
+            if (!DicPartLightByName.TryGetValue(PlacedName, out PartLight))
+            {
+                PartLight = Lights.AddPart(ActiveTemplate, PlacedName, null, PartWorld);
+            }
+
             foreach (GridMapEvent ActiveEvent in ActiveTemplate.ListEvent)
             {
                 ListEvent.Add(new GridPlacedEvent(ActiveEvent, ActiveEvent.Local * PartWorld, PlacedName, Column, Row));
@@ -1433,6 +1448,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         PlacedPartModel NewPlacedModel = new PlacedPartModel(PieceModel, World, PartWorld.Translation);
                         SetPlacedSamples(NewPlacedModel, ModelPath, ActivePiece);
+                        LightPiece(NewPlacedModel, PartLight, ActivePiece);
                         ListPlacedModel.Add(NewPlacedModel);
                         if (PlacedName != string.Empty)
                         {
@@ -1457,6 +1473,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                 }
             }
+        }
+
+        private static void LightPiece(PlacedPartModel PieceModel, GridPartLight PartLight, GridMapPiece Piece)
+        {
+            PartLight.AddBounds(ModelBounds.Get(PieceModel.Model).GetPlaced(Piece.Local));
+            PieceModel.SetPieceLight(new GridPieceLight(PartLight));
         }
 
         /// <summary>
@@ -1671,6 +1693,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ModelRoot Root = LoadModelRoot(ModelPath);
             GridMapTextures MapTextures = GetTextures(ModelPath);
             MapTextures.SetMaterialBlends(Root);
+            TownModelLight.AddBackFaces(Root);
             PartModel = new Animated3DModel(g, Content, Root, BrightSkyModelMetadata.Instance, null);
             MapTextures.Dress(PartModel, Root);
             ModelSubtraction.Add(PartModel, Root);
@@ -1908,6 +1931,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     PlacedPartModel PieceView = new PlacedPartModel(PieceModel, ActivePiece.Local, Vector3.Zero);
                     PieceView.DicMaterialSample = GetPieceSamples(PieceModel, ModelPath, ActivePiece, null, Light);
+                    PieceView.SetPieceLight(new GridPieceLight(Lights.BareLight));
                     ListTemplateModel.Add(PieceView);
                 }
             }
@@ -1986,6 +2010,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Vector3 ViewCenter)
         {
+            Lights.StartPicture();
             ListBlendedModel.Clear();
             ListSubtractedModel.Clear();
             foreach (PlacedPartModel ActiveGroundModel in ListGroundModel)

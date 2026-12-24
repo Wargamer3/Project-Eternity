@@ -112,7 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         };
                     }
                     W.Write((byte)D.Purpose);
-                    W.Write(D.Theme);
+                    W.Write(D.TileStyle);
                     W.Write(D.Elevation);
                 }
         
@@ -353,7 +353,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Rectangle B = new Rectangle(R.ReadInt32(), R.ReadInt32(), R.ReadInt32(), R.ReadInt32());
                     F.Rooms.Add(B);
-                    F.RoomDetails.Add(new DungeonRoom { Bounds = B, Purpose = (DungeonPurpose)R.ReadByte(), Theme = R.ReadInt32(), Elevation = R.ReadInt32() });
+                    F.RoomDetails.Add(new DungeonRoom { Bounds = B, Purpose = (DungeonPurpose)R.ReadByte(), TileStyle = R.ReadInt32(), Elevation = R.ReadInt32() });
                 }
         
                 int Links = R.ReadInt32();
@@ -386,7 +386,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     F.Spawns.Add(S);
                 }
         
-        
+                Run.GiveThemes(F);
                 Run.Floors.Add(F.Index, F);
             }
         

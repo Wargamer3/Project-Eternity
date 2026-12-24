@@ -189,7 +189,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             ReadProfileAndRecords(ProfileReader);
         }
 
-        public void SaveLocally()
+        public virtual void SaveLocally()
         {
             Directory.CreateDirectory(ProjectEternity.Core.ContentPaths.GetUserPath("User data/Profiles/" + SaveFileFolder));
             FileStream FS = new FileStream(ProjectEternity.Core.ContentPaths.GetUserPath("User data/Profiles/" + SaveFileFolder + Name + ".bin"), FileMode.Create, FileAccess.Write);

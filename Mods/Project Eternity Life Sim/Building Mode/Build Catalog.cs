@@ -151,12 +151,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Item(CatalogPage.Miscellaneous, "Clock", 50, "It tells the time. That is all.", 0, 0, 0, 0, 1, new Vector3(0.85f, 0.8f, 0.7f)),
                 Item(CatalogPage.Miscellaneous, "Laundry Basket", 40, "Clothes wait here.", 0, 0, 0, 1, 0, new Vector3(0.55f, 0.6f, 0.7f)),
                 Item(CatalogPage.Miscellaneous, "Combat Dummy", 80, "A practice target. A character can strike it.", 0, 0, 0, 0, 0, new Vector3(0.72f, 0.2f, 0.18f), null, 0f, 0.5f, 0.5f, 0.9f),
-                Item(CatalogPage.Miscellaneous, "Dungeon Gate", 0, "The stair down into the dungeon.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Half Stair.glb", .313f, 1.25f, .963f, .391f),
+                Item(CatalogPage.Miscellaneous, "Dungeon Gate", 0, "A doorway between two fires, over the steps down into the dungeon.", 0, 0, 0, 0, 1, new Vector3(0.42f, 0.4f, 0.37f),
+                    "Content/Life Sim/Assets/Models/Dungeon Entrance/Dungeon Entrance.glb", 4.65f, 3.72f, 4.34f, 4.65f),
                 Item(CatalogPage.Miscellaneous, DungeonStairs.ExitName, 0, "The stair out of the dungeon.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs 1.glb", 1f, 1.6f, 2.08f, 3.29f),
                 Item(CatalogPage.Miscellaneous, DungeonStairs.UpName, 0, "The stairs to the floor above.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs 1.glb", 1f, 1.6f, 2.08f, 3.29f),
-                Item(CatalogPage.Miscellaneous, DungeonStairs.DownName, 0, "The stairs to the floor below, seen from the top.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs 1.glb", .409f, 1.5f, 1.5f, .9f,
+                Item(CatalogPage.Miscellaneous, DungeonStairs.DownName, 0, "The stairs to the floor below, seen from the top.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs Down 1.glb", .6f, 1.5f, 1.5f, .9f,
                     new Vector3(0f, -1f, 0f)),
                 Item(CatalogPage.Miscellaneous, DungeonKit.ChestName, 0, "It may hold gold and more.", 0, 0, 0, 0, 1, new Vector3(0.45f, 0.32f, 0.2f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Chest Closed 1.glb", .573f, 1f, .61f, .573f),
+                DungeonItem("Crypt Tomb A", "Dungeon Crypt/Crypt Tomb 1", 220, "A stone tomb under a rounded lid.", 2.1f, 0.769f, 0.528f, PlaceRule.Floor),
+                DungeonItem("Crypt Tomb B", "Dungeon Crypt/Crypt Tomb 2", 220, "A stone tomb under a flat lid.", 2.1f, 0.791f, 0.576f, PlaceRule.Floor),
+                DungeonItem("Crypt Angel", "Dungeon Crypt/Crypt Angel", 380, "A stone angel that weeps over a grave.", 1.166f, 1.402f, 1.75f, PlaceRule.Floor),
+                DungeonItem("Crypt Urn", "Dungeon Crypt/Crypt Urn", 90, "A stone urn on a tall foot.", 0.671f, 0.671f, 1.05f, PlaceRule.Floor),
+                DungeonItem("Cavern Teal Crystals", "Dungeon Cavern/Cavern Teal Crystals", 160, "Crystals that shine out of a wall.", 0.95f, 0.6f, 0.88f, PlaceRule.Wall),
+                DungeonItem("Cavern Violet Crystals", "Dungeon Cavern/Cavern Violet Crystals", 160, "Crystals that shine out of a wall.", 0.95f, 0.6f, 0.88f, PlaceRule.Wall),
+                DungeonItem("Cavern Stalagmites A", "Dungeon Cavern/Cavern Stalagmites 1", 20, "Spires of dripstone.", 0.9f, 0.9f, 1.318f, PlaceRule.Floor),
+                DungeonItem("Cavern Stalagmites B", "Dungeon Cavern/Cavern Stalagmites 2", 20, "Spires of dripstone.", 0.95f, 0.95f, 1.55f, PlaceRule.Floor),
+                DungeonItem("Cavern Boulders A", "Dungeon Cavern/Cavern Boulders 1", 20, "Fallen rocks.", 1.3f, 0.9f, 0.7f, PlaceRule.Floor),
+                DungeonItem("Cavern Boulders B", "Dungeon Cavern/Cavern Boulders 2", 20, "Fallen rocks.", 1.3f, 0.9f, 0.65f, PlaceRule.Floor),
+                DungeonItem("Cavern Mushrooms", "Dungeon Cavern/Cavern Mushrooms", 40, "Tall mushrooms whose gills glow.", 0.8f, 0.8f, 0.895f, PlaceRule.Floor),
+                DungeonItem("Temple Serpent", "Dungeon Temple/Temple Serpent", 420, "The feathered serpent, in carved sandstone.", 1.42f, 1.195f, 1.452f, PlaceRule.Floor),
+                DungeonItem("Temple Mask", "Dungeon Temple/Temple Mask", 420, "The face of an old god, in carved sandstone.", 1.4f, 1.134f, 1.471f, PlaceRule.Floor),
+                DungeonItem("Temple Jars", "Dungeon Temple/Temple Jars", 70, "Two clay jars with a band of glyphs.", 0.944f, 0.671f, 0.97f, PlaceRule.Floor),
+                DungeonItem("Temple Fire Bowl", "Dungeon Temple/Temple Fire Bowl", 120, "A bronze bowl of embers on a stone bracket.", 0.57f, 0.54f, 0.42f, PlaceRule.Wall),
                 Item(CatalogPage.Miscellaneous, "Tent", 120, "A camp bed. Sleep here and the rest still counts.", 4, 0, 0, 0, 0, new Vector3(0.45f, 0.42f, 0.28f)),
                 Item(CatalogPage.Hobby, "Garden Plot", 60, "A patch of soil for herbs and vegetables.", 0, 2, 0, 0, 1, new Vector3(0.35f, 0.45f, 0.22f)),
                 Item(CatalogPage.Hobby, "Fishing Spot", 80, "A place to sit and fish.", 0, 2, 1, 0, 0, new Vector3(0.3f, 0.45f, 0.62f)),
@@ -929,6 +945,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AnimatedLight("Hearthvale Wall Torch", "Hearthvale Torch Flame");
             AnimatedLight("Hearthvale Wall Brazier", "Hearthvale Brazier Fire");
             AnimatedLight("Hearthvale Campfire", "Hearthvale Campfire Fire");
+            AnimatedLight("Temple Fire Bowl", "Hearthvale Brazier Fire");
+            AnimatedLight("Dungeon Gate", "Hearthvale Brazier Fire");
+            Find("Cavern Teal Crystals").HasPointLight = true;
+            Find("Cavern Violet Crystals").HasPointLight = true;
             MountAt("Tavern Deer Mount", 1.0f);
             MountAt("Tavern Notice Board", .6f);
             MountAt("Tavern Wall Notices", .7f);
@@ -942,6 +962,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MountAt("Hearthvale Wall Candle", 1.2f);
             MountAt("Hearthvale Wall Lantern", 1.35f);
             MountAt("Hearthvale Wall Torch", 1.35f);
+            MountAt("Temple Fire Bowl", 1.35f);
+            MountAt("Cavern Teal Crystals", 0.9f);
+            MountAt("Cavern Violet Crystals", 0.9f);
             MountAt("Curtains", 0f);
             MountAt("Double Curtains", 0f);
             MountAt("Small Shelf 1", 1.2f);
@@ -1100,6 +1123,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Tag("Materials, Sets/Hearthvale", "Hearthvale Plank Sample Wall Trim", "Hearthvale Plank Sample Angled Trim", "Hearthvale Plank A 3m Bar Trim", "Hearthvale Plank A 1.2m Angled Trim");
             Tag("Outdoor/Backdrop, Sets/Medieval Tavern", "Tavern Mountain Backdrop", "Tavern Fog", "Tavern Fog Bank");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Dungeon Gate", DungeonStairs.ExitName, DungeonStairs.UpName, DungeonStairs.DownName, DungeonKit.ChestName);
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Crypt Tomb A", "Crypt Tomb B", "Crypt Angel", "Crypt Urn", "Temple Serpent", "Temple Mask", "Temple Jars");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Cavern Stalagmites A", "Cavern Stalagmites B", "Cavern Boulders A", "Cavern Boulders B", "Cavern Mushrooms");
+            Tag("Lighting/Wall, Sets/Dungeon", "Cavern Teal Crystals", "Cavern Violet Crystals", "Temple Fire Bowl");
             Tag("Outdoor/Camp and dungeon, Sets/Modern", "Tent");
             Tag("Outdoor/Ground, Sets/Medieval Tavern", "Tavern Stone Path", "Tavern Ground Debris 1", "Tavern Ground Debris 2", "Tavern Ground Debris 3", "Tavern Ground Debris 4");
             Tag("Outdoor/Ground, Sets/Medieval Tavern", "Tavern Ground Stone");
@@ -1865,6 +1891,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             return Item(Page, Name, Price, Description, Comfort, 0, 0, 0, 1, new Vector3(.55f, .36f, .23f),
                 TavernModels + Name + ".glb", ModelMeters, Span, Depth, Rise, Vector3.Zero, Rule);
+        }
+
+        static CatalogItem DungeonItem(string Name, string ModelName, int Price, string Description, float Span, float Depth, float Rise, PlaceRule Rule)
+        {
+            return Item(CatalogPage.Decorative, Name, Price, Description, 0, 0, 0, 0, 0, new Vector3(.42f, .4f, .37f), "Content/Life Sim/Assets/Models/" + ModelName + ".glb",
+                Rise, Span, Depth, Rise, Vector3.Zero, Rule);
         }
 
         // Cave and tomb dressing. Formations authored at landscape size are scaled to fit a dug cavern; solid pieces collide with boxes read from the model.

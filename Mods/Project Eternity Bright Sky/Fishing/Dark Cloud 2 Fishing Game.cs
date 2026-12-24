@@ -164,6 +164,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int CaughtMessage = 13;
         private const int PointsMessage = 2001;
         private const int GoalMessage = 2002;
+
+        /// <summary>
+        /// How hard and how long the pad shakes for the fish at the bait, the bite, and the fight by what the rod does; the small motor when the
+        /// line's tension rises faster than StrainRate.
+        /// </summary>
+        private const int NibbleVibration = 0x50;
+        private const int NibbleVibrationTime = 10;
+        private const int BiteVibration = 0x96;
+        private const int LineVibrationTime = 4;
+        private const int HookVibrationTime = 5;
+        private const int PushedVibration = 0xDC;
+        private const int ReleasedVibration = 0x64;
+        private const float StrainRate = 0.001f;
         private static readonly Vector2 NoticeAnchor = new Vector2(0.5f, 0.83f);
 
         public readonly DarkCloud2FishingLine Line;
@@ -178,6 +191,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly MenuMessageBank Messages;
         private readonly ActionFloorTask FloorTask;
         private readonly Random FishingRandom;
+        private readonly PadVibration Vibration;
         public readonly DarkCloud2FishingPad Pad;
 
         public ActionCharacter Player;
@@ -272,8 +286,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool IsSwampFish;
 
         public DarkCloud2FishingGame(GridFloorCamera Camera, ActionSounds Sounds, ActionMusic Music, PartyBag Bag, DarkCloud2ItemTable ItemTable,
-            MenuMessageBank Messages, ActionFloorTask FloorTask, ActionCommandWindow Notice, List<string> ListLoadError)
+            MenuMessageBank Messages, ActionFloorTask FloorTask, ActionCommandWindow Notice, PadVibration Vibration, List<string> ListLoadError)
         {
+            this.Vibration = Vibration;
             this.Camera = Camera;
             this.Sounds = Sounds;
             this.Music = Music;
@@ -845,6 +860,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 EndZoom();
                 IsBiteShown = false;
+                Vibration.Set(PadVibration.Motors.Small, 1, HookVibrationTime);
                 StartBattle();
                 return;
             }
@@ -977,6 +993,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (NibbleTicks <= 0)
                     {
                         Line.PullHook(2f + 5f * (float)FishingRandom.NextDouble());
+                        Vibration.Set(PadVibration.Motors.Large, NibbleVibration, NibbleVibrationTime);
                         NibbleTicks = FishingRandom.Next(10) + 5;
                         ShowRipple(Line.FloatPosition, 0.6f);
                     }
@@ -1000,6 +1017,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool StepHook(bool IsHookPulled)
         {
             IsBiteShown = true;
+            Vibration.Set(PadVibration.Motors.Large, BiteVibration, LineVibrationTime);
             if (IsHookPulled)
             {
                 return true;
@@ -1276,18 +1294,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Fish.Vigour -= 0.15f * Rod.StrengthAbility / DarkCloud2FishingRod.AbilityLimit;
             }
 
+            int LineVibration = BiteVibration;
             switch (RodPush)
             {
                 case RodPushes.None:
                     Fish.Vigour += Fish.VigourRecovery;
+                    if (Rate < 0f)
+                    {
+                        LineVibration = 0;
+                    }
+
                     break;
 
                 case RodPushes.Pushed:
+                    LineVibration = PushedVibration;
                     Rate += 0.03f * Pull;
                     Fish.Vigour -= 0.02f;
                     break;
 
                 case RodPushes.Released:
+                    LineVibration = ReleasedVibration;
                     Rate -= 0.008f;
                     break;
             }
@@ -1300,6 +1326,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Fish.Vigour = MathHelper.Clamp(Fish.Vigour, -1f, 1f);
             LowestTension = Math.Min(1f, LowestTension + 0.0001f);
             Tension = MathHelper.Clamp(Tension + Rate, LowestTension, 1f);
+            Vibration.Set(PadVibration.Motors.Large, LineVibration, LineVibrationTime);
+            int StrainVibration = 0;
+            if (Rate > StrainRate)
+            {
+                StrainVibration = 1;
+            }
+
+            Vibration.Set(PadVibration.Motors.Small, StrainVibration, LineVibrationTime);
             if (Tension > HighTension && TensionSoundWait == 0)
             {
                 PlaySound(SoundTension);

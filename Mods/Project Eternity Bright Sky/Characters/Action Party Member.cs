@@ -11,7 +11,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class ActionPartyMember
     {
-        public readonly PlayerCharacter Character;
+        /// <summary>
+        /// The character with the motions of the weapon in its main hand (GetMainCharaModelName).
+        /// </summary>
+        public PlayerCharacter Character;
+
+        /// <summary>
+        /// The character with its first motions, which the scenes play whatever its weapon.
+        /// </summary>
+        public readonly PlayerCharacter SceneCharacter;
+
+        /// <summary>
+        /// The character with the motions of each other kind of main weapon, by the weapon's action code.
+        /// </summary>
+        public readonly Dictionary<int, PlayerCharacter> DicCharacterByActionCode;
+
         /// <summary>
         /// The character's model; the ridepod's changes with the legs fitted.
         /// </summary>
@@ -103,6 +117,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public ActionPartyMember(PlayerCharacter Character, CharacterModel Model, MonsterScript ActionScript)
         {
             this.Character = Character;
+            SceneCharacter = Character;
+            DicCharacterByActionCode = new Dictionary<int, PlayerCharacter>();
             this.Model = Model;
             this.ActionScript = ActionScript;
             ListBagWeapon = new List<OwnedWeapon>();
@@ -129,6 +145,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 SubWeaponFileStart = SubWeaponName.Substring(0, NameStart);
             }
+        }
+
+        /// <summary>
+        /// The character with the motions of the weapon now in its main hand.
+        /// </summary>
+        public PlayerCharacter GetWeaponCharacter()
+        {
+            PlayerCharacter WeaponCharacter;
+            if (HeldMainWeapon != null && DicCharacterByActionCode.TryGetValue(HeldMainWeapon.Definition.ActionCode, out WeaponCharacter))
+            {
+                return WeaponCharacter;
+            }
+
+            return SceneCharacter;
         }
 
         /// <summary>

@@ -29,6 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool DamageReceivedIgnoreLandBonus;
         public int DamageReceived;
         public long AttackDamageReceived;
+        public long NormalAttackDamageReceived;//Damage taken from every attack of the battle, except scrolls and reflected damage
         public int DamageNeutralizedByOpponent;
         public bool AttackWasNeutralized;
         public int DamageReflectedByOpponent;
@@ -78,6 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DamageReceivedIgnoreLandBonus = false;
             DamageReceived = -1;
             AttackDamageReceived = 0;
+            NormalAttackDamageReceived = 0;
             DamageNeutralizedByOpponent = -1;
             AttackWasNeutralized = false;
             DamageReflectedByOpponent = -1;
@@ -121,6 +123,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void ReceiveDamage(int Damage)
         {
+            if (Creature.GetCurrentAbilities(EffectActivationPhases.Battle).BattleDamageProtection)
+            {
+                return;
+            }
+
             if (DamageReceivedIgnoreLandBonus)
             {
                 LandHP = 0;

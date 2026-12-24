@@ -16,7 +16,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public enum CardDestroyTypes { All, Random, Specific, SameAsDefeated, DuplicateGlobal, SelectedCopiesGlobal, OpponentItemGlobal, MostExpensive }
 
-        public enum CardTypes { All, Creature, Item, Armor, Weapon, Scroll, Tool, Spell, NonCreature }
+        public enum CardTypes { All, Creature, Item, Armor, Weapon, Scroll, Tool, Spell, NonCreature, EnchantmentSpell }
 
         public enum CardLocations { Hand, Book, Both }
 
@@ -608,6 +608,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case CardTypes.Spell:
                     return CardToDestroy is SpellCard;
+
+                case CardTypes.EnchantmentSpell:
+                    return CardToDestroy.IsSpellOfType(SpellCard.SpellTypes.SingleEnchant) || CardToDestroy.IsSpellOfType(SpellCard.SpellTypes.MultiEnchant);
 
                 case CardTypes.NonCreature:
                     return !(CardToDestroy is CreatureCard);

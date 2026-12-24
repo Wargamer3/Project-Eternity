@@ -31,7 +31,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 Depth = Math.Min(Depth, TargetDistance);
             }
 
-            float HalfHeight = Depth * Convert.ToSingle(Math.Tan(MathHelper.ToRadians(Math.Clamp(CameraPose.FieldOfView, 10, 120)) / 2));
+            float HalfHeight = Depth * Convert.ToSingle(Math.Tan(MathHelper.ToRadians(Math.Clamp(CameraPose.FieldOfView, 1, 120)) / 2));
             float HalfWidth = HalfHeight * Canvas.Width / Canvas.Height;
             Matrix CameraWorld = Matrix.Invert(CameraView);
             Vector3 Eye = CameraWorld.Translation;

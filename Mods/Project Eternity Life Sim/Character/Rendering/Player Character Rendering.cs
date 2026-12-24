@@ -153,7 +153,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Character.Animation.GetHeldVisual(ShownWeapon).DrawAt(RenderResources, View, Projection, WeaponWorld, Character.Animation.BodyModel.Light, BodyOpacity);
                 }
 
-                if (Shield != null)
+                if (Shield != null && Character.Animation.HasHumanSkeleton())
                 {
                     Shield.DrawAt(RenderResources, View, Projection, Character.Movement.TraversalEquipment.AttachmentWorld(Character, Shield, Character.WorldMatrix), Character.Animation.BodyModel.Light, BodyOpacity);
                 }

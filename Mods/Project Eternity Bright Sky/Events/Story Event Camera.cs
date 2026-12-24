@@ -99,7 +99,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsFollowingPoint = false;
             FollowAngle = 0f;
             FollowPoint = Vector3.Zero;
-            FollowPointOffset = Vector3.Zero;
+            FollowPointOffset = new Vector3(0f, GridFloorCamera.FollowOffsetHeight, 0f);
             FollowHeight = 0f;
             FollowDistance = 0f;
             FollowSpeed = 1f;

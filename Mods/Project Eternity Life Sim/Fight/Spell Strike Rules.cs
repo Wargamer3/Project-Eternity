@@ -10,16 +10,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class SpellStrikeRules
     {
         // GivenBySpell: the attack of this name the spell itself gives, as a rope that lashes, or what it has its user throw. LastWeapon: what the spell user made its last Strike with.
-        // Any: a melee or a ranged Strike, with whatever it has.
-        public enum Attacks { Melee, Ranged, Unarmed, GivenBySpell, LastWeapon, Any }
+        // Any: a melee or a ranged Strike, with whatever it has. Thrown: a ranged Strike with a weapon that can be thrown.
+        public enum Attacks { Melee, Ranged, Unarmed, GivenBySpell, LastWeapon, Any, Thrown }
         // How the weapon is held. OneHandWithoutShield: in one hand, with nothing or another melee weapon in the other. OneHand: in one hand, whatever the other holds.
-        public enum Grips { Any, TwoHands, OneHandWithoutShield, OneHand }
+        // KeepsHandFree: the other hand holds nothing, once it let go of a weapon that needs only one. FreeHandJoins: the empty hand takes hold of the weapon too, for the
+        // Strike alone.
+        public enum Grips { Any, TwoHands, OneHandWithoutShield, OneHand, KeepsHandFree, FreeHandJoins }
         // The creature the spell is cast at, one the spell user chooses as it makes the Strike, or one it chooses that no earlier Strike of the spell was made against.
         // EveryEnemy: a Strike against each enemy the attack reaches. EveryCreature: against each creature in the area of the spell, whatever its side.
         // CoveringCreature: one that stands in the way and gives lesser cover to the creature the spell is cast at.
-        public enum Targets { CastTarget, ChosenCreature, AnotherCreature, EveryEnemy, EveryCreature, CoveringCreature }
-        // Which of the two melee weapons held one in each hand it is made with (WeaponGrip.GetMeleePair).
-        public enum PairedWeapons { Any, First, Second }
+        // AnotherFlanker: another of the enemies that flanked the spell user as it cast the spell.
+        public enum Targets { CastTarget, ChosenCreature, AnotherCreature, EveryEnemy, EveryCreature, CoveringCreature, AnotherFlanker }
+        // Which of the two melee weapons held one in each hand it is made with, the one with the agile trait last (WeaponGrip.GetMeleePair).
+        // FirstHeld, SecondHeld: which of the two weapons held one in each hand, melee or ranged (WeaponGrip.GetHeldPair).
+        public enum PairedWeapons { Any, First, Second, FirstHeld, SecondHeld }
 
         public Attacks Attack;
         public string GivenAttackName;
@@ -36,12 +40,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string WeaponNeeded;
         // How far the Strike reaches whatever its weapon. 0 for the reach or the range of the weapon.
         public float ReachFeet;
+        // How much farther than its attack a melee Strike reaches, as a lunge.
+        public int ReachBonusFeet;
         public float RangeIncrementMultiplier;
         // The spell hurls the weapon, whatever it is, and brings it back to the hand.
         public bool HurlsWeapon;
         // The attack is rolled with the spell attack modifier, and the spellcasting attribute adds to its damage instead of Strength.
         public bool UsesSpellAttack;
         public Targets Target;
+        // The enemy the Strike can't be made against, as the one its user springs away from. Null for none.
+        public PlayerCharacter LeftCreature;
+        // The enemies that flank the spell user as the spell is cast, for a Strike against another flanker.
+        public readonly List<PlayerCharacter> ListFlanker;
         // The creature struck must stand in the area of the spell, or the spell does nothing.
         public bool TargetMustBeInArea;
         // The only types of damage the Strike can deal, which a versatile weapon turns to. Empty for any.
@@ -52,8 +62,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The actions its ranged weapon takes to reload, at least and at most.
         public int MinimumReload;
         public int MaximumReload;
-        // The traits its weapon has at least one of. Empty for any weapon.
+        // The traits its weapon has at least one of, and the groups it can be from instead. Both empty for any weapon.
         public readonly List<string> ListWeaponTraitPath;
+        public readonly List<string> ListWeaponGroup;
         // Its weapon wasn't reloaded since the last turn of its holder.
         public bool NeedsEarlierReload;
         // The spell user draws the weapon it strikes with as part of the spell. Null when it has none to draw.
@@ -62,6 +73,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The attacks the multiple attack penalty of the Strike counts before it, whatever their real number, or those it counts on top of them.
         public bool HasFixedEarlierAttacks;
         public int EarlierAttacks;
+        // A penalty of its own to the attack roll, which a weapon with one of the spared traits doesn't take.
+        public int RollPenalty;
+        public readonly List<string> ListSparedTraitPath;
+        // The thrown weapon that strikes several creatures before it lands, once it left the hand. Null for none.
+        public Weapon FlyingWeapon;
+        // The Strike is only made when the one before it hit.
+        public bool NeedsPreviousHit;
 
         public SpellStrikeRules()
         {
@@ -73,6 +91,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MaximumReload = int.MaxValue;
             ListDamageType = new List<string>();
             ListWeaponTraitPath = new List<string>();
+            ListWeaponGroup = new List<string>();
+            ListSparedTraitPath = new List<string>();
+            ListFlanker = new List<PlayerCharacter>();
+        }
+
+        public int GetRollPenalty(Weapon StrikeAttack)
+        {
+            foreach (string SparedTraitPath in ListSparedTraitPath)
+            {
+                if (StrikeAttack.HasTraitAsset(SparedTraitPath))
+                {
+                    return 0;
+                }
+            }
+
+            return RollPenalty;
         }
 
         // How many attacks the multiple attack penalty of the Strike counts before it, for a striker that already made some this turn.
@@ -95,6 +129,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The attack the spell user makes the Strike with: a weapon in hand first, one ready to shoot before one that isn't. Null when nothing it has fits.
         public Weapon GetAttack(PlayerCharacter Striker, ActiveSpell StrikingSpell)
         {
+            if (FlyingWeapon != null)
+            {
+                return FlyingWeapon;
+            }
+
             Weapon UnreadyWeapon = null;
             foreach (Weapon UsableAttack in GetUsableAttacks(Striker, StrikingSpell))
             {
@@ -137,7 +176,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A weapon that isn't a ranged one is thrown for a ranged Strike.
         public StrikeChoice GetChoice(PlayerCharacter Striker, Weapon StrikeAttack)
         {
-            bool IsThrown = HurlsWeapon || (Attack == Attacks.Ranged && StrikeAttack.WeaponType != Weapon.WeaponTypes.Range);
+            bool IsThrown = HurlsWeapon || Attack == Attacks.Thrown || (Attack == Attacks.Ranged && StrikeAttack.WeaponType != Weapon.WeaponTypes.Range);
             return new StrikeChoice(false, GetChosenDamageType(Striker, StrikeAttack), IsThrown, false);
         }
 
@@ -177,11 +216,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Encounter.IsStrikeTargetWithin(Striker, Target, StrikeAttack, StrikeAttack.IsRangedStrike(Choice), GetReachUnits(Encounter, Striker, Target, StrikeAttack, Choice));
         }
 
+        // How far the Strike reaches when that isn't the reach or the range of its attack. 0 otherwise.
+        public float GetFixedReachFeet(PlayerCharacter Striker, Weapon StrikeAttack)
+        {
+            if (ReachBonusFeet > 0 && StrikeAttack.WeaponType == Weapon.WeaponTypes.Melee)
+            {
+                return MeleeReach.GetFeet(Striker, StrikeAttack) + ReachBonusFeet;
+            }
+
+            return ReachFeet;
+        }
+
         // The farthest the center of the target can be.
         private float GetReachUnits(OverworldEncounter Encounter, PlayerCharacter Striker, PlayerCharacter Target, Weapon StrikeAttack, StrikeChoice Choice)
         {
             bool IsRanged = StrikeAttack.IsRangedStrike(Choice);
-            if (ReachFeet <= 0f)
+            float FixedReachFeet = GetFixedReachFeet(Striker, StrikeAttack);
+            if (FixedReachFeet <= 0f)
             {
                 float WeaponReach = Encounter.GetStrikeReachUnits(Striker, Target, StrikeAttack, Choice);
                 if (IsRanged)
@@ -194,10 +245,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (IsRanged)
             {
-                return PracticeMath.ToUnits(ReachFeet) + .01f;
+                return PracticeMath.ToUnits(FixedReachFeet) + .01f;
             }
 
-            return Math.Max(OverworldEncounter.GetMeleeReachUnits(Striker, Target, StrikeAttack), OverworldEncounter.GetReachUnits(Striker, Target, ReachFeet));
+            return Math.Max(OverworldEncounter.GetMeleeReachUnits(Striker, Target, StrikeAttack), OverworldEncounter.GetReachUnits(Striker, Target, FixedReachFeet));
         }
 
         // The attacks the spell user has: those of its battle form alone, or its weapons in hand, that of its stance, then its unarmed attacks.
@@ -263,7 +314,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (!HasNeededTrait(StrikeAttack))
+            if (!HasNeededTraitOrGroup(StrikeAttack))
             {
                 return false;
             }
@@ -287,6 +338,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return FollowedStrike != null && FollowedStrike.Attack == StrikeAttack;
 
                 case Attacks.Any:
+                    break;
+
+                case Attacks.Thrown:
+                    if (!StrikeAttack.CanBeThrown())
+                    {
+                        return false;
+                    }
+
                     break;
 
                 case Attacks.Ranged:
@@ -329,7 +388,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return FitsGrip(Striker, StrikeAttack);
         }
 
-        private bool HasNeededTrait(Weapon StrikeAttack)
+        private bool HasNeededTraitOrGroup(Weapon StrikeAttack)
         {
             foreach (string WeaponTraitPath in ListWeaponTraitPath)
             {
@@ -339,18 +398,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            if (ListWeaponGroup.Count > 0)
+            {
+                return ListWeaponGroup.Contains(StrikeAttack.WeaponGroup.ToString());
+            }
+
             return ListWeaponTraitPath.Count == 0;
         }
 
         private bool IsPairedWeapon(PlayerCharacter Striker, Weapon StrikeAttack)
         {
+            bool IsAnyPair = PairedWeapon == PairedWeapons.FirstHeld || PairedWeapon == PairedWeapons.SecondHeld;
             List<Weapon> ListPairedWeapon = WeaponGrip.GetMeleePair(Striker);
+            if (IsAnyPair)
+            {
+                ListPairedWeapon = WeaponGrip.GetHeldPair(Striker);
+            }
+
             if (ListPairedWeapon.Count == 0)
             {
                 return false;
             }
 
-            if (PairedWeapon == PairedWeapons.First)
+            if (PairedWeapon == PairedWeapons.First || PairedWeapon == PairedWeapons.FirstHeld)
             {
                 return ListPairedWeapon[0] == StrikeAttack;
             }
@@ -383,6 +453,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case Grips.OneHand:
                     return Striker.Combat.CountHandsOn(StrikeAttack) == 1;
+
+                case Grips.KeepsHandFree:
+                case Grips.FreeHandJoins:
+                    return WeaponGrip.CountUsableHands(Striker) > 0;
 
                 default:
                     return true;

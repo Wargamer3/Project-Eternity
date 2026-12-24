@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override bool CanSelect(Skirmish Fight, PlayerCharacter Character, EncounterWeaponTarget Selection)
         {
             PlayerCharacter Target = Selection.Holder;
-            if (!AthleticsManeuverRules.IsWithinSizeLimit(Character, Target))
+            if (!AthleticsManeuverRules.IsWithinDisarmSizeLimit(Character, Target))
             {
                 return false;
             }
@@ -49,13 +49,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void Disarm(OverworldEncounter Encounter, PlayerCharacter Character, PlayerCharacter Holder, Weapon HeldWeapon, Weapon DisarmWeapon, int Natural)
         {
             SpellConjuredWeapon.HurtHandler(Encounter.Fight, Character, HeldWeapon);
-            int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, DisarmWeapon) + Holder.Combat.GetWeaponGripPenalty(HeldWeapon);
+            int Bonus = AthleticsManeuverRules.GetDisarmModifier(Character, DisarmWeapon) + Holder.Combat.GetWeaponGripPenalty(HeldWeapon);
             int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, DisarmWeapon);
-            int DC = SaveDifficulty.GetManeuverDC(Holder, "Reflex", "Disarm");
+            int DC = SaveDifficulty.GetDisarmDC(Holder);
             StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Holder, "Athletics", Natural, Bonus, Penalty, DC);
             Character.Combat.CountAttack(Holder);
             Encounter.Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Disarm").AddText(" on ").AddCombatant(Holder).AddText("'s ").AddAction(HeldWeapon.Name).AddText(": ").AddDegree(Degree).AddText("."));
             AthleticsManeuverRules.FinishManeuver(Encounter.Fight, Character, Holder, DisarmWeapon, Degree);
+            ApplyDegree(Encounter, Character, Holder, HeldWeapon, Degree);
+        }
+
+        // What a Disarm of the degree does to the weapon held, or to the one who tried.
+        public static void ApplyDegree(OverworldEncounter Encounter, PlayerCharacter Character, PlayerCharacter Holder, Weapon HeldWeapon, StrikeDegree Degree)
+        {
             if (Degree == StrikeDegree.CriticalSuccess)
             {
                 Holder.Animation.Stagger();
@@ -85,17 +91,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The weapon a blow can knock from the hands of the creature. One that is worn, as a gauntlet, can't be. Null for none.
+        public static Weapon GetLooseWeapon(PlayerCharacter Holder)
+        {
+            foreach (Weapon HeldWeapon in Holder.Combat.GetHeldWeapons())
+            {
+                if (Holder.Combat.IsHoldingWeapon(HeldWeapon) && !WeaponGrip.IsWorn(HeldWeapon))
+                {
+                    return HeldWeapon;
+                }
+            }
+
+            return null;
+        }
+
         // The held weapon with the trait that reaches the target. Null for a bare hand.
         public static Weapon GetDisarmWeapon(PlayerCharacter Character, PlayerCharacter Target, string DisarmTraitPath)
         {
+            return GetDisarmWeapon(Character, Target, DisarmTraitPath, 0);
+        }
+
+        // ReachBonusFeet: how much farther than the weapon the Disarm reaches, as a lunge.
+        public static Weapon GetDisarmWeapon(PlayerCharacter Character, PlayerCharacter Target, string DisarmTraitPath, int ReachBonusFeet)
+        {
             Weapon Equipped = Character.Combat.Weapon;
-            if (CanDisarmWith(Character, Target, Equipped, DisarmTraitPath))
+            if (CanDisarmWith(Character, Target, Equipped, DisarmTraitPath, ReachBonusFeet))
             {
                 return Equipped;
             }
 
             Weapon Offhand = Character.Combat.OtherWeapon;
-            if (CanDisarmWith(Character, Target, Offhand, DisarmTraitPath))
+            if (CanDisarmWith(Character, Target, Offhand, DisarmTraitPath, ReachBonusFeet))
             {
                 return Offhand;
             }
@@ -103,10 +129,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
-        private static bool CanDisarmWith(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, string DisarmTraitPath)
+        private static bool CanDisarmWith(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack, string DisarmTraitPath, int ReachBonusFeet)
         {
             return Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Melee && Attack.HasTraitAsset(DisarmTraitPath)
-                && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, Attack);
+                && AthleticsManeuverRules.IsWithinReach(Character, Target, Attack, ReachBonusFeet);
         }
     }
 }

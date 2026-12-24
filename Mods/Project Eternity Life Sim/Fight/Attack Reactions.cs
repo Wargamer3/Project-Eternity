@@ -5,6 +5,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// <summary>The reactions used against one attack, by its target and by the creatures around it, as the effects of each reaction filled them.</summary>
     public sealed class AttackReactions
     {
+        // The highest circumstance bonus to Armor Class the rules give, as that of greater cover.
+        public const int HighestCircumstanceArmor = 4;
+
         public readonly List<TargetedAttackReaction> ListUsedReaction;
         // What the reactions to the hit do once the attack is resolved, as a Step away, for the game to play in order.
         public readonly List<EncounterSequence> ListFollowUpSequence;

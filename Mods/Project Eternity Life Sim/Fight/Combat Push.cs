@@ -32,6 +32,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public abstract class CombatPushRule
     {
+        // False when the Stride of the pushing creature after the one it pushed doesn't trigger reactions.
+        public readonly bool FollowTriggersReactions;
+
+        protected CombatPushRule()
+            : this(true)
+        {
+        }
+
+        protected CombatPushRule(bool FollowTriggersReactions)
+        {
+            this.FollowTriggersReactions = FollowTriggersReactions;
+        }
+
         public abstract void ApplyPushResult(Skirmish Fight, CombatPushResult Result);
     }
 }

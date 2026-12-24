@@ -26,6 +26,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly int[] ArrayCaptionStart;
         private readonly int[] ArrayCaptionLength;
         private bool AreCaptionsOn;
+
+        /// <summary>
+        /// The Options hide the subtitles whatever the event asks.
+        /// </summary>
+        public bool AreCaptionsHidden;
         private bool IsLeaving;
         private bool _IsShown;
 
@@ -39,6 +44,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayCaptionLength = new int[CaptionCount];
             IsLeaving = false;
             _IsShown = false;
+            AreCaptionsHidden = false;
             SetCaptions(false);
         }
 
@@ -148,7 +154,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private string GetShownCaption(int Frame)
         {
             string Caption = string.Empty;
-            for (int C = 0; AreCaptionsOn && C < CaptionCount; ++C)
+            for (int C = 0; AreCaptionsOn && !AreCaptionsHidden && C < CaptionCount; ++C)
             {
                 if (ArrayCaptionStart[C] <= Frame && Frame <= ArrayCaptionStart[C] + ArrayCaptionLength[C])
                 {

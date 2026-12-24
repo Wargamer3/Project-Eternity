@@ -47,9 +47,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// GetGeoMapLimitHeight: the highest the camera goes while the party builds.
         /// </summary>
         public readonly float LimitHeight;
-        private readonly string PartPath;
-        private readonly string LayoutPath;
         public readonly VillageAnalysis Analysis;
+
+        /// <summary>
+        /// Who can live in the villages, the same in all of them.
+        /// </summary>
+        public readonly List<VillageResident> ListResident;
 
         /// <summary>
         /// Null before the first visit; RiverView stays null in a village without a river.
@@ -64,16 +67,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public VillageHouseMenu HouseMenu;
         public VillageResidents Residents;
 
-        public VillagePlace(int Number, int FutureNumber, int EditFlag, int MaximumPolygonCount, float LimitHeight, string PartPath, string LayoutPath, VillageAnalysis Analysis)
+        public VillagePlace(int Number, int FutureNumber, int EditFlag, int MaximumPolygonCount, float LimitHeight, VillageConditionFile Conditions)
         {
             this.Number = Number;
             this.FutureNumber = FutureNumber;
             this.EditFlag = EditFlag;
             this.MaximumPolygonCount = MaximumPolygonCount;
             this.LimitHeight = LimitHeight;
-            this.PartPath = PartPath;
-            this.LayoutPath = LayoutPath;
-            this.Analysis = Analysis;
+            Analysis = new VillageAnalysis(Conditions.GetFuture(Number));
+            ListResident = Conditions.ListResident;
             Map = null;
             RiverView = null;
             Building = null;
@@ -84,24 +86,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The villages of the game the party can build, Sindain first.
         /// </summary>
-        public static List<VillagePlace> CreateVillages()
+        public static List<VillagePlace> CreateVillages(List<string> ListLoadError)
         {
-            string ConditionText = GridFloor.ReadShownText(BrightSky2Content.DataPath + BrightSky2Content.VillageConditionPath);
+            VillageConditionFile Conditions = new VillageConditionFile(BrightSky2Content.DataPath + BrightSky2Content.VillageConditionPath, ListLoadError);
             List<VillagePlace> ListVillage = new List<VillagePlace>();
-            ListVillage.Add(new VillagePlace(SindainNumber, TownRoom.MallMap, 250, 4000, 700f, BrightSky2Content.SindainPartPath, BrightSky2Content.SindainLayoutPath,
-                new SindainAnalysis(ConditionText)));
-            ListVillage.Add(new VillagePlace(BalanceValleyNumber, TownRoom.TempleMap, 306, 6000, 900f, BrightSky2Content.BalanceValleyPartPath,
-                BrightSky2Content.BalanceValleyLayoutPath, new BalanceValleyAnalysis(ConditionText)));
-            ListVillage.Add(new VillagePlace(VeniccioNumber, TownRoom.LabMap, 402, 6000, NoLimitHeight, BrightSky2Content.VeniccioPartPath,
-                BrightSky2Content.VeniccioLayoutPath, new VeniccioAnalysis(ConditionText)));
-            ListVillage.Add(new VillagePlace(HeimRadaNumber, TownRoom.WorkshopMap, 504, 6000, 700f, BrightSky2Content.HeimRadaPartPath,
-                BrightSky2Content.HeimRadaLayoutPath, new HeimRadaAnalysis(ConditionText)));
-            ListVillage.Add(new VillagePlace(MoonPalaceNumber, TownRoom.NoMap, 700, 4000, 700f, BrightSky2Content.MoonPalacePartPath,
-                BrightSky2Content.MoonPalaceLayoutPath, new MoonFlowerAnalysis(ConditionText)));
+            ListVillage.Add(new VillagePlace(SindainNumber, TownRoom.MallMap, 250, 4000, 700f, Conditions));
+            ListVillage.Add(new VillagePlace(BalanceValleyNumber, TownRoom.TempleMap, 306, 6000, 900f, Conditions));
+            ListVillage.Add(new VillagePlace(VeniccioNumber, TownRoom.LabMap, 402, 6000, NoLimitHeight, Conditions));
+            ListVillage.Add(new VillagePlace(HeimRadaNumber, TownRoom.WorkshopMap, 504, 6000, 700f, Conditions));
+            ListVillage.Add(new VillagePlace(MoonPalaceNumber, TownRoom.NoMap, 700, 4000, 700f, Conditions));
             return ListVillage;
         }
 
-        public void CreateMap()
+        public void CreateMap(List<string> ListLoadError)
         {
             VillageBalance Balance = null;
             if (Number == BalanceValleyNumber)
@@ -109,7 +106,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Balance = new VillageBalance();
             }
 
-            Map = new VillageMap(GridFloor.ReadShownText(BrightSky2Content.DataPath + PartPath), GridFloor.ReadText(BrightSky2Content.DataPath + LayoutPath), Balance);
+            VillagePartFile Parts = new VillagePartFile(BrightSky2Content.DataPath + BrightSky2Content.ArrayVillagePartPath[Number], ListLoadError);
+            Map = new VillageMap(Parts.ListPart, GridFloor.ReadText(BrightSky2Content.DataPath + BrightSky2Content.ArrayVillageLayoutPath[Number]), Balance);
         }
 
         /// <summary>

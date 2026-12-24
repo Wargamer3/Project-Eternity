@@ -40,6 +40,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string ExitTarget = "exit";
 
         /// <summary>
+        /// The box's own two numbers, for its program: for the train's doors, which door it is.
+        /// </summary>
+        public int FirstArgument;
+        public int SecondArgument;
+
+        /// <summary>
         /// A door of any kind, and the two ends of a ladder with its height.
         /// </summary>
         public bool IsDoor;
@@ -106,6 +112,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsMarked = false;
             IsHouseDoor = false;
             Target = string.Empty;
+            FirstArgument = 0;
+            SecondArgument = 0;
             DoorSound = 0;
             DoorProgram = 0;
             IsDoor = false;

@@ -48,6 +48,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // unarmed attacks that reaches it. Null for none.
         public static Weapon GetReactionWeapon(PlayerCharacter Reactor, PlayerCharacter Target)
         {
+            return GetReactionWeapon(Reactor, Target, 0, Reactor.Combat.RangedReactionFeet);
+        }
+
+        // ReachBonusFeet: how much farther than usual the reaction reaches with a melee weapon it holds. RangedReactionFeet: how close the target must be for its ranged
+        // weapon, 0 when it can't react with one.
+        public static Weapon GetReactionWeapon(PlayerCharacter Reactor, PlayerCharacter Target, int ReachBonusFeet, int RangedReactionFeet)
+        {
             OverworldEncounter Encounter = Reactor.Combat.CombatEncounter;
             Weapon Attack = OverworldEncounter.GetEncounterStrikeWeapon(Reactor);
             if (Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Melee && Encounter.IsStrikeTarget(Reactor, Target, Attack))
@@ -55,7 +62,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Attack;
             }
 
-            int RangedReactionFeet = Reactor.Combat.RangedReactionFeet;
             if (Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Range && RangedReactionFeet > 0 && Attack.Load.IsReady()
                 && OverworldEncounter.IsWithinRange(Reactor, Target, RangedReactionFeet) && Encounter.IsStrikeTarget(Reactor, Target, Attack))
             {
@@ -68,6 +74,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     return UnarmedAttack;
                 }
+            }
+
+            if (ReachBonusFeet > 0 && Reactor.Combat.IsHoldingWeapon(Attack) && Attack.WeaponType == Weapon.WeaponTypes.Melee
+                && Encounter.IsStrikeTargetWithin(Reactor, Target, Attack, false, OverworldEncounter.GetReachUnits(Reactor, Target, GetFeet(Reactor, Attack) + ReachBonusFeet)))
+            {
+                return Attack;
             }
 
             return null;

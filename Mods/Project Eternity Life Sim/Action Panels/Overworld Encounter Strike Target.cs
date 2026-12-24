@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private readonly EncounterStrikeVariant StrikeVariant;
         private readonly List<PlayerCharacter> ListTarget;
+        // What the spells on the character would answer to a Strike at each target, for those whose trigger it knows.
+        private readonly List<string> ListWarning;
 
         public ActionPanelOverworldEncounterStrikeTarget(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
             EncounterStrikeVariant StrikeVariant)
@@ -27,6 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             this.StrikeVariant = StrikeVariant;
             ListTarget = new List<PlayerCharacter>();
+            ListWarning = new List<string>();
         }
 
         public override void OnSelect()
@@ -49,6 +52,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ActionMenuCursor = 0;
             Weapon Attack = StrikeVariant.GetWeapon(Character);
+            ListWarning.Clear();
+            foreach (PlayerCharacter Target in ListTarget)
+            {
+                ListWarning.Add(KnownSpellTriggers.GetWarning(Encounter.Fight, CreatureAction.CreateStrike(Encounter.Fight, Character, Target, Attack, CreatureAction.Scopes.Whole)));
+            }
+
             for (int T = 0; T < ListTarget.Count; T++)
             {
                 if (Encounter.IsStrikeTarget(Character, ListTarget[T], Attack, StrikeVariant.Choice))
@@ -128,7 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 PlayerCharacter Target = ListTarget[T];
                 float DistanceFeet = CombatFrame.Distance(Character, Target) / PracticeMath.ToUnits(1f);
-                string Line = Encounter.GetTurnName(Target) + "    " + Target.CurrentHP + "/" + Target.MaxHP + " HP    " + DistanceFeet.ToString("0.0") + " ft";
+                string Line = Encounter.GetTurnName(Target) + "    " + Target.CurrentHP + "/" + Target.MaxHP + " HP    " + DistanceFeet.ToString("0.0") + " ft    " + ListWarning[T];
                 Color LineColor = Color.White;
                 if (!Encounter.IsStrikeTarget(Character, Target, Attack, StrikeVariant.Choice))
                 {
@@ -147,6 +156,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ActionMenuCursor < ListTarget.Count && Owner.Camera != null)
             {
                 MapManager.DrawCursorColumn(g, Owner.Camera, ActionPanelOverworldEncounter.GetRingCenter(ListTarget[ActionMenuCursor]));
+            }
+            if (ActionMenuCursor < ListTarget.Count)
+            {
+                EncounterKnowledgeText.Draw(g, Encounter.Fight, Character, ListTarget[ActionMenuCursor], 76 + ListTarget.Count * 24);
             }
             PlayerCharacter PointedHostile = EncounterPointer.GetPointedHostile(Encounter, Character, Owner);
             if (PointedHostile != null)

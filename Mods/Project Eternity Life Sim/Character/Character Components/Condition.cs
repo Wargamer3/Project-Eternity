@@ -209,10 +209,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return AllFlags;
         }
 
-        // True when the condition keeps the creature from using the capability: one of its traits is disabled and the capability is not one left allowed.
-        public bool DisablesCapability(CharacterCapability Capability)
+        // True when the condition keeps the creature from using the capability: one of the traits it has for the creature is disabled and the capability is not one
+        // left allowed.
+        public bool DisablesCapability(CharacterCapability Capability, List<string> ListActionTrait)
         {
-            return !IsListed(_AllowedCapabilityPaths, Capability.RelativePath) && DisablesTraits(Capability.ListTraitsRelativePath);
+            return !IsListed(_AllowedCapabilityPaths, Capability.RelativePath) && DisablesTraits(ListActionTrait);
         }
 
         // True when the condition forbids actions with one of the traits, such as the traits a version of a spell adds, and none of the traits it lets through.

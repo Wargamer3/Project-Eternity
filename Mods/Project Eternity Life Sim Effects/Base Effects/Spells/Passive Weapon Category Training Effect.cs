@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private string _ProficiencySource = "";
         private Weapon.WeaponCategories _WeaponCategory = Weapon.WeaponCategories.Martial;
+        private bool _NeedsWeaponGroup = false;
+        private Weapon.WeaponGroups _WeaponGroup = Weapon.WeaponGroups.Sword;
 
         public PassiveWeaponCategoryTrainingEffect()
             : base(Name, false)
@@ -28,12 +30,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             _ProficiencySource = BR.ReadString();
             _WeaponCategory = (Weapon.WeaponCategories)BR.ReadByte();
+            _NeedsWeaponGroup = BR.ReadBoolean();
+            _WeaponGroup = (Weapon.WeaponGroups)BR.ReadByte();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_ProficiencySource);
             BW.Write((byte)_WeaponCategory);
+            BW.Write(_NeedsWeaponGroup);
+            BW.Write((byte)_WeaponGroup);
         }
 
         public override bool CanActivate()
@@ -52,7 +58,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             List<Weapon.WeaponCategories> ListWeaponCategory = new List<Weapon.WeaponCategories>();
             ListWeaponCategory.Add(_WeaponCategory);
-            TrainedCreature.Combat.AddWeaponTraining(new WeaponTraining(ListWeaponCategory, new List<string>(), SourceProficiency.ProficiencyRank));
+            WeaponTraining ReceivedTraining = new WeaponTraining(ListWeaponCategory, new List<string>(), SourceProficiency.ProficiencyRank);
+            if (_NeedsWeaponGroup)
+            {
+                ReceivedTraining = new WeaponTraining(ListWeaponCategory, _WeaponGroup, new List<string>(), SourceProficiency.ProficiencyRank);
+            }
+
+            TrainedCreature.Combat.AddWeaponTraining(ReceivedTraining);
             return "Weapon category training";
         }
 
@@ -61,6 +73,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PassiveWeaponCategoryTrainingEffect NewEffect = new PassiveWeaponCategoryTrainingEffect(Params);
             NewEffect._ProficiencySource = _ProficiencySource;
             NewEffect._WeaponCategory = _WeaponCategory;
+            NewEffect._NeedsWeaponGroup = _NeedsWeaponGroup;
+            NewEffect._WeaponGroup = _WeaponGroup;
             return NewEffect;
         }
 
@@ -69,6 +83,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PassiveWeaponCategoryTrainingEffect CopyEffect = (PassiveWeaponCategoryTrainingEffect)Copy;
             _ProficiencySource = CopyEffect._ProficiencySource;
             _WeaponCategory = CopyEffect._WeaponCategory;
+            _NeedsWeaponGroup = CopyEffect._NeedsWeaponGroup;
+            _WeaponGroup = CopyEffect._WeaponGroup;
         }
 
         #region Properties
@@ -100,6 +116,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _WeaponCategory = value;
+            }
+        }
+
+        [Category("Weapon Training")]
+        [Description("Only the weapons of the group count.")]
+        [DefaultValue(false)]
+        public bool NeedsWeaponGroup
+        {
+            get
+            {
+                return _NeedsWeaponGroup;
+            }
+            set
+            {
+                _NeedsWeaponGroup = value;
+            }
+        }
+
+        [Category("Weapon Training")]
+        [Description("The group of the weapons, when they need one.")]
+        [DefaultValue(Weapon.WeaponGroups.Sword)]
+        public Weapon.WeaponGroups WeaponGroup
+        {
+            get
+            {
+                return _WeaponGroup;
+            }
+            set
+            {
+                _WeaponGroup = value;
             }
         }
 

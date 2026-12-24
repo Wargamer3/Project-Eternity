@@ -129,6 +129,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 OtherCount++;
                 DungeonRun OtherRun = OpenEntrance.Value;
+                if (OtherRun.Drawing != null)
+                {
+                    ListEntranceLines.Add(GetShortId(OpenEntrance.Key) + "  drawn by hand, " + OtherRun.FloorCount + " floors");
+                    continue;
+                }
+
                 ListEntranceLines.Add(GetShortId(OpenEntrance.Key) + "  seed " + OtherRun.Seed + ", " + OtherRun.Floors.Count + " floors, " + OtherRun.FloorOf.Count + " inside");
             }
             int ClosedCount = Home.Entrances.Count - Home.Entrances.DicOpen.Count;

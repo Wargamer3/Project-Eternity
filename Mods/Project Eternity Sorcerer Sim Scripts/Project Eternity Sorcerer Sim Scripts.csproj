@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ProjectEternity.GameScreens.SorcererSimScreen</RootNamespace>
+    <AssemblyName>Project Eternity Sorcerer Sim Scripts</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Scripts\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Project Eternity Base Item\Project Eternity Base Item.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Cutscene\Project Eternity Cutscene.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Unit\Project Eternity Unit.csproj" />
+    <ProjectReference Include="..\Project Eternity Battle Map\Project Eternity Battle Map.csproj" />
+    <ProjectReference Include="..\Project Eternity Life Sim\Project Eternity Life Sim.csproj" />
+    <ProjectReference Include="..\Project Eternity Sorcerer Sim\Project Eternity Sorcerer Sim.csproj" />
+    <ProjectReference Include="..\Project Eternity Sorcerer Street\Project Eternity Sorcerer Street.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Map Conditions\Match Won.cs" />
+    <Compile Include="Map Triggers\Logic Match Run.cs" />
+    <Compile Include="Map Triggers\Play Match.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+</Project>

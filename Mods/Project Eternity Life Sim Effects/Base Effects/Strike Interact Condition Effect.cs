@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             RollCondition GivenCondition = new RollCondition { Name = _ConditionName, InteractionsToEnd = _Interactions, InteractionCheck = _SkillCheck, SourceDifficulty = _SkillCheckDC };
             PlayerCharacter Target = Params.BattleContext.Opponent;
-            if (Target.ActiveSpells.IsImmune(_ConditionName))
+            if (Target.Combat.IsImmune(_ConditionName))
             {
                 return "Immune to " + _ConditionName;
             }

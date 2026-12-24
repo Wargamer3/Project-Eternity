@@ -3,13 +3,15 @@ using System.Collections.Generic;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The weapons a creature made Strikes with since its last turn started, its reactions included, for what adds to its first Strike each round, and the creatures it
-    // attacked and hit. All its unarmed attacks count as one weapon.
+    // attacked and hit. All its unarmed attacks count as one weapon. The last creature it attacked is kept longer, until it attacks another one.
     public sealed class RoundStrikes
     {
         private readonly List<Weapon> ListUsedWeapon;
         private readonly List<PlayerCharacter> ListAttackedCreature;
         private readonly List<CountedHit> ListHit;
         private bool HasUsedUnarmedAttack;
+        // The last creature it attacked, kept from one turn to the next. Null while it attacked none.
+        public PlayerCharacter LastAttackedCreature;
 
         public RoundStrikes()
         {
@@ -29,6 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // An attack other than a Strike, as a spell attack or a Trip, was made against the creature.
         public void NoteAttack(PlayerCharacter AttackedCreature)
         {
+            LastAttackedCreature = AttackedCreature;
             if (!ListAttackedCreature.Contains(AttackedCreature))
             {
                 ListAttackedCreature.Add(AttackedCreature);
@@ -48,6 +51,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListHit.Add(new CountedHit(Target, Roll.IsRanged()));
+        }
+
+        public bool HasAttacked(PlayerCharacter Creature)
+        {
+            return ListAttackedCreature.Contains(Creature);
         }
 
         // How many Strikes hit the creature since the attacker's turn started.

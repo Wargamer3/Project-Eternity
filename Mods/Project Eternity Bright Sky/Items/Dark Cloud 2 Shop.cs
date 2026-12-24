@@ -1,6 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.IO;
-using System.Text;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -15,8 +13,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int PartShop = 0x17;
         private const int SecondPartShop = 0x1C;
         private const int MedalShop = 0x20;
-        private const int FirstChapter = 1;
-        private const int LastChapter = 8;
 
         /// <summary>
         /// GetPrice: each Shield Kit bought raises the next one's price by a tenth, and a weapon's level and synth points raise what it sells for.
@@ -45,44 +41,42 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListShopItem = new List<int>();
             DicBuyPrice = new Dictionary<int, int>();
             DicSellPrice = new Dictionary<int, int>();
-            Currency = Currencies.Gilda;
-            if (Number == PartShop || Number == SecondPartShop)
+            Currency = GetCurrency(Number);
+            if (Chapter < DarkCloud2ShopFile.FirstChapter || Chapter > DarkCloud2ShopFile.LastChapter)
             {
-                Currency = Currencies.RidepodAbs;
-            }
-            else if (Number == MedalShop)
-            {
-                Currency = Currencies.Medals;
+                Chapter = DarkCloud2ShopFile.FirstChapter;
             }
 
-            if (Chapter < FirstChapter || Chapter > LastChapter)
+            DarkCloud2ShopFile ChapterFile = new DarkCloud2ShopFile(Chapter, ListLoadError);
+            List<int> ListSoldItem;
+            if (ChapterFile.DicItemByShop.TryGetValue(Number, out ListSoldItem))
             {
-                Chapter = FirstChapter;
+                ListShopItem.AddRange(ListSoldItem);
             }
 
-            string ListPath = BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.ShopListFileStart + Chapter + ".cfg";
-            if (!File.Exists(ListPath))
+            for (int P = 0; P < ChapterFile.ListPriceItem.Count; ++P)
             {
-                ListLoadError.Add("Missing " + ListPath);
-                return;
+                DicBuyPrice[ChapterFile.ListPriceItem[P]] = ChapterFile.ListBuyPrice[P];
+                DicSellPrice[ChapterFile.ListPriceItem[P]] = ChapterFile.ListSellPrice[P];
+            }
+        }
+
+        /// <summary>
+        /// What the shop is paid with.
+        /// </summary>
+        public static Currencies GetCurrency(int ShopNumber)
+        {
+            if (ShopNumber == PartShop || ShopNumber == SecondPartShop)
+            {
+                return Currencies.RidepodAbs;
             }
 
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(CodePagesEncodingProvider.Instance.GetEncoding(932).GetString(File.ReadAllBytes(ListPath))))
+            if (ShopNumber == MedalShop)
             {
-                int FirstArgument = ActiveStatement.GetInteger(0);
-                if (ActiveStatement.Tag == "SHOP" && FirstArgument == Number)
-                {
-                    for (int I = 1; I < ActiveStatement.ListArgument.Count; ++I)
-                    {
-                        ListShopItem.Add(ActiveStatement.GetInteger(I));
-                    }
-                }
-                else if (ActiveStatement.Tag == "PRICE")
-                {
-                    DicBuyPrice[FirstArgument] = ActiveStatement.GetInteger(1);
-                    DicSellPrice[FirstArgument] = ActiveStatement.GetInteger(2);
-                }
+                return Currencies.Medals;
             }
+
+            return Currencies.Gilda;
         }
 
         /// <summary>

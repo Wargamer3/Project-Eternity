@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // at the Spell Cast moment.
     public sealed class SpellManeuverEffect : LifeSimEffect
     {
-        public enum Maneuvers : byte { Trip, Shove, Disarm, Grab, PushBack, Flatten, Grapple, DisarmAttacker }
+        public enum Maneuvers : byte { Trip, Shove, Disarm, Grab, PushBack, Flatten, Grapple, DisarmAttacker, PushByStrike, DisarmByStrike, DisarmWithWeapon }
 
         public const string Name = "Life Sim Spell Maneuver";
 
@@ -16,6 +16,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _WeaponTraitPath = "";
         private string _FlankingTraitPath = "";
         private bool _ReplacesOthers = false;
+        private int _ReachBonusFeet = 0;
+        private int _PushFeet = 0;
+        private bool _FollowsMiss = false;
 
         public SpellManeuverEffect()
             : base(Name, false)
@@ -33,6 +36,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _WeaponTraitPath = BR.ReadString();
             _FlankingTraitPath = BR.ReadString();
             _ReplacesOthers = BR.ReadBoolean();
+            _ReachBonusFeet = BR.ReadInt32();
+            _PushFeet = BR.ReadInt32();
+            _FollowsMiss = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -41,6 +47,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_WeaponTraitPath);
             BW.Write(_FlankingTraitPath);
             BW.Write(_ReplacesOthers);
+            BW.Write(_ReachBonusFeet);
+            BW.Write(_PushFeet);
+            BW.Write(_FollowsMiss);
         }
 
         public override bool CanActivate()
@@ -55,7 +64,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Params.SpellCastContext.ListManeuver.Clear();
             }
 
-            Params.SpellCastContext.ListManeuver.Add(CreateManeuver(Params.SpellCastContext.LastingSpell.SourceCastableSpell.FollowedStrike));
+            EncounterManeuver MadeManeuver = CreateManeuver(Params.SpellCastContext.LastingSpell.SourceCastableSpell.FollowedStrike);
+            if (_FollowsMiss)
+            {
+                Params.SpellCastContext.ListMissManeuver.Add(MadeManeuver);
+            }
+            else
+            {
+                Params.SpellCastContext.ListManeuver.Add(MadeManeuver);
+            }
+
             return _Maneuver.ToString();
         }
 
@@ -64,19 +82,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (_Maneuver)
             {
                 case Maneuvers.Shove:
-                    return new DisplacementManeuver(true, _WeaponTraitPath);
+                    return new DisplacementManeuver(true, _WeaponTraitPath, _ReachBonusFeet);
 
                 case Maneuvers.Disarm:
-                    return new StruckDisarmManeuver(FollowedStrike);
+                    return new StruckDisarmManeuver(FollowedStrike, false);
 
                 case Maneuvers.Grab:
                     return new StruckGrabManeuver(FollowedStrike, _WeaponTraitPath);
 
                 case Maneuvers.PushBack:
-                    return new StruckPushManeuver(FollowedStrike, false);
+                    return new StruckPushManeuver(FollowedStrike, false, false);
 
                 case Maneuvers.Flatten:
-                    return new StruckPushManeuver(FollowedStrike, true);
+                    return new StruckPushManeuver(FollowedStrike, true, false);
 
                 case Maneuvers.Grapple:
                     return new GrappleManeuver(_WeaponTraitPath, EncounterGrappleEffect.SuccessDamageModes.None);
@@ -84,8 +102,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Maneuvers.DisarmAttacker:
                     return new AttackerDisarmManeuver(_WeaponTraitPath, Params.SpellCastContext.Trigger);
 
+                case Maneuvers.PushByStrike:
+                    return new StruckPushManeuver(FollowedStrike, false, true, _PushFeet);
+
+                case Maneuvers.DisarmByStrike:
+                    return new StruckDisarmManeuver(FollowedStrike, true);
+
+                case Maneuvers.DisarmWithWeapon:
+                    return new WeaponDisarmManeuver(_WeaponTraitPath, _ReachBonusFeet);
+
                 default:
-                    return new TripManeuver(_WeaponTraitPath, _FlankingTraitPath);
+                    return new TripManeuver(_WeaponTraitPath, _FlankingTraitPath, _ReachBonusFeet);
             }
         }
 
@@ -96,6 +123,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._WeaponTraitPath = _WeaponTraitPath;
             NewEffect._FlankingTraitPath = _FlankingTraitPath;
             NewEffect._ReplacesOthers = _ReplacesOthers;
+            NewEffect._ReachBonusFeet = _ReachBonusFeet;
+            NewEffect._PushFeet = _PushFeet;
+            NewEffect._FollowsMiss = _FollowsMiss;
             return NewEffect;
         }
 
@@ -106,6 +136,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _WeaponTraitPath = CopyEffect._WeaponTraitPath;
             _FlankingTraitPath = CopyEffect._FlankingTraitPath;
             _ReplacesOthers = CopyEffect._ReplacesOthers;
+            _ReachBonusFeet = CopyEffect._ReachBonusFeet;
+            _PushFeet = CopyEffect._PushFeet;
+            _FollowsMiss = CopyEffect._FollowsMiss;
         }
 
         #region Properties
@@ -167,6 +200,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _ReplacesOthers = value;
+            }
+        }
+
+        [Category("Maneuver")]
+        [Description("How much farther than its weapon a Trip, a Shove or a DisarmWithWeapon reaches, in feet, as a lunge.")]
+        [DefaultValue(0)]
+        public int ReachBonusFeet
+        {
+            get
+            {
+                return _ReachBonusFeet;
+            }
+            set
+            {
+                _ReachBonusFeet = value;
+            }
+        }
+
+        [Category("Maneuver")]
+        [Description("How far a PushByStrike pushes the creature when the Strike hits, in feet, twice as far for a critical hit. 0 for 5 feet.")]
+        [DefaultValue(0)]
+        public int PushFeet
+        {
+            get
+            {
+                return _PushFeet;
+            }
+            set
+            {
+                _PushFeet = value;
+            }
+        }
+
+        [Category("Maneuver")]
+        [Description("The maneuver is made when a Strike of the spell fails without a critical failure, instead of when it hits.")]
+        [DefaultValue(false)]
+        public bool FollowsMiss
+        {
+            get
+            {
+                return _FollowsMiss;
+            }
+            set
+            {
+                _FollowsMiss = value;
             }
         }
 

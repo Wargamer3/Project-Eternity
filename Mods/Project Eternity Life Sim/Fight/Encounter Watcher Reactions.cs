@@ -6,12 +6,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// <summary>
     /// The reactions of the combatants watching a creature that gives them an opening, one reactor at a time, allies and enemies alike, each about its reactions in turn
     /// until it uses one: reaction Strikes their traits start, and reaction spells. Their requirements say which creatures they react to, as an enemy or an ally.
-    /// Offered as a move action starts, for each space the creature leaves and enters, as it uses a manipulate action, and as it makes a ranged attack.
+    /// Offered as a move action starts, for each space the creature leaves and enters, as it uses a manipulate or a concentrate action, and as it makes a ranged attack.
     /// Once it is complete, IsInterrupted says whether one of them stopped the move or the action.
     /// </summary>
     public sealed class EncounterWatcherReactions : EncounterSequence
     {
-        public enum Openings : byte { Movement, ManipulateAction, RangedAttack }
+        public enum Openings : byte { Movement, ManipulateAction, RangedAttack, ConcentrateAction }
         public enum Stages { BeginReactions, OfferReactions, WaitForAnswer, WaitForStrike, WaitForReaction }
 
         public bool IsInterrupted;
@@ -187,6 +187,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 case Openings.ManipulateAction:
                     return WatchedCreature.Name + " uses a manipulate action.";
+
+                case Openings.ConcentrateAction:
+                    return WatchedCreature.Name + " uses a concentrate action.";
 
                 case Openings.RangedAttack:
                     return WatchedCreature.Name + " makes a ranged attack.";

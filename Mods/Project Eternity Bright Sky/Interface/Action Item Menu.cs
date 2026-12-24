@@ -172,6 +172,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string InAction = "中へ";
         private const string OutAction = "外へ";
         private const string BackgroundSheetName = "bg16";
+        private const float WeaponEffectShift = 7f;
         private const string BoardSheetName = "mt0";
         private const string CursorSheetName = "mnmain";
         private const string CursorFormName = "cursor0";
@@ -186,7 +187,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// GetItemMessageNo(item, 1): an item's text in allmenu.mes is its message number plus 10000, its name on the first line.
         /// </summary>
-        private const int DescriptionMessageBase = 10000;
+        public const int DescriptionMessageBase = 10000;
         private const int NameRed = 0x6B;
         private const int NameGreen = 0x6A;
         private const int NameBlue = 0x68;
@@ -535,6 +536,40 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Vector2 GetCell(int Entry)
         {
             return new Vector2(BoardPosition.X + BoardLeft + (Entry % BoardColumns) * KomaWidth, BoardScrollY + (Entry / BoardColumns) * KomaHeight);
+        }
+
+        /// <summary>
+        /// SearchEffectDisplayPosition: where the icon of a weapon of the bag (BagEntry its cell) or held (BagEntry below 0) is; false when the board does
+        /// not show its line.
+        /// </summary>
+        public bool FindWeaponPlace(OwnedWeapon ShownOne, int BagEntry, ActionPartyMember Member, out Vector2 Place)
+        {
+            if (BagEntry >= 0)
+            {
+                Place = GetCell(BagEntry);
+                int Line = BagEntry / BoardColumns;
+                return Line >= TopLine && Line < TopLine + BoardViewLines;
+            }
+
+            string PlaceName = "wep0";
+            if (ShownOne == Member.HeldSubWeapon)
+            {
+                PlaceName = "wep1";
+                if (CharacterNumber == ActionCharacter.CharacterRidepod)
+                {
+                    PlaceName = "wep2";
+                }
+            }
+
+            Place = Vector2.Zero;
+            MenuFormPart WeaponPart = Layout.GetForm(CharacterFormName).GetPart(PlaceName);
+            if (WeaponPart == null)
+            {
+                return false;
+            }
+
+            Place = CharacterFormPosition + new Vector2(WeaponPart.X - WeaponEffectShift, WeaponPart.Y);
+            return true;
         }
 
         /// <summary>
@@ -1153,14 +1188,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The menu's panels: the member's weapons then the party's items on the board, the money board, the page of the member or the status of a
+        /// The menu's panels: the party's weapons then its items on the board, the money board, the page of the member or the status of a
         /// weapon, the description of what the hand is on, and the hand. Badge is the monster form's.
         /// </summary>
         public void DrawPanels(CustomSpriteBatch g, ActionPartyMember Member, int Life, MonsterBadge Badge, PartyBag Bag, DarkCloud2ItemTable ItemTable,
             DarkCloud2PartyGoods Goods)
         {
             List<int> ListItemSlot = GetBoardItems(Bag);
-            DrawBoard(g, Member.ListBagWeapon, Bag, ListItemSlot, ItemTable);
+            DrawBoard(g, Goods.GetBagWeapons(), Bag, ListItemSlot, ItemTable);
 
             Interface.BeginMenu(g, false, Rectangle.Empty);
             ClearValues();
@@ -1295,11 +1330,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The weapon under the hand, null for anything else.
         /// </summary>
-        private OwnedWeapon GetPointedWeapon(ActionPartyMember Member)
+        private OwnedWeapon GetPointedWeapon(ActionPartyMember Member, List<OwnedWeapon> ListBagWeapon)
         {
-            if (Panel == Panels.Bag && Cursor < Member.ListBagWeapon.Count)
+            if (Panel == Panels.Bag && Cursor < ListBagWeapon.Count)
             {
-                return Member.ListBagWeapon[Cursor];
+                return ListBagWeapon[Cursor];
             }
 
             if (Panel == Panels.Equipment)
@@ -1320,10 +1355,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private string GetDescription(ActionPartyMember Member, PartyBag Bag, List<int> ListItemSlot, DarkCloud2ItemTable ItemTable, DarkCloud2PartyGoods Goods)
         {
+            List<OwnedWeapon> ListBagWeapon = Goods.GetBagWeapons();
             if (CarriedSlot >= 0 && CarriedInfo.ItemNumber == DarkCloud2ItemTable.ItemSpectol)
             {
-                OwnedWeapon Target = GetPointedWeapon(Member);
-                bool IsOnItem = Panel == Panels.Bag && Cursor < Member.ListBagWeapon.Count + ListItemSlot.Count;
+                OwnedWeapon Target = GetPointedWeapon(Member, ListBagWeapon);
+                bool IsOnItem = Panel == Panels.Bag && Cursor < ListBagWeapon.Count + ListItemSlot.Count;
                 if (Target != null || IsOnItem)
                 {
                     return GetFusionText(Target, Bag);
@@ -1333,14 +1369,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             switch (Panel)
             {
                 case Panels.Bag:
-                    if (Cursor < Member.ListBagWeapon.Count)
+                    if (Cursor < ListBagWeapon.Count)
                     {
-                        return GetWeaponText(Member.ListBagWeapon[Cursor], Goods);
+                        return GetWeaponText(ListBagWeapon[Cursor], Goods);
                     }
 
-                    if (Cursor - Member.ListBagWeapon.Count < ListItemSlot.Count)
+                    if (Cursor - ListBagWeapon.Count < ListItemSlot.Count)
                     {
-                        return GetItemText(Bag.ArraySlot[ListItemSlot[Cursor - Member.ListBagWeapon.Count]], ItemTable);
+                        return GetItemText(Bag.ArraySlot[ListItemSlot[Cursor - ListBagWeapon.Count]], ItemTable);
                     }
 
                     return string.Empty;

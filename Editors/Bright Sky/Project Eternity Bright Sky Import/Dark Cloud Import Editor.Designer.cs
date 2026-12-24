@@ -39,6 +39,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.btnGltfFolder = new System.Windows.Forms.Button();
             this.lblLanguage = new System.Windows.Forms.Label();
             this.cboLanguage = new System.Windows.Forms.ComboBox();
+            this.chkReplace = new System.Windows.Forms.CheckBox();
             this.btnImport = new System.Windows.Forms.Button();
             this.txtReport = new System.Windows.Forms.TextBox();
             this.SuspendLayout();
@@ -148,6 +149,16 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.cboLanguage.Size = new System.Drawing.Size(150, 21);
             this.cboLanguage.TabIndex = 10;
             //
+            // chkReplace
+            //
+            this.chkReplace.AutoSize = true;
+            this.chkReplace.Location = new System.Drawing.Point(15, 132);
+            this.chkReplace.Name = "chkReplace";
+            this.chkReplace.Size = new System.Drawing.Size(450, 17);
+            this.chkReplace.TabIndex = 13;
+            this.chkReplace.Text = "Replace the files that are already there (loses the changes made in the editors)";
+            this.chkReplace.UseVisualStyleBackColor = true;
+            //
             // btnImport
             //
             this.btnImport.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
@@ -164,12 +175,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.txtReport.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom)
             | System.Windows.Forms.AnchorStyles.Left)
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.txtReport.Location = new System.Drawing.Point(12, 129);
+            this.txtReport.Location = new System.Drawing.Point(12, 158);
             this.txtReport.Multiline = true;
             this.txtReport.Name = "txtReport";
             this.txtReport.ReadOnly = true;
             this.txtReport.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
-            this.txtReport.Size = new System.Drawing.Size(560, 220);
+            this.txtReport.Size = new System.Drawing.Size(560, 191);
             this.txtReport.TabIndex = 12;
             //
             // DarkCloudImportEditor
@@ -179,6 +190,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.ClientSize = new System.Drawing.Size(584, 361);
             this.Controls.Add(this.txtReport);
             this.Controls.Add(this.btnImport);
+            this.Controls.Add(this.chkReplace);
             this.Controls.Add(this.cboLanguage);
             this.Controls.Add(this.lblLanguage);
             this.Controls.Add(this.btnGltfFolder);
@@ -210,6 +222,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private System.Windows.Forms.Button btnGltfFolder;
         private System.Windows.Forms.Label lblLanguage;
         private System.Windows.Forms.ComboBox cboLanguage;
+        private System.Windows.Forms.CheckBox chkReplace;
         private System.Windows.Forms.Button btnImport;
         private System.Windows.Forms.TextBox txtReport;
     }

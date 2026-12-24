@@ -59,7 +59,7 @@ namespace ProjectEternity.Editors.BrightSkyControls
         /// <summary>
         /// The source of a list that an element of this one holds, named as the property holding it.
         /// </summary>
-        public ElementSource CreateChildSource(object ShownObject, string PropertyName)
+        public virtual ElementSource CreateChildSource(object ShownObject, string PropertyName)
         {
             PropertyDescriptor ListProperty = TypeDescriptor.GetProperties(ShownObject)[PropertyName];
             return CreateChildSource(ListProperty.DisplayName, (IList)ListProperty.GetValue(ShownObject));

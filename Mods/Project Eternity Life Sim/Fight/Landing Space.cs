@@ -68,6 +68,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return !Creature.Movement.PhysicsDriven || Creature.Movement.Physics.IsTraversalStepClear(Creature, Point + Vector3.UnitZ, Point + Vector3.UnitZ * .5f);
         }
 
+        // True when nothing stops the body of the creature on its way over the landing, then down to it.
+        public static bool CanFallTo(PlayerCharacter Creature, Vector3 Landing)
+        {
+            if (!Creature.Movement.PhysicsDriven)
+            {
+                return true;
+            }
+
+            PhysicsManager Physics = Creature.Movement.Physics;
+            Vector3 OverLanding = new Vector3(Landing.X, Landing.Y, Creature.Position.Z);
+            return Physics.IsTraversalStepClear(Creature, Creature.Position, OverLanding) && Physics.IsTraversalStepClear(Creature, OverLanding, Landing + Vector3.UnitZ);
+        }
+
         // Where the creature arrives when it is sent to the point: on the ground there, or at its height when it flies. False when it has no room for it.
         public static bool GetArrival(Skirmish Fight, PlayerCharacter Creature, Vector3 Point, out Vector3 Arrival)
         {

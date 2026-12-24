@@ -50,6 +50,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public bool IsShownAt(float Hour)
         {
+            return IsInHours(Hour, StartHour, EndHour);
+        }
+
+        /// <summary>
+        /// CheckTime: from the start to the end, through midnight when the start comes after the end, always when they are the same.
+        /// </summary>
+        public static bool IsInHours(float Hour, float StartHour, float EndHour)
+        {
             if (StartHour == EndHour)
             {
                 return true;

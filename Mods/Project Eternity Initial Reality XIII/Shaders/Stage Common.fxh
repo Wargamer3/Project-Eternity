@@ -2,6 +2,7 @@
 // Pictures, lights and the screen use the same colours: nothing is converted on the way.
 
 #define BoneCount 216
+#define EffectLightCount 4
 
 cbuffer Pose
 {
@@ -17,6 +18,8 @@ cbuffer Frame
     // Start, end, the most it hides (nothing without fog) and how it thickens between the two.
     float4 FogRange;
     float4x4 ShadowViewProjection;
+    // How much of its light the stage is drawn with: the finish of the picture gives the rest back.
+    float4 DrawnLight;
     // Size of a texel, height of the offset along the normal, depth offset, and whether a shadow is cast.
     float4 ShadowSettings;
     float4 ShadowLight;
@@ -26,6 +29,10 @@ cbuffer Frame
     // Alpha of the pixels that are drawn, lowest and highest, and whether hair only gives its distance.
     float4 AlphaRange;
     float4 UvOffset;
+    // The lights of the effects: where they are, then how fast they fade; their colour, then how far they reach; how many there are.
+    float4 EffectLightPlaces[EffectLightCount];
+    float4 EffectLightColors[EffectLightCount];
+    float4 EffectLightNumber;
 };
 
 struct VertexInput
@@ -58,6 +65,40 @@ float4x3 BlendBones(VertexInput Input)
         + Bones[Input.Joints.z] * Input.Weights.z + Bones[Input.Joints.w] * Input.Weights.w;
 }
 
+// The colour of the shine that the lights of the effects make on a material, then how sharp it is.
+float4 LampShine;
+
+// Over 0 for the cloths that are lit on the side that the camera sees: how fast they turn from one side to the other.
+float4 LampSides;
+
+// The lights of the effects make brighter what the other lights already show.
+float3 GetEffectLight(float3 Position, float3 Normal)
+{
+    float3 Light = 1;
+    [branch]
+    if (EffectLightNumber.x > 0)
+    {
+        float3 Facing = normalize(Normal);
+        if (LampSides.x > 0)
+        {
+            Facing *= clamp(-dot(Facing, ViewProjection._14_24_34) * LampSides.x, -1, 1);
+        }
+
+        float3 Reflected = reflect(normalize(Position - CameraPosition.xyz), Facing);
+        for (int L = 0; L < EffectLightCount; L++)
+        {
+            float3 Way = EffectLightPlaces[L].xyz - Position;
+            float Distance = max(length(Way), 0.001);
+            float Reach = max(EffectLightColors[L].w, 0.001);
+            float Strength = max(Reach - Distance, 0) / (Reach * pow(Distance, EffectLightPlaces[L].w));
+            float3 Shine = LampShine.rgb * pow(max(dot(Reflected, Way / Distance), 0.0001), LampShine.w);
+            Light += step(L + 0.5, EffectLightNumber.x) * EffectLightColors[L].rgb * Strength * (saturate(dot(Facing, Way / Distance)) + Shine);
+        }
+    }
+
+    return Light;
+}
+
 PixelInput StageVS(VertexInput Input)
 {
     PixelInput Output;
@@ -67,7 +108,7 @@ PixelInput StageVS(VertexInput Input)
     Output.Position = mul(WorldPosition, ViewProjection);
     Output.Normal = mul(mul(Input.Normal, (float3x3)Bone), (float3x3)World);
     Output.Tangent = float4(mul(mul(Input.Tangent.xyz, (float3x3)Bone), (float3x3)World), Input.Tangent.w);
-    Output.Light = Input.Light;
+    Output.Light = float4(Input.Light.rgb * GetEffectLight(WorldPosition.xyz, Output.Normal), Input.Light.a);
     Output.FirstUv = Input.FirstUv + float4(UvOffset.xy, 0, 0);
     Output.LastUv = Input.LastUv;
     Output.WorldPosition = float4(WorldPosition.xyz, ModelPosition.y);
@@ -147,7 +188,7 @@ float4 FinishPixelInFog(float3 Color, float Alpha, float3 Position, float FogPar
     // How far in front of the camera, as the game measures it.
     float Depth = mul(float4(Position, 1), ViewProjection).w;
     float FogShare = min(pow(saturate((Depth - FogRange.x) / max(0.001, FogRange.y - FogRange.x)), FogRange.w), FogRange.z);
-    return float4(clamp(lerp(Color, FogColor.rgb, FogShare * FogPart), 0, BrightestColor), Alpha * Opacity.x);
+    return float4(clamp(lerp(Color, FogColor.rgb, FogShare * FogPart), 0, BrightestColor) * DrawnLight.x, Alpha * Opacity.x);
 }
 
 float4 FinishPixel(float3 Color, float Alpha, float3 Position)

@@ -168,6 +168,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return ListSkillActivation;
             }
 
+            if (InBattle && RequirementName == ActionPanelBattleAttackBonusPhase.RequirementName
+                && Context.SelfCreature.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).AttackBonusLimit)
+            {
+                return ListSkillActivation;
+            }
+
             bool BattleAbilitiesAllowed = !InBattle || Context.BattleSuppression.AllowsRequirement(RequirementName, Context.EndBattleAbilitiesAllowed);
             switch (Source)
             {
@@ -175,6 +181,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     if (BattleAbilitiesAllowed)
                     {
                         AddSourceActivation(ListSkillActivation, Context.SelfCreature.Creature.GetAvailableActivation(RequirementName), null, true, RequirementName);
+                        if (Context.SelfCreature.Creature.GetCurrentAbilities(Context.EffectActivationPhase).UsesSupportAbilities)
+                        {
+                            AddSupportCreatureActivation(ListSkillActivation, RequirementName);
+                        }
                     }
                     break;
 
@@ -207,6 +217,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return ListSkillActivation;
+        }
+
+        private void AddSupportCreatureActivation(List<SkillActivationContext> ListSkillActivation, string RequirementName)
+        {
+            Card SupportCreature = Context.SelfCreature.Item;
+            if (!(SupportCreature is CreatureCard) || SupportCreature.KeepsAbilitiesWhenEquipped())
+            {
+                return;
+            }
+
+            if (RequirementName == ActionPanelBattleProtectionPhase.RequirementName)
+            {
+                //The permanent abilities start with the first phase that follows the choice of the items.
+                AddSourceActivation(ListSkillActivation, SupportCreature.GetAvailableActivation(SorcererStreetOnCreateRequirement.Name), SupportCreature, true, RequirementName);
+            }
+
+            AddSourceActivation(ListSkillActivation, SupportCreature.GetAvailableActivation(RequirementName), SupportCreature, true, RequirementName);
         }
 
         private static void AddEnchantActivation(List<SkillActivationContext> ListSkillActivation, Enchant SourceEnchant, string RequirementName)

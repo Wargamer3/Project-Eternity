@@ -66,7 +66,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 TargetPosition = CombatFrame.PositionSeenBy(Self, Target);
             Vector3 Ideal = Point(Self, TargetPosition, Distance);
             OverworldEncounter Encounter = Self.Combat.CombatEncounter;
-            if (Encounter == null || !Encounter.IsInOtherSpace(Self, Ideal))
+            if (Encounter == null || (!Encounter.IsInOtherSpace(Self, Ideal) && !WorldStream.DungeonPlaces.IsHidden(Target, CombatFrame.FrameOf(Self), Ideal)))
             {
                 return Ideal;
             }

@@ -5,54 +5,48 @@ using ProjectEternity.Core;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// The Shield Block reaction of a creature with a raised shield: the shield prevents up to its Hardness of the damage of a hit, physical damage from an attack,
-    /// or the damage of any spell or magical effect for a spell shield that blocks it. A spell shield with Hit Points takes the damage left and is destroyed at 0,
-    /// ending its spell unless the spell makes it anew; one that ends its spell when it blocks does, and its user can't cast the spell again for a while. A shield
-    /// that hurts the attacker does so then, as a shield of fire against an adjacent attacker or shards of glass against one within 5 feet.
+    /// What a raised shield does once its user used Shield Block with it (ShieldCover): the shield prevents up to its Hardness of the damage. A spell shield with Hit Points
+    /// takes the damage left and is destroyed at 0, ending its spell unless the spell makes it anew; one that ends its spell when it blocks does, and its user can't cast
+    /// the spell again for a while. A shield that hurts the attacker does so then, as a shield of fire against an adjacent attacker or shards of glass against one
+    /// within 5 feet.
     /// </summary>
     public static class ShieldBlock
     {
-        public static int Block(Skirmish Fight, PlayerCharacter Defender, PlayerCharacter Attacker, int Damage, BlockedHit Hit)
+        public static int Block(Skirmish Fight, ShieldCover Cover, PlayerCharacter Attacker, int Damage, BlockedHit Hit)
         {
-            if (Defender == null || Damage <= 0)
+            if (Damage <= 0)
             {
                 return Damage;
             }
 
-            ActiveSpell ShieldSpell = Defender.Combat.RaisedShieldSpell;
-            int Hardness;
+            PlayerCharacter Blocker = Cover.Blocker;
+            ActiveSpell ShieldSpell = Cover.ShieldSpell;
+            int Hardness = Blocker.Combat.BlockHardness;
             if (ShieldSpell != null)
             {
-                SpellShield RaisedShield = ShieldSpell.Shield;
-                if (!Defender.Combat.RaisedShield || RaisedShield.IsDestroyed || (!Hit.IsPhysicalAttack() && !(RaisedShield.BlocksMagicalDamage && Hit.IsMagical)))
+                Hardness = GetHardness(ShieldSpell.Shield, Hit);
+            }
+
+            bool IsFirstHit = Cover.SpentHardness == 0;
+            int Prevented = Math.Min(Damage, Math.Max(0, Hardness - Cover.SpentHardness));
+            int Left = Damage - Prevented;
+            Cover.SpentHardness += Prevented;
+            if (Prevented > 0)
+            {
+                Blocker.Animation.BlockWithShield();
+                Fight.Report(new CombatLogLine().AddCombatant(Blocker).AddText("'s shield prevents ").AddNumber(Prevented).AddText(" damage to ").AddCombatant(Cover.CoveredCreature)
+                    .AddText("."));
+            }
+
+            // The shield can be gone already, once a first hit destroyed it or ended its spell.
+            if (ShieldSpell != null && Blocker.Combat.RaisedShieldSpell == ShieldSpell)
+            {
+                if (IsFirstHit)
                 {
-                    return Damage;
+                    Retaliate(Fight, Blocker, Attacker, ShieldSpell, Hit);
                 }
 
-                Hardness = GetHardness(RaisedShield, Hit);
-            }
-            else
-            {
-                if (Defender.Combat.BlockHardness <= 0 || !Defender.Combat.RaisedShield || !Hit.IsPhysicalAttack())
-                {
-                    return Damage;
-                }
-
-                Hardness = Defender.Combat.BlockHardness;
-            }
-
-            if (!Fight.SpendReaction(Defender, "Shield Block"))
-            {
-                return Damage;
-            }
-
-            Defender.Animation.BlockWithShield();
-            int Left = Math.Max(0, Damage - Hardness);
-            Fight.Report(new CombatLogLine().AddCombatant(Defender).AddText(" used ").AddAction("Shield Block").AddText(": ").AddNumber(Left).AddText(" damage gets through."));
-            if (ShieldSpell != null)
-            {
-                Retaliate(Fight, Defender, Attacker, ShieldSpell, Hit);
-                DamageSpellShield(Fight, Defender, ShieldSpell, Left, Hit);
+                DamageSpellShield(Fight, Blocker, ShieldSpell, Left, Hit);
             }
 
             return Left;
@@ -163,7 +157,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Dealt = 0;
             foreach (DamagePacket RetaliationPacket in RaisedShield.ListRetaliation)
             {
-                Dealt += FightRoll.Hurt(Attacker, FightRoll.ApplyResistance(Attacker, RetaliationPacket.Type, FightRoll.PacketAmount(RetaliationPacket, 0, false), null, 0, 0), false, Defender);
+                int RetaliationDamage = FightRoll.PacketAmount(RetaliationPacket, 0, false);
+                Dealt += FightRoll.Hurt(Attacker, FightRoll.ApplyResistance(Attacker, RetaliationPacket.Type, RetaliationDamage, Spellcast.CreateAutomaticDamageRoll()), false, Defender);
             }
 
             Fight.ReportOutcome(new CombatLogLine().AddAction(ShieldSpell.CastSpell.Name).AddText(" deals ").AddNumber(Dealt).AddText(" damage to ").AddCombatant(Attacker).AddText("."));
@@ -173,6 +168,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static bool HasShieldToRaise(PlayerCharacter Creature)
         {
             return Creature.Combat.HasShield || Creature.ActiveSpells.GetSpellShieldSpell() != null;
+        }
+
+        // The circumstance bonus of the shield the creature has raised. 0 without one.
+        public static int GetRaisedBonus(PlayerCharacter Creature)
+        {
+            if (Creature.Combat.RaisedShieldSpell != null)
+            {
+                return Creature.Combat.RaisedShieldSpell.Shield.RaisedBonus;
+            }
+
+            if (Creature.Combat.RaisedShield)
+            {
+                return Creature.Combat.ShieldBonus;
+            }
+
+            return 0;
+        }
+
+        // The part of that bonus that counts for the save, for a creature that hides from more than attacks behind its shield. 0 for any other.
+        public static int GetRaisedSaveBonus(PlayerCharacter Creature, string SavingThrow)
+        {
+            if (BattleCondition.Listed(Creature.Combat.RaisedShieldSavingThrows, SavingThrow))
+            {
+                return GetRaisedBonus(Creature);
+            }
+
+            return 0;
         }
 
         // Raises the shield of a spell that affects the creature, or else the shield it holds, without an action.
@@ -201,6 +223,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Creature.Combat.RaisedShield = false;
             Creature.Combat.RaisedShieldSpell = null;
+            Creature.ActiveSpells.EndSpellsWithRaisedShield();
         }
 
         // The key of the temporary immunity that keeps a spell user from casting the spell again after its shield blocked, as a shield of force.

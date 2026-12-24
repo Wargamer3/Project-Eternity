@@ -112,6 +112,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprCard = Clone.sprCard;
         }
 
+        public override bool IsSpellOfType(SpellTypes SpellType)
+        {
+            return this.SpellType == SpellType;
+        }
+
         public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,
             AutomaticSkillTargetType> DicAutomaticSkillTarget, Dictionary<string, ManualSkillTarget> DicManualSkillTarget)
         {

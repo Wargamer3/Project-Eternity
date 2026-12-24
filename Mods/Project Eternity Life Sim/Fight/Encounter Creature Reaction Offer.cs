@@ -6,7 +6,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// Asks creatures about their reactions to what happens to one creature: every creature, the hurt one first, when a hurt would bring it to 0 Hit Points; the other
     /// creatures in the fight's order once it did, when it would die, once it died and once it gained a condition; every creature, the falling one first, when it lands
     /// from a fall, the waking one first when it regains consciousness after dying, and the one that rolled last about a check; the creature another one touches or grabs;
-    /// and the others once it finished a move. A creature a polymorph effect makes bigger, or whose Seek failed to find some it can't detect, is alone asked about it.
+    /// and the others once it finished a move. A creature a polymorph effect makes bigger, whose Seek failed to find some it can't detect, that another one is about to
+    /// move, or that completed the last action of its turn, is alone asked about it.
     /// Each creature is asked about its reactions in turn until it uses one or declines them all, and a reaction used is over before the next creature is asked
     /// (EncounterReactionFollowUp). What the reactions do is kept on the hurt (HurtEvent), the death (CreatureDeath) or the landing (FallLanding), and the asking stops
     /// once a reaction kept the creature from 0 Hit Points, from dying or from the fall's damage.
@@ -16,7 +17,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public enum CreatureMoments
         {
             WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult, RegainsConsciousness, Touches, Grabs, FinishesMove,
-            Grows, SeekFails
+            FinishesOwnMove, Grows, SeekFails, WouldBeMoved, CompletesLastAction
         }
 
         private readonly Skirmish Fight;
@@ -75,13 +76,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
+        // Moment: FinishesOwnMove, which only the mover itself answers.
+        public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, CreatureMove Move)
+            : this(Fight, Moment, Move.Mover, null, null, null, null, null, Move)
+        {
+            ListReactor.Clear();
+            ListReactor.Add(Move.Mover);
+        }
+
         // The creature regains consciousness after it was dying.
         public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter WakingCreature)
             : this(Fight, CreatureMoments.RegainsConsciousness, WakingCreature, null, null, null, null, null, null)
         {
         }
 
-        // Moment: Grows, which only the creature itself answers.
+        // The creature another one is about to move answers it.
+        public EncounterCreatureReactionOffer(Skirmish Fight, ForcedMovement Movement)
+            : this(Fight, CreatureMoments.WouldBeMoved, Movement.MovedCreature)
+        {
+            Trigger = new ReactionTrigger(Movement);
+        }
+
+        // Moment: Grows or CompletesLastAction, which only the creature itself answers.
         public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, PlayerCharacter AnsweringCreature)
             : this(Fight, Moment, AnsweringCreature, null, null, null, null, null, null)
         {
@@ -179,8 +195,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case CreatureMoments.SeekFails:
                     return LifeSimRequirement.SeekFailsRequirementName;
 
+                case CreatureMoments.WouldBeMoved:
+                    return LifeSimRequirement.WouldBeMovedRequirementName;
+
+                case CreatureMoments.CompletesLastAction:
+                    return LifeSimRequirement.CompletesLastActionRequirementName;
+
                 case CreatureMoments.FinishesMove:
                     return LifeSimRequirement.OpponentMovedRequirementName;
+
+                case CreatureMoments.FinishesOwnMove:
+                    return LifeSimRequirement.FinishedMoveRequirementName;
 
                 default:
                     return LifeSimRequirement.CheckResultRequirementName;
@@ -313,7 +338,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case CreatureMoments.SeekFails:
                     return Creature.Name + " missed something.";
 
+                case CreatureMoments.WouldBeMoved:
+                    return Trigger.ForcedMovement.Mover.Name + " would move " + Creature.Name + " " + Trigger.ForcedMovement.DistanceFeet.ToString("0") + " feet.";
+
+                case CreatureMoments.CompletesLastAction:
+                    return Creature.Name + " completed the last action of its turn.";
+
                 case CreatureMoments.FinishesMove:
+                case CreatureMoments.FinishesOwnMove:
                     return Creature.Name + " moved.";
 
                 default:
@@ -370,6 +402,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BattleContext.Roll = null;
             BattleContext.Fight = Fight;
             BattleContext.ThreatenedCreature = Creature;
+            BattleContext.FinishedMove = Trigger.Move;
             return OfferedReaction.CanUse(Fight, MomentRequirementName, Trigger);
         }
     }

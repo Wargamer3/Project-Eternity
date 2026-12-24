@@ -237,6 +237,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlacedBoxDraw.AimPaths(ListBuildingsBeforeSelection);
             PlacedBoxDraw.Pieces(GraphicsDeviceBeforeSelection, ListFurnitureBeforeSelection, ListBuildingsBeforeSelection, SelectedVector3BeforeSelection, HeightsBeforeSelection, Sight);
             DroppedWeaponDraw.Draw(g.GraphicsDevice, PieceChunk, SelectedVector3BeforeSelection, Sight);
+            FreedWeaponDraw.Draw(g.GraphicsDevice, PieceChunk, SelectedVector3BeforeSelection, Sight);
             Costs.EndPieceGroup(g.GraphicsDevice);
             Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Pieces);
             if (PieceChunk.Structures != null)

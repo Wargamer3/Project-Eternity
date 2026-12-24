@@ -9,6 +9,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float FeetToMeters = 0.3048f;
         public const float UnitsPerMeter = 32f;
 
+        // The groups of the weapons made to be shot or thrown.
+        private static readonly List<Weapon.WeaponGroups> ListRangedGroup = new List<Weapon.WeaponGroups>()
+        {
+            Weapon.WeaponGroups.Bow,
+            Weapon.WeaponGroups.Crossbow,
+            Weapon.WeaponGroups.Firearm,
+            Weapon.WeaponGroups.Sling,
+            Weapon.WeaponGroups.Dart,
+            Weapon.WeaponGroups.Bomb,
+        };
+
         public static int MapPenalty(int StrikesThisTurn)
         {
             if (StrikesThisTurn <= 0)
@@ -136,6 +147,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static int AttackBonus(PlayerCharacter Who, Weapon Weapon, int Ability)
         {
+            if (Who != null && Who.Combat.FreedWeapon != null)
+            {
+                return Who.Combat.FreedWeapon.Rules.AttackModifier;
+            }
+
             if (Weapon != null && Weapon.HasPrintedAttackBonus)
             {
                 return Weapon.PrintedAttackBonus;
@@ -152,6 +168,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Ability + Who.Level + RankBonus(Rank);
+        }
+
+        // The best modifier of the character for an attack at range, without a weapon: with the ranged weapons it is the most proficient with, or with the spells it casts.
+        public static int GetBestRangedAttackBonus(PlayerCharacter Who)
+        {
+            int BestBonus = Who.Combat.GetBestSpellAttackModifier();
+            foreach (Weapon.WeaponGroups RangedGroup in ListRangedGroup)
+            {
+                foreach (Weapon.WeaponCategories Category in System.Enum.GetValues<Weapon.WeaponCategories>())
+                {
+                    Weapon RangedWeapon = new Weapon();
+                    RangedWeapon.WeaponType = Weapon.WeaponTypes.Range;
+                    RangedWeapon.WeaponGroup = RangedGroup;
+                    RangedWeapon.WeaponCategory = Category;
+                    BestBonus = System.Math.Max(BestBonus, AttackBonus(Who, RangedWeapon));
+                }
+            }
+
+            return BestBonus;
         }
 
         public static int AbilityModifier(PlayerCharacter Who, Weapon Weapon)
@@ -540,7 +575,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Roll.ListDamageDetail.Add("  Precision: " + Roll.PrecisionDiceCount + "d" + Roll.PrecisionFaces + " " + FightRoll.FormatFaces(ListFace));
             }
 
-            if (Roll.Critical)
+            if (Roll.DoublesDamage())
             {
                 Total *= 2;
                 Roll.PrecisionDamage *= 2;
@@ -567,6 +602,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Total += Roll.CriticalDamage;
                 Roll.ListDamageDetail.Add("  Critical hit: " + Roll.CriticalDamage + " more");
+            }
+
+            // Penalties can't take the damage of a hit below 1. An attack without dice, such as a net, can deal none.
+            if (Total < 1 && Roll.DiceCount > 0)
+            {
+                return 1;
             }
 
             if (Total < 0)
@@ -872,20 +913,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Best;
             }
 
+            Proficiency.ProficiencyRanks TrainingRank = Who.Combat.GetWeaponTrainingRank(Weapon);
+            // The proficiency in a whole weapon group is one rank lower for its advanced weapons, unless a training has the character use them as martial ones.
+            bool IsLowerInGroup = Weapon.WeaponCategory == Weapon.WeaponCategories.Advanced && TrainingRank == Proficiency.ProficiencyRanks.None;
             foreach (KeyValuePair<string, ProficiencyLink> WeaponProficiencyEntry in Who.DicProficiencyLevelByName)
             {
-                if (!AppliesToWeapon(WeaponProficiencyEntry.Key, WeaponProficiencyEntry.Value, Weapon))
+                if (WeaponProficiencyEntry.Value == null || !AppliesToWeapon(WeaponProficiencyEntry.Key, WeaponProficiencyEntry.Value, Weapon))
                 {
                     continue;
                 }
 
-                if (WeaponProficiencyEntry.Value != null && WeaponProficiencyEntry.Value.ProficiencyRank > Best)
+                Proficiency.ProficiencyRanks Rank = WeaponProficiencyEntry.Value.ProficiencyRank;
+                if (IsLowerInGroup && Rank > Proficiency.ProficiencyRanks.None && NamesMatch(WeaponProficiencyEntry.Key, GetGroupName(Weapon)))
                 {
-                    Best = WeaponProficiencyEntry.Value.ProficiencyRank;
+                    Rank--;
+                }
+
+                if (Rank > Best)
+                {
+                    Best = Rank;
                 }
             }
 
-            Proficiency.ProficiencyRanks TrainingRank = Who.Combat.GetWeaponTrainingRank(Weapon);
             if (TrainingRank > Best)
             {
                 Best = TrainingRank;
@@ -934,11 +983,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static bool AppliesToWeapon(string Path, ProficiencyLink Link, Weapon Weapon)
         {
-            string Group = Weapon.WeaponGroup.ToString();
-            if (!string.IsNullOrEmpty(Weapon.GroupName))
-            {
-                Group = Weapon.GroupName;
-            }
+            string Group = GetGroupName(Weapon);
             string Category = Weapon.WeaponCategory.ToString();
             // A proficiency such as Martial Firearm covers the weapons of one category within one group.
             string CategoryGroup = Category + " " + Group;
@@ -954,6 +999,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             string ProficiencyName = Link.LinkedProficiency.Name;
             return NamesMatch(ProficiencyName, Weapon.Name) || NamesMatch(ProficiencyName, Group) || NamesMatch(ProficiencyName, Category) || NamesMatch(ProficiencyName, CategoryGroup);
+        }
+
+        private static string GetGroupName(Weapon Weapon)
+        {
+            if (!string.IsNullOrEmpty(Weapon.GroupName))
+            {
+                return Weapon.GroupName;
+            }
+
+            return Weapon.WeaponGroup.ToString();
         }
 
         static bool NamesMatch(string Have, string Want)

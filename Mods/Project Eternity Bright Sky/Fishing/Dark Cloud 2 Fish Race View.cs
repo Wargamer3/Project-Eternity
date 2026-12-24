@@ -11,7 +11,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class DarkCloud2FishRaceView
     {
-        private static readonly Vector3 WaterAmbient = new Vector3(16f, 16f, 128f);
+        /// <summary>
+        /// The light around everything while the camera is under the water.
+        /// </summary>
+        public static readonly Vector3 WaterAmbient = new Vector3(16f, 16f, 128f);
 
         /// <summary>
         /// The bands of the picture under water, on the game's own screen, and how far their sides slide.
@@ -72,14 +75,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             RippleTurn = 0f;
         }
 
-        public void Draw(GameTime gameTime, AlphaTestEffect ModelEffect, GridFloorCamera Camera, DungeonLighting Lighting, DarkCloud2FishRace Race)
+        public void Draw(GameTime gameTime, AlphaTestEffect ModelEffect, GridFloorCamera Camera, DungeonLighting Lighting, GridFloorLights Lights, DarkCloud2FishRace Race)
         {
-            Vector3 Ambient = Lighting.Ambient;
-            if (Race.IsUnderWater)
-            {
-                Ambient = WaterAmbient;
-            }
-
+            Vector3 Ambient = Lights.Map.Light.GetCharacterAmbient(Lights.GetAmbient());
             foreach (DarkCloud2RaceFish ActiveFish in Race.ListFish)
             {
                 CharacterModel FishModel = Models.GetFishModel(ActiveFish.Entrant.Slot);
@@ -90,6 +88,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 Matrix World = ActiveFish.GetWorld();
                 ActiveFish.Pose(FishModel);
+                Lights.LightCharacter(Lighting, World.Translation, true);
                 FishModel.SetLighting(Lighting, Ambient, World);
                 FishModel.Draw(Device, gameTime, ModelEffect, Camera.View, Camera.Projection, World, 1f);
             }

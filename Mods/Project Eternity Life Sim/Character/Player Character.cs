@@ -147,7 +147,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int DayAttackBonus;
         public int DayCraftBonus;
         public string PartyId = "";
-        internal Guid CharacterSaveId;
+        public Guid CharacterSaveId;
         public string TownPersonId = "";
         public int CityId = -1;
 
@@ -161,6 +161,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CharacterCompanions Companions;
         public readonly CharacterSize CreatureSize;
         public readonly CharacterMasterStatistics MasterStatistics;
+        // The choices its features let it make again each day.
+        public readonly DailyChoices DailyChoices;
         // The actions this character takes as a minion on its master's turn without being commanded. Its traits give them.
         public readonly UncommandedActions Uncommanded;
         public readonly KnownSpells Spells;
@@ -202,6 +204,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Companions = new CharacterCompanions(this);
             CreatureSize = new CharacterSize(this);
             MasterStatistics = new CharacterMasterStatistics(this);
+            DailyChoices = new DailyChoices(this);
             Uncommanded = new UncommandedActions();
             Spells = new KnownSpells();
             StudiedSpells = new StudiedSpells();
@@ -264,6 +267,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.Side = SkirmishSide.Monster;
             Combat.CombatFactionId = Creature.FactionId;
             Combat.CreatureTrait = Creature.CreatureTrait;
+            Combat.AddBestiaryDefenses(Creature);
             for (int S = 0; S < Creature.ListStrike.Count; S++)
             {
                 if (S == 0)
@@ -300,6 +304,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Companions = new CharacterCompanions(this);
             CreatureSize = new CharacterSize(this);
             MasterStatistics = new CharacterMasterStatistics(this);
+            DailyChoices = new DailyChoices(this);
             Uncommanded = new UncommandedActions();
             Spells = new KnownSpells();
             StudiedSpells = new StudiedSpells();
@@ -666,7 +671,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.WriteCombatScores();
         }
 
-        // A bestiary creature takes its printed attributes and Hit Points; passive trait bonuses still apply on top.
+        // A bestiary creature takes its printed attributes, Hit Points and combat scores; what its traits unlock, such as an action, and their passive bonuses still apply on top.
         void UpdateCreatureStats()
         {
             BestiaryEntry Creature = Combat.Creature;
@@ -677,9 +682,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             INT = Creature.Intelligence;
             WIS = Creature.Wisdom;
             CHA = Creature.Charisma;
+            ApplyTraitUnlockables();
             RefreshPassiveBonuses();
             MaxHP = Creature.HitPoints - Combat.DrainedHitPoints;
-            Combat.WriteCombatScores();
+            ComputeProficiencyScores();
+            Combat.Focus.UpdateCapacity(Spells.CountSpellsOfType(Spell.SpellTypes.Focus));
+            Companions.ComputeCreatureScores();
         }
 
         public void SetKeyAttribute(CharacterStats Attribute)
@@ -828,6 +836,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFeat.Clear();
             ListTraitCapability.Clear();
             ListLevelUpChoice.Clear();
+            DailyChoices.Clear();
             ListAppliedLevelUpChoiceName.Clear();
             Uncommanded.Clear();
             EquipCapabilities();
@@ -1532,6 +1541,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.LeapsTwiceAsFar = false;
             Combat.FarShot = false;
             Combat.SightTraining.Clear();
+            Combat.AddedActionTraits.Clear();
+            Combat.WildSkills.Clear();
             Combat.IgnoredMoveCost = 0;
             Combat.IgnoresHazardousTerrain = false;
             Combat.LeapVerticalBonusFeet = 0;
@@ -1545,9 +1556,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.AthleticsManeuverSizeLimit = 1;
             Combat.FirstStrikeFortuneFloor = 0;
             Combat.MovementReactionArmor = 0;
+            Combat.RaisedShieldSavingThrows = string.Empty;
             Combat.ExtraReactions.BeginRefresh();
             Combat.GrantedReactions.BeginRefresh();
             Combat.ListCompanionCastShare.Clear();
+            Combat.ListAnyCreatureKnowledgeSkillPath.Clear();
             Combat.RangedReactionFeet = 0;
             Combat.ClearWeaponTrainings();
             Combat.ClearMeleeStrikeSubstitutions();
@@ -2151,8 +2164,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             for (int D = 0; D < Combat.Defenses.Count; D++)
             {
-                TypedDefense Source = Combat.Defenses[D];
-                Body.Combat.Defenses.Add(new TypedDefense { Type = Source.Type, Resistance = Source.Resistance, Weakness = Source.Weakness, Immune = Source.Immune });
+                Body.Combat.Defenses.Add(Combat.Defenses[D].Copy());
             }
 
             Body.Combat.SpeedPenaltyFeet = Combat.SpeedPenaltyFeet;

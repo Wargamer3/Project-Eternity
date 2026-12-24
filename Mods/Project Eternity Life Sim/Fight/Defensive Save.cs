@@ -163,6 +163,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FixedResult = GetResult();
             HasFixedResult = true;
             Defender.ActiveSpells.EndSpellsForRoll(Save);
+            Defender.ActiveSpells.UseNextRollModifiers(Save, Effect.Source);
         }
 
         // A reaction or a spell that gives the save a fortune has it rolled twice, the better kept. The spell isn't used when a reaction already gave one.
@@ -265,6 +266,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StatusBonus = Math.Max(StatusBonus, Defender.ActiveSpells.GetBonusAgainst("Status", Save, Effect.Source));
             int CircumstanceBonus = Math.Max(Reactions.GetCircumstanceBonus(Defender), Defender.ActiveSpells.GetCircumstanceDefense(Effect.ListTraitPath));
             CircumstanceBonus = Math.Max(CircumstanceBonus, RerollBonus);
+            CircumstanceBonus = Math.Max(CircumstanceBonus, Defender.ActiveSpells.GetBonusAgainst("Circumstance", Save, Effect.Source));
             return Defender.Combat.GetSaveResult(Save, RolledNatural, SaveModifier, Penalty + ExtraStatusPenalty, DC, StatusBonus, CircumstanceBonus);
         }
 

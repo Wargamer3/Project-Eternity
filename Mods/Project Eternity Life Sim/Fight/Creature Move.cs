@@ -6,14 +6,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class CreatureMove
     {
         private const float LeastFeet = 1f;
+        private const float HalfSpaceFeet = 2.5f;
 
         public readonly PlayerCharacter Mover;
         private readonly FramedPoint Start;
         private readonly FramedPoint End;
+        // How far the mover moved by its own moves this round, this one included, in world units.
+        private readonly float RoundUnits;
 
-        public CreatureMove(PlayerCharacter Mover, FramedPoint Start, FramedPoint End)
+        public CreatureMove(PlayerCharacter Mover, FramedPoint Start, FramedPoint End, float RoundUnits)
         {
             this.Mover = Mover;
+            this.RoundUnits = RoundUnits;
             this.Start = Start;
             this.End = End;
         }
@@ -22,6 +26,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasChangedPlace()
         {
             return GetOffsetFor(Mover).Length() >= PracticeMath.ToUnits(LeastFeet);
+        }
+
+        // True when the mover moved more than its Speed this round, to the nearest space: a walk of its whole Speed can measure slightly more than it.
+        public bool ExceedsSpeed()
+        {
+            return RoundUnits > PracticeMath.ToUnits(PracticeMath.LandSpeedFeet(Mover) + HalfSpaceFeet);
+        }
+
+        // True when it ended nearer to the creature than it started.
+        public bool EndedCloserTo(PlayerCharacter Creature)
+        {
+            float DistanceAtStart = Vector3.Distance(Start.GetPointFor(Creature), Creature.Position);
+            float DistanceAtEnd = Vector3.Distance(End.GetPointFor(Creature), Creature.Position);
+            return DistanceAtStart - DistanceAtEnd >= PracticeMath.ToUnits(LeastFeet);
         }
 
         // True when the mover left from within the distance, in world units, of where the creature stands.

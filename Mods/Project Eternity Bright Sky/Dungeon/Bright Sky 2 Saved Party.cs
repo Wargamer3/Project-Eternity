@@ -50,24 +50,68 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The title's Free Race opens with a save that knows the races of the Finny Frenzy.
+        /// The parties of all the saves.
         /// </summary>
-        public static bool IsRaceKnown(BrightSky2SaveFile[] ArrayFile)
+        public static List<BrightSky2SavedParty> ReadAll(BrightSky2SaveFile[] ArrayFile)
         {
+            List<BrightSky2SavedParty> ListParty = new List<BrightSky2SavedParty>();
             foreach (BrightSky2SaveFile ActiveFile in ArrayFile)
             {
                 if (ActiveFile.IsPresent)
                 {
-                    int Flag;
-                    BrightSky2SavedParty Party = new BrightSky2SavedParty(BrightSky2SaveFile.ReadGameData(ActiveFile.Slot));
-                    if (Party.DicFlagByNumber.TryGetValue(DarkCloud2Tour.RaceFlag, out Flag) && Flag != 0)
-                    {
-                        return true;
-                    }
+                    ListParty.Add(new BrightSky2SavedParty(BrightSky2SaveFile.ReadGameData(ActiveFile.Slot)));
+                }
+            }
+
+            return ListParty;
+        }
+
+        private bool HasFlag(int FlagNumber)
+        {
+            int Flag;
+            return DicFlagByNumber.TryGetValue(FlagNumber, out Flag) && Flag != 0;
+        }
+
+        /// <summary>
+        /// The title's Free Race opens with a save that knows the races of the Finny Frenzy.
+        /// </summary>
+        public static bool IsRaceKnown(List<BrightSky2SavedParty> ListParty)
+        {
+            foreach (BrightSky2SavedParty ActiveParty in ListParty)
+            {
+                if (ActiveParty.HasFlag(DarkCloud2Tour.RaceFlag))
+                {
+                    return true;
                 }
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// CheckOmake: whether a save finished the seventh chapter, with the clothes such saves have found added to ListFoundItem.
+        /// </summary>
+        public static bool FindClothes(List<BrightSky2SavedParty> ListParty, List<int> ListFoundItem)
+        {
+            bool HasLateSave = false;
+            foreach (BrightSky2SavedParty ActiveParty in ListParty)
+            {
+                if (!ActiveParty.HasFlag(PalmBrinksRoom.SeventhChapterEndFlag))
+                {
+                    continue;
+                }
+
+                HasLateSave = true;
+                foreach (int FoundItem in ActiveParty.Bag.ListFoundClothes)
+                {
+                    if (!ListFoundItem.Contains(FoundItem))
+                    {
+                        ListFoundItem.Add(FoundItem);
+                    }
+                }
+            }
+
+            return HasLateSave;
         }
 
         /// <summary>

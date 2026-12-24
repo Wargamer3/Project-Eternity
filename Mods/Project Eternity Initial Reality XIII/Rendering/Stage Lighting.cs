@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private const int LightCount = 4;
         // A point light uses three times the colour written in the scene.
         private const float PointLightStrength = 3;
-        // The third point light is a lamp among the characters: it lights what is near it, each point by its own distance.
+        // The third point light is a lamp among the characters: it lights the models it reaches, each point by its own distance.
         private const int LampSlot = 3;
 
         public readonly Vector4[] ArrayDirection;
@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public Vector4 Ambient;
         // Where the lamp is, then how fast it fades.
         public Vector4 LampPlace;
-        // Its colour, then how far it reaches: 0 without a lamp.
+        // Its colour, then 1 when it lights this model, 2 when it is also the light that casts the shadow.
         public Vector4 LampColor;
 
         public StageLighting()
@@ -32,7 +32,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Ambient = Vector4.One;
         }
 
-        public void Read(CinematicScene Route, int Frame, string LightingGroup, Vector3 ModelCenter, List<StageModel> ListModel, float LampFade)
+        public void Read(CinematicScene Route, int Frame, string LightingGroup, Vector3 ModelCenter, float ModelRadius, List<StageModel> ListModel, float LampFade, bool HasLampShadow)
         {
             for (int L = 0; L < LightCount; L++)
             {
@@ -61,7 +61,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
 
             ReadPointLights(Route, Frame, LightingGroup, ModelCenter, ListModel);
-            ReadLamp(Route, Frame, LightingGroup, ListModel, LampFade);
+            ReadLamp(Route, Frame, LightingGroup, ModelCenter, ModelRadius, ListModel, LampFade, HasLampShadow);
         }
 
         private void ReadPointLights(CinematicScene Route, int Frame, string LightingGroup, Vector3 ModelCenter, List<StageModel> ListModel)
@@ -78,15 +78,26 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
         }
 
-        private void ReadLamp(CinematicScene Route, int Frame, string LightingGroup, List<StageModel> ListModel, float LampFade)
+        /// <summary>
+        /// The reach of a lamp only tells which models it lights: its light doesn't stop there.
+        /// </summary>
+        private void ReadLamp(CinematicScene Route, int Frame, string LightingGroup, Vector3 ModelCenter, float ModelRadius, List<StageModel> ListModel, float LampFade, bool HasLampShadow)
         {
             LampPlace = Vector4.Zero;
             LampColor = Vector4.Zero;
             ScenePointLight ActiveLamp = GetPointLight(Route, Frame, LightingGroup, LampSlot);
             if (ActiveLamp != null)
             {
-                LampPlace = new Vector4(GetPosition(ActiveLamp, ListModel), LampFade);
-                LampColor = new Vector4(CinematicScene.ReadVector(ActiveLamp.Color, Vector3.One) * PointLightStrength, ActiveLamp.Radius);
+                Vector3 LampPosition = GetPosition(ActiveLamp, ListModel);
+                if (Vector3.Distance(LampPosition, ModelCenter) <= ActiveLamp.Radius + ModelRadius)
+                {
+                    LampPlace = new Vector4(LampPosition, LampFade);
+                    LampColor = new Vector4(CinematicScene.ReadVector(ActiveLamp.Color, Vector3.One) * PointLightStrength, 1);
+                    if (HasLampShadow)
+                    {
+                        LampColor.W = 2;
+                    }
+                }
             }
         }
 
@@ -120,7 +131,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 if (HoldingModel.LentCharacter.Name == PointLightCue.PositionNode)
                 {
-                    return Vector3.Transform(LightPosition, HoldingModel.LentCharacter.GetWorldMatrix());
+                    return Vector3.Transform(LightPosition, HoldingModel.GetWorldMatrix());
                 }
             }
 

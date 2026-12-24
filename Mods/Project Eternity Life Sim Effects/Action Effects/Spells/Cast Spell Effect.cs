@@ -244,11 +244,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListActionsSpent;
         }
 
-        // The AI casts a spell with a choice of actions with as many as it can: more actions make the spell stronger.
+        // The AI casts a spell with a choice of actions with those it expects the most from, the fewest for as much, as a heal that gives one ally more with 2 actions than with 3.
+        // It casts one it can't estimate with as many as it can: more actions make the spell stronger.
         private int GetAIActionsSpent(CharacterCapability Capability, CastableSpell SpellToCast)
         {
             List<int> ListActionsSpent = GetActionsSpentChoices(Capability, SpellToCast);
-            return ListActionsSpent[ListActionsSpent.Count - 1];
+            int BestActions = ListActionsSpent[ListActionsSpent.Count - 1];
+            if (ListActionsSpent.Count == 1)
+            {
+                return BestActions;
+            }
+
+            AIActionPreview CapabilityPreview = Params.AIActionPreview;
+            int BestWorth = 0;
+            foreach (int ActionsSpent in ListActionsSpent)
+            {
+                AIActionPreview ActionsPreview = new AIActionPreview();
+                Params.AIActionPreview = ActionsPreview;
+                SpellCastAIPreview.PreviewSpellCastAI(Params, SpellToCast, new CastSpellManeuver(SpellToCast, ActionsSpent), ActionsSpent);
+                int Worth = ActionsPreview.ExpectedHealing + ActionsPreview.ExpectedDamage + ActionsPreview.ExpectedDamageAvoided + ActionsPreview.ExpectedAddedStrikeDamage;
+                if (Worth > BestWorth)
+                {
+                    BestWorth = Worth;
+                    BestActions = ActionsSpent;
+                }
+            }
+
+            Params.AIActionPreview = CapabilityPreview;
+            return BestActions;
         }
 
         // The towns the spell can take its user to, one line each.

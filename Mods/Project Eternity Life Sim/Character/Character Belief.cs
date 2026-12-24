@@ -859,9 +859,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             LearnArea(Chunk);
             PerceiveFurniture(Chunk, ViewerPosition, Radius);
+            // In a dungeon people see each other from further, but not through its walls.
+            DungeonPlace ViewerPlace = null;
+            float PeopleRadius = Radius;
+            if (Viewer != null)
+            {
+                ViewerPlace = WorldStream.DungeonPlaces.GetPlaceOf(Viewer);
+                if (ViewerPlace != null)
+                {
+                    PeopleRadius = DungeonSight.GetRange();
+                }
+            }
+
             // A chunk border does not hide anyone: the viewer sees the people of the chunks its sight reaches, each where it stands in the viewer's frame.
             ListVisibleCharacter.Clear();
-            foreach (MapInfo NearChunk in ChunkCross.ChunksNear(Chunk, ViewerPosition, Radius))
+            foreach (MapInfo NearChunk in ChunkCross.ChunksNear(Chunk, ViewerPosition, PeopleRadius))
             {
                 if (NearChunk.People == null)
                 {
@@ -871,7 +883,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 foreach (PlayerCharacter ActiveCharacter in NearChunk.People)
                 {
                     if (ActiveCharacter == null || ActiveCharacter == Viewer || ActiveCharacter.CurrentHP <= 0 || ActiveCharacter.DungeonMind != null
-                        || Vector3.Distance(ViewerPosition, ChunkOrigin.Rebase(ActiveCharacter.Position, NearChunk, Chunk)) > Radius)
+                        || Vector3.Distance(ViewerPosition, ChunkOrigin.Rebase(ActiveCharacter.Position, NearChunk, Chunk)) > PeopleRadius)
+                    {
+                        continue;
+                    }
+
+                    if (ViewerPlace != null && !ViewerPlace.IsInSight(ArenaGround.GetWorldPosition(Chunk, ViewerPosition), ArenaGround.GetWorldPosition(NearChunk, ActiveCharacter.Position)))
                     {
                         continue;
                     }

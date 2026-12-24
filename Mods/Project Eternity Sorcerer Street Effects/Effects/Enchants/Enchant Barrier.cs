@@ -1,13 +1,16 @@
 using System.IO;
+using System.ComponentModel;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    //For 5 rounds, spells and territory abilities have no effect on the player, except those that remove enchantments.
+    //For a few rounds, the player cannot be chosen as the target of spells or territory abilities, except those that remove enchantments.
     public sealed class EnchantBarrierEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Barrier";
+
+        private int _Turns = 5;
 
         public EnchantBarrierEffect()
             : base(Name, false)
@@ -21,10 +24,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            _Turns = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(_Turns);
         }
 
         public override bool CanActivate()
@@ -47,9 +52,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            NeutralizeSpellsEffect Protection = new NeutralizeSpellsEffect(Params);
+            PlayerTargetProtectionEffect Protection = new PlayerTargetProtectionEffect(Params);
             Protection.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
-            Protection.Lifetime[0].LifetimeTypeValue = 5;
+            Protection.Lifetime[0].LifetimeTypeValue = _Turns;
 
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, Protection, IconHolder.Icons.sprPlayerAntiMagic);
             return "Barrier";
@@ -57,11 +62,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override BaseEffect DoCopy()
         {
-            return new EnchantBarrierEffect(Params);
+            EnchantBarrierEffect NewEffect = new EnchantBarrierEffect(Params);
+            NewEffect.DoCopyMembers(this);
+            return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            EnchantBarrierEffect SourceEffect = (EnchantBarrierEffect)Copy;
+            _Turns = SourceEffect._Turns;
         }
+
+        #region Properties
+
+        [Category("Enchant")]
+        [Description("The number of rounds the enchantment lasts.")]
+        [DefaultValue(5)]
+        public int Turns
+        {
+            get
+            {
+                return _Turns;
+            }
+            set
+            {
+                _Turns = value;
+            }
+        }
+
+        #endregion
     }
 }

@@ -14,10 +14,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (Move.Rules.Ending)
             {
                 case GrantedMoveRules.Endings.NextToEnemy:
-                    return IsNearEnemy(Encounter.Fight, Move.Mover, End, 5f, 0f);
+                    return IsNearEnemy(Encounter.Fight, Move, End, 5f, 0f);
 
                 case GrantedMoveRules.Endings.EnemyInReach:
-                    return IsNearEnemy(Encounter.Fight, Move.Mover, End, MeleeReach.GetFeet(Move.Mover), 0f);
+                    return IsNearEnemy(Encounter.Fight, Move, End, MeleeReach.GetFeet(Move.Mover), 0f);
 
                 case GrantedMoveRules.Endings.NextToTarget:
                     return Move.Target != null && IsWithinReach(Move.Mover, End, Move.Target, 5f, 0f);
@@ -42,10 +42,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (Move.Rules.Ending)
             {
                 case GrantedMoveRules.Endings.NextToEnemy:
-                    return IsNearEnemy(Encounter.Fight, Move.Mover, Move.Mover.Position, 5f, MoveUnits);
+                    return IsNearEnemy(Encounter.Fight, Move, Move.Mover.Position, 5f, MoveUnits);
 
                 case GrantedMoveRules.Endings.EnemyInReach:
-                    return IsNearEnemy(Encounter.Fight, Move.Mover, Move.Mover.Position, MeleeReach.GetFeet(Move.Mover), MoveUnits);
+                    return IsNearEnemy(Encounter.Fight, Move, Move.Mover.Position, MeleeReach.GetFeet(Move.Mover), MoveUnits);
 
                 default:
                     return true;
@@ -92,11 +92,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private static bool IsNearEnemy(Skirmish Fight, PlayerCharacter Mover, Vector3 Point, float ReachFeet, float AddedUnits)
+        private static bool IsNearEnemy(Skirmish Fight, GrantedMove Move, Vector3 Point, float ReachFeet, float AddedUnits)
         {
             foreach (PlayerCharacter Combatant in Fight.Bodies)
             {
-                if (Combatant.CurrentHP > 0 && Fight.Relations.IsHostile(Mover, Combatant) && IsWithinReach(Mover, Point, Combatant, ReachFeet, AddedUnits))
+                bool IsNear = Combatant.CurrentHP > 0 && Fight.Relations.IsHostile(Move.Mover, Combatant) && IsWithinReach(Move.Mover, Point, Combatant, ReachFeet, AddedUnits);
+                if (IsNear && Combatant != Move.Rules.LeftCreature)
                 {
                     return true;
                 }

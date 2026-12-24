@@ -354,7 +354,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int R = 0; R < ListRooms.Count; R++)
             {
                 Fill(Floor, ListRooms[R]);
-                Floor.Rooms.Add(new Rectangle(ListRooms[R].X, ListRooms[R].Y, ListRooms[R].W, ListRooms[R].H));
+                DungeonRoom Room = new DungeonRoom();
+                Room.Bounds = new Rectangle(ListRooms[R].X, ListRooms[R].Y, ListRooms[R].W, ListRooms[R].H);
+                Floor.Rooms.Add(Room.Bounds);
+                Floor.RoomDetails.Add(Room);
             }
 
             for (int R = 1; R < ListRooms.Count; R++)

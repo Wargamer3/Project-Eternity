@@ -121,6 +121,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Slot = SelectedWorld;
             Manager.Home.Entrances = Slot.Entrances;
             Manager.Clock.Weather = Slot.Weather;
+            Slot.Clock = Manager.Clock;
             Slot.Logic.Start(Manager);
             SkyFade.Reset();
             if (PendingGround != null)

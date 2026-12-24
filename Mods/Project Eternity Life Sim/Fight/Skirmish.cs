@@ -58,6 +58,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Spellcast Spells;
         // How well each combatant detects the others, such as an invisible creature undetected by those that didn't see it turn invisible.
         public readonly EncounterAwareness Awareness;
+        // What the combatants recalled about the creatures in the fight.
+        public readonly EncounterKnowledge Knowledge;
         public readonly CombatRelations Relations;
         public bool HasBegun { get; private set; }
         public bool IsComplete { get; private set; }
@@ -116,6 +118,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Actions = new Activities(this);
             Spells = new Spellcast(this);
             Awareness = new EncounterAwareness();
+            Knowledge = new EncounterKnowledge();
         }
 
         // Writes an action in the logs and makes it the last result. Inside a follow-up, it lies under the action that set it off and adds
@@ -454,6 +457,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void CompleteTurn()
         {
             PlayerCharacter Who = Active;
+            // What a spell took from the checks of its last action goes with it.
+            Who.Combat.LatestAction = null;
             foreach (PlayerCharacter Combatant in new List<PlayerCharacter>(Bodies))
             {
                 Combatant.ActiveSpells.EndSpellsAfterHostileAction();
@@ -557,6 +562,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Who.Combat.OffGuardMelee = false;
             Who.Combat.OffGuardMeleeFrom = null;
             Awareness.EndObservationBlocks(Who);
+            Awareness.EndDiversions(Who);
             Awareness.ForgetTurnStart(Who);
 
             return FlightResult;
@@ -583,6 +589,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 SetActing(Combatant);
+                StartSequence(new EncounterFreedWeaponTurns(Combatant), Combatant);
                 ConditionRules.AttemptRecoverySaves(Combatant, this);
                 Combatant.Afflictions.AdvanceRound(this);
                 string FlightResult = ApplyTurnEndEffects(Combatant);
@@ -686,6 +693,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Who == null || Who.Combat.Dead)
             {
                 return;
+            }
+
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                if (Combatant != Who)
+                {
+                    Combatant.Combat.ExtraReactions.StartOtherTurn(Relations.IsHostile(Combatant, Who));
+                }
             }
 
             ApplyTurnStartEffects(Who);
@@ -1028,7 +1043,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Who.Combat.CircumstanceArmor = 0;
             Who.Combat.StanceResistanceFloor = 0;
             Who.Combat.StanceDefenseArmor = 0;
-            ShieldBlock.Lower(Who);
+            if (Who.Combat.KeepsShieldRaised())
+            {
+                ShieldBlock.Raise(Who);
+            }
+            else
+            {
+                ShieldBlock.Lower(Who);
+            }
             bool LosesReaction = Who.Combat.LosesReaction();
             if (LosesReaction)
             {
@@ -1156,15 +1178,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MinionActsUncommanded = false;
         }
 
-        // A minion acting uncommanded only takes the actions its uncommanded actions allow; anyone else takes any action.
+        // A minion acting uncommanded only takes the actions its uncommanded actions allow, and a character whose actions left are for the capabilities with a trait only takes
+        // those; anyone else takes any action.
         public bool AllowsStrikeAction(PlayerCharacter Character)
         {
-            return !IsUncommanded(Character) || Character.Uncommanded.AllowsStrikeAction();
+            return Character.Combat.OnlyActionTraitPath.Length == 0 && (!IsUncommanded(Character) || Character.Uncommanded.AllowsStrikeAction());
         }
 
         public bool AllowsMoveAction(PlayerCharacter Character)
         {
-            return !IsUncommanded(Character) || Character.Uncommanded.AllowsMoveAction();
+            return Character.Combat.OnlyActionTraitPath.Length == 0 && (!IsUncommanded(Character) || Character.Uncommanded.AllowsMoveAction());
         }
 
         public bool AllowsCapabilityAction(PlayerCharacter Character, CharacterCapability Capability)
@@ -1174,12 +1197,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            string OnlyTraitPath = Character.Combat.OnlyActionTraitPath;
+            if (OnlyTraitPath.Length > 0 && !Capability.HasTraitAsset(OnlyTraitPath))
+            {
+                return false;
+            }
+
             return !IsUncommanded(Character) || Character.Uncommanded.AllowsCapability(Capability);
         }
 
         public bool AllowsOtherAction(PlayerCharacter Character)
         {
-            return !IsUncommanded(Character) || Character.Uncommanded.AllowsOtherAction();
+            return Character.Combat.OnlyActionTraitPath.Length == 0 && (!IsUncommanded(Character) || Character.Uncommanded.AllowsOtherAction());
         }
 
         private bool IsUncommanded(PlayerCharacter Character)
@@ -1458,17 +1487,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            int Bonus = 0;
-            if (Target.Combat.RaisedShieldSpell != null)
-            {
-                Bonus = Target.Combat.RaisedShieldSpell.Shield.RaisedBonus;
-            }
-            else if (Target.Combat.RaisedShield)
-            {
-                Bonus = Target.Combat.ShieldBonus;
-            }
-
-            Bonus = Math.Max(Bonus, Target.Combat.CircumstanceArmor);
+            int Bonus = Math.Max(ShieldBlock.GetRaisedBonus(Target), Target.Combat.CircumstanceArmor);
             if (TriggeredByMovement)
             {
                 Bonus = Math.Max(Bonus, Target.Combat.MovementReactionArmor);
@@ -1481,14 +1500,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             return Bonus;
         }
-
-
-        // The damage left once the target's raised shield blocks the hit (ShieldBlock).
-        internal int OfferBlock(PlayerCharacter Target, int Damage, PlayerCharacter Attacker, BlockedHit Hit)
-        {
-            return ShieldBlock.Block(this, Target, Attacker, Damage, Hit);
-        }
-
 
         /// <summary>
         /// The defender's chance to reroll an attack made against them, or null when none of their reactions applies. It comes back completed when nobody has to choose.
@@ -1812,6 +1823,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal int ArmorOfStrike(PlayerCharacter Target, int Ignore, int DefenseBonus, bool StrikeOpening)
         {
             int Circumstance = Math.Max(DefenseBonus, Target.Combat.StanceDefenseArmor);
+            Circumstance = Math.Max(Circumstance, Target.Combat.GetStanceArmor());
             Circumstance = Math.Max(Circumstance, Target.ActiveSpells.GetBonus("Circumstance", "AC"));
             CombatStance Stance = Target.Combat.GetActiveStance();
             if (Stance != null)
@@ -1839,7 +1851,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
-        internal bool TargetOffGuard(PlayerCharacter Attacker, PlayerCharacter Target, bool Ranged)
+        public bool TargetOffGuard(PlayerCharacter Attacker, PlayerCharacter Target, bool Ranged)
         {
             if (Target.Combat.HasFlagFrom(ConditionRules.NotOffGuardToSourceFlag, Attacker))
             {
@@ -1868,6 +1880,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             if (Target.Combat.HasFlag(ConditionRules.NeverFlankedFlag) || Attacker.Combat.HasFlagFrom(ConditionRules.CannotFlankSourceFlag, Target))
+            {
+                return false;
+            }
+
+            // A weapon that fights on its own doesn't flank.
+            if (Attacker.Combat.FreedWeapon != null)
             {
                 return false;
             }
@@ -1959,12 +1977,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The living hostile of From nearest to Position, in the frame From stands in.
         public PlayerCharacter NearestHostile(PlayerCharacter From, Vector3 Position)
         {
+            return NearestHostile(From, Position, null);
+        }
+
+        // The nearest one other than the creature left out. Null leaves none out.
+        public PlayerCharacter NearestHostile(PlayerCharacter From, Vector3 Position, PlayerCharacter LeftOutCreature)
+        {
             PlayerCharacter Best = null;
             float Score = float.MaxValue;
             for (int B = 0; B < Bodies.Count; B++)
             {
                 PlayerCharacter Body = Bodies[B];
-                if (Body == null || Body.CurrentHP <= 0 || !Relations.IsHostile(From, Body) || !EncounterAwareness.CanTarget(this, From, Body))
+                if (Body == null || Body == LeftOutCreature || Body.CurrentHP <= 0 || !Relations.IsHostile(From, Body) || !EncounterAwareness.CanTarget(this, From, Body))
                 {
                     continue;
                 }

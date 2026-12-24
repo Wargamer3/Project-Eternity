@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -18,6 +19,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What a resistance against the damage of critical hits, or against precision damage, is listed as.
         public const string CriticalHits = "Critical Hits";
         public const string Precision = "Precision";
+        // What damage can be besides its type, for the defenses of the creature it hurts (StrikeRoll.GetDamageTraits).
+        public const string Magical = "Magical";
+        public const string NonmagicalAttacks = "Nonmagical Attacks";
+        public const string NonlethalAttacks = "Nonlethal Attacks";
+        public const string AreaDamage = "Area Damage";
+        public const string SplashDamage = "Splash Damage";
 
         public static bool Covers(string ListedType, string DamageType)
         {
@@ -34,6 +41,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (string.Equals(ListedType, Energy, StringComparison.OrdinalIgnoreCase))
             {
                 return IsListed(ArrayEnergyType, DamageType);
+            }
+
+            return false;
+        }
+
+        // The names of the groups the type of damage belongs to.
+        public static List<string> GetGroups(string DamageType)
+        {
+            List<string> ListGroup = new List<string>();
+            ListGroup.Add(All);
+            if (IsListed(ArrayPhysicalType, DamageType))
+            {
+                ListGroup.Add(Physical);
+            }
+            else if (IsListed(ArrayEnergyType, DamageType))
+            {
+                ListGroup.Add(Energy);
+            }
+
+            return ListGroup;
+        }
+
+        // The words of the logs for what a defense counts against.
+        public static string GetShownName(string DamageName)
+        {
+            if (DamageName == All || DamageName == Physical || DamageName == Energy)
+            {
+                return DamageName.ToLowerInvariant() + " damage";
+            }
+
+            return DamageName.ToLowerInvariant();
+        }
+
+        // True when the damage is what the name says, among the traits it was given.
+        public static bool HasTrait(List<string> ListDamageTrait, string TraitName)
+        {
+            foreach (string DamageTrait in ListDamageTrait)
+            {
+                if (string.Equals(DamageTrait, TraitName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
             }
 
             return false;
@@ -57,6 +106,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The types of damage none of the listed ones is: the other physical types, or the other energy types when every physical one is listed.
+        public static List<string> GetOtherTypes(List<string> ListDamageType)
+        {
+            List<string> ListOtherType = GetUnlistedTypes(ArrayPhysicalType, ListDamageType);
+            if (ListOtherType.Count == 0)
+            {
+                return GetUnlistedTypes(ArrayEnergyType, ListDamageType);
+            }
+
+            return ListOtherType;
+        }
+
+        private static List<string> GetUnlistedTypes(string[] ArrayType, List<string> ListDamageType)
+        {
+            List<string> ListUnlistedType = new List<string>();
+            foreach (string KnownType in ArrayType)
+            {
+                if (!IsListed(ListDamageType.ToArray(), KnownType))
+                {
+                    ListUnlistedType.Add(KnownType);
+                }
+            }
+
+            return ListUnlistedType;
         }
 
         private static bool IsListed(string[] ArrayType, string DamageType)

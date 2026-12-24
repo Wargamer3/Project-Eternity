@@ -1,6 +1,7 @@
 using System.IO;
 using System.ComponentModel;
 using System.Collections.Generic;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -11,6 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Name = "Life Sim Use Own Action";
 
         private string _SpellPath = "";
+        private Spell LoadedAction;
 
         public UseOwnActionEffect()
             : base(Name, false)
@@ -25,6 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _SpellPath = BR.ReadString();
+            LoadedAction = new Spell(_SpellPath);
         }
 
         protected override void Save(BinaryWriter BW)
@@ -50,13 +53,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             CastableSpell OwnAction = CreateAction();
-            OwnAction.Cast(Params.BattleContext.Fight, (PlayerCharacter)null, 0, 0);
+            OwnAction.Cast(Params.BattleContext.Fight, (PlayerCharacter)null, 0, RandomHelper.Next(20) + 1);
             return "Uses " + OwnAction.CastSpell.Name;
         }
 
         private CastableSpell CreateAction()
         {
-            CastableSpell OwnAction = new CastableSpell(Params.BattleContext.Self, InventoryEditing.FindSpell(_SpellPath));
+            CastableSpell OwnAction = new CastableSpell(Params.BattleContext.Self, LoadedAction);
             List<string> ListOption = OwnAction.GetCastChoices();
             if (ListOption.Count > 0)
             {
@@ -70,6 +73,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             UseOwnActionEffect NewEffect = new UseOwnActionEffect(Params);
             NewEffect._SpellPath = _SpellPath;
+            NewEffect.LoadedAction = LoadedAction;
             return NewEffect;
         }
 
@@ -77,6 +81,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             UseOwnActionEffect CopyEffect = (UseOwnActionEffect)Copy;
             _SpellPath = CopyEffect._SpellPath;
+            LoadedAction = CopyEffect.LoadedAction;
         }
 
         #region Properties

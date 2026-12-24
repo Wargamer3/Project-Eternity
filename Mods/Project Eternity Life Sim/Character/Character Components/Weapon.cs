@@ -66,6 +66,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The actions it takes to load a shot again, 0 for a weapon whose shot is drawn with the Strike.
         public byte Reload;
         public readonly WeaponLoad Load;
+        // The hour of the world from which the weapon can be released again, once it fell from fighting on its own.
+        public double FreedWaitEndHour;
         // What the weapon, or the projectile it fires, is made of, as Steel for a sword or an arrow or Wood for a club, which joins the materials of its Strikes.
         // Empty for an attack of the body, as a fist or jaws.
         public string Material;
@@ -203,7 +205,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Weapon ShapedWeapon = new Weapon(RelativePath, NewShapePath, null);
             ShapedWeapon.FirstShape = GetFirstShape();
+            ShapedWeapon.FreedWaitEndHour = FreedWaitEndHour;
             return ShapedWeapon;
+        }
+
+        // How long it still can't be released to fight on its own, 0 when it can be.
+        public double GetFreedWaitHours(double WorldHour)
+        {
+            return Math.Max(0d, FreedWaitEndHour - WorldHour);
         }
 
         private Weapon GetFirstShape()

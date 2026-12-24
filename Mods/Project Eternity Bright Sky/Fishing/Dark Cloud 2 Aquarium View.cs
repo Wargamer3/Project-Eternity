@@ -14,6 +14,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class DarkCloud2AquariumView
     {
         private const float HalfFrameHeight = BrightSky2Interface.ModelFrameHeight / 2f;
+
+        /// <summary>
+        /// The menus' own projection (MenuDrawEnv), nearer than the floors'.
+        /// </summary>
+        private const float MenuProjection = 800f;
         private const float AspectRatio = BrightSky2Interface.ModelFrameWidth / BrightSky2Interface.ModelFrameHeight;
         private const float NearPlane = 1f;
         private const float FarPlane = 1000f;
@@ -137,7 +142,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FoodModel = null;
             IsDropLineShown = false;
             IsLoveShown = false;
-            float FieldOfView = 2f * (float)Math.Atan(HalfFrameHeight / GridFloorCamera.ProjectionScale);
+            float FieldOfView = 2f * (float)Math.Atan(HalfFrameHeight / MenuProjection);
             Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, NearPlane, FarPlane);
             ResetCamera();
         }

@@ -3,15 +3,20 @@ using ProjectEternity.Core.Item;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// The Strike at the end of a jump: with any melee attack that reaches its target, or only with an unarmed one, against a foe within 5 feet of where the jump ended. The
-    /// attack of a basic Strike comes first.
+    /// The Strikes of a jump: with any melee attack that reaches its target, or only with an unarmed one, against a foe within 5 feet of the jumper. The attack of a basic Strike
+    /// comes first.
     /// </summary>
     public sealed class JumpStrikeRules : EncounterJumpStrike
     {
         private readonly bool OnlyUnarmed;
 
         public JumpStrikeRules(bool OnlyUnarmed)
-            : base(true)
+            : this(OnlyUnarmed, 1)
+        {
+        }
+
+        public JumpStrikeRules(bool OnlyUnarmed, int StrikeCount)
+            : base(true, StrikeCount)
         {
             this.OnlyUnarmed = OnlyUnarmed;
         }

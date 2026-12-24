@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Windows.Forms;
 using ProjectEternity.Core.Editor;
 
@@ -57,6 +58,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
         {
             DarkCloud2Import ActiveImport = new DarkCloud2Import(txtExtractedFolder.Text, txtUnpackedFolder.Text, txtGltfFolder.Text);
 
+            ActiveImport.Files.AreReplaced = chkReplace.Checked;
+
             string MissingFilePath = ActiveImport.GetMissingFilePath();
             if (MissingFilePath.Length > 0)
             {
@@ -65,7 +68,14 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             Cursor = Cursors.WaitCursor;
-            txtReport.Text = string.Join(Environment.NewLine, ActiveImport.Import());
+            List<string> ListReport = ActiveImport.Import();
+            string KeptReport = ActiveImport.Files.GetReport();
+            if (KeptReport.Length > 0)
+            {
+                ListReport.Insert(0, KeptReport);
+            }
+
+            txtReport.Text = string.Join(Environment.NewLine, ListReport);
             Cursor = Cursors.Default;
         }
 

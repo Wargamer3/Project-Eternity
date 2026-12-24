@@ -143,6 +143,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int CardGap = 10;
 
         private PlayerCharacter PointedHostile;
+        // The menu lists what the last action offers for free, as after a hit that lands while the menu is open.
+        private bool ListsFreeActionOffer;
+        // The round and the actions the character had left when the choices were listed, and whether it could act then.
+        private int ListedRound;
+        private int ListedActionsLeft;
+        private bool CouldAct;
         // The lines that open a list of their own. They stay the same while the menu is open, so each list keeps its cursor.
         private readonly ActionPanelOverworldEncounterGroup UnarmedGroup;
         private readonly ActionPanelOverworldEncounterGroup SpellGroup;
@@ -158,6 +164,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SustainGroup = new ActionPanelOverworldEncounterGroup(Owner, MapManager, Panels, Encounter, Character, this, "Sustain", "Keep one of your spells going, or use it again.");
         }
 
+        /// <summary>
+        /// Lists the choices again once an action of the character is over, when it is offered another for free, and when a new turn follows its last one at once.
+        /// Returns true when it did.
+        /// </summary>
+        public bool RefreshChoices()
+        {
+            bool CanActNow = Encounter.CanAct(Character);
+            bool IsNewMoment = !CouldAct || Encounter.Fight.Round != ListedRound;
+            bool HasOtherChoices = Character.Combat.ActionsLeft != ListedActionsLeft || Character.Combat.HasFreeActionOffer() != ListsFreeActionOffer;
+            CouldAct = CanActNow;
+            if (!CanActNow || (!IsNewMoment && !HasOtherChoices))
+            {
+                return false;
+            }
+
+            OnSelect();
+            return true;
+        }
+
         public override void OnSelect()
         {
             ActionPanel PreviousChoice = null;
@@ -166,6 +191,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PreviousChoice = ListNextChoice[ActionMenuCursor];
             }
 
+            ListsFreeActionOffer = Character.Combat.HasFreeActionOffer();
+            ListedRound = Encounter.Fight.Round;
+            ListedActionsLeft = Character.Combat.ActionsLeft;
+            CouldAct = Encounter.CanAct(Character);
             ClearChoices();
             UnarmedGroup.ClearChoices();
             SpellGroup.ClearChoices();
@@ -461,6 +490,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            RefreshChoices();
             Owner.Session.WatchFight(Character);
             AddRanges(Encounter, Character, MapManager, OverworldEncounter.GetEncounterStrikeWeapon(Character));
             PointedHostile = null;
@@ -573,7 +603,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // A column under the hostile the mouse points at and, beside the mouse, what a click does to it.
+        // A column under the hostile the mouse points at and, beside the mouse, what a click does to it and what the side of the combatant recalled about it.
         public static void DrawPointedHostile(CustomSpriteBatch g, OverworldEncounter Encounter, PlayerCharacter Character, PlayerCharacter Target, Camera3D Camera, NavMapGameManager MapManager,
             Weapon Attack, StrikeChoice Choice)
         {
@@ -588,6 +618,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             EncounterPointer.DrawBesideMouse(g, Line, LineColor);
+            EncounterPointer.DrawUnderMouseText(g, Encounter.Fight.Knowledge.GetFacts(Character.Combat.Side, Target), Color.LightSkyBlue);
         }
     }
 
@@ -723,14 +754,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         "Strike the space where you think a creature you can't detect is. A wrong space, the DC 11 flat check or the roll all read as a miss.");
 
                 case EncounterOption.Stride:
+                    CreatureAction StrideAction = CreatureAction.CreateMove(Character, NamedAction.StrideName, CreatureAction.Scopes.Whole);
                     return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1,
-                        "Move up to your Speed of " + PracticeMath.LandSpeedFeet(Character) + " ft. Enemies whose reach you move through may react.");
+                        KnownSpellTriggers.GetWarning(Encounter.Fight, StrideAction) + "Move up to your Speed of " + PracticeMath.LandSpeedFeet(Character) + " ft. Enemies whose reach you move through may react.");
 
                 case EncounterOption.Fly:
-                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Fly up to your fly Speed of " + OverworldEncounter.GetFlySpeedFeet(Character) + " ft.");
+                    CreatureAction FlyAction = CreatureAction.CreateMove(Character, "Fly", CreatureAction.Scopes.Whole);
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1,
+                        KnownSpellTriggers.GetWarning(Encounter.Fight, FlyAction) + "Fly up to your fly Speed of " + OverworldEncounter.GetFlySpeedFeet(Character) + " ft.");
 
                 case EncounterOption.RaiseShield:
-                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Raise your shield: its bonus adds to your AC until the start of your next turn.");
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1,
+                        KnownSpellTriggers.GetWarning(Encounter.Fight, CreatureAction.CreateShieldRaise(Character)) + "Raise your shield: its bonus adds to your AC until the start of your next turn.");
 
                 case EncounterOption.DismissStance:
                     return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Leave your current stance and the attacks it gives.");
@@ -918,7 +953,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!IsCurrent() || !Encounter.HasDisplacementChoice() || Owner.CancelPressed())
+            bool CanChoose = Encounter.HasDisplacementChoice() && Character.CurrentHP > 0 && Encounter.HasHostilePair();
+            if (!CanChoose || Owner.CancelPressed())
             {
                 CloseChoice();
                 Owner.EndKeys();

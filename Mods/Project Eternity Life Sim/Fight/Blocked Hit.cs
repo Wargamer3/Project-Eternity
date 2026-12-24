@@ -2,24 +2,22 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A hit as a shield that blocks it sees it: the damage type that deals the most of it, whether it comes from an attack, whether it is magical, melee or unarmed,
-    // and the traits of what deals it.
+    // A hit as a shield that blocks it sees it: the damage type that deals the most of it, whether it comes from an attack, whether it is melee or unarmed, and the traits
+    // of what deals it.
     public sealed class BlockedHit
     {
         public readonly string DamageType;
         public readonly bool IsAttack;
-        public readonly bool IsMagical;
         public readonly bool IsMelee;
         public readonly bool IsUnarmed;
         public readonly IReadOnlyList<string> ListTraitPath;
         // More damage for the shield, when the hit damages it (StrikeRoll.ObjectDamage).
         public readonly int ObjectDamage;
 
-        public BlockedHit(string DamageType, bool IsAttack, bool IsMagical, bool IsMelee, bool IsUnarmed, IReadOnlyList<string> ListTraitPath, int ObjectDamage)
+        public BlockedHit(string DamageType, bool IsAttack, bool IsMelee, bool IsUnarmed, IReadOnlyList<string> ListTraitPath, int ObjectDamage)
         {
             this.DamageType = DamageType;
             this.IsAttack = IsAttack;
-            this.IsMagical = IsMagical;
             this.IsMelee = IsMelee;
             this.IsUnarmed = IsUnarmed;
             this.ListTraitPath = ListTraitPath;
@@ -41,7 +39,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             this.IsAttack = IsAttack;
-            IsMagical = true;
             this.IsMelee = IsMelee;
             this.ListTraitPath = ListTraitPath;
         }
@@ -60,7 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new BlockedHit(DicAverageByType, IsAttack, IsMelee, Roll.ListSpellTraitPath);
         }
 
-        // Bludgeoning, piercing or slashing damage from an attack, which any raised shield blocks.
+        // Bludgeoning, piercing or slashing damage from an attack.
         public bool IsPhysicalAttack()
         {
             return IsAttack && (DamageType == "Bludgeoning" || DamageType == "Piercing" || DamageType == "Slashing");

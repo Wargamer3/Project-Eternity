@@ -46,6 +46,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Stage == Stages.StartSave)
             {
+                string IgnoredTraitName = EffectImmunity.GetIgnoredTraitName(Target, Roll.ListSpellTraitPath, Roll.Packets);
+                if (IgnoredTraitName.Length > 0)
+                {
+                    Fight.Report(OpeningLine);
+                    EffectImmunity.ReportIgnoredEffect(Fight, Target, IgnoredTraitName);
+                    IsComplete = true;
+                    return;
+                }
+
                 List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
                 ListTarget.Add(Target);
                 SaveEffect SpellEffect = Fight.Spells.CreateSpellSaveEffect(SpellUser, SpellName, Roll, ListTarget, Reactions);
@@ -67,7 +76,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 DicDamageByType = Fight.Spells.RollSpellSaveDamage(Roll);
-                DicSavedDamage = Fight.Spells.GetSavedDamageByType(Roll, SpellSave.GetResult(), DicDamageByType);
+                DicSavedDamage = Fight.Spells.GetSavedDamageByType(Roll, SpellSave.GetResult(), DicDamageByType, Target);
                 List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
                 ListTarget.Add(Target);
                 DamageEvent WouldTakeDamage = new DamageEvent(SpellUser, ListTarget, LifeSimDamageContext.DamageKinds.Spell, DicSavedDamage, Roll, Roll.Save + " save", Reactions);

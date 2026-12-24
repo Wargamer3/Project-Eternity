@@ -77,11 +77,14 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 case "AlphaRange":
                 case "AmbientColor":
                 case "CameraPosition":
+                case "DrawnLight":
+                case "EffectLightNumber":
                 case "FogColor":
                 case "FogRange":
                 case "LampColor":
                 case "LampPlace":
                 case "Opacity":
+                case "PlaceLampNumber":
                 case "ScreenPixel":
                 case "ShadowDarkness":
                 case "ShadowLight":

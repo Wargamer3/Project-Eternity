@@ -25,6 +25,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int SkyColumns = 8;
         const int LampColumns = 12;
         const int TilesPerFrame = 12;
+        // A frame draws no further map once it spent this long on them.
+        const double TilesMilliseconds = 4d;
         // The smallest voxel. Larger structures use larger voxels to fit in a slot.
         const float FinestStep = 8f;
         // Room around the walls for light leaving through doors and windows, and for the ground below the first floor.
@@ -52,6 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly Vector4[] ArrayResultAim;
         readonly Matrix LampProjection;
         readonly Stopwatch BakeTime;
+        readonly Stopwatch TilesTime;
 
         Structure BakingStructure;
         StructureTraceScene Scene;
@@ -112,6 +115,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ArrayResultAim = new Vector4[VoxelCount];
             LampProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver2, 1f, LampNear, LampFar);
             BakeTime = new Stopwatch();
+            TilesTime = new Stopwatch();
         }
 
         public bool IsBaking()
@@ -173,7 +177,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NextTile = 0;
             FitVolume(House);
             List<Structure> ListOtherRoom = WorldStream.DungeonPlaces.GetOtherRooms(House);
-            Scene = new StructureTraceScene(House);
+            Scene = new StructureTraceScene(Device);
+            Scene.AddStructure(House, Vector3.Zero);
             float SkyShare = 1f;
             float GroundShare = 0.3f;
             SkyCount = SkyRayCount;
@@ -372,7 +377,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Structure OtherRoom in ListOtherRoom)
             {
                 Vector3 Shift = new Vector3(Convert.ToSingle(OtherRoom.OriginX - House.OriginX), 0f, Convert.ToSingle(OtherRoom.OriginY - House.OriginY));
-                Scene.AddRoom(OtherRoom, Shift);
+                Scene.AddStructure(OtherRoom, Shift);
                 foreach (BakedLamp OtherLamp in BakedLamps(OtherRoom))
                 {
                     BoundingSphere Glow = new BoundingSphere(new Vector3(OtherLamp.Bulb.X, OtherLamp.Bulb.Y, OtherLamp.Bulb.Z) + Shift, OtherLamp.Bulb.W);
@@ -435,7 +440,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
-            for (; NextTile < LastTile; NextTile++)
+            int FirstTile = NextTile;
+            TilesTime.Restart();
+            for (; NextTile < LastTile && (NextTile == FirstTile || TilesTime.Elapsed.TotalMilliseconds < TilesMilliseconds); NextTile++)
             {
                 if (NextTile < SkyCount)
                 {
@@ -519,44 +526,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The structure's pieces, for the maps of the fast bake and the voxel slices of the quality bake, with the rooms open on it in a dungeon.
     public class StructureTraceScene : LightTraceScene
     {
-        readonly Structure House;
-        readonly List<Structure> ListRoom;
-        // Where each room stands from the structure, in the same order.
-        readonly List<Matrix> ListRoomPlace;
+        readonly LifeSimRenderResources Resources;
+        readonly List<LightBlockerPiece> ListBlocker;
 
-        public StructureTraceScene(Structure House)
+        public StructureTraceScene(GraphicsDevice Device)
         {
-            this.House = House;
-            ListRoom = new List<Structure>();
-            ListRoomPlace = new List<Matrix>();
+            Resources = LifeSimRenderResources.Get(Device);
+            ListBlocker = new List<LightBlockerPiece>();
         }
 
-        public void AddRoom(Structure Room, Vector3 Shift)
+        // Shift goes from the structure to the one being baked.
+        public void AddStructure(Structure House, Vector3 Shift)
         {
-            ListRoom.Add(Room);
-            ListRoomPlace.Add(Matrix.CreateTranslation(Shift));
+            PlacedBoxDraw.CopyLightBlockers(Resources.Device, House, Matrix.CreateTranslation(Shift), ListBlocker);
         }
 
         public override void DrawGeometry(GraphicsDevice Device, Effect Voxel, Matrix ViewProjection, bool FloorsOnly)
         {
-            PlacedBoxDraw.StructureDepth(Device, Voxel, House, ViewProjection, Matrix.Identity, FloorsOnly);
             BoundingFrustum Sight = new BoundingFrustum(ViewProjection);
-            for (int R = 0; R < ListRoom.Count; R++)
+            foreach (LightBlockerPiece Blocker in ListBlocker)
             {
-                if (Sight.Intersects(GetPlacedBounds(ListRoom[R], ListRoomPlace[R].Translation)))
+                if (!FloorsOnly || !Blocker.IsUpright)
                 {
-                    PlacedBoxDraw.StructureDepth(Device, Voxel, ListRoom[R], ListRoomPlace[R], ViewProjection, FloorsOnly);
+                    Blocker.DrawDepth(Resources, Voxel, ViewProjection, Sight);
                 }
             }
-        }
-
-        // The room's bounds from the structure, with Y up.
-        static BoundingBox GetPlacedBounds(Structure Room, Vector3 Shift)
-        {
-            BoundingBox Bounds = Room.Bounds;
-            Vector3 Low = new Vector3(Bounds.Min.X - Room.Origin.X, Bounds.Min.Z, Bounds.Min.Y - Room.Origin.Y);
-            Vector3 High = new Vector3(Bounds.Max.X - Room.Origin.X, Bounds.Max.Z, Bounds.Max.Y - Room.Origin.Y);
-            return new BoundingBox(Low + Shift, High + Shift);
         }
     }
 }

@@ -87,6 +87,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         {
                             return CreatureSubtypeCount(ArrayExpressionPart[2]).ToString();
                         }
+                        if (ArrayExpressionPart[1] == "minimummhp")
+                        {
+                            return CountCreaturesWithMaxHP(Convert.ToInt32(ArrayExpressionPart[2])).ToString();
+                        }
 
                         break;
 
@@ -142,6 +146,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             case "playerturn":
                                 return GameTurn().ToString();
 
+                            case "symbolshops":
+                                return CountSymbolShops().ToString();
+
                             default:
                                 return Params.Map.DicMapVariables[ArrayExpressionPart[1]].ToString();
                         }
@@ -185,7 +192,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         return StatsFromCreature(Params.GlobalContext.OpponentCreature, ArrayExpressionPart[1]);
 
                     case "self":
-                        if (ArrayExpressionPart[1] == "mhp" || ArrayExpressionPart[1] == "terrainlevel" || ArrayExpressionPart[1] == "damagereceived")
+                        if (ArrayExpressionPart[1] == "mhp" || ArrayExpressionPart[1] == "terrainlevel" || ArrayExpressionPart[1] == "damagereceived"
+                            || ArrayExpressionPart[1] == "normaldamagereceived")
                         {
                             return StatsFromCreature(Params.GlobalContext.SelfCreature, ArrayExpressionPart[1]);
                         }
@@ -379,6 +387,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     ReturnExpression = ActiveCreature.DamageReflectedByOpponent.ToString();
                     break;
 
+                case "hitdamagereceived"://Scroll attacks included
+                    ReturnExpression = ActiveCreature.DamageReceived.ToString();
+                    break;
+
+                case "normaldamagereceived"://Every attack of the battle, except scrolls
+                    ReturnExpression = ActiveCreature.NormalAttackDamageReceived.ToString();
+                    break;
+
                 case "damagereceived":
                     BattleCreatureInfo Opponent = Params.GlobalContext.OpponentCreature;
                     if (ActiveCreature == Opponent)
@@ -466,16 +482,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return ActivePlayer.ListSummonedCreature.Count.ToString();
 
                 case "magicrank":
-                    Team ActiveTeam = Params.Map.DicTeam[ActivePlayer.TeamIndex];
-                    int MagicRank = 1;
-                    foreach (Team OtherTeam in Params.Map.DicTeam.Values)
-                    {
-                        if (OtherTeam.TotalMagic > ActiveTeam.TotalMagic || (OtherTeam.TotalMagic == ActiveTeam.TotalMagic && OtherTeam.TeamIndex < ActiveTeam.TeamIndex))
-                        {
-                            MagicRank++;
-                        }
-                    }
-                    return MagicRank.ToString();
+                    return Params.Map.GetMagicRank(ActivePlayer).ToString();
 
                 case "lowestcreaturemaxhp":
                     int LowestCreatureMaxHP = int.MaxValue;
@@ -492,6 +499,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         HighestTerritoryLevel = Math.Max(HighestTerritoryLevel, OwnedTerritory.LandLevel);
                     }
                     return HighestTerritoryLevel.ToString();
+
+                case "adjacentterritories":
+                    return BattleTerrainBonuses.CountAdjacentTerritories(Params.GlobalContext.ListSummonedCreature, Params.GlobalContext.ActiveTerrain, ActivePlayer).ToString();
+
+                case "battlechain":
+                    return BattleTerrainBonuses.GetBattleChainLength(Params.GlobalContext, ActivePlayer).ToString();
+
+                case "handspellcost":
+                    int HandSpellCost = 0;
+                    foreach (Card HandCard in ActivePlayer.ListCardInHand)
+                    {
+                        if (HandCard.CardType == SpellCard.SpellCardType && (ForecastSpellContext == null || HandCard != ForecastSpellContext.CastingCard))
+                        {
+                            HandSpellCost += HandCard.MagicCost;
+                        }
+                    }
+                    return HandSpellCost.ToString();
 
                 case "symbolvalue":
                     return Params.Map.SymbolEconomy.GetHoldingValue(ActivePlayer).ToString();
@@ -631,6 +655,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ReturnExpression;
         }
 
+        private int CountSymbolShops()
+        {
+            int SymbolShopCount = 0;
+            foreach (TerrainSorcererStreet BoardSquare in Params.Map.GetBoardSquares())
+            {
+                if (BoardSquare is TempleTerrain)
+                {
+                    SymbolShopCount++;
+                }
+            }
+
+            return SymbolShopCount;
+        }
+
+        private int CountCreaturesWithMaxHP(int MinimumMaxHP)
+        {
+            int CreatureCount = 0;
+            foreach (TerrainSorcererStreet Territory in Params.GlobalContext.ListSummonedCreature)
+            {
+                if (Territory.DefendingCreature.MaxHP >= MinimumMaxHP)
+                {
+                    CreatureCount++;
+                }
+            }
+
+            return CreatureCount;
+        }
+
         protected virtual int GameTurn()
         {
             return Params.Map.GameTurn;
@@ -657,7 +709,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string SoughtName = CreatureName.ToLower();
             foreach (TerrainSorcererStreet Territory in Params.Map.ListSummonedCreature)
             {
-                if (Territory.DefendingCreature != null && Territory.DefendingCreature.Name.ToLower() == SoughtName)
+                if (Territory.DefendingCreature != null && Territory.DefendingCreature.Name.ToLower().Replace(" ", "") == SoughtName)
                 {
                     CreatureCount++;
                 }

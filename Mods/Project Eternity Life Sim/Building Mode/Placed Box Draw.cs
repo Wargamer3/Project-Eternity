@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ShownFloor;
         public bool HideAbove;
         internal SceneVisibility Visibility;
+        // Set while a dungeon is watched from outside its halls.
+        public DungeonCutaway Cutaway;
     }
 
     [FirstUpdateMethods(nameof(Update))]
@@ -137,6 +139,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         continue;
                     }
+                    if (Sight.Cutaway != null && Sight.Cutaway.Hides(PlacedFurniture, Shift))
+                    {
+                        continue;
+                    }
                     HouseLight.SelectLightmapPiece(Owner, ActiveFurniture, Shift);
                     PaintTint = ActiveFurniture.Paint;
                     if (HasBrushes)
@@ -170,6 +176,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (BuildingItem ActiveBuilding in Buildings)
             {
                 if (Sight.Visibility != null && !Sight.Visibility.Shows(ActiveBuilding))
+                {
+                    continue;
+                }
+                if (Sight.Cutaway != null && Sight.Cutaway.Hides(ActiveBuilding, Shift))
                 {
                     continue;
                 }

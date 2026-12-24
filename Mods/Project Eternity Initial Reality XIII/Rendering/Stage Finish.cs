@@ -14,13 +14,22 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private const int GlowCount = 6;
         // The first glow is a quarter of the picture, and each one is half of the one before.
         private const int FirstGlowDivider = 4;
+        // The picture that is mixed with the sharp one where the scene is out of focus is a quarter of it too.
+        private const int FocusDivider = 4;
+        // How many pictures the shader reads at once.
+        private const int PictureSlotCount = GlowCount + 5;
         // The game blurs a picture of this height. A larger one is blurred further, so the glow keeps its size.
         private const float BlurredHeight = 720;
         // How many samples smooth the edges of the scene, on any screen. The shader of the hair counts on four.
         private const int EdgeSampleCount = 4;
 
-        // How much light each blur keeps, from the smallest glow to the widest.
-        private static readonly float[] ArrayGlowLight = new float[GlowCount] { 1, 1.1f, 1.2f, 1.4f, 1.6f, 2 };
+        // How much light each blur keeps, from the smallest glow to the widest. The game has three kinds: soft and small, soft, strong and wide.
+        private static readonly float[][] ArrayGlowLight = new float[][]
+        {
+            new float[GlowCount] { 1.4f, 1.3f, 1.2f, 1.2f, 0, 0 },
+            new float[GlowCount] { 1.3f, 1.2f, 1.2f, 1.2f, 1.5f, 0.5f },
+            new float[GlowCount] { 1, 1.1f, 1.2f, 1.4f, 1.6f, 2 },
+        };
 
         private static readonly VertexPositionTexture[] ArrayCorner = new VertexPositionTexture[]
         {
@@ -36,13 +45,32 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly RenderTarget2D[] ArrayGlow;
         private readonly RenderTarget2D[] ArrayHalfBlurredGlow;
         private RenderTarget2D ScenePicture;
+        // The finished picture when it is not drawn straight on the screen; made the first time.
+        private RenderTarget2D FinishedPicture;
         private RenderTargetBinding[] ArrayPreviousTarget;
         private Viewport PreviousViewport;
         private Texture PlaceColors;
+        private int GlowKind;
+        // What the place does to the whole picture, see PictureSettings in the shader.
+        private Vector4 PictureSettings;
+        // How much of its light the stage was drawn with.
+        private float DrawnLight;
+        // The stage is drawn in a picture that stops at white, as in the game, when it draws the whole scene. The engine needs one that keeps what is brighter.
+        private SurfaceFormat SceneFormat;
+        // Whether the glow of the frame is made already, see MakeGlow.
+        private bool HasGlow;
+        // How blurred each point is, and the blurred picture; made for the first scene that has a focus.
+        private StageFocusAmount FocusAmount;
+        private RenderTarget2D FocusPicture;
+        private RenderTarget2D HalfBlurredFocusPicture;
+        // Whether something of the frame is out of focus.
+        private bool HasFocus;
 
         // False when the place leaves the picture as it is.
         public bool HasColors => PlaceColors != null;
         public int SampleCount => EdgeSampleCount;
+        // The brightest colour the shaders of the stage draw. White is 1.
+        public float BrightestColor => 1.375f;
         // True between Begin and End.
         public bool HasBegun => ArrayPreviousTarget != null;
         // How far each point of the stage is, once the glow is measured.
@@ -55,19 +83,50 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             GlowCurve = new StageGlowCurve(Device);
             ArrayGlow = new RenderTarget2D[GlowCount];
             ArrayHalfBlurredGlow = new RenderTarget2D[GlowCount];
+            SceneFormat = SurfaceFormat.HalfVector4;
         }
 
+        /// <param name="IsStageAlone">Whether the stage draws everything that is in the scene.</param>
+        public void SetScene(bool IsStageAlone)
+        {
+            SceneFormat = SurfaceFormat.HalfVector4;
+            if (IsStageAlone)
+            {
+                SceneFormat = SurfaceFormat.Color;
+            }
+        }
+
+        /// <param name="GlowSettings">Brightness that glows fully, what is left out, strength, then the kind of glow.</param>
         public void SetPlace(Texture PlaceColors, Vector4 GlowSettings, Vector4 GlowCurves, Vector4 EdgeSettings)
         {
             this.PlaceColors = PlaceColors;
             FinishEffect.SetPicture("ColorsPicture", PlaceColors);
-            FinishEffect.SetValue("GlowSettings", GlowSettings);
+            SetGlow(GlowSettings);
+            SetPicture(1, 0, 0);
             GlowCurve.SetPlace(GlowCurves);
             FinishEffect.SetValue("EdgeSettings", EdgeSettings);
         }
 
+        /// <param name="Exposure">How much brighter everything is before the glow.</param>
+        /// <param name="Light">Light added to the finished picture, as a share of it.</param>
+        /// <param name="Contrast">How far the colours are from the middle grey, from zero to one.</param>
+        public void SetPicture(float Exposure, float Light, float Contrast)
+        {
+            float Spread = 1 / (1 - Contrast);
+            PictureSettings = new Vector4(Exposure, (1 + Light) * Spread, -0.5f * Contrast * Spread, 0);
+        }
+
+        /// <summary>
+        /// Says that the stage draws with less light than it has, so that a picture that stops at white keeps its brightest colours. The end gives the light back.
+        /// </summary>
+        public void SetDrawnLight(float DrawnLight)
+        {
+            this.DrawnLight = DrawnLight;
+        }
+
         public void SetGlow(Vector4 GlowSettings)
         {
+            GlowKind = Math.Clamp(Convert.ToInt32(GlowSettings.W), 0, ArrayGlowLight.Length - 1);
             FinishEffect.SetValue("GlowSettings", GlowSettings);
         }
 
@@ -85,27 +144,61 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             ArrayPreviousTarget = Device.GetRenderTargets();
             PreviousViewport = Device.Viewport;
-            if (ScenePicture == null || ScenePicture.Width != PreviousViewport.Width || ScenePicture.Height != PreviousViewport.Height)
+            bool IsSameSize = ScenePicture != null && ScenePicture.Width == PreviousViewport.Width && ScenePicture.Height == PreviousViewport.Height;
+            if (!IsSameSize || ScenePicture.Format != SceneFormat)
             {
                 DisposePictures();
                 CreatePictures(PreviousViewport.Width, PreviousViewport.Height);
             }
 
             Device.SetRenderTarget(ScenePicture);
+            DrawnLight = 1;
+            HasGlow = false;
+            HasFocus = false;
+        }
+
+        /// <summary>
+        /// Says what is sharp in the stage that was just drawn. The end blurs the rest, but the distances are read now: the texts of the scene clear them.
+        /// </summary>
+        public void MeasureFocus(StageFocus Focus, Matrix Projection)
+        {
+            HasFocus = Focus.Strength.X > 0 || Focus.Strength.Y > 0;
+            if (HasFocus)
+            {
+                if (FocusAmount == null)
+                {
+                    CreateFocusPictures();
+                }
+
+                Viewport StageViewport = Device.Viewport;
+                // A depth buffer can't be read while the device draws in it.
+                Device.SetRenderTarget(null);
+                FocusAmount.Measure(ScenePicture, Projection, Focus.Range, Focus.Strength);
+                Device.SetRenderTarget(ScenePicture);
+                Device.Viewport = StageViewport;
+            }
+        }
+
+        private void CreateFocusPictures()
+        {
+            FocusAmount = new StageFocusAmount(Device, ScenePicture.Width, ScenePicture.Height);
+            int FocusWidth = Math.Max(1, ScenePicture.Width / FocusDivider);
+            int FocusHeight = Math.Max(1, ScenePicture.Height / FocusDivider);
+            FocusPicture = new RenderTarget2D(Device, FocusWidth, FocusHeight, false, SurfaceFormat.HalfVector4, DepthFormat.None);
+            HalfBlurredFocusPicture = new RenderTarget2D(Device, FocusWidth, FocusHeight, false, SurfaceFormat.HalfVector4, DepthFormat.None);
         }
 
         private void CreatePictures(int Width, int Height)
         {
-            // It keeps the colours brighter than white for the glow.
-            ScenePicture = RenderTarget2D.CreateReadableDepth(Device, Width, Height, SurfaceFormat.HalfVector4, DepthFormat.Depth24Stencil8,
-                EdgeSampleCount, RenderTargetUsage.PreserveContents);
+            ScenePicture = RenderTarget2D.CreateReadableDepth(Device, Width, Height, SceneFormat, DepthFormat.Depth24Stencil8, EdgeSampleCount, RenderTargetUsage.PreserveContents);
             int Divider = FirstGlowDivider;
             for (int G = 0; G < GlowCount; G++)
             {
                 int GlowWidth = Math.Max(1, Width / Divider);
                 int GlowHeight = Math.Max(1, Height / Divider);
-                ArrayGlow[G] = new RenderTarget2D(Device, GlowWidth, GlowHeight, false, SurfaceFormat.HalfVector4, DepthFormat.None);
-                ArrayHalfBlurredGlow[G] = new RenderTarget2D(Device, GlowWidth, GlowHeight, false, SurfaceFormat.HalfVector4, DepthFormat.None);
+                // Like in the game, no step of the glow goes over white.
+                ArrayGlow[G] = new RenderTarget2D(Device, GlowWidth, GlowHeight, false, SurfaceFormat.Color, DepthFormat.None);
+                ArrayHalfBlurredGlow[G] = new RenderTarget2D(Device, GlowWidth, GlowHeight, false, SurfaceFormat.Color, DepthFormat.None);
                 Divider *= 2;
             }
 
@@ -120,13 +213,90 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             GlowCurve.Measure(Projection);
         }
 
+        /// <summary>
+        /// Makes the glow from the stage as it was just drawn, before the engine blurs what is out of focus: as in the game, the glow comes from the sharp picture.
+        /// Without it, the end makes the glow from the picture it gets.
+        /// </summary>
+        public void MakeGlow()
+        {
+            RenderTargetBinding[] ArrayStageTarget = Device.GetRenderTargets();
+            Viewport StageViewport = Device.Viewport;
+            BlurGlow((RenderTarget2D)ArrayStageTarget[0].RenderTarget);
+            HasGlow = true;
+            Device.SetRenderTargets(ArrayStageTarget);
+            Device.Viewport = StageViewport;
+        }
+
         public void End()
+        {
+            PrepareFinish();
+            RestoreTarget();
+            DrawFinished();
+        }
+
+        /// <summary>
+        /// Ends without the screen: gives the finished picture, for what is done to it next.
+        /// </summary>
+        public Texture2D EndApart()
+        {
+            if (FinishedPicture == null)
+            {
+                FinishedPicture = new RenderTarget2D(Device, ScenePicture.Width, ScenePicture.Height, false, SurfaceFormat.Color, DepthFormat.None);
+            }
+
+            PrepareFinish();
+            Device.SetRenderTarget(FinishedPicture);
+            DrawFinished();
+            RestoreTarget();
+            return FinishedPicture;
+        }
+
+        private void RestoreTarget()
+        {
+            Device.SetRenderTargets(ArrayPreviousTarget);
+            ArrayPreviousTarget = null;
+            Device.Viewport = PreviousViewport;
+        }
+
+        private void PrepareFinish()
+        {
+            if (!HasGlow)
+            {
+                BlurGlow(ScenePicture);
+            }
+
+            SetPictureStates();
+            if (HasFocus)
+            {
+                BlurFocus();
+            }
+        }
+
+        // As in the game: a quarter of the picture, blurred, where what is in front of the focus spreads over what is behind it.
+        private void BlurFocus()
+        {
+            FinishEffect.SetPicture("AmountPicture", FocusAmount.Picture);
+            DrawPicture("FocusShrink", ScenePicture, HalfBlurredFocusPicture);
+            float BlurScale = Convert.ToSingle(ScenePicture.Height) / BlurredHeight;
+            FinishEffect.SetValue("BlurStep", new Vector4(BlurScale / FocusPicture.Width, BlurScale / FocusPicture.Height, 0, 0));
+            DrawPicture("FocusBlur", HalfBlurredFocusPicture, FocusPicture);
+            FinishEffect.SetValue("BlurStep", new Vector4(BlurScale / ScenePicture.Width, BlurScale / ScenePicture.Height, 0, 0));
+            FinishEffect.SetPicture("BlurredPicture", FocusPicture);
+        }
+
+        private void SetPictureStates()
         {
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.None;
             Device.RasterizerState = RasterizerState.CullNone;
+        }
+
+        private void BlurGlow(RenderTarget2D StagePicture)
+        {
+            SetPictureStates();
+            FinishEffect.SetValue("PictureSettings", new Vector4(PictureSettings.X / DrawnLight, PictureSettings.Y, PictureSettings.Z, 0));
             FinishEffect.SetPicture("CurvePicture", GlowCurve.Picture);
-            DrawPicture("Bright", ScenePicture, ArrayGlow[0]);
+            DrawPicture("Bright", StagePicture, ArrayGlow[0]);
             for (int G = 1; G < GlowCount; G++)
             {
                 DrawPicture("Copy", ArrayGlow[G - 1], ArrayGlow[G]);
@@ -135,22 +305,36 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             float BlurScale = Convert.ToSingle(ScenePicture.Height) / BlurredHeight;
             for (int G = 0; G < GlowCount; G++)
             {
-                FinishEffect.SetValue("BlurStep", new Vector4(BlurScale / ArrayGlow[G].Width, 0, ArrayGlowLight[G], 0));
+                float Light = ArrayGlowLight[GlowKind][G];
+                if (Light == 0)
+                {
+                    Device.SetRenderTarget(ArrayGlow[G]);
+                    Device.Clear(Color.Transparent);
+                    continue;
+                }
+
+                FinishEffect.SetValue("BlurStep", new Vector4(BlurScale / ArrayGlow[G].Width, 0, Light, 0));
                 DrawPicture("Blur", ArrayGlow[G], ArrayHalfBlurredGlow[G]);
-                FinishEffect.SetValue("BlurStep", new Vector4(0, BlurScale / ArrayGlow[G].Height, ArrayGlowLight[G], 0));
+                FinishEffect.SetValue("BlurStep", new Vector4(0, BlurScale / ArrayGlow[G].Height, Light, 0));
                 DrawPicture("Blur", ArrayHalfBlurredGlow[G], ArrayGlow[G]);
             }
+        }
 
-            Device.SetRenderTargets(ArrayPreviousTarget);
-            ArrayPreviousTarget = null;
-            Device.Viewport = PreviousViewport;
+        private void DrawFinished()
+        {
             for (int G = 0; G < GlowCount; G++)
             {
                 FinishEffect.SetPicture("Glow" + G + "Picture", ArrayGlow[G]);
             }
 
-            DrawCorners("Finish", ScenePicture);
-            for (int S = 0; S < GlowCount + 2; S++)
+            string TechniqueName = "Finish";
+            if (HasFocus)
+            {
+                TechniqueName = "FinishFocus";
+            }
+
+            DrawCorners(TechniqueName, ScenePicture);
+            for (int S = 0; S < PictureSlotCount; S++)
             {
                 Device.Textures[S] = null;
             }
@@ -183,6 +367,20 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                     ArrayGlow[G].Dispose();
                     ArrayHalfBlurredGlow[G].Dispose();
                 }
+            }
+
+            if (FinishedPicture != null)
+            {
+                FinishedPicture.Dispose();
+                FinishedPicture = null;
+            }
+
+            if (FocusAmount != null)
+            {
+                FocusAmount.Dispose();
+                FocusAmount = null;
+                FocusPicture.Dispose();
+                HalfBlurredFocusPicture.Dispose();
             }
         }
 

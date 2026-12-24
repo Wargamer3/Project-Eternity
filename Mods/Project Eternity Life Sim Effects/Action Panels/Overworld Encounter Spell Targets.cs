@@ -35,15 +35,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTarget = new List<PlayerCharacter>();
         }
 
-        // The panel that chooses where the spell goes: the one that chooses its weapon first for a spell cast on one, this one for a spell that targets several creatures with
-        // these actions, the one that draws its lines or places its areas one by one for a spell with several, the maneuver panel otherwise, which also offers a point of the
-        // ground for a spell with an area.
+        // The panel that chooses where the spell goes: the one that chooses its weapon first for a spell cast on one, the one that then asks what its user names, this one for a
+        // spell that targets several creatures with these actions, the one that draws its lines or places its areas one by one for a spell with several, the maneuver panel
+        // otherwise, which also offers a point of the ground for a spell with an area.
         public static ActionPanel CreateTargetPanel(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter,
             PlayerCharacter Character, CharacterCapability Capability, CastableSpell SpellToCast, int ActionsSpent, int ActionCost)
         {
             if (SpellToCast.NeedsWeapon(ActionsSpent))
             {
                 return new ActionPanelOverworldEncounterSpellWeapon(Owner, MapManager, Panels, Encounter, Character, Capability, SpellToCast, ActionsSpent, ActionCost);
+            }
+
+            if (SpellToCast.GetNamingRules(ActionsSpent).IsRequested())
+            {
+                return new ActionPanelOverworldEncounterNamingTarget(Owner, MapManager, Panels, Encounter, Character, Capability, SpellToCast, ActionsSpent, ActionCost);
             }
 
             if (SpellToCast.GetMaxTargets(ActionsSpent) > 1)
@@ -162,6 +167,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 TextHelper.DrawText(g, Line, new Vector2(40, 78 + T * 24), TextColor);
+            }
+
+            if (ActionMenuCursor < ListTarget.Count)
+            {
+                EncounterKnowledgeText.Draw(g, Encounter.Fight, Character, ListTarget[ActionMenuCursor], 78 + (ListTarget.Count + 1) * 24);
             }
         }
 

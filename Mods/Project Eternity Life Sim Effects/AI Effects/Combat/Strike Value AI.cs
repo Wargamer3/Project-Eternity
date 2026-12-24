@@ -35,11 +35,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Math.Min(GetAIStrikeCount(Striker, StrikeWeapon, Target, StrikeActions), StrikeWeapon.Load.CountShots(StrikeActions, CanBeReloaded));
         }
 
-        // The average damage of one Strike of that type that hits, past the defenses of the target.
+        // The average damage of one Strike of that type that hits, past the defenses of the target, less what the spells on the striker whose trigger it knows would deal it.
         public static int GetAIHitDamage(PlayerCharacter Striker, PlayerCharacter Target, Weapon StrikeWeapon, string DamageType)
         {
-            int HitDamage = LifeSimCombatOperations.GetDamageAfterResistance(Target, DamageType, WeaponStrikeEstimate.GetAverageHitDamage(Striker, StrikeWeapon, 0));
-            return FlatCheckAI.ScaleAIEstimate(Striker.Combat.CombatEncounter.Fight, Striker, Target, HitDamage);
+            int HitDamage = WeaponStrikeEstimate.GetAverageHitDamage(Striker, StrikeWeapon, 0);
+            HitDamage = LifeSimCombatOperations.GetDamageAfterResistance(Target, DamageType, HitDamage, WeaponStrikeEstimate.CreateHitRoll(Striker, StrikeWeapon));
+            Skirmish Fight = Striker.Combat.CombatEncounter.Fight;
+            return Math.Max(0, FlatCheckAI.ScaleAIEstimate(Fight, Striker, Target, HitDamage) - GetAIAnswerDamage(Fight, Striker, Target, StrikeWeapon));
+        }
+
+        // True when such a spell would hurt the striker for a Strike as much as the Strike hurts the target.
+        public static bool AvoidsStrikeAI(PlayerCharacter Striker, PlayerCharacter Target, Weapon StrikeWeapon)
+        {
+            return GetAIAnswerDamage(Striker.Combat.CombatEncounter.Fight, Striker, Target, StrikeWeapon) > 0
+                && GetAIHitDamage(Striker, Target, StrikeWeapon, StrikeChoiceAI.GetAIStrikeType(Striker, StrikeWeapon, Target)) <= 0;
+        }
+
+        private static int GetAIAnswerDamage(Skirmish Fight, PlayerCharacter Striker, PlayerCharacter Target, Weapon StrikeWeapon)
+        {
+            return KnownSpellTriggers.GetAnswerDamage(Fight, CreatureAction.CreateStrike(Fight, Striker, Target, StrikeWeapon, CreatureAction.Scopes.Whole));
         }
 
         // How many of the actions given the striker spends on Strikes: up to the second Strike of the turn, or all of them when a third Strike is worth it.

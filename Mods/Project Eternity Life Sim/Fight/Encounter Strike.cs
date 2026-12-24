@@ -58,6 +58,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     StartSwing();
                 }
 
+                if (Context.ThrownWeapon != null)
+                {
+                    Context.ThrownWeapon.Rebounds = Context.Roll.WeaponRebounds;
+                }
+
                 // A thrown weapon still flies when the Strike is lost to a flat check.
                 if (StrikeRolls.IsStrikeLost && Context.ThrownWeapon == null)
                 {

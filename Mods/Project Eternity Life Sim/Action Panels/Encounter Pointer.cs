@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -17,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float PickHeight = PhysicsManager.CharacterLength * 1.1f;
         // How far right of the mouse and under it a line written beside it starts.
         const int TextOffset = 18;
+        const int LineHeight = 22;
+        const int LineWidth = 420;
 
         // The nearest living hostile of Attacker under the mouse in the pane of Owner, or null when the mouse points at none or is over another pane.
         public static PlayerCharacter GetPointedHostile(OverworldEncounter Encounter, PlayerCharacter Attacker, PlayerOverseer Owner)
@@ -61,6 +64,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MouseState Now = Mouse.GetState();
             Viewport Pane = g.GraphicsDevice.Viewport;
             TextHelper.DrawText(g, Text, new Vector2(Now.X - Pane.X + TextOffset, Now.Y - Pane.Y + TextOffset), TextColor);
+        }
+
+        // Under the line written beside the mouse.
+        public static void DrawUnderMouseText(CustomSpriteBatch g, List<string> ListText, Color TextColor)
+        {
+            MouseState Now = Mouse.GetState();
+            Viewport Pane = g.GraphicsDevice.Viewport;
+            int LineTop = Now.Y - Pane.Y + TextOffset;
+            foreach (string Text in ListText)
+            {
+                foreach (string TextLine in TextHelper.FitToWidth(TextHelper.fntShadowFont, Text, LineWidth))
+                {
+                    LineTop += LineHeight;
+                    TextHelper.DrawText(g, TextLine, new Vector2(Now.X - Pane.X + TextOffset, LineTop), TextColor);
+                }
+            }
         }
 
         // How far along the ray it passes within PickRadius of the upright segment above Feet, or -1 when it misses.

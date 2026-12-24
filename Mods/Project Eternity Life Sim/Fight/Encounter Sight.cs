@@ -13,6 +13,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string RevealedFlag = "Revealed";
         // The flag of the invisible condition: the creature can't be seen, and is undetected or hidden (EncounterAwareness).
         public const string InvisibleFlag = "Invisible";
+        // The flag of a condition that shows where the creature is to those that target it, as a weapon left in its body: they need no flat check when it is concealed, and an
+        // easier one when it is hidden.
+        public const string PinpointedFlag = "Pinpointed";
 
         // The flat check the observer attempts, with what it learned of fighting those it doesn't see well. Ignoring concealment leaves out the concealment of the creature,
         // not its being hidden.
@@ -21,6 +24,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SightTraining Training = Observer.Combat.SightTraining;
             bool IsUndetected = EncounterAwareness.GetDetectionState(Fight, Observer, Target) == EncounterAwareness.DetectionStates.Undetected;
             return Training.GetDifficulty(GetSightDifficulty(Fight, Observer, Target, IgnoreConcealment || Training.IgnoresConcealment), IsUndetected);
+        }
+
+        // The flat check to target the creature: the one it asks of an observer, eased by what shows where it is.
+        public static int GetTargetingDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment)
+        {
+            int Difficulty = GetFlatCheckDifficulty(Fight, Observer, Target, IgnoreConcealment);
+            if (!Target.Combat.HasFlag(PinpointedFlag))
+            {
+                return Difficulty;
+            }
+
+            return Math.Min(RemoveConcealment(Difficulty), ConcealedDifficulty);
         }
 
         // How hard the creature is to see for the observer, whatever it learned.
@@ -39,6 +54,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Hiding counts only the concealment the creature can Hide or Sneak with, without a spell's that leaves its location obvious.
         public static int GetConcealmentDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment, bool Hiding)
         {
+            if (Target.ActiveSpells.IsShownTo(Observer))
+            {
+                return 0;
+            }
+
             bool IsRevealed = Target.Combat.HasFlag(RevealedFlag);
             int ConditionDifficulty = Target.Combat.GetConditionFlatCheckDC(IgnoreConcealment, Hiding);
             int LightDifficulty = GetLightDifficulty(Fight, Observer, Target);
@@ -49,7 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int ZoneDifficulty = 0;
-            if (!IsRevealed && !IgnoreConcealment && IsInConcealingZone(Fight, Observer, Target))
+            if (!IsRevealed && !IgnoreConcealment && (IsInConcealingZone(Fight, Observer, Target) || Target.Combat.WildSkills.IsConcealedFrom(Fight, Observer)))
             {
                 ZoneDifficulty = ConcealedDifficulty;
             }

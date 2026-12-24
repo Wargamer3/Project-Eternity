@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What a generated floor becomes once built: how high each cell stands and its ceiling hangs, which way its steps climb, where its walls,
+    // What a floor becomes once built: how high each cell stands and its ceiling hangs, which way its steps climb, where its walls,
     // and ledges go, and which room each hall is built with. Every length is in the floor's units, from its first cell's corner.
     public sealed class DungeonFloorPlan
     {
@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How many rises each cell stands above the floor.
         readonly int[] ArrayRiseCount;
         readonly bool[] ArrayStep;
+        // Where the walls stand, and the ground before them.
+        public readonly DungeonGround Ground;
 
         public DungeonFloorPlan(DungeonFloor Floor)
         {
@@ -30,6 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RaisePlatforms();
             RaiseVaults();
             ShareHalls();
+            Ground = new DungeonGround(this);
         }
 
         public int GetGroupCount()
@@ -40,6 +43,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int GetGroupIndex(DungeonCell Cell)
         {
             return ArrayGroup[GetIndex(Cell)];
+        }
+
+        // What a room, and the halls that go with it, are built like.
+        public DungeonTheme GetTheme(int GroupIndex)
+        {
+            return Floor.RoomDetails[GroupIndex].Theme;
+        }
+
+        public DungeonTheme GetTheme(DungeonCell Cell)
+        {
+            return GetTheme(GetGroupIndex(Cell));
         }
 
         // The level people stand at on the cell, at the foot of its steps for a step.
@@ -55,7 +69,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public float GetCeiling(DungeonCell Cell)
         {
-            if (IsUnderHighVault(Cell))
+            return GetRoomCeiling(Cell.RoomId);
+        }
+
+        // -1 for the halls.
+        public float GetRoomCeiling(int RoomId)
+        {
+            if (RoomId >= 0 && ArrayHighRoom[RoomId])
             {
                 return DungeonKit.HallHeight + DungeonKit.CourseHeight;
             }
@@ -84,7 +104,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ClimbSide;
         }
 
-        // The sides where the floor meets the rock, up to the height of the halls.
+        // The sides where the open cells meet the rock.
         public DungeonSides GetWallSides()
         {
             DungeonSides Marks = new DungeonSides(Floor.Width, Floor.Height);
@@ -108,19 +128,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Marks;
         }
 
-        // Whether the cell looks at the edge of higher ground on the side, except where its steps climb it.
-        bool HasLedge(DungeonCell LowCell, DungeonSides.Sides Side)
+        // Whether the ground of the cell ends at the edge of higher ground on the side, except where its steps climb it. The ground before a slanted wall counts too.
+        bool HasLedge(Point Cell, DungeonSides.Sides Side)
         {
-            Point Cell = new Point(LowCell.X, LowCell.Y);
-            bool Climbs = IsStep(LowCell) && GetClimbSide(LowCell) == Side;
-            return IsOpen(Cell, Side) && GetLevel(GetNeighbor(Cell, Side)) > GetLevel(LowCell) && !Climbs;
+            DungeonCell LowCell = Ground.GetGroundCell(Cell);
+            DungeonCell HighCell = Ground.GetGroundCell(Cell + DungeonSides.GetOutward(Side));
+            if (LowCell == null || HighCell == null || GetLevel(HighCell) <= GetLevel(LowCell))
+            {
+                return false;
+            }
+
+            DungeonCell FloorCell = Floor.At(Cell.X, Cell.Y);
+            return !IsStep(FloorCell) || GetClimbSide(FloorCell) != Side;
         }
 
         // Whether the raised cell ends at a ledge on the side, seen from the lower ground.
         public bool EndsAtLedge(DungeonCell RaisedCell, DungeonSides.Sides Side)
         {
-            Point Cell = new Point(RaisedCell.X, RaisedCell.Y);
-            return IsOpen(Cell, Side) && HasLedge(GetNeighbor(Cell, Side), DungeonSides.GetOpposite(Side));
+            return HasLedge(new Point(RaisedCell.X, RaisedCell.Y) + DungeonSides.GetOutward(Side), DungeonSides.GetOpposite(Side));
         }
 
         // The sides where a cell looks at the edge of higher ground.
@@ -129,17 +154,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DungeonSides Marks = new DungeonSides(Floor.Width, Floor.Height);
             foreach (DungeonCell LowCell in Floor.Cells)
             {
-                if (!LowCell.Walkable())
-                {
-                    continue;
-                }
-
                 Point Cell = new Point(LowCell.X, LowCell.Y);
                 foreach (DungeonSides.Sides Side in Enum.GetValues<DungeonSides.Sides>())
                 {
-                    if (HasLedge(LowCell, Side))
+                    if (HasLedge(Cell, Side))
                     {
-                        Marks.Mark(Cell, Side, GetLevel(LowCell), GetLevel(GetNeighbor(Cell, Side)));
+                        DungeonCell HighCell = Ground.GetGroundCell(Cell + DungeonSides.GetOutward(Side));
+                        Marks.Mark(Cell, Side, GetLevel(Ground.GetGroundCell(Cell)), GetLevel(HighCell));
                     }
                 }
             }
@@ -147,28 +168,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Marks;
         }
 
-        // The sides where the space under a high vault ends, above the height of the halls: at the rock and over the ways in.
-        public DungeonSides GetVaultSides()
+        // The sides where a hall or a lower room enters a room, from the height of its ceiling up to the one of the room.
+        public DungeonSides GetMouthSides()
         {
             DungeonSides Marks = new DungeonSides(Floor.Width, Floor.Height);
-            foreach (DungeonCell HighCell in Floor.Cells)
+            foreach (DungeonCell RoomCell in Floor.Cells)
             {
-                if (!IsUnderHighVault(HighCell))
+                if (!RoomCell.Walkable() || RoomCell.RoomId < 0)
                 {
                     continue;
                 }
 
-                Point Cell = new Point(HighCell.X, HighCell.Y);
+                Point Cell = new Point(RoomCell.X, RoomCell.Y);
                 foreach (DungeonSides.Sides Side in Enum.GetValues<DungeonSides.Sides>())
                 {
-                    if (!IsOpen(Cell, Side) || !IsUnderHighVault(GetNeighbor(Cell, Side)))
+                    if (IsOpen(Cell, Side) && IsMouth(GetNeighbor(Cell, Side), RoomCell))
                     {
-                        Marks.Mark(Cell, Side, DungeonKit.HallHeight, GetCeiling(HighCell));
+                        Marks.Mark(Cell, Side, DungeonKit.HallHeight, GetCeiling(RoomCell));
                     }
                 }
             }
 
             return Marks;
+        }
+
+        bool IsMouth(DungeonCell MouthCell, DungeonCell RoomCell)
+        {
+            return MouthCell.RoomId < 0 || GetCeiling(MouthCell) < GetCeiling(RoomCell);
         }
 
         // Whether people walk from the cell to the one past this side: on level ground, or up and down the steps' own way, never over their sides.
@@ -265,7 +291,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return IsOpen(Cell, Side) && GetNeighbor(Cell, Side).Height > LowCell.Height;
         }
 
-        // A platform whose steps would close the way to a hall is left out, and its room stays flat.
+        // A platform whose steps would close the way to a hall, to itself or to a part of its room is left out, and the room stays flat.
         void RaisePlatforms()
         {
             foreach (DungeonCell PlannedCell in Floor.Cells)
@@ -286,17 +312,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RaiseCorners(SetWalked);
         }
 
-        // The corners between the flights of steps around a platform can't be walked to, so they stand as high as the platform and are stepped on
-        // from the top of the flights.
+        // The corners between the flights of steps around a platform stand as high as the platform and are stepped on from the top of the flights: those that can't be walked
+        // to, and those people walk around.
         void RaiseCorners(HashSet<DungeonCell> SetWalked)
         {
             foreach (DungeonCell CornerCell in Floor.Cells)
             {
-                if (CornerCell.Walkable() && !SetWalked.Contains(CornerCell))
+                if (CornerCell.Walkable() && (!SetWalked.Contains(CornerCell) || IsBetweenFlights(CornerCell)))
                 {
                     ArrayRiseCount[GetIndex(CornerCell)]++;
                 }
             }
+        }
+
+        // Whether the ends of two flights to the same platform stand against the cell, with level ground on its other sides.
+        bool IsBetweenFlights(DungeonCell CornerCell)
+        {
+            Point Cell = new Point(CornerCell.X, CornerCell.Y);
+            foreach (DungeonSides.Sides Side in Enum.GetValues<DungeonSides.Sides>())
+            {
+                DungeonSides.Sides NextSide = DungeonSides.GetNext(Side);
+                DungeonSides.Sides OuterSide = DungeonSides.GetOpposite(NextSide);
+                Point OuterCell = Cell + DungeonSides.GetOutward(DungeonSides.GetOpposite(Side));
+                bool HasFlights = ClimbsToward(GetNeighbor(Cell, Side), NextSide) && ClimbsToward(GetNeighbor(Cell, NextSide), Side);
+                if (HasFlights && IsLevelGround(GetNeighbor(Cell, OuterSide)) && IsLevelGround(Floor.At(OuterCell.X, OuterCell.Y)) && IsLevelGround(GetNeighbor(OuterCell, OuterSide)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        bool ClimbsToward(DungeonCell Step, DungeonSides.Sides Side)
+        {
+            return Step != null && Step.Walkable() && IsStep(Step) && GetClimbSide(Step) == Side;
+        }
+
+        bool IsLevelGround(DungeonCell Ground)
+        {
+            return Ground != null && Ground.Walkable() && !IsStep(Ground) && ArrayRiseCount[GetIndex(Ground)] == 0;
         }
 
         void FlattenRoom(int RoomId)
@@ -311,17 +366,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // A step whose side stands between the cells people walk to and a hall they can't get to, or null.
+        // A step whose side stands between the cells people walk to and those they can't get to, or null.
         DungeonCell GetClosingStep(HashSet<DungeonCell> SetWalked)
         {
             HashSet<DungeonCell> SetClosed = new HashSet<DungeonCell>();
             Queue<DungeonCell> ListReached = new Queue<DungeonCell>();
-            foreach (DungeonCell HallCell in Floor.Cells)
+            foreach (DungeonCell ClosedCell in Floor.Cells)
             {
-                if (HallCell.Walkable() && HallCell.RoomId < 0 && !SetWalked.Contains(HallCell))
+                if (ClosedCell.Walkable() && !IsStep(ClosedCell) && !SetWalked.Contains(ClosedCell) && !IsCorner(ClosedCell))
                 {
-                    SetClosed.Add(HallCell);
-                    ListReached.Enqueue(HallCell);
+                    SetClosed.Add(ClosedCell);
+                    ListReached.Enqueue(ClosedCell);
                 }
             }
 
@@ -352,6 +407,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
+        // Whether the cell is on level ground, in the corner between two flights of steps.
+        bool IsCorner(DungeonCell LevelCell)
+        {
+            Point Cell = new Point(LevelCell.X, LevelCell.Y);
+            foreach (DungeonSides.Sides Side in Enum.GetValues<DungeonSides.Sides>())
+            {
+                if (HasStep(Cell, Side) && HasStep(Cell, DungeonSides.GetNext(Side)))
+                {
+                    return GetLevel(LevelCell) == 0f;
+                }
+            }
+
+            return false;
+        }
+
+        bool HasStep(Point Cell, DungeonSides.Sides Side)
+        {
+            return IsOpen(Cell, Side) && IsStep(GetNeighbor(Cell, Side));
+        }
+
         HashSet<DungeonCell> GetWalkedCells()
         {
             HashSet<DungeonCell> SetWalked = new HashSet<DungeonCell>();
@@ -373,11 +448,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return SetWalked;
-        }
-
-        bool IsUnderHighVault(DungeonCell Cell)
-        {
-            return Cell.Walkable() && Cell.RoomId >= 0 && ArrayHighRoom[Cell.RoomId];
         }
 
         // Large rooms and those with raised ground get a course of stones more.

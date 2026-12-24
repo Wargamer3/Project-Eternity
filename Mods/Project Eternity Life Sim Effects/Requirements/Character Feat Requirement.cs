@@ -8,6 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class CharacterFeatRequirement : LifeSimRequirement
     {
         private string _FeatPath = "";
+        private bool _Excluded = false;
 
         public CharacterFeatRequirement()
             : this(null)
@@ -22,22 +23,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _FeatPath = BR.ReadString();
+            _Excluded = BR.ReadBoolean();
         }
 
         protected override void DoSave(BinaryWriter BW)
         {
             BW.Write(_FeatPath);
+            BW.Write(_Excluded);
         }
 
         public override bool CanActivatePassive()
         {
-            return Params.BattleContext.Self.HasFeat(_FeatPath);
+            return Params.BattleContext.Self.HasFeat(_FeatPath) != _Excluded;
         }
 
         public override BaseSkillRequirement Copy()
         {
             CharacterFeatRequirement NewRequirement = new CharacterFeatRequirement(Params);
             NewRequirement._FeatPath = _FeatPath;
+            NewRequirement._Excluded = _Excluded;
             return NewRequirement;
         }
 
@@ -45,6 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             CharacterFeatRequirement CopyRequirement = (CharacterFeatRequirement)Copy;
             _FeatPath = CopyRequirement._FeatPath;
+            _Excluded = CopyRequirement._Excluded;
         }
 
         #region Properties
@@ -61,6 +66,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _FeatPath = value;
+            }
+        }
+
+        [Category("Feat")]
+        [Description("Valid when the character does not have the feat instead.")]
+        [DefaultValue(false)]
+        public bool Excluded
+        {
+            get
+            {
+                return _Excluded;
+            }
+            set
+            {
+                _Excluded = value;
             }
         }
 

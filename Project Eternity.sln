@@ -527,6 +527,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Project Eternity Initial Re
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Project Eternity Initial Reality XIII Timelines", "Mods\Project Eternity Initial Reality XIII Timelines\Project Eternity Initial Reality XIII Timelines.csproj", "{1F95A3C8-B7E2-4D16-8C40-9E3B72D6F0A1}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Project Eternity Sorcerer Sim", "Project Eternity Sorcerer Sim", "{4A7E19C2-86D3-4B5F-A1E8-70C93F2B6D15}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Project Eternity Sorcerer Sim", "Mods\Project Eternity Sorcerer Sim\Project Eternity Sorcerer Sim.csproj", "{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Project Eternity Sorcerer Sim Scripts", "Mods\Project Eternity Sorcerer Sim Scripts\Project Eternity Sorcerer Sim Scripts.csproj", "{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug Conquest|x64 = Debug Conquest|x64
@@ -1967,6 +1973,28 @@ Global
 		{D2C61F84-73AE-4B59-9E0C-41B8A75D3F06}.Release|x64.Build.0 = Release|x64
 		{D2C61F84-73AE-4B59-9E0C-41B8A75D3F06}.Release|x86.ActiveCfg = Release|x86
 		{D2C61F84-73AE-4B59-9E0C-41B8A75D3F06}.Release|x86.Build.0 = Release|x86
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Debug Conquest|x64.ActiveCfg = Debug|x64
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Debug Conquest|x64.Build.0 = Debug|x64
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Debug Conquest|x86.ActiveCfg = Debug|x86
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Debug|x64.ActiveCfg = Debug|x64
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Debug|x64.Build.0 = Debug|x64
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Debug|x86.ActiveCfg = Debug|x86
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Debug|x86.Build.0 = Debug|x86
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Release|x64.ActiveCfg = Release|x64
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Release|x64.Build.0 = Release|x64
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Release|x86.ActiveCfg = Release|x86
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03}.Release|x86.Build.0 = Release|x86
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Debug Conquest|x64.ActiveCfg = Debug|x64
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Debug Conquest|x64.Build.0 = Debug|x64
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Debug Conquest|x86.ActiveCfg = Debug|x86
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Debug|x64.ActiveCfg = Debug|x64
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Debug|x64.Build.0 = Debug|x64
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Debug|x86.ActiveCfg = Debug|x86
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Debug|x86.Build.0 = Debug|x86
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Release|x64.ActiveCfg = Release|x64
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Release|x64.Build.0 = Release|x64
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Release|x86.ActiveCfg = Release|x86
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26}.Release|x86.Build.0 = Release|x86
 		{A83D5C17-4E9B-4F62-8B0D-7E15C2F9463A}.Debug Conquest|x64.ActiveCfg = Debug|x64
 		{A83D5C17-4E9B-4F62-8B0D-7E15C2F9463A}.Debug Conquest|x64.Build.0 = Debug|x64
 		{A83D5C17-4E9B-4F62-8B0D-7E15C2F9463A}.Debug Conquest|x86.ActiveCfg = Debug|x86
@@ -2191,6 +2219,9 @@ Global
 		{8E2A6D13-5F74-4C0B-9B1E-D3A7F06C2458} = {3C5699C3-1604-450C-B902-D53D6C608AF5}
 		{C47B9E05-1D3F-4A68-B2E9-60F8D5A1C73E} = {8E2A6D13-5F74-4C0B-9B1E-D3A7F06C2458}
 		{1F95A3C8-B7E2-4D16-8C40-9E3B72D6F0A1} = {8E2A6D13-5F74-4C0B-9B1E-D3A7F06C2458}
+		{4A7E19C2-86D3-4B5F-A1E8-70C93F2B6D15} = {3C5699C3-1604-450C-B902-D53D6C608AF5}
+		{B0E6C1D4-52A7-4C3E-9F18-6D27A4E95C03} = {4A7E19C2-86D3-4B5F-A1E8-70C93F2B6D15}
+		{D9F3A86B-17C5-4E72-8A40-3C5BE1F07D26} = {4A7E19C2-86D3-4B5F-A1E8-70C93F2B6D15}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {CDDE4437-1061-4E3A-8C8F-A1F2AA9F76A8}

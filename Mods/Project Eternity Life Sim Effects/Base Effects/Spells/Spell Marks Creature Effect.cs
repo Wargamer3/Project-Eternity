@@ -51,7 +51,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.Outcome.TimedOutcome.ListMark.Add(new SpellCreatureMark(_When, _GoesToSpellUser, _ClockEnd, _TurnCount, _MarkName, false, false));
+            Params.SpellCastContext.Outcome.TimedOutcome.ListMark.Add(new SpellCreatureMark(_When, _GoesToSpellUser, _ClockEnd, _TurnCount, _MarkName, false, false, null));
             return "Creature marked";
         }
 

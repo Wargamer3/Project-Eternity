@@ -46,11 +46,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimRequirement.GrabbedRequirementName,
             LifeSimRequirement.OpponentMovementRequirementName,
             LifeSimRequirement.OpponentMovedRequirementName,
+            LifeSimRequirement.FinishedMoveRequirementName,
             LifeSimRequirement.OpponentEntersSpaceRequirementName,
             LifeSimRequirement.OpponentOpeningRequirementName,
             LifeSimRequirement.OwnRollFailsRequirementName,
             LifeSimRequirement.GrowsRequirementName,
-            LifeSimRequirement.SeekFailsRequirementName
+            LifeSimRequirement.SeekFailsRequirementName,
+            LifeSimRequirement.WouldBeMovedRequirementName,
+            LifeSimRequirement.CompletesLastActionRequirementName
         };
 
         public CharacterReaction(PlayerCharacter Reactor, BaseAutomaticSkill ReactionSkill, string ReactionName, CastableSpell ReactionSpell)

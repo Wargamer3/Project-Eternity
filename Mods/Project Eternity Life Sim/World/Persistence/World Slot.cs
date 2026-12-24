@@ -59,8 +59,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float TileMeters = 8f;
         // Format 18 stores the hour, day and weather each saved playtest runs in. Format 19 adds the world logic, format 20 the sea and sky looks,
         // format 21 the world's weather forecast, format 22 the sea's own colors in place of its look, format 23 the damage type a dropped weapon is set to,
-        // format 24 the shape it has, format 25 the variables of the logic.
-        public const int Format = 25;
+        // format 24 the shape it has, format 25 the variables of the logic, format 26 how long a dropped weapon still can't be released to fight on its own,
+        // format 27 the dungeons drawn by hand.
+        public const int Format = 27;
         internal readonly List<CatalogPlacement> CatalogPlacements;
         internal readonly List<SavedNpcPlaytest> Playtests = new List<SavedNpcPlaytest>();
         internal readonly List<CameraBookmark> ListBookmarks;
@@ -130,6 +131,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ChunkMinZ;
         public int ChunkMaxX = -1;
         public int ChunkMaxZ = -1;
+        // The clock of the world while it is open. Null for a world no game plays.
+        public WorldClock Clock;
 
         public WorldSlot()
         {
@@ -459,14 +462,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         return Slot;
                     }
-                    Slot.ReadDroppedWeapons(BR, Version >= 24);
+                    Slot.ReadDroppedWeapons(BR, Version >= 24, Version >= 26);
                     if (Version >= 8)
                     {
                         Slot.Weather.Read(BR, Version >= 21);
                     }
                     if (Version >= 9)
                     {
-                        Slot.Entrances.Read(BR);
+                        Slot.Entrances.Read(BR, Version >= 27);
                     }
                     if (Version >= 11)
                     {
@@ -668,7 +671,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private void ReadDroppedWeapons(BinaryReader BR, bool HasShapes)
+        // The clock of a world starts from 0 as it opens: a wait ends as many hours later.
+        private void ReadDroppedWeapons(BinaryReader BR, bool HasShapes, bool HasFreedWaits)
         {
             int ChunkCount = BR.ReadInt32();
             for (int C = 0; C < ChunkCount; C++)
@@ -679,7 +683,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int W = 0; W < WeaponCount; W++)
                 {
                     Vector3 Position = new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle());
-                    ListSavedWeapon.Add(new DroppedWeapon(CharacterSave.ReadWeapon(BR, null, HasShapes), Position, null));
+                    Weapon SavedWeapon = CharacterSave.ReadWeapon(BR, null, HasShapes);
+                    if (HasFreedWaits)
+                    {
+                        SavedWeapon.FreedWaitEndHour = BR.ReadDouble();
+                    }
+
+                    ListSavedWeapon.Add(new DroppedWeapon(SavedWeapon, Position, null));
                 }
                 DicDroppedWeaponsByChunk.Add(ChunkKey, ListSavedWeapon);
             }
@@ -687,6 +697,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void WriteDroppedWeapons(BinaryWriter BW)
         {
+            double WorldHour = 0d;
+            if (Clock != null)
+            {
+                WorldHour = Clock.HoursPassed;
+            }
+
             BW.Write(DicDroppedWeaponsByChunk.Count);
             foreach (KeyValuePair<long, List<DroppedWeapon>> SavedChunk in DicDroppedWeaponsByChunk)
             {
@@ -698,6 +714,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BW.Write(SavedWeapon.Position.Y);
                     BW.Write(SavedWeapon.Position.Z);
                     CharacterSave.WriteWeapon(BW, SavedWeapon.Weapon);
+                    BW.Write(SavedWeapon.Weapon.GetFreedWaitHours(WorldHour));
                 }
             }
         }

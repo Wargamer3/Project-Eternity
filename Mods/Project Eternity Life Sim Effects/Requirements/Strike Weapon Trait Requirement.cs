@@ -8,6 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class StrikeWeaponTraitRequirement : LifeSimRequirement
     {
         private string _TraitName = "Finesse";
+        private bool _Excluded = false;
 
         public StrikeWeaponTraitRequirement()
             : this(null)
@@ -22,18 +23,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _TraitName = BR.ReadString();
+            _Excluded = BR.ReadBoolean();
         }
 
         protected override void DoSave(BinaryWriter BW)
         {
             BW.Write(_TraitName);
+            BW.Write(_Excluded);
         }
 
         public override bool CanActivatePassive()
         {
             Weapon StrikeWeapon = Params.BattleContext.Roll.Weapon;
 
-            return StrikeWeapon != null && StrikeWeapon.HasTraitAsset(_TraitName);
+            return StrikeWeapon != null && HasOneTrait(StrikeWeapon) != _Excluded;
+        }
+
+        private bool HasOneTrait(Weapon StrikeWeapon)
+        {
+            foreach (string TraitPath in _TraitName.Split('|'))
+            {
+                if (StrikeWeapon.HasTraitAsset(TraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public override BaseSkillRequirement Copy()
@@ -41,6 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeWeaponTraitRequirement NewRequirement = new StrikeWeaponTraitRequirement(Params);
 
             NewRequirement._TraitName = _TraitName;
+            NewRequirement._Excluded = _Excluded;
 
             return NewRequirement;
         }
@@ -50,12 +67,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeWeaponTraitRequirement CopyRequirement = (StrikeWeaponTraitRequirement)Copy;
 
             _TraitName = CopyRequirement._TraitName;
+            _Excluded = CopyRequirement._Excluded;
         }
 
         #region Properties
 
         [Category("Strike")]
-        [Description("Name of the trait the weapon of the Strike must have, such as Agile or Finesse.")]
+        [Description("Trait the weapon of the Strike must have, such as Agile or Finesse, or several separated by |, one of which is enough.")]
         [DefaultValue("Finesse")]
         public string TraitName
         {
@@ -66,6 +84,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _TraitName = value;
+            }
+        }
+
+        [Category("Strike")]
+        [Description("True when the weapon must have none of the traits instead.")]
+        [DefaultValue(false)]
+        public bool Excluded
+        {
+            get
+            {
+                return _Excluded;
+            }
+            set
+            {
+                _Excluded = value;
             }
         }
 

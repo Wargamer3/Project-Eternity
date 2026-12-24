@@ -40,9 +40,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     IsChosen = ListCoveringCreature.Contains(Combatant);
                 }
+                else if (StrikeRules.Target == SpellStrikeRules.Targets.AnotherFlanker)
+                {
+                    IsChosen = StrikeRules.ListFlanker.Contains(Combatant);
+                }
 
-                bool WasStruck = StrikeRules.Target == SpellStrikeRules.Targets.AnotherCreature && ListStruckCreature.Contains(Combatant);
-                if (!IsChosen || WasStruck || (StrikeArea != null && !StrikeArea.Contains(Combatant)) || !IsCloseEnough(SpellCastContext, Combatant, ListStruckCreature))
+                bool IsLeft = Combatant == StrikeRules.LeftCreature;
+                bool NeedsAnotherCreature = StrikeRules.Target == SpellStrikeRules.Targets.AnotherCreature || StrikeRules.Target == SpellStrikeRules.Targets.AnotherFlanker;
+                bool WasStruck = NeedsAnotherCreature && ListStruckCreature.Contains(Combatant);
+                if (!IsChosen || IsLeft || WasStruck || (StrikeArea != null && !StrikeArea.Contains(Combatant)) || !IsCloseEnough(SpellCastContext, Combatant, ListStruckCreature))
                 {
                     continue;
                 }

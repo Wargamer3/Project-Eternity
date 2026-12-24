@@ -6,10 +6,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // At the Spell Target Check moment of a reaction spell, valid when the creature checked has the place asked in what triggered the spell: the triggering creature,
     // as an attacker that saves against it, one the triggering attack targets or the triggering effect would damage, as an ally a cloak protects, or neither,
-    // as the creature a transposition swaps in.
+    // as the creature a transposition swaps in. For a gained condition, it can be the creature it comes from.
     public sealed class OpponentTriggerRoleRequirement : LifeSimRequirement
     {
-        public enum TriggerRoles : byte { Other, TriggeringCreature, ThreatenedCreature }
+        public enum TriggerRoles : byte { Other, TriggeringCreature, ThreatenedCreature, ConditionSource }
 
         private TriggerRoles _TriggerRole = TriggerRoles.TriggeringCreature;
 
@@ -45,6 +45,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case TriggerRoles.ThreatenedCreature:
                     return Trigger.ListThreatenedCreature.Contains(Opponent);
 
+                case TriggerRoles.ConditionSource:
+                    return Opponent == Trigger.GainedCondition.OriginCreature;
+
                 default:
                     return Opponent != Trigger.TriggeringCreature && !Trigger.ListThreatenedCreature.Contains(Opponent);
             }
@@ -70,7 +73,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         [Category("Reaction")]
         [Description("The place the creature checked must have in what triggered the reaction spell: the triggering creature, a creature the triggering attack targets "
-            + "or the triggering effect would damage, or another creature.")]
+            + "or the triggering effect would damage, the creature the gained condition comes from, or another creature.")]
         [DefaultValue(TriggerRoles.TriggeringCreature)]
         public TriggerRoles TriggerRole
         {

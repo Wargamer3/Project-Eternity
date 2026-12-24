@@ -1017,7 +1017,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Floors == -3)
             {
                 using System.IO.BinaryReader Binary = new System.IO.BinaryReader(new System.IO.MemoryStream(Reader.ReadByteArray(), false));
-                Home.Entrances.Read(Binary);
+                Home.Entrances.Read(Binary, true);
                 Home.Entrances.OpenSaved(Home);
                 if (!Reader.ReadBoolean())
                 {

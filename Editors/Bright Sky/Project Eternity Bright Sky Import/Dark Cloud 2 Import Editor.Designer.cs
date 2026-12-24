@@ -37,6 +37,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.lblGltfFolder = new System.Windows.Forms.Label();
             this.txtGltfFolder = new System.Windows.Forms.TextBox();
             this.btnGltfFolder = new System.Windows.Forms.Button();
+            this.chkReplace = new System.Windows.Forms.CheckBox();
             this.btnImport = new System.Windows.Forms.Button();
             this.txtReport = new System.Windows.Forms.TextBox();
             this.SuspendLayout();
@@ -128,6 +129,16 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.btnGltfFolder.UseVisualStyleBackColor = true;
             this.btnGltfFolder.Click += new System.EventHandler(this.btnGltfFolder_Click);
             //
+            // chkReplace
+            //
+            this.chkReplace.AutoSize = true;
+            this.chkReplace.Location = new System.Drawing.Point(15, 101);
+            this.chkReplace.Name = "chkReplace";
+            this.chkReplace.Size = new System.Drawing.Size(450, 17);
+            this.chkReplace.TabIndex = 13;
+            this.chkReplace.Text = "Replace the files that are already there (loses the changes made in the editors)";
+            this.chkReplace.UseVisualStyleBackColor = true;
+            //
             // btnImport
             //
             this.btnImport.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
@@ -159,6 +170,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.ClientSize = new System.Drawing.Size(584, 361);
             this.Controls.Add(this.txtReport);
             this.Controls.Add(this.btnImport);
+            this.Controls.Add(this.chkReplace);
             this.Controls.Add(this.btnGltfFolder);
             this.Controls.Add(this.txtGltfFolder);
             this.Controls.Add(this.lblGltfFolder);
@@ -186,6 +198,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private System.Windows.Forms.Label lblGltfFolder;
         private System.Windows.Forms.TextBox txtGltfFolder;
         private System.Windows.Forms.Button btnGltfFolder;
+        private System.Windows.Forms.CheckBox chkReplace;
         private System.Windows.Forms.Button btnImport;
         private System.Windows.Forms.TextBox txtReport;
     }

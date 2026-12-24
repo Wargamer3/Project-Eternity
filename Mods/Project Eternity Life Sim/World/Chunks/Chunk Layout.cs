@@ -623,6 +623,60 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Next != Here && Who.SharedMapContex.CurrentMapInfo == Next;
         }
 
+        // The two chunks and the world chunks the segment between them crosses or passes within the margin of. The points are in the world model space.
+        // A chunk outside the world, such as a dungeon floor, has no neighbours.
+        public static List<MapInfo> ChunksAlong(MapInfo From, MapInfo To, Vector3 Start, Vector3 End, float Margin)
+        {
+            List<MapInfo> ListCrossedChunk = new List<MapInfo>();
+            ListCrossedChunk.Add(From);
+            if (To != null && To != From)
+            {
+                ListCrossedChunk.Add(To);
+            }
+
+            if (Maps == null || !Maps.Contains(From))
+            {
+                return ListCrossedChunk;
+            }
+
+            foreach (MapInfo CrossedChunk in Maps)
+            {
+                if (CrossedChunk == null || CrossedChunk == From || CrossedChunk == To || CrossedChunk.MapMapContainer == null || CrossedChunk.MapMapContainer.SpanX <= 0f)
+                {
+                    continue;
+                }
+
+                float Left = CrossedChunk.MapMapContainer.OffsetX - Margin;
+                float Back = CrossedChunk.MapMapContainer.OffsetY - Margin;
+                float Right = CrossedChunk.MapMapContainer.OffsetX + CrossedChunk.MapMapContainer.SpanX + Margin;
+                float Front = CrossedChunk.MapMapContainer.OffsetY + CrossedChunk.MapMapContainer.SpanY + Margin;
+                float Entry = 0f;
+                float Exit = 1f;
+                if (ClipSegment(Start.X, End.X, Left, Right, ref Entry, ref Exit) && ClipSegment(Start.Z, End.Z, Back, Front, ref Entry, ref Exit))
+                {
+                    ListCrossedChunk.Add(CrossedChunk);
+                }
+            }
+
+            return ListCrossedChunk;
+        }
+
+        // Keeps the part of the segment that is between the two sides on one axis. False when none of it is.
+        private static bool ClipSegment(float Start, float End, float LowSide, float HighSide, ref float Entry, ref float Exit)
+        {
+            float Way = End - Start;
+            if (Math.Abs(Way) < .001f)
+            {
+                return Start >= LowSide && Start <= HighSide;
+            }
+
+            float LowCrossing = (LowSide - Start) / Way;
+            float HighCrossing = (HighSide - Start) / Way;
+            Entry = Math.Max(Entry, Math.Min(LowCrossing, HighCrossing));
+            Exit = Math.Min(Exit, Math.Max(LowCrossing, HighCrossing));
+            return Entry <= Exit;
+        }
+
         // The chunk and the world chunks whose ground comes within the radius of the position, in the chunk's frame, the chunk first.
         // A chunk outside the world, such as a dungeon floor, has no neighbours.
         public static List<MapInfo> ChunksNear(MapInfo Here, Vector3 Position, float Radius)

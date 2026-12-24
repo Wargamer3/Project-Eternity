@@ -29,6 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly CheckEvent Check;
         // The move the triggering creature finished, as one a reaction follows. Null for a trigger other than a finished move.
         public readonly CreatureMove Move;
+        // The movement another creature forces on the triggering one, as one a reaction shortens. Null for a trigger other than a forced movement.
+        public readonly ForcedMovement ForcedMovement;
 
         public ReactionTrigger(PlayerCharacter TriggeringCreature, List<PlayerCharacter> ListThreatenedCreature, string AttackSource, Weapon StrikeWeapon, TriggeringSpell Spell,
             HurtEvent Hurt, CreatureDeath Death, FallLanding Landing, ActiveCondition GainedCondition, CheckEvent Check, CreatureMove Move)
@@ -77,6 +79,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public ReactionTrigger(CreatureAction TriggeringAction)
             : this(TriggeringAction.ActingCreature, TriggeringAction.ListFoe, "", null)
         {
+        }
+
+        // A movement forced on a creature, which triggers the reaction.
+        public ReactionTrigger(ForcedMovement ForcedMovement)
+            : this(ForcedMovement.MovedCreature, ForcedMovement.MovedCreature, "", null)
+        {
+            this.ForcedMovement = ForcedMovement;
         }
 
         // A move or another trigger that threatens no creature.

@@ -7,11 +7,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // The Strike that hit the creature: the one its user made as part of the action, or else the one the action follows.
         private readonly StrikeContext FollowedStrike;
+        // The Strike disarms by itself, as well as it hit, without a check.
+        private readonly bool FollowsStrikeDegree;
 
-        public StruckDisarmManeuver(StrikeContext FollowedStrike)
+        public StruckDisarmManeuver(StrikeContext FollowedStrike, bool FollowsStrikeDegree)
             : base(true, false, false, false, ManeuverMotion.Disarm)
         {
             this.FollowedStrike = FollowedStrike;
+            this.FollowsStrikeDegree = FollowsStrikeDegree;
         }
 
         public override bool CanUse(PlayerCharacter Character)
@@ -21,7 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
         {
-            return AthleticsManeuverRules.IsWithinSizeLimit(Character, Target) && GetHeldWeapon(Target) != null;
+            return AthleticsManeuverRules.IsWithinDisarmSizeLimit(Character, Target) && DisarmManeuver.GetLooseWeapon(Target) != null;
         }
 
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
@@ -33,21 +36,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StrikeWeapon = MadeStrike.Attack;
             }
 
-            DisarmManeuver.Disarm(Character.Combat.CombatEncounter, Character, Target, GetHeldWeapon(Target), StrikeWeapon, Natural);
-        }
-
-        // One that is worn, as a gauntlet, can't be knocked away.
-        private static Weapon GetHeldWeapon(PlayerCharacter Holder)
-        {
-            foreach (Weapon HeldWeapon in Holder.Combat.GetHeldWeapons())
+            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            if (FollowsStrikeDegree)
             {
-                if (Holder.Combat.IsHoldingWeapon(HeldWeapon) && !WeaponGrip.IsWorn(HeldWeapon))
+                StrikeDegree Degree = StrikeDegree.Success;
+                if (MadeStrike.Roll.Critical)
                 {
-                    return HeldWeapon;
+                    Degree = StrikeDegree.CriticalSuccess;
                 }
+
+                DisarmManeuver.ApplyDegree(Encounter, Character, Target, DisarmManeuver.GetLooseWeapon(Target), Degree);
+                return;
             }
 
-            return null;
+            DisarmManeuver.Disarm(Encounter, Character, Target, DisarmManeuver.GetLooseWeapon(Target), StrikeWeapon, Natural);
         }
     }
 }

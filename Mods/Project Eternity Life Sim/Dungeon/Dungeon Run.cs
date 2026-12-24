@@ -29,10 +29,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal Guid EntranceId;
         public int Seed = 1;
         readonly Dictionary<int, PreparedFloor> Prepared;
-        public int FloorCount = 8;
+        const int GeneratedFloorCount = 8;
+        public int FloorCount = GeneratedFloorCount;
         public int Width = 32;
         public int Height = 32;
         public int Wing;
+        // The floors when they are drawn by hand. Null for those the seed gives. SetDrawing changes them.
+        public DungeonDrawing Drawing;
         public readonly Dictionary<int, DungeonFloor> Floors;
         public DungeonParty Party;
         public readonly Dictionary<string, int> FloorOf;
@@ -68,6 +71,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Floor;
             }
 
+            if (Drawing != null)
+            {
+                Floor = new DungeonDrawnBuilder(Drawing.ListFloor[Index], Index, Seed).Build(Wing);
+                Floor.EntranceId = EntranceId;
+                Floors[Index] = Floor;
+                return Floor;
+            }
+
             int LinkX = -1;
             int LinkY = -1;
             if (Index > 0)
@@ -95,6 +106,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             Floor.EntranceId = EntranceId;
+            GiveThemes(Floor);
             DungeonDress.Fill(Floor, Seed + Index * 13, Wing);
             Floors[Index] = Floor;
             PrepareNext(Floor);
@@ -104,7 +116,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void PrepareNext(DungeonFloor Floor)
         {
             int Next = Floor.Index + 1;
-            if (GenerationVersion == 0 || Next >= FloorCount || Floors.ContainsKey(Next) || Prepared.Count > 0 || Floor.DownX < 0)
+            if (Drawing != null || GenerationVersion == 0 || Next >= FloorCount || Floors.ContainsKey(Next) || Prepared.Count > 0 || Floor.DownX < 0)
             {
                 return;
             }
@@ -137,13 +149,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Awake;
         }
 
+        // Each room is built like the seed says, or like it was drawn.
+        public void GiveThemes(DungeonFloor Floor)
+        {
+            for (int R = 0; R < Floor.RoomDetails.Count; R++)
+            {
+                Floor.RoomDetails[R].Theme = DungeonTheme.GetTheme(Seed);
+                if (Drawing != null)
+                {
+                    Floor.RoomDetails[R].Theme = Drawing.ListFloor[Floor.Index].ListRoomTheme[R];
+                }
+            }
+        }
+
+        // The dungeon becomes the drawn one, or for null the one its seed gives. The floors that are still drawn the same stay as people left them.
+        public void SetDrawing(DungeonDrawing NewDrawing)
+        {
+            foreach (int FloorIndex in new List<int>(Floors.Keys))
+            {
+                if (Drawing == null || NewDrawing == null || !NewDrawing.HasSameFloor(Drawing, FloorIndex))
+                {
+                    Floors.Remove(FloorIndex);
+                }
+            }
+
+            Prepared.Clear();
+            Drawing = NewDrawing;
+            FloorCount = GeneratedFloorCount;
+            if (Drawing != null)
+            {
+                FloorCount = Drawing.ListFloor.Count;
+            }
+        }
+
+        // The seed says what the dungeon is like, and with it how large its floors are.
+        public void ChooseLayout(int NewSeed)
+        {
+            Seed = NewSeed;
+            DungeonArchitect Architect = DungeonTheme.GetTheme(NewSeed).Architect;
+            Width = Architect.FloorWidth;
+            Height = Architect.FloorHeight;
+        }
+
         internal void Regenerate(int NewSeed)
         {
             List<string> ListOccupants = new List<string>(FloorOf.Keys);
             ReleaseCharacters();
             Prepared.Clear();
             Floors.Clear();
-            Seed = NewSeed;
+            ChooseLayout(NewSeed);
             GenerationVersion = DungeonGenerator.Version;
             DungeonFloor Entrance = Visit(0);
             foreach (string Id in ListOccupants)

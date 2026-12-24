@@ -101,7 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (CastAction.IsWasted)
                 {
-                    LoseSpell("The spell is wasted.");
+                    LoseSpell(SpellToCast.GetUseWord("The spell is wasted.", "The action is wasted."));
                     return;
                 }
 
@@ -120,7 +120,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     if (WatcherReactions.IsInterrupted)
                     {
-                        LoseSpell("The spell is disrupted.");
+                        LoseSpell(SpellToCast.GetUseWord("The spell is disrupted.", string.Empty));
                         return;
                     }
                 }
@@ -165,7 +165,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (EarlierMoves.HasMissedMove() || SpellToCast.SpellUser.CurrentHP <= 0)
                 {
                     Fight.Report(new CombatLogLine().AddCombatant(SpellToCast.SpellUser).AddText("'s ").AddAction(SpellToCast.CastSpell.Name).AddText(" is disrupted by its move."));
-                    LoseSpell("The spell is disrupted.");
+                    LoseSpell(SpellToCast.GetUseWord("The spell is disrupted.", string.Empty));
                     return;
                 }
 
@@ -257,7 +257,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter CrossedCreature = EarlierMoves.GetCrossedCreature();
             if (CrossedCreature == null)
             {
-                Fight.Report(new CombatLogLine().AddCombatant(SpellToCast.SpellUser).AddText(" cast ").AddAction(SpellToCast.CastSpell.Name).AddText(" and passed through no creature."));
+                Fight.Report(new CombatLogLine().AddCombatant(SpellToCast.SpellUser).AddText(SpellToCast.GetUseWord(" cast ", " used ")).AddAction(SpellToCast.CastSpell.Name)
+                    .AddText(" and passed through no creature."));
                 LoseSpell(string.Empty);
                 return false;
             }

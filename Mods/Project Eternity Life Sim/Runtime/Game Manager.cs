@@ -158,7 +158,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        internal NavMapGameManager(WorldSlot SelectedWorld)
+        public NavMapGameManager(WorldSlot SelectedWorld)
         {
             ListPlaytestBatches = new List<ScenePlaytestBatch>();
             Pace = new PlaytestPace();
@@ -296,6 +296,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimLoadScreen.Report("Preparing starting views");
             WarmStartingViews();
             DrawOpeningView(Device);
+            LifeSimCharacterParams.PrepareBestiary();
         }
 
         void DrawOpeningView(GraphicsDevice Device)

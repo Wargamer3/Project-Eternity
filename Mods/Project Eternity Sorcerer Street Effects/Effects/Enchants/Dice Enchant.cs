@@ -10,16 +10,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly int MinimumRoll;
         private readonly int MaximumRoll;
         private readonly string LifetimeType;
-        private readonly int Duration;
+        protected int _Turns;
 
-        protected DiceEnchantEffect(string EffectName, string EnchantName, SorcererStreetBattleParams Params, int MinimumRoll, int MaximumRoll, string LifetimeType, int Duration)
+        protected DiceEnchantEffect(string EffectName, string EnchantName, SorcererStreetBattleParams Params, int MinimumRoll, int MaximumRoll, string LifetimeType, int Turns)
             : base(EffectName, false, Params)
         {
             this.EnchantName = EnchantName;
             this.MinimumRoll = MinimumRoll;
             this.MaximumRoll = MaximumRoll;
             this.LifetimeType = LifetimeType;
-            this.Duration = Duration;
+            _Turns = Turns;
         }
 
         protected override void Load(BinaryReader BR)
@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SorcererStreetEffect DiceEffect = CreateDiceModifier();
             DiceEffect.Lifetime[0].LifetimeType = LifetimeType;
-            DiceEffect.Lifetime[0].LifetimeTypeValue = Duration;
+            DiceEffect.Lifetime[0].LifetimeTypeValue = _Turns;
 
             Texture2D Icon = IconHolder.Icons.sprPlayerMovement;
             Player Target = Params.GlobalPlayerContext.ActivePlayer;

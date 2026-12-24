@@ -28,14 +28,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public bool IsDefensive;//Can't move
         public bool MovementLimit;//Cannot be moved by its owner.
+        public bool ExchangeLimit;//Cannot be replaced with the creature exchange territory command.
         public bool BattleItemLimit;//No item can be used in a battle on the creature's land.
         public int MoveDistance;//Number of lands target creature can cross with the creature movement territory command.
         public bool FreeTravel;
         public bool TargetEnchantProtection;
         public List<string> ListFreeTravelTerrainType;//Target creature can travel to any vacant land within the area when moving.
+        public bool TravelsToMismatchedCreatures;//Can move to any enemy land whose creature does not match the element of the land.
 
         public bool SupportCreature;//Can use other creatures as items
+        public List<ElementalAffinity> ListSupportElement;//Can use the creatures of these elements as items
+        public List<ItemCard.ItemTypes> ListItemTypeLimit;//Types of items that cannot be used while the ability lasts, on top of the ones of the card
         public bool ItemCreature;//Can be used as an item
+        public bool UsesSupportAbilities;//Gains the abilities of the creature it uses as an item
         public bool Immediate;//Allow all territory command after taking a land (either vacant or after a battle)
         public bool ForceStop;//Forces any Player that steps onto target territory to stop.
         public bool ForceStopOnce;
@@ -44,9 +49,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool ItemProtection;//Immune to Destroy Item and Steal Item effects.
         public bool TargetProtection;//Cannot be targeted by spells or territory abilities.
         public bool InvasionProtection;//Target territory cannot be invaded.
+        public bool MovedInvaderProtection;//Target territory cannot be invaded by a creature that moves from another land.
 
         public bool HPProtection;//HP & MHP cannot be altered by spells or territory abilities.
         public bool DamageProtection;//HP cannot be lowered by damage from spells or territory abilities.
+        public bool BattleDamageProtection;//HP cannot be lowered by attacks. The creature can still be destroyed.
         public bool LapRegenerationLimit;//Disable Lap Regeneration
 
         public int TollOverride;
@@ -56,13 +63,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool EffectLimit;//No effects or abilities can be used during battle
         public bool LandEffectLimit;//Target creature cannot receive land effect.
         public bool LandEffectNoLimit;//Target creature always receive land effect.
+        public bool AdjacentSupportLimit;//No creature receives ST from adjacent creatures in battles on the creature's land.
         public bool LandLevelLock;//Cannot change the level of a land.
         public bool LandLevelDowngradeLock;//Territory level cannot be lowered.
+        public bool LandElementLock;//Spells cannot change the element of the territory.
+        public ManualSkill GrantedTerritoryAbility;//Territory ability of a creature that has none of its own
+        public SpellAnimationSettings GrantedAbilityAnimation;
+        public int TerrainChangePrice;//Price of the terrain change territory command on the territory, -1 for the usual price.
 
+        public string ReplacementSubtype;//Takes the place of the creature's subtype when it is not empty.
         public ElementalAffinity[] ArrayElementAffinity;
         public ElementalAffinity[] ArrayPenetrateAffinity;
 
         public bool AttackDamageDisabled;
+        public bool AttackBonusLimit;//The abilities that follow a successful attack do not activate.
         public bool IgnoresAttackProtection;//Neutralizations and reflections do not stop this creature's attacks, except its scrolls.
         public bool ScrollAttack;//HP from Land Bonus is negated, attack with scroll, can't be reflected or negated
         public bool ScrollCriticalHit;
@@ -76,6 +90,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ListFreeTravelTerrainType = new List<string>();
             ListTollModifier = new List<ValueModifier>();
+            ListSupportElement = new List<ElementalAffinity>();
+            ListItemTypeLimit = new List<ItemCard.ItemTypes>();
             AttackFirst = false;
             AttackLast = false;
             AttackTwice = false;
@@ -91,6 +107,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             SupportCreature = false;
             ItemCreature = false;
+            UsesSupportAbilities = false;
             Immediate = false;
             ForceStop = false;
             ForceStopOnce = false;
@@ -102,6 +119,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             HPProtection = false;
             DamageProtection = false;
+            BattleDamageProtection = false;
             LapRegenerationLimit = false;
 
             TollOverride = -1;
@@ -110,9 +128,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             EffectLimit = false;
             LandEffectLimit = false;
             LandEffectNoLimit = false;
+            AdjacentSupportLimit = false;
             LandLevelLock = false;
             LandLevelDowngradeLock = false;
+            TerrainChangePrice = -1;
 
+            ReplacementSubtype = string.Empty;
             ArrayElementAffinity = new ElementalAffinity[0];
 
             AttackDamageDisabled = false;
@@ -139,14 +160,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             IsDefensive = Other.IsDefensive;
             MovementLimit = Other.MovementLimit;
+            ExchangeLimit = Other.ExchangeLimit;
             BattleItemLimit = Other.BattleItemLimit;
             MoveDistance = Other.MoveDistance;
             FreeTravel = Other.FreeTravel;
             TargetEnchantProtection = Other.TargetEnchantProtection;
             ListFreeTravelTerrainType = new List<string>(Other.ListFreeTravelTerrainType);
+            TravelsToMismatchedCreatures = Other.TravelsToMismatchedCreatures;
 
             SupportCreature = Other.SupportCreature;
+            ListSupportElement = new List<ElementalAffinity>(Other.ListSupportElement);
+            ListItemTypeLimit = new List<ItemCard.ItemTypes>(Other.ListItemTypeLimit);
             ItemCreature = Other.ItemCreature;
+            UsesSupportAbilities = Other.UsesSupportAbilities;
             Immediate = Other.Immediate;
             ForceStop = Other.ForceStop;
             ForceStopOnce = Other.ForceStopOnce;
@@ -155,9 +181,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ItemProtection = Other.ItemProtection;
             TargetProtection = Other.TargetProtection;
             InvasionProtection = Other.InvasionProtection;
+            MovedInvaderProtection = Other.MovedInvaderProtection;
 
             HPProtection = Other.HPProtection;
             DamageProtection = Other.DamageProtection;
+            BattleDamageProtection = Other.BattleDamageProtection;
             LapRegenerationLimit = Other.LapRegenerationLimit;
 
             TollOverride = Other.TollOverride;
@@ -167,16 +195,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             EffectLimit = Other.EffectLimit;
             LandEffectLimit = Other.LandEffectLimit;
             LandEffectNoLimit = Other.LandEffectNoLimit;
+            AdjacentSupportLimit = Other.AdjacentSupportLimit;
             LandLevelLock = Other.LandLevelLock;
             LandLevelDowngradeLock = Other.LandLevelDowngradeLock;
+            LandElementLock = Other.LandElementLock;
+            GrantedTerritoryAbility = Other.GrantedTerritoryAbility;
+            GrantedAbilityAnimation = Other.GrantedAbilityAnimation;
+            TerrainChangePrice = Other.TerrainChangePrice;
 
             if (Other.ArrayPenetrateAffinity != null)
             {
                 ArrayPenetrateAffinity = (ElementalAffinity[])Other.ArrayPenetrateAffinity.Clone();
             }
+            ReplacementSubtype = Other.ReplacementSubtype;
             ArrayElementAffinity = (ElementalAffinity[])Other.ArrayElementAffinity.Clone();
 
             AttackDamageDisabled = Other.AttackDamageDisabled;
+            AttackBonusLimit = Other.AttackBonusLimit;
             IgnoresAttackProtection = Other.IgnoresAttackProtection;
             ScrollAttack = Other.ScrollAttack;
             ScrollCriticalHit = Other.ScrollCriticalHit;
@@ -559,9 +594,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void Init()
         {
-            DicCardsByType.Add(CreatureCard.CreatureCardType, new Dictionary<string, Card>());
-            DicCardsByType.Add(ItemCard.ItemCardType, new Dictionary<string, Card>());
-            DicCardsByType.Add(SpellCard.SpellCardType, new Dictionary<string, Card>());
+            DicCardsByType.TryAdd(CreatureCard.CreatureCardType, new Dictionary<string, Card>());
+            DicCardsByType.TryAdd(ItemCard.ItemCardType, new Dictionary<string, Card>());
+            DicCardsByType.TryAdd(SpellCard.SpellCardType, new Dictionary<string, Card>());
         }
 
         public static Card LoadCard(string Path)
@@ -829,6 +864,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public virtual ActionPanelSorcererStreet ActivateOnMap(SorcererStreetMap Map, int ActivePlayerIndex)
         {
             return null;
+        }
+
+        public virtual bool IsItemOfType(ItemCard.ItemTypes ItemType)
+        {
+            return false;
+        }
+
+        public virtual bool IsSpellOfType(SpellCard.SpellTypes SpellType)
+        {
+            return false;
         }
 
         public virtual bool IsEquipmentRestricted(CreatureCard Creature)

@@ -8,12 +8,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private readonly bool PushAway;
         private readonly string WeaponTraitPath;
+        // How much farther than the weapon the maneuver reaches, as a lunge.
+        private readonly int ReachBonusFeet;
 
         public DisplacementManeuver(bool PushAway, string WeaponTraitPath)
+            : this(PushAway, WeaponTraitPath, 0)
+        {
+        }
+
+        public DisplacementManeuver(bool PushAway, string WeaponTraitPath, int ReachBonusFeet)
             : base(true, true, false, false, GetMotion(PushAway))
         {
             this.PushAway = PushAway;
             this.WeaponTraitPath = WeaponTraitPath;
+            this.ReachBonusFeet = ReachBonusFeet;
         }
 
         private static ManeuverMotion GetMotion(bool PushAway)
@@ -123,11 +131,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What a Shove that succeeded does to its target: the push, with what the traits and feats of its user add, then the Stride after it.
         public static void PushAsShove(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, bool IsCritical)
         {
+            PushAsShove(Fight, Character, Target, IsCritical, true, 1);
+        }
+
+        // Steps: how many steps of 5 feet the push goes, twice as many when it is critical.
+        public static void PushAsShove(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, bool IsCritical, bool FollowTriggersReactions, int Steps)
+        {
             OverworldEncounter Encounter = Character.Combat.CombatEncounter;
-            int Steps = 1;
             if (IsCritical)
             {
-                Steps = 2;
+                Steps *= 2;
             }
 
             LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
@@ -145,7 +158,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Steps += PushContext.ExtraSteps;
-            Encounter.PushCombatant(Character, Target, Steps, PracticeMath.ToUnits(5f), IsCritical, new ShovePushSkills(Character));
+            Encounter.PushCombatant(Character, Target, Steps, PracticeMath.ToUnits(5f), IsCritical, new ShovePushSkills(Character, FollowTriggersReactions, false));
         }
 
         private Weapon GetManeuverWeapon(PlayerCharacter Character, PlayerCharacter Target)
@@ -169,7 +182,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool CanDisplaceWithWeapon(PlayerCharacter Character, PlayerCharacter Target, Weapon Weapon)
         {
             return Weapon.WeaponType == Weapon.WeaponTypes.Melee && Weapon.HasTraitAsset(WeaponTraitPath)
-                && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, Weapon);
+                && AthleticsManeuverRules.IsWithinReach(Character, Target, Weapon, ReachBonusFeet);
         }
     }
 }

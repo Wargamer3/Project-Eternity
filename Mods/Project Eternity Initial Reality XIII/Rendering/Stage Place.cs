@@ -22,8 +22,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly Vector4 SecondGlowCurves;
         private readonly Vector4 SecondGlowDirection;
         private readonly Vector4 EdgeSettings;
-        // Frames of the scene where the strength of the glow changes, each followed by its new strength. Empty when it stays the same.
+        // Frames of the scene where the glow changes, each followed by its new strength and its new kind. Empty when it stays the same.
         private readonly float[] ArrayGlowChange;
+        private readonly float[] ArrayPictureChange;
         // How the fog of the scene thickens between its two distances, and the most it ever hides.
         public readonly Vector4 FogCurve;
         // The fog on one side of the world: start, end, the most it hides and how it thickens; its colour, then how wide it is (0 without it); its side.
@@ -34,6 +35,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public readonly float[] ArrayFogChange;
         // Frames where the lamps start to fade in another way, each followed by how fast they do.
         private readonly float[] ArrayLampFade;
+        private readonly float[] ArrayLampShadow;
+        // What the focus cues of the scene stand for in the game: the distance, the depth that stays sharp and the blur of the cue, then the distance of the focus, what
+        // stays sharp before and after it, over how far the blur grows before and after, and the most it reaches before and after.
+        public readonly float[] ArrayFocusCue;
 
         public StagePlace(ModelRoot ModelFile, string FolderPath, StagePictures Pictures)
         {
@@ -49,8 +54,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             FogCurve = new Vector4(1, 1, 0, 0);
             JsonNode Values = ModelFile.DefaultScene.Extras["Values"];
             ArrayGlowChange = ReadNumbers(Values, "GlowChanges");
+            ArrayPictureChange = ReadNumbers(Values, "PictureChanges");
             ArrayFogChange = ReadNumbers(Values, "FogChanges");
             ArrayLampFade = ReadNumbers(Values, "LampFades");
+            ArrayLampShadow = ReadNumbers(Values, "LampShadows");
+            ArrayFocusCue = ReadNumbers(Values, "FocusCues");
             if (Values != null && Values["FogCurve"] != null)
             {
                 FogCurve = ReadSetting(Values["FogCurve"]);
@@ -130,13 +138,29 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// </summary>
         public float GetLampFade(int Frame)
         {
-            float LampFade = 1;
-            for (int C = 0; C < ArrayLampFade.Length && ArrayLampFade[C] <= Frame; C += 2)
+            return ReadChange(ArrayLampFade, Frame, 1);
+        }
+
+        /// <summary>
+        /// True when the lamp casts the shadow in place of the first light.
+        /// </summary>
+        public bool HasLampShadow(int Frame)
+        {
+            return ReadChange(ArrayLampShadow, Frame, 0) > 0;
+        }
+
+        /// <summary>
+        /// The changes are written as a frame, then the value from this frame on.
+        /// </summary>
+        private static float ReadChange(float[] ArrayChange, int Frame, float FirstValue)
+        {
+            float ActiveValue = FirstValue;
+            for (int C = 0; C < ArrayChange.Length && ArrayChange[C] <= Frame; C += 2)
             {
-                LampFade = ArrayLampFade[C + 1];
+                ActiveValue = ArrayChange[C + 1];
             }
 
-            return LampFade;
+            return ActiveValue;
         }
 
         /// <summary>
@@ -162,22 +186,45 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         /// <summary>
-        /// Some shots of a scene glow more than others.
+        /// Some shots of a scene glow more than others, or have more light or contrast.
         /// </summary>
         public void ApplyFrame(int Frame, StageFinish Finish)
         {
+            ApplyPicture(Frame, Finish);
             if (ArrayGlowChange.Length == 0)
             {
                 return;
             }
 
             float Strength = GlowSettings.Z;
-            for (int C = 0; C < ArrayGlowChange.Length && ArrayGlowChange[C] <= Frame; C += 2)
+            float Kind = GlowSettings.W;
+            for (int C = 0; C < ArrayGlowChange.Length && ArrayGlowChange[C] <= Frame; C += 3)
             {
                 Strength = ArrayGlowChange[C + 1];
+                Kind = ArrayGlowChange[C + 2];
             }
 
-            Finish.SetGlow(new Vector4(GlowSettings.X, GlowSettings.Y, Strength, GlowSettings.W));
+            Finish.SetGlow(new Vector4(GlowSettings.X, GlowSettings.Y, Strength, Kind));
+        }
+
+        private void ApplyPicture(int Frame, StageFinish Finish)
+        {
+            if (ArrayPictureChange.Length == 0)
+            {
+                return;
+            }
+
+            float Exposure = 1;
+            float Light = 0;
+            float Contrast = 0;
+            for (int C = 0; C < ArrayPictureChange.Length && ArrayPictureChange[C] <= Frame; C += 4)
+            {
+                Exposure = ArrayPictureChange[C + 1];
+                Light = ArrayPictureChange[C + 2];
+                Contrast = ArrayPictureChange[C + 3];
+            }
+
+            Finish.SetPicture(Exposure, Light, Contrast);
         }
     }
 }

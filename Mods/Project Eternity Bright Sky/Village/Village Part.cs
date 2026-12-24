@@ -126,32 +126,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float NoShare = 0.00001f;
 
         public readonly int Number;
-        public readonly string Name;
+        public string Name;
         public readonly string TemplateName;
-        public readonly string Comment;
+        public string Comment;
         public readonly int Attributes;
         public readonly List<VillageMaterial> ListMaterial;
-        public readonly CultureKinds CultureKind;
-        public readonly int CulturePoint;
+        public CultureKinds CultureKind;
+        public int CulturePoint;
 
         /// <summary>
         /// GEO_STONE: the dungeon's floor whose geostone teaches the part (dungeon times 100, plus the floor), 0 for none.
         /// </summary>
-        public readonly int Geostone;
-        public readonly int MaximumCount;
+        public int Geostone;
+        public int MaximumCount;
         public readonly int PaintCount;
-        public readonly int PaintUsed;
+        public int PaintUsed;
         public readonly int Type;
 
         /// <summary>
         /// POLYN: what the part takes of the village's budget (GetMaxPolyn), for each cell of the river too.
         /// </summary>
-        public readonly int PolygonCount;
+        public int PolygonCount;
 
         /// <summary>
         /// WEIGHT: how much it pulls down the ground it stands on (VillageBalance).
         /// </summary>
-        public readonly int Weight;
+        public int Weight;
 
         /// <summary>
         /// MAP_NO -1: every village has the part, so more of it can be made than one village holds.
@@ -292,7 +292,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The comment without its title line, which repeats the part's name; the text marks a line's end with a backslash and an n.
         /// </summary>
-        private static string GetComment(string Text)
+        public static string GetComment(string Text)
         {
             int TitleEnd = Text.IndexOf("\\n", StringComparison.Ordinal);
             if (TitleEnd < 0)
@@ -300,7 +300,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return Text;
             }
 
-            return Text.Substring(TitleEnd + 2).Replace("\\n", " ").Trim();
+            return Text.Substring(TitleEnd + 2).Replace("\\n", "\n").Trim();
         }
 
         /// <summary>

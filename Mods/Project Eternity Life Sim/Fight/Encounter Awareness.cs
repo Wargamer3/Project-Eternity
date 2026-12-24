@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates> DicStealthStateByObserver;
         public readonly Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates> DicUnseenStateByObserver;
         public readonly Dictionary<PlayerCharacter, DetectedPlace> DicLastKnownPlaceByObserver;
+        // The observers it is hidden from because it diverted their attention, without cover or concealment, until its turn ends.
+        public readonly List<PlayerCharacter> ListDivertedObserver;
         // Set as the creature turns invisible: a combatant that joins the fight after it doesn't know where it is until it acts.
         public bool UndetectedByNewObservers;
 
@@ -32,6 +34,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicStealthStateByObserver = new Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates>();
             DicUnseenStateByObserver = new Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates>();
             DicLastKnownPlaceByObserver = new Dictionary<PlayerCharacter, DetectedPlace>();
+            ListDivertedObserver = new List<PlayerCharacter>();
         }
 
         public EncounterAwareness.DetectionStates GetStealthState(PlayerCharacter Observer)
@@ -207,10 +210,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // A creature the observer can't detect at all can't be its target, nor one that can't be targeted, as a creature dispersed into air.
+        // A creature the observer can't detect at all can't be its target, nor one that can't be targeted, as a creature dispersed into air or a weapon that fights on
+        // its own.
         public static bool CanTarget(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
         {
-            if (Observer != Creature && Creature.Combat.HasFlag(ConditionRules.UntargetableFlag))
+            if (Observer != Creature && (Creature.Combat.HasFlag(ConditionRules.UntargetableFlag) || Creature.Combat.FreedWeapon != null))
             {
                 return false;
             }
@@ -228,7 +232,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // those its own spell makes invisible with it.
         public static bool SeesThroughInvisibility(PlayerCharacter Observer, PlayerCharacter Creature)
         {
-            return Observer.ActiveSpells.SeesInvisible() || Creature.Combat.HasFlag(EncounterSight.RevealedFlag)
+            return Observer.ActiveSpells.SeesInvisible() || Creature.Combat.HasFlag(EncounterSight.RevealedFlag) || Creature.ActiveSpells.IsShownTo(Observer)
                 || Creature.Combat.HasFlagFrom(ConditionRules.SeenBySourceFlag, Observer) || SharesInvisibility(Observer, Creature);
         }
 
@@ -308,6 +312,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool WasHidden = IsHiddenFromFoe(Fight, Creature);
+            Detection.ListDivertedObserver.Clear();
             Detection.UndetectedByNewObservers = false;
             DetectedPlace CurrentPlace = new DetectedPlace(Creature.Position, CombatFrame.FrameOf(Creature));
             foreach (PlayerCharacter Observer in Fight.Bodies)
@@ -328,11 +333,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void NoteStealth(PlayerCharacter Observer, PlayerCharacter Creature, DetectionStates StealthState)
         {
             CreatureDetection Detection = EnsureDetection(Creature);
+            Detection.ListDivertedObserver.Remove(Observer);
             Detection.DicStealthStateByObserver[Observer] = StealthState;
             if (StealthState != DetectionStates.Undetected)
             {
                 Detection.DicUnseenStateByObserver[Observer] = DetectionStates.Hidden;
                 Detection.DicLastKnownPlaceByObserver[Observer] = new DetectedPlace(Creature.Position, CombatFrame.FrameOf(Creature));
+            }
+        }
+
+        // The creature diverts the attention of the observer: it is hidden from it, where it stands, without cover nor concealment.
+        public void NoteDiversion(PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            NoteStealth(Observer, Creature, DetectionStates.Hidden);
+            EnsureDetection(Creature).ListDivertedObserver.Add(Observer);
+        }
+
+        // The creature's turn ends: those it only diverted observe it again.
+        public void EndDiversions(PlayerCharacter Creature)
+        {
+            CreatureDetection Detection;
+            if (!DicDetectionByCreature.TryGetValue(Creature, out Detection))
+            {
+                return;
+            }
+
+            foreach (PlayerCharacter DivertedObserver in new List<PlayerCharacter>(Detection.ListDivertedObserver))
+            {
+                NoteStealth(DivertedObserver, Creature, DetectionStates.Observed);
             }
         }
 
@@ -366,7 +394,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 foreach (KeyValuePair<PlayerCharacter, DetectionStates> ActiveStealth in ActiveDetection.Value.DicStealthStateByObserver)
                 {
                     PlayerCharacter Observer = ActiveStealth.Key;
-                    if (ActiveStealth.Value != DetectionStates.Observed && Observer.CurrentHP > 0 && !IsUnseenBy(Observer, Creature) && !StealthRules.CanHideFrom(Fight, Observer, Creature))
+                    if (ActiveStealth.Value != DetectionStates.Observed && Observer.CurrentHP > 0 && !IsUnseenBy(Observer, Creature)
+                        && !ActiveDetection.Value.ListDivertedObserver.Contains(Observer) && !StealthRules.CanHideFrom(Fight, Observer, Creature))
                     {
                         ListExposingObserver.Add(Observer);
                     }

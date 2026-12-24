@@ -5,7 +5,7 @@ using static ProjectEternity.Core.Units.UnitMapComponent;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    //Every player goes to the square of the target player, and the spell user stops there instead of rolling.
+    //Every other player goes to the square of the target player, and the spell user stops there instead of rolling.
     public sealed class GatherPlayersEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Gather Players";
@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Vector3 GatheringPosition = Map.GetFinalPosition(Destination.WorldPosition) + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0);
             foreach (Player GatheredPlayer in Map.ListPlayer)
             {
-                if (GatheredPlayer.TeamIndex >= 0)
+                if (GatheredPlayer.TeamIndex >= 0 && GatheredPlayer != LocalContext.SpellContext.Target)
                 {
                     GatheredPlayer.GamePiece.SetPosition(GatheringPosition);
                     GatheredPlayer.GamePiece.Direction = DirectionNone;

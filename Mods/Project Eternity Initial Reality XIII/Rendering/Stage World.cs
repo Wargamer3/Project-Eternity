@@ -39,16 +39,22 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly GraphicsDevice Device;
         private readonly ContentManager Content;
         private readonly StageEffect[] ArrayEffect;
+        // The first shaders draw who is there, the others the place.
+        private const int FirstPlaceEffect = 2;
         private readonly StageShadowMap ShadowMap;
         private readonly StageFinish Finish;
+        private readonly StageVfxPainter VfxPainter;
         private readonly StagePictures Pictures;
         private readonly List<StageModel> ListModel;
         private readonly List<StageModel> ListVisibleModel;
         private readonly List<StageModelPart> ListVisiblePart;
         private CinematicPlayback Playback;
         private readonly StageFog Fog;
+        private readonly StageFocus Focus;
         // Null when nothing of the scene says anything of its place.
         private StagePlace Place;
+        // Whether the scene has models that the engine draws itself.
+        private bool HasEngineModel;
         private bool HasSmoothEdges;
         private int ScreenSampleCount;
 
@@ -64,13 +70,16 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ArrayEffect = new StageEffect[]
             {
                 new StageEffect(Device, Content, "StageCharacter"),
+                new StageEffect(Device, Content, "StageCreature"),
                 new StageEffect(Device, Content, "StageScenery"),
                 new StageEffect(Device, Content, "StageLayers"),
             };
             ShadowMap = new StageShadowMap(Device, Content);
             Finish = new StageFinish(Device, Content);
+            VfxPainter = new StageVfxPainter(Device, Content);
             Pictures = new StagePictures(Device);
             Fog = new StageFog();
+            Focus = new StageFocus();
             ListModel = new List<StageModel>();
             ListVisibleModel = new List<StageModel>();
             ListVisiblePart = new List<StageModelPart>();
@@ -90,16 +99,19 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             foreach (SceneModel Placement in new List<SceneModel>(Scene.ListModel))
             {
                 string ModelPath = Path.Combine(Content.RootDirectory, Placement.ModelPath);
-                if (string.IsNullOrEmpty(Placement.ParentModelName) && File.Exists(ModelPath))
+                // The engine draws what is held by a model it draws.
+                StageModel Holder = GetLentModel(Placement.ParentModelName);
+                if ((string.IsNullOrEmpty(Placement.ParentModelName) || Holder != null) && File.Exists(ModelPath))
                 {
                     StageModel LentModel = GetStageModel(ModelPath, ListFormerModel);
                     if (LentModel != null)
                     {
-                        LendModel(Scene, Placement, LentModel);
+                        LendModel(Scene, Placement, LentModel, Holder);
                     }
                 }
             }
 
+            HasEngineModel = Scene.ListModel.Count > 0;
             foreach (StageModel UnusedModel in ListFormerModel)
             {
                 UnusedModel.Dispose();
@@ -127,9 +139,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             return new StageModel(Device, Content, ModelPath, ModelFile, Pictures, ArrayEffect);
         }
 
-        private void LendModel(CinematicScene Scene, SceneModel Placement, StageModel LentModel)
+        private void LendModel(CinematicScene Scene, SceneModel Placement, StageModel LentModel, StageModel Holder)
         {
-            LentModel.PlaceInScene(Placement);
+            LentModel.PlaceInScene(Placement, Holder);
             ListModel.Add(LentModel);
             if (LentModel.Place != null)
             {
@@ -156,6 +168,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             if (ListModel.Count > 0)
             {
                 World = this;
+                // The engine draws its own models after the stage, too late for the stage to know how far they are.
+                Focus.TakeCues(Scene, Finish.HasColors && !HasEngineModel);
+                Finish.SetScene(Focus.IsUsed);
             }
 
             AskSmoothEdges();
@@ -198,6 +213,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 Finish.Begin();
             }
 
+            VfxPainter.ClearBlur();
+
             AskSmoothEdges();
             try
             {
@@ -208,7 +225,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 RestoreEdges();
             }
 
-            if (IsFinished)
+            if (IsFinished && VfxPainter.HasBlur)
+            {
+                VfxPainter.DrawBlurred(Finish.EndApart());
+            }
+            else if (IsFinished)
             {
                 Finish.End();
             }
@@ -216,11 +237,22 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
         public CinematicWorldCharacter GetCharacter(string CharacterName)
         {
+            StageModel LentModel = GetLentModel(CharacterName);
+            if (LentModel == null)
+            {
+                return null;
+            }
+
+            return LentModel.LentCharacter;
+        }
+
+        private StageModel GetLentModel(string ModelName)
+        {
             foreach (StageModel LentModel in ListModel)
             {
-                if (LentModel.LentCharacter.Name == CharacterName)
+                if (LentModel.LentCharacter.Name == ModelName)
                 {
-                    return LentModel.LentCharacter;
+                    return LentModel;
                 }
             }
 
@@ -252,6 +284,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 Device.Viewport = PreviousViewport;
             }
 
+            // As in the game, the stage is drawn in a picture that holds nothing brighter than white, its own or the one of the engine that blurs what is far. Everything
+            // is drawn darker there and the finish gives the light back, so what is brighter than white still glows.
+            bool IsDrawnDarker = IsWhiteLimited(Route, ArrayPreviousTarget);
+            ApplyDrawnLight(IsDrawnDarker);
             Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.Black, 1, 0);
             Matrix ViewProjection = View * Projection;
             Fog.Read(Route, Frame, View, Place);
@@ -261,15 +297,28 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
 
             float LampFade = 1;
+            bool HasLampShadow = false;
             if (Place != null)
             {
                 LampFade = Place.GetLampFade(Frame);
+                HasLampShadow = Place.HasLampShadow(Frame);
+            }
+
+            VfxPainter.Read(Route, Frame, View, Projection, ListVisibleModel);
+            for (int E = 0; E < ArrayEffect.Length; E++)
+            {
+                VfxPainter.ApplyLights(ArrayEffect[E], E >= FirstPlaceEffect);
             }
 
             foreach (StageModel LitModel in ListVisibleModel)
             {
-                BoundingBox Bounds = LitModel.GetPosedBounds();
-                LitModel.Lighting.Read(Route, Frame, LitModel.LightingGroup, (Bounds.Min + Bounds.Max) / 2, ListModel, LampFade);
+                if (LitModel.ListPart.Count > 0)
+                {
+                    BoundingBox Bounds = LitModel.GetPosedBounds();
+                    Vector3 ModelCenter = (Bounds.Min + Bounds.Max) / 2;
+                    float ModelRadius = Vector3.Distance(Bounds.Min, Bounds.Max) / 2;
+                    LitModel.Lighting.Read(Route, Frame, LitModel.LightingGroup, ModelCenter, ModelRadius, ListModel, LampFade, HasLampShadow);
+                }
             }
 
             BoundingFrustum ViewedSpace = new BoundingFrustum(ViewProjection);
@@ -286,6 +335,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 Place.ApplyView(View, Finish);
                 Finish.MeasureGlow(Projection);
+                Focus.Read(Playback, View, Place.ArrayFocusCue);
+                Finish.MeasureFocus(Focus, Projection);
                 Vector4 ScreenPixel = new Vector4(1f / Device.Viewport.Width, 1f / Device.Viewport.Height, 0, 0);
                 foreach (StageEffect DrawEffect in ArrayEffect)
                 {
@@ -299,6 +350,21 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             DrawParts(ViewedSpace, Route, StageMaterial.Coverages.Blended, true);
             Device.BlendState = BlendState.AlphaBlend;
             DrawParts(ViewedSpace, Route, StageMaterial.Coverages.Glowing, true);
+            if (VfxPainter.HasEffects)
+            {
+                Texture2D Distances = null;
+                if (Finish.HasBegun)
+                {
+                    Distances = Finish.Distances;
+                }
+
+                VfxPainter.Draw(Fog, Distances);
+            }
+
+            if (IsDrawnDarker)
+            {
+                Finish.MakeGlow();
+            }
 
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
@@ -307,6 +373,37 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 Device.Textures[S] = null;
             }
+        }
+
+        /// <summary>
+        /// Whether the stage is drawn in a picture that stops at white and that only the stage uses. The models the engine draws there and the colours it changes need the light as it is.
+        /// </summary>
+        private bool IsWhiteLimited(CinematicScene Route, RenderTargetBinding[] ArrayTarget)
+        {
+            if (!Finish.HasBegun || ArrayTarget.Length == 0 || HasEngineModel || Route.ListColorGrade.Count > 0)
+            {
+                return false;
+            }
+
+            return ((RenderTarget2D)ArrayTarget[0].RenderTarget).Format == SurfaceFormat.Color;
+        }
+
+        private void ApplyDrawnLight(bool IsDrawnDarker)
+        {
+            float DrawnLight = 1;
+            if (IsDrawnDarker)
+            {
+                DrawnLight = 1 / Finish.BrightestColor;
+            }
+
+            Vector4 LightValue = new Vector4(DrawnLight, 0, 0, 0);
+            foreach (StageEffect DrawEffect in ArrayEffect)
+            {
+                DrawEffect.SetValue("DrawnLight", LightValue);
+            }
+
+            VfxPainter.SetDrawnLight(LightValue);
+            Finish.SetDrawnLight(DrawnLight);
         }
 
         private void ApplyFrame(StageEffect DrawEffect, Matrix ViewProjection, Vector3 CameraPosition)
@@ -442,6 +539,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
 
             Finish.Dispose();
+            VfxPainter.Dispose();
             Pictures.Dispose();
             ShadowMap.Dispose();
             foreach (StageEffect DrawEffect in ArrayEffect)

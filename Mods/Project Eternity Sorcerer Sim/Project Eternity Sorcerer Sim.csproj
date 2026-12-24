@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ProjectEternity.GameScreens.SorcererSimScreen</RootNamespace>
+    <AssemblyName>Project Eternity Sorcerer Sim</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Mods\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Project Eternity Animation Screen\Project Eternity Animation Screen.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Base Item\Project Eternity Base Item.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Constants\Project Eternity Constants.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Control Helper\Project Eternity Control Helper.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Cutscene\Project Eternity Cutscene.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Online\Project Eternity Online.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Scene\Project Eternity Scene.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Unit\Project Eternity Unit.csproj" />
+    <ProjectReference Include="..\..\External\FMOD\FMOD.csproj" />
+    <ProjectReference Include="..\Project Eternity Battle Map\Project Eternity Battle Map.csproj" />
+    <ProjectReference Include="..\Project Eternity Life Sim\Project Eternity Life Sim.csproj" />
+    <ProjectReference Include="..\Project Eternity Sorcerer Street\Project Eternity Sorcerer Street.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Cards\Card Pile.cs" />
+    <Compile Include="Cards\Card Resources.cs" />
+    <Compile Include="Cards\Card Stack.cs" />
+    <Compile Include="Match\Match Run.cs" />
+    <Compile Include="Match\Play Match.cs" />
+    <Compile Include="Match\Sorcerer Match Player.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Screens\Sorcerer Sim Load Screen.cs" />
+    <Compile Include="Screens\Sorcerer Sim Title Screen.cs" />
+    <Compile Include="Sorcerers\Playing Sorcerers.cs" />
+    <Compile Include="Sorcerers\Sorcerer.cs" />
+    <Compile Include="Sorcerers\Starting Sorcerer.cs" />
+    <Compile Include="World\Sorcerer Sim World.cs" />
+  </ItemGroup>
+
+</Project>

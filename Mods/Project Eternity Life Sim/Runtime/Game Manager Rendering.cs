@@ -472,7 +472,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Matrix View = Camera.View;
             bool Watching = Vector3.DistanceSquared(Camera.LookAtTarget, Camera.CameraPosition3D) > 4f;
             Vector3 Focus;
-            if (Watching)
+            if (SeeingBody != null)
+            {
+                // Through someone's own eyes, no wall stands in the way of what is watched.
+                Focus = WorldAnchor.Render(Camera.CameraPosition3D);
+            }
+            else if (Watching)
             {
                 Focus = WorldAnchor.Render(Camera.LookAtTarget);
             }
@@ -591,6 +596,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             const float ModelSlack = 32f;
             PieceSight Sight = PlacedBoxDraw.SightOf(View, Projection, Math.Max(0, VisibleFloor), VisibleFloor >= 0, Focus, Watching);
             Sight.Visibility = Visibility;
+            if (Watching && Visibility == null && WorldStream.DungeonPlaces.IsCutOff(WorldAnchor.Absolute(Sight.Eye), WorldAnchor.Absolute(Focus)))
+            {
+                Sight.Cutaway = new DungeonCutaway(Sight.Eye, Focus);
+            }
+
             HeightField Ground = null;
             LifeSimRenderResources Resources = LifeSimRenderResources.Get(Device);
             RenderCostFrame Costs = Resources.Costs;
@@ -606,6 +616,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PlacedBoxDraw.Pieces(Device, ChunkToDraw.LooseFurniture, ChunkToDraw.LooseBuildings, ChunkOrigin.Near(ChunkToDraw), ChunkToDraw.Heights, Sight);
                 PlacedBoxDraw.ResourceNodes(Device, ChunkToDraw, ChunkOrigin.Near(ChunkToDraw), Sight);
                 DroppedWeaponDraw.Draw(Device, ChunkToDraw, ChunkOrigin.Near(ChunkToDraw), Sight);
+                FreedWeaponDraw.Draw(Device, ChunkToDraw, ChunkOrigin.Near(ChunkToDraw), Sight);
                 Costs.EndPieceGroup(Device);
             }
 

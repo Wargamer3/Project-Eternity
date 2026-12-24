@@ -233,7 +233,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool StopsOnEnchantedLand()
         {
-            return Movement <= 0 && NextTerrain.Enchant != null;
+            return Movement <= 0 && EnchantHelper.WaitsForVisitor(NextTerrain.Enchant);
         }
 
         private void ReachTerrain()

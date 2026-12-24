@@ -3,18 +3,23 @@ using System.Collections.Generic;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The reactions a character has on top of its usual one, each only for the reaction it names, as one more Reactive Strike each round. The passive bonuses grant them
-    // (PlayerCharacter.RefreshPassiveBonuses), and each one is back at the start of the character's turn.
+    // (PlayerCharacter.RefreshPassiveBonuses), and each one is back at the start of the character's turn. Another one can be gained at the start of the turn of each foe,
+    // for any reaction of a list, and is lost with that turn.
     public sealed class ExtraReactions
     {
         private readonly List<string> ListGranted;
         private readonly List<string> ListGrantedBeforeRefresh;
         private readonly List<string> ListLeft;
+        // The reactions the one gained in the turn of a foe can be used for. Empty for a character that gains none.
+        private readonly List<string> ListFoeTurnReaction;
+        private bool HasFoeTurnReaction;
 
         public ExtraReactions()
         {
             ListGranted = new List<string>();
             ListGrantedBeforeRefresh = new List<string>();
             ListLeft = new List<string>();
+            ListFoeTurnReaction = new List<string>();
         }
 
         public void BeginRefresh()
@@ -22,6 +27,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListGrantedBeforeRefresh.Clear();
             ListGrantedBeforeRefresh.AddRange(ListGranted);
             ListGranted.Clear();
+            ListFoeTurnReaction.Clear();
+        }
+
+        // The reaction gained at the start of the turn of each foe can be used for this one, among others.
+        public void GrantInFoeTurns(string ReactionName)
+        {
+            if (!ListFoeTurnReaction.Contains(ReactionName))
+            {
+                ListFoeTurnReaction.Add(ReactionName);
+            }
+        }
+
+        // Another creature starts its turn: the reaction gained in the turn before is lost.
+        public void StartOtherTurn(bool IsFoeTurn)
+        {
+            HasFoeTurnReaction = IsFoeTurn;
         }
 
         public void Grant(string ReactionName)
@@ -55,21 +76,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void StartTurn(bool LosesReaction)
         {
             ListLeft.Clear();
+            HasFoeTurnReaction = false;
             if (!LosesReaction)
             {
                 ListLeft.AddRange(ListGranted);
             }
         }
 
-        public bool HasLeft(string ReactionName)
+        public void LoseAll()
         {
-            return ListLeft.Contains(ReactionName);
+            ListLeft.Clear();
+            HasFoeTurnReaction = false;
         }
 
-        // True when the character had an extra reaction left for the one named.
+        public bool HasLeft(string ReactionName)
+        {
+            return ListLeft.Contains(ReactionName) || CanUseInFoeTurn(ReactionName);
+        }
+
+        // True when the character had an extra reaction left for the one named. The one that is lost with the turn goes first.
         public bool Spend(string ReactionName)
         {
+            if (CanUseInFoeTurn(ReactionName))
+            {
+                HasFoeTurnReaction = false;
+                return true;
+            }
+
             return ListLeft.Remove(ReactionName);
+        }
+
+        private bool CanUseInFoeTurn(string ReactionName)
+        {
+            return HasFoeTurnReaction && ListFoeTurnReaction.Contains(ReactionName);
         }
     }
 }

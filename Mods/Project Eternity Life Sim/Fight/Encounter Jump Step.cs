@@ -31,6 +31,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool Flying;
         private bool AirEndpoint;
         private bool StrikeDeclined;
+        // For a jump with several Strikes, asked about as foes come within reach (EncounterJumpStrikes): those left, and those made that don't count toward the multiple
+        // attack penalty yet.
+        private int StrikesLeft;
+        private int HeldStrikeCount;
+        // The foes the jumper was already asked about on its way. It can still Strike them where the jump ends.
+        private readonly List<PlayerCharacter> ListPassedFoe;
+        private bool AskedAtLanding;
         private Vector3 Start;
         private Vector3 Landing;
         private Vector3 PreviousPosition;
@@ -55,6 +62,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.JumpStrike = JumpStrike;
             this.ChooseStrike = ChooseStrike;
             CanEndInAir = JumpStrike != null && JumpStrike.CanEndInAir;
+            if (JumpStrike != null && JumpStrike.StrikeCount > 1)
+            {
+                StrikesLeft = JumpStrike.StrikeCount;
+            }
+
+            ListPassedFoe = new List<PlayerCharacter>();
             StrikeChooser = Owner.SharedMapContex.User;
             this.LandingProtection = LandingProtection;
         }
@@ -155,10 +168,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Elapsed < Duration)
             {
                 Owner.Movement.CurrentPose = Pose.MidAir;
+                if (StrikesLeft > 0 && ReachesNewFoe())
+                {
+                    Encounter.Fight.StartSequence(new EncounterJumpStrikes(this, Encounter.Fight, CombatFrame.PositionIn(Owner, Frame)), Owner);
+                }
                 return true;
             }
 
-            if (JumpStrike != null && !StrikeDeclined && !Outcome.FallProne && (StrikeChooser == null || Owner.SharedMapContex.User == StrikeChooser))
+            if (StrikesLeft > 0 && !AskedAtLanding && !Outcome.FallProne)
+            {
+                AskedAtLanding = true;
+                Encounter.Fight.StartSequence(new EncounterJumpStrikes(this, Encounter.Fight, Landing), Owner);
+                return true;
+            }
+
+            if (JumpStrike != null && JumpStrike.StrikeCount == 1 && !StrikeDeclined && !Outcome.FallProne && (StrikeChooser == null || Owner.SharedMapContex.User == StrikeChooser))
             {
                 WaitingForStrike = true;
                 List<PlayerCharacter> ListTarget = GetStrikeTargets();
@@ -179,18 +203,62 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public List<PlayerCharacter> GetStrikeTargets()
         {
-            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             if (WaitingForStrike)
             {
-                foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
+                return GetReachedFoes();
+            }
+
+            return new List<PlayerCharacter>();
+        }
+
+        // The foes the jumper can Strike from where it is.
+        private List<PlayerCharacter> GetReachedFoes()
+        {
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
+            {
+                if (JumpStrike.GetAttack(Encounter, Owner, Combatant) != null)
                 {
-                    if (JumpStrike.GetAttack(Encounter, Owner, Combatant) != null)
-                    {
-                        ListTarget.Add(Combatant);
-                    }
+                    ListTarget.Add(Combatant);
                 }
             }
+
             return ListTarget;
+        }
+
+        private bool ReachesNewFoe()
+        {
+            bool HasNewFoe = false;
+            foreach (PlayerCharacter ReachedFoe in GetReachedFoes())
+            {
+                if (!ListPassedFoe.Contains(ReachedFoe))
+                {
+                    ListPassedFoe.Add(ReachedFoe);
+                    HasNewFoe = true;
+                }
+            }
+
+            return HasNewFoe;
+        }
+
+        // The jumper is asked for the foe of its next Strike. Null when no Strike is left, or no foe is within reach.
+        public SpellTargetChoice AskNextStrike()
+        {
+            List<PlayerCharacter> ListTarget = GetReachedFoes();
+            if (StrikesLeft == 0 || ListTarget.Count == 0)
+            {
+                return null;
+            }
+
+            return Encounter.Fight.AskTarget(new SpellTargetChoice(Owner, ActionName + ": Strike from here?", ListTarget));
+        }
+
+        // Null when the Strike can't be made: it is lost.
+        public EncounterStrike StartNextStrike(PlayerCharacter Foe)
+        {
+            StrikesLeft--;
+            HeldStrikeCount++;
+            return Encounter.Fight.Strikes.StartHeldStrike(Owner, Foe, JumpStrike.GetAttack(Encounter, Owner, Foe), RandomHelper.Next(20) + 1, ActionName);
         }
 
         public bool CompleteStrike(PlayerCharacter Target)
@@ -227,7 +295,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Keeps the body where the jump ended while its Strike is chosen and made, as one that ended in the air.
         public void HoldLanding()
         {
-            Owner.Movement.Physics.MoveTraversalBody(Owner, CombatFrame.PointForCreature(Owner, Landing, Frame));
+            HoldBody(Landing);
+        }
+
+        // Keeps the body at a point of the jump, in the frame of its chunk.
+        public void HoldBody(Vector3 Point)
+        {
+            Owner.Movement.Physics.MoveTraversalBody(Owner, CombatFrame.PointForCreature(Owner, Point, Frame));
         }
 
         /// <summary>Ends the jump once the Strike made at its landing is over.</summary>
@@ -438,8 +512,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Point;
         }
 
+        // The Strikes of a jump that gives several count toward the multiple attack penalty once all are made.
+        private void CountHeldStrikes()
+        {
+            Owner.Combat.StrikesThisTurn += HeldStrikeCount;
+            HeldStrikeCount = 0;
+        }
+
         private void FinishJump(bool ReportOutcome = true)
         {
+            CountHeldStrikes();
             if (Flying)
             {
                 Owner.Combat.Fall.EndTraversal();
@@ -491,6 +573,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Owner.Combat.Fall.EndTraversal();
             }
+            CountHeldStrikes();
             Flying = false;
             WaitingForStrike = false;
             Owner.Animation.Leap.End();

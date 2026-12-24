@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.SpellCastContext.RangeFeet = _RangeFeet;
             if (_UsesMeleeReach)
             {
-                Params.SpellCastContext.RangeFeet = System.Convert.ToInt32(MeleeReach.GetFeet(Params.SpellCastContext.LastingSpell.SpellUser));
+                Params.SpellCastContext.RangeFeet = System.Convert.ToInt32(MeleeReach.GetFeet(Params.SpellCastContext.LastingSpell.SpellUser)) + _RangeFeet;
             }
 
             return Name;
@@ -68,7 +68,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Range")]
-        [Description("Range of the spell, in feet.")]
+        [Description("Range of the spell, in feet, or what is added to the melee reach of the spell user, as a lunge.")]
         [DefaultValue(30)]
         public int RangeFeet
         {
@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Range")]
-        [Description("True when the range is the melee reach of the spell user instead, as a spike of force shaped from its weapon.")]
+        [Description("True when the range is the melee reach of the spell user instead, as a spike of force shaped from its weapon, with the feet above added to it.")]
         [DefaultValue(false)]
         public bool UsesMeleeReach
         {

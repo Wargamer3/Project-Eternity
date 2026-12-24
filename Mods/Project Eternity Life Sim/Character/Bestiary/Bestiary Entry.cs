@@ -27,6 +27,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int _Reflex;
         private int _Will;
         private int _HitPoints;
+        private List<BestiaryWeakness> _ListWeakness;
+        private List<BestiaryResistance> _ListResistance;
+        private readonly List<string> ListImmunity;
         private int _SpeedFeet;
         private int _Strength;
         private int _Dexterity;
@@ -53,6 +56,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _SpeedFeet = 25;
             _ListStrike = new List<BestiaryStrike>();
             ListAbilityPath = new List<string>();
+            _ListWeakness = new List<BestiaryWeakness>();
+            _ListResistance = new List<BestiaryResistance>();
+            ListImmunity = new List<string>();
         }
 
         public BestiaryEntry(string EntryPath)
@@ -79,6 +85,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _Reflex = BR.ReadInt32();
             _Will = BR.ReadInt32();
             _HitPoints = BR.ReadInt32();
+            int ImmunityCount = BR.ReadInt32();
+            ListImmunity.Clear();
+            for (int I = 0; I < ImmunityCount; I++)
+            {
+                ListImmunity.Add(BR.ReadString());
+            }
+            int WeaknessCount = BR.ReadInt32();
+            _ListWeakness.Clear();
+            for (int W = 0; W < WeaknessCount; W++)
+            {
+                _ListWeakness.Add(new BestiaryWeakness(BR));
+            }
+            int ResistanceCount = BR.ReadInt32();
+            _ListResistance.Clear();
+            for (int R = 0; R < ResistanceCount; R++)
+            {
+                _ListResistance.Add(new BestiaryResistance(BR));
+            }
             _SpeedFeet = BR.ReadInt32();
             _Strength = BR.ReadInt32();
             _Dexterity = BR.ReadInt32();
@@ -116,6 +140,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_Reflex);
             BW.Write(_Will);
             BW.Write(_HitPoints);
+            BW.Write(ListImmunity.Count);
+            foreach (string ImmunityName in ListImmunity)
+            {
+                BW.Write(ImmunityName);
+            }
+            BW.Write(_ListWeakness.Count);
+            foreach (BestiaryWeakness SavedWeakness in _ListWeakness)
+            {
+                SavedWeakness.Write(BW);
+            }
+            BW.Write(_ListResistance.Count);
+            foreach (BestiaryResistance SavedResistance in _ListResistance)
+            {
+                SavedResistance.Write(BW);
+            }
             BW.Write(_SpeedFeet);
             BW.Write(_Strength);
             BW.Write(_Dexterity);
@@ -139,6 +178,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<string> GetAbilityPaths()
         {
             return ListAbilityPath;
+        }
+
+        public List<string> GetImmunities()
+        {
+            return ListImmunity;
         }
 
         #region Properties
@@ -335,6 +379,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _HitPoints = value;
+            }
+        }
+
+        [CategoryAttribute("Defenses"),
+        DescriptionAttribute("What the creature is immune to, separated by commas: types of damage such as Poison, conditions such as Paralyzed, traits of effects such as Fear, Precision, Critical Hits, Nonlethal Attacks or Area Damage."),
+        DefaultValueAttribute("")]
+        public string Immunities
+        {
+            get
+            {
+                return string.Join(", ", ListImmunity);
+            }
+            set
+            {
+                ListImmunity.Clear();
+                foreach (string ImmunityName in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    ListImmunity.Add(ImmunityName);
+                }
+            }
+        }
+
+        [CategoryAttribute("Defenses"),
+        DescriptionAttribute("What the creature takes more damage from. Each weakness counts once for a hit.")]
+        public List<BestiaryWeakness> ListWeakness
+        {
+            get
+            {
+                return _ListWeakness;
+            }
+            set
+            {
+                _ListWeakness = value;
+            }
+        }
+
+        [CategoryAttribute("Defenses"),
+        DescriptionAttribute("What the creature takes less damage from.")]
+        public List<BestiaryResistance> ListResistance
+        {
+            get
+            {
+                return _ListResistance;
+            }
+            set
+            {
+                _ListResistance = value;
             }
         }
 

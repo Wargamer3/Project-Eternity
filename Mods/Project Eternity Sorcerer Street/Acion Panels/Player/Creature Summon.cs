@@ -77,11 +77,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             string TerrainType = Map.TerrainHolder.ListTerrainType[DestinationTerritory.TerrainTypeIndex];
-            foreach (CreatureCard.ElementalAffinity ForbiddenElement in SummonedCreature.ArrayLandLimit)
+            if (!SummoningPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).IgnoresLandRestrictions)
             {
-                if (string.Equals(ForbiddenElement.ToString(), TerrainType, StringComparison.OrdinalIgnoreCase))
+                foreach (CreatureCard.ElementalAffinity ForbiddenElement in SummonedCreature.ArrayLandLimit)
                 {
-                    return false;
+                    if (string.Equals(ForbiddenElement.ToString(), TerrainType, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return false;
+                    }
                 }
             }
 

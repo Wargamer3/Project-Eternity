@@ -28,19 +28,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public readonly CastableSpell StanceSpell;
         public readonly IReadOnlyList<CharacterCapability> ListComponent;
+        // The stance ends once its user stands somewhere else.
+        public readonly bool EndsOnMove;
 
         protected CombatStance(Weapon Attack, bool RestrictsStrikes, int CircumstanceArmor, CastableSpell StanceSpell)
-            : this(Attack, RestrictsStrikes, CircumstanceArmor, StanceSpell, null)
+            : this(Attack, RestrictsStrikes, CircumstanceArmor, StanceSpell, null, false)
         {
         }
 
-        protected CombatStance(Weapon Attack, bool RestrictsStrikes, int CircumstanceArmor, CastableSpell StanceSpell, IReadOnlyList<CharacterCapability> ListComponent)
+        protected CombatStance(Weapon Attack, bool RestrictsStrikes, int CircumstanceArmor, CastableSpell StanceSpell, IReadOnlyList<CharacterCapability> ListComponent, bool EndsOnMove)
         {
             this.Attack = Attack;
             this.RestrictsStrikes = RestrictsStrikes;
             this.CircumstanceArmor = CircumstanceArmor;
             this.StanceSpell = StanceSpell;
             this.ListComponent = ListComponent;
+            this.EndsOnMove = EndsOnMove;
         }
 
         public abstract bool CanMaintain(PlayerCharacter Character);

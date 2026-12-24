@@ -9,7 +9,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public Rectangle Bounds;
         public DungeonPurpose Purpose;
-        public int Theme;
+        // What the room is built like. It comes from the seed or the drawing of the run, so it is not saved with the floor.
+        public DungeonTheme Theme;
+        // The kind of tiles the room gets where a floor is drawn tile by tile.
+        public int TileStyle;
         public int Elevation;
     }
     public sealed class DungeonLink
@@ -27,28 +30,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     }
     public static class DungeonGenerator
     {
-        public const int Version = 2;
+        public const int Version = 3;
         public const int MaximumSize = 128;
-        public const int MaximumAttempts = 4;
-        static readonly int[] DX, DY;
+        public const int MaximumAttempts = 8;
+        const int MinimumSize = 32;
+        // One to arrive in, one that is guarded and one to leave by.
+        const int FewestRooms = 3;
+        const int HallWidth = 2;
+        const int NarrowHallWidth = 1;
+        // One hall out of this many is narrow.
+        const int NarrowHallEvery = 4;
+        // One more way through the floor for this many rooms, so that people can go around in circles.
+        const int RoomsPerShortcut = 4;
+        // From this many rooms free for it, a second one is guarded.
+        const int RoomsForSecondGuard = 6;
 
-        static DungeonGenerator()
-        {
-            DX = new int[]
-            {
-                0,
-                1,
-                0,
-                -1
-            };
-            DY = new int[]
-            {
-                -1,
-                0,
-                1,
-                0
-            };
-        }
+        static readonly Point[] ArraySide = new Point[] { new Point(0, -1), new Point(1, 0), new Point(0, 1), new Point(-1, 0) };
 
         public static DungeonFloor Build(int Seed, int Index, int Count, int Width, int Height, int LinkX, int LinkY)
         {
@@ -56,647 +53,386 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 throw new ArgumentOutOfRangeException(nameof(Index));
             }
-        
-            Width = Math.Max(16, Width);
-            Height = Math.Max(16, Height);
+
             if (Width > MaximumSize || Height > MaximumSize)
             {
                 throw new ArgumentOutOfRangeException(nameof(Width), "Dungeon generation is bounded to 128 cells per side.");
             }
-        
-            for (int I = 0; I < MaximumAttempts; I++)
+
+            DungeonTheme Theme = DungeonTheme.GetTheme(Seed);
+            DungeonArchitect Architect = Theme.Architect;
+            for (int A = 0; A < MaximumAttempts; A++)
             {
-                int Key = unchecked(Seed * 73856093 ^ Index * 19349663 ^ I * 83492791);
-                DungeonFloor Floor = Plan(new Random(Key), Key, Index, Count, Width, Height, LinkX, LinkY, out bool[] ArrayOptional);
-                DungeonWfc Solver = new DungeonWfc(Floor, Key ^ 0x297f2a, ArrayOptional);
-                if (!Solver.Solve(Validate))
+                int Key = unchecked(Seed * 73856093 ^ Index * 19349663 ^ A * 83492791);
+                DungeonFloor Floor = CreateRock(Index, Math.Max(MinimumSize, Width), Math.Max(MinimumSize, Height), Key);
+                bool[] ArrayPillarChoice = new bool[Floor.Cells.Length];
+                DigFloor(Floor, Architect, new Point(LinkX, LinkY), ArrayPillarChoice, new Random(Key));
+                DungeonWfc Solver = new DungeonWfc(Floor, Key ^ 0x297f2a, ArrayPillarChoice);
+                if (Floor.Rooms.Count < FewestRooms || !Validate(Floor) || !Solver.Solve(Validate))
                 {
                     continue;
                 }
-        
-                int[] ArrayDistance = Distances(Floor);
-                int Farthest = -1, ChosenRoom = 0;
-                for (int R = 0; R < Floor.Rooms.Count; R++)
+
+                int LastRoomId = GetLastRoomId(Floor);
+                if (LastRoomId < 0)
                 {
-                    Rectangle Room = Floor.Rooms[R];
-                    int X = Room.Center.X, Y = Room.Center.Y;
-                    int D = ArrayDistance[Y * Width + X];
-                    if (D > Farthest && (X != Floor.UpX || Y != Floor.UpY))
-                    {
-                        Farthest = D;
-                        ChosenRoom = R;
-                    }
+                    continue;
                 }
-        
+
                 if (Index < Count - 1)
                 {
-                    Rectangle Exit = Floor.Rooms[ChosenRoom];
-                    Floor.DownX = Exit.Center.X;
-                    Floor.DownY = Exit.Center.Y;
-                    DungeonCell Cell = Floor.At(Floor.DownX, Floor.DownY);
-                    Cell.Role = DungeonRole.StairDown;
-                    Cell.Reserved = true;
-                    Cell.Model = DungeonModules.Model(Cell, Cell.ModuleId);
-                }
-        
-                if (Index < Count - 1)
-                {
-                    Floor.RoomDetails[ChosenRoom].Purpose = DungeonPurpose.Exit;
+                    DigExit(Floor, LastRoomId);
+                    Floor.RoomDetails[LastRoomId].Purpose = DungeonPurpose.Exit;
                 }
                 else
                 {
-                    Floor.RoomDetails[ChosenRoom].Purpose = DungeonPurpose.Treasure;
+                    Floor.RoomDetails[LastRoomId].Purpose = DungeonPurpose.Treasure;
                 }
-                List<int> ListAvailable = new List<int>();
-                for (int R = 0; R < Floor.Rooms.Count; R++)
+
+                AssignPurposes(Floor, LastRoomId);
+                foreach (DungeonRoom DugRoom in Floor.RoomDetails)
                 {
-                    if (Floor.RoomDetails[R].Purpose != DungeonPurpose.Entrance && R != ChosenRoom)
+                    DugRoom.Theme = Theme;
+                }
+
+                OpenDoorways(Floor);
+                foreach (DungeonCell FloorCell in Floor.Cells)
+                {
+                    if (FloorCell.ModuleId >= 0)
                     {
-                        ListAvailable.Add(R);
+                        FloorCell.Model = DungeonModules.Model(FloorCell, FloorCell.ModuleId);
                     }
                 }
-        
-                ListAvailable.Sort((A, B) => (Floor.Rooms[B].Width * Floor.Rooms[B].Height).CompareTo(Floor.Rooms[A].Width * Floor.Rooms[A].Height));
-                if (ListAvailable.Count > 0)
-                {
-                    Floor.RoomDetails[ListAvailable[0]].Purpose = DungeonPurpose.Guard;
-                }
-        
-                if (ListAvailable.Count > 1)
-                {
-                    Floor.RoomDetails[ListAvailable[ListAvailable.Count - 1]].Purpose = DungeonPurpose.Treasure;
-                }
-        
-                if (ListAvailable.Count > 5)
-                {
-                    Floor.RoomDetails[ListAvailable[1]].Purpose = DungeonPurpose.Guard;
-                }
-        
-                foreach (DungeonCell Cell in Floor.Cells)
-                {
-                    if (Cell.Role == DungeonRole.Floor && Cell.RoomId < 0)
-                    {
-                        DungeonCell EastCell = Floor.At(Cell.X + 1, Cell.Y);
-                        DungeonCell WestCell = Floor.At(Cell.X - 1, Cell.Y);
-                        DungeonCell NorthCell = Floor.At(Cell.X, Cell.Y - 1);
-                        DungeonCell SouthCell = Floor.At(Cell.X, Cell.Y + 1);
-                        bool E = EastCell != null && EastCell.Walkable();
-                        bool W = WestCell != null && WestCell.Walkable();
-                        bool N = NorthCell != null && NorthCell.Walkable();
-                        bool S = SouthCell != null && SouthCell.Walkable();
-                        bool EW = E && W;
-                        bool NS = N && S;
-                        bool AtRoom = false;
-                        for (int D = 0; D < 4; D++)
-                        {
-                            DungeonCell AdjacentCell = Floor.At(Cell.X + DX[D], Cell.Y + DY[D]);
-                            if (AdjacentCell != null && AdjacentCell.RoomId >= 0)
-                            {
-                                AtRoom = true;
-                            }
-                        }
-        
-                        if (AtRoom && (EW && !N && !S || NS && !E && !W))
-                        {
-                            Cell.Role = DungeonRole.Door;
-                        }
-                    }
-        
-                    if (Cell.ModuleId >= 0)
-                    {
-                        Cell.Model = DungeonModules.Model(Cell, Cell.ModuleId);
-                    }
-                }
-        
+
                 return Floor;
             }
-        
+
             throw new InvalidOperationException("Dungeon generation exhausted its bounded WFC/validation retries.");
         }
-        static DungeonFloor Plan(Random Random, int Key, int Index, int Count, int Width, int Height, int LinkX, int LinkY, out bool[] Optional)
+
+        // A floor where nothing is dug yet.
+        public static DungeonFloor CreateRock(int Index, int Width, int Height, int Key)
         {
-            DungeonFloor Floor = new DungeonFloor
-            { Width = Width, Height = Height, Index = Index, GenerationVersion = Version, VisualSeed = Key, Cells = new DungeonCell[Width * Height] };
+            DungeonFloor Floor = new DungeonFloor();
+            Floor.Width = Width;
+            Floor.Height = Height;
+            Floor.Index = Index;
+            Floor.GenerationVersion = Version;
+            Floor.VisualSeed = Key;
+            Floor.Cells = new DungeonCell[Width * Height];
             for (int Y = 0; Y < Height; Y++)
             {
                 for (int X = 0; X < Width; X++)
                 {
-                    Floor.Cells[Y * Width + X] = new DungeonCell
-                    { X = X, Y = Y };
+                    DungeonCell RockCell = new DungeonCell();
+                    RockCell.X = X;
+                    RockCell.Y = Y;
+                    Floor.Cells[Y * Width + X] = RockCell;
                 }
             }
-        
-            List<Rectangle> ListLeaves = new List<Rectangle>
-            { new Rectangle(2, 2, Width - 4, Height - 4) };
-            int Target = Math.Clamp(Width * Height / 256 + Random.Next(3, 6), 3, 32);
-            while (ListLeaves.Count < Target)
+
+            return Floor;
+        }
+
+        static void DigFloor(DungeonFloor Floor, DungeonArchitect Architect, Point Link, bool[] ArrayPillarChoice, Random Dice)
+        {
+            Architect.DigRooms(Floor, Link, Dice);
+            JoinRooms(Floor, Architect, Dice);
+
+            Point Entry = Architect.DigEntry(Floor, Link, Dice);
+            Floor.EntryX = Entry.X;
+            Floor.EntryY = Entry.Y;
+            Floor.UpX = Entry.X;
+            Floor.UpY = Entry.Y;
+            Floor.EntryLeaves = Floor.Index == 0;
+            Floor.At(Entry.X, Entry.Y).Role = DungeonRole.StairUp;
+            Floor.RoomDetails[GetNearestRoomId(Floor, Entry)].Purpose = DungeonPurpose.Entrance;
+
+            Architect.AdornRooms(Floor, Entry, ArrayPillarChoice, Dice);
+            RaiseWalls(Floor);
+        }
+
+        // Joins every room to the nearest one already joined, then a few more.
+        static void JoinRooms(DungeonFloor Floor, DungeonArchitect Architect, Random Dice)
+        {
+            HashSet<int> SetPair = new HashSet<int>();
+            List<int> ListJoined = new List<int>();
+            List<int> ListApart = new List<int>();
+            ListJoined.Add(0);
+            for (int R = 1; R < Floor.Rooms.Count; R++)
             {
-                int Best = -1, Area = 0;
-                for (int I = 0; I < ListLeaves.Count; I++)
-                {
-                    if ((ListLeaves[I].Width >= 12 || ListLeaves[I].Height >= 12) && ListLeaves[I].Width * ListLeaves[I].Height > Area)
-                    {
-                        Best = I;
-                        Area = ListLeaves[I].Width * ListLeaves[I].Height;
-                    }
-                }
-        
-                if (Best < 0)
-                {
-                    break;
-                }
-        
-                Rectangle Leaf = ListLeaves[Best];
-                ListLeaves.RemoveAt(Best);
-                bool AlongX = Leaf.Width >= 12 && (Leaf.Height < 12 || Leaf.Width > Leaf.Height * 1.3f || Leaf.Width >= Leaf.Height / 1.3f && Random.Next(2) == 0);
-                int Span;
-                if (AlongX)
-                {
-                    Span = Leaf.Width;
-                }
-                else
-                {
-                    Span = Leaf.Height;
-                }
-                int Cut = Random.Next(6, Span - 5);
-                Rectangle Selecteditem;
-
-                if (AlongX)
-                {
-                    Selecteditem = new Rectangle(Leaf.X, Leaf.Y, Cut, Leaf.Height);
-                }
-                else
-                {
-                    Selecteditem = new Rectangle(Leaf.X, Leaf.Y, Leaf.Width, Cut);
-                }
-
-                ListLeaves.Add(Selecteditem);
-                Rectangle Selecteditem2;
-
-                if (AlongX)
-                {
-                    Selecteditem2 = new Rectangle(Leaf.X + Cut, Leaf.Y, Leaf.Width - Cut, Leaf.Height);
-                }
-                else
-                {
-                    Selecteditem2 = new Rectangle(Leaf.X, Leaf.Y + Cut, Leaf.Width, Leaf.Height - Cut);
-                }
-
-                ListLeaves.Add(Selecteditem2);
+                ListApart.Add(R);
             }
-        
-            foreach (Rectangle Leaf in ListLeaves)
+
+            while (ListApart.Count > 0)
             {
-                int W = Random.Next(4, Math.Min(13, Leaf.Width - 1));
-                int H = Random.Next(4, Math.Min(13, Leaf.Height - 1));
-                Rectangle Room = new Rectangle(Leaf.X + Random.Next(1, Leaf.Width - W), Leaf.Y + Random.Next(1, Leaf.Height - H), W, H);
-                int Id = Floor.Rooms.Count;
-                Floor.Rooms.Add(Room);
-                Floor.RoomDetails.Add(new DungeonRoom { Bounds = Room, Purpose = (DungeonPurpose)Random.Next(1, 6), Theme = Random.Next(3) });
-                for (int Y = Room.Top; Y < Room.Bottom; Y++)
+                int NearestJoined = 0;
+                int NearestApart = 0;
+                int ShortestLength = int.MaxValue;
+                foreach (int JoinedId in ListJoined)
                 {
-                    for (int X = Room.Left; X < Room.Right; X++)
+                    foreach (int ApartId in ListApart)
                     {
-                        Floor.At(X, Y).Role = DungeonRole.Floor;
-                        Floor.At(X, Y).RoomId = Id;
-                    }
-                }
-        
-                Floor.At(Room.Center.X, Room.Center.Y).Reserved = true;
-            }
-        
-            bool[] ArrayJoined = new bool[Floor.Rooms.Count];
-            ArrayJoined[0] = true;
-            HashSet<int> Edges = new HashSet<int>();
-            for (int N = 1; N < Floor.Rooms.Count; N++)
-            {
-                int A = 0, B = 0, Best = int.MaxValue;
-                for (int I = 0; I < ArrayJoined.Length; I++)
-                {
-                    if (ArrayJoined[I])
-                    {
-                        for (int J = 0; J < ArrayJoined.Length; J++)
+                        int Length = GetWalkLength(Floor.Rooms[JoinedId].Center, Floor.Rooms[ApartId].Center) + Dice.Next(5);
+                        if (Length < ShortestLength)
                         {
-                            if (!ArrayJoined[J])
-                            {
-                                int Cost = Manhattan(Floor.Rooms[I].Center, Floor.Rooms[J].Center) + Random.Next(5);
-                                if (Cost < Best)
-                                {
-                                    Best = Cost;
-                                    A = I;
-                                    B = J;
-                                }
-                            }
+                            ShortestLength = Length;
+                            NearestJoined = JoinedId;
+                            NearestApart = ApartId;
                         }
                     }
                 }
-        
-                ArrayJoined[B] = true;
-                AddLink(Floor, A, B, Random, false);
-                Edges.Add(Math.Min(A, B) * 64 + Math.Max(A, B));
+
+                ListApart.Remove(NearestApart);
+                ListJoined.Add(NearestApart);
+                ListJoined.Sort();
+                SetPair.Add(GetPairKey(NearestJoined, NearestApart));
+                int Width = HallWidth;
+                if (Dice.Next(NarrowHallEvery) == 0)
+                {
+                    Width = NarrowHallWidth;
+                }
+
+                AddHall(Floor, Architect, NearestJoined, NearestApart, Width, false, Dice);
             }
-        
-            int Extras = Math.Max(1, Floor.Rooms.Count / 4);
-            for (int R = 0; R < Floor.Rooms.Count * 4 && Extras > 0; R++)
+
+            int ShortcutCount = Math.Max(1, Floor.Rooms.Count / RoomsPerShortcut);
+            for (int R = 0; R < Floor.Rooms.Count * 4 && ShortcutCount > 0; R++)
             {
-                int A = Random.Next(Floor.Rooms.Count), B = Random.Next(Floor.Rooms.Count);
-                if (A == B || !Edges.Add(Math.Min(A, B) * 64 + Math.Max(A, B)))
+                int FirstId = Dice.Next(Floor.Rooms.Count);
+                int SecondId = Dice.Next(Floor.Rooms.Count);
+                if (FirstId != SecondId && SetPair.Add(GetPairKey(FirstId, SecondId)))
+                {
+                    AddHall(Floor, Architect, FirstId, SecondId, HallWidth, true, Dice);
+                    ShortcutCount--;
+                }
+            }
+        }
+
+        static void AddHall(DungeonFloor Floor, DungeonArchitect Architect, int FirstId, int SecondId, int Width, bool IsShortcut, Random Dice)
+        {
+            DungeonLink Hall = new DungeonLink();
+            Hall.A = FirstId;
+            Hall.B = SecondId;
+            Hall.Width = Width;
+            Hall.Shortcut = IsShortcut;
+            Floor.Connections.Add(Hall);
+            Architect.DigHall(Floor, Hall, Dice);
+        }
+
+        static int GetPairKey(int FirstId, int SecondId)
+        {
+            return Math.Min(FirstId, SecondId) * 64 + Math.Max(FirstId, SecondId);
+        }
+
+        static int GetNearestRoomId(DungeonFloor Floor, Point Cell)
+        {
+            int NearestId = 0;
+            for (int R = 1; R < Floor.Rooms.Count; R++)
+            {
+                if (GetWalkLength(Cell, Floor.Rooms[R].Center) < GetWalkLength(Cell, Floor.Rooms[NearestId].Center))
+                {
+                    NearestId = R;
+                }
+            }
+
+            return NearestId;
+        }
+
+        public static void RaiseWalls(DungeonFloor Floor)
+        {
+            foreach (DungeonCell FloorCell in Floor.Cells)
+            {
+                if (!FloorCell.Walkable())
                 {
                     continue;
                 }
-        
-                AddLink(Floor, A, B, Random, true);
-                Extras--;
-            }
-        
-            Point Entry;
-            if (Index == 0 || LinkX < 0 || LinkY < 0)
-            {
-                Entry = Floor.Rooms[0].Center;
-            }
-            else
-            {
-                Entry = new Point(LinkX, LinkY);
-            }
-            if (Entry.X < 1 || Entry.Y < 1 || Entry.X >= Width - 1 || Entry.Y >= Height - 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(LinkX));
-            }
-        
-            if (Index > 0)
-            {
-                for (int Y = Math.Max(1, Entry.Y - 2); Y <= Math.Min(Height - 2, Entry.Y + 2); Y++)
+
+                foreach (Point Side in ArraySide)
                 {
-                    for (int X = Math.Max(1, Entry.X - 2); X <= Math.Min(Width - 2, Entry.X + 2); X++)
+                    DungeonCell NearCell = Floor.At(FloorCell.X + Side.X, FloorCell.Y + Side.Y);
+                    if (NearCell != null && NearCell.Role == DungeonRole.Empty)
                     {
-                        Carve(Floor, X, Y);
+                        NearCell.Role = DungeonRole.Wall;
                     }
                 }
-        
-                int Nearest = 0;
-                for (int R = 1; R < Floor.Rooms.Count; R++)
-                {
-                    if (Manhattan(Entry, Floor.Rooms[R].Center) < Manhattan(Entry, Floor.Rooms[Nearest].Center))
-                    {
-                        Nearest = R;
-                    }
-                }
-        
-                Hall(Floor, Entry, Floor.Rooms[Nearest].Center, 2, Random.Next(2) == 0);
             }
-        
-            Floor.EntryX = Floor.UpX = Entry.X;
-            Floor.EntryY = Floor.UpY = Entry.Y;
-            Floor.EntryLeaves = Index == 0;
-            Floor.At(Entry.X, Entry.Y).Role = DungeonRole.StairUp;
-            int EntranceRoom = 0;
+        }
+
+        // The room whose middle is the longest walk from the entry, among the ones people can still walk through with a flight of stairs in the middle.
+        static int GetLastRoomId(DungeonFloor Floor)
+        {
+            int[] ArrayDistance = Distances(Floor);
+            int LastRoomId = -1;
+            int LongestDistance = -1;
             for (int R = 0; R < Floor.Rooms.Count; R++)
             {
-                if (Manhattan(Entry, Floor.Rooms[R].Center) < Manhattan(Entry, Floor.Rooms[EntranceRoom].Center))
+                Point Center = Floor.Rooms[R].Center;
+                int Distance = ArrayDistance[Center.Y * Floor.Width + Center.X];
+                bool IsEntry = Center.X == Floor.UpX && Center.Y == Floor.UpY;
+                if (Distance > LongestDistance && !IsEntry && IsWalkedAround(Floor, Center))
                 {
-                    EntranceRoom = R;
+                    LongestDistance = Distance;
+                    LastRoomId = R;
                 }
             }
-        
-            Floor.RoomDetails[EntranceRoom].Purpose = DungeonPurpose.Entrance;
-            Optional = new bool[Floor.Cells.Length];
+
+            return LastRoomId;
+        }
+
+        // Whether people go from any open side of the cell to any other through the corners around it.
+        static bool IsWalkedAround(DungeonFloor Floor, Point Center)
+        {
+            int OpenSideCount = 0;
+            int CornerWayCount = 0;
+            for (int S = 0; S < ArraySide.Length; S++)
+            {
+                Point SideCell = Center + ArraySide[S];
+                Point NextSide = ArraySide[(S + 1) % ArraySide.Length];
+                Point CornerCell = SideCell + NextSide;
+                Point NextCell = Center + NextSide;
+                if (Floor.IsSolid(SideCell.X, SideCell.Y))
+                {
+                    continue;
+                }
+
+                OpenSideCount++;
+                if (!Floor.IsSolid(NextCell.X, NextCell.Y) && !Floor.IsSolid(CornerCell.X, CornerCell.Y))
+                {
+                    CornerWayCount++;
+                }
+            }
+
+            return OpenSideCount - CornerWayCount <= 1;
+        }
+
+        static void DigExit(DungeonFloor Floor, int RoomId)
+        {
+            Floor.DownX = Floor.Rooms[RoomId].Center.X;
+            Floor.DownY = Floor.Rooms[RoomId].Center.Y;
+            DungeonCell ExitCell = Floor.At(Floor.DownX, Floor.DownY);
+            ExitCell.Role = DungeonRole.StairDown;
+            ExitCell.Reserved = true;
+        }
+
+        // The largest room is guarded and the smallest one holds a treasure.
+        static void AssignPurposes(DungeonFloor Floor, int LastRoomId)
+        {
+            List<int> ListRoomId = new List<int>();
             for (int R = 0; R < Floor.Rooms.Count; R++)
             {
-                Rectangle Room = Floor.Rooms[R];
-                if (!Room.Contains(Entry) && Random.Next(3) == 0)
+                if (Floor.RoomDetails[R].Purpose != DungeonPurpose.Entrance && R != LastRoomId)
                 {
-                    RaiseRoom(Floor, R);
-                }
-        
-                for (int Y = Room.Top + 1; Y < Room.Bottom - 1; Y++)
-                {
-                    for (int X = Room.Left + 1; X < Room.Right - 1; X++)
-                    {
-                        DungeonCell Cell = Floor.At(X, Y);
-                        if (Cell.Reserved || Cell.Role != DungeonRole.Floor || Cell.Height != 0 || Manhattan(Entry, new Point(X, Y)) < 4)
-                        {
-                            continue;
-                        }
-        
-                        // Optional pillars/alcoves are architectural WFC decisions. Never obstruct the reserved route graph.
-                        if ((X == Room.Left + 1 || X == Room.Right - 2) && (Y == Room.Top + 1 || Y == Room.Bottom - 2))
-                        {
-                            Optional[Y * Width + X] = true;
-                        }
-                    }
+                    ListRoomId.Add(R);
                 }
             }
-        
-            foreach (DungeonCell Cell in Floor.Cells)
+
+            ListRoomId.Sort((FirstId, SecondId) => GetArea(Floor, SecondId).CompareTo(GetArea(Floor, FirstId)));
+            if (ListRoomId.Count > 0)
             {
-                if (Cell.Walkable())
-                {
-                    for (int D = 0; D < 4; D++)
-                    {
-                        DungeonCell Next = Floor.At(Cell.X + DX[D], Cell.Y + DY[D]);
-                        if (Next != null && Next.Role == DungeonRole.Empty)
-                        {
-                            Next.Role = DungeonRole.Wall;
-                        }
-                    }
-                }
+                Floor.RoomDetails[ListRoomId[0]].Purpose = DungeonPurpose.Guard;
             }
-        
-            return Floor;
+
+            if (ListRoomId.Count > 1)
+            {
+                Floor.RoomDetails[ListRoomId[ListRoomId.Count - 1]].Purpose = DungeonPurpose.Treasure;
+            }
+
+            if (ListRoomId.Count >= RoomsForSecondGuard)
+            {
+                Floor.RoomDetails[ListRoomId[1]].Purpose = DungeonPurpose.Guard;
+            }
         }
-        static void AddLink(DungeonFloor Floor, int A, int B, Random Random, bool Shortcut)
+
+        static int GetArea(DungeonFloor Floor, int RoomId)
         {
-            int Width;
-            if (Shortcut || Random.Next(4) != 0)
-            {
-                Width = 2;
-            }
-            else
-            {
-                Width = 1;
-            }
-            Floor.Connections.Add(new DungeonLink { A = A, B = B, Width = Width, Shortcut = Shortcut });
-            Hall(Floor, Floor.Rooms[A].Center, Floor.Rooms[B].Center, Width, Random.Next(2) == 0);
+            return Floor.Rooms[RoomId].Width * Floor.Rooms[RoomId].Height;
         }
-        static void Carve(DungeonFloor Floor, int X, int Y)
+
+        // Where a hall one cell wide touches a room whose theme has doorways.
+        public static void OpenDoorways(DungeonFloor Floor)
         {
-            if (X < 1 || Y < 1 || X >= Floor.Width - 1 || Y >= Floor.Height - 1)
+            foreach (DungeonCell HallCell in Floor.Cells)
             {
-                return;
-            }
-        
-            DungeonCell Cell = Floor.At(X, Y);
-            Cell.Role = DungeonRole.Floor;
-            Cell.Reserved = true;
-        }
-        static void Hall(DungeonFloor Floor, Point A, Point B, int Width, bool Horizontal)
-        {
-            Point Bend;
-            if (Horizontal)
-            {
-                Bend = new Point(B.X, A.Y);
-            }
-            else
-            {
-                Bend = new Point(A.X, B.Y);
-            }
-            Line(Floor, A, Bend, Width); Line(Floor, Bend, B, Width);
-        }
-        static void Line(DungeonFloor Floor, Point A, Point B, int Width)
-        {
-            int DX = Math.Sign(B.X - A.X), DY = Math.Sign(B.Y - A.Y);
-            Point P = A;
-            while (true)
-            {
-                for (int L = 0; L < Width; L++)
+                if (HallCell.Role != DungeonRole.Floor || HallCell.RoomId >= 0)
                 {
-                    int Lane2;
-
-                    if (DY != 0)
-                    {
-                        Lane2 = L;
-                    }
-                    else
-                    {
-                        Lane2 = 0;
-                    }
-
-                    int Lane3;
-
-                    if (DX != 0)
-                    {
-                        Lane3 = L;
-                    }
-                    else
-                    {
-                        Lane3 = 0;
-                    }
-
-                    Carve(Floor, P.X + (Lane2), P.Y + (Lane3));
+                    continue;
                 }
-        
-                if (P == B)
+
+                bool IsBesideRoom = false;
+                foreach (Point Side in ArraySide)
                 {
-                    break;
+                    DungeonCell NearCell = Floor.At(HallCell.X + Side.X, HallCell.Y + Side.Y);
+                    IsBesideRoom = IsBesideRoom || (NearCell != null && NearCell.RoomId >= 0 && Floor.RoomDetails[NearCell.RoomId].Theme.Architect.HasDoorways);
                 }
-        
-                P.X += DX;
-                P.Y += DY;
+
+                bool IsOpenAcross = !Floor.IsSolid(HallCell.X - 1, HallCell.Y) && !Floor.IsSolid(HallCell.X + 1, HallCell.Y);
+                bool IsOpenAlong = !Floor.IsSolid(HallCell.X, HallCell.Y - 1) && !Floor.IsSolid(HallCell.X, HallCell.Y + 1);
+                bool IsClosedAcross = Floor.IsSolid(HallCell.X - 1, HallCell.Y) && Floor.IsSolid(HallCell.X + 1, HallCell.Y);
+                bool IsClosedAlong = Floor.IsSolid(HallCell.X, HallCell.Y - 1) && Floor.IsSolid(HallCell.X, HallCell.Y + 1);
+                if (IsBesideRoom && ((IsOpenAcross && IsClosedAlong) || (IsOpenAlong && IsClosedAcross)))
+                {
+                    HallCell.Role = DungeonRole.Door;
+                }
             }
         }
-        static void RaiseRoom(DungeonFloor Floor, int Id)
-        {
-            Rectangle Room = Floor.Rooms[Id];
-            List<DungeonCell> ListSteps = new List<DungeonCell>();
-            for (int Y = Room.Top; Y < Room.Bottom; Y++)
-            {
-                for (int X = Room.Left; X < Room.Right; X++)
-                {
-                    DungeonCell Cell = Floor.At(X, Y);
-                    if (Cell.Role == DungeonRole.StairUp)
-                    {
-                        return;
-                    }
-        
-                    for (int D = 0; D < 4; D++)
-                    {
-                        bool CanPlaceDoorOutsideRoom = !Room.Contains(X + DX[D], Y + DY[D]);
 
-                        if (CanPlaceDoorOutsideRoom)
-                        {
-                            DungeonCell SelectedDungeonCell6 = Floor.At(X + DX[D], Y + DY[D]);
-                            bool? Walkable6 = null;
-                            if (SelectedDungeonCell6 != null)
-                            {
-                                Walkable6 = SelectedDungeonCell6.Walkable();
-                            }
-                        
-                            CanPlaceDoorOutsideRoom = Walkable6 == true;
-                        }
-
-                        if (CanPlaceDoorOutsideRoom)
-                        {
-                            ListSteps.Add(Cell);
-                            break;
-                        }
-                    }
-                }
-            }
-        
-            if (ListSteps.Count == 0)
-            {
-                return;
-            }
-        
-            for (int Y = Room.Top; Y < Room.Bottom; Y++)
-            {
-                for (int X = Room.Left; X < Room.Right; X++)
-                {
-                    Floor.At(X, Y).Height = 1;
-                }
-            }
-        
-            foreach (DungeonCell Step in ListSteps)
-            {
-                Step.Height = 0;
-                Step.Role = DungeonRole.Step;
-            }
-        
-            bool Valid = true;
-            foreach (DungeonCell Step in ListSteps)
-            {
-                int Higher = 0;
-                for (int D = 0; D < 4; D++)
-                {
-                    DungeonCell SelectedDungeonCell7 = Floor.At(Step.X + DX[D], Step.Y + DY[D]);
-
-                    int? Height2 = null;
-
-                    if (SelectedDungeonCell7 != null)
-                    {
-                        Height2 = SelectedDungeonCell7.Height;
-                    }
-
-                    if (Height2 == 1)
-                    {
-                        Higher++;
-                    }
-                }
-        
-                if (Higher != 1)
-                {
-                    Valid = false;
-                }
-            }
-        
-            if (!Valid)
-            {
-                for (int Y = Room.Top; Y < Room.Bottom; Y++)
-                {
-                    for (int X = Room.Left; X < Room.Right; X++)
-                    {
-                        DungeonCell Cell = Floor.At(X, Y);
-                        Cell.Height = 0;
-                        if (Cell.Role == DungeonRole.Step)
-                        {
-                            Cell.Role = DungeonRole.Floor;
-                        }
-                    }
-                }
-        
-                // A compact room can use an inset platform when broad entrances
-                // cannot support a whole-room elevation change.
-                Rectangle Platform = new Rectangle(Room.Left + 1, Room.Top + 1, Room.Width - 2, Room.Height - 2);
-                for (int Y = Platform.Top; Y < Platform.Bottom; Y++)
-                {
-                    for (int X = Platform.Left; X < Platform.Right; X++)
-                    {
-                        Floor.At(X, Y).Height = 1;
-                    }
-                }
-        
-                for (int Y = Room.Top; Y < Room.Bottom; Y++)
-                {
-                    for (int X = Room.Left; X < Room.Right; X++)
-                    {
-                        DungeonCell Cell = Floor.At(X, Y);
-                        if (Cell.Height == 1)
-                        {
-                            continue;
-                        }
-        
-                        int Higher = 0;
-                        for (int D = 0; D < 4; D++)
-                        {
-                            DungeonCell SelectedDungeonCell8 = Floor.At(X + DX[D], Y + DY[D]);
-
-                            int? Height3 = null;
-
-                            if (SelectedDungeonCell8 != null)
-                            {
-                                Height3 = SelectedDungeonCell8.Height;
-                            }
-
-                            if (Height3 == 1)
-                            {
-                                Higher++;
-                            }
-                        }
-        
-                        if (Higher == 1)
-                        {
-                            Cell.Role = DungeonRole.Step;
-                        }
-                    }
-                }
-        
-                Floor.RoomDetails[Id].Elevation = 1;
-            }
-            else
-            {
-                Floor.RoomDetails[Id].Elevation = 1;
-            }
-        }
+        // How many cells the walk from the entry to each cell crosses. -1 where no walk leads.
         public static int[] Distances(DungeonFloor Floor)
         {
-            int[] ArrayResult = new int[Floor.Cells.Length];
-            Array.Fill(ArrayResult, -1);
-            Queue<int> Pending = new Queue<int>();
-            int Start = Floor.EntryY * Floor.Width + Floor.EntryX;
-            if (Start < 0 || Start >= ArrayResult.Length || !Floor.Cells[Start].Walkable())
+            int[] ArrayDistance = new int[Floor.Cells.Length];
+            Array.Fill(ArrayDistance, -1);
+            Queue<DungeonCell> ListReached = new Queue<DungeonCell>();
+            DungeonCell EntryCell = Floor.At(Floor.EntryX, Floor.EntryY);
+            if (EntryCell == null || !EntryCell.Walkable())
             {
-                return ArrayResult;
+                return ArrayDistance;
             }
-        
-            ArrayResult[Start] = 0;
-            Pending.Enqueue(Start);
-            while (Pending.Count > 0)
+
+            ArrayDistance[EntryCell.Y * Floor.Width + EntryCell.X] = 0;
+            ListReached.Enqueue(EntryCell);
+            while (ListReached.Count > 0)
             {
-                int I = Pending.Dequeue();
-                DungeonCell Cell = Floor.Cells[I];
-                for (int D = 0; D < 4; D++)
+                DungeonCell Reached = ListReached.Dequeue();
+                foreach (Point Side in ArraySide)
                 {
-                    DungeonCell Next = Floor.At(Cell.X + DX[D], Cell.Y + DY[D]);
-                    if (!DungeonFloor.CanCross(Cell, Next))
+                    DungeonCell NextCell = Floor.At(Reached.X + Side.X, Reached.Y + Side.Y);
+                    if (DungeonFloor.CanCross(Reached, NextCell) && ArrayDistance[NextCell.Y * Floor.Width + NextCell.X] < 0)
                     {
-                        continue;
+                        ArrayDistance[NextCell.Y * Floor.Width + NextCell.X] = ArrayDistance[Reached.Y * Floor.Width + Reached.X] + 1;
+                        ListReached.Enqueue(NextCell);
                     }
-        
-                    int J = Next.Y * Floor.Width + Next.X;
-                    if (ArrayResult[J] >= 0)
-                    {
-                        continue;
-                    }
-        
-                    ArrayResult[J] = ArrayResult[I] + 1;
-                    Pending.Enqueue(J);
                 }
             }
-        
-            return ArrayResult;
+
+            return ArrayDistance;
         }
+
+        // Whether people can walk to every open cell, up steps that lead somewhere, and rock closes the floor on every side.
         public static bool Validate(DungeonFloor Floor)
         {
-            int[] ArrayReach = Distances(Floor);
-            for (int I = 0; I < Floor.Cells.Length; I++)
+            int[] ArrayDistance = Distances(Floor);
+            foreach (DungeonCell FloorCell in Floor.Cells)
             {
-                DungeonCell Cell = Floor.Cells[I];
-                if (Cell.Walkable() && (ArrayReach[I] < 0 || Cell.X < 1 || Cell.Y < 1 || Cell.X >= Floor.Width - 1 || Cell.Y >= Floor.Height - 1))
+                bool IsAtEdge = FloorCell.X < 1 || FloorCell.Y < 1 || FloorCell.X >= Floor.Width - 1 || FloorCell.Y >= Floor.Height - 1;
+                if (FloorCell.Walkable() && (IsAtEdge || ArrayDistance[FloorCell.Y * Floor.Width + FloorCell.X] < 0))
                 {
                     return false;
                 }
-        
-                if (Cell.Role == DungeonRole.Step && !DungeonRun.StairAim(Floor, Cell, true, out _, out _, out float Rise, out _))
+
+                if (FloorCell.Role == DungeonRole.Step && !DungeonRun.StairAim(Floor, FloorCell, true, out _, out _, out _, out _))
                 {
                     return false;
                 }
             }
-        
+
             return true;
         }
-        static int Manhattan(Point A, Point B)
+
+        // How many cells a walk along the rows and columns crosses.
+        public static int GetWalkLength(Point Start, Point End)
         {
-            return Math.Abs(A.X - B.X) + Math.Abs(A.Y - B.Y);
+            return Math.Abs(Start.X - End.X) + Math.Abs(Start.Y - End.Y);
         }
     }
 }

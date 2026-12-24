@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ProjectEternity.Core.Rendering;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -28,7 +30,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// four it takes.
         /// </summary>
         private const float PointLightRate = 0.4f;
-        public const int PointLightNumber = 4;
+        private const int PointLightNumber = 4;
+
+        /// <summary>
+        /// The lights from that one on give their places to the lamps near a character.
+        /// </summary>
+        private const int FirstLampPlace = 2;
+
+        /// <summary>
+        /// The least a fog hides of what is far for it to be drawn.
+        /// </summary>
+        private const float LightestFogShare = 0.1f;
 
         public Color BackColor;
 
@@ -53,11 +65,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public float CharacterMinimumRate;
 
         /// <summary>
-        /// PLIGHT: a point light's power (0 for none), place and colour.
+        /// PLIGHT: the light set's point lights, whole up to their power and then less with the square of the distance.
         /// </summary>
-        public float PointLightPower;
-        public Vector3 PointLightPosition;
-        public Vector3 PointLightColor;
+        public readonly List<PointLight> ListPointLight;
 
         public GridMapLight()
         {
@@ -74,9 +84,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CharacterLightRate = 1f;
             CharacterAmbientRate = 1f;
             CharacterMinimumRate = 0f;
-            PointLightPower = 0f;
-            PointLightPosition = Vector3.Zero;
-            PointLightColor = Vector3.Zero;
+            ListPointLight = new List<PointLight>();
         }
 
         /// <summary>
@@ -109,9 +117,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case "PLIGHT":
-                    PointLightPower = ActiveStatement.GetNumber(1);
-                    PointLightPosition = ReadVector(ActiveStatement, 2);
-                    PointLightColor = ReadVector(ActiveStatement, 5);
+                    ListPointLight.Add(CreatePointLight(ActiveStatement.GetNumber(1), ReadVector(ActiveStatement, 2), ReadVector(ActiveStatement, 5)));
                     break;
 
                 case "FOG_ENABLE":
@@ -170,9 +176,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Blend.CharacterLightRate = CharacterLightRate;
             Blend.CharacterAmbientRate = CharacterAmbientRate;
             Blend.CharacterMinimumRate = CharacterMinimumRate;
-            Blend.PointLightPower = PointLightPower;
-            Blend.PointLightPosition = PointLightPosition;
-            Blend.PointLightColor = PointLightColor;
+            Blend.ListPointLight.AddRange(ListPointLight);
             Blend.AddLights(this, 1f - NextShare);
             Blend.AddLights(NextLight, NextShare);
             for (int L = 0; L < Blend.ListLightDirection.Count; ++L)
@@ -210,9 +214,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// mgRENDER_INFO::SetPlight: a light that reaches as far as its strongest channel lets it.
+        /// </summary>
+        public static PointLight CreatePointLight(float Power, Vector3 Position, Vector3 LightColor)
+        {
+            float Reach = Power * (float)Math.Sqrt(Math.Max(LightColor.X, Math.Max(LightColor.Y, LightColor.Z)));
+            return new PointLight(Position, LightColor / CharacterModel.FullIntensity, Reach, Power);
+        }
+
         private static Vector3 ReadVector(GridMapStatement ActiveStatement, int First)
         {
             return new Vector3(ActiveStatement.GetNumber(First), ActiveStatement.GetNumber(First + 1), ActiveStatement.GetNumber(First + 2));
+        }
+
+        public bool IsFogShown
+        {
+            get
+            {
+                return HasFog && FogShare >= LightestFogShare;
+            }
+        }
+
+        /// <summary>
+        /// DngMainDraw's fog, on all the map's models: clear at the near distance, only fog at the far one. The effect's fog hides everything in the
+        /// end, so a fog that hides next to nothing however far (the circus tent's) is left out.
+        /// </summary>
+        public void SetFog(AlphaTestEffect ModelEffect)
+        {
+            ModelEffect.FogEnabled = IsFogShown;
+            ModelEffect.FogStart = FogNear;
+            ModelEffect.FogEnd = FogFar;
+            ModelEffect.FogColor = FogColor;
         }
 
         /// <summary>
@@ -246,14 +279,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetPointLighting(DungeonLighting Lighting, Vector3 CharacterPosition)
         {
-            if (PointLightPower <= 0f)
+            if (ListPointLight.Count == 0)
             {
                 return;
             }
 
-            Vector3 Direction = PointLightPosition - CharacterPosition;
-            float Level = PointLightRate * PointLightPower / Math.Max(1f, Direction.Length());
-            Lighting.SetLight(PointLightNumber, Direction, Vector3.Min(PointLightColor * Level, new Vector3(BrightestLight)));
+            PointLight FirstLight = ListPointLight[0];
+            Vector3 Direction = FirstLight.Position - CharacterPosition;
+            float Level = CharacterModel.FullIntensity * PointLightRate * FirstLight.FullDistance / Math.Max(1f, Direction.Length());
+            Lighting.SetLight(PointLightNumber, Direction, Vector3.Min(FirstLight.Color * Level, new Vector3(BrightestLight)));
+        }
+
+        /// <summary>
+        /// Gives back the characters' last lights, whose places the lamps near them take.
+        /// </summary>
+        public void SetLastCharacterLights(DungeonLighting Lighting)
+        {
+            for (int L = FirstLampPlace; L < DungeonLighting.LightCount; ++L)
+            {
+                SetCharacterLight(Lighting, L);
+            }
+        }
+
+        private void SetCharacterLight(DungeonLighting Lighting, int LightIndex)
+        {
+            if (LightIndex >= ListLightDirection.Count)
+            {
+                Lighting.SetLight(LightIndex + 1, Vector3.Zero, Vector3.Zero);
+                return;
+            }
+
+            Lighting.SetLight(LightIndex + 1, ListLightDirection[LightIndex], Vector3.Min(ListLightColor[LightIndex] * CharacterLightRate, new Vector3(BrightestLight)));
         }
 
         /// <summary>
@@ -261,15 +317,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetCharacterLighting(DungeonLighting Lighting)
         {
-            for (int L = 0; L < ListLightDirection.Count; ++L)
+            for (int L = 0; L < DungeonLighting.LightCount; ++L)
             {
-                Lighting.SetLight(L + 1, ListLightDirection[L], Vector3.Min(ListLightColor[L] * CharacterLightRate, new Vector3(BrightestLight)));
+                SetCharacterLight(Lighting, L);
             }
 
-            Vector3 CharacterAmbient = Ambient * CharacterAmbientRate;
+            Lighting.Ambient = GetCharacterAmbient(Ambient);
+        }
+
+        /// <summary>
+        /// CScene::GetCharaLighting: what a character takes of the ambient of the map around it.
+        /// </summary>
+        public Vector3 GetCharacterAmbient(Vector3 MapAmbient)
+        {
+            Vector3 CharacterAmbient = MapAmbient * CharacterAmbientRate;
             float Lowest = Math.Min(CharacterAmbient.X, Math.Min(CharacterAmbient.Y, CharacterAmbient.Z));
             float Raise = Math.Max(0f, CharacterMinimumRate * CharacterModel.FullIntensity - Lowest);
-            Lighting.Ambient = Vector3.Min(CharacterAmbient + new Vector3(Raise), new Vector3(CharacterModel.FullIntensity));
+            return Vector3.Min(CharacterAmbient + new Vector3(Raise), new Vector3(CharacterModel.FullIntensity));
         }
     }
 }

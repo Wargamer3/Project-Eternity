@@ -300,7 +300,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     Matrix View = Matrix.CreateTranslation(Convert.ToSingle(House.OriginX - WindowOrigin.X), 0f, Convert.ToSingle(House.OriginY - WindowOrigin.Y)) * Look;
-                    PlacedBoxDraw.PiecesDepth(Device, Depth, House.Buildings, House.Furniture, View, Projection, false, true);
+                    PlacedBoxDraw.PiecesDepth(Device, Depth, House.Buildings, House.Furniture, View, Projection, true);
                 }
 
                 foreach (MapInfo Chunk in ListWindowChunks)
@@ -311,7 +311,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     Matrix View = Matrix.CreateTranslation(Chunk.MapMapContainer.OffsetX - WindowOrigin.X, 0f, Chunk.MapMapContainer.OffsetY - WindowOrigin.Y) * Look;
-                    PlacedBoxDraw.PiecesDepth(Device, Depth, Chunk.LooseBuildings, Chunk.LooseFurniture, View, Projection, false, true);
+                    PlacedBoxDraw.PiecesDepth(Device, Depth, Chunk.LooseBuildings, Chunk.LooseFurniture, View, Projection, true);
                 }
             }
 

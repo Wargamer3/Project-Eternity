@@ -4,13 +4,17 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The spell user makes a Perception check against each foe the cast reaches, as to foresee its moves. The degree gives what the spell gives on a result, and the Spell Save
-    // Result requirement reads it while the spell lasts. For a spell without a defense, added at the Spell Cast moment.
+    // The spell user makes a check against each foe the cast reaches, as Perception to foresee its moves or Intimidation to frighten it. The degree gives the conditions of
+    // the spell and what it gives on a result, and the Spell Save Result requirement reads it while the spell lasts. For a spell without a defense, added at the Spell Cast
+    // moment.
     public sealed class SpellUserCheckEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Spell User Check";
 
-        private string _SaveName = "Will";
+        private string _RolledSkill = "";
+        private PlayerCharacter.CharacterStats _SkillAttribute = PlayerCharacter.CharacterStats.CHA;
+        private bool _RollsOnce = false;
+        private string _Defense = "Will";
         private string _SkillProficiency = "";
         private bool _FailureSucceeds = false;
 
@@ -26,14 +30,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override void Load(BinaryReader BR)
         {
-            _SaveName = BR.ReadString();
+            _RolledSkill = BR.ReadString();
+            _SkillAttribute = (PlayerCharacter.CharacterStats)BR.ReadByte();
+            _RollsOnce = BR.ReadBoolean();
+            _Defense = BR.ReadString();
             _SkillProficiency = BR.ReadString();
             _FailureSucceeds = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
-            BW.Write(_SaveName);
+            BW.Write(_RolledSkill);
+            BW.Write((byte)_SkillAttribute);
+            BW.Write(_RollsOnce);
+            BW.Write(_Defense);
             BW.Write(_SkillProficiency);
             BW.Write(_FailureSucceeds);
         }
@@ -45,14 +55,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.Outcome.UserCheck = new SpellUserCheck(_SaveName, _SkillProficiency, _FailureSucceeds);
+            Params.SpellCastContext.Outcome.UserCheck = new SpellUserCheck(Params.BattleContext.Self, _RolledSkill, _SkillAttribute, _Defense, _SkillProficiency, _FailureSucceeds, _RollsOnce);
+            if (_RolledSkill.Length > 0)
+            {
+                return _RolledSkill + " check";
+            }
+
             return "Perception check";
         }
 
         protected override BaseEffect DoCopy()
         {
             SpellUserCheckEffect NewEffect = new SpellUserCheckEffect(Params);
-            NewEffect._SaveName = _SaveName;
+            NewEffect._RolledSkill = _RolledSkill;
+            NewEffect._SkillAttribute = _SkillAttribute;
+            NewEffect._RollsOnce = _RollsOnce;
+            NewEffect._Defense = _Defense;
             NewEffect._SkillProficiency = _SkillProficiency;
             NewEffect._FailureSucceeds = _FailureSucceeds;
             return NewEffect;
@@ -61,30 +79,78 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void DoCopyMembers(BaseEffect Copy)
         {
             SpellUserCheckEffect CopyEffect = (SpellUserCheckEffect)Copy;
-            _SaveName = CopyEffect._SaveName;
+            _RolledSkill = CopyEffect._RolledSkill;
+            _SkillAttribute = CopyEffect._SkillAttribute;
+            _RollsOnce = CopyEffect._RollsOnce;
+            _Defense = CopyEffect._Defense;
             _SkillProficiency = CopyEffect._SkillProficiency;
             _FailureSucceeds = CopyEffect._FailureSucceeds;
         }
 
         #region Properties
 
-        [Category("Difficulty")]
-        [Description("The save whose DC the check is against.")]
-        [DefaultValue("Will")]
-        public string SaveName
+        [Category("Check")]
+        [Description("The skill the spell user rolls, by its name, such as Intimidation. Empty for a Perception check.")]
+        [DefaultValue("")]
+        public string RolledSkill
         {
             get
             {
-                return _SaveName;
+                return _RolledSkill;
             }
             set
             {
-                _SaveName = value;
+                _RolledSkill = value;
+            }
+        }
+
+        [Category("Check")]
+        [Description("The attribute that is all the spell user adds to a skill it is not trained in.")]
+        [DefaultValue(PlayerCharacter.CharacterStats.CHA)]
+        public PlayerCharacter.CharacterStats SkillAttribute
+        {
+            get
+            {
+                return _SkillAttribute;
+            }
+            set
+            {
+                _SkillAttribute = value;
+            }
+        }
+
+        [Category("Check")]
+        [Description("The check is rolled once and compared to the DC of every creature, instead of rolled against each.")]
+        [DefaultValue(false)]
+        public bool RollsOnce
+        {
+            get
+            {
+                return _RollsOnce;
+            }
+            set
+            {
+                _RollsOnce = value;
             }
         }
 
         [Category("Difficulty")]
-        [Description("The proficiency of the skill whose DC counts instead when it is higher, as Deception. Empty for none.")]
+        [Description("What the DC the check is against comes from: Perception, or a save by its name, such as Will.")]
+        [DefaultValue("Will")]
+        public string Defense
+        {
+            get
+            {
+                return _Defense;
+            }
+            set
+            {
+                _Defense = value;
+            }
+        }
+
+        [Category("Difficulty")]
+        [Description("A skill proficiency path. A foe trained in it uses its DC when it is higher. Empty for the defense only.")]
         [DefaultValue("")]
         public string SkillProficiency
         {
@@ -99,7 +165,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Result")]
-        [Description("A failure gives what a success does, but not a critical failure.")]
+        [Description("A failure counts as a success. A critical failure stays one.")]
         [DefaultValue(false)]
         public bool FailureSucceeds
         {

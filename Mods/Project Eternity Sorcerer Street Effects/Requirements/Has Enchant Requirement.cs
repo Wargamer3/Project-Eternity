@@ -45,7 +45,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                return Params.GlobalContext.ActiveTerrain.DefendingCreature.Enchant != null;
+                TerrainSorcererStreet ActiveTerritory = Params.GlobalContext.ActiveTerrain;
+                return ActiveTerritory.Enchant != null || (ActiveTerritory.DefendingCreature != null && ActiveTerritory.DefendingCreature.Enchant != null);
             }
         }
 

@@ -77,7 +77,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public EncounterChoiceCard CreateCard()
         {
-            string Warning = ConditionRules.GetFlatCheckWarning(CreatureAction.CreateConcentration(Character, "Sustain"));
+            CreatureAction CardAction = CreatureAction.CreateConcentration(Character, "Sustain");
+            string Warning = ConditionRules.GetFlatCheckWarning(CardAction) + KnownSpellTriggers.GetWarning(Encounter.Fight, CardAction);
             if (SustainedSpell.SustainRules.ChangesOption)
             {
                 return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, Warning + "Change " + SustainedSpell.CastSpell.Name + " to " + SustainChoice + ".");

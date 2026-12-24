@@ -1126,7 +1126,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             VillagePart ShownPart = GetShownPart();
             if (Step != Steps.Tabs && ShownPart != null)
             {
-                Text = Boards.Wrap(ShownPart.Comment, MessageWidth);
+                Text = Boards.Wrap(ShownPart.Comment.Replace('\n', ' '), MessageWidth);
             }
             else if (Step != Steps.Tabs)
             {

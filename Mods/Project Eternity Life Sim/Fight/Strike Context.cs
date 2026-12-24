@@ -53,6 +53,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int AttackBonus;
         public int AttackPenalty;
         public int Armor;
+        // The circumstance bonus to its Armor Class the target has against this attacker alone. It counts for the whole Strike, even when the attack roll used it.
+        public int TargetArmorAgainstAttacker;
         public StrikeDegree Degree;
 
         // The damage rolled, before the target's resistances.
@@ -101,12 +103,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The degree of the attack roll as it stands, once a fortune, a defensive reroll or a raised Armor Class changed it.
         public StrikeDegree GetDegree()
         {
+            return GetDegreeAgainst(Armor);
+        }
+
+        // The degree the attack roll would have against another Armor Class.
+        public StrikeDegree GetDegreeAgainst(int OtherArmor)
+        {
             if (FailsCritically)
             {
                 return StrikeDegree.CriticalFailure;
             }
 
-            return Roll.GetDegree(Natural, AttackBonus, AttackPenalty, Armor);
+            return Roll.GetDegree(Natural, AttackBonus, AttackPenalty, OtherArmor);
+        }
+
+        // True when the numbers rolled are a critical hit, whatever turns the hits of the attacker into critical ones.
+        public bool IsCriticalByRoll()
+        {
+            return PracticeMath.Degree(Natural, AttackBonus, AttackPenalty, Armor) == StrikeDegree.CriticalSuccess;
         }
     }
 }

@@ -35,6 +35,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SharedFlight;
         }
 
+        // Null when no weapon is on its way through the creatures.
+        public Weapon GetFlyingWeapon()
+        {
+            if (SharedFlight == null)
+            {
+                return null;
+            }
+
+            return SharedFlight.Weapon;
+        }
+
         // True for a Strike whose projectile was already shot, by an earlier Strike.
         public bool FollowsShot()
         {

@@ -5,12 +5,13 @@ using System.ComponentModel;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    // The creature loses 30% of its maximum HP at the end of battle.
+    // The creature loses a part of its maximum HP at the end of battle.
     public sealed class EnchantPoisonEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Poison";
 
         private string _BattleAnimation = string.Empty;
+        private int _Percent = 30;
 
         public EnchantPoisonEffect()
             : base(Name, false)
@@ -25,11 +26,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
             _BattleAnimation = BR.ReadString();
+            _Percent = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_BattleAnimation);
+            BW.Write(_Percent);
         }
 
         public override bool CanActivate()
@@ -49,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (!Params.Map.GetGlobalCreatureAbilities().DisableEndBattleAbilities)
             {
-                PoisonGoldEstimate = ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -ExpectedCreatureState.MaxHP * 3 / 10, 0);
+                PoisonGoldEstimate = ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, -ExpectedCreatureState.MaxHP * _Percent / 100, 0);
             }
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, PoisonGoldEstimate);
             return true;
@@ -60,7 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext);
             SorcererStreetBattleEndRequirement PoisonRequirement = new SorcererStreetBattleEndRequirement(Params);
             PoisonRequirement.RunsWhenDefeatedOrSuppressed = true;
-            Target.Enchant = EnchantHelper.CreateEnchant(Name, PoisonRequirement, new PoisonDamageEffect(Params, _BattleAnimation), IconHolder.Icons.sprCreaturePoison);
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, PoisonRequirement, new PoisonDamageEffect(Params, _BattleAnimation, _Percent), IconHolder.Icons.sprCreaturePoison);
             const string PoisonMessage = "Afflicted with \"Poison\"";
 
             if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Battle)
@@ -76,6 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             EnchantPoisonEffect NewEffect = new EnchantPoisonEffect(Params);
 
             NewEffect._BattleAnimation = _BattleAnimation;
+            NewEffect._Percent = _Percent;
 
             return NewEffect;
         }
@@ -85,6 +89,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             EnchantPoisonEffect SourceEffect = (EnchantPoisonEffect)Copy;
 
             _BattleAnimation = SourceEffect._BattleAnimation;
+            _Percent = SourceEffect._Percent;
         }
 
         #region Properties
@@ -104,6 +109,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        [Category("Enchant")]
+        [Description("The percentage of its maximum HP the creature loses at the end of each battle.")]
+        [DefaultValue(30)]
+        public int Percent
+        {
+            get
+            {
+                return _Percent;
+            }
+            set
+            {
+                _Percent = value;
+            }
+        }
+
         #endregion
     }
 
@@ -112,6 +132,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static string Name = "Sorcerer Street Poison Damage";
 
         private string BattleAnimation;
+        private int Percent;
 
         public PoisonDamageEffect()
             : this(null)
@@ -119,24 +140,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public PoisonDamageEffect(SorcererStreetBattleParams Params)
-            : this(Params, string.Empty)
+            : this(Params, string.Empty, 30)
         {
         }
 
-        public PoisonDamageEffect(SorcererStreetBattleParams Params, string BattleAnimation)
+        public PoisonDamageEffect(SorcererStreetBattleParams Params, string BattleAnimation, int Percent)
             : base(Name, false, Params)
         {
             this.BattleAnimation = BattleAnimation;
+            this.Percent = Percent;
         }
 
         protected override void Load(BinaryReader BR)
         {
             BattleAnimation = BR.ReadString();
+            Percent = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(BattleAnimation);
+            BW.Write(Percent);
         }
 
         public override bool CanActivate()
@@ -154,7 +178,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             BattleCreatureInfo Victim = LocalContext.SelfCreature;
             CreatureCard Creature = Victim.Creature;
-            int Damage = (int)((long)Creature.MaxHP * 3 / 10);
+            int Damage = Convert.ToInt32(Convert.ToInt64(Creature.MaxHP) * Percent / 100);
             if (Damage == 0)
             {
                 return null;
@@ -176,7 +200,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override BaseEffect DoCopy()
         {
-            return new PoisonDamageEffect(Params, BattleAnimation);
+            return new PoisonDamageEffect(Params, BattleAnimation, Percent);
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
@@ -184,6 +208,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PoisonDamageEffect SourceEffect = (PoisonDamageEffect)Copy;
 
             BattleAnimation = SourceEffect.BattleAnimation;
+            Percent = SourceEffect.Percent;
         }
     }
 }

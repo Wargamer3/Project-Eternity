@@ -59,10 +59,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private List<Point> ListLoadedRiverCell;
 
-        public VillageMap(string PartText, string LayoutText, VillageBalance Balance)
+        public VillageMap(List<VillagePart> ListPart, string LayoutText, VillageBalance Balance)
         {
             this.Balance = Balance;
-            ListPart = ReadParts(PartText);
+            this.ListPart = ListPart;
             Layout = new VillageLayout(LayoutText);
             ListPlacedPart = new List<VillagePlacedPart>();
             DicRiverBed = new Dictionary<int, VillageArea>();
@@ -73,31 +73,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             PlacedCount = 0;
             ListLoadedRiverCell = null;
             Rules = new VillagePlaceRules(this);
-        }
-
-        private static List<VillagePart> ReadParts(string PartText)
-        {
-            List<VillagePart> ListReadPart = new List<VillagePart>();
-            List<GridMapStatement> ListPartStatement = new List<GridMapStatement>();
-            string PartName = string.Empty;
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(PartText))
-            {
-                if (ActiveStatement.Tag == "EDIT_PARTS")
-                {
-                    PartName = ActiveStatement.GetText(0);
-                    ListPartStatement.Clear();
-                }
-                else if (ActiveStatement.Tag == "EDIT_PARTS_END")
-                {
-                    ListReadPart.Add(new VillagePart(PartName, ListPartStatement));
-                }
-                else
-                {
-                    ListPartStatement.Add(ActiveStatement);
-                }
-            }
-
-            return ListReadPart;
         }
 
         /// <summary>

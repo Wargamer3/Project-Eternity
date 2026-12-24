@@ -1,73 +1,16 @@
 // The skin, hair, clothes, metal and eyes of the characters: one technique for each.
-#include "Stage Common.fxh"
+#include "Stage Character Common.fxh"
 
-#define LightCount 4
-
-#define StagePicture(PictureName, Address) \
-texture PictureName##Picture; \
-sampler PictureName##Sampler = sampler_state \
-{ \
-    Texture = <PictureName##Picture>; \
-    MinFilter = Anisotropic; \
-    MagFilter = Linear; \
-    MipFilter = Linear; \
-    MaxAnisotropy = 4; \
-    AddressU = Address; \
-    AddressV = Address; \
-}
-
-StagePicture(Color, Wrap);
-StagePicture(Specular, Wrap);
-StagePicture(Normal, Wrap);
-StagePicture(DetailColor, Wrap);
-StagePicture(DetailNormal, Wrap);
-StagePicture(DetailSpecular, Wrap);
 StagePicture(LayerColor, Wrap);
 StagePicture(LayerNormal, Wrap);
 // How much of a pixel follows the plain light instead of the tone picture.
 StagePicture(ToneMask, Wrap);
-StagePicture(Mask, Wrap);
-// The colour light takes on a surface, from the side that faces it on the left to the one that turns away on the right.
-StagePicture(Tone, Clamp);
-// The glow of small hairs, from the front on the left to the outline on the middle.
-StagePicture(Fuzz, Clamp);
 
-texture SurroundingsPicture;
-samplerCUBE SurroundingsSampler = sampler_state
-{
-    Texture = <SurroundingsPicture>;
-    MinFilter = Linear;
-    MagFilter = Linear;
-    MipFilter = Linear;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
-
-texture AmbientPicture;
-samplerCUBE AmbientSampler = sampler_state
-{
-    Texture = <AmbientPicture>;
-    MinFilter = Linear;
-    MagFilter = Linear;
-    MipFilter = Linear;
-    AddressU = Clamp;
-    AddressV = Clamp;
-};
-
-cbuffer Lights
-{
-    float4 AmbientColor;
-    // The first light is the one that casts the shadow.
-    float4 LightDirections[LightCount];
-    float4 LightColors[LightCount];
-    // Where a lamp is, then how fast it fades; its colour, then how far it reaches (0 without a lamp).
-    float4 LampPlace;
-    float4 LampColor;
-};
+// What is left of the tone picture in a shadow.
+static const float ShadowTone = 0.2;
 
 cbuffer Material
 {
-    float4 AmbientPower;
     float4 BackColor;
     float4 ColorLimit;
     float4 ColorScale;
@@ -87,165 +30,22 @@ cbuffer Material
     float4 GlowGain;
     float4 HairReflection;
     float4 LayerNormalPower;
-    float4 NormalPower;
     // Which channel of the specular picture reflects.
     float4 ReflectionChannel;
-    float4 ReflectionRestrain;
     float4 ReflectionScale;
     // 1 when the third channel of the normal picture is something else than the normal.
     float4 RiseFromSlope;
     // Which channel of the specular picture shines, then the strength of the shine.
     float4 ShineChannel;
     float4 Shininess;
+    // Which channel of the specular picture says how bright the back of the hair is, and which one chooses its tone picture when it is not the mask.
+    float4 StrandBack;
+    float4 StrandTone;
     // From the channel of the specular picture that says it to the power of the shine: scale and lowest value.
     float4 ShineRange;
     // Which channel of the mask chooses the tone picture, then the share it has everywhere.
     float4 ToneChannel;
 };
-
-struct LitSurface
-{
-    float3 Normal;
-    float3 View;
-    float3 Reflected;
-    float FacingView;
-    float LitShare;
-    float3 Ambient;
-    float3 LampDirection;
-    float3 LampLight;
-};
-
-float3 ReadBump(float2 Bump, float Power)
-{
-    float2 Slope = Bump - 0.5;
-    float Rise = sqrt(max(0.25 - dot(Slope, Slope), 0.0001));
-    return normalize(float3(Slope * Power, Rise));
-}
-
-float3 AddBump(float3 Bump, float3 AddedBump)
-{
-    return normalize(Bump * AddedBump.z + float3(AddedBump.xy, 0));
-}
-
-float3 TurnBump(PixelInput Input, float3 Bump, float Side)
-{
-    float3 Normal = normalize(Input.Normal) * Side;
-    float3 Tangent = normalize(Input.Tangent.xyz) * Side;
-    float3 Bitangent = cross(Normal, Tangent) * sign(Input.Tangent.w) * Side;
-    return normalize(Tangent * Bump.x + Bitangent * Bump.y + Normal * Bump.z);
-}
-
-LitSurface ReadSurface(PixelInput Input, float3 Normal)
-{
-    LitSurface Surface;
-    Surface.Normal = Normal;
-    Surface.View = normalize(Input.WorldPosition.xyz - CameraPosition.xyz);
-    Surface.Reflected = reflect(Surface.View, Normal);
-    Surface.FacingView = saturate(dot(-Surface.View, Normal));
-    Surface.LitShare = 1 - (1 - ReadLitShare(Input.WorldPosition.xyz, normalize(Input.Normal))) * ShadowDarkness.x;
-    // The sides away from the light take more of the colour of the surroundings.
-    float SurroundingsShare = 1 - (0.5 + 0.5 * dot(Normal, LightDirections[0].xyz) * ShadowSettings.w);
-    Surface.Ambient = AmbientColor.rgb + texCUBElod(AmbientSampler, float4(Normal, 0)).rgb * SurroundingsShare * AmbientPower.x * 0.5;
-    Surface.LampDirection = 0;
-    Surface.LampLight = 0;
-    [branch]
-    if (LampColor.w > 0)
-    {
-        float3 LampWay = LampPlace.xyz - Input.WorldPosition.xyz;
-        float LampDistance = max(length(LampWay), 0.001);
-        Surface.LampDirection = LampWay / LampDistance;
-        Surface.LampLight = LampColor.rgb * max(LampColor.w - LampDistance, 0) / (pow(LampDistance, LampPlace.w) * LampColor.w);
-    }
-
-    return Surface;
-}
-
-float4 ReadReflection(LitSurface Surface)
-{
-    float4 Reflection = texCUBE(SurroundingsSampler, Surface.Reflected);
-    Reflection.a += ReflectionRestrain.x * (1 - Reflection.a);
-    return Reflection;
-}
-
-float3 GetPlainLight(LitSurface Surface)
-{
-    float3 Light = Surface.LampLight * saturate(dot(Surface.Normal, Surface.LampDirection));
-    for (int L = 0; L < LightCount; L++)
-    {
-        float LitShare = saturate(dot(Surface.Normal, LightDirections[L].xyz));
-        if (L == 0)
-        {
-            LitShare *= Surface.LitShare;
-        }
-
-        Light += LightColors[L].rgb * LitShare;
-    }
-
-    return Light;
-}
-
-// ToneShare mixes the plain light with the tone picture, which softens the edge of the shade.
-float3 GetTonedLight(LitSurface Surface, float ToneShare)
-{
-    float3 Light = 0;
-    [branch]
-    if (LampColor.w > 0)
-    {
-        float LampFacing = dot(Surface.Normal, Surface.LampDirection);
-        float3 LampTone = tex2Dlod(ToneSampler, float4(0.5 - 0.5 * LampFacing, 0.5, 0, 0)).rgb;
-        Light = Surface.LampLight * lerp(saturate(LampFacing), LampTone, ToneShare);
-    }
-
-    for (int L = 0; L < LightCount; L++)
-    {
-        float Facing = dot(Surface.Normal, LightDirections[L].xyz);
-        float LitShare = 1;
-        if (L == 0)
-        {
-            LitShare = Surface.LitShare;
-        }
-
-        float ToneFacing = 0.5 * (Facing + 1) * lerp(0.2, 1, LitShare);
-        float3 Tone = tex2Dlod(ToneSampler, float4(1 - ToneFacing, 0.5, 0, 0)).rgb;
-        Light += LightColors[L].rgb * lerp(saturate(Facing) * LitShare, Tone, ToneShare);
-    }
-
-    return Light;
-}
-
-float3 GetSpecular(LitSurface Surface, float Power)
-{
-    float3 Specular = Surface.LampLight * pow(max(saturate(dot(Surface.Reflected, Surface.LampDirection)), 0.0001), Power);
-    for (int L = 0; L < LightCount; L++)
-    {
-        float Shine = pow(max(saturate(dot(Surface.Reflected, LightDirections[L].xyz)), 0.0001), Power);
-        if (L == 0)
-        {
-            Shine *= Surface.LitShare;
-        }
-
-        Specular += LightColors[L].rgb * Shine;
-    }
-
-    return Specular;
-}
-
-float3 ReadFuzz(LitSurface Surface)
-{
-    return tex2Dlod(FuzzSampler, float4(0.5 - 0.5 * dot(-Surface.View, Surface.Normal), 0.5, 0, 0)).rgb;
-}
-
-// Triangles seen from behind are turned toward the camera.
-float GetSide(bool IsBehind)
-{
-    float Side = 1;
-    if (IsBehind)
-    {
-        Side = -1;
-    }
-
-    return Side;
-}
 
 float4 ClothPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
 {
@@ -288,12 +88,9 @@ float4 SkinPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
     float FrontPower = lerp(Specular.x * ShineRange.x + ShineRange.y, DetailShininess.x, DetailSpecular.y);
     float Power = lerp(Specular.z * 64 + 3, FrontPower, Surface.FacingView);
     float Strength = (1 + (1 - Surface.FacingView) * EdgeShine.x * (1 - Specular.z)) * lerp(Bump.z, DetailSpecular.x, DetailSpecular.y);
-    float3 Light = Color * (GetTonedLight(Surface, tex2D(ToneMaskSampler, Input.FirstUv.xy).x) + Surface.Ambient) + GetSpecular(Surface, Power) * Strength;
+    float3 Light = Color * (GetTonedLight(Surface, tex2D(ToneMaskSampler, Input.FirstUv.xy).x, ShadowTone) + Surface.Ambient) + GetSpecular(Surface, Power) * Strength;
     return FinishPixel(Light * Input.Light.rgb, Input.Light.a, Input.WorldPosition.xyz);
 }
-
-// The samples of a pixel that hair fills, when it fills none to all four of them.
-static const uint FilledSamples[5] = { 0, 1, 9, 11, 15 };
 
 // Hair hides what is behind it by the share of the samples it fills, so its parts can be drawn in any order.
 float4 HairPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint Samples : SV_Coverage) : SV_TARGET0
@@ -318,11 +115,12 @@ float4 HairPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint Samples
     float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb;
     Color = lerp(Color + (Reflection.rgb - 0.5) * ReflectionShare, lerp(Color, Reflection.rgb, ReflectionShare), HairReflection.x);
 
-    float3 Light = Color * (GetTonedLight(Surface, dot(Mask.xyz, ToneChannel.xyz) + ToneChannel.w) + Surface.Ambient) + GetSpecular(Surface, Shininess.x) * Mask.x;
+    float4 Strand = tex2D(SpecularSampler, Input.FirstUv.xy);
+    float3 Light = Color * (GetTonedLight(Surface, dot(Mask.xyz, ToneChannel.xyz) + ToneChannel.w + dot(Strand, StrandTone), ShadowTone) + Surface.Ambient) + GetSpecular(Surface, Shininess.x) * Mask.x;
     Light += ReadFuzz(Surface) * dot(Mask.xyz, FuzzMask.xyz);
     if (IsBehind)
     {
-        Light *= tex2D(SpecularSampler, Input.FirstUv.xy).x * BackColor.rgb;
+        Light *= dot(Strand, StrandBack) * BackColor.rgb;
     }
 
     return FinishPixel(Light * Input.Light.rgb, 1, Input.WorldPosition.xyz);
@@ -343,12 +141,12 @@ float4 AccessoryPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET
 float4 EyePS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
 {
     float3 Specular = tex2D(SpecularSampler, Input.FirstUv.zw).rgb;
-    float3 Bump = ReadBump(tex2D(NormalSampler, Input.FirstUv.zw).xy, NormalPower.x);
-    LitSurface Surface = ReadSurface(Input, TurnBump(Input, Bump, GetSide(IsBehind)));
+    float3 Bump = tex2D(NormalSampler, Input.FirstUv.zw).xyz;
+    LitSurface Surface = ReadSurface(Input, TurnBump(Input, ReadBump(Bump.xy, NormalPower.x), GetSide(IsBehind)));
 
     float4 Reflection = ReadReflection(Surface);
     float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb + (Reflection.rgb - 0.5) * Reflection.a * Specular.y * ReflectionScale.x;
-    float3 Light = Color * (GetTonedLight(Surface, 1) + Surface.Ambient) + GetSpecular(Surface, Shininess.x) * Specular.z;
+    float3 Light = Color * (GetTonedLight(Surface, 1, ShadowTone) + Surface.Ambient) + GetSpecular(Surface, Shininess.x) * Bump.z;
     return FinishPixel(Light * Input.Light.rgb, Input.Light.a, Input.WorldPosition.xyz);
 }
 
@@ -390,7 +188,7 @@ float4 SoftStrandsPS(PixelInput Input, bool IsBehind : SV_IsFrontFace, out uint 
 
     float4 Reflection = ReadReflection(Surface);
     float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb + (Reflection.rgb - 0.5) * Reflection.a * Specular.x;
-    float3 Light = Color * (GetTonedLight(Surface, Mask.y) + Surface.Ambient) + GetSpecular(Surface, Specular.z * ShineRange.x + ShineRange.y) * Bump.z;
+    float3 Light = Color * (GetTonedLight(Surface, Mask.y, ShadowTone) + Surface.Ambient) + GetSpecular(Surface, Specular.z * ShineRange.x + ShineRange.y) * Bump.z;
     if (IsBehind)
     {
         Light *= Mask.x * BackColor.rgb;
@@ -450,12 +248,37 @@ float4 ArmorPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
     return FinishPixel(Light * Input.Light.rgb, Alpha, Input.WorldPosition.xyz);
 }
 
+// The weapon of a hero. A picture says how much its parts shine; its lights can be softened by the tone picture, and its outline glows in the light.
+float4 WeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
+{
+    float4 Mask = tex2D(SpecularSampler, Input.FirstUv.xy);
+    float4 Bump = tex2D(NormalSampler, Input.FirstUv.xy);
+    LitSurface Surface = ReadSurface(Input, TurnBump(Input, ReadBump(Bump.xy, NormalPower.x), GetSide(IsBehind)));
+
+    float4 Reflection = ReadReflection(Surface);
+    float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb + (Reflection.rgb - 0.5) * Reflection.a * dot(Mask, ReflectionChannel);
+    float3 MainLight = GetTonedLight(Surface, ToneChannel.w, ShadowTone);
+    float Strength = dot(float4(Mask.xyz, Bump.z), ShineChannel);
+    float3 Light = Color * (MainLight + Surface.Ambient) + GetSpecular(Surface, ShineRange.y) * Strength;
+    Light += ReadFuzz(Surface) * dot(Mask.xyz, FuzzMask.xyz) * saturate(dot(MainLight + AmbientColor.rgb, 0.33333));
+    return FinishPixel(Light * Input.Light.rgb, Input.Light.a, Input.WorldPosition.xyz);
+}
+
 technique Armor
 {
     pass P0
     {
         VertexShader = compile vs_4_0 StageVS();
         PixelShader = compile ps_4_0 ArmorPS();
+    }
+}
+
+technique Weapon
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 StageVS();
+        PixelShader = compile ps_4_0 WeaponPS();
     }
 }
 

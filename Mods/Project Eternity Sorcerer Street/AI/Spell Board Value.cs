@@ -84,7 +84,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         /// <summary>
         /// Value for the spell user of an effect that waits on a land for the first player who stops there.
         /// </summary>
-        public static long GetWaitingEffectValueForAI(SorcererStreetMap Map, AIEffectPreview Preview, BaseEffect StopEffect)
+        public static long GetWaitingEffectValueForAI(SorcererStreetMap Map, AIEffectPreview Preview, TerrainSorcererStreet EnchantedLand, BaseEffect StopEffect)
         {
             decimal ExpectedGoldValue = 0;
             foreach (Player StoppingPlayer in Map.ListPlayer)
@@ -92,7 +92,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SpellActivationContext StoppingPlayerContext = new SpellActivationContext(Preview.SpellContext);
                 StoppingPlayerContext.Target = StoppingPlayer;
                 long GoldEstimate = GetTargetGoldEstimateForSpellUser(StoppingPlayerContext, GetStopEffectValueForAI(Map, StoppingPlayer, StopEffect));
-                ExpectedGoldValue += GoldEstimate * Preview.GetMovementForecastForAI(Map, StoppingPlayer).GetStopChance(Preview.SpellContext.Terrain);
+                ExpectedGoldValue += GoldEstimate * Preview.GetMovementForecastForAI(Map, StoppingPlayer).GetStopChance(EnchantedLand);
             }
 
             return decimal.ToInt64(decimal.Truncate(ExpectedGoldValue));

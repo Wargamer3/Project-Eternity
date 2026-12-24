@@ -11,6 +11,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int RangeFeet;
         // The range is the land Speed of the spell user instead.
         public bool UsesLandSpeed;
+        // The companion of the spell user beside it appears beside it again.
+        public bool BringsCompanion;
 
         public bool IsRequested()
         {
@@ -22,6 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Mover = Movers.None;
             RangeFeet = 0;
             UsesLandSpeed = false;
+            BringsCompanion = false;
         }
     }
 }

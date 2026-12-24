@@ -197,14 +197,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public HurtEvent GivesAfterHurt;
         // The check the spell user makes against each foe the cast reaches, whose degree gives what depends on one. Null for a cast without a check.
         public SpellUserCheck UserCheck;
+        // What the spell user remembers of the creatures the cast reaches.
+        public readonly List<SpellCreatureMemory> ListCreatureMemory;
+        // The creature the range of the spell starts from: its user, or the animal it is cast through. Null for a spell that starts without a cast.
+        public PlayerCharacter Origin;
+        // The degree of its check at which the spell user is hidden from the creature, whose attention it diverts. Empty for a spell that doesn't.
+        public string HidesUserWhen;
         // The area the spell was cast in, whose origin and direction a forced movement can follow. Null for a spell without an area.
         public SpellDamageArea Area;
+        // The damage is an area's though the creatures don't save against it together, as the damage of a zone to one that starts its turn there.
+        public bool DealsAreaDamage;
         // The area a forced movement is measured from, as a pull toward its center: the area of the cast, or the zone that acts on the creature. Null for one measured
         // from the spell user.
         public SpellDamageArea MovementArea;
 
         public SpellOutcomeRules()
         {
+            ListCreatureMemory = new List<SpellCreatureMemory>();
+            HidesUserWhen = string.Empty;
             ImmunityKey = string.Empty;
             ImmunityWhen = string.Empty;
             RedirectsAttackWhen = string.Empty;
@@ -255,6 +265,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WastesActionWhen = string.Empty;
             SparesDefenderWhen = string.Empty;
             RaisesSaveWhen = string.Empty;
+        }
+
+        public PlayerCharacter GetOrigin(PlayerCharacter SpellUser)
+        {
+            if (Origin == null)
+            {
+                return SpellUser;
+            }
+
+            return Origin;
         }
 
         public void Clear()
@@ -358,7 +378,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RaisingReaction = null;
             GivesAfterHurt = null;
             UserCheck = null;
+            Origin = null;
+            ListCreatureMemory.Clear();
+            HidesUserWhen = string.Empty;
             Area = null;
+            DealsAreaDamage = false;
         }
 
         // The key of the temporary immunity to a spell, whoever casts it.
@@ -862,7 +886,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Spell ReturnedSpell = SourceSpell.CastSpell;
                 CombatLogLine OpeningLine = new CombatLogLine().AddCombatant(SpellUser).AddText("'s ").AddAction(ReturnedSpell.Name).AddText(" turns against its user.");
-                Field.Spells.CastAutomaticDamage(SpellUser, SpellUser, ReturnedSpell.Name, ReturnedSpell.ListTraitsRelativePath, OpeningLine, ListDamage);
+                Field.Spells.CastAutomaticDamage(SpellUser, SpellUser, ReturnedSpell.Name, ReturnedSpell.ListTraitsRelativePath, OpeningLine, ListDamage, false);
             }
         }
 
@@ -960,6 +984,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ImmunityIncludesSpellUser && SpellUser != Creature)
             {
                 GrantTemporaryImmunity(SpellUser, ImmunityKey, ImmunityRounds, ImmunityHours);
+            }
+        }
+
+        // The spell user remembers the creature, and is hidden from it when its check diverted its attention.
+        public void NoteCheckedCreature(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree, Skirmish Fight)
+        {
+            foreach (SpellCreatureMemory CreatureMemory in ListCreatureMemory)
+            {
+                CreatureMemory.Remember(SpellUser, Creature);
+            }
+
+            if (HidesUserWhen.Length > 0 && FightRoll.ConditionMatches(HidesUserWhen, Degree))
+            {
+                Fight.Awareness.NoteDiversion(Creature, SpellUser);
             }
         }
 
@@ -1231,6 +1269,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ActiveMovement.Direction == SpellForcedMovement.Directions.TossChosenBySpellUser)
                 {
                     ListFollowUpSequence.Add(new EncounterChosenToss(Encounter, SpellUser, Creature, ActiveMovement.DistanceFeet, OffersStrikeAfterToss));
+                    continue;
+                }
+
+                if (ActiveMovement.IsReposition())
+                {
+                    bool GoesThroughSpellUser = ActiveMovement.Direction == SpellForcedMovement.Directions.RepositionedThroughSpellUser;
+                    ListFollowUpSequence.Add(new EncounterChosenReposition(Encounter, SpellUser, Creature, ActiveMovement.DistanceFeet, GoesThroughSpellUser));
                     continue;
                 }
 
@@ -1546,7 +1591,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CopyRules.RaisingReaction = RaisingReaction;
             CopyRules.GivesAfterHurt = GivesAfterHurt;
             CopyRules.UserCheck = UserCheck;
+            CopyRules.ListCreatureMemory.AddRange(ListCreatureMemory);
+            CopyRules.HidesUserWhen = HidesUserWhen;
+            CopyRules.Origin = Origin;
             CopyRules.Area = Area;
+            CopyRules.DealsAreaDamage = DealsAreaDamage;
             CopyRules.MovementArea = MovementArea;
             return CopyRules;
         }

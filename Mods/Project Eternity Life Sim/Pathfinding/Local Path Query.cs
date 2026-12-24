@@ -2047,6 +2047,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const int RecastWalkableArea = 63;
         private const float SnapHorizontal = 12f;
         private const float SnapVertical = 24f;
+        // In cells. A looser outline cuts the corners of the walls, which people keep one cell away from.
+        private const float MaxOutlineError = 0.6f;
 
         private readonly DtNavMesh NavMesh;
         private readonly DtNavMeshQuery Query;
@@ -2120,8 +2122,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int SpanX = (int)Math.Ceiling((BoundsMax.X - BoundsMin.X) / NavMeshLimits.CellSize);
             int SpanZ = (int)Math.Ceiling((BoundsMax.Z - BoundsMin.Z) / NavMeshLimits.CellSize);
             int TileSize = Math.Max(16, Math.Max(SpanX, SpanZ) + Border * 2 + 4);
-            RcConfig Config = new RcConfig(true, TileSize, TileSize, Border, RcPartition.MONOTONE, NavMeshLimits.CellSize, NavMeshLimits.CellHeight, NavMeshLimits.MaxWalkableSlope, NavMeshLimits.CrawlHeight, NavMeshLimits.AgentRadius, NavMeshLimits.AgentMaxClimb, 0f, 0f,
-                NavMeshLimits.CellSize * 32f, 1.3f, 6, 6f, 1f, true, false, true, new RcAreaModification((int)NavArea.Ground), true);
+            RcConfig Config = new RcConfig(true, TileSize, TileSize, Border, RcPartition.WATERSHED, NavMeshLimits.CellSize, NavMeshLimits.CellHeight, NavMeshLimits.MaxWalkableSlope, NavMeshLimits.CrawlHeight, NavMeshLimits.AgentRadius, NavMeshLimits.AgentMaxClimb, 0f, 0f,
+                NavMeshLimits.CellSize * 32f, MaxOutlineError, 6, 6f, 1f, true, false, true, new RcAreaModification((int)NavArea.Ground), true);
 
             RcBuilder Builder = new RcBuilder();
             DtNavMesh NavMesh = new DtNavMesh();

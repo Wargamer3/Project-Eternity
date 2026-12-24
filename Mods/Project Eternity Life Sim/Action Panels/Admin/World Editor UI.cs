@@ -10,7 +10,7 @@ using Pages = ProjectEternity.GameScreens.LifeSimScreen.ActionPanelWorldEditor.P
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal enum EditorControls { None, Tab, Search, Row, SceneTools, FrameScene, NewSceneLot, EditSceneLot, Undo, Redo, Play, Save, Snap, Floor, Radius, Transform, Scroll, WaterLook, SkyLook, SeaPanel, SeaPreset, SeaLayer, SeaSetting, WaterLevel, RiverMode, RemovePoint, ApplyRiver, Resize, Duplicate, Delete, Lot, Character, AssignedSlot, ScrollAssignments, Weather, Lighting, Bake, MapSize, Generate, InspectPage, InspectUse, InspectScroll, Seed, SeedDigit, RegenerateDungeon, EntrancePanel, MultiSelect, RotateCopy, GroupPanel, Arrange, SaveGroup, CancelGroup, Hide, Isolate, ShowAll, SelectBlocker, RouteStart, RouteGround, RouteClear, RouteSolids, RunRoute, PlayHere, PlayCharacter, PlayScroll, CancelPlayHere, EditPlaytest, SurfaceDrag, PointSnap, SnapHeading, SnapApply, SnapRestart, SnapCancel, ReplaceProp, FindProps, PropScope, PropInclude, PropIncludeAll, PropView, PropScroll, ReplaceChoice, ReplaceSearch, ReplaceFilter, ReplaceScroll, ReplaceApply, ReplaceCancel, CatalogLinks, CatalogScan, CatalogQueue, CatalogBatch, CatalogTest, CatalogLinkMode, CatalogSource, CatalogInstance, CatalogAdopt, CatalogReview, CatalogApply, CatalogPublish, CatalogDetach, CatalogBack, CatalogScroll, CatalogDetailScroll, CopyTest, CopyBuilding, CopyRow, CopyOption, CopySave, CopyBack, CopyScroll, CopyOptionScroll, Timeline, TimelineBack, PreviousMarker, LatestMarker, PreviousScroll, LatestScroll, RequireMarker, RemoveCheck, PlaytestRoster, PlaytestPerson, RosterScroll, StepCommand, StepRow, RunNearbyPlaytests, RunAllPlaytests, StopPlaytests, RerunPlaytest, SavePlaytest, FollowRoute, StopRoute, JumpOnMap, SaveView, RenameView, DeleteView, ConfirmDeleteView, CancelDeleteView, TreeTool, TreeRadius, TreeSpacing, TreeDensity, TreeSlope, TreeElevation, TreeKeep, TreeZones, TreeGeneratorAction, TreeSettingDown, TreeSettingUp, TreeGraphNode, TreeLeavesInput, TreeLeavesOutput, RoadMaterial, RoadSnap, RoadCurve, RoadPoint, ApplyRoad, DeleteRoad, CrossingKind, NumericTransform, NumericField, NumericMode, NumericSpace, NumericApply, NumericCancel, SelectSupportedProps, PickThrough, PickThroughRow, LockSelection, ToggleShellLock, UnlockAll, BoxSelect, BoxSelectFilter, TopView, FrontView, SideView, SceneBack, SceneForward, RenameBuilding, NumericPivot, ToggleRemoteControl, ClearRemoteLog, History, HistoryRow, TextSize, AssetCategory, AssetPack, AssetShow, AssetUsable, AssetFavorite, AssetThumbnails, CatalogTrace, CatalogOverride, CatalogSelectMembers, CatalogVariant, CatalogVariantChoice, PivotPoint, ClearPivot, MirrorCopy, MirrorAxis, MirrorApply, MirrorCancel, TerrainFalloff, TerrainStrength, TerrainLotMask, TerrainDoorways, TerrainHeightMask, TerrainLevel, TerrainMix, RoadPreset, WaterPreset, GenerationOption, GenerationWeight, NewSeed, RegionTown, RegionReach, RegionProtect, RegionApply, InteriorCheck, InteriorBack, InteriorRoom, InteriorScroll, InteriorEntrance, InteriorSetEntrance, InteriorRole, InteriorTab, InteriorPerson, InteriorPeopleScroll, InteriorJob, InteriorShiftStart, InteriorShiftEnd, PlaytestHour, PlaytestWeather, ValidateMap, ValidationBack, ValidationRescan, ValidationTab, ValidationIssue, ValidationScroll, ValidationTest, ValidationTestScroll, RunStaleTests, BakeScope, EmitterOpen, EmitterBack, EmitterColor, EmitterIntensity, EmitterReach, EmitterSchedule, EmitterSound, EmitterRadius, EmitterVolume, PreviewHour, PreviewPreset, Performance, PerformanceTab, PerformanceGroup, PerformanceScroll, TogglePanel, DungeonTool, DungeonHistory, DungeonGold, DungeonOpened, DungeonHealth, DungeonMove, DungeonDelete, DungeonPartyHere, DungeonPartyFloor, DungeonLook, DungeonCheck, DungeonIssue, DungeonIssueScroll, DungeonVisit, NumericRotation, SelectionOpen, SelectionBack, SelectionType, SelectionFloor, SelectionKeep, SelectionListed, SelectionClearFilter, SelectionSave, SelectionSet, SelectionSetAdd, SelectionSetRemove, SelectionSetRename, SelectionSetDelete, SelectionSetScroll, Measure, MaterialOpen, MaterialBack, MaterialPaint, MaterialVariant, MaterialEffect, MaterialEditEffect, PlaytestPause, PlaytestStep, PlaytestSpeed, PlaytestClock, PlaytestRestart, PlaytestSpawnPerson, PlaytestSpawnPlace, RealTimeEncounters, JumpToUser, SaveCheckpoint, AssetPackage, AssetRenameGroup, AssetPackages, AssetImport, ValidationKind, ValidationFloor, ValidationSearch, MeasureRuler, MeasureUndo, MeasureClear, DiagnosticOverlay, ScreenKey, Shortcuts, ShortcutKey, ShortcutPad, ShortcutSearch, ShortcutScroll, ShortcutReset, LogicView, LogicCommand, LogicProperty, LogicNode, LogicInput, LogicOutput, TagFolder, TagFolderBack }
+    internal enum EditorControls { None, Tab, Search, Row, SceneTools, FrameScene, NewSceneLot, EditSceneLot, Undo, Redo, Play, Save, Snap, Floor, Radius, Transform, Scroll, WaterLook, SkyLook, SeaPanel, SeaPreset, SeaLayer, SeaSetting, WaterLevel, RiverMode, RemovePoint, ApplyRiver, Resize, Duplicate, Delete, Lot, Character, AssignedSlot, ScrollAssignments, Weather, Lighting, Bake, MapSize, Generate, InspectPage, InspectUse, InspectScroll, Seed, SeedDigit, RegenerateDungeon, DrawDungeon, StartDrawing, OpenDrawing, ForgetDrawing, EntrancePanel, MultiSelect, RotateCopy, GroupPanel, Arrange, SaveGroup, CancelGroup, Hide, Isolate, ShowAll, SelectBlocker, RouteStart, RouteGround, RouteClear, RouteSolids, RunRoute, PlayHere, PlayCharacter, PlayScroll, CancelPlayHere, EditPlaytest, SurfaceDrag, PointSnap, SnapHeading, SnapApply, SnapRestart, SnapCancel, ReplaceProp, FindProps, PropScope, PropInclude, PropIncludeAll, PropView, PropScroll, ReplaceChoice, ReplaceSearch, ReplaceFilter, ReplaceScroll, ReplaceApply, ReplaceCancel, CatalogLinks, CatalogScan, CatalogQueue, CatalogBatch, CatalogTest, CatalogLinkMode, CatalogSource, CatalogInstance, CatalogAdopt, CatalogReview, CatalogApply, CatalogPublish, CatalogDetach, CatalogBack, CatalogScroll, CatalogDetailScroll, CopyTest, CopyBuilding, CopyRow, CopyOption, CopySave, CopyBack, CopyScroll, CopyOptionScroll, Timeline, TimelineBack, PreviousMarker, LatestMarker, PreviousScroll, LatestScroll, RequireMarker, RemoveCheck, PlaytestRoster, PlaytestPerson, RosterScroll, StepCommand, StepRow, RunNearbyPlaytests, RunAllPlaytests, StopPlaytests, RerunPlaytest, SavePlaytest, FollowRoute, StopRoute, JumpOnMap, SaveView, RenameView, DeleteView, ConfirmDeleteView, CancelDeleteView, TreeTool, TreeRadius, TreeSpacing, TreeDensity, TreeSlope, TreeElevation, TreeKeep, TreeZones, TreeGeneratorAction, TreeSettingDown, TreeSettingUp, TreeGraphNode, TreeLeavesInput, TreeLeavesOutput, RoadMaterial, RoadSnap, RoadCurve, RoadPoint, ApplyRoad, DeleteRoad, CrossingKind, NumericTransform, NumericField, NumericMode, NumericSpace, NumericApply, NumericCancel, SelectSupportedProps, PickThrough, PickThroughRow, LockSelection, ToggleShellLock, UnlockAll, BoxSelect, BoxSelectFilter, TopView, FrontView, SideView, SceneBack, SceneForward, RenameBuilding, NumericPivot, ToggleRemoteControl, ClearRemoteLog, History, HistoryRow, TextSize, AssetCategory, AssetPack, AssetShow, AssetUsable, AssetFavorite, AssetThumbnails, CatalogTrace, CatalogOverride, CatalogSelectMembers, CatalogVariant, CatalogVariantChoice, PivotPoint, ClearPivot, MirrorCopy, MirrorAxis, MirrorApply, MirrorCancel, TerrainFalloff, TerrainStrength, TerrainLotMask, TerrainDoorways, TerrainHeightMask, TerrainLevel, TerrainMix, RoadPreset, WaterPreset, GenerationOption, GenerationWeight, NewSeed, RegionTown, RegionReach, RegionProtect, RegionApply, InteriorCheck, InteriorBack, InteriorRoom, InteriorScroll, InteriorEntrance, InteriorSetEntrance, InteriorRole, InteriorTab, InteriorPerson, InteriorPeopleScroll, InteriorJob, InteriorShiftStart, InteriorShiftEnd, PlaytestHour, PlaytestWeather, ValidateMap, ValidationBack, ValidationRescan, ValidationTab, ValidationIssue, ValidationScroll, ValidationTest, ValidationTestScroll, RunStaleTests, BakeScope, EmitterOpen, EmitterBack, EmitterColor, EmitterIntensity, EmitterReach, EmitterSchedule, EmitterSound, EmitterRadius, EmitterVolume, PreviewHour, PreviewPreset, Performance, PerformanceTab, PerformanceGroup, PerformanceScroll, TogglePanel, DungeonTool, DungeonHistory, DungeonGold, DungeonOpened, DungeonHealth, DungeonMove, DungeonDelete, DungeonPartyHere, DungeonPartyFloor, DungeonLook, DungeonCheck, DungeonIssue, DungeonIssueScroll, DungeonVisit, NumericRotation, SelectionOpen, SelectionBack, SelectionType, SelectionFloor, SelectionKeep, SelectionListed, SelectionClearFilter, SelectionSave, SelectionSet, SelectionSetAdd, SelectionSetRemove, SelectionSetRename, SelectionSetDelete, SelectionSetScroll, Measure, MaterialOpen, MaterialBack, MaterialPaint, MaterialVariant, MaterialEffect, MaterialEditEffect, PlaytestPause, PlaytestStep, PlaytestSpeed, PlaytestClock, PlaytestRestart, PlaytestSpawnPerson, PlaytestSpawnPlace, RealTimeEncounters, JumpToUser, SaveCheckpoint, AssetPackage, AssetRenameGroup, AssetPackages, AssetImport, ValidationKind, ValidationFloor, ValidationSearch, MeasureRuler, MeasureUndo, MeasureClear, DiagnosticOverlay, ScreenKey, Shortcuts, ShortcutKey, ShortcutPad, ShortcutSearch, ShortcutScroll, ShortcutReset, LogicView, LogicCommand, LogicProperty, LogicNode, LogicInput, LogicOutput, TagFolder, TagFolderBack }
 
     internal sealed class EditorButton
     {
@@ -144,6 +144,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The dungeon Floor page's tools, whose selection, chests, occupants and issues the floor plan shows, or null.
         DungeonFloorTools PlanTools;
         Rectangle PlanBounds;
+        // The drawn dungeon whose first floor shows on the plan, or null.
+        DungeonDrawing ShownDrawing;
         // The text field that receives the keyboard, framed so it stands out from selected buttons. Empty when no field has focus.
         Rectangle FocusBounds;
         bool SurfacePlan;
@@ -467,6 +469,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FooterHeight = 48;
             }
             ShownFloor = null;
+            ShownDrawing = null;
             SurfacePlan = false;
             Sidebar = Math.Clamp(Width / 4, 128, 274);
             Inspector = Math.Clamp(Width / 5, 110, 230);
@@ -2169,18 +2172,64 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Button(Left + HalfWidth + 1, 76, HalfWidth - 1, 26, EditorControls.EntrancePanel, 1, "Transform", TransformEntrance);
         }
 
-        // The dungeon seed of the selected entrance and the plan of its first floor.
+        // The dungeon of the selected entrance and the plan of its first floor.
         void LayoutEntrance(DungeonSeedEditor Entrance, int Footer)
         {
             LayoutEntranceTabs(false);
             int Left = Width - Inspector + 8;
             int Span = Inspector - 16;
+            SurfacePlan = true;
+            if (Entrance.Run.Drawing != null)
+            {
+                LayoutDrawnEntrance(Entrance, Left, Span, Footer);
+                return;
+            }
+
             Location = "Current seed  " + Entrance.CurrentSeed();
             int Bottom = SeedButtons(Entrance, Left, 138, Span);
-            SurfacePlan = true;
+            if (!Entrance.EditingSeed && !Entrance.Confirming)
+            {
+                LayoutDrawingStart(Entrance, Left, Bottom + 4, Span);
+                Bottom += 34;
+            }
+
             ShownFloor = Entrance.FirstFloor;
             HighlightCell = new Point(ShownFloor.EntryX, ShownFloor.EntryY);
             PlanBounds = new Rectangle(Left, Bottom + 36, Span, Math.Max(0, Footer - Bottom - 40));
+        }
+
+        // Draws the dungeon by hand from now on: from the floors it has, or from an empty one.
+        void LayoutDrawingStart(DungeonSeedEditor Entrance, int Left, int Top, int Span)
+        {
+            if (!Entrance.ChoosingDrawing)
+            {
+                Button(Left, Top, Span, 26, EditorControls.DrawDungeon, 0, "Draw my own dungeon", false);
+                return;
+            }
+
+            int Third = Span / 3;
+            Button(Left, Top, Third - 2, 26, EditorControls.DrawDungeon, 1, "Cancel", false);
+            Button(Left + Third, Top, Third - 2, 26, EditorControls.StartDrawing, 0, "This one", true);
+            Button(Left + Third * 2, Top, Third, 26, EditorControls.StartDrawing, 1, "Empty", true);
+            Hint = "Start from this dungeon, or from an empty floor. Opened chests and beaten creatures start over.";
+        }
+
+        void LayoutDrawnEntrance(DungeonSeedEditor Entrance, int Left, int Span, int Footer)
+        {
+            Location = "Drawn by hand, floors: " + Entrance.Run.FloorCount;
+            Button(Left, 138, Span, 26, EditorControls.OpenDrawing, 0, "Open the drawing", false);
+            if (Entrance.ChoosingDrawing)
+            {
+                ConfirmationRow(Left, 168, Span, 26, EditorControls.DrawDungeon, 1, EditorControls.ForgetDrawing, 0, "Lose the drawing");
+                Hint = "The drawing goes for good.";
+            }
+            else
+            {
+                Button(Left, 168, Span, 26, EditorControls.DrawDungeon, 0, "Back to a random dungeon", false);
+            }
+
+            ShownDrawing = Entrance.Run.Drawing;
+            PlanBounds = new Rectangle(Left, 230, Span, Math.Max(0, Footer - 234));
         }
 
         // The Transform and Arrange tabs of a multiple selection, with the arrangement buttons.
@@ -4080,6 +4129,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ShownFloor != null)
             {
                 DrawFloorPlan(Batch);
+            }
+            if (ShownDrawing != null)
+            {
+                Label(Batch, "Floor 1", PlanBounds.X, PlanBounds.Y - 24, PlanBounds.Width, Color.White);
+                int SheetSize = Math.Min(PlanBounds.Width, PlanBounds.Height);
+                new DungeonSheet(new Rectangle(PlanBounds.X, PlanBounds.Y, PlanBounds.Width, SheetSize)).DrawFloor(Batch, ShownDrawing.ListFloor[0]);
             }
             if (InspectorContent != null)
             {

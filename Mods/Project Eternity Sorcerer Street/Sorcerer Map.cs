@@ -37,6 +37,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string OnLapBonusRequirementName = "Sorcerer Street On Lap Bonus";
         public const string OtherPlayerLapBonusRequirementName = "Sorcerer Street Other Player Lap Bonus";
         public const string OnSummonedRequirementName = "Sorcerer Street On Summoned";
+        public const string OnLandCommandRequirementName = "Sorcerer Street On Land Command";
+        public const string OnDiceRolledRequirementName = "Sorcerer Street On Dice Rolled";
         public const string EventTypePlayerActionDone = "Player Action Done";
         public const string EventTypeMatchOver = "Match Over";
         public const int TurnStartOutput = 0;
@@ -136,6 +138,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private SorcererStreetCinematicScreen OpeningCinematic;
         private SorcererStreetCinematicScreen ClosingCinematic;
         private Player MatchWinner;
+        public bool CanSuspend;//False when nothing could resume the match later, so leaving it gives it up.
         public DateTime MatchStartTime;
         public bool SpokeCurtain;
         public int BoardMusicSlot;
@@ -243,6 +246,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PendingArrivalAnimationPath = string.Empty;
             ListActiveMutator = new List<BoardMutator>();
             ListPendingCreatureHPChange = new List<SpellCreatureResult>();
+            CanSuspend = true;
             SpellVisuals = new SpellVisuals(this);
             WorldAnimations = new WorldAnimationPool(this);
             QuotePortraits = new QuotePortraits(this);
@@ -1023,6 +1027,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public int GetMagicRank(Player RankedPlayer)
+        {
+            Team RankedTeam = DicTeam[RankedPlayer.TeamIndex];
+            int MagicRank = 1;
+            foreach (Team OtherTeam in DicTeam.Values)
+            {
+                if (OtherTeam.TotalMagic > RankedTeam.TotalMagic || (OtherTeam.TotalMagic == RankedTeam.TotalMagic && OtherTeam.TeamIndex < RankedTeam.TeamIndex))
+                {
+                    MagicRank++;
+                }
+            }
+
+            return MagicRank;
+        }
+
         public void UpdatePlayersRank()
         {
             List<Team> ListTeamByTotalMagic = new List<Team>(DicTeam.Values);
@@ -1509,6 +1528,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BoardCellY = BR.ReadInt32();
             float WorldZ = BR.ReadFloat();
             return GetTerrain(new Vector3(BoardCellX * TileSize.X, BoardCellY * TileSize.Y, WorldZ));
+        }
+
+        /// <summary>
+        /// Every square of the board, the ones on its platforms included.
+        /// </summary>
+        public List<TerrainSorcererStreet> GetBoardSquares()
+        {
+            List<TerrainSorcererStreet> ListBoardSquare = new List<TerrainSorcererStreet>();
+            AddSquares(ListBoardSquare, LayerManager.ListLayer);
+            foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
+            {
+                AddSquares(ListBoardSquare, ActivePlatform.PlatformMap.LayerManager.ListLayer);
+            }
+
+            return ListBoardSquare;
+        }
+
+        private static void AddSquares(List<TerrainSorcererStreet> ListBoardSquare, List<MapLayer> ListLayer)
+        {
+            foreach (MapLayer SquareLayer in ListLayer)
+            {
+                foreach (TerrainSorcererStreet Square in SquareLayer.ArrayTerrain)
+                {
+                    ListBoardSquare.Add(Square);
+                }
+            }
         }
 
         public TerrainSorcererStreet GetPlatformSquare(Vector3 WorldPosition)
@@ -2058,6 +2103,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool IsMatchOver()
         {
             return MatchWinner != null;
+        }
+
+        public Player GetMatchWinner()
+        {
+            return MatchWinner;
         }
 
         public bool IsClosingCinematicPlaying()
@@ -2733,6 +2783,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         }
 
+        public void ActivateLapBonusCreatures(Player BonusRecipient)
+        {
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            int CreatureOwnerIndex = ListPlayer.IndexOf(BonusRecipient);
+            GlobalPlayerContext.SetPlayer(CreatureOwnerIndex, BonusRecipient);
+            //An ability can remove its creature from the board.
+            List<TerrainSorcererStreet> ListOwnedTerritory = new List<TerrainSorcererStreet>(BonusRecipient.ListSummonedCreature);
+            foreach (TerrainSorcererStreet OwnedTerritory in ListOwnedTerritory)
+            {
+                CreatureCard OwnedCreature = OwnedTerritory.DefendingCreature;
+                if (OwnedCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant))
+                {
+                    continue;
+                }
+
+                Context.SetMapEffectTarget(this, OwnedCreature, CreatureOwnerIndex, OwnedTerritory, OwnedCreature, CreatureOwnerIndex);
+                Context.SkillActivation.ActivateSkill(OwnedCreature.GetAvailableActivation(OnLapBonusRequirementName));
+            }
+        }
+
         public void ActivateCreaturePlacement(TerrainSorcererStreet Territory, bool ActivateSummonEffects)
         {
             SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
@@ -2837,6 +2907,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Context.SetMapEffectTarget(this, MovedCreature, CreatureOwnerIndex, DestinationTerritory, MovedCreature, CreatureOwnerIndex);
             Context.PreviousTerrain = SourceTerritory;
             Context.SkillActivation.ActivateSkill(MovedCreature.GetAvailableActivation("Sorcerer Street On Move"));
+        }
+
+        /// <summary>
+        /// The owner of a land raised its level or changed its element with a territory command.
+        /// </summary>
+        public void ActivateLandCommand(TerrainSorcererStreet ChangedTerritory)
+        {
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            CreatureCard LandCreature = ChangedTerritory.DefendingCreature;
+            int CreatureOwnerIndex = ListPlayer.IndexOf(ChangedTerritory.PlayerOwner);
+            Context.SetMapEffectTarget(this, LandCreature, CreatureOwnerIndex, ChangedTerritory, LandCreature, CreatureOwnerIndex);
+            if (Context.SkillActivation.CanCreatureUseEffect(LandCreature))
+            {
+                Context.SkillActivation.ActivateSkill(LandCreature.GetAvailableActivation(OnLandCommandRequirementName));
+            }
+
+            if (LandCreature.Enchant != null && LandCreature.Enchant.Skill != null)
+            {
+                Context.SkillActivation.ActivateCreatureEnchant(LandCreature.Enchant, OnLandCommandRequirementName, false);
+            }
+        }
+
+        public void ActivateDiceRolled(int RollingPlayerIndex, int DiceRoll)
+        {
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            foreach (TerrainSorcererStreet CreatureTerritory in new List<TerrainSorcererStreet>(ListSummonedCreature))
+            {
+                CreatureCard BoardCreature = CreatureTerritory.DefendingCreature;
+                if (Context.SkillActivation.CanCreatureUseEffect(BoardCreature))
+                {
+                    int CreatureOwnerIndex = ListPlayer.IndexOf(CreatureTerritory.PlayerOwner);
+                    Context.SetMapEffectTarget(this, BoardCreature, CreatureOwnerIndex, CreatureTerritory, BoardCreature, RollingPlayerIndex);
+                    Context.DiceRoll = DiceRoll;
+                    Context.SkillActivation.ActivateSkill(BoardCreature.GetAvailableActivation(OnDiceRolledRequirementName));
+                }
+            }
         }
 
         public void PlaceSpellCreature(TerrainSorcererStreet Terrain, Player Owner, CreatureCard Creature, bool Summoned = false)

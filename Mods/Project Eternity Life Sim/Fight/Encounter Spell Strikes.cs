@@ -30,8 +30,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Weapon SharedAttack;
         private int Natural;
         private int NextStrikeIndex;
+        private bool HasLastStrikeHit;
         private SpellTargetChoice TargetChoice;
         private EncounterStrike StartedStrike;
+        // The weapon the empty hand of the spell user took hold of for the Strike being made. Null for none.
+        private Weapon JoinedWeapon;
         // The cast of the spell of its shield. Null when there is none to wait for.
         private EncounterSpellCast ShieldCast;
         private Stages Stage;
@@ -143,8 +146,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (StartedStrike == null)
             {
+                if (StrikeRules.NeedsPreviousHit && !HasLastStrikeHit)
+                {
+                    return SkipStrike(StrikeRules);
+                }
+
                 if (TargetChoice == null)
                 {
+                    if (Group != null)
+                    {
+                        StrikeRules.FlyingWeapon = Group.GetFlyingWeapon();
+                    }
+
                     TargetChoice = ChooseTarget(StrikeRules);
                 }
 
@@ -172,6 +185,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            ReleaseJoinedWeapon();
+            HasLastStrikeHit = !StartedStrike.IsLost() && StartedStrike.Context.Roll.Hit;
             if (StartedStrike.IsLost())
             {
                 // A Strike lost before its roll, as to a flat check, struck nothing: a spell that ends on a miss ends.
@@ -255,9 +270,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StrikeAttack = StrikeRules.GetAttack(StrikingSpell.SpellUser, SpellCastContext.LastingSpell);
             }
 
+            PlaceFreeHand(StrikeRules, StrikeAttack);
             SpellStrike MadeStrike = new SpellStrike(SpellCastContext, StrikeRules, Group, ListCombinedHit);
             StartedStrike = Fight.Strikes.StartSpellStrike(StrikingSpell.SpellUser, StrikeTarget, StrikeAttack, Natural, MadeStrike);
-            if (Group != null && StartedStrike != null)
+            if (StartedStrike == null)
+            {
+                ReleaseJoinedWeapon();
+            }
+            else if (Group != null)
             {
                 Group.Count(StartedStrike);
             }
@@ -265,6 +285,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!SpellCastContext.StrikeGroup.SharesAttackRoll)
             {
                 Natural = RandomHelper.Next(20) + 1;
+            }
+        }
+
+        // The other hand of the spell user lets go of its weapon to stay free, or takes hold of it for the Strike.
+        private void PlaceFreeHand(SpellStrikeRules StrikeRules, Weapon StrikeAttack)
+        {
+            if (StrikeRules.Grip == SpellStrikeRules.Grips.KeepsHandFree)
+            {
+                WeaponGrip.FreeHand(StrikingSpell.SpellUser);
+            }
+            else if (StrikeRules.Grip == SpellStrikeRules.Grips.FreeHandJoins)
+            {
+                JoinedWeapon = StrikeAttack;
+                WeaponGrip.JoinFreeHand(StrikingSpell.SpellUser, JoinedWeapon);
+            }
+        }
+
+        private void ReleaseJoinedWeapon()
+        {
+            if (JoinedWeapon != null)
+            {
+                WeaponGrip.ReleaseJoinedHand(StrikingSpell.SpellUser, JoinedWeapon);
+                JoinedWeapon = null;
             }
         }
 

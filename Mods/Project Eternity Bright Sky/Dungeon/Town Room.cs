@@ -105,12 +105,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The way to the Rainbow Butterfly Wood: the train, the tunnel where Polcurse waits for it, and the station of Sindain.
         /// </summary>
         public const int TrainMap = 23;
+        public const int CarriageMap = 18;
         public const int TunnelMap = 53;
         public const int SindainMap = 16;
-        private const int TrainRoofEvent = 204;
         private const int SindainVillageEvent = 209;
         private const int SindainMapEvent = 210;
-        private const float LadderBoxSize = 25f;
 
         /// <summary>
         /// Sindain, the village the party builds, the Firbits' house in it, and what a hundred years make of it: Jurak Mall, whose second map is the
@@ -206,8 +205,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int FoyerMap = 109;
         public const int IxionEngineMap = 108;
         public const int IxionGuestMap = 120;
-        private const string IxionFolder = "map/cmn/trn2";
-        private const string IxionName = "s36";
+        private const float CarCameraHeight = 120f;
+        private const float EngineCameraHeight = 60f;
+        public const string IxionFolder = "map/cmn/trn2";
+        public const string IxionName = "s36";
+
+        /// <summary>
+        /// GetLoadMapInfo: the chapters in which Ixion stands where the train stood.
+        /// </summary>
+        private const int FirstIxionChapter = 6;
+        private const int LastIxionChapter = 7;
         private const int PalaceMusic = 21;
 
         /// <summary>
@@ -218,19 +225,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int AlexandraRoomMap = 129;
 
         /// <summary>
-        /// Those of the stations who take the party away, Borneo, and the flags of the story that let the train go and that tell it left,
-        /// for every station but the last.
+        /// Those of the stations who take the party away, Borneo.
         /// </summary>
         public const int BorneoAtSindain = 8;
         public const int BorneoAtBalance = 24;
         private static readonly int[] ArrayStationMap = { SindainMap, BalanceStationMap, VeniccioStationMap, HeimRadaStationMap };
-        private static readonly int[] ArrayTrainReadyFlag = { 280, 372, 448 };
-        private static readonly int[] ArrayTrainGoneFlag = { 283, 360, 452 };
-
-        /// <summary>
-        /// The last station the game has a way on from here.
-        /// </summary>
-        private const int LastStationMap = HeimRadaStationMap;
 
         /// <summary>
         /// Who keeps the Chinese Stand of Balance Valley.
@@ -353,8 +352,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 PalmBrinksName),
             new TownRoom(SwampMap, SwampFolder, SwampName, new string[] { SwampName, "s05b" }, "SR_122", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
                 EveryEvent, "Fish Monster Swamp"),
-            new TownRoom(TrainMap, "map/s/s08", "s08", new string[] { "s08" }, "SR_300", 55, string.Empty, string.Empty, NoonHour, TrainRoofEvent,
+            new TownRoom(TrainMap, "map/s/s08", "s08", new string[] { "s08" }, "SR_300", 55, string.Empty, string.Empty, NoonHour, NoEvent,
                 "Inside of Locomotive"),
+            new TownRoom(CarriageMap, "map/s/s07", "s07", new string[] { "s07" }, "SR_300", 55, string.Empty, string.Empty, NoonHour, NoEvent,
+                "Inside of Train"),
             new TownRoom(TunnelMap, "map/s/s03", "s03", new string[] { "s03" }, "SR_222", ActionMusic.NoMusic, TrainFolder, TrainName, NoonHour, NoEvent, "Forest Tunnel"),
             new TownRoom(SindainMap, "map/s/s02", "s02", new string[] { "s02", "s02b" }, SindainAmbience, 1, TrainFolder, TrainName, NoonHour, SindainVillageEvent,
                 "Sindain Station"),
@@ -555,6 +556,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return false;
             }
 
+            if (IsStation() && Box.EventNumber == PalmBrinksRoom.TrainDoorEvent)
+            {
+                return PalmBrinksRoom.IsOpen(StoryEvents);
+            }
+
             if (PalmBrinksRoom.IsOpen(StoryEvents) && PalmBrinksRoom.IsOpenBox(MapNumber, Box))
             {
                 return true;
@@ -644,19 +650,45 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return MapNumber == SquareSceneMap && Program != WalkInEvent;
         }
 
-        public bool IsStation()
+        /// <summary>
+        /// The locomotive and the cars behind it, whose doors lead on by programs of their own.
+        /// </summary>
+        public bool IsInsideTrain()
         {
-            return Array.IndexOf(ArrayStationMap, MapNumber) >= 0;
+            return MapNumber == TrainMap || MapNumber == CarriageMap;
+        }
+
+        public bool HasPassengers()
+        {
+            return MapNumber == CarriageMap || MapNumber == IxionGuestMap;
         }
 
         /// <summary>
-        /// The story takes the train away from this station: Borneo asks whether the party leaves.
+        /// The cars where people sit and the engine of Ixion are too narrow for the camera to turn in.
         /// </summary>
-        public bool IsTrainDue(StoryEventPlayer StoryEvents)
+        public bool HasTrainCamera()
         {
-            int StationIndex = Array.IndexOf(ArrayStationMap, MapNumber);
-            return MapNumber != LastStationMap && StoryEvents.GetFlag(ArrayTrainReadyFlag[StationIndex]) != 0
-                && StoryEvents.GetFlag(ArrayTrainGoneFlag[StationIndex]) == 0;
+            return MapNumber == CarriageMap || MapNumber == IxionGuestMap || MapNumber == IxionEngineMap;
+        }
+
+        public float GetTrainCameraHeight()
+        {
+            if (MapNumber == IxionEngineMap)
+            {
+                return EngineCameraHeight;
+            }
+
+            return CarCameraHeight;
+        }
+
+        public static bool IsIxionInPlaceOfTrain(FinishedRoom Room, int Chapter)
+        {
+            return Room.AddedMapName == TrainName && Chapter >= FirstIxionChapter && Chapter <= LastIxionChapter;
+        }
+
+        public bool IsStation()
+        {
+            return Array.IndexOf(ArrayStationMap, MapNumber) >= 0;
         }
 
         /// <summary>
@@ -705,19 +737,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return GetShopStreet(MapNumber, StoryEvents);
-        }
-
-        /// <summary>
-        /// The foot of the train's ladder starts the program of the door it leads to: the player does not climb.
-        /// </summary>
-        public static GridPlacedEvent CreateLadderBox()
-        {
-            GridMapEvent LadderEvent = new GridMapEvent(TrainRoofEvent);
-            LadderEvent.IsMarked = true;
-            LadderEvent.IsConfirmStarted = true;
-            LadderEvent.Position = new Vector3(-29.016f, 36.076f, -118f);
-            LadderEvent.Scale = new Vector3(LadderBoxSize);
-            return new GridPlacedEvent(LadderEvent, LadderEvent.Local, string.Empty, 0, 0);
         }
 
         /// <summary>

@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            return Array.IndexOf(_ArrayRequiredSubtype, TargetCreature.Creature.Subtype) >= 0;
+            return Array.IndexOf(_ArrayRequiredSubtype, TargetCreature.Creature.GetCurrentSubtype(Params.GlobalContext.EffectActivationPhase)) >= 0;
         }
 
         public override BaseSkillRequirement Copy()

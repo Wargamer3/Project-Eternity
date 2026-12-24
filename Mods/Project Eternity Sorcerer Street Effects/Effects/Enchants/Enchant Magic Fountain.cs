@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Preview.ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, 0);
             }
 
-            Preview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetWaitingEffectValueForAI(Params.Map, Preview, CreateStopEffect()));
+            Preview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetWaitingEffectValueForAI(Params.Map, Preview, Preview.SpellContext.Terrain, CreateStopEffect()));
             return true;
         }
 

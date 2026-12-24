@@ -5,10 +5,10 @@ using Microsoft.Xna.Framework;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// The end of the turn of the creature taking it, then of each of its minions, whose turn ends with it: for each, its saves against its conditions and afflictions
-    /// (EncounterTurnEndSaves), what ends with its turn, then its persistent damage (EncounterPersistentDamage). Then the spells that last until the end of the turn
-    /// in progress end, a dispersed creature re-forming in a space it chooses (SpaceChoice). The next turn starts once all that this started is over, such as a spell
-    /// that asks at which creature it discharges.
+    /// The end of the turn of the creature taking it, then of each of its minions, whose turn ends with it: for each, the turns of the weapons it released
+    /// (EncounterFreedWeaponTurns), its saves against its conditions and afflictions (EncounterTurnEndSaves), what ends with its turn, then its persistent damage
+    /// (EncounterPersistentDamage). Then the spells that last until the end of the turn in progress end, a dispersed creature re-forming in a space it chooses
+    /// (SpaceChoice). The next turn starts once all that this started is over, such as a spell that asks at which creature it discharges.
     /// </summary>
     public sealed class EncounterTurnEnd : EncounterSequence
     {
@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int NextEnderIndex;
         private bool HasMinionTurnsEnded;
         private PlayerCharacter ActiveEnder;
+        private EncounterFreedWeaponTurns FreedWeaponTurns;
         private EncounterTurnEndSaves TurnEndSaves;
         private EncounterPersistentDamage PersistentDamage;
         private List<ActiveSpell> ListEndingSpell;
@@ -58,11 +59,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Fight.StartNextTurn();
         }
 
-        // The turn of the creature ends, then those of its minions. False while a save or a persistent damage waits for its reactions.
+        // The turn of the creature ends, then those of its minions. False while a released weapon fights, or while a save or a persistent damage waits for its reactions.
         private bool EndCreatureTurns()
         {
             while (true)
             {
+                if (FreedWeaponTurns != null)
+                {
+                    FreedWeaponTurns.PlayStages();
+                    if (!FreedWeaponTurns.IsComplete)
+                    {
+                        return false;
+                    }
+
+                    FreedWeaponTurns = null;
+                    TurnEndSaves = new EncounterTurnEndSaves(Fight, ActiveEnder);
+                }
+
                 if (TurnEndSaves != null)
                 {
                     TurnEndSaves.PlayStages();
@@ -99,7 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ActiveEnder = ListTurnEnder[NextEnderIndex];
                     NextEnderIndex++;
-                    TurnEndSaves = new EncounterTurnEndSaves(Fight, ActiveEnder);
+                    FreedWeaponTurns = new EncounterFreedWeaponTurns(ActiveEnder);
                 }
                 else if (!HasMinionTurnsEnded)
                 {

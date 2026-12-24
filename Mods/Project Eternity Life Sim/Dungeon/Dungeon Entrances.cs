@@ -7,7 +7,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     internal sealed class DungeonEntrances
     {
         internal readonly Dictionary<Guid, DungeonRun> DicOpen;
+        // As they were read: the seed and the number of floors, the length of the drawing and the drawing, then the floors people went to.
         readonly Dictionary<Guid, byte[]> DicSaved;
+        // Where the length of the drawing is.
+        const int DrawingPosition = sizeof(int) * 2;
 
         internal DungeonEntrances()
         {
@@ -57,13 +60,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 using BinaryReader Reader = new BinaryReader(new MemoryStream(Snapshot, false));
                 Run.Seed = Reader.ReadInt32();
-                Run.FloorCount = Reader.ReadInt32();
-                DungeonSnapshot.Read(Reader.ReadBytes(Snapshot.Length - 8), Run);
+                int FloorCount = Reader.ReadInt32();
+                int DrawingLength = Reader.ReadInt32();
+                if (DrawingLength > 0)
+                {
+                    Run.SetDrawing(new DungeonDrawing(Reader));
+                }
+
+                Run.FloorCount = FloorCount;
+                DungeonSnapshot.Read(Reader.ReadBytes(Snapshot.Length - DrawingPosition - sizeof(int) - DrawingLength), Run);
                 DicSaved.Remove(Id);
             }
             else if (!AdoptSavedRun)
             {
-                Run.Seed = BitConverter.ToInt32(Id.ToByteArray(), 0) & int.MaxValue;
+                Run.ChooseLayout(BitConverter.ToInt32(Id.ToByteArray(), 0) & int.MaxValue);
                 Run.Wing = Biomes.Wing(Area, Home);
             }
             DicOpen.Add(Id, Run);
@@ -82,12 +92,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (KeyValuePair<Guid, DungeonRun> OpenEntrance in DicOpen)
             {
                 byte[] Snapshot = DungeonSnapshot.Write(OpenEntrance.Value, IncludeOccupants);
+                byte[] ArrayDrawing = GetDrawingBytes(OpenEntrance.Value);
                 Writer.Write(OpenEntrance.Key.ToByteArray());
-                Writer.Write(Snapshot.Length + 8);
+                Writer.Write(DrawingPosition + sizeof(int) + ArrayDrawing.Length + Snapshot.Length);
                 Writer.Write(OpenEntrance.Value.Seed);
                 Writer.Write(OpenEntrance.Value.FloorCount);
+                Writer.Write(ArrayDrawing.Length);
+                Writer.Write(ArrayDrawing);
                 Writer.Write(Snapshot);
             }
+        }
+
+        // None for a generated dungeon.
+        static byte[] GetDrawingBytes(DungeonRun Run)
+        {
+            if (Run.Drawing == null)
+            {
+                return new byte[0];
+            }
+
+            using MemoryStream Stream = new MemoryStream();
+            using BinaryWriter Writer = new BinaryWriter(Stream);
+            Run.Drawing.Write(Writer);
+            Writer.Flush();
+            return Stream.ToArray();
+        }
+
+        // Older saves have no drawing. They get a length of zero, which stands for none.
+        static byte[] AddDrawingLength(byte[] Snapshot)
+        {
+            byte[] ArrayWithDrawing = new byte[Snapshot.Length + sizeof(int)];
+            Array.Copy(Snapshot, ArrayWithDrawing, DrawingPosition);
+            Array.Copy(Snapshot, DrawingPosition, ArrayWithDrawing, DrawingPosition + sizeof(int), Snapshot.Length - DrawingPosition);
+            return ArrayWithDrawing;
         }
 
         internal void OpenSaved(HouseholdState Home)
@@ -99,7 +136,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal void Read(BinaryReader Reader)
+        internal void Read(BinaryReader Reader, bool HasDrawings)
         {
             int Count = Reader.ReadInt32();
             for (int E = 0; E < Count; E++)
@@ -111,6 +148,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     throw new EndOfStreamException();
                 }
+                if (!HasDrawings)
+                {
+                    Snapshot = AddDrawingLength(Snapshot);
+                }
+
                 DicSaved.Add(Id, Snapshot);
             }
         }

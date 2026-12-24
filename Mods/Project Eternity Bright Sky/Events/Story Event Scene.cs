@@ -43,6 +43,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int NoHandle = -1;
         private const int NoCharacter = -1;
         public const int PartyCharacter = 0;
+        private const int MainWeaponCharacter = 1;
+        private const int SubWeaponCharacter = 2;
         private const int PictureCount = 8;
 
         /// <summary>
@@ -90,6 +92,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Dictionary<int, StoryEventObject> DicObjectByCharacter;
 
         /// <summary>
+        /// The weapons of the dungeon's own character. It keeps them with the motions _LOAD_MOTION gives it, for which the event makes it anew.
+        /// </summary>
+        private readonly StoryEventHeldWeapon MainWeapon;
+        private readonly StoryEventHeldWeapon SubWeapon;
+        private bool IsPartyCostumeArmed;
+
+        /// <summary>
         /// The characters that draw themselves, by their numbers; the party's own is drawn by the dungeon.
         /// </summary>
         private readonly Dictionary<int, StoryEventCharacter> DicCharacterByNumber;
@@ -132,6 +141,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Spheda = new StoryEventSpheda(Stage);
             Rain = new StoryEventRain();
             DicObjectByCharacter = new Dictionary<int, StoryEventObject>();
+            MainWeapon = new StoryEventHeldWeapon();
+            SubWeapon = new StoryEventHeldWeapon();
+            IsPartyCostumeArmed = false;
             DicCharacterByNumber = new Dictionary<int, StoryEventCharacter>();
             DicPackPathByCharacter = new Dictionary<int, string>();
             DicMemberByCharacter = new Dictionary<int, int>();
@@ -177,6 +189,63 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        public bool IsMainWeaponShown
+        {
+            get
+            {
+                return MainWeapon.IsShown;
+            }
+        }
+
+        public bool IsSubWeaponShown
+        {
+            get
+            {
+                return SubWeapon.IsShown;
+            }
+        }
+
+        /// <summary>
+        /// The dungeon's own character made anew by the event, its weapons in its hands, or null.
+        /// </summary>
+        public StoryEventObject GetArmedCostume()
+        {
+            StoryEventObject Leader = GetCharacter(PartyCharacter);
+            if (!IsPartyCostumeArmed || Leader == null || !Leader.IsActive || !Leader.IsShown || !DicCharacterByNumber.ContainsKey(PartyCharacter))
+            {
+                return null;
+            }
+
+            return Leader;
+        }
+
+        private void ShowWeapons()
+        {
+            MainWeapon.SetShown(true);
+            SubWeapon.SetShown(true);
+        }
+
+        /// <summary>
+        /// The character _EOH_SYNC_CHARA takes: 1 and 2 are the weapons until the event has a character of that number.
+        /// </summary>
+        private StoryEventObject GetHandledCharacter(int CharacterNumber)
+        {
+            if (!DicObjectByCharacter.ContainsKey(CharacterNumber))
+            {
+                if (CharacterNumber == MainWeaponCharacter)
+                {
+                    return MainWeapon;
+                }
+
+                if (CharacterNumber == SubWeaponCharacter)
+                {
+                    return SubWeapon;
+                }
+            }
+
+            return GetCharacter(CharacterNumber);
+        }
+
         /// <summary>
         /// EdEventFinish: no order left, no picture and nobody speaking. The characters stay until the script deletes them.
         /// </summary>
@@ -220,6 +289,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Spheda.Clear();
             Rain.SetFalling(false, Vector3.Zero, Vector3.Zero);
             ClearCostumes();
+            ShowWeapons();
             CurrentFolder = string.Empty;
             for (int H = 0; H < HandleCount; ++H)
             {
@@ -237,6 +307,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             BuildCostumes();
             RestorePartyCharacter();
+            ShowWeapons();
             StoryEventObject Leader = GetCharacter(PartyCharacter);
             Leader.IsActive = true;
             Leader.IsShown = true;
@@ -477,6 +548,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void LoadPack(int CharacterNumber, string PackPath)
         {
             LoadCharacter(CharacterNumber, Stage.LoadEventCharacter(PackPath));
+            if (CharacterNumber == PartyCharacter)
+            {
+                IsPartyCostumeArmed = false;
+            }
+
             DicPackPathByCharacter[CharacterNumber] = PackPath;
         }
 
@@ -485,6 +561,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicMemberByCharacter.Clear();
             DicMotionPackByCharacter.Clear();
             ListWaitingCostume.Clear();
+            IsPartyCostumeArmed = false;
         }
 
         private void RemoveCostume(int CharacterNumber)
@@ -492,6 +569,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicMemberByCharacter.Remove(CharacterNumber);
             DicMotionPackByCharacter.Remove(CharacterNumber);
             ListWaitingCostume.Remove(CharacterNumber);
+            if (CharacterNumber == PartyCharacter)
+            {
+                IsPartyCostumeArmed = false;
+            }
         }
 
         /// <summary>
@@ -503,6 +584,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListWaitingCostume.Add(CharacterNumber);
             DicMemberByCharacter[CharacterNumber] = MemberNumber;
             DicMotionPackByCharacter[CharacterNumber] = new List<string>();
+            if (CharacterNumber == PartyCharacter)
+            {
+                IsPartyCostumeArmed = false;
+            }
         }
 
         /// <summary>
@@ -513,6 +598,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (CharacterNumber == PartyCharacter && !DicMemberByCharacter.ContainsKey(PartyCharacter))
             {
                 AddCostume(PartyCharacter, Stage.GetPlayer().Character.Number);
+                IsPartyCostumeArmed = true;
             }
 
             List<string> ListPackPath;
@@ -646,7 +732,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                Stage.GetFloor().Map.SetPointLighting(Lighting, ActiveCharacter.GetDrawnWorld().Translation);
+                Stage.GetFloor().Lights.LightCharacter(Lighting, ActiveCharacter.GetDrawnWorld().Translation, true);
                 ActiveCharacter.Draw(g, gameTime, ModelEffect, View, Projection, Lighting);
             }
 
@@ -862,7 +948,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return true;
 
                 case 65: // _LOAD_CHARA_NPC(kind, stack, townsperson, character)
-                    string TownspersonPath = Stage.GetTownspersonPackPath(Machine.GetInteger(A + 2));
+                    string TownspersonPath = Stage.GetTownspersonPackPath(Machine.GetInteger(A + 2), Machine.GetInteger(A) != 0);
                     if (TownspersonPath != string.Empty)
                     {
                         LoadPack(Machine.GetInteger(A + 3), TownspersonPath);
@@ -1216,7 +1302,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             switch (Function)
             {
                 case 700: // _EOH_SYNC_CHARA(handle, character): the weapons, 1 and 2, are drawn with their holder
-                    SetHandle(Machine.GetInteger(A), GetCharacter(Machine.GetInteger(A + 1)));
+                    SetHandle(Machine.GetInteger(A), GetHandledCharacter(Machine.GetInteger(A + 1)));
                     return true;
 
                 case 725: // _EOH_SYNC_GEOSTONE(handle)
@@ -1597,6 +1683,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// _SET_FCAMERA_FOLLOW_OFS: how high over the point it follows the event's camera looks.
+        /// </summary>
+        public float GetFollowRise()
+        {
+            return Camera.FollowPointOffset.Y;
+        }
+
         private bool CallCameraFunction(MonsterScriptMachine Machine, int Function, int A, int ArgumentCount)
         {
             StoryEventNode NewNode;
@@ -1649,6 +1743,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 534: // _SET_FCAMERA_HEIGHT
                     Camera.FollowHeight = Machine.GetFloat(A);
+                    Stage.SetEventCameraHeight(Machine.GetFloat(A));
                     return true;
 
                 case 527: // _CHK_INTERSECTION_POINT(ignored, from, to, boxes[, &hit point[, &rebound]], &hit[, &ground])

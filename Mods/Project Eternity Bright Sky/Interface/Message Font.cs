@@ -1,7 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Text;
+﻿using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
@@ -30,9 +27,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// SetHalfFontWPercent(-1) keeps 0.55 for every language but Japanese.
         /// </summary>
         public const float UsualHalfWidthRate = 0.55f;
-        private const int TableHeaderSize = 8;
-        private const byte HalfWidthPadding = 0x20;
-        private const int NoGlyph = -1;
 
         /// <summary>
         /// set2DSprite_Fuchi's FUCHI_OUTLINE_THICK: the glyph in black under each of these offsets.
@@ -44,110 +38,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         };
 
         public readonly Texture2D Sheet;
-        private readonly Dictionary<int, int> DicGlyphByCode;
-        private readonly List<int> ListCodeByGlyph;
-        private readonly Encoding ShiftJis;
-        private readonly byte[] ArrayCharacterByte;
-        private readonly char[] ArrayCharacter;
-        private int HalfWidthCount;
+        private readonly MessageGlyphTable Glyphs;
 
         /// <summary>
         /// The font the import wrote. Without its picture or its table, nothing is drawn and the missing file is added to ListLoadError.
         /// </summary>
         public MessageFont(GraphicsDevice Device, List<string> ListLoadError)
         {
-            DicGlyphByCode = new Dictionary<int, int>();
-            ListCodeByGlyph = new List<int>();
-            ShiftJis = CodePagesEncodingProvider.Instance.GetEncoding(932);
-            ArrayCharacterByte = new byte[4];
-            ArrayCharacter = new char[1];
-            HalfWidthCount = 0;
             Sheet = BrightSky2Interface.LoadSheet(Device, BrightSky2Content.GetTexturePath(BrightSky2Content.InterfaceTextureFolder, BrightSky2Content.FontPicture),
                 ListLoadError);
-
-            string TablePath = BrightSky2Content.DataPath + BrightSky2Content.FontTablePath;
-            if (!File.Exists(TablePath))
-            {
-                ListLoadError.Add("Missing " + TablePath);
-                return;
-            }
-
-            ReadTable(File.ReadAllBytes(TablePath));
+            Glyphs = new MessageGlyphTable(ListLoadError);
         }
 
         /// <summary>
-        /// fonttbl: the half-width count, the first kanji, the glyph count, then each glyph's big-endian Shift-JIS code. The first glyph
-        /// that has a code keeps it (GetFontNo's search finds one).
-        /// </summary>
-        private void ReadTable(byte[] ArrayTable)
-        {
-            HalfWidthCount = BitConverter.ToUInt16(ArrayTable, 0);
-            int GlyphCount = BitConverter.ToUInt16(ArrayTable, 4);
-            for (int G = 0; G < GlyphCount && TableHeaderSize + G * 2 + 1 < ArrayTable.Length; ++G)
-            {
-                int Code = (ArrayTable[TableHeaderSize + G * 2] << 8) | ArrayTable[TableHeaderSize + G * 2 + 1];
-                ListCodeByGlyph.Add(Code);
-                if (!DicGlyphByCode.ContainsKey(Code))
-                {
-                    DicGlyphByCode.Add(Code, G);
-                }
-            }
-        }
-
-        /// <summary>
-        /// The character a glyph of a message (.mes) draws, by its code in the table, or the empty text when the table has no such glyph.
+        /// The character a glyph of a message (.mes) draws, or the empty text when the font has no such glyph.
         /// </summary>
         public string GetGlyphText(int Glyph)
         {
-            if (Glyph < 0 || Glyph >= ListCodeByGlyph.Count)
-            {
-                return string.Empty;
-            }
-
-            int Code = ListCodeByGlyph[Glyph];
-            ArrayCharacterByte[0] = (byte)(Code >> 8);
-            if ((Code & 0xFF) == HalfWidthPadding)
-            {
-                return ShiftJis.GetString(ArrayCharacterByte, 0, 1);
-            }
-
-            ArrayCharacterByte[1] = (byte)(Code & 0xFF);
-            return ShiftJis.GetString(ArrayCharacterByte, 0, 2);
-        }
-
-        /// <summary>
-        /// GetHalfFontNo or GetFontNo: the glyph of a character, by its Shift-JIS code (a single byte padded with a space), or NoGlyph.
-        /// </summary>
-        private int GetGlyph(char Character)
-        {
-            ArrayCharacter[0] = Character;
-            int ByteCount = ShiftJis.GetBytes(ArrayCharacter, 0, 1, ArrayCharacterByte, 0);
-            int Code;
-            if (ByteCount == 1)
-            {
-                Code = (ArrayCharacterByte[0] << 8) | HalfWidthPadding;
-            }
-            else if (ByteCount == 2)
-            {
-                Code = (ArrayCharacterByte[0] << 8) | ArrayCharacterByte[1];
-            }
-            else
-            {
-                return NoGlyph;
-            }
-
-            int Glyph;
-            if (DicGlyphByCode.TryGetValue(Code, out Glyph))
-            {
-                return Glyph;
-            }
-
-            return NoGlyph;
-        }
-
-        private bool IsHalfWidth(int Glyph)
-        {
-            return Glyph >= 0 && Glyph < HalfWidthCount;
+            return Glyphs.GetGlyphText(Glyph);
         }
 
         /// <summary>
@@ -155,7 +63,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private int GetAdvance(char Character, int Glyph, float HalfWidthRate)
         {
-            if (!IsHalfWidth(Glyph))
+            if (!Glyphs.IsHalfWidth(Glyph))
             {
                 return FontWidth;
             }
@@ -181,7 +89,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int Width = 0;
             for (int C = 0; C < Text.Length; ++C)
             {
-                Width += GetAdvance(Text[C], GetGlyph(Text[C]), HalfWidthRate);
+                Width += GetAdvance(Text[C], Glyphs.GetGlyph(Text[C]), HalfWidthRate);
             }
 
             return Width;
@@ -220,11 +128,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int PenX = X;
             for (int C = 0; C < Text.Length; ++C)
             {
-                int Glyph = GetGlyph(Text[C]);
-                if (Glyph != NoGlyph)
+                int Glyph = Glyphs.GetGlyph(Text[C]);
+                if (Glyph != MessageGlyphTable.NoGlyph)
                 {
                     Rectangle Source = new Rectangle((Glyph % GlyphsPerRow) * CellWidth, (Glyph / GlyphsPerRow) * CellHeight, CellWidth, CellHeight);
-                    if (IsHalfWidth(Glyph))
+                    if (Glyphs.IsHalfWidth(Glyph))
                     {
                         Source.Width = CellWidth / 2;
                     }

@@ -10,6 +10,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public class Spellcast
     {
+        // How close to its master a companion stands to come along with its teleportation.
+        private const int CompanionFeet = 5;
+
         readonly Skirmish Field;
 
         public Spellcast(Skirmish Field)
@@ -77,8 +80,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// The damage is rolled once and each creature rolls its own save against it. It also reaches the sections of the barriers and the squares of the zones in the
         /// area, except those of the lasting spell the cast raised. DicContextByCreature: what the spell does besides to some of the creatures, prepared for each.
         /// </summary>
-        public EncounterSequence CastSaveArea(PlayerCharacter SpellUser, string SpellName, IReadOnlyList<string> ListSpellTraitPath, string Save, int SaveDifficulty, SpellDamageArea DamageArea,
-            List<PlayerCharacter> ListAreaTarget, List<DamagePacket> ListSaveDamage, List<RollCondition> ListSaveCondition, SpellOutcomeRules Outcome,
+        public EncounterSequence CastSaveArea(PlayerCharacter SpellUser, CombatLogLine OpeningLine, string SpellName, IReadOnlyList<string> ListSpellTraitPath, string Save,
+            int SaveDifficulty, SpellDamageArea DamageArea, List<PlayerCharacter> ListAreaTarget, List<DamagePacket> ListSaveDamage, List<RollCondition> ListSaveCondition, SpellOutcomeRules Outcome,
             Dictionary<PlayerCharacter, LifeSimSpellCastContext> DicContextByCreature, int Natural)
         {
             Field.LastDegree = null;
@@ -91,7 +94,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Dictionary<string, int> DicAreaDamage = RollSpellSaveDamage(Roll);
             BarrierAreaDamage.DamageSectionsInArea(Field, SpellName, DamageArea, DicAreaDamage, Outcome.SourceSpell);
             SpellZoneClearing.DamageSquaresInArea(Field, SpellName, DamageArea, DicAreaDamage, Outcome.SourceSpell);
-            EncounterSpellAreaSaves AreaSaves = new EncounterSpellAreaSaves(Field, SpellUser, SpellName, Roll, DamageArea, DicAreaDamage, ListAreaTarget,
+            EncounterSpellAreaSaves AreaSaves = new EncounterSpellAreaSaves(Field, SpellUser, OpeningLine, SpellName, Roll, DamageArea, DicAreaDamage, ListAreaTarget,
                 CreateCreatureRolls(Roll, DicAreaDamage, DicContextByCreature), Natural);
             Field.StartSequence(AreaSaves, SpellUser);
             return AreaSaves;
@@ -100,8 +103,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <summary>
         /// Casts a spell at several creatures that each save against it. The damage is rolled once, and each target needs the flat check against its concealment.
         /// </summary>
-        public EncounterSequence CastSaveTargets(PlayerCharacter SpellUser, string SpellName, IReadOnlyList<string> ListSpellTraitPath, string Save, int SaveDifficulty, List<PlayerCharacter> ListTarget,
-            List<DamagePacket> ListSaveDamage, List<RollCondition> ListSaveCondition, SpellOutcomeRules Outcome, Dictionary<PlayerCharacter, LifeSimSpellCastContext> DicContextByCreature,
+        public EncounterSequence CastSaveTargets(PlayerCharacter SpellUser, CombatLogLine OpeningLine, string SpellName, IReadOnlyList<string> ListSpellTraitPath, string Save,
+            int SaveDifficulty, List<PlayerCharacter> ListTarget, List<DamagePacket> ListSaveDamage, List<RollCondition> ListSaveCondition, SpellOutcomeRules Outcome, Dictionary<PlayerCharacter, LifeSimSpellCastContext> DicContextByCreature,
             int Natural)
         {
             Field.LastDegree = null;
@@ -109,7 +112,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeRoll Roll = CreateSaveRoll(SpellUser, ListSpellTraitPath, Save, SaveDifficulty, ListSaveDamage, ListSaveCondition);
             Roll.TakeSpellOutcome(Outcome);
             Dictionary<string, int> DicDamage = RollSpellSaveDamage(Roll);
-            EncounterSpellAreaSaves TargetSaves = new EncounterSpellAreaSaves(Field, SpellUser, SpellName, Roll, null, DicDamage, ListTarget,
+            EncounterSpellAreaSaves TargetSaves = new EncounterSpellAreaSaves(Field, SpellUser, OpeningLine, SpellName, Roll, null, DicDamage, ListTarget,
                 CreateCreatureRolls(Roll, DicDamage, DicContextByCreature), Natural);
             Field.StartSequence(TargetSaves, SpellUser);
             return TargetSaves;
@@ -165,12 +168,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
-            if (AttackingBarrier == null && !OverworldEncounter.IsWithinRange(SpellUser, Target, RangeFeet))
+            if (AttackingBarrier == null && !OverworldEncounter.IsWithinRange(Outcome.GetOrigin(SpellUser), Target, RangeFeet))
             {
                 Field.LastResult = "Out of reach.";
                 return null;
             }
 
+            string IgnoredTraitName = EffectImmunity.GetIgnoredTraitName(Target, ListSpellTraitPath, ListAttackDamage);
+            if (IgnoredTraitName.Length > 0 && !AtGuessedSpace)
+            {
+                Field.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" used ").AddAction(SpellName).AddText(" on ").AddCombatant(Target).AddText("."));
+                EffectImmunity.ReportIgnoredEffect(Field, Target, IgnoredTraitName);
+                SpellUser.Combat.CountAttack(Target);
+                return null;
+            }
+
+            StrikeRoll Roll = CreateSpellAttackRoll(SpellUser, ListAttackDamage, ListAttackCondition, Outcome, StrikesAlreadyMade, ListSpellTraitPath);
+            // A spell attack of touch range is a melee attack, and any other a ranged one.
+            EncounterSpellAttack SpellAttack = new EncounterSpellAttack(Field, SpellUser, Target, Roll, SpellAttackBonus, Natural, AtGuessedSpace, SpellName,
+                RangeFeet > 5f && !Outcome.AttacksInMelee, AttackingBarrier);
+            Field.StartSequence(SpellAttack, SpellUser);
+            return SpellAttack;
+        }
+
+        private static StrikeRoll CreateSpellAttackRoll(PlayerCharacter SpellUser, List<DamagePacket> ListAttackDamage, List<RollCondition> ListAttackCondition, SpellOutcomeRules Outcome,
+            int StrikesAlreadyMade, IReadOnlyList<string> ListSpellTraitPath)
+        {
             StrikeRoll Roll = new StrikeRoll();
             Roll.Who = SpellUser;
             Roll.IsMagical = true;
@@ -179,11 +202,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.Conditions.AddRange(ListAttackCondition);
             Roll.ListSpellTraitPath.AddRange(ListSpellTraitPath);
             Roll.TakeSpellOutcome(Outcome);
-            // A spell attack of touch range is a melee attack, and any other a ranged one.
-            EncounterSpellAttack SpellAttack = new EncounterSpellAttack(Field, SpellUser, Target, Roll, SpellAttackBonus, Natural, AtGuessedSpace, SpellName,
-                RangeFeet > 5f && !Outcome.AttacksInMelee, AttackingBarrier);
-            Field.StartSequence(SpellAttack, SpellUser);
-            return SpellAttack;
+            return Roll;
+        }
+
+        // The ranged attack of a creature that sends back at its attacker the spell whose attack missed it: it does what the attack of the spell would have done.
+        public EncounterSpellAttack CreateReturnedSpellAttack(PlayerCharacter ReturningCreature, PlayerCharacter Attacker, StrikeRoll MissedRoll, int AttackBonus)
+        {
+            SpellOutcomeRules Outcome = MissedRoll.SpellOutcome.Copy();
+            Outcome.CastingSpell = null;
+            Outcome.AttacksInMelee = false;
+            StrikeRoll Roll = CreateSpellAttackRoll(ReturningCreature, MissedRoll.Packets, MissedRoll.Conditions, Outcome, 0, MissedRoll.ListSpellTraitPath);
+            return new EncounterSpellAttack(Field, ReturningCreature, Attacker, Roll, AttackBonus, RandomHelper.Next(20) + 1, false, Outcome.SourceSpell.CastSpell.Name, true, null);
         }
 
         /// <summary>
@@ -191,10 +220,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         /// <summary>
         /// Casts a spell that deals its damage without an attack roll or a save, such as Force Barrage. Each damage type is rolled and resisted once,
-        /// once the creatures of the fight were asked about it (EncounterAutomaticDamage).
+        /// once the creatures of the fight were asked about it (EncounterAutomaticDamage). DealsAreaDamage: the target takes it for being in the area of the spell.
         /// </summary>
         public EncounterSequence CastAutomaticDamage(PlayerCharacter SpellUser, PlayerCharacter Target, string SpellName, IReadOnlyList<string> ListSpellTraitPath, CombatLogLine OpeningLine,
-            List<DamagePacket> ListDamage)
+            List<DamagePacket> ListDamage, bool DealsAreaDamage)
         {
             Field.LastDegree = null;
             Field.LastDamage = 0;
@@ -206,8 +235,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             StrikeRoll AutomaticRoll = CreateAutomaticDamageRoll();
             AutomaticRoll.ListSpellTraitPath.AddRange(ListSpellTraitPath);
+            AutomaticRoll.SpellOutcome.DealsAreaDamage = DealsAreaDamage;
             EncounterAutomaticDamage AutomaticDamage = new EncounterAutomaticDamage(Field, SpellUser, Target, SpellName, OpeningLine,
-                FightRoll.RollDamageByType(ListDamage, SpellUser.ActiveSpells.GetBonus("Status", "Damage")), Nonlethal, AutomaticRoll);
+                FightRoll.RollDamageByType(ListDamage, SpellUser.ActiveSpells.GetBonus("Status", "Damage") - ConditionRules.GetStatusPenaltyAgainst(SpellUser, Target, "Damage")), Nonlethal,
+                AutomaticRoll);
             Field.StartSequence(AutomaticDamage, SpellUser);
             return AutomaticDamage;
         }
@@ -257,13 +288,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DamageReactions Reactions)
         {
             int TotalDamage = FightRoll.ApplyDamageDefenses(Target, DicDamageByType, DamageRoll, Reactions, 0);
-            TotalDamage = Field.OfferBlock(Target, TotalDamage, null, new BlockedHit(DicDamageByType, false, false, new List<string>()));
+            TotalDamage = Reactions.BlockDamage(Field, Target, TotalDamage, null, new BlockedHit(DicDamageByType, false, false, new List<string>()));
             TotalDamage = Reactions.ReduceDamage(Field, Target, TotalDamage);
             TotalDamage = Reactions.RedirectDamage(Field, Target, TotalDamage);
             TotalDamage = Reactions.Hurt(Field, new HurtEvent(Target, null, TotalDamage, Nonlethal, 1, 1, true, false));
             Field.LastDamage = TotalDamage;
             Field.Report(OpeningLine);
             Field.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" was hit for ").AddNumber(TotalDamage).AddText(" damage, ").AddNumber(Target.CurrentHP).AddText(" HP left."));
+            Reactions.ReportDefenses(Field, Target);
             return TotalDamage;
         }
 
@@ -458,7 +490,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return IsSpaceFree(Destination, CombatFrame.FrameOf(SpellUser), Mover);
+            MapInfo Frame = CombatFrame.FrameOf(SpellUser);
+            return IsSpaceFree(Destination, Frame, Mover) && LandingSpace.IsOnGround(Mover, CombatFrame.PointForCreature(Mover, Destination, Frame));
         }
 
         // True when the chooser can take the space at the point, in the frame of its chunk: within the distance of the choice's origin, free of other creatures,
@@ -604,20 +637,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            List<PlayerCharacter> ListCarriedCompanion = GetCarriedCompanions(SpellUser, Teleport);
             PlayerCharacter Mover = SpellUser;
             if (Teleport.Mover == SpellTeleport.Movers.Target)
             {
                 Mover = Target;
             }
 
-            if (!HasDestination || !CanTeleportTo(SpellUser, Mover, Destination, RangeFeet)
-                || !Mover.Movement.TeleportThroughSolids(CombatFrame.PointForCreature(Mover, Destination, CombatFrame.FrameOf(SpellUser)), RangeFeet))
+            if (!HasDestination || !CanTeleportTo(SpellUser, Mover, Destination, RangeFeet))
             {
                 Field.ReportOutcome(new CombatLogLine().AddText("The teleportation fails: the destination cannot be reached."));
                 return;
             }
 
+            Mover.Movement.PlaceAt(LandingSpace.GetRestingPlace(Mover, CombatFrame.PointForCreature(Mover, Destination, CombatFrame.FrameOf(SpellUser))));
             Field.ReportOutcome(new CombatLogLine().AddCombatant(Mover).AddText(" teleports."));
+            foreach (PlayerCharacter CarriedCompanion in ListCarriedCompanion)
+            {
+                BringBeside(SpellUser, CarriedCompanion);
+            }
+        }
+
+        // The companions beside their master that its teleportation takes along.
+        private List<PlayerCharacter> GetCarriedCompanions(PlayerCharacter SpellUser, SpellTeleport Teleport)
+        {
+            List<PlayerCharacter> ListCarriedCompanion = new List<PlayerCharacter>();
+            foreach (PlayerCharacter Combatant in Field.Bodies)
+            {
+                if (Teleport.BringsCompanion && Combatant.Combat.Owner == SpellUser && !Combatant.Combat.Dead && OverworldEncounter.IsWithinRange(SpellUser, Combatant, CompanionFeet))
+                {
+                    ListCarriedCompanion.Add(Combatant);
+                }
+            }
+
+            return ListCarriedCompanion;
+        }
+
+        private void BringBeside(PlayerCharacter SpellUser, PlayerCharacter Companion)
+        {
+            Vector3 Place;
+            if (GetSummonPosition(SpellUser, CompanionFeet * 2, out Place))
+            {
+                Companion.Movement.PlaceAt(CombatFrame.PointForCreature(Companion, Place, CombatFrame.FrameOf(SpellUser)));
+                Field.ReportOutcome(new CombatLogLine().AddCombatant(Companion).AddText(" comes along."));
+            }
         }
 
         public void SwapPlaces(PlayerCharacter SpellUser, PlayerCharacter Target)
@@ -820,6 +883,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EffectStatusPenalty = Math.Max(EffectStatusPenalty, Roll.SpellOutcome.SaveStatusPenalty);
 
             int Bonus = Target.Combat.GetSaveModifier(Roll.Save, EffectStatusPenalty) + Roll.SpellOutcome.GetAlternativeSkillBonus(Target, Roll.Save);
+            Bonus += TakenCover.GetSaveBonus(SpellUser, Target, Roll.Save, Roll.SpellOutcome.Area);
             // A spell a creature saves against only once keeps the result of that save.
             if (Roll.SpellOutcome.SourceSpell.HasSaveDegree(Target))
             {
@@ -847,10 +911,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         /// <summary>
         /// The damage a spell's save deals to a creature by type at the degree of its result, before its defenses: what the reactions to that damage are asked about.
+        /// A penalty the spell user has against that creature alone lowers the damage rolled for every creature.
         /// </summary>
-        public Dictionary<string, int> GetSavedDamageByType(StrikeRoll Roll, SavingThrowResult SaveResult, Dictionary<string, int> DicDamageByType)
+        public Dictionary<string, int> GetSavedDamageByType(StrikeRoll Roll, SavingThrowResult SaveResult, Dictionary<string, int> DicDamageByType, PlayerCharacter Target)
         {
-            return FightRoll.GetSavedDamageByType(Roll, DicDamageByType, SaveResult);
+            Dictionary<string, int> DicDamageAgainstTarget = new Dictionary<string, int>(DicDamageByType);
+            FightRoll.LowerDamage(DicDamageAgainstTarget, ConditionRules.GetStatusPenaltyAgainst(Roll.Who, Target, "Damage"));
+            return FightRoll.GetSavedDamageByType(Roll, DicDamageAgainstTarget, SaveResult);
         }
 
         /// <summary>
@@ -897,7 +964,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DamageReactions Reactions)
         {
             SavingThrowResult SaveResult = SpellSave.GetResult();
-            Dictionary<string, int> DicSharedDamage = GetSavedDamageByType(Roll, SaveResult, DicDamageByType);
+            Dictionary<string, int> DicSharedDamage = GetSavedDamageByType(Roll, SaveResult, DicDamageByType, SharingCreature);
             int Damage = FightRoll.ApplyDamageDefenses(SharingCreature, DicSharedDamage, Roll, Reactions, 0);
             Field.ReportOutcome(new CombatLogLine().AddCombatant(SharingCreature).AddText(" shares ").AddCombatant(SpellSave.Defender).AddText("'s outcome."));
             return ApplySave(SpellUser, SharingCreature, SharingCreature, Roll, SaveResult.Degree, Damage, IsSaveDamageNonlethal(Roll), Reactions);
@@ -920,7 +987,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int ApplySave(PlayerCharacter SpellUser, PlayerCharacter Target, PlayerCharacter AffectedCreature, StrikeRoll Roll, StrikeDegree Degree, int Damage, bool Nonlethal,
             DamageReactions Reactions)
         {
-            Damage = Field.OfferBlock(Target, Damage, SpellUser, BlockedHit.FromSpellRoll(Roll, false, false));
+            Damage = Reactions.BlockDamage(Field, Target, Damage, SpellUser, BlockedHit.FromSpellRoll(Roll, false, false));
             Damage = Reactions.ReduceDamage(Field, Target, Damage);
             Damage = Reactions.RedirectDamage(Field, Target, Damage);
             if (Target != SpellUser)
@@ -953,6 +1020,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SaveLine.AddText(", took ").AddNumber(Damage).AddText(" damage");
             }
             Field.ReportOutcome(SaveLine.AddText("."));
+            Reactions.ReportDefenses(Field, Target);
             if (Damage > 0)
             {
                 ConditionRules.SickenOnDamagingSource(SpellUser, AffectedCreature);

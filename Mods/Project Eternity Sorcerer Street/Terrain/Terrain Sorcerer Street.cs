@@ -178,6 +178,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 && !DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).InvasionProtection;
         }
 
+        /// <summary>
+        /// Whether spells cannot change the element of the land.
+        /// </summary>
+        public bool IsElementProtected(GlobalCreatureAbilities GlobalAbilities)
+        {
+            return GlobalAbilities.ProtectTerritoryElement
+                || (DefendingCreature != null && DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LandElementLock);
+        }
+
         public void UpdateValue(int ChainLevel, CreatureCard Defender)
         {
             CurrentToll = CalculateToll(ChainLevel, LandLevel, Defender);

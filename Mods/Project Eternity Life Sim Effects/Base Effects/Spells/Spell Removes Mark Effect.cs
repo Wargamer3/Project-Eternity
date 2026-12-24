@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.Outcome.TimedOutcome.ListMark.Add(new SpellCreatureMark(_When, _GoesToSpellUser, SpellClock.ClockEnds.SpellEnd, 1, _MarkName, true, false));
+            Params.SpellCastContext.Outcome.TimedOutcome.ListMark.Add(new SpellCreatureMark(_When, _GoesToSpellUser, SpellClock.ClockEnds.SpellEnd, 1, _MarkName, true, false, null));
             return "Mark removed";
         }
 

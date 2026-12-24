@@ -1,9 +1,10 @@
+using System;
 using System.IO;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The spell needs one target on the side of its user and one on the other side, as an ally and the enemy it is warded against. With 2 targets.
+    // The spell needs one target on the side of its user and one on the other side, as an ally and the enemy it is warded against: it has 2 targets.
     public sealed class SpellTargetsBothSidesEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Spell Targets Both Sides";
@@ -34,6 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             Params.SpellCastContext.TargetsBothSides = true;
+            Params.SpellCastContext.MaxTargets = Math.Max(2, Params.SpellCastContext.MaxTargets);
             return "One target on each side";
         }
 

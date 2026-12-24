@@ -441,11 +441,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ThrowAwayMessage = 176;
 
         /// <summary>
-        /// The least a fog hides of what is far for it to be drawn.
-        /// </summary>
-        private const float LightestFogShare = 0.1f;
-
-        /// <summary>
         /// The lock-on diamond and the red mark are unlit with their frame colour at 255 on the PS2's 128 scale (MG_FRAME_ATTR_COLOR).
         /// </summary>
         private const float LockOnModelColor = 255f;
@@ -482,6 +477,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Dictionary<string, DungeonCollisionMesh> DicMeshByPath;
         private readonly Random GameRandom;
         private readonly DungeonLighting Lighting;
+
+        /// <summary>
+        /// The light of the map on its treasure boxes.
+        /// </summary>
+        private readonly DungeonLighting BoxLighting;
+        private GridFireEffect Fires;
         private DungeonShadows Shadows;
 
         /// <summary>
@@ -527,6 +528,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The pages of the item menu: Max, Monica, the ridepod and the monster form.
         /// </summary>
         private const int PageCount = 4;
+
+        /// <summary>
+        /// How long an item used in the menu colours the member or the weapon of the lens, and the items that do it whoever they are used on.
+        /// </summary>
+        private const int ItemGlowTicks = 45;
+        private const int RepairGlowTicks = 41;
+        private static readonly int[] ArrayPartyGlowItem = { DarkCloud2ItemTable.ItemDoublePudding, DarkCloud2ItemTable.ItemResurrectionPowder,
+            DarkCloud2ItemTable.ItemBoiledFish, DarkCloud2ItemTable.ItemMellowBanana };
+
+        /// <summary>
+        /// GetMainCharaModelName keeps a weapon's model number within 0 to 3.
+        /// </summary>
+        private const int HighestWeaponActionCode = 3;
         private readonly Dictionary<string, List<Weapon>> DicBuildUpTarget;
         private ActionPartyMember ActiveMember;
 
@@ -535,6 +549,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private ActionPartyMember MenuMember;
         private ItemMenuStage LensStage;
+        private ItemUseEffects UseEffects;
+
+        /// <summary>
+        /// The effects around the member of the lens, while the ones of the floor are stopped.
+        /// </summary>
+        private readonly ActionEffects LensEffects;
         private Weapon MainWeapon;
         private Weapon SubWeapon;
         private CharacterModel MainWeaponModel;
@@ -623,7 +643,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// treasure box.
         /// </summary>
         private enum FloorEventSteps { None, FallenNotice, FallenFade, MonsterTalk, FishRace, TrainBattle, CircleRefused, CircleCoin, Treasure, FloorClearWait, FloorClearScene,
-            FloorNotice, LeaveNotice, SphedaAsk, Story, VillageEdit, VillageHouse, HouseDoor, TownBox, StationChoice, BookNotice }
+            FloorNotice, LeaveNotice, SphedaAsk, Story, VillageEdit, VillageHouse, HouseDoor, TownBox, BookNotice }
 
         /// <summary>
         /// Program 1120's coin: it spins until the button (or 300 frames), slows to a face, may be turned once more, then shows its face and what
@@ -728,6 +748,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private double TankRefreshTime;
         private DarkCloud2PartyGoods PartyGoods;
         private const int ShopMusic = 50;
+
+        /// <summary>
+        /// The music of the menus the title opens (TITLE_MODE_MENU).
+        /// </summary>
+        private const int TitleMenuMusic = 48;
         private const string HimarraEventBox = "e277";
         private int AllyHealTicks;
 
@@ -817,6 +842,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float CrossfadeTimeLeft;
         private float CrossfadeTime;
         private RenderTarget2D CrossfadeTarget;
+
+        /// <summary>
+        /// The target the scene is drawn into while the last picture dissolves over it.
+        /// </summary>
+        private RenderTarget2D DissolvedTarget;
 
         /// <summary>
         /// The target the screen is being drawn into, whose picture the water of the village bends; null while it goes straight to the screen.
@@ -921,6 +951,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const Keys HelpKey = Keys.H;
 
         /// <summary>
+        /// R2 of the game: the view from the character's eye.
+        /// </summary>
+        private const Keys EyeKey = Keys.T;
+
+        /// <summary>
         /// The programs that explain something the first time it happens, and the flags that tell they did (IsEventRun): the random stones, a level of a
         /// weapon, the Ridepod's wheels, and Monica's magic sword. The stones' program sets its flag itself.
         /// </summary>
@@ -996,7 +1031,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The save menu, opened by a save point, by the player's key or by the title's Continue, and the title's menu, null once the game runs.
         /// </summary>
         private BrightSky2SaveMenu SaveMenu;
+        private readonly bool IsBackToTitle;
         private BrightSky2StartMenu StartMenu;
+        private DarkCloud2ClothesMenu ClothesMenu;
+
+        /// <summary>
+        /// Monica wears at the castle what was chosen for her, and not the clothes of a princess.
+        /// </summary>
+        private bool AreMonicaClothesChosen;
+
+        /// <summary>
+        /// The party is in the clothes of the end of the story (GetItemFileName), from the place built after its flag was set.
+        /// </summary>
+        private bool AreLateClothesWorn;
         private MessageWindow MenuWindow;
         private SavePoint MapSavePoint;
 
@@ -1041,6 +1088,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private GridFixedCamera ActiveFixedCamera;
         private int FixedCameraAge;
         private GridSky Sky;
+        private GridLensFlare LensFlare;
+        private GridDepthBlur DepthBlur;
+
+        /// <summary>
+        /// The pictures of the characters and the monsters that move by themselves.
+        /// </summary>
+        private ModelMovingPictures MovingPictures;
         private readonly List<GridMapCharacter> ListMapCharacter;
         private float EventHour;
         private int HourTicks;
@@ -1049,6 +1103,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The map of the town a story event asked for, the program the place it asked for starts with, and the program of the place the party is in.
         /// </summary>
         private TownRoom PendingTownRoom;
+
+        /// <summary>
+        /// The party comes to a map from an event, which may have put it where it then stands there.
+        /// </summary>
+        private bool IsPlaceKept;
         private GridDungeon PendingDungeon;
 
         /// <summary>
@@ -1073,6 +1132,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private GridPlacedEvent StoryBox;
         private Dictionary<string, Texture2D> DicEventPictureByName;
         private Vector3 SavedCameraTarget;
+        private float SavedCameraHeight;
         private readonly List<Vector3> ListGiftMarkPosition;
 
         /// <summary>
@@ -1082,13 +1142,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly ActionRidepodVoice RidepodVoice;
 
         public BrightSky2Screen()
+            : this(false)
         {
+        }
+
+        /// <summary>
+        /// The title again, without who made the game before it.
+        /// </summary>
+        private BrightSky2Screen(bool IsBackToTitle)
+        {
+            this.IsBackToTitle = IsBackToTitle;
             ListLoadError = new List<string>();
             DicFloorModelByPath = new Dictionary<string, Animated3DModel>();
             DicMapTexturesByPath = new Dictionary<string, GridMapTextures>();
             DicMeshByPath = new Dictionary<string, DungeonCollisionMesh>();
             GameRandom = new Random();
             Lighting = new DungeonLighting();
+            BoxLighting = new DungeonLighting();
             DicShadowByModel = new Dictionary<CharacterModel, ActionShadow>();
             Lighting.Ambient = new Vector3(CharacterModel.FullIntensity, CharacterModel.FullIntensity, CharacterModel.FullIntensity);
             PlayerInput = new ActionCharacterInput();
@@ -1107,6 +1177,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicMonsterScriptByPath = new Dictionary<string, MonsterScript>();
             Effects = new ActionEffects(Monsters.Primitives, DicMonsterModelByPath, DicMonsterScriptByPath);
             Effects.Monsters = Monsters;
+            LensEffects = new ActionEffects(Monsters.Primitives, DicMonsterModelByPath, DicMonsterScriptByPath);
+            LensEffects.Monsters = Monsters;
             Monsters.Effects = Effects;
             Sounds = new ActionSounds();
             BattleEffects = new ActionBattleEffects(GameRandom);
@@ -1115,6 +1187,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Monsters.BattleSoundBank = BattleSoundBank;
             Effects.Sounds = Sounds;
             Effects.BattleSoundBank = BattleSoundBank;
+            LensEffects.Sounds = Sounds;
+            LensEffects.BattleSoundBank = BattleSoundBank;
             ListFloorMonster = new List<int>();
             ListFloorMonsterParam = new List<int>();
             DicMonsterTalkByParam = new Dictionary<int, string>();
@@ -1171,6 +1245,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CrossfadeTimeLeft = 0f;
             CrossfadeTime = CrossfadeFrames * ScriptFrameSeconds;
             CrossfadeTarget = null;
+            DissolvedTarget = null;
+            LensFlare = null;
+            DepthBlur = null;
+            MovingPictures = null;
             ActiveScreenTarget = null;
             TreasureRandom = new Random();
             TreasureBoxes = new ActionTreasureBoxes();
@@ -1180,7 +1258,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             RedMarkAngle = 0f;
             ActiveTownRoom = null;
             LeftMapNumber = 0;
-            ListVillage = VillagePlace.CreateVillages();
+            ListVillage = VillagePlace.CreateVillages(ListLoadError);
             ActiveVillage = ListVillage[VillagePlace.SindainNumber];
             DicMadePartCount = new Dictionary<int, int>();
             ListStation = new List<TrainStop>();
@@ -1203,6 +1281,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Memo = null;
             PartyGoods = null;
             StartMenu = null;
+            ClothesMenu = null;
+            AreMonicaClothesChosen = false;
+            AreLateClothesWorn = false;
             MapSavePoint = null;
             PlaySeconds = 0;
             Clock = new WorldClock();
@@ -1248,6 +1329,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             HudInterface = new BrightSky2Interface(GraphicsDevice, ListLoadError);
             Monsters.SparePictures = new MonsterSparePictures(GraphicsDevice, ListLoadError);
+            MovingPictures = new ModelMovingPictures(GraphicsDevice);
+            LensFlare = new GridLensFlare(GraphicsDevice);
+            DepthBlur = new GridDepthBlur(GraphicsDevice);
             Monsters.Bag = Bag;
             Monsters.ItemTable = ItemTable;
             ActiveItems = new DarkCloud2ActiveItems(Bag, ItemTable);
@@ -1276,11 +1360,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicEventPictureByName = new Dictionary<string, Texture2D>();
             PendingFloor = NoFloor;
             PendingTownRoom = null;
+            IsPlaceKept = false;
             PendingDungeon = Dungeon;
             ListEventItem = new List<int>();
             IsEventItemUsedUp = false;
             HasEventCameraFollow = false;
             EventCameraFollow = Vector3.Zero;
+            SavedCameraHeight = 0f;
             StoryBox = null;
             ShotBoard = new SphedaBoard(HudInterface);
             SphedaWallMesh = GridCollisionMesh.Read(BrightSky2Content.DataPath + BrightSky2Content.SphedaCollisionPath);
@@ -1289,11 +1375,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StoryEvents.Fishing = new StoryEventFishing(this, StoryEvents, new DarkCloud2FishPrizes(ListLoadError));
             Monsters.EventClock = StoryEvents.Stopwatch;
             Effects.EventScene = StoryEvents.Scene;
+            LensEffects.EventScene = StoryEvents.Scene;
             PartyGoods.StoryEvents = StoryEvents;
             MenuMessages = new MenuMessageBank(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.MenuMessageName,
                 HudInterface.Font, false, ListLoadError);
-            SynthesisMenu = new WeaponSynthesisMenu(GraphicsDevice, HudInterface, ItemMenu, CommandWindow, MenuMessages, this, ItemTable, Monsters.KillCounts,
+            SynthesisMenu = new WeaponSynthesisMenu(GraphicsDevice, HudInterface, ItemMenu, CommandWindow, MenuMessages, this, ItemTable, PartyGoods, Monsters.KillCounts,
                 GetMonsterModel(BrightSky2Content.BuildUpEffectModelPath), ListLoadError);
+            UseEffects = new ItemUseEffects(HudInterface, ItemMenu.GetSheet("menueff0"), ItemMenu.GetSheet("mt0"),
+                GetMonsterModel(BrightSky2Content.RepairEffectModelPath));
             CommandWeapon = null;
             CommandSlot = null;
             CommandWeaponIndex = NoCommandPlace;
@@ -1326,6 +1415,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Shadows = new DungeonShadows(GraphicsDevice, DungeonShadows.GridFloorShade);
             BulletMesh = new ActionBulletMesh(GraphicsDevice);
             EffectMesh = new ActionEffectMesh(GraphicsDevice);
+            Fires = new GridFireEffect(GraphicsDevice);
             Embers = new EmberRain(GraphicsDevice, BrightSky2Interface.LoadSheet(GraphicsDevice,
                 BrightSky2Content.GetTexturePath(BrightSky2Content.EventTextureFolder, BrightSky2Content.EmberPicture), ListLoadError));
             Steam = new GeyserSteam(GraphicsDevice, BrightSky2Interface.LoadSheet(GraphicsDevice,
@@ -1358,7 +1448,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EventMessages = new MenuMessageBank(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.EventMessageName,
                 HudInterface.Font, true, ListLoadError);
             Fishing = new DarkCloud2FishingGame(Camera, Sounds, Music, Bag, ItemTable, EventMessages, FloorTask,
-                new ActionCommandWindow(HudInterface, MenuWindow, ListLoadError), ListLoadError);
+                new ActionCommandWindow(HudInterface, MenuWindow, ListLoadError), Monsters.Vibration, ListLoadError);
             Fishing.StoryEvents = StoryEvents;
             LoadTreasure();
             MapSavePoint = new SavePoint(LoadEventCharacter(BrightSky2Content.SavePointPackPath), LoadEventCharacter(BrightSky2Content.SaveBookPackPath));
@@ -1395,14 +1485,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SetDungeon(Dungeon);
             BrightSky2SaveFile[] ArraySaveFile = BrightSky2SaveFile.ReadAll();
             bool HasSave = BrightSky2SaveFile.GetNewestSlot(ArraySaveFile) != BrightSky2SaveFile.NoSlot;
-            StartMenu = new BrightSky2StartMenu(GraphicsDevice, HudInterface, MenuWindow, SaveMenu, Movies, HasSave, BrightSky2SaveFile.IsTourOpen(ArraySaveFile),
-                BrightSky2SavedParty.IsRaceKnown(ArraySaveFile), ListLoadError);
+            GridFloor TitleFloor = new GridFloor(GraphicsDevice, Content, BossRoom.GetRoom(DarkCloud2TitleScene.MapName), 0, FloorNumber, GridFloor.DefaultHour,
+                new GridRoomScript(), DicFloorModelByPath, DicMeshByPath, DicMapTexturesByPath);
+            DarkCloud2TitleScene TitleScene = new DarkCloud2TitleScene(TitleFloor, CreateSky(TitleFloor, false), Camera);
+            StartMenu = new BrightSky2StartMenu(GraphicsDevice, HudInterface, MenuWindow, Movies, TitleScene, Sounds, Music, HasSave, BrightSky2SaveFile.IsTourOpen(ArraySaveFile),
+                BrightSky2SavedParty.IsRaceKnown(BrightSky2SavedParty.ReadAll(ArraySaveFile)), ListLoadError);
+            if (IsBackToTitle)
+            {
+                StartMenu.Restart(false);
+            }
+
+            ClothesMenu = new DarkCloud2ClothesMenu(GraphicsDevice, HudInterface, MenuWindow, MenuMessages, ItemTable, ListLoadError);
         }
 
         /// <summary>
         /// The title's menu: a new game or one of the saves.
         /// </summary>
-        private void UpdateStart()
+        private void UpdateStart(GameTime gameTime)
         {
             if (StartMenu == null)
             {
@@ -1417,6 +1516,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (SaveMenu.IsOpen)
             {
                 UpdateSaveMenu();
+                if (StartMenu != null && !SaveMenu.IsOpen)
+                {
+                    CloseTitleMenu();
+                }
+
+                return;
+            }
+
+            if (ClothesMenu.IsOpen)
+            {
+                UpdateClothesMenu(gameTime);
+                return;
+            }
+
+            if (OptionMenu.IsOpen)
+            {
+                ReadVillageMenuPad();
+                OptionMenu.Update(VillagePad);
+                PlayMenuSounds(OptionMenu.ListSound);
+                if (!OptionMenu.IsOpen)
+                {
+                    ApplyOptions();
+                    CloseTitleMenu();
+                }
+
                 return;
             }
 
@@ -1427,21 +1551,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             switch (Result)
             {
                 case BrightSky2StartMenu.MenuResults.NewGame:
-                    StartMenu = null;
-                    StartStory();
+                    Music.PlayMusic(TitleMenuMusic);
+                    OpenClothesMenu();
                     break;
 
                 case BrightSky2StartMenu.MenuResults.Continue:
+                    Music.PlayMusic(TitleMenuMusic);
                     SaveMenu.Open(BrightSky2SaveMenu.Modes.Load);
                     break;
 
+                case BrightSky2StartMenu.MenuResults.Options:
+                    Music.PlayMusic(TitleMenuMusic);
+                    OptionMenu.Open();
+                    break;
+
                 case BrightSky2StartMenu.MenuResults.Spheda:
-                    StartMenu = null;
+                    LeaveTitle();
                     StartTour();
                     break;
 
                 case BrightSky2StartMenu.MenuResults.FreeRace:
-                    StartMenu = null;
+                    LeaveTitle();
                     StartFreeRace();
                     break;
 
@@ -1449,6 +1579,124 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     RemoveScreen(this);
                     break;
             }
+        }
+
+        /// <summary>
+        /// Back on the title from one of its menus.
+        /// </summary>
+        private void CloseTitleMenu()
+        {
+            Music.StopMusic();
+            StartMenu.Restart(true);
+        }
+
+        private void LeaveTitle()
+        {
+            if (StartMenu != null)
+            {
+                StartMenu.Dispose();
+                StartMenu = null;
+            }
+        }
+
+        /// <summary>
+        /// A new game first asks for the clothes it starts with.
+        /// </summary>
+        private void OpenClothesMenu()
+        {
+            List<int> ListFoundItem = new List<int>();
+            bool HasLateSave = BrightSky2SavedParty.FindClothes(BrightSky2SavedParty.ReadAll(BrightSky2SaveFile.ReadAll()), ListFoundItem);
+            Bag.ListFoundClothes.Clear();
+            Bag.ListFoundClothes.AddRange(ListFoundItem);
+            ClothesMenu.Open(HasLateSave, ListFoundItem);
+            DressClothesMenu();
+        }
+
+        /// <summary>
+        /// Max or Monica on the menu of the clothes, in the chosen ones.
+        /// </summary>
+        private void DressClothesMenu()
+        {
+            ActionPartyMember Wearer = GetPartyMember(ClothesMenu.CharacterNumber);
+            ClothesMenu.Wear(Wearer.ArrayWornItem);
+            if (ClothesMenu.CharacterNumber == ActionCharacter.CharacterMax)
+            {
+                ClothesMenu.SetCharacter(LoadMenuCharacter(BrightSky2Content.InventionThinkPackPath, BrightSky2Content.InventionThinkPackPath, Wearer));
+            }
+            else
+            {
+                ClothesMenu.SetCharacter(LoadLensHuman(Wearer));
+            }
+        }
+
+        private void UpdateClothesMenu(GameTime gameTime)
+        {
+            ReadVillageMenuPad();
+            float TurnWay = 0f;
+            float ZoomWay = 0f;
+            if (KeyboardHelper.KeyHold(Keys.Q))
+            {
+                TurnWay -= 1f;
+            }
+
+            if (KeyboardHelper.KeyHold(Keys.E))
+            {
+                TurnWay += 1f;
+            }
+
+            if (KeyboardHelper.KeyHold(Keys.PageUp))
+            {
+                ZoomWay += 1f;
+            }
+
+            if (KeyboardHelper.KeyHold(Keys.PageDown))
+            {
+                ZoomWay -= 1f;
+            }
+
+            DarkCloud2ClothesMenu.MenuResults Result = ClothesMenu.Update(VillagePad, TurnWay, ZoomWay);
+            PlayMenuSounds(ClothesMenu.ListSound);
+            TickTimeLeft = Math.Min(TickTimeLeft + gameTime.ElapsedGameTime.TotalSeconds, MaximumTicksPerUpdate * TickSeconds);
+            while (TickTimeLeft >= TickSeconds)
+            {
+                TickTimeLeft -= TickSeconds;
+                ClothesMenu.StepCharacter(Sounds);
+            }
+
+            switch (Result)
+            {
+                case DarkCloud2ClothesMenu.MenuResults.Dressed:
+                    DressClothesMenu();
+                    break;
+
+                case DarkCloud2ClothesMenu.MenuResults.Started:
+                    TickTimeLeft = 0;
+                    Music.StopMusic();
+                    LeaveTitle();
+                    AreMonicaClothesChosen = ClothesMenu.IsMonicaDressed;
+                    if (!AreMonicaClothesChosen)
+                    {
+                        WearStartingClothes(GetPartyMember(ActionCharacter.CharacterMonica));
+                    }
+
+                    DressParty();
+                    DressMenus(GetPartyMember(ActionCharacter.CharacterMax));
+                    DressMenus(GetPartyMember(ActionCharacter.CharacterMonica));
+                    StartStory();
+                    break;
+
+                case DarkCloud2ClothesMenu.MenuResults.Closed:
+                    TickTimeLeft = 0;
+                    WearStartingClothes(GetPartyMember(ActionCharacter.CharacterMax));
+                    WearStartingClothes(GetPartyMember(ActionCharacter.CharacterMonica));
+                    CloseTitleMenu();
+                    break;
+            }
+        }
+
+        private static void WearStartingClothes(ActionPartyMember Member)
+        {
+            CostumePiece.GetStartingItems(Member.Character.Number).CopyTo(Member.ArrayWornItem, 0);
         }
 
         /// <summary>
@@ -1609,7 +1857,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void ReturnToTitle()
         {
             RemoveScreen(this);
-            PushScreen(new BrightSky2Screen());
+            PushScreen(new BrightSky2Screen(true));
         }
 
         private void PlayMenuSounds(List<int> ListSound)
@@ -1712,7 +1960,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Pack.ReadTextureAnimations(GetClothesPath(Wearer));
-            CharacterModel Model = GetDressedModel(MotionPackPath + BrightSky2Content.PackSeparator + Pack.ModelName + CostumeEnd, GetCostumePieces(Wearer));
+            CharacterModel Model = GetDressedModel(MotionPackPath + BrightSky2Content.PackSeparator + Pack.ModelName + CostumeEnd, GetCostumePieces(Wearer, false));
             if (Model == null)
             {
                 return null;
@@ -2060,7 +2308,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (LoadGame(SaveMenu.Slot))
                     {
                         SaveMenu.Close();
-                        StartMenu = null;
+                        LeaveTitle();
                     }
                     else
                     {
@@ -2222,6 +2470,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 BrightSky2SaveData.ReadMember(BR, LoadedMember, ListLoadError);
             }
 
+            PartyGoods.RefreshWeaponCount();
+            StoryEvents.Load(BR);
+            AreLateClothesWorn = AreClothesLate();
             foreach (ActionPartyMember LoadedMember in ListPartyMember)
             {
                 if (LoadedMember.Character.Number == ActionCharacter.CharacterRidepod)
@@ -2235,8 +2486,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            PartyGoods.RefreshWeaponCount();
-            StoryEvents.Load(BR);
             FloorTask.Load(BR);
             BrightSky2SaveData.ReadNumbers(BR, ListGeostone);
             TownBoxes.Load(BR);
@@ -2268,7 +2517,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 OpenFloorMap(Dungeon, FloorNumber, true);
             }
 
-            if (ActiveTownRoom != null && (IsInVillage()
+            if (ActiveTownRoom != null && (IsInVillage() || ActiveTownRoom.HasTrainCamera()
                 || TownRoom.GetShopStreet(LeftMapNumber, StoryEvents) == ActiveTownRoom.MapNumber))
             {
                 Player.Position = SavedPosition;
@@ -2455,6 +2704,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 NewMember.ListPartModel.Add(LoadChainModel(PartModelPath));
             }
 
+            LoadWeaponMoves(NewMember, CharacterPath);
             LoadStartingWeapons(NewMember);
             if (LoadedCharacter.Number == ActionCharacter.CharacterRidepod)
             {
@@ -2462,6 +2712,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return NewMember;
+        }
+
+        /// <summary>
+        /// The motions a member has with the other kinds of melee weapons: hammers and mallets for Max, heavier and lighter swords for Monica.
+        /// </summary>
+        private void LoadWeaponMoves(ActionPartyMember Member, string CharacterPath)
+        {
+            if (Member.Character.Number != ActionCharacter.CharacterMax && Member.Character.Number != ActionCharacter.CharacterMonica)
+            {
+                return;
+            }
+
+            for (int A = 1; A <= HighestWeaponActionCode; ++A)
+            {
+                string MovesPath = BrightSky2Content.GetWeaponMovesPath(CharacterPath, A);
+                if (File.Exists(BrightSky2Content.CharactersPath + MovesPath + PlayerCharacter.FileExtension))
+                {
+                    PlayerCharacter WeaponCharacter = new PlayerCharacter(BrightSky2Content.CharactersPath, CharacterPath);
+                    WeaponCharacter.TakeMoves(new PlayerCharacter(BrightSky2Content.CharactersPath, MovesPath));
+                    Member.DicCharacterByActionCode.Add(A, WeaponCharacter);
+                }
+            }
         }
 
         /// <summary>
@@ -2494,19 +2766,52 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The pieces a member wears that are not the ones of its models.
+        /// SAVE_FLAG_COSTUME_UNLOCK.
         /// </summary>
-        private List<CostumePiece> GetCostumePieces(ActionPartyMember Member)
+        private bool AreClothesLate()
+        {
+            return StoryEvents.GetFlag(PalmBrinksRoom.SeventhChapterEndFlag) != 0;
+        }
+
+        /// <summary>
+        /// GetItemFileName for something Max or Monica wears.
+        /// </summary>
+        private string GetWornFileName(int WornItem, CostumePiece.Kinds Kind)
+        {
+            string FileName = ItemTable.GetInfo(WornItem).FileName;
+            if (Kind == CostumePiece.Kinds.Clothes && AreLateClothesWorn)
+            {
+                FileName += BrightSky2Content.LateClothesEnd;
+            }
+
+            return FileName;
+        }
+
+        /// <summary>
+        /// The pieces a member wears that are not the ones of its models, or, on Monica's models of the castle, not the ones of a princess.
+        /// </summary>
+        private List<CostumePiece> GetCostumePieces(ActionPartyMember Member, bool IsPrincess)
         {
             List<CostumePiece> ListPiece = new List<CostumePiece>();
+            if (IsPrincess && !AreMonicaClothesChosen)
+            {
+                return ListPiece;
+            }
+
             int CharacterNumber = Member.Character.Number;
+            int[] ArrayModelItem = CostumePiece.GetStartingItems(CharacterNumber);
+            if (IsPrincess)
+            {
+                ArrayModelItem = CostumePiece.GetPrincessItems();
+            }
+
             for (int K = 0; K < CostumePiece.KindCount; ++K)
             {
                 CostumePiece.Kinds Kind = (CostumePiece.Kinds)K;
                 int WornItem = Member.ArrayWornItem[K];
-                if (WornItem != 0 && !CostumePiece.IsStartingItem(CharacterNumber, Kind, WornItem))
+                if (WornItem != 0 && (WornItem != ArrayModelItem[K] || (Kind == CostumePiece.Kinds.Clothes && AreLateClothesWorn)))
                 {
-                    string PiecePath = BrightSky2Content.GetCostumePiecePath(ItemTable.GetInfo(WornItem).FileName);
+                    string PiecePath = BrightSky2Content.GetCostumePiecePath(GetWornFileName(WornItem, Kind));
                     if (CheckFile(PiecePath))
                     {
                         ListPiece.Add(new CostumePiece(Kind, CharacterNumber, PiecePath));
@@ -2533,27 +2838,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private string GetClothesPath(ActionPartyMember Member)
         {
-            return BrightSky2Content.GetClothesPath(ItemTable.GetInfo(Member.ArrayWornItem[(int)CostumePiece.Kinds.Clothes]).FileName);
+            return BrightSky2Content.GetClothesPath(GetWornFileName(Member.ArrayWornItem[(int)CostumePiece.Kinds.Clothes], CostumePiece.Kinds.Clothes));
         }
 
         /// <summary>
-        /// The model of a member on the floor after its clothes changed. At the castle Monica takes hers once she leaves it.
+        /// The model of a member on the floor after its clothes or its weapon changed. At the castle Monica takes hers once she leaves it.
         /// </summary>
         private void DressMember(ActionPartyMember Member)
         {
-            CharacterModel NewModel = LoadMemberModel(Member.Character, GetCostumePieces(Member));
+            PlayerCharacter WeaponCharacter = Member.GetWeaponCharacter();
+            CharacterModel NewModel = LoadMemberModel(WeaponCharacter, GetCostumePieces(Member, false));
             if (Member.Character.Number == ActionCharacter.CharacterMonica && MonicaModel != null)
             {
                 MonicaModel = NewModel;
+                return;
             }
-            else
+
+            bool AreMovesNew = Member.Character != WeaponCharacter;
+            Member.Character = WeaponCharacter;
+            Member.Model = NewModel;
+            if (AreMovesNew && Member == ActiveMember && Player != null)
             {
-                Member.Model = NewModel;
+                RestartPlayer();
             }
         }
 
         /// <summary>
-        /// MENU_ETC_FLAG_CHARA_RELOAD: Max and Monica take the clothes chosen in the menu once it closes.
+        /// MENU_ETC_FLAG_CHARA_RELOAD: Max and Monica take the clothes and the weapon chosen in the menu once it closes.
         /// </summary>
         private void DressParty()
         {
@@ -2562,6 +2873,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 if (Member.Character.Number != ActionCharacter.CharacterRidepod)
                 {
                     DressMember(Member);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The clothes change once with the end of the seventh chapter, as the next place is built.
+        /// </summary>
+        private void CheckLateClothes()
+        {
+            if (AreLateClothesWorn == AreClothesLate())
+            {
+                return;
+            }
+
+            AreLateClothesWorn = !AreLateClothesWorn;
+            DressParty();
+            foreach (ActionPartyMember Member in ListPartyMember)
+            {
+                if (Member.Character.Number == ActionCharacter.CharacterRidepod)
+                {
+                    RefreshRidepod(Member);
+                }
+                else
+                {
+                    DressMenus(Member);
                 }
             }
         }
@@ -2763,6 +3099,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 PlayerCharacterPart DriverPart = FindChainPart(Ridepod, BrightSky2Content.RidepodDriverPartName);
                 string DriverName = BrightSky2Content.RidepodDriverPartName + ArrayMaxItem[(int)CostumePiece.Kinds.Clothes];
+                if (AreLateClothesWorn)
+                {
+                    DriverName += BrightSky2Content.LateClothesEnd;
+                }
+
                 PlayerCharacterPart DriverChoice = FindPartChoice(Ridepod, DriverName, string.Empty, Body.PartOffset);
                 if (DriverPart != null && DriverChoice != null)
                 {
@@ -2793,6 +3134,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ApplyRidepodCore(Member);
 
+            Ridepod.ShadowModelName = BrightSky2Content.GetLegShadowName(Ridepod.ModelPath);
             string LegModelPath = BrightSky2Content.ModelsPath + Ridepod.ModelPath + BrightSky2Content.ModelExtension;
             if (CheckFile(LegModelPath))
             {
@@ -3365,6 +3707,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MiniMap.Mode = (ActionMiniMap.MapModes)Options.GetChoice(DarkCloud2Options.Lines.Map);
             StoryEvents.SetTalkSpeed(Options.GetChoice(DarkCloud2Options.Lines.MessageSpeed) != 0);
             Clock.IsFast = Options.GetChoice(DarkCloud2Options.Lines.TimeSpeed) != 0;
+            StoryEvents.Movie.AreCaptionsHidden = Options.GetChoice(DarkCloud2Options.Lines.Captions) != 0;
+            Monsters.Vibration.IsEnabled = Options.GetChoice(DarkCloud2Options.Lines.Vibration) == 0;
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.SetMono(Options.GetChoice(DarkCloud2Options.Lines.Sound) != 0);
+            }
         }
 
         private void UpdateWorldMap()
@@ -4028,10 +4376,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case FloorEventSteps.VillageHouse:
                     UpdateHouseMenu(gameTime);
-                    break;
-
-                case FloorEventSteps.StationChoice:
-                    UpdateStationChoice(gameTime);
                     break;
 
                 case FloorEventSteps.HouseDoor:
@@ -5194,6 +5538,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void BuildPlace(int Seed)
         {
             EndFishing();
+            CheckLateClothes();
             FloorSeed = Seed;
             ReadFloorMonsters();
             ActiveBossRoom = null;
@@ -5260,17 +5605,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (ActiveRoom != null)
             {
-                Floor = new GridFloor(GraphicsDevice, Content, ActiveRoom, FloorNumber, EventHour, RoomScript, DicFloorModelByPath, DicMeshByPath, DicMapTexturesByPath);
+                Floor = new GridFloor(GraphicsDevice, Content, ActiveRoom, StoryEvents.GetChapter(), FloorNumber, EventHour, RoomScript, DicFloorModelByPath,
+                    DicMeshByPath, DicMapTexturesByPath);
                 Floor.StartPosition = Floor.Map.StartPosition;
+                if (IsPlaceKept && Floor.StartPosition == Vector3.Zero)
+                {
+                    Floor.StartPosition = Player.Position;
+                    Floor.StartFacing = Player.Facing;
+                }
+
                 if (ActiveTownRoom != null && ActiveTownRoom.HasPool())
                 {
                     RoomWater = new RoomWaterView(GraphicsDevice,
                         GridMapStatement.Split(GridFloor.ReadText(BrightSky2Content.GetRoomEventPath(ActiveRoom.Folder, ActiveRoom.Name))));
-                }
-
-                if (ActiveTownRoom != null && ActiveTownRoom.MapNumber == TownRoom.TrainMap)
-                {
-                    Floor.ListEvent.Add(TownRoom.CreateLadderBox());
                 }
 
                 if (IsInVillage())
@@ -5377,6 +5724,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Monsters.Collision = Floor.Collision;
             Monsters.Floor = Floor;
             Effects.Collision = Floor.Collision;
+            LensEffects.Collision = Floor.Collision;
             foreach (ActionPartyMember Member in ListPartyMember)
             {
                 // PlayerPartyCure leaves the ridepod its energy: only fuel, Cedric or the story fill it.
@@ -5466,7 +5814,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            NewVillage.CreateMap();
+            NewVillage.CreateMap(ListLoadError);
             if (NewVillage.Map.Layout.HasRiver)
             {
                 NewVillage.RiverView = new VillageRiverView(GraphicsDevice, NewVillage.Map.Layout);
@@ -5701,7 +6049,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private bool IsUsedDoor(GridMapEvent Door)
         {
-            if (Door.IsClosedDoor)
+            if (Door.IsClosedDoor || (Door.IsDoor && ActiveTownRoom.IsInsideTrain()))
             {
                 return true;
             }
@@ -5796,7 +6144,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (HouseMenu.ShownResident != ShownResident)
             {
                 ShownResident = HouseMenu.ShownResident;
-                HouseMenu.SetPerson(LoadEventCharacter(GetTownspersonPackPath(ShownResident)));
+                HouseMenu.SetPerson(LoadEventCharacter(GetTownspersonPackPath(ShownResident, false)));
             }
 
             TickTimeLeft = Math.Min(TickTimeLeft + gameTime.ElapsedGameTime.TotalSeconds, MaximumTicksPerUpdate * TickSeconds);
@@ -5903,7 +6251,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 StandResident = NewResident;
                 if (NewResident != VillagePlacedPart.NoResident)
                 {
-                    StoryEvents.Scene.LoadPack(TownRoom.StandCharacter, GetTownspersonPackPath(NewResident));
+                    StoryEvents.Scene.LoadPack(TownRoom.StandCharacter, GetTownspersonPackPath(NewResident, false));
                 }
             }
 
@@ -5926,14 +6274,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 PendingDoorBox = Box;
                 StoryEvents.IsDoorKeptShut = false;
+                StoryEvents.IsDoorClosed = false;
                 StartStoryEvent(Box.Definition.DoorProgram);
                 return;
             }
 
-            OpenHouseDoor(Box);
+            OpenHouseDoor(Box, Box.Definition.IsClosedDoor);
         }
 
-        private void OpenHouseDoor(GridPlacedEvent Box)
+        private void OpenHouseDoor(GridPlacedEvent Box, bool IsClosed)
         {
             FloorEventStep = FloorEventSteps.HouseDoor;
             TickTimeLeft = 0;
@@ -5942,7 +6291,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 HouseDoor.KeepReturn(Player, Camera);
             }
 
-            HouseDoor.Start(Box, Player, Camera);
+            HouseDoor.Start(Box, IsClosed, Player, Camera);
         }
 
         private void UpdateHouseDoor(GameTime gameTime)
@@ -5979,11 +6328,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// GotoInterior and ExitInterior: the party comes back out where it stood, turned from the door.
+        /// GotoInterior and ExitInterior: the party comes back out where it stood, turned from the door. The train's doors have programs that take it on.
         /// </summary>
         private void GoThroughHouseDoor()
         {
             StoryEvents.Scene.Fade.FadeOut(0, Vector3.Zero);
+            if (StoryEvents.HasProgram(HouseDoor.EventNumber))
+            {
+                FloorEventStep = FloorEventSteps.None;
+                FloorShade = 0f;
+                StartStoryEvent(HouseDoor.EventNumber);
+                return;
+            }
+
             if (!HouseDoor.IsExit && !IsInVillage())
             {
                 GoToTownRoom(TownRoom.GetRoom(HouseDoor.Target), TownRoom.WalkInEvent);
@@ -5993,7 +6350,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (!HouseDoor.IsExit)
             {
-                GoToTownRoom(TownRoom.GetRoom(VillageResidents.GetRoomName(HouseDoor.Target, HouseDoor.Resident)), TownRoom.WalkInEvent);
+                GoToTownRoom(TownRoom.GetRoom(ActiveVillage.Residents.GetRoomName(HouseDoor.Target, HouseDoor.Resident)), TownRoom.WalkInEvent);
                 HouseDoor.PlayClose(Sounds);
                 return;
             }
@@ -6206,24 +6563,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void ResetCameraRange()
         {
-            Camera.MinimumDistance = CameraMinimumDistance;
-            Camera.MaximumDistance = CameraMaximumDistance;
             if (ActiveTownRoom != null)
             {
-                Camera.MinimumDistance = TownCameraMinimumDistance;
-                Camera.MaximumDistance = TownCameraMaximumDistance;
+                Camera.ResetRange(TownCameraMinimumDistance, TownCameraMaximumDistance);
+                return;
             }
+
+            Camera.ResetRange(CameraMinimumDistance, CameraMaximumDistance);
         }
 
         /// <summary>
-        /// The map's own sky, or the game's common one.
+        /// The map's own sky, or the game's common one; the finished maps have others in the last chapters.
         /// </summary>
         private void SetSky()
         {
-            string SkyPath = Floor.SkyPath;
+            bool IsLate = GetActiveRoom() != null && BrightSky2Content.IsLateSkyShown(StoryEvents.GetChapter());
+            Sky = CreateSky(Floor, IsLate);
+        }
+
+        private GridSky CreateSky(GridFloor SkyFloor, bool IsLate)
+        {
+            string SkyPath = SkyFloor.SkyPath;
+            string CommonSkyPath = BrightSky2Content.DefaultSkyPath;
+            if (IsLate)
+            {
+                SkyPath = BrightSky2Content.GetLateSkyPath(SkyPath);
+                CommonSkyPath = BrightSky2Content.GetLateSkyPath(CommonSkyPath);
+            }
+
             if (!File.Exists(BrightSky2Content.GetSkyScriptPath(SkyPath)))
             {
-                SkyPath = BrightSky2Content.DefaultSkyPath;
+                SkyPath = CommonSkyPath;
             }
 
             string ScriptPath = BrightSky2Content.GetSkyScriptPath(SkyPath);
@@ -6233,8 +6603,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 SkyScript = GridSkyScript.Parse(System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(ScriptPath)));
             }
 
-            Sky = new GridSky(GraphicsDevice, SkyScript, GetSkyModels(SkyPath, SkyScript.ArraySkyName), GetSkyModels(SkyPath, SkyScript.ArrayBackName),
-                GetSkyModels(SkyPath, SkyScript.ArraySunName), Floor.Map);
+            return new GridSky(GraphicsDevice, SkyScript, GetSkyModels(SkyPath, SkyScript.ArraySkyName), GetSkyModels(SkyPath, SkyScript.ArrayBackName),
+                GetSkyModels(SkyPath, SkyScript.ArraySunName), SkyFloor.Map);
         }
 
         private CharacterModel[] GetSkyModels(string SkyPath, string[] ArrayModelName)
@@ -6261,7 +6631,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private bool IsFireFalling()
         {
-            return ActiveTownRoom != null && StoryEvents.GetFlag(HeimRadaAnalysis.FireOutFlag) == 0 && (ActiveTownRoom.MapNumber == TownRoom.HeimRadaMap
+            return ActiveTownRoom != null && StoryEvents.GetFlag(VillageAnalysis.FireOutFlag) == 0 && (ActiveTownRoom.MapNumber == TownRoom.HeimRadaMap
                 || ActiveTownRoom.MapNumber == TownRoom.HeimRadaStationMap || ActiveTownRoom.MapNumber == TownRoom.HeimRadaSceneMap);
         }
 
@@ -6293,6 +6663,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Floor.StepAnimations();
             Floor.StepTextures();
+            Fires.Step();
+            MovingPictures.Step();
             if (Floor.Districts != null)
             {
                 Floor.Districts.Step(Player.Position);
@@ -6340,7 +6712,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Monica wears the clothes of a princess at the castle.
+        /// Monica wears the clothes of a princess at the castle, unless the new game chose others for her.
         /// </summary>
         private void DressMonica()
         {
@@ -6352,6 +6724,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (MonicaModel != null)
             {
+                Monica.Character = Monica.GetWeaponCharacter();
                 Monica.Model = MonicaModel;
                 MonicaModel = null;
             }
@@ -6359,12 +6732,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CharacterModel PrincessModel = null;
             if (IsInCastle())
             {
-                PrincessModel = GetMonsterModel(BrightSky2Content.PrincessModelPath);
+                PrincessModel = GetDressedModel(BrightSky2Content.PrincessModelPath, GetCostumePieces(Monica, true));
             }
 
             if (PrincessModel != null)
             {
                 MonicaModel = Monica.Model;
+                Monica.Character = Monica.SceneCharacter;
                 Monica.Model = PrincessModel;
             }
         }
@@ -6548,6 +6922,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             RidepodVoice.Stop(Sounds, RidepodVoicePause);
             SavedCameraPosition = Camera.NextPosition;
             SavedCameraTarget = Camera.NextTarget;
+            SavedCameraHeight = Camera.Height;
             HasEventCameraFollow = false;
             FloorEventStep = FloorEventSteps.Story;
             FloorEventTicks = 0;
@@ -6629,39 +7004,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private bool StartTalk(int TalkCharacter)
         {
-            bool IsTrainIdle = Array.IndexOf(ActiveTownRoom.GetTalkers(), TalkCharacter) >= 0 && ActiveTownRoom.IsStation() && !ActiveTownRoom.IsTrainDue(StoryEvents);
-            if (IsTrainIdle && !PalmBrinksRoom.IsOpen(StoryEvents))
-            {
-                return false;
-            }
-
             IsRedMarkShown = true;
             if (!IsConfirmLatched)
             {
                 return false;
             }
 
-            if (IsTrainIdle)
-            {
-                OpenStationChoice();
-                return true;
-            }
-
             StoryEvents.SetTalkCharacter(TalkCharacter);
             StartStoryEvent(TownRoom.TalkEvent);
             return true;
-        }
-
-        /// <summary>
-        /// Borneo at the train: the stations it goes to.
-        /// </summary>
-        private void OpenStationChoice()
-        {
-            ClearLatches();
-            Player.Velocity = Vector3.Zero;
-            FloorEventStep = FloorEventSteps.StationChoice;
-            OpenStationCommands();
-            PlaySystemSound(SystemSoundDecide);
         }
 
         private void OpenStationCommands()
@@ -6736,48 +7087,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool AreEventCharactersKept()
         {
             return ActiveTownRoom != null || (ActiveBossRoom != null && ActiveBossRoom.AreCharactersKept);
-        }
-
-        private void UpdateStationChoice(GameTime gameTime)
-        {
-            ActionCommandWindow.WindowResults Result = CommandWindow.Update(InputHelper.InputUpPressed(), InputHelper.InputDownPressed(), false, false,
-                InputHelper.InputConfirmPressed(), InputHelper.InputCancelPressed());
-            TickTimeLeft += gameTime.ElapsedGameTime.TotalSeconds;
-            while (TickTimeLeft >= TickSeconds)
-            {
-                TickTimeLeft -= TickSeconds;
-                Player.Motion.NormalDrive();
-                StepFloorEventEffects();
-                StoryEvents.Scene.StepCharacters(Sounds);
-            }
-
-            if (Result == ActionCommandWindow.WindowResults.Cursor)
-            {
-                PlaySystemSound(SystemSoundCursor);
-            }
-
-            if (Result == ActionCommandWindow.WindowResults.Chosen || Result == ActionCommandWindow.WindowResults.Cancelled)
-            {
-                TrainStop ChosenStation = ListStation[CommandWindow.Cursor];
-                CommandWindow.Close();
-                FloorEventStep = FloorEventSteps.None;
-                TickTimeLeft = 0;
-                if (Result == ActionCommandWindow.WindowResults.Cancelled)
-                {
-                    PlaySystemSound(SystemSoundCancel);
-                }
-                else
-                {
-                    PlaySystemSound(SystemSoundDecide);
-                    if (ChosenStation.GetRoom() != ActiveTownRoom)
-                    {
-                        LeaveForStation(ChosenStation);
-                        return;
-                    }
-                }
-            }
-
-            PlaySoundRequests();
         }
 
         /// <summary>
@@ -7122,12 +7431,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             StoryBox = TouchedBox;
-            if (GetMapNumber() == PalmBrinksRoom.StationMap && TouchedBox.EventNumber == PalmBrinksRoom.TrainDoorEvent)
-            {
-                OpenStationChoice();
-                return true;
-            }
-
             StoryEvents.SetEventBox(TouchedBox, Button);
             StartStoryEvent(TouchedBox.EventNumber);
             return true;
@@ -7344,6 +7647,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else
             {
                 Camera.Restore(SavedCameraPosition, SavedCameraTarget);
+                Camera.Height = SavedCameraHeight;
             }
 
             Player.ResetAction();
@@ -7356,7 +7660,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (!StoryEvents.IsDoorKeptShut)
                 {
-                    OpenHouseDoor(OpenedDoorBox);
+                    OpenHouseDoor(OpenedDoorBox, StoryEvents.IsDoorClosed);
                 }
 
                 return;
@@ -7527,7 +7831,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StatusBoard.SetStatusBar(Tour == null, EventStatusBarSpeed);
             if (PendingTownRoom != null)
             {
+                IsPlaceKept = true;
                 GoToTownRoom(PendingTownRoom, PendingProgram);
+                IsPlaceKept = false;
                 return;
             }
 
@@ -7628,12 +7934,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             bool IsPrincess = CharacterNumber == ActionCharacter.CharacterMonica && IsInCastle();
-            List<CostumePiece> ListPiece = new List<CostumePiece>();
-            string ClothesPath = BrightSky2Content.GetClothesPath(BrightSky2Content.PrincessClothesName);
-            if (!IsPrincess)
+            List<CostumePiece> ListPiece = GetCostumePieces(Member, IsPrincess);
+            string ClothesPath = GetClothesPath(Member);
+            if (IsPrincess && !AreMonicaClothesChosen)
             {
-                ListPiece = GetCostumePieces(Member);
-                ClothesPath = GetClothesPath(Member);
+                ClothesPath = BrightSky2Content.GetClothesPath(BrightSky2Content.PrincessClothesName);
             }
 
             List<string> ListSortedPath = SortMotionPacks(ListPackPath);
@@ -7644,7 +7949,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
             else
             {
-                Model = GetCostumeModel(ListSortedPath, BrightSky2Content.GetEventCostumeModelEnd(CharacterNumber, IsPrincess), Member.Character.ListMotion.Count,
+                Model = GetCostumeModel(ListSortedPath, BrightSky2Content.GetEventCostumeModelEnd(CharacterNumber, IsPrincess), Member.SceneCharacter.ListMotion.Count,
                     ListPiece);
             }
 
@@ -7654,17 +7959,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             StoryEventPack Pack = new StoryEventPack();
-            Pack.AddCharacter(Member.Character, BrightSky2Content.GetEventMotionCount(CharacterNumber));
+            Pack.AddCharacter(Member.SceneCharacter, BrightSky2Content.GetEventMotionCount(CharacterNumber));
             Pack.ReadTextureAnimations(ClothesPath);
             foreach (string PackPath in ListSortedPath)
             {
                 Pack.Read(PackPath, ListLoadError);
             }
 
-            StoryEventCharacter Costume = CreateEventCharacter(Pack, Model, GetShadow(Model, Member.Character.ModelPath, Member.Character.ShadowModelName));
+            StoryEventCharacter Costume = CreateEventCharacter(Pack, Model, GetShadow(Model, Member.SceneCharacter.ModelPath, Member.SceneCharacter.ShadowModelName));
             Costume.SetSoundBank(Member.Character.SoundBank);
             Costume.SetFootSound(Floor.Map.DefaultFootSound);
-            Costume.SetMotion(Member.Character.ListMotionName[0], ActionMotion.Restart, StoryEventObject.OwnStep);
+            Costume.SetMotion(Member.SceneCharacter.ListMotionName[0], ActionMotion.Restart, StoryEventObject.OwnStep);
             return Costume;
         }
 
@@ -8322,10 +8627,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return SavedCameraTarget;
         }
 
-        public void SetEventCameraRange(float MinimumDistance, float MaximumDistance)
+        public void SetEventCameraRange(float NearRise, float FarRise, float MinimumDistance, float MaximumDistance)
         {
-            Camera.MinimumDistance = MinimumDistance;
-            Camera.MaximumDistance = MaximumDistance;
+            Camera.SetEventRange(NearRise, FarRise, MinimumDistance, MaximumDistance);
+        }
+
+        public void SetEventCameraHeight(float Height)
+        {
+            Camera.SetFollowHeight(Height);
         }
 
         public void PutEventTreasureBox(Vector3 Position, float Facing, int ItemNumber, int ItemCount)
@@ -8344,15 +8653,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EventCameraFollow = FollowPoint;
         }
 
-        public void StepEventCamera(out Vector3 Position, out Vector3 Reference)
+        public void StepEventCamera(float FollowRise, out Vector3 Position, out Vector3 Reference)
         {
+            Camera.SetFollowRise(FollowRise);
             Vector3 FollowPoint = Player.Position;
             if (HasEventCameraFollow)
             {
                 FollowPoint = EventCameraFollow;
             }
 
-            Camera.StepEvent(FollowPoint, Floor.CameraCollision);
+            Camera.StepScript(FollowPoint, Floor.CameraCollision);
             Position = Camera.Position;
             Reference = Camera.Target;
         }
@@ -8371,7 +8681,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public void GoToEventRoom(string MapName, int EventNumber)
         {
-            if (MapName == TownRoom.MallName && !ListVillage[VillagePlace.SindainNumber].Analysis.IsRequestMet(SindainAnalysis.JurakRequest))
+            if (MapName == TownRoom.MallName && !ListVillage[VillagePlace.SindainNumber].Analysis.IsRequestMet(VillageAnalysis.JurakRequest))
             {
                 MapName = TownRoom.DeadMallName;
             }
@@ -8437,7 +8747,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsVillageEditDue = true;
         }
 
-        public string GetTownspersonPackPath(int TownspersonNumber)
+        public string GetTownspersonPackPath(int TownspersonNumber, bool IsInTrain)
         {
             DarkCloud2Townsperson Townsperson = Townspeople.GetTownsperson(TownspersonNumber);
             if (Townsperson == null)
@@ -8445,7 +8755,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return string.Empty;
             }
 
-            return BrightSky2Content.TownspersonPackFolder + Townsperson.ModelName + BrightSky2Content.CharacterPackExtension;
+            string PackStart = BrightSky2Content.TownspersonPackFolder;
+            if (IsInTrain)
+            {
+                PackStart = BrightSky2Content.TrainPersonPackStart;
+            }
+
+            return PackStart + Townsperson.ModelName + BrightSky2Content.CharacterPackExtension;
         }
 
         /// <summary>
@@ -8726,6 +9042,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (CheckFile(FullPath))
             {
                 Model = new CharacterModel(GraphicsDevice, Content, FullPath);
+                if (MovingPictures != null && ModelPath.StartsWith(BrightSky2Content.FloorCharacterFolder))
+                {
+                    MovingPictures.Load(GetPackFolder(ModelPath));
+                }
             }
 
             DicMonsterModelByPath.Add(ModelPath, Model);
@@ -8826,6 +9146,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public override void Unload()
         {
+            if (SoundPlayer != null)
+            {
+                SoundPlayer.SetMono(false);
+            }
+
+            if (Monsters != null)
+            {
+                Monsters.Vibration.Stop();
+            }
+
             ActiveBossRoom = null;
             DressMonica();
             foreach (ActionPartyMember Member in ListPartyMember)
@@ -8921,6 +9251,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 CrossfadeTarget.Dispose();
             }
 
+            if (DissolvedTarget != null)
+            {
+                DissolvedTarget.Dispose();
+            }
+
+            if (MovingPictures != null)
+            {
+                MovingPictures.Dispose();
+                LensFlare.Dispose();
+                DepthBlur.Dispose();
+            }
+
             foreach (VillagePlace ActivePlace in ListVillage)
             {
                 if (ActivePlace.RiverView != null)
@@ -8939,6 +9281,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Sky.Dispose();
             }
 
+            LeaveTitle();
             Photos.Dispose();
             if (RaceView != null)
             {
@@ -8968,10 +9311,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CrossfadeTimeLeft = Math.Max(0f, CrossfadeTimeLeft - (float)gameTime.ElapsedGameTime.TotalSeconds);
             if (Player == null)
             {
-                UpdateStart();
+                UpdateStart(gameTime);
                 return;
             }
 
+            Monsters.Vibration.Update(gameTime.ElapsedGameTime.TotalSeconds);
             FloorTask.PlaySeconds += gameTime.ElapsedGameTime.TotalSeconds;
             PlaySeconds += gameTime.ElapsedGameTime.TotalSeconds;
             StepTankClock();
@@ -9336,6 +9680,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return true;
             }
 
+            if (KeyboardHelper.KeyPressed(EyeKey) && Player.CanOpenMenu && Player.HP > 0 && !IsExtra())
+            {
+                ClearLatches();
+                MaxCamera.LookRound(Player.Facing);
+                return true;
+            }
+
             if (KeyboardHelper.KeyPressed(Keys.R) && Player.CanOpenMenu && Player.HP > 0 && CanChangePartner())
             {
                 OpenPartnerMenu();
@@ -9440,17 +9791,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The camera at Max's eye: Cancel puts it down.
+        /// The camera at Max's eye: Cancel puts it down. The eye alone closes with its key too.
         /// </summary>
         private void UpdatePhotoCamera()
         {
-            if (KeyboardHelper.KeyPressed(Keys.W))
+            if (KeyboardHelper.KeyPressed(Keys.W) && !MaxCamera.IsLookingRound)
             {
                 OpenInventions(true);
                 return;
             }
 
-            if (InputHelper.InputCancelPressed() || !Player.CanOpenMenu || Player.HP <= 0)
+            if (InputHelper.InputCancelPressed() || !Player.CanOpenMenu || Player.HP <= 0 || (MaxCamera.IsLookingRound && KeyboardHelper.KeyPressed(EyeKey)))
             {
                 ClosePhotoCamera();
             }
@@ -9576,6 +9927,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SetActiveWeapons();
             CreatePlayer(OldPlayer.Position, OldPlayer.Facing);
             Player.HP = OldPlayer.HP;
+            Player.TargetNumber = OldPlayer.TargetNumber;
+            Player.IsLockedOn = OldPlayer.IsLockedOn;
         }
 
         /// <summary>
@@ -9812,9 +10165,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ZoomStick -= 1f;
             }
 
-            MaxCamera.Look(Player.Position, PlayerInput.StickX, PlayerInput.StickY, ZoomStick);
+            MaxCamera.Look(Player.Position, PlayerInput.StickX, PlayerInput.StickY,
+                Options.GetChoice(DarkCloud2Options.Lines.CameraPitch) != 0, ZoomStick);
             Camera.ShowEvent(MaxCamera.Position, MaxCamera.Position + MaxCamera.GetDirection() * EyeTargetDistance, MaxCamera.ProjectionScale);
-            if (ActiveTownRoom == null)
+            if (ActiveTownRoom == null || MaxCamera.IsLookingRound)
             {
                 return;
             }
@@ -9922,12 +10276,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            int LeavingNumber = Bag.AllyNumber;
             Bag.AllyNumber = 0;
             Bag.AllyPoints = 0;
             if (Next < ListRecruit.Count)
             {
                 Bag.AllyNumber = ListRecruit[Next].Number;
                 Bag.AllyPoints = ListRecruit[Next].MaximumPoints;
+            }
+
+            if (ActiveTownRoom != null && ActiveTownRoom.HasPassengers())
+            {
+                StoryEvents.ShowPassenger(LeavingNumber, true);
+                StoryEvents.ShowPassenger(Bag.AllyNumber, false);
             }
 
             PartnerMenu.AllyText = GetAllyText();
@@ -11107,6 +11468,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             MenuMember = NewMember;
             LensStage.SetMember(MenuMember, CreateLensMachine());
+            LensEffects.Clear();
+            UseEffects.Clear();
         }
 
         /// <summary>
@@ -11162,12 +11525,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The weapons of the page that can be built up, and the items the member needs now.
+        /// Who a weapon belongs to (IsItemtypeWhoisEquip): the member whose bag has it, or the one of the page when it is in a hand.
+        /// </summary>
+        private ActionPartyMember GetWeaponOwner(OwnedWeapon ActiveWeapon)
+        {
+            ActionPartyMember Owner = PartyGoods.GetBagOwner(ActiveWeapon);
+            if (Owner == null)
+            {
+                return MenuMember;
+            }
+
+            return Owner;
+        }
+
+        /// <summary>
+        /// The weapons of the bag that can be built up, and the items the member needs now.
         /// </summary>
         private void RefreshItemMarks()
         {
             List<OwnedWeapon> ListReady = new List<OwnedWeapon>();
-            foreach (OwnedWeapon BagWeapon in MenuMember.ListBagWeapon)
+            foreach (OwnedWeapon BagWeapon in PartyGoods.GetBagWeapons())
             {
                 if (IsBuildUpReady(BagWeapon))
                 {
@@ -11285,6 +11662,71 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 TickTimeLeft -= TickSeconds;
                 LensStage.StepMember(Sounds);
+                StepLensEffects();
+            }
+        }
+
+        /// <summary>
+        /// The game puts the character of the floor where the one of the lens stands while its effects are stepped.
+        /// </summary>
+        private void StepLensEffects()
+        {
+            Vector3 FloorPosition = Player.Position;
+            float FloorFacing = Player.Facing;
+            Player.Position = LensStage.GetMemberPosition();
+            Player.Facing = 0f;
+            LensEffects.Step();
+            Player.Position = FloorPosition;
+            Player.Facing = FloorFacing;
+        }
+
+        /// <summary>
+        /// SetItemEffect: what an item just used on a member or on a weapon shows.
+        /// </summary>
+        private void ShowItemEffect(DarkCloud2ItemInfo Info, DarkCloud2ItemUse.Targets TargetKind, ActionPartyMember Target, OwnedWeapon TargetWeapon)
+        {
+            if (TargetWeapon != null)
+            {
+                Vector2 Place;
+                bool IsInLens = ItemMenu.StatusWeapon == TargetWeapon;
+                bool IsPlaceShown = ItemMenu.FindWeaponPlace(TargetWeapon, PartyGoods.GetBagWeapons().IndexOf(TargetWeapon), MenuMember, out Place);
+                if (IsPlaceShown && Info.ItemNumber == DarkCloud2ItemTable.ItemLevelUpPowder)
+                {
+                    UseEffects.StartLevelUp(Place, GetWeaponOwner(TargetWeapon).Character.Number, IsInLens);
+                }
+                else if (IsPlaceShown && (Info.UseFlags & DarkCloud2ItemInfo.UseRepair) != 0)
+                {
+                    UseEffects.StartRepair(Place, IsInLens);
+                    if (IsInLens)
+                    {
+                        LensStage.WeaponPalette.Set(0xEB, 0xEB, 0x3C, 1, RepairGlowTicks, 0);
+                    }
+                }
+            }
+
+            bool IsForAll = Array.IndexOf(ArrayPartyGlowItem, Info.ItemNumber) >= 0;
+            bool IsForMember = TargetKind == DarkCloud2ItemUse.Targets.Character && Target == MenuMember;
+            int GlowFlags = DarkCloud2ItemInfo.UseRestoreHP | DarkCloud2ItemInfo.UseCures | DarkCloud2ItemInfo.UseAddPower;
+            if (ActiveTownRoom != null || ItemMenu.StatusWeapon != null || MenuMember.Character.Number == ActionCharacter.CharacterRidepod
+                || (!IsForAll && !IsForMember) || (Info.UseFlags & GlowFlags) == 0)
+            {
+                return;
+            }
+
+            int GlowKind = 0;
+            LensStage.MemberPalette.Set(0x60, 0xB4, 0xFF, 1, ItemGlowTicks, 0);
+            if ((Info.UseFlags & DarkCloud2ItemInfo.UseAddPower) != 0)
+            {
+                GlowKind = 1;
+                LensStage.MemberPalette.Set(0xFA, 0xDC, 0x40, 1, ItemGlowTicks, 0);
+            }
+
+            ActionEffect Glow = LensEffects.Create(HealingEffectName, GetPartyMember(ActionCharacter.CharacterMax).Character,
+                ActionCollisionPrimitive.PlayerCharacterId, false);
+            if (Glow != null)
+            {
+                Glow.TargetId = ActionCollisionPrimitive.PlayerCharacterId;
+                Glow.SetValue(0, GlowKind);
             }
         }
 
@@ -11314,7 +11756,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            if (Result == DarkCloud2NameBoard.BoardResults.Named && !PartyGoods.RenameWeapon(MenuMember, NamedWeapon, NameBoard.Name))
+            if (Result == DarkCloud2NameBoard.BoardResults.Named && !PartyGoods.RenameWeapon(GetWeaponOwner(NamedWeapon), NamedWeapon, NameBoard.Name))
             {
                 CommandWindow.OpenNotice(MenuMessages.GetText(NameRefusedMessage));
                 PlaySystemSound(SystemSoundDenied);
@@ -11347,14 +11789,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ItemMenu.HasBait = MenuMember.Character.Number == ActionCharacter.CharacterMax && DarkCloud2FishingRod.IsRod(MenuMember.HeldMainWeapon)
                 && !DarkCloud2FishingRod.GetBait(MenuMember.HeldMainWeapon, Bag).IsEmpty;
             FishSteam.Step();
+            UseEffects.Step();
             List<int> ListItemSlot = ActionItemMenu.GetBoardItems(Bag);
+            int WeaponCount = PartyGoods.GetBagWeapons().Count;
             if (MainMenu.IsOpen)
             {
                 MainMenu.StepBack();
                 ItemMenu.LensX = MainMenu.LensPlace;
                 if (ItemMenu.IsLeaving || !MainMenu.IsFrameStill)
                 {
-                    ItemMenu.StepForms(MenuMember.ListBagWeapon.Count + ListItemSlot.Count);
+                    ItemMenu.StepForms(WeaponCount + ListItemSlot.Count);
                     if (ItemMenu.IsLeaving)
                     {
                         LensStage.StepLeave();
@@ -11385,13 +11829,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (CommandWindow.IsOpen)
             {
-                ItemMenu.StepBoard(MenuMember.ListBagWeapon.Count + ListItemSlot.Count);
+                ItemMenu.StepBoard(WeaponCount + ListItemSlot.Count);
                 UpdateCommandWindow(ListItemSlot);
                 PlaySoundRequests();
                 return;
             }
 
-            ActionItemMenu.MenuResults Result = ItemMenu.Update(MenuMember.ListBagWeapon.Count, ListItemSlot.Count, InputHelper.InputLeftPressed(),
+            ActionItemMenu.MenuResults Result = ItemMenu.Update(WeaponCount, ListItemSlot.Count, InputHelper.InputLeftPressed(),
                 InputHelper.InputRightPressed(), InputHelper.InputUpPressed(), InputHelper.InputDownPressed(), InputHelper.InputConfirmPressed(),
                 InputHelper.InputCancelPressed() || KeyboardHelper.KeyPressed(Keys.W), GetPageStep(), InputHelper.InputCommand2Pressed());
 
@@ -11422,7 +11866,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case ActionItemMenu.MenuResults.Select:
-                    EndItemChoice(ListItemSlot[ItemMenu.Cursor - MenuMember.ListBagWeapon.Count]);
+                    EndItemChoice(ListItemSlot[ItemMenu.Cursor - WeaponCount]);
                     break;
 
                 case ActionItemMenu.MenuResults.Refused:
@@ -11438,11 +11882,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case ActionItemMenu.MenuResults.Pick:
-                    PickItem(ListItemSlot, MenuMember.ListBagWeapon.Count);
+                    PickItem(ListItemSlot, WeaponCount);
                     break;
 
                 case ActionItemMenu.MenuResults.Place:
-                    PlaceCarriedItem(ListItemSlot, MenuMember.ListBagWeapon.Count);
+                    PlaceCarriedItem(ListItemSlot, WeaponCount);
                     break;
 
                 case ActionItemMenu.MenuResults.Drop:
@@ -11495,7 +11939,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SynthesisMenu.Update(InputHelper.InputLeftPressed(), InputHelper.InputRightPressed(), InputHelper.InputUpPressed(), InputHelper.InputDownPressed(),
                 InputHelper.InputConfirmPressed(), InputHelper.InputCancelPressed() || KeyboardHelper.KeyPressed(Keys.W), GetPageStep());
             SynthesisMenu.StepForms();
-            ItemMenu.StepBoard(MenuMember.ListBagWeapon.Count + ItemCount);
+            ItemMenu.StepBoard(PartyGoods.GetBagWeapons().Count + ItemCount);
             if (SynthesisMenu.IsFusing)
             {
                 LensStage.Shake(SynthesisMenu.FusionTint);
@@ -11576,7 +12020,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return;
                 }
 
-                SynthesisMenu.OpenFusion(Bag, MenuMember, Bag.ArraySlot[ItemMenu.CarriedSlot], Target, false);
+                SynthesisMenu.OpenFusion(Bag, Bag.ArraySlot[ItemMenu.CarriedSlot], Target, false);
                 return;
             }
 
@@ -11647,7 +12091,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             int Sound;
             PartyBagSlot Carried = Bag.ArraySlot[ItemMenu.CarriedSlot];
-            if (DarkCloud2ItemUse.Use(Carried, ItemTable, DarkCloud2ItemUse.Targets.Weapon, MenuMember, Target, null, null, true, Bag.AllyNumber,
+            DarkCloud2ItemInfo UsedInfo = ItemTable.GetInfo(Carried.ItemNumber);
+            if (DarkCloud2ItemUse.Use(Carried, ItemTable, DarkCloud2ItemUse.Targets.Weapon, GetWeaponOwner(Target), Target, null, null, true, Bag.AllyNumber,
                 ActiveItems.UseRandom, FloorTask, out Sound) == 0)
             {
                 return false;
@@ -11658,6 +12103,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 PlaySystemSound(Sound);
             }
 
+            ShowItemEffect(UsedInfo, DarkCloud2ItemUse.Targets.Weapon, null, Target);
             if (Carried.IsEmpty)
             {
                 EndCarry();
@@ -11707,11 +12153,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int ItemIndex = ItemMenu.Cursor - WeaponCount;
             if (ItemIndex < 0 && Carried.ItemNumber == DarkCloud2ItemTable.ItemSpectol)
             {
-                SynthesisMenu.OpenFusion(Bag, MenuMember, Carried, MenuMember.ListBagWeapon[ItemMenu.Cursor], true);
+                SynthesisMenu.OpenFusion(Bag, Carried, PartyGoods.GetBagWeapons()[ItemMenu.Cursor], true);
                 return;
             }
 
-            if (ItemIndex < 0 && UseCarriedOnWeapon(MenuMember.ListBagWeapon[ItemMenu.Cursor]))
+            if (ItemIndex < 0 && UseCarriedOnWeapon(PartyGoods.GetBagWeapons()[ItemMenu.Cursor]))
             {
                 return;
             }
@@ -11857,19 +12303,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CommandSlot = null;
             CommandWeaponIndex = NoCommandPlace;
             CommandSlotIndex = NoCommandPlace;
+            List<OwnedWeapon> ListBagWeapon = PartyGoods.GetBagWeapons();
             List<DarkCloud2ItemCommand> ListCommand = new List<DarkCloud2ItemCommand>();
             DarkCloud2ItemCommands.Places Place = DarkCloud2ItemCommands.Places.Bag;
             switch (ItemMenu.Panel)
             {
                 case ActionItemMenu.Panels.Bag:
-                    if (ItemMenu.Cursor < MenuMember.ListBagWeapon.Count)
+                    if (ItemMenu.Cursor < ListBagWeapon.Count)
                     {
                         CommandWeaponIndex = ItemMenu.Cursor;
-                        CommandWeapon = MenuMember.ListBagWeapon[CommandWeaponIndex];
+                        CommandWeapon = ListBagWeapon[CommandWeaponIndex];
                     }
                     else
                     {
-                        CommandSlotIndex = ListItemSlot[ItemMenu.Cursor - MenuMember.ListBagWeapon.Count];
+                        CommandSlotIndex = ListItemSlot[ItemMenu.Cursor - ListBagWeapon.Count];
                         CommandSlot = Bag.ArraySlot[CommandSlotIndex];
                     }
                     break;
@@ -11892,7 +12339,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case ActionItemMenu.Panels.Weapon:
                     Place = DarkCloud2ItemCommands.Places.Status;
                     CommandWeapon = ItemMenu.StatusWeapon;
-                    CommandWeaponIndex = MenuMember.ListBagWeapon.IndexOf(CommandWeapon);
+                    CommandWeaponIndex = ListBagWeapon.IndexOf(CommandWeapon);
                     break;
             }
 
@@ -11905,9 +12352,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (CommandWeapon != null)
             {
-                bool IsTooHeavy = CommandWeapon.Definition.RidepodPart != Weapon.RidepodParts.None && !PartyGoods.CanFit(MenuMember, CommandWeapon.Definition);
-                ListCommand = DarkCloud2ItemCommands.GetWeaponCommands(CommandWeapon, PartyGoods.GetWeaponInfo(CommandWeapon), MenuMember, Bag,
-                    CanFish() && MenuMember == ActiveMember, Place, IsBuildUpReady(CommandWeapon), IsTooHeavy);
+                ActionPartyMember Owner = GetWeaponOwner(CommandWeapon);
+                bool IsTooHeavy = CommandWeapon.Definition.RidepodPart != Weapon.RidepodParts.None && !PartyGoods.CanFit(Owner, CommandWeapon.Definition);
+                ListCommand = DarkCloud2ItemCommands.GetWeaponCommands(CommandWeapon, PartyGoods.GetWeaponInfo(CommandWeapon), Owner, Bag,
+                    CanFish() && Owner == ActiveMember, Place, IsBuildUpReady(CommandWeapon), IsTooHeavy);
+                if (GetJoinedMember(Owner.Character.Number) == null)
+                {
+                    DarkCloud2ItemCommands.RemoveEquip(ListCommand);
+                }
             }
             else if (CommandSlot != null && !CommandSlot.IsEmpty && ItemTable.GetInfo(CommandSlot.ItemNumber) != null)
             {
@@ -11981,7 +12433,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         break;
                     }
 
-                    EquipFromBag(MenuMember, CommandWeaponIndex);
+                    ActionPartyMember Owner = GetWeaponOwner(BagWeapon);
+                    EquipFromBag(Owner, Owner.ListBagWeapon.IndexOf(BagWeapon));
                     LensStage.SetMachine(CreateLensMachine());
                     ItemMenu.ShowWeapon(null);
                     PlaySystemSound(SystemSoundEquip);
@@ -12029,12 +12482,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         SourceInfo = ItemTable.GetInfo(Slot.ItemNumber);
                     }
 
-                    SynthesisMenu.OpenSpectrumize(Bag, MenuMember, BagWeapon, SourceInfo, Slot);
+                    SynthesisMenu.OpenSpectrumize(Bag, BagWeapon, SourceInfo, Slot);
                     break;
 
                 case DarkCloud2ItemCommands.BuildUp:
                     ItemMenu.ReadWeapon(BagWeapon);
-                    SynthesisMenu.OpenBuildUp(MenuMember, BagWeapon, GetBuildUpTargets(BagWeapon));
+                    SynthesisMenu.OpenBuildUp(BagWeapon, GetBuildUpTargets(BagWeapon));
                     break;
 
                 case DarkCloud2ItemCommands.Rename:
@@ -12051,7 +12504,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case DarkCloud2ItemCommands.TakeOne:
-                    PickItem(ListItemSlot, MenuMember.ListBagWeapon.Count);
+                    PickItem(ListItemSlot, PartyGoods.GetBagWeapons().Count);
                     break;
 
                 case DarkCloud2ItemCommands.RemoveActive:
@@ -12236,7 +12689,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Side = -1;
                 }
 
-                ItemMenu.StepBoard(MenuMember.ListBagWeapon.Count + ActionItemMenu.GetBoardItems(Bag).Count);
+                ItemMenu.StepBoard(PartyGoods.GetBagWeapons().Count + ActionItemMenu.GetBoardItems(Bag).Count);
                 Result = RodPoints.Update(InputHelper.InputUpPressed(), InputHelper.InputDownPressed(), Side, InputHelper.InputConfirmPressed(),
                     InputHelper.InputCancelPressed());
             }
@@ -12356,6 +12809,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             ActiveMember.HP = Player.HP;
+            DarkCloud2ItemInfo UsedInfo = ItemTable.GetInfo(Slot.ItemNumber);
             int Sound;
             int Used = DarkCloud2ItemUse.Use(Slot, ItemTable, TargetKind, Target, TargetWeapon, GetJoinedMember(ActionCharacter.CharacterMax),
                 GetJoinedMember(ActionCharacter.CharacterMonica), true, Bag.AllyNumber, ActiveItems.UseRandom, FloorTask, out Sound);
@@ -12368,6 +12822,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            ShowItemEffect(UsedInfo, TargetKind, Target, TargetWeapon);
             if (Sound >= 0)
             {
                 PlaySystemSound(Sound);
@@ -12403,13 +12858,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            int RepairItem = DarkCloud2ItemUse.GetRepairItem(MenuMember, BagWeapon);
+            ActionPartyMember Owner = GetWeaponOwner(BagWeapon);
+            int RepairItem = DarkCloud2ItemUse.GetRepairItem(Owner, BagWeapon);
             for (int S = 0; S < Bag.ArraySlot.Length; ++S)
             {
                 if (Bag.ArraySlot[S].ItemNumber == RepairItem && !Bag.ArraySlot[S].IsEmpty)
                 {
                     int Sound;
-                    DarkCloud2ItemUse.Use(Bag.ArraySlot[S], ItemTable, DarkCloud2ItemUse.Targets.Weapon, MenuMember, BagWeapon, null, null, true,
+                    ShowItemEffect(ItemTable.GetInfo(RepairItem), DarkCloud2ItemUse.Targets.Weapon, null, BagWeapon);
+                    DarkCloud2ItemUse.Use(Bag.ArraySlot[S], ItemTable, DarkCloud2ItemUse.Targets.Weapon, Owner, BagWeapon, null, null, true,
                         Bag.AllyNumber, ActiveItems.UseRandom, FloorTask, out Sound);
                     if (Sound >= 0)
                     {
@@ -12455,9 +12912,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (CommandWeaponIndex != NoCommandPlace)
             {
-                MenuMember.ListBagWeapon.RemoveAt(CommandWeaponIndex);
+                PartyGoods.RemoveWeapon(CommandWeapon);
                 ItemMenu.ShowWeapon(null);
-                PartyGoods.RefreshWeaponCount();
             }
             else
             {
@@ -12493,7 +12949,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private void ClampItemCursor()
         {
-            int EntryCount = MenuMember.ListBagWeapon.Count + ActionItemMenu.GetBoardItems(Bag).Count;
+            int EntryCount = PartyGoods.GetBagWeapons().Count + ActionItemMenu.GetBoardItems(Bag).Count;
             ItemMenu.Cursor = Math.Max(0, Math.Min(ItemMenu.Cursor, EntryCount - 1));
         }
 
@@ -12670,6 +13126,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (ActiveTownRoom != null)
             {
+                if (ActiveTownRoom.HasTrainCamera())
+                {
+                    Camera.ShowTrain(Player.Position, ActiveTownRoom.GetTrainCameraHeight());
+                    return;
+                }
+
                 if (FixedCameraAge % FixedCameraTicks == 0)
                 {
                     ActiveFixedCamera = Floor.Map.GetFixedCamera(Player.Position);
@@ -12966,7 +13428,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 g.End();
                 MainMenu.DrawBack(g, OptionMenu.FrameDrop);
                 OptionMenu.Draw(g);
-                MainMenu.DrawNames(g);
+                if (StartMenu != null)
+                {
+                    MainMenu.DrawTitle(g, DarkCloud2MainMenu.Pages.Options);
+                }
+                else
+                {
+                    MainMenu.DrawNames(g);
+                }
+
                 g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
                 return;
             }
@@ -13006,7 +13476,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (StartMenu != null)
             {
                 g.End();
-                StartMenu.Draw(g);
+                if (ClothesMenu.IsOpen)
+                {
+                    ClothesMenu.Draw(g, LastGameTime, ModelEffect, Lighting);
+                }
+                else
+                {
+                    StartMenu.Draw(g, LastGameTime, ModelEffect);
+                }
+
                 g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
                 return;
             }
@@ -13018,6 +13496,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Lighting.BrightRate = SceneBrightness;
+            Floor.Lights.BrightRate = SceneBrightness;
+            Floor.Lights.ResetSceneAmbient();
+            if (FishRace != null && FishRace.IsUnderWater)
+            {
+                Floor.Lights.SetSceneAmbient(DarkCloud2FishRaceView.WaterAmbient);
+            }
+
             if (MaxCamera.IsPictureNeeded)
             {
                 TakePhoto(g);
@@ -13037,20 +13522,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            MovingPictures.Prepare();
             Viewport ScreenView = GraphicsDevice.Viewport;
             RenderTargetBinding[] ArrayBinding = null;
-            bool IsTreasure = FloorEventStep == FloorEventSteps.Treasure;
-            bool IsFloorClear = FloorEventStep == FloorEventSteps.FloorClearWait || (FloorEventStep == FloorEventSteps.FloorClearScene && CrossfadeTimeLeft <= 0f);
             bool IsStory = FloorEventStep == FloorEventSteps.Story && CrossfadeTimeLeft <= 0f;
-            bool IsWaterShown = (RoomWater != null || (Floor.RiverView != null && Floor.RiverView.HasRiver)) && CrossfadeTimeLeft <= 0f;
-            bool IsHourShown = Floor.Map.IsHourCrossfaded && CrossfadeTimeLeft <= 0f;
-            bool IsAsking = FloorEventStep == FloorEventSteps.CircleCoin || FloorEventStep == FloorEventSteps.SphedaAsk;
             ActiveScreenTarget = null;
-            if ((IsAsking || IsFloorClear || IsStory || IsWaterShown || IsHourShown || (IsTreasure && CrossfadeTimeLeft <= 0f)) && !PartnerMenu.IsOpen && !ItemMenu.IsOpen)
+            if (CrossfadeTimeLeft > 0f && !PartnerMenu.IsOpen)
+            {
+                DrawDissolvedScreen(g, ScreenView);
+                return;
+            }
+
+            if (!PartnerMenu.IsOpen)
             {
                 ArrayBinding = BeginCrossfadeCapture(ScreenView);
                 ActiveScreenTarget = CrossfadeTarget;
-                if (IsTreasure && !CommandWindow.IsOpen)
+                if (FloorEventStep == FloorEventSteps.Treasure && !CommandWindow.IsOpen)
                 {
                     TreasureEvent.IsPictureNeeded = false;
                 }
@@ -13069,27 +13556,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 GraphicsDevice.Viewport = ScreenView;
             }
 
-            float CrossfadeAlpha = 1f;
-            if (ArrayBinding == null)
-            {
-                CrossfadeAlpha = CrossfadeTimeLeft / CrossfadeTime;
-            }
-
-            g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+            Rectangle ScreenArea = new Rectangle(0, 0, ScreenView.Width, ScreenView.Height);
             if (IsStory && StoryEvents.Raster.IsShown)
             {
+                g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
                 StoryEvents.Raster.Draw(g, CrossfadeTarget, ScreenView.Width, ScreenView.Height);
                 return;
             }
 
             if (FloorEventStep == FloorEventSteps.FishRace && ArrayBinding != null)
             {
+                g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
                 DrawFishRace(g, ScreenView);
                 return;
             }
 
-            g.Draw(CrossfadeTarget, new Rectangle(0, 0, ScreenView.Width, ScreenView.Height), new Rectangle(0, 0, CrossfadeTarget.Width, CrossfadeTarget.Height),
-                Color.White * CrossfadeAlpha);
+            if (ArrayBinding != null)
+            {
+                g.Begin(SpriteSortMode.Deferred, BlendState.Opaque);
+                g.Draw(CrossfadeTarget, ScreenArea, Color.White);
+                g.End();
+                g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                return;
+            }
+
+            g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+            g.Draw(CrossfadeTarget, ScreenArea, Color.White * (CrossfadeTimeLeft / CrossfadeTime));
         }
 
         /// <summary>
@@ -13098,20 +13590,88 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private RenderTargetBinding[] BeginCrossfadeCapture(Viewport ScreenView)
         {
-            if (CrossfadeTarget == null || CrossfadeTarget.Width != ScreenView.Width || CrossfadeTarget.Height != ScreenView.Height)
-            {
-                if (CrossfadeTarget != null)
-                {
-                    CrossfadeTarget.Dispose();
-                }
-
-                CrossfadeTarget = new RenderTarget2D(GraphicsDevice, ScreenView.Width, ScreenView.Height, false, SurfaceFormat.Color,
-                    DepthFormat.Depth24Stencil8, 0, RenderTargetUsage.PreserveContents);
-            }
-
+            CrossfadeTarget = PrepareScreenTarget(CrossfadeTarget, ScreenView);
             RenderTargetBinding[] ArrayBinding = GraphicsDevice.GetRenderTargets();
             GraphicsDevice.SetRenderTarget(CrossfadeTarget);
             return ArrayBinding;
+        }
+
+        /// <summary>
+        /// The same target while it has the size of the screen, or a new one in its place.
+        /// </summary>
+        private RenderTarget2D PrepareScreenTarget(RenderTarget2D OldTarget, Viewport ScreenView)
+        {
+            if (OldTarget != null)
+            {
+                if (OldTarget.Width == ScreenView.Width && OldTarget.Height == ScreenView.Height)
+                {
+                    return OldTarget;
+                }
+
+                OldTarget.Dispose();
+            }
+
+            return new RenderTarget2D(GraphicsDevice, ScreenView.Width, ScreenView.Height, false, SurfaceFormat.Color, DepthFormat.Depth24Stencil8, 0,
+                RenderTargetUsage.PreserveContents);
+        }
+
+        /// <summary>
+        /// The scene in a target of its own, for its water, its blur and its sun, under the last picture that dissolves.
+        /// </summary>
+        private void DrawDissolvedScreen(CustomSpriteBatch g, Viewport ScreenView)
+        {
+            DissolvedTarget = PrepareScreenTarget(DissolvedTarget, ScreenView);
+            RenderTargetBinding[] ArrayBinding = GraphicsDevice.GetRenderTargets();
+            GraphicsDevice.SetRenderTarget(DissolvedTarget);
+            ActiveScreenTarget = DissolvedTarget;
+            DrawScreen(g);
+            g.End();
+            GraphicsDevice.SetRenderTargets(ArrayBinding);
+            GraphicsDevice.Viewport = ScreenView;
+            g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+            Rectangle ScreenArea = new Rectangle(0, 0, ScreenView.Width, ScreenView.Height);
+            g.Draw(DissolvedTarget, ScreenArea, Color.White);
+            g.Draw(CrossfadeTarget, ScreenArea, Color.White * (CrossfadeTimeLeft / CrossfadeTime));
+        }
+
+        private bool IsLensFlareShown()
+        {
+            return Sky != null && Floor.Map.HasLensFlare && Sky.GetFlareColor(EventHour) != Vector3.Zero;
+        }
+
+        /// <summary>
+        /// DungeonDraw's and EditLoop's blur of what is far, stronger with the option but never while a village is built.
+        /// </summary>
+        private void DrawDepthBlur()
+        {
+            if (ActiveScreenTarget == null)
+            {
+                return;
+            }
+
+            float[] ArrayDistance = GridDepthBlur.ArrayDungeonDistance;
+            if (Options.GetChoice(DarkCloud2Options.Lines.Blur) != 0 && FloorEventStep != FloorEventSteps.VillageEdit)
+            {
+                ArrayDistance = GridDepthBlur.ArrayStrongDistance;
+            }
+            else if (ActiveTownRoom != null)
+            {
+                ArrayDistance = GridDepthBlur.ArrayTownDistance;
+            }
+
+            DepthBlur.Draw(GraphicsDevice, ActiveScreenTarget, Camera.Projection, ArrayDistance);
+        }
+
+        /// <summary>
+        /// The sun over everything the scene holds, under the marks and the gauges.
+        /// </summary>
+        private void DrawLensFlare()
+        {
+            if (ActiveScreenTarget != null && IsLensFlareShown())
+            {
+                LensFlare.Draw(GraphicsDevice, ActiveScreenTarget, Camera.View, Camera.Projection, Sky.GetFlarePlace(Camera.Position, EventHour),
+                    Sky.GetFlareColor(EventHour));
+            }
         }
 
         /// <summary>
@@ -13185,7 +13745,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Sky.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Camera.Position, EventHour);
             }
 
-            SetFog();
+            Floor.Map.Light.SetFog(ModelEffect);
             Floor.ClearCameraWay(Camera.Position);
             Floor.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Camera.Target);
             if (Floor.RiverView != null && Floor.RiverView.HasRiver)
@@ -13198,6 +13758,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 RoomWater.Draw(GraphicsDevice, Camera.View, Camera.Projection, ActiveScreenTarget, Floor);
             }
 
+            Floor.Map.Light.SetLastCharacterLights(Lighting);
             foreach (GridMapCharacter ActivePiece in ListMapCharacter)
             {
                 ActivePiece.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Lighting);
@@ -13205,7 +13766,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (ActiveTownRoom != null)
             {
-                TownBoxes.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Lighting, GetMonsterModel(TownTreasureBoxes.ModelPath));
+                DrawDepthBlur();
+                Floor.Lights.SetBoxLighting(BoxLighting);
+                TownBoxes.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, BoxLighting, GetMonsterModel(TownTreasureBoxes.ModelPath));
                 MapSavePoint.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Lighting);
             }
 
@@ -13223,6 +13786,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (FloorEventStep == FloorEventSteps.Treasure && TreasureEvent.IsScene)
             {
                 TreasureEvent.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Lighting);
+                if (ActiveTownRoom == null)
+                {
+                    DrawDepthBlur();
+                }
+
+                DrawLensFlare();
                 DrawStatusBoard(g);
                 CommandWindow.Draw(g);
                 g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
@@ -13236,7 +13805,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (FloorEventStep == FloorEventSteps.FishRace)
             {
-                RaceView.Draw(LastGameTime, ModelEffect, Camera, Lighting, FishRace);
+                RaceView.Draw(LastGameTime, ModelEffect, Camera, Lighting, Floor.Lights, FishRace);
             }
 
             if (Fishing.IsOpen)
@@ -13247,6 +13816,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (AreSceneCharactersDrawn())
             {
                 StoryEvents.Scene.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Lighting);
+                DrawCostumeWeapons();
             }
 
             if (FloorEventStep != FloorEventSteps.Story && StoryEvents.Scene.Spheda.IsPlaying)
@@ -13260,10 +13830,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 DrawMonsters();
             }
 
+            if (ActiveTownRoom == null)
+            {
+                DrawDepthBlur();
+            }
+
             Monsters.PullItems.Draw(GraphicsDevice, Camera.View, Camera.Projection);
             Monsters.GetGiftMarkPositions(ListGiftMarkPosition);
             Monsters.PullItems.DrawGiftMarks(GraphicsDevice, Camera.View, Camera.Projection, ListGiftMarkPosition);
-            DrawEffects();
+            Fires.Draw(GraphicsDevice, Floor.Lights, Camera.View, Camera.Projection, Camera.Target, Floor.ShownDistance, ActiveScreenTarget);
+            DrawEffects(Effects, Camera.View, Camera.Projection);
             DrawGunShots();
             BulletMesh.Draw(GraphicsDevice, Camera.View, Camera.Projection, Player.ListBullet);
             Vector3 LitColor = Floor.Map.Light.GetSpriteColor();
@@ -13279,13 +13855,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             ModelEffect.FogEnabled = false;
+            DrawLensFlare();
             if (IsPhotoDrawn)
             {
                 g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
                 return;
             }
 
-            if (MaxCamera.IsOpen)
+            if (MaxCamera.IsOpen && !MaxCamera.IsLookingRound)
             {
                 if (Inventions.IsOpen)
                 {
@@ -13506,22 +14083,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             CharacterModel PlayerModel = ActiveMember.Model;
             Player.PoseModel(PlayerModel);
-            Floor.Map.SetPointLighting(Lighting, Player.Position);
+            Floor.Lights.LightCharacter(Lighting, Player.Position, true);
             Vector3 PlayerAmbient = Player.GetAmbient(Lighting.Ambient);
             PlayerModel.SetLighting(Lighting, PlayerAmbient, Player.World);
+            PlayerModel.SetMaterialTextures(GetMovingPictures(PlayerModel, ActiveMember.Character.ModelPath, null));
             PlayerModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.World, 1f);
             foreach (ActionCharacterPart ActivePart in Player.ListPart)
             {
                 ActivePart.Model.SetLighting(Lighting, PlayerAmbient, ActivePart.World);
+                ActivePart.Model.SetMaterialTextures(GetMovingPictures(ActivePart.Model, ActivePart.Definition.ModelPath, null));
                 ActivePart.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, ActivePart.World, 1f);
             }
 
-            if (Player.IsMainWeaponShown && ActiveTownRoom == null && !Fishing.IsOpen)
+            bool IsStory = FloorEventStep == FloorEventSteps.Story;
+            if (Player.IsMainWeaponShown && ActiveTownRoom == null && !Fishing.IsOpen && (!IsStory || StoryEvents.Scene.IsMainWeaponShown))
             {
                 DrawWeapon(MainWeaponModel, Player.GetMainWeaponWorld(), PlayerAmbient);
             }
 
-            if (Player.IsSubWeaponShown && ActiveTownRoom == null && !Fishing.IsOpen)
+            if (Player.IsSubWeaponShown && ActiveTownRoom == null && !Fishing.IsOpen && (!IsStory || StoryEvents.Scene.IsSubWeaponShown))
             {
                 DrawWeapon(SubWeaponModel, Player.GetSubWeaponWorld(), PlayerAmbient);
             }
@@ -13530,6 +14110,61 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 SwordTrailMesh.Draw(GraphicsDevice, Camera.View, Camera.Projection, Player.Trail);
             }
+        }
+
+        /// <summary>
+        /// The weapons of the dungeon's own character while an event gives it other motions.
+        /// </summary>
+        private void DrawCostumeWeapons()
+        {
+            StoryEventObject Leader = StoryEvents.Scene.GetArmedCostume();
+            if (Leader == null || ActiveTownRoom != null)
+            {
+                return;
+            }
+
+            Floor.Lights.LightCharacter(Lighting, Leader.GetPosition(), true);
+            Vector3 LeaderAmbient = Player.GetAmbient(Lighting.Ambient);
+            if (MainWeaponModel != null && StoryEvents.Scene.IsMainWeaponShown)
+            {
+                DrawWeapon(MainWeaponModel, Leader.GetNodeWorld(ActiveMember.Character.MainWeaponFrame), LeaderAmbient);
+            }
+
+            if (SubWeaponModel != null && StoryEvents.Scene.IsSubWeaponShown)
+            {
+                DrawWeapon(SubWeaponModel, Leader.GetNodeWorld(ActiveMember.Character.SubWeaponFrame), LeaderAmbient);
+            }
+        }
+
+        /// <summary>
+        /// What moves by itself on a model: the eyes of Max and Monica are in their clothes' bank, the rest in the model's own pack. DicSpareTexture holds
+        /// the second pictures a boss wears, which its pack's groups then move.
+        /// </summary>
+        private Dictionary<int, Texture2D> GetMovingPictures(CharacterModel Model, string ModelPath, ActionMonster Wearer)
+        {
+            if (Wearer != null && Wearer.DicSpareTexture != null)
+            {
+                return MovingPictures.GetMaterialTextures(Model, GetPackFolder(ModelPath), BrightSky2Content.GetPictureBankFolder(Wearer.SpareBankPath), Wearer.DicSpareTexture);
+            }
+
+            string PackFolder = GetPackFolder(ModelPath);
+            if (Wearer == null && Model == ActiveMember.Model && ActiveMember.Character.Number <= ActionCharacter.CharacterMonica)
+            {
+                PackFolder = GetClothesPath(ActiveMember);
+            }
+
+            return MovingPictures.GetMaterialTextures(Model, PackFolder, PackFolder, null);
+        }
+
+        private static string GetPackFolder(string ModelPath)
+        {
+            int PackEnd = ModelPath.IndexOf(BrightSky2Content.CharacterPackExtension);
+            if (PackEnd < 0)
+            {
+                return ModelPath;
+            }
+
+            return ModelPath.Substring(0, PackEnd);
         }
 
         private void DrawSelectHelp(CustomSpriteBatch g)
@@ -13565,10 +14200,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (ActiveTownRoom != null)
             {
-                string TownHelp = GetTownPlaceName() + ": X talk, D camera, R partner, W menu, I inventions, H help, Q/E view, F5 save, Z leave.";
+                string TownHelp = GetTownPlaceName() + ": X talk, D camera, T look round, R partner, W menu, I inventions, H help, Q/E view, F5 save, Z leave.";
                 if (IsInVillage() && StoryEvents.GetFlag(ActiveVillage.EditFlag) != 0)
                 {
-                    TownHelp = ActiveTownRoom.PlaceName + ": X talk, D camera, R partner, W menu, I inventions, H help, Q/E view, G build, F5 save, Z leave.";
+                    TownHelp = ActiveTownRoom.PlaceName + ": X talk, D camera, T look round, R partner, W menu, I inventions, H help, Q/E view, G build, F5 save, Z leave.";
                 }
 
                 TextHelper.DrawText(g, TownHelp, new Vector2(10, GraphicsDevice.Viewport.Height - 24), Color.White);
@@ -13585,7 +14220,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TextHelper.DrawText(g, GetFloorPlaceName() + ", seed " + FloorSeed + ": X attack (hold to charge), D gun, magic or item,",
                 new Vector2(10, GraphicsDevice.Viewport.Height - 64), Color.White);
             TextHelper.DrawText(g, "C guard (Monica: X lifts then throws, D swings the magic sword), I inventions, H help, F5 save,", new Vector2(10, GraphicsDevice.Viewport.Height - 44), Color.White);
-            TextHelper.DrawText(g, "F lock-on, V partner, B ride, R partner menu, Q/E camera, W menu, Tab map, 1/2 item, A new floor, Z leave.",
+            TextHelper.DrawText(g, "F lock-on, T look round, V partner, B ride, R partner menu, Q/E camera, W menu, Tab map, 1/2 item, A new floor, Z leave.",
                 new Vector2(10, GraphicsDevice.Viewport.Height - 24), Color.White);
         }
 
@@ -13607,8 +14242,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             else
             {
                 LensStage.DrawMember(GraphicsDevice, LastGameTime, ModelEffect, Lighting, LoadWeaponModel(MenuMember.MainWeapon), LoadWeaponModel(MenuMember.SubWeapon));
+                DrawEffects(LensEffects, LensStage.GetView(), ItemMenuStage.GetProjection());
+                EffectMesh.Draw(LensStage.GetView(), ItemMenuStage.GetProjection(), LensEffects.GetEffects(), null, null, Vector3.One, null);
             }
 
+            UseEffects.DrawLens(g, LastGameTime, ModelEffect, LensStage);
             ItemMenu.DrawPanels(g, MenuMember, GetMenuLife(), Bag.GetBadgeOfForm(Bag.MonsterFormNumber), Bag, ItemTable, PartyGoods);
             SynthesisMenu.DrawBuildUpEffect(GraphicsDevice, LastGameTime, ModelEffect, LensStage);
             SynthesisMenu.Draw(g);
@@ -13618,6 +14256,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             FishSteam.Draw(g);
+            UseEffects.Draw(g);
             CommandWindow.Draw(g);
             if (!MainMenu.IsOpen)
             {
@@ -13792,19 +14431,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// DngMainDraw's fog, on all the floor's models: clear at the near distance, only fog at the far one. The effect's fog hides everything in the
-        /// end, so a fog that hides next to nothing however far (the circus tent's) is left out.
-        /// </summary>
-        private void SetFog()
-        {
-            GridMapLight MapLight = Floor.Map.Light;
-            ModelEffect.FogEnabled = MapLight.HasFog && MapLight.FogShare >= LightestFogShare;
-            ModelEffect.FogStart = MapLight.FogNear;
-            ModelEffect.FogEnd = MapLight.FogFar;
-            ModelEffect.FogColor = MapLight.FogColor;
-        }
-
-        /// <summary>
         /// The shadow of a body, read once; null when its pack has none.
         /// </summary>
         private ActionShadow GetShadow(CharacterModel BodyModel, string BodyModelPath, string ShadowModelName)
@@ -13913,7 +14539,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 Matrix MonsterWorld = ActiveMonster.World;
-                Floor.Map.SetPointLighting(Lighting, ActiveMonster.Position);
+                Floor.Lights.LightCharacter(Lighting, ActiveMonster.Position, false);
                 ActiveMonster.Motion.Pose(ActiveMonster.Model);
                 if (ActiveMonster.IsModelUnlit)
                 {
@@ -13926,7 +14552,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 ActiveMonster.Model.SetColor(ActiveMonster.ModelColor);
                 ActiveMonster.Model.FaceCamera(MonsterWorld, Camera.View);
-                ActiveMonster.Model.SetMaterialTextures(ActiveMonster.DicSpareTexture);
+                ActiveMonster.Model.SetMaterialTextures(GetMovingPictures(ActiveMonster.Model, ActiveMonster.Definition.ModelPath, ActiveMonster));
                 ActiveMonster.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, MonsterWorld, ActiveMonster.DrawAlpha);
                 if (SwordTrailMesh != null)
                 {
@@ -13942,9 +14568,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The effects' models (the poison spit, the clown's knife), each posed on its own motion, in its colour attribute (_CHR_SET_LIGHT_COLOR)
         /// and faded by its own alpha times the attribute's.
         /// </summary>
-        private void DrawEffects()
+        private void DrawEffects(ActionEffects ShownEffects, Matrix View, Matrix Projection)
         {
-            foreach (ActionEffect ActiveEffect in Effects.GetEffects())
+            foreach (ActionEffect ActiveEffect in ShownEffects.GetEffects())
             {
                 if (ActiveEffect.Model == null || ActiveEffect.DrawAlpha <= 0f)
                 {
@@ -13964,9 +14590,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 ActiveEffect.Model.SetColor(ActiveEffect.ModelColor);
                 float EffectAlpha = ActiveEffect.DrawAlpha * MathHelper.Clamp(ActiveEffect.ModelColorAlpha / CharacterModel.FullIntensity, 0f, 1f);
-                ActiveEffect.Model.FaceCamera(EffectWorld, Camera.View);
+                ActiveEffect.Model.FaceCamera(EffectWorld, View);
                 ActiveEffect.Model.SetHiddenNodes(ActiveEffect.ListHiddenNode);
-                ActiveEffect.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, EffectWorld, EffectAlpha);
+                ActiveEffect.Model.Draw(GraphicsDevice, LastGameTime, ModelEffect, View, Projection, EffectWorld, EffectAlpha);
             }
         }
 

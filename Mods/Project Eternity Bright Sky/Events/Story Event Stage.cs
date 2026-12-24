@@ -264,7 +264,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         Vector3 GetCameraReferenceBefore();
 
-        void SetEventCameraRange(float MinimumDistance, float MaximumDistance);
+        void SetEventCameraRange(float NearRise, float FarRise, float MinimumDistance, float MaximumDistance);
+
+        /// <summary>
+        /// _SET_FCAMERA_HEIGHT: how high over the point it looks at the eye is.
+        /// </summary>
+        void SetEventCameraHeight(float Height);
 
         void SetEventCameraFollow(Vector3 FollowPoint);
 
@@ -278,7 +283,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         MapPersonInfo GetPersonInfo(int PersonNumber);
 
-        void StepEventCamera(out Vector3 Position, out Vector3 Reference);
+        void StepEventCamera(float FollowRise, out Vector3 Position, out Vector3 Reference);
 
         /// <summary>
         /// _GOTO_DNG and _GOTO_EDIT: the event ends on another floor, whose story starts with a program, or in a scene of the town's maps.
@@ -485,8 +490,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         int GetTownspersonServiceCount(int TownspersonNumber);
 
         /// <summary>
-        /// _LOAD_CHARA_NPC: the pack of a townsperson who goes with the party, or an empty path.
+        /// _LOAD_CHARA_NPC: the pack of a townsperson who goes with the party, or of the same one as they sit in the train, or an empty path.
         /// </summary>
-        string GetTownspersonPackPath(int TownspersonNumber);
+        string GetTownspersonPackPath(int TownspersonNumber, bool IsInTrain);
     }
 }

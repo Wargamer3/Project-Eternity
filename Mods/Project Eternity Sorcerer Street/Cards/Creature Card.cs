@@ -26,6 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int CurrentHP;
         public int CurrentST;
         public string Subtype;
+        public int BattleCount;//Battles fought since the creature was summoned, the current one included.
         public readonly byte DiscardCardRequired;
         public readonly float BoardScale;
 
@@ -58,8 +59,35 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private Enchant _Enchant;
         public readonly int TerritoryAbilityCost;
-        public ManualSkill TerritoryAbility;
-        public SpellAnimationSettings TerritoryAnimationSettings;
+        private ManualSkill OwnTerritoryAbility;
+        private SpellAnimationSettings OwnTerritoryAnimationSettings;
+
+        public ManualSkill TerritoryAbility
+        {
+            get
+            {
+                if (OwnTerritoryAbility == null)
+                {
+                    return GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).GrantedTerritoryAbility;
+                }
+
+                return OwnTerritoryAbility;
+            }
+        }
+
+        public SpellAnimationSettings TerritoryAnimationSettings
+        {
+            get
+            {
+                if (OwnTerritoryAnimationSettings == null)
+                {
+                    return GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).GrantedAbilityAnimation;
+                }
+
+                return OwnTerritoryAnimationSettings;
+            }
+        }
+
         public bool SacrificeAfterSpell;
 
 
@@ -104,11 +132,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 LoadAffinitiesAndRestrictions(BR);
 
                 string TerritoryAnimationPath = null;
-                if (TerritoryAbility != null)
+                if (OwnTerritoryAbility != null)
                 {
                     TerritoryAnimationPath = ListSpellActivationAnimationPath[0];
                 }
-                TerritoryAnimationSettings = SpellAnimationSettings.ReadCardData(BR, TerritoryAnimationPath);
+                OwnTerritoryAnimationSettings = SpellAnimationSettings.ReadCardData(BR, TerritoryAnimationPath);
                 BoardScale = BR.ReadSingle();
             }
 
@@ -161,9 +189,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DefenderDeathAnimationPath = Clone.DefenderDeathAnimationPath;
             DeathSoundPath = Clone.DeathSoundPath;
             ModelPath = Clone.ModelPath;
-            if (Clone.TerritoryAnimationSettings != null)
+            if (Clone.OwnTerritoryAnimationSettings != null)
             {
-                TerritoryAnimationSettings = Clone.TerritoryAnimationSettings.Copy();
+                OwnTerritoryAnimationSettings = Clone.OwnTerritoryAnimationSettings.Copy();
             }
 
             SkillChainName = Clone.SkillChainName;
@@ -178,9 +206,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListSpell.Add(SpellCopy);
                 ListSpellName.Add(Clone.ListSpellName[S]);
                 ListSpellActivationAnimationPath.Add(Clone.ListSpellActivationAnimationPath[S]);
-                if (Clone.TerritoryAbility == OriginalSpell)
+                if (Clone.OwnTerritoryAbility == OriginalSpell)
                 {
-                    TerritoryAbility = SpellCopy;
+                    OwnTerritoryAbility = SpellCopy;
                 }
             }
 
@@ -242,8 +270,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (ListSpell.Count > 0)
             {
-                TerritoryAbility = ListSpell[0];
-                TerritoryAbility.ActivationCost = TerritoryAbilityCost;
+                OwnTerritoryAbility = ListSpell[0];
+                OwnTerritoryAbility.ActivationCost = TerritoryAbilityCost;
             }
         }
 
@@ -380,7 +408,44 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool IsEquipmentRestricted(CreatureCard Creature)
         {
-            return !KeepsAbilitiesWhenEquipped() && !Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).SupportCreature;
+            if (KeepsAbilitiesWhenEquipped())
+            {
+                return false;
+            }
+
+            CardAbilities ItemUserAbilities = Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
+            if (ItemUserAbilities.SupportCreature)
+            {
+                return false;
+            }
+
+            foreach (ElementalAffinity CreatureElement in GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity)
+            {
+                if (ItemUserAbilities.ListSupportElement.Contains(CreatureElement))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public bool HasSummoningConditions()
+        {
+            if (DiscardCardRequired > 0)
+            {
+                return true;
+            }
+
+            foreach (int RequiredTerritoryCount in DicTerrainRequiement.Values)
+            {
+                if (RequiredTerritoryCount > 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public override bool KeepsAbilitiesWhenEquipped()
@@ -407,6 +472,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Copy.CurrentHP = CurrentHP;
             Copy.MaxHP = MaxHP;
             Copy.CurrentST = CurrentST;
+            Copy.BattleCount = BattleCount;
             Copy.GamePiece.SetPosition(GamePiece.Position);
             Copy.GlobalAbilities.Add(GlobalAbilities);
             if (EnchantAbilities != null)
@@ -423,6 +489,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 EnchantAbilities.SelfDamageAfterHitSource = BattleEnchant;
             }
+        }
+
+        public string GetCurrentSubtype(SorcererStreetBattleContext.EffectActivationPhases Phase)
+        {
+            string ReplacementSubtype = GetCurrentAbilities(Phase).ReplacementSubtype;
+            if (ReplacementSubtype.Length > 0)
+            {
+                return ReplacementSubtype;
+            }
+
+            return Subtype;
         }
 
         public void InitBattleBonuses()

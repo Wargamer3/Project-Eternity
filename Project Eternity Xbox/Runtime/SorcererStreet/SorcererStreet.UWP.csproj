@@ -69,6 +69,7 @@
     <Compile Include="$(RuntimeSource)Acion Panels\MAP Attack\MAP Targeted.cs"><Link>Shared\Acion Panels\MAP Attack\MAP Targeted.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\MAP Attack\Use MAP Attack.cs"><Link>Shared\Acion Panels\MAP Attack\Use MAP Attack.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Options\Suspend.cs"><Link>Shared\Acion Panels\Options\Suspend.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Options\Give Up Match.cs"><Link>Shared\Acion Panels\Options\Give Up Match.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Options\Match Suspended.cs"><Link>Shared\Acion Panels\Options\Match Suspended.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Options\Replace Suspended Match.cs"><Link>Shared\Acion Panels\Options\Replace Suspended Match.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Bankrupt Phase.cs"><Link>Shared\Acion Panels\Player\Bankrupt Phase.cs</Link></Compile>

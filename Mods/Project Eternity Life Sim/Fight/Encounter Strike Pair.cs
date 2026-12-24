@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterStrikePair : EncounterSequence
     {
-        public enum Stages { BeforeFirstContact, RollFirstStrike, ApplyFirstStrike, BeforeSecondContact, RollSecondStrike, ApplyPairedHits, PlayPairedFollowUps, ApplySecondStrike,
+        public enum Stages { BeforeFirstContact, RollFirstStrike, ApplyFirstStrike, BeforeSecondContact, RollSecondStrike, ApplyPairedHits, PlayPairedFollowUps, ApplyLoneFirstHit, ApplySecondStrike,
             AfterSecondContact }
 
         private readonly Skirmish Fight;
@@ -95,8 +95,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SecondStrike = Fight.Strikes.PreparePairedStrike(Attacker, SecondTarget, Attack, SecondNatural, SecondDieFace, Activity, SecondLethal, SecondAugmentation, ResistanceBypass);
             if (SecondStrike == null)
             {
-                ApplyPendingFirstHit();
-                EndSecondContact();
+                StartLoneFirstHit();
+                PlayStages();
                 return;
             }
 
@@ -186,6 +186,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 EndSecondContact();
             }
 
+            if (Stage == Stages.ApplyLoneFirstHit)
+            {
+                if (PendingFirstHit != null)
+                {
+                    FirstStrikeDamage.PlayStages();
+                    if (!FirstStrikeDamage.IsComplete)
+                    {
+                        return;
+                    }
+
+                    FirstDamage = FirstStrikeDamage.DamageDealt;
+                    PendingFirstHit = null;
+                }
+
+                if (SecondStrike == null || SecondStrikeRolls.IsStrikeLost)
+                {
+                    EndSecondContact();
+                    return;
+                }
+
+                SecondStrikeDamage = new EncounterStrikeDamage(Fight, SecondStrike);
+                Stage = Stages.ApplySecondStrike;
+            }
+
             if (Stage == Stages.ApplySecondStrike)
             {
                 SecondStrikeDamage.PlayStages();
@@ -241,8 +265,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (SecondStrikeRolls.IsStrikeLost)
             {
-                ApplyPendingFirstHit();
-                EndSecondContact();
+                StartLoneFirstHit();
                 return;
             }
 
@@ -264,19 +287,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                ApplyPendingFirstHit();
-                SecondStrikeDamage = new EncounterStrikeDamage(Fight, SecondStrike);
-                Stage = Stages.ApplySecondStrike;
+                StartLoneFirstHit();
             }
         }
 
-        private void ApplyPendingFirstHit()
+        // A first hit that waited for the second Strike deals its damage alone, as that Strike doesn't hit with it.
+        private void StartLoneFirstHit()
         {
             if (PendingFirstHit != null)
             {
-                FirstDamage = Fight.Strikes.ApplyWithResistance(PendingFirstHit, new DamageReactions());
-                PendingFirstHit = null;
+                FirstStrikeDamage = new EncounterStrikeDamage(Fight, PendingFirstHit);
             }
+
+            Stage = Stages.ApplyLoneFirstHit;
         }
 
         private void EndSecondContact()

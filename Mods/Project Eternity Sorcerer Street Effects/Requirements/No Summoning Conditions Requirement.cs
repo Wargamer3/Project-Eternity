@@ -27,8 +27,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivatePassive()
         {
-            CreatureCard TargetCreature = Params.GlobalContext.SelfCreature.Creature;
-            return TargetCreature.DicTerrainRequiement.Count == 0 && TargetCreature.DiscardCardRequired == 0;
+            return !Params.GlobalContext.SelfCreature.Creature.HasSummoningConditions();
         }
 
         public override BaseSkillRequirement Copy()

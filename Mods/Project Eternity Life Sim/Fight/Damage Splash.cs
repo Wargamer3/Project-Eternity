@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     StrikeRoll SplashRoll = new StrikeRoll();
                     SplashRoll.ListIgnoredResistanceType.AddRange(Roll.ListIgnoredResistanceType);
+                    SplashRoll.IsMagical = Roll.IsMagical;
+                    SplashRoll.DealsSplashDamage = true;
                     ListFollowUpSequence.Add(CreateDamage(Fight, Context.Attacker, SplashedCreature, Context.Attack.Name, Roll.DamageType, Roll.SplashDamage, SplashRoll));
                 }
             }

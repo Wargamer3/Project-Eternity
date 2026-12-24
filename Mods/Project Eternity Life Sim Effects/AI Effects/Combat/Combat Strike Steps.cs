@@ -23,8 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override bool UseTurnAction()
         {
-            string DamageType = StrikeChoiceAI.GetAIBestDamageType(Owner, StrikeWeapon, PracticeMath.GetVersatileTypes(Owner, StrikeWeapon), Target);
-            return Encounter.StrikeWithWeapon(Owner, Target, StrikeWeapon, new StrikeChoice(false, DamageType, ThrowsWeapon, false));
+            StrikeChoice AIStrikeChoice = StrikeChoiceAI.GetAIStrikeChoice(Owner, StrikeWeapon, Target);
+            return Encounter.StrikeWithWeapon(Owner, Target, StrikeWeapon, new StrikeChoice(AIStrikeChoice.UseLethalDamage, AIStrikeChoice.DamageType, ThrowsWeapon, false));
         }
 
         protected override AutomatedAction Copy()

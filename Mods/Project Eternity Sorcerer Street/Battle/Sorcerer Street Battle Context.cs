@@ -26,6 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool AttackerActsAgain;//Once the battle is over, its attacker gets another command on the land where its turn stopped.
         public List<CreatureCard> ListDeferredSpellDeathCreature;
         public TerrainSorcererStreet BattleTerritory;
+        public Area BattleArea;//Area of the battle territory, for the length of its chains
 
         public Dictionary<CreatureCard.ElementalAffinity, byte> DicCreatureCountByElementType;
         public List<TerrainSorcererStreet> ListSummonedCreature;
@@ -42,6 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public TerrainSorcererStreet PreviousTerrain;
         public Player EnchantmentSourcePlayer;
         public int LapBonusAmount;
+        public int DiceRoll;
 
         public EffectActivationPhases EffectActivationPhase;
         public BaseSkillActivation ActiveSkillActivation;
@@ -116,9 +118,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             OpponentCreature = Source.OpponentCreature;
             ActiveTerrain = Source.ActiveTerrain;
             BattleTerritory = Source.BattleTerritory;
+            BattleArea = Source.BattleArea;
             PreviousTerrain = Source.PreviousTerrain;
             EnchantmentSourcePlayer = Source.EnchantmentSourcePlayer;
             LapBonusAmount = Source.LapBonusAmount;
+            DiceRoll = Source.DiceRoll;
             EffectActivationPhase = Source.EffectActivationPhase;
             SpellContext = Source.SpellContext;
             ActiveSkillActivation = Source.ActiveSkillActivation;
@@ -142,6 +146,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PreviousTerrain = null;
             EnchantmentSourcePlayer = null;
             LapBonusAmount = 0;
+            DiceRoll = 0;
             Items.Reset();
             FirstAttacker = null;
             AttackerStrikeNumber = 0;
@@ -176,6 +181,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListActivatedEffect.Clear();
             ActiveTerrain = null;
             BattleTerritory = null;
+            BattleArea = null;
             Background = null;
         }
 
@@ -187,6 +193,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TotalCreaturesDestroyed = Map.TotalCreaturesDestroyed;
             CurrentTurn = Map.GameTurn;
             SetBattleTerritory(Destination);
+            BattleArea = Map.GetTerrainArea(Destination);
             ListBoostCreatureTerritory = ActionPanelBattleBoostPhase.GetBoostCreatures(Map.ListSummonedCreature);
         }
 
@@ -212,6 +219,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AbilitySequence.Reset();
             EnchantHelper.ReapplyCreatureAbilities(this, InvaderCreature);
             EnchantHelper.ReapplyCreatureAbilities(this, DefenderCreature);
+            ++InvaderCreature.Creature.BattleCount;
+            ++DefenderCreature.Creature.BattleCount;
             SetPreparedCombatants(InvaderCreature, DefenderCreature, BattleNumber);
         }
 
@@ -226,6 +235,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             OpponentCreature = DefenderCreature;
             SelfCreature.AttackDamageReceived = 0;
             OpponentCreature.AttackDamageReceived = 0;
+            SelfCreature.NormalAttackDamageReceived = 0;
+            OpponentCreature.NormalAttackDamageReceived = 0;
             SelfCreature.HPBeforeBattle = SelfCreature.Creature.CurrentHP;
             OpponentCreature.HPBeforeBattle = OpponentCreature.Creature.CurrentHP;
 
@@ -307,7 +318,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (TerrainSorcererStreet OccupiedTerritory in ListSummonedCreature)
             {
-                if (OccupiedTerritory.DefendingCreature.Name.ToLower() == CreatureName)
+                if (OccupiedTerritory.DefendingCreature.Name.ToLower().Replace(" ", "") == CreatureName)
                 {
                     CreatureCount++;
                 }
@@ -343,6 +354,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PreviousTerrain = null;
             EnchantmentSourcePlayer = null;
             LapBonusAmount = 0;
+            DiceRoll = 0;
             TerrainHolder = Map.TerrainHolder;
             EffectActivationPhase = EffectActivationPhases.Enchant;
             this.DicCreatureCountByElementType = Map.DicCreatureCountByElementType;

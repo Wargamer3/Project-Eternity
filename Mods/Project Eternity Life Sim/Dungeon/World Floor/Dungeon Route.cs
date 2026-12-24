@@ -44,6 +44,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // What is left of a way once its first stretch, of this length, is walked.
+        public static PathSegment GetRest(PathSegment Way, float Length)
+        {
+            int Next = 1;
+            float Left = Length;
+            while (Next < Way.Polyline.Count - 1 && Vector3.Distance(Way.Polyline[Next - 1], Way.Polyline[Next]) <= Left)
+            {
+                Left -= Vector3.Distance(Way.Polyline[Next - 1], Way.Polyline[Next]);
+                Next++;
+            }
+
+            float Span = Vector3.Distance(Way.Polyline[Next - 1], Way.Polyline[Next]);
+            PathSegment Rest = new PathSegment();
+            Rest.Polyline.Add(Vector3.Lerp(Way.Polyline[Next - 1], Way.Polyline[Next], Left / Math.Max(Left, Span)));
+            for (int P = Next; P < Way.Polyline.Count; P++)
+            {
+                Rest.Polyline.Add(Way.Polyline[P]);
+            }
+
+            return Rest;
+        }
+
         // The points to walk through from the start to the goal, both included. Empty when no way leads there.
         public List<Vector3> Find(Vector3 Start, Vector3 Goal)
         {
@@ -113,7 +135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         DungeonCell GetCell(Vector3 Point)
         {
-            return Plan.Floor.At((int)MathF.Floor(Point.X / DungeonKit.CellSize), (int)MathF.Floor(Point.Y / DungeonKit.CellSize));
+            return Plan.Ground.GetCell(new Vector2(Point.X, Point.Y));
         }
 
         DungeonCell GetNeighbor(DungeonCell Cell, DungeonSides.Sides Side)
@@ -261,15 +283,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        // Whether nothing stands within the margin of the point, on ground of its level.
+        // Whether nothing stands within the margin of the point, on ground of its level. The sides are looked at between their corners too, where the tip of a rock may reach in.
         bool IsOpenGround(Vector3 Point, float Margin)
         {
-            for (int Y = -1; Y <= 1; Y += 2)
+            for (int Y = -1; Y <= 1; Y++)
             {
-                for (int X = -1; X <= 1; X += 2)
+                for (int X = -1; X <= 1; X++)
                 {
-                    DungeonCell Cell = GetCell(Point + new Vector3(X * Margin, Y * Margin, 0f));
-                    if (Cell == null || !Cell.Walkable() || SetNarrowCell.Contains(Cell) || Furnishing.SetFurnishedCell.Contains(Cell) || MathF.Abs(Plan.GetLevel(Cell) - Point.Z) > 2f)
+                    Vector3 Corner = Point + new Vector3(X * Margin, Y * Margin, 0f);
+                    DungeonCell Cell = GetCell(Corner);
+                    if (Cell == null || !Cell.Walkable() || Plan.Ground.HasPillar(new Vector2(Corner.X, Corner.Y)) || SetNarrowCell.Contains(Cell)
+                        || Furnishing.SetFurnishedCell.Contains(Cell) || MathF.Abs(Plan.GetLevel(Cell) - Point.Z) > 2f)
                     {
                         return false;
                     }

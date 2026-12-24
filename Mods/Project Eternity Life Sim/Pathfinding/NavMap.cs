@@ -116,6 +116,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal readonly List<LifeSimStep> PrivateFurnitureUsers;
         public readonly List<BuildingItem> LooseBuildings;
         internal readonly List<DroppedWeapon> ListDroppedWeapon;
+        // The weapons that fight on their own over the chunk.
+        public readonly List<FreedWeapon> ListFreedWeapon;
         public readonly List<GatherNode> ResourceNodes;
         public List<BuildingZone> Zones;
         public readonly List<WaterVolume> Water;
@@ -170,6 +172,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LooseFurniture = new List<FurnitureItem>();
             LooseBuildings = new List<BuildingItem>();
             ListDroppedWeapon = new List<DroppedWeapon>();
+            ListFreedWeapon = new List<FreedWeapon>();
             ResourceNodes = new List<GatherNode>();
             Zones = new List<BuildingZone>();
             Water = new List<WaterVolume>();

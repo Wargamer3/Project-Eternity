@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The panel that aims the maneuver at a point of the ground instead of a creature, the last line of the list. Null when only creatures can be chosen.
         private readonly ActionPanel PointPanel;
         private List<PlayerCharacter> ListTarget;
+        // What the spells on the character would answer to the action against each target, for those whose trigger it knows.
+        private readonly List<string> ListWarning;
         // The maneuver was used on its target and hasn't reached it yet, or waits for an answer.
         private bool WaitsForResult;
 
@@ -37,6 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ActionCost = ActionCost;
             this.PointPanel = PointPanel;
             ListTarget = new List<PlayerCharacter>();
+            ListWarning = new List<string>();
         }
 
         public override void OnSelect()
@@ -49,6 +52,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListTarget = Encounter.GetManeuverTargets(Character, Capability, Maneuver, ActionCost);
+            ListWarning.Clear();
+            CreatureAction.Kinds ActionKind = Character.Combat.GetActionKind(Capability);
+            foreach (PlayerCharacter ManeuverTarget in ListTarget)
+            {
+                CreatureAction ConsideredAction = new CreatureAction(Encounter.Fight, Character, ActionKind, CreatureAction.Scopes.Whole, Capability, ManeuverTarget);
+                ListWarning.Add(KnownSpellTriggers.GetWarning(Encounter.Fight, ConsideredAction));
+            }
+
             ActionMenuCursor = 0;
         }
 
@@ -175,7 +186,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     TextColor = Color.Yellow;
                 }
 
-                TextHelper.DrawText(g, GetTargetLabel(ListTarget[T]), new Vector2(40, 78 + T * 24), TextColor);
+                TextHelper.DrawText(g, GetTargetLabel(ListTarget[T]) + "    " + ListWarning[T], new Vector2(40, 78 + T * 24), TextColor);
             }
 
             if (PointPanel != null)
@@ -187,6 +198,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 TextHelper.DrawText(g, "A point on the ground", new Vector2(40, 78 + ListTarget.Count * 24), PointColor);
+            }
+
+            if (ActionMenuCursor < ListTarget.Count)
+            {
+                EncounterKnowledgeText.Draw(g, Encounter.Fight, Character, ListTarget[ActionMenuCursor], 78 + GetLineCount() * 24);
             }
         }
 

@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using ProjectEternity.Core;
+using ProjectEternity.GameScreens.LifeSimScreen;
+
+namespace ProjectEternity.GameScreens.SorcererSimScreen
+{
+    /// <summary>
+    /// The person a player is in the world and on the boards: their cards, what they won, and the world of their game.
+    /// Their save is a folder with this file and that world. The body itself is a saved character of the world.
+    /// </summary>
+    public sealed class Sorcerer
+    {
+        private const string SavesPath = "User data/Saves/Sorcerer Sim";
+        private const string SorcererFileName = "Sorcerer.bin";
+        private const string WorldFolderName = "Overworld";
+        private const string StartingWorldsPath = "Content/Sorcerer Sim/Worlds";
+
+        public readonly string Name;
+        public readonly string BodyTemplate;
+        public readonly Guid BodySaveId;
+        public readonly string PiecePath;
+        public readonly CardPile Collection;
+        public readonly CardPile Book;
+        // The boards they won at least once, relative to the folder of the boards.
+        public readonly List<string> ListWonBoardPath;
+        public int Level;
+        public int EXP;
+        public uint Money;
+        // Null until they stand in their world.
+        public PlayerCharacter Body;
+
+        // A new game. It has no save yet: CreateWorld, then Save, make one.
+        public Sorcerer(string Name, StartingSorcerer Start)
+        {
+            this.Name = Name;
+            BodyTemplate = Start.BodyTemplate;
+            BodySaveId = Guid.NewGuid();
+            PiecePath = Start.PiecePath;
+            Book = Start.CreateBook();
+            Collection = new CardPile();
+            Collection.AddPile(Book);
+            ListWonBoardPath = new List<string>();
+            Level = 1;
+            EXP = 0;
+            Money = 0;
+        }
+
+        // A saved game.
+        public Sorcerer(string Name)
+        {
+            this.Name = Name;
+            using FileStream FS = new FileStream(Path.Combine(GetSaveFolder(Name), SorcererFileName), FileMode.Open, FileAccess.Read);
+            using BinaryReader BR = new BinaryReader(FS);
+            BodyTemplate = BR.ReadString();
+            BodySaveId = new Guid(BR.ReadBytes(16));
+            PiecePath = BR.ReadString();
+            Collection = new CardPile(BR);
+            Book = new CardPile(BR);
+            int WonBoardCount = BR.ReadInt32();
+            ListWonBoardPath = new List<string>(WonBoardCount);
+            for (int B = 0; B < WonBoardCount; B++)
+            {
+                ListWonBoardPath.Add(BR.ReadString());
+            }
+
+            Level = BR.ReadInt32();
+            EXP = BR.ReadInt32();
+            Money = BR.ReadUInt32();
+        }
+
+        // Gives the game its own copy of a starting world.
+        public void CreateWorld(string StartingWorldName)
+        {
+            CopyFolder(Path.Combine(ContentPaths.GetReadPath(StartingWorldsPath), StartingWorldName, WorldFolderName), GetWorldFolder());
+        }
+
+        // Written beside the last save, then put in its place, so a crash never leaves half a save.
+        public void Save()
+        {
+            string SavePath = Path.Combine(GetSaveFolder(Name), SorcererFileName);
+            string NewSavePath = SavePath + ".new";
+            using (FileStream FS = new FileStream(NewSavePath, FileMode.Create, FileAccess.Write))
+            using (BinaryWriter BW = new BinaryWriter(FS))
+            {
+                BW.Write(BodyTemplate);
+                BW.Write(BodySaveId.ToByteArray());
+                BW.Write(PiecePath);
+                Collection.Write(BW);
+                Book.Write(BW);
+                BW.Write(ListWonBoardPath.Count);
+                foreach (string WonBoardPath in ListWonBoardPath)
+                {
+                    BW.Write(WonBoardPath);
+                }
+
+                BW.Write(Level);
+                BW.Write(EXP);
+                BW.Write(Money);
+            }
+
+            File.Move(NewSavePath, SavePath, true);
+        }
+
+        public static List<string> GetSavedNames()
+        {
+            List<string> ListName = new List<string>();
+            string SavesFolder = ContentPaths.GetUserPath(SavesPath);
+            if (Directory.Exists(SavesFolder))
+            {
+                foreach (string SaveFolder in Directory.GetDirectories(SavesFolder))
+                {
+                    if (File.Exists(Path.Combine(SaveFolder, SorcererFileName)))
+                    {
+                        ListName.Add(Path.GetFileName(SaveFolder));
+                    }
+                }
+            }
+
+            ListName.Sort(StringComparer.OrdinalIgnoreCase);
+            return ListName;
+        }
+
+        // The name itself, or the name and the first number no save uses.
+        public static string GetUnusedName(string BaseName)
+        {
+            string UnusedName = BaseName;
+            int NameNumber = 2;
+            while (Directory.Exists(GetSaveFolder(UnusedName)))
+            {
+                UnusedName = BaseName + " " + NameNumber;
+                NameNumber++;
+            }
+
+            return UnusedName;
+        }
+
+        public string GetWorldFolder()
+        {
+            return Path.Combine(GetSaveFolder(Name), WorldFolderName);
+        }
+
+        public void RememberWonBoard(string BoardPath)
+        {
+            if (!ListWonBoardPath.Contains(BoardPath))
+            {
+                ListWonBoardPath.Add(BoardPath);
+            }
+        }
+
+        // What the results of a match gave to the player who sat at the board for them.
+        public void TakeMatchGains(SorcererMatchPlayer MatchPlayer)
+        {
+            Collection.ReplaceWith(MatchPlayer.Inventory.GlobalBook);
+            Level = MatchPlayer.Level;
+            EXP = MatchPlayer.EXP;
+            Money = MatchPlayer.Records.CurrentMoney;
+        }
+
+        private static string GetSaveFolder(string Name)
+        {
+            return Path.GetFullPath(Path.Combine(ContentPaths.GetUserPath(SavesPath), Name));
+        }
+
+        private static void CopyFolder(string SourceFolder, string DestinationFolder)
+        {
+            Directory.CreateDirectory(DestinationFolder);
+            foreach (string SourceFile in Directory.GetFiles(SourceFolder))
+            {
+                File.Copy(SourceFile, Path.Combine(DestinationFolder, Path.GetFileName(SourceFile)));
+            }
+
+            foreach (string SourceSubfolder in Directory.GetDirectories(SourceFolder))
+            {
+                CopyFolder(SourceSubfolder, Path.Combine(DestinationFolder, Path.GetFileName(SourceSubfolder)));
+            }
+        }
+    }
+}

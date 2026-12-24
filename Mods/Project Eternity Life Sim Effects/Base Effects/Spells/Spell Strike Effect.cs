@@ -1,5 +1,6 @@
 using System.IO;
 using System.ComponentModel;
+using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -94,8 +95,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeRules.UsesSpellAttack = _UsesSpellAttack;
             StrikeRules.Target = _Target;
             StrikeRules.TargetMustBeInArea = _TargetMustBeInArea;
+            if (_Target == SpellStrikeRules.Targets.AnotherFlanker)
+            {
+                ListFlankers(StrikeRules.ListFlanker);
+            }
+
             Params.SpellCastContext.ListStrike.Add(StrikeRules);
             return "Strike";
+        }
+
+        private void ListFlankers(List<PlayerCharacter> ListFlanker)
+        {
+            PlayerCharacter SpellUser = Params.BattleContext.Self;
+            if (SpellUser.Combat.CombatEncounter == null)
+            {
+                return;
+            }
+
+            Skirmish Fight = SpellUser.Combat.CombatEncounter.Fight;
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Fight.Relations.IsHostile(SpellUser, Combatant) && Fight.IsFlanked(SpellUser, Combatant))
+                {
+                    ListFlanker.Add(Combatant);
+                }
+            }
         }
 
         protected override BaseEffect DoCopy()

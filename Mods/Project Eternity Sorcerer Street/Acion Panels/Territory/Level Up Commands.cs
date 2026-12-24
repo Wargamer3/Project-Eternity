@@ -153,6 +153,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ActivePlayer.Gold -= UpgradePrice;
             ActiveTerrain.LandLevel = UpgradeLevel;
+            Map.ActivateLandCommand(ActiveTerrain);
             Map.RefreshLandBorders();
             Map.UpdateTotalMagic();
             WaitingForLevelUpDialogue = UpdateActionDoneEvent();

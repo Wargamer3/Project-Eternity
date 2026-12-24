@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // The dungeon floors standing in the world now, and the groups in them. The floors are built one beside the other past the map's east
-    // edge, further than anyone sees from the map or from another floor, and taken down once nobody is left in them.
+    // edge, further than anyone sees from the map or from another floor, and taken down once nobody is left in them and their fights are over.
     public sealed class DungeonPlaces
     {
         const float EdgeDistance = 4096f;
@@ -32,6 +32,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListGroup.Add(Group);
         }
 
+        // Everyone who goes through the dungeon goes back where they came from.
+        public void SendOutside(DungeonRun Run)
+        {
+            foreach (DungeonGroup VisitingGroup in ListGroup)
+            {
+                if (VisitingGroup.Run == Run && VisitingGroup.Place != null)
+                {
+                    VisitingGroup.GoOutside();
+                }
+            }
+        }
+
         // The group the character goes through a dungeon with, or null.
         public DungeonGroup GetGroupOf(PlayerCharacter Body)
         {
@@ -44,6 +56,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return null;
+        }
+
+        // Whether the two go through a dungeon together, as characters of the same group or as creatures that follow them.
+        public bool AreTogether(PlayerCharacter First, PlayerCharacter Second)
+        {
+            DungeonGroup SharedGroup = GetGroupOf(GetMaster(First));
+            return SharedGroup != null && SharedGroup.Contains(GetMaster(Second));
+        }
+
+        // The character a creature belongs to, or the character itself.
+        static PlayerCharacter GetMaster(PlayerCharacter Body)
+        {
+            if (Body.Combat.Owner != null)
+            {
+                return Body.Combat.Owner;
+            }
+
+            return Body;
         }
 
         public void Update(double ElapsedSeconds)
@@ -63,7 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             for (int P = ListPlace.Count - 1; P >= 0; P--)
             {
-                if (!IsVisited(ListPlace[P]))
+                if (!IsVisited(ListPlace[P]) && !ListPlace[P].Dwellers.IsFighting())
                 {
                     ListPlace[P].Demolish();
                     ListPlace.RemoveAt(P);
@@ -121,6 +151,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return GetPlaceAt(new Vector2(WorldX, WorldZ));
+        }
+
+        // Whether the rock of a dungeon hides the point from the viewer. The point is in the coordinates of its chunk.
+        public bool IsHidden(PlayerCharacter Viewer, MapInfo PointChunk, Vector3 Point)
+        {
+            DungeonPlace ViewerPlace = GetPlaceOf(Viewer);
+            return ViewerPlace != null && !ViewerPlace.IsInSight(ArenaGround.GetWorldPosition(Viewer), ArenaGround.GetWorldPosition(PointChunk, Point));
+        }
+
+        // Whether a dungeon stands between the eye of a camera and what it watches, both in the frame of the world's cameras.
+        public bool IsCutOff(Vector3 Eye, Vector3 Watched)
+        {
+            DungeonPlace SeenPlace = GetPlaceAt(new Vector2(Eye.X, Eye.Z));
+            return SeenPlace != null && SeenPlace.IsCutOff(new Vector3(Eye.X, Eye.Z, Eye.Y), new Vector3(Watched.X, Watched.Z, Watched.Y));
         }
 
         // The way of a character of a dungeon to a point of the same floor, in the coordinates of its own chunk. Empty anywhere else.

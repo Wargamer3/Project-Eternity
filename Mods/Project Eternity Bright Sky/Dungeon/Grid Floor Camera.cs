@@ -115,10 +115,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float PolygonReach = 10f;
 
         /// <summary>
+        /// _CTRLC_MOVE_CAMERA gathers them around the point looked at, this many times as far as the eye is going to be from it.
+        /// </summary>
+        private const float ScriptPolygonReach = 1.2f;
+
+        /// <summary>
         /// A camera that stays in its place (EditControlCamera): the picture jumps when the eye is further than this from it, and the point looked at
         /// moves a fourth of the way to the character a tick.
         /// </summary>
         private const float FixedJumpDistance = 10f;
+        private const float TrainDistance = 100f;
         private const float FixedTargetSpeed = 4f;
 
         /// <summary>
@@ -161,6 +167,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float FarRise;
         private float HighestHeight;
         private float RestMaximumHeight;
+
+        /// <summary>
+        /// The follow offset: how high over the point the camera follows it looks.
+        /// </summary>
+        private float FollowRise;
 
         /// <summary>
         /// The camera parameters of the place while the fishing has its own (CameraInfo).
@@ -235,6 +246,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MinimumHeight = FirstMinimumHeight;
             IsViewChanged = false;
             IsAutoMoveCancelled = false;
+            FollowRise = FollowOffsetHeight;
             SetRises(NearHeight, FarHeight, MaximumHeight, FirstRestMaximumHeight);
             ActiveNearPlane = NearPlane;
             ActiveFarPlane = FarPlane;
@@ -247,8 +259,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetProjection(float Scale)
         {
+            Projection = CreateProjection(Scale, ActiveNearPlane, ActiveFarPlane);
+        }
+
+        public Matrix CreateProjection(float Scale, float NearDistance, float FarDistance)
+        {
             float FieldOfView = 2f * (float)Math.Atan(HalfFrameHeight / Scale);
-            Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, ActiveNearPlane, ActiveFarPlane);
+            return Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, NearDistance, FarDistance);
         }
 
         /// <summary>
@@ -272,6 +289,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Position = NextPosition;
             Height = MathHelper.Clamp(FollowHeight, MinimumHeight, HighestHeight);
             View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
+        }
+
+        /// <summary>
+        /// One tick of the camera of the trains' cars, which keeps its angle and its distance from the character.
+        /// </summary>
+        public void ShowTrain(Vector3 PlayerPosition, float FollowHeight)
+        {
+            SetFollow(PlayerPosition, MathHelper.Pi, FollowHeight, TrainDistance);
         }
 
         /// <summary>
@@ -376,7 +401,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// _CTRLC_MOVE_CAMERA and _CTRLC_STEP: one tick of the camera around a point an event gave it (_SET_FCAMERA_FOLLOW), or the player.
+        /// _CTRLC_MOVE_CAMERA and _CTRLC_STEP: one tick of the camera around a point an event gave it (_SET_FCAMERA_FOLLOW), or the player. Walls are
+        /// checked from the point the eye looks at as it is drawn.
+        /// </summary>
+        public void StepScript(Vector3 FollowPoint, DungeonCollision CameraCollision)
+        {
+            LastPlayerPosition = FollowPoint;
+            Follow = FollowPoint;
+            CheckReference = Target;
+            float PolygonDistance = ScriptPolygonReach * Vector3.Distance(NextTarget, NextPosition);
+            Vector3 Reach = new Vector3(PolygonDistance, PolygonDistance, PolygonDistance);
+            CameraCollision.GetTrianglesInBox(new BoundingBox(Target - Reach, Target + Reach), ListNearTriangle);
+            MoveCamera(0f, 0f);
+            Step();
+            View = Matrix.CreateLookAt(Position, Target, Vector3.Up);
+        }
+
+        /// <summary>
+        /// One tick of the camera around a point followed in the place of the player.
         /// </summary>
         public void StepEvent(Vector3 FollowPoint, DungeonCollision CameraCollision)
         {
@@ -435,6 +477,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HighestHeight = NewHighestHeight;
             RestMaximumHeight = NewRestMaximumHeight;
             IsCheckCancelled = false;
+        }
+
+        /// <summary>
+        /// _CTRLC_MOVE_RANGE: how high the eye goes over its height as near and as far as an event lets it stay.
+        /// </summary>
+        public void SetEventRange(float EventNearRise, float EventFarRise, float EventMinimumDistance, float EventMaximumDistance)
+        {
+            NearRise = EventNearRise;
+            FarRise = EventFarRise;
+            MinimumDistance = EventMinimumDistance;
+            MaximumDistance = EventMaximumDistance;
+        }
+
+        /// <summary>
+        /// The place's own range, whose rises and follow offset an event changed.
+        /// </summary>
+        public void ResetRange(float PlaceMinimumDistance, float PlaceMaximumDistance)
+        {
+            SetEventRange(NearHeight, FarHeight, PlaceMinimumDistance, PlaceMaximumDistance);
+            FollowRise = FollowOffsetHeight;
+        }
+
+        /// <summary>
+        /// _SET_FCAMERA_FOLLOW_OFS.
+        /// </summary>
+        public void SetFollowRise(float Rise)
+        {
+            FollowRise = Rise;
         }
 
         private void KeepView()
@@ -674,7 +744,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void MoveCamera(float Turn, float Rise)
         {
-            NextTarget = Follow + new Vector3(0f, FollowOffsetHeight, 0f);
+            NextTarget = Follow + new Vector3(0f, FollowRise, 0f);
             Vector3 ToTarget = NextTarget - NextPosition;
             ToTarget.Y = 0f;
             float Distance = ToTarget.Length();
@@ -811,7 +881,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private Vector3 GetCheckTarget()
         {
-            return CheckReference + new Vector3(0f, FollowOffsetHeight, 0f);
+            return CheckReference + new Vector3(0f, FollowRise, 0f);
         }
 
         /// <summary>

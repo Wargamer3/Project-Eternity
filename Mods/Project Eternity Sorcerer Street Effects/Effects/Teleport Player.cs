@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class TeleportPlayerEffect : SorcererStreetEffect
     {
-        public enum Destinations { Vacant, Fire, Water, Earth, Air, Special, Castle, RandomLand }
+        public enum Destinations { Vacant, Fire, Water, Earth, Air, Special, Castle, RandomLand, OwnLand, Checkpoint }
 
         public static string Name = "Sorcerer Street Teleport Player";
 
@@ -220,7 +220,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         }
 
                         ListNextStep.Add(new SearchStep(NextTerritory, Direction));
-                        if (NextTerritory != Origin && IsEligibleDestination(Map, NextTerritory) && !ListDestination.Contains(NextTerritory))
+                        if (NextTerritory != Origin && IsEligibleDestination(Map, NextTerritory, TransportedPlayer) && !ListDestination.Contains(NextTerritory))
                         {
                             ListDestination.Add(NextTerritory);
                         }
@@ -233,7 +233,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListDestination;
         }
 
-        private bool IsEligibleDestination(SorcererStreetMap Map, TerrainSorcererStreet Terrain)
+        private bool IsEligibleDestination(SorcererStreetMap Map, TerrainSorcererStreet Terrain, Player TransportedPlayer)
         {
             string Type = Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex];
             switch (_Destination)
@@ -256,9 +256,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case Destinations.Vacant:
                     return Terrain is ElementalTerrain && Terrain.PlayerOwner == null && Terrain.DefendingCreature == null;
 
+                case Destinations.Checkpoint:
+                    return Terrain is CastleTerrain || Terrain is TowerTerrain;
+
+                case Destinations.OwnLand:
+                    return Terrain.PlayerOwner == TransportedPlayer;
+
                 default:
                     return false;
             }
+        }
+
+        public static void TransportPlayer(SorcererStreetMap Map, Player TransportedPlayer, TerrainSorcererStreet DestinationTerritory)
+        {
+            TransportedPlayer.GamePiece.SetPosition(Map.GetFinalPosition(DestinationTerritory.WorldPosition) + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0));
+            TransportedPlayer.GamePiece.Direction = DirectionNone;
         }
 
         protected override string DoExecuteSorcererStreetEffect()
@@ -278,8 +290,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             TerrainSorcererStreet DestinationTerritory = ListDestination[RandomHelper.Next(ListDestination.Count)];
-            TransportedPlayer.GamePiece.SetPosition(Map.GetFinalPosition(DestinationTerritory.WorldPosition) + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0));
-            TransportedPlayer.GamePiece.Direction = DirectionNone;
+            TransportPlayer(Map, TransportedPlayer, DestinationTerritory);
             if (_TravelAnimationPath.Length == 0)
             {
                 if (ListDestination.Count > 1)
@@ -316,7 +327,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #region Properties
 
         [Category("Effects")]
-        [Description("Where the player goes: the nearest vacant land, land of an element or special terrain, the castle, or any land picked at random.")]
+        [Description("Where the player goes: the nearest vacant land, land of an element, special terrain or land they own, the castle, or any land picked at random.")]
         [DefaultValue(Destinations.Vacant)]
         public Destinations Destination
         {

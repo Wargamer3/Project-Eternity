@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _ConditionName = "";
         private int _Value = 1;
         private int _Rounds = 0;
+        private string _Clock = "Rounds";
 
         public SpellUserAftermathEffect()
             : base(Name, false)
@@ -30,6 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ConditionName = BR.ReadString();
             _Value = BR.ReadInt32();
             _Rounds = BR.ReadInt32();
+            _Clock = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -38,6 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_ConditionName);
             BW.Write(_Value);
             BW.Write(_Rounds);
+            BW.Write(_Clock);
         }
 
         public override bool CanActivate()
@@ -59,7 +62,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LeftCondition.Name = _ConditionName;
                 LeftCondition.Value = _Value;
                 LeftCondition.When = "Always";
-                LeftCondition.Clock = "Rounds";
+                LeftCondition.Clock = _Clock;
                 LeftCondition.Rounds = _Rounds;
                 Aftermath.ListCondition.Add(LeftCondition);
             }
@@ -74,6 +77,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._ConditionName = _ConditionName;
             NewEffect._Value = _Value;
             NewEffect._Rounds = _Rounds;
+            NewEffect._Clock = _Clock;
             return NewEffect;
         }
 
@@ -84,6 +88,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ConditionName = CopyEffect._ConditionName;
             _Value = CopyEffect._Value;
             _Rounds = CopyEffect._Rounds;
+            _Clock = CopyEffect._Clock;
         }
 
         #region Properties
@@ -145,6 +150,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _Rounds = value;
+            }
+        }
+
+        [Category("Condition")]
+        [Description("When the rounds of the condition go down: Rounds at the end of the turns of the spell user, Start at the start of them.")]
+        [DefaultValue("Rounds")]
+        public string Clock
+        {
+            get
+            {
+                return _Clock;
+            }
+            set
+            {
+                _Clock = value;
             }
         }
 

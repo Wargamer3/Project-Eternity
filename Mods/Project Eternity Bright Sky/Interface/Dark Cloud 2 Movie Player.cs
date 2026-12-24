@@ -16,8 +16,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string MovieFolder = "Bright Sky 2/Movies/";
         public const string OpeningMovie = "OPEN1";
         public const string TitleMovie = "RUSH";
+        public const string LogoMovie = "L5LOGO";
         private const string FileExtension = ".xnb";
-        private static readonly string[] ArrayStoryMovie = { OpeningMovie, "END1", "END2", "E54001", "E54002", "E54003", "E54004", TitleMovie };
+        private static readonly string[] ArrayStoryMovie = { OpeningMovie, "END1", "END2", "E54001", "E54002", "E54003", "E54004", TitleMovie, LogoMovie };
         private static readonly Rectangle PictureSource = new Rectangle(0, 0, BrightSky2Interface.ScreenWidth, BrightSky2Interface.MenuHeight);
 
         private readonly GraphicsDevice Device;

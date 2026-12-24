@@ -18,6 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string RandomDifferent = "Random Different";
         public const string MatchingDefensive = "Matching Defensive";
         public const string Opponent = "Opponent";
+        public const string Self = "Self";
 
         public static string Name = "Sorcerer Street Transform Creature";
 
@@ -192,6 +193,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case Opponent:
+                case Self:
                     return false;
 
                 default:
@@ -276,6 +278,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 case Opponent:
                     return LocalContext.OpponentCreature.Creature;
+
+                case Self:
+                    return LocalContext.SelfCreature.Creature;
 
                 case RandomDifferent:
                     ListTransformationCreature = DifferentCreatures(Original);

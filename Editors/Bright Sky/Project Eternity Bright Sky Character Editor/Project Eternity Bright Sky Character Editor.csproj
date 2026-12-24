@@ -17,9 +17,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared Controls\Array Element Property.cs" Link="Shared Controls\Array Element Property.cs" />
     <Compile Include="..\Shared Controls\Check Row.cs" Link="Shared Controls\Check Row.cs" />
     <Compile Include="..\Shared Controls\Choice Row.cs" Link="Shared Controls\Choice Row.cs" />
     <Compile Include="..\Shared Controls\Content File.cs" Link="Shared Controls\Content File.cs" />
+    <Compile Include="..\Shared Controls\Dark Cloud 2 Elements.cs" Link="Shared Controls\Dark Cloud 2 Elements.cs" />
+    <Compile Include="..\Shared Controls\Dark Cloud 2 File List.cs" Link="Shared Controls\Dark Cloud 2 File List.cs" />
+    <Compile Include="..\Shared Controls\Dark Cloud 2 Weapon Specials.cs" Link="Shared Controls\Dark Cloud 2 Weapon Specials.cs" />
+    <Compile Include="..\Shared Controls\Disk File.cs" Link="Shared Controls\Disk File.cs" />
     <Compile Include="..\Shared Controls\Element Changed Event Args.cs" Link="Shared Controls\Element Changed Event Args.cs" />
     <Compile Include="..\Shared Controls\Element Column.cs" Link="Shared Controls\Element Column.cs" />
     <Compile Include="..\Shared Controls\Element List.cs" Link="Shared Controls\Element List.cs" />
@@ -35,9 +40,11 @@
     <Compile Include="..\Shared Controls\File List Row.cs" Link="Shared Controls\File List Row.cs" />
     <Compile Include="..\Shared Controls\Flag List Row.cs" Link="Shared Controls\Flag List Row.cs" />
     <Compile Include="..\Shared Controls\Help Label.cs" Link="Shared Controls\Help Label.cs" />
+    <Compile Include="..\Shared Controls\Kind Object.cs" Link="Shared Controls\Kind Object.cs" />
     <Compile Include="..\Shared Controls\List Text.cs" Link="Shared Controls\List Text.cs" />
     <Compile Include="..\Shared Controls\Model File.cs" Link="Shared Controls\Model File.cs" />
     <Compile Include="..\Shared Controls\Motion Fields.cs" Link="Shared Controls\Motion Fields.cs" />
+    <Compile Include="..\Shared Controls\Named Number Converter.cs" Link="Shared Controls\Named Number Converter.cs" />
     <Compile Include="..\Shared Controls\Number Array Row.cs" Link="Shared Controls\Number Array Row.cs" />
     <Compile Include="..\Shared Controls\Number Box.cs" Link="Shared Controls\Number Box.cs" />
     <Compile Include="..\Shared Controls\Number List Row.cs" Link="Shared Controls\Number List Row.cs" />
@@ -49,6 +56,19 @@
     <Compile Include="..\Shared Controls\Value List Row.cs" Link="Shared Controls\Value List Row.cs" />
     <Compile Include="Character Fields.cs" />
     <Compile Include="Character Lists.cs" />
+    <Compile Include="Dark Cloud 2 Character Editor.cs" />
+    <Compile Include="Dark Cloud 2 Character Editor.Designer.cs" DependentUpon="Dark Cloud 2 Character Editor.cs" />
+    <Compile Include="Dark Cloud 2 Character Fields.cs" />
+    <Compile Include="Dark Cloud 2 Character Pages.cs" />
+    <Compile Include="Dark Cloud 2 Hit Flags.cs" />
+    <Compile Include="Dark Cloud 2 Hit Shapes.cs" />
+    <Compile Include="Dark Cloud 2 Hit Targets.cs" />
+    <Compile Include="Dark Cloud 2 Monster Editor.cs" />
+    <Compile Include="Dark Cloud 2 Monster Editor.Designer.cs" DependentUpon="Dark Cloud 2 Monster Editor.cs" />
+    <Compile Include="Dark Cloud 2 Motion.cs" />
+    <Compile Include="Dark Cloud 2 Motion List.cs" />
+    <Compile Include="Dark Cloud 2 Reactions.cs" />
+    <Compile Include="Dark Cloud 2 Source.cs" />
     <Compile Include="Monster Editor.cs" />
     <Compile Include="Monster Editor.Designer.cs" DependentUpon="Monster Editor.cs" />
     <Compile Include="Reward File.cs" />

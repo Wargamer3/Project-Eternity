@@ -97,6 +97,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicDamageByType.Add(Roll.DamageType, Roll.WeaponDiceDamage);
             StrikeRoll AdjacentRoll = new StrikeRoll();
             AdjacentRoll.ListIgnoredResistanceType.AddRange(Roll.ListIgnoredResistanceType);
+            AdjacentRoll.IsMagical = Roll.IsMagical;
             CombatLogLine OpeningLine = new CombatLogLine().AddAction(Roll.Weapon.Name).AddText(" also hurts ").AddCombatant(HurtCreature).AddText(".");
             return new EncounterAutomaticDamage(Fight, Attacker, HurtCreature, Roll.Weapon.Name, OpeningLine, DicDamageByType, Roll.NonlethalStrike, AdjacentRoll);
         }

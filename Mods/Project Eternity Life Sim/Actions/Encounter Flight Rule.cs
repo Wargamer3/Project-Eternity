@@ -49,8 +49,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.HoldMinimumRank = HoldMinimumRank;
         }
 
-        // The fly Speed of the creature's battle form, otherwise the one the flight gives, otherwise its land Speed, at least the minimum.
         public int GetSpeedFeet(PlayerCharacter Character)
+        {
+            return GetBaseSpeedFeet(Character) + Character.Combat.WildSkills.GetFlySpeedBonusFeet();
+        }
+
+        // The fly Speed of the creature's battle form, otherwise the one the flight gives, otherwise its land Speed, at least the minimum.
+        private int GetBaseSpeedFeet(PlayerCharacter Character)
         {
             if (Character.BattleForm.GetFlySpeedFeet() > 0)
             {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -81,6 +82,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WorldStream.DungeonPlaces.PickUpWeapons(Place, GetLeader());
             }
 
+            if (DungeonPopulation.IsNeeded(Floor))
+            {
+                DungeonPopulation Population = new DungeonPopulation(Run, Floor, GetAverageLevel(), CountVisitors());
+                Population.Populate();
+            }
+
             Place = WorldStream.DungeonPlaces.GetPlaceFor(Manager, Floor);
             List<PlayerCharacter> ListTraveler = new List<PlayerCharacter>();
             foreach (DungeonMember GroupMember in ListMember)
@@ -130,7 +137,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Someone else of the group may have opened it in the meantime.
             if (Place.IsChestClosed(Chest))
             {
-                Opener.Logs.AddLog(Place.OpenChest(Chest, Manager.Home));
+                Opener.Logs.AddLog(Place.OpenChest(Chest, Manager.Home, Opener));
             }
         }
 
@@ -150,6 +157,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void Update(double ElapsedSeconds)
         {
             ReleaseAbsentMembers();
+            if (Place == null)
+            {
+                return;
+            }
+
             if (IsDefeated())
             {
                 DefeatedTime += ElapsedSeconds;
@@ -166,6 +178,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (LookDelay <= 0d)
             {
                 LookDelay = LookInterval;
+                Place.Dwellers.CollectPurses(Manager.Home, GetLeader());
                 FollowLeader();
             }
         }
@@ -209,7 +222,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            return Place != null;
+            return true;
         }
 
         // The defeated wake up outside, with everything they carried.
@@ -225,6 +238,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             GoOutside();
             Session.PracticeNote = PlaySession.DefeatNote;
+        }
+
+        // Those who came in, without the captives they freed.
+        int CountVisitors()
+        {
+            int VisitorCount = 0;
+            foreach (DungeonMember GroupMember in ListMember)
+            {
+                if (GroupMember.FreedCaptive == null)
+                {
+                    VisitorCount++;
+                }
+            }
+
+            return VisitorCount;
+        }
+
+        int GetAverageLevel()
+        {
+            float LevelSum = 0f;
+            foreach (DungeonMember GroupMember in ListMember)
+            {
+                if (GroupMember.FreedCaptive == null)
+                {
+                    LevelSum += GroupMember.Body.Level;
+                }
+            }
+
+            return Convert.ToInt32(MathF.Round(LevelSum / CountVisitors()));
         }
 
         // The one the player plays now, or else the first who can still walk.
@@ -259,7 +301,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (DungeonMember GroupMember in ListMember)
             {
                 GroupMember.HasStandPoint = false;
-                if (GroupMember.Body == Leader)
+                if (GroupMember.Body == Leader || GroupMember.Body.Combat.Incapacitated || GroupMember.Body.Combat.CombatEncounter != null)
                 {
                     continue;
                 }

@@ -11,6 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// Chooses the run-up of a jump that ends with a Strike, when it has one, then its endpoint and the height of that endpoint. Once the jump ends, chooses the foe to Strike.
+    /// A jump with several Strikes asks for their foes itself as it goes (EncounterJumpStrikes).
     /// </summary>
     public sealed class ActionPanelOverworldEncounterJumpStrike : OverworldEncounterPanel
     {
@@ -113,7 +114,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             JumpStep = Encounter.GetActiveJump(Character);
             Prompt = "Jumping...";
-            if (JumpStep == null)
+            if (JumpStep == null || JumpStrike.StrikeCount > 1)
             {
                 RemoveFromPanelList(this);
             }

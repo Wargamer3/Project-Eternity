@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            bool HasCondition = Params.BattleContext.Opponent.Combat.FindCondition(_ConditionName) != null;
+            bool HasCondition = Params.BattleContext.Opponent.Combat.HasConditionOrHold(_ConditionName);
             return HasCondition != _Excluded;
         }
 

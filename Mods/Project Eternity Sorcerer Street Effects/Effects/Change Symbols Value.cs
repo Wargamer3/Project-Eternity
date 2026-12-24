@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ChangeSymbolsValueEffect : SorcererStreetEffect
     {
         public enum Targets { Terrain, All, Fire, Water, Earth, Air, Neutral, OpponentElement }
-        public enum AreaSelections { Every, Random }
+        public enum AreaSelections { Every, Random, Selected }
 
         public static string Name = "Sorcerer Street Change Symbols Value";
         private const int MinimumSymbolPrice = 10;
@@ -72,6 +72,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             long EstimatedGoldValue = 0;
             foreach (Area MarketArea in Map.ListArea)
             {
+                if (_AreaSelection == AreaSelections.Selected && MarketArea != SpellContext.TargetArea)
+                {
+                    continue;
+                }
+
                 SymbolMarket Market = Map.SymbolEconomy.GetMarket(MarketArea);
                 foreach (ElementalAffinity Element in SymbolMarket.Elements)
                 {
@@ -166,6 +171,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (_AreaSelection == AreaSelections.Random)
             {
                 ListArea.Add(Map.ListArea[RandomHelper.Next(Map.ListArea.Count)]);
+            }
+            else if (_AreaSelection == AreaSelections.Selected)
+            {
+                ListArea.Add(LocalContext.SpellContext.TargetArea);
             }
             else
             {
@@ -283,7 +292,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Effects")]
-        [Description("Every changes the price in all areas. Random changes it in one area picked at random. Ignored when Target is Terrain.")]
+        [Description("Every changes the price in all areas. Random changes it in one area picked at random. Selected changes it in the area chosen for the spell. Ignored when Target is Terrain.")]
         [DefaultValue(AreaSelections.Every)]
         public AreaSelections AreaSelection
         {

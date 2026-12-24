@@ -119,6 +119,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Fight.LastDamage = DamageTaken;
                 Fight.Report(new CombatLogLine().AddCombatant(Who).AddText(" takes ").AddNumber(DamageTaken).AddText(" " + GetDamageName() + ", ").AddNumber(Who.CurrentHP)
                     .AddText(" HP left."));
+                Reactions.ReportDefenses(Fight, Who);
             }
 
             ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, new DamageEvent(ActivePacket.Source, Who, LifeSimDamageContext.DamageKinds.Persistent, DicDamageByType, null,

@@ -23,8 +23,10 @@ for path in [project, root / "Runtime/UIContent.targets", root / "Runtime/ModelS
     for match in re.finditer(r'AssetPath="([^"]+)"', path.read_text(encoding="utf-8-sig")):
         existing.add("content/" + match[1].replace("\\", "/").lower())
 
-folders = ["Sorcerer Street", "Animations", "Deathmatch/Lobby Menu", "Deathmatch/Battle Menu", "Deathmatch/Units", "Fonts", "Editors", "Title Screen/Main Menu", "Triple Thunder/Menus", "SFX", "Assets", "3D"]
-allowed = {".xnb", ".pec", ".pesc", ".pes", ".pese", ".pesh", ".pea", ".peab", ".pebo", ".pefx", ".pem", ".pet", ".glb", ".json", ".png", ".mp3", ".wav", ".peb", ".bin", ".ini", ".mp4"}
+folders = ["Sorcerer Street", "Animations", "Deathmatch/Lobby Menu", "Deathmatch/Battle Menu", "Deathmatch/Units", "Fonts", "Editors", "Title Screen/Main Menu", "Triple Thunder/Menus", "SFX", "Assets", "3D", "Visual Novels/Sorcerer Street"]
+allowed = {".xnb", ".pec", ".pesc", ".pes", ".pese", ".pesh", ".pea", ".peab", ".pebo", ".pefx", ".pem", ".pet", ".glb", ".json", ".png", ".mp3", ".wav", ".peb", ".bin", ".ini", ".mp4", ".pevn"}
+# The portraits of the lobby introduction; the rest of their folder belongs to other games.
+portraits = ["Visual Novels/Bust Portraits/Original/Irina.xnb", "Visual Novels/Bust Portraits/Original/Katarina.xnb"]
 assets = {}
 for base in [prepared, source]:
     for folder in folders:
@@ -45,6 +47,8 @@ for base in [prepared, source]:
             key = ("Content/" + path.name).lower()
             if key not in existing:
                 assets[key] = (path.name, path)
+for relative in portraits:
+    assets[("Content/" + relative).lower()] = (relative, prepared / relative)
 items = []
 for relative, path in sorted(assets.values()):
     # UWP cannot execute source formulas. Fail before writing package declarations.

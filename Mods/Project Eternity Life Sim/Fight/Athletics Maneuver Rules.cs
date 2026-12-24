@@ -7,9 +7,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // What the Athletics maneuvers share, as a Grapple or a Trip, whether an action, a spell or an attack makes them.
     public static class AthleticsManeuverRules
     {
+        // True when the creature reaches the target with the weapon, or its empty hand for a null one, and the feet a lunge adds.
+        public static bool IsWithinReach(PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, int ReachBonusFeet)
+        {
+            float ReachFeet = MeleeReach.GetFeet(Character, ManeuverWeapon) + ReachBonusFeet;
+            return CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetReachUnits(Character, Target, ReachFeet);
+        }
+
         public static bool IsWithinSizeLimit(PlayerCharacter Character, PlayerCharacter Target)
         {
-            return Convert.ToInt32(Target.CreatureSize.GetSize()) - Convert.ToInt32(Character.CreatureSize.GetSize()) <= Character.Combat.AthleticsManeuverSizeLimit;
+            return CountSizesLarger(Character, Target) <= Character.Combat.AthleticsManeuverSizeLimit;
+        }
+
+        // A stance can let its user Disarm larger creatures.
+        public static bool IsWithinDisarmSizeLimit(PlayerCharacter Character, PlayerCharacter Target)
+        {
+            return IsWithinSizeLimit(Character, Target) || CountSizesLarger(Character, Target) <= Character.Combat.GetStanceDisarmSizeLimit();
+        }
+
+        private static int CountSizesLarger(PlayerCharacter Character, PlayerCharacter Target)
+        {
+            return Convert.ToInt32(Target.CreatureSize.GetSize()) - Convert.ToInt32(Character.CreatureSize.GetSize());
         }
 
         public static bool HasFreeHand(Skirmish Fight, PlayerCharacter Character)
@@ -57,6 +75,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.AthleticsAttack);
             return Character.Combat.GetAthleticsModifier() + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName) - Penalty;
+        }
+
+        // The modifier of an Athletics check to Disarm. The bonus of a stance is a circumstance one, which doesn't stack with those of spells.
+        public static int GetDisarmModifier(PlayerCharacter Character, Weapon DisarmWeapon)
+        {
+            CharacterActiveSpells Spells = Character.ActiveSpells;
+            int SkillBonus = Math.Max(Spells.GetBonus("Circumstance", "Skill"), Spells.GetBonus("Circumstance", "Athletics"));
+            int SpellBonus = Math.Max(SkillBonus, Spells.GetBonus("Circumstance", RollNames.AthleticsAttack));
+            return GetAthleticsModifier(Character, DisarmWeapon) + Math.Max(0, Character.Combat.GetStanceDisarmBonus() - SpellBonus);
         }
 
         // The modifier of an Athletics check to Escape, which is an attack too.

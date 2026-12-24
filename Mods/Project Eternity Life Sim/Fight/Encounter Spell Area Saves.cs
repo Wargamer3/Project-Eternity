@@ -17,6 +17,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private readonly Skirmish Fight;
         private readonly PlayerCharacter SpellUser;
+        private readonly CombatLogLine OpeningLine;
         private readonly string SpellName;
         private readonly StrikeRoll Roll;
         private readonly SpellDamageArea DamageArea;
@@ -36,12 +37,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<EncounterSequence> ListFollowUpSequence;
         private int NextFollowUpIndex;
 
-        public EncounterSpellAreaSaves(Skirmish Fight, PlayerCharacter SpellUser, string SpellName, StrikeRoll Roll, SpellDamageArea DamageArea,
+        public EncounterSpellAreaSaves(Skirmish Fight, PlayerCharacter SpellUser, CombatLogLine OpeningLine, string SpellName, StrikeRoll Roll, SpellDamageArea DamageArea,
             Dictionary<string, int> DicDamageByType, List<PlayerCharacter> ListAreaTarget, Dictionary<PlayerCharacter, SpellCreatureRoll> DicRollByCreature, int Natural)
         {
             this.DicRollByCreature = DicRollByCreature;
             this.Fight = Fight;
             this.SpellUser = SpellUser;
+            this.OpeningLine = OpeningLine;
             this.SpellName = SpellName;
             this.Roll = Roll;
             this.DamageArea = DamageArea;
@@ -94,7 +96,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         int SharedDamage = Fight.Spells.ApplySharedSpellSave(SpellUser, SharingCreature, SpellSave, GetRoll(), GetRolledDamage(), Reactions);
                         TotalDamage += SharedDamage;
-                        AddAfterDamage(SharingCreature, SharingCreature, Fight.Spells.GetSavedDamageByType(GetRoll(), SpellSave.GetResult(), GetRolledDamage()), SharedDamage);
+                        AddAfterDamage(SharingCreature, SharingCreature, Fight.Spells.GetSavedDamageByType(GetRoll(), SpellSave.GetResult(), GetRolledDamage(), SharingCreature), SharedDamage);
                     }
 
                     Stage = Stages.StartSave;
@@ -140,7 +142,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The creatures of the fight are asked about the damage the creature would take, the creature first among those the spell threatens.
         private void StartDamageReactions()
         {
-            DicSavedDamage = Fight.Spells.GetSavedDamageByType(GetRoll(), SpellSave.GetResult(), GetRolledDamage());
+            DicSavedDamage = Fight.Spells.GetSavedDamageByType(GetRoll(), SpellSave.GetResult(), GetRolledDamage(), SaveTarget);
             List<PlayerCharacter> ListThreatenedCreature = new List<PlayerCharacter>();
             ListThreatenedCreature.Add(SaveTarget);
             foreach (PlayerCharacter AreaTarget in ListAreaTarget)
@@ -161,7 +163,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (NextTargetIndex == 0)
             {
                 // The cast first, each target's save under it.
-                Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" cast ").AddAction(SpellName).AddText("."));
+                Fight.Report(OpeningLine);
             }
             // A spell counteracted before a save affects no creature still to save.
             if (NextTargetIndex >= ListAreaTarget.Count || SpellEffect.Spell.Counteracted)
@@ -173,6 +175,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SaveTarget = ListAreaTarget[NextTargetIndex];
             NextTargetIndex++;
+            string IgnoredTraitName = EffectImmunity.GetIgnoredTraitName(SaveTarget, GetRoll().ListSpellTraitPath, GetRoll().Packets);
+            if (IgnoredTraitName.Length > 0)
+            {
+                EffectImmunity.ReportIgnoredEffect(Fight, SaveTarget, IgnoredTraitName);
+                return;
+            }
             if (DamageArea == null && SaveTarget != SpellUser && FightRoll.FailsFlatCheck(Fight, SpellUser, SaveTarget))
             {
                 Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" cast a spell at ").AddCombatant(SaveTarget).AddText(": ").AddCondition("flat check failed").AddText("."));

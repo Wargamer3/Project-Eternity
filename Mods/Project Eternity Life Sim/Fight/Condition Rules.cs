@@ -44,6 +44,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string InteractionOncePerRoundFlag = "InteractionOncePerRound";
         // The creature can't be undetected, only hidden, as one that can't stop humming.
         public const string NeverUndetectedFlag = "NeverUndetected";
+        // The next creature other than the source of the condition to attack the bearer has a circumstance bonus to its attack roll, the value of the condition, which then ends.
+        public const string HelpsNextAttackerFlag = "HelpsNextAttacker";
+        // The condition ends once the bearer is out of the reach of the empty hand of its source, as one a hand keeps off balance.
+        public const string EndsOutOfSourceHandReachFlag = "EndsOutOfSourceHandReach";
+        // The frightened value of the creature can't go below 1.
+        public const string KeepsFrightenedFlag = "KeepsFrightened";
         private const string FrightenedName = "Frightened";
         private const float FearedAllyFeet = 10f;
         // The creature can't be flanked, is off-guard to the source of the condition, or gets nothing from flanking it.
@@ -62,6 +68,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string ObviousLocationFlag = "ObviousLocation";
         // The Strikes of the creature are nonlethal and make nothing bleed.
         public const string HarmlessStrikesFlag = "HarmlessStrikes";
+        // The actions that work at ending the condition are concentrate ones instead of Interact ones, as warding off an omen.
+        public const string EndsWithConcentrationFlag = "EndsWithConcentration";
         // The creature doesn't treat the other creatures under the same condition from the same spell as allies.
         public const string DistrustsSharersFlag = "DistrustsSharers";
 
@@ -70,9 +78,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static bool DisablesCapability(PlayerCharacter Creature, CharacterCapability Capability)
         {
+            List<string> ListActionTrait = Creature.Combat.AddedActionTraits.GetTraitsWith(Capability);
             foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
             {
-                if (HeldCondition.Asset != null && HeldCondition.Asset.DisablesCapability(Capability) && !Creature.ActiveSpells.LiftsRestrictionsOf(HeldCondition.Name))
+                if (HeldCondition.Asset != null && HeldCondition.Asset.DisablesCapability(Capability, ListActionTrait) && !Creature.ActiveSpells.LiftsRestrictionsOf(HeldCondition.Name))
                 {
                     return true;
                 }
@@ -266,10 +275,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ChosenAttribute;
         }
 
-        // The worst status penalty to the roll, such as an attack, that the creature's conditions give only against the target, the creature that gave them.
+        // The worst status penalty to the roll, such as an attack, that spells give the creature against the target, or its conditions only against the creature that gave them.
         public static int GetStatusPenaltyAgainst(PlayerCharacter Creature, PlayerCharacter Target, string Roll)
         {
-            int Worst = 0;
+            int Worst = Creature.ActiveSpells.GetPenaltyAgainst(Roll, Target);
             foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
             {
                 if (HeldCondition.PenaltiesAgainstSourceOnly && HeldCondition.StatusPenaltyTraitPaths.Length == 0 && HeldCondition.OriginCreature == Target
@@ -430,13 +439,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // The first condition an Interact action works at ending, such as a spell's blindness. Null when none.
-        public static ActiveCondition GetInteractEndableCondition(PlayerCharacter Creature)
+        // The first condition an Interact action works at ending, such as a spell's blindness, or a concentrate one, such as an omen. Null when none.
+        public static ActiveCondition GetInteractEndableCondition(PlayerCharacter Creature, bool Concentrates)
         {
             foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
             {
                 bool WaitsForNextRound = BattleCondition.Listed(HeldCondition.Flag, InteractionOncePerRoundFlag) && Creature.Combat.HasEncounterCooldown(GetInteractionKey(HeldCondition));
-                if (HeldCondition.InteractionsToEnd > 0 && !WaitsForNextRound)
+                bool NeedsConcentration = BattleCondition.Listed(HeldCondition.Flag, EndsWithConcentrationFlag);
+                if (HeldCondition.InteractionsToEnd > 0 && NeedsConcentration == Concentrates && !WaitsForNextRound)
                 {
                     return HeldCondition;
                 }
@@ -660,15 +670,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
-        // The conditions that last until their bearer moves end once it stands somewhere else, by a move of its own, a push or a teleportation.
+        // The conditions that last until their bearer moves end once it stands somewhere else, by a move of its own, a push or a teleportation, and those a hand gives once
+        // it no longer reaches the bearer.
         public static void EndConditionsOnMove(List<PlayerCharacter> ListCombatant)
         {
             foreach (PlayerCharacter Bearer in ListCombatant)
             {
+                if (Bearer.Combat.Incapacitated)
+                {
+                    TakenCover.End(Bearer);
+                }
+
                 bool SpeedChanged = false;
                 for (int C = Bearer.Combat.Conditions.Count - 1; C >= 0; C--)
                 {
                     ActiveCondition HeldCondition = Bearer.Combat.Conditions[C];
+                    if (IsOutOfSourceHandReach(Bearer, HeldCondition))
+                    {
+                        Bearer.Combat.EndCondition(HeldCondition);
+                        continue;
+                    }
+
                     if (HeldCondition.Clock != MoveClock)
                     {
                         continue;
@@ -687,6 +709,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Bearer.Combat.RefreshSpeed();
                 }
             }
+        }
+
+        private static bool IsOutOfSourceHandReach(PlayerCharacter Bearer, ActiveCondition HeldCondition)
+        {
+            PlayerCharacter HandOwner = HeldCondition.OriginCreature;
+            return BattleCondition.Listed(HeldCondition.Flag, EndsOutOfSourceHandReachFlag)
+                && CombatFrame.Distance(HandOwner, Bearer) > OverworldEncounter.GetMeleeReachUnits(HandOwner, Bearer, null);
         }
 
         // How the creature can arrest a fall it takes now: DC 15, unless one of its conditions sets the DC to that of its effect, forbids the arrest or doubles the damage.
@@ -727,6 +756,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (HeldCondition.Name == FrightenedName && Bearer.Combat.HasFlag(FearsAlliesFlag) && HasAllyWithin(Bearer, FearedAllyFeet))
             {
                 return Math.Max(HeldCondition.Floor, HeldCondition.Value);
+            }
+
+            if (HeldCondition.Name == FrightenedName && Bearer.Combat.HasFlag(KeepsFrightenedFlag))
+            {
+                return Math.Max(HeldCondition.Floor, 1);
             }
 
             return HeldCondition.Floor;
@@ -911,6 +945,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The conditions under the Attack clock last for the creature's next attack roll and end once it rolled one, as a penalty to the attack that triggered a reaction.
         public static void EndConditionsAfterAttackRoll(PlayerCharacter Attacker)
         {
+            TakenCover.End(Attacker);
             for (int C = Attacker.Combat.Conditions.Count - 1; C >= 0; C--)
             {
                 if (Attacker.Combat.Conditions[C].Clock == "Attack")
@@ -921,16 +956,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The conditions under the Attacked clock last for the next attack against the creature and end once that attack is resolved, as off-guard against
-        // the attack that triggered a reaction.
-        public static void EndConditionsAfterAttackAgainst(PlayerCharacter Target)
+        // the attack that triggered a reaction, and so do those that help the attack of another creature than their source.
+        public static void EndConditionsAfterAttackAgainst(PlayerCharacter Attacker, PlayerCharacter Target)
         {
             for (int C = Target.Combat.Conditions.Count - 1; C >= 0; C--)
             {
-                if (Target.Combat.Conditions[C].Clock == "Attacked")
+                ActiveCondition HeldCondition = Target.Combat.Conditions[C];
+                if (HeldCondition.Clock == "Attacked" || HelpsAttack(HeldCondition, Attacker))
                 {
-                    Target.Combat.EndCondition(Target.Combat.Conditions[C]);
+                    Target.Combat.EndCondition(HeldCondition);
                 }
             }
+        }
+
+        // The circumstance bonus the conditions of the target give to the attack roll of the creature against it.
+        public static int GetAttackerCircumstanceBonus(PlayerCharacter Attacker, PlayerCharacter Target)
+        {
+            int Bonus = 0;
+            foreach (ActiveCondition HeldCondition in Target.Combat.Conditions)
+            {
+                if (HelpsAttack(HeldCondition, Attacker))
+                {
+                    Bonus = Math.Max(Bonus, HeldCondition.Value);
+                }
+            }
+
+            return Bonus;
+        }
+
+        private static bool HelpsAttack(ActiveCondition HeldCondition, PlayerCharacter Attacker)
+        {
+            return BattleCondition.Listed(HeldCondition.Flag, HelpsNextAttackerFlag) && HeldCondition.OriginCreature != Attacker;
         }
 
         // The status penalty the attacker's conditions give to its attacks with the source, a weapon, spell or ability and its range (ReactionTrigger.GetAttackSource),

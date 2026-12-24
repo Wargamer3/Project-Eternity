@@ -74,6 +74,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool ReturnsAtTurnEnd;
         // It comes back to the hand once its Strike is over whatever the weapon, as one a spell hurls.
         public readonly bool ReturnsAfterStrike;
+        // It flies back once its Strike is over, as far as its range increment.
+        public bool Rebounds;
         internal Vector3 Origin;
         // The chunk whose frame Origin is in.
         internal MapInfo OriginFrame;
@@ -108,7 +110,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DropAt(ChunkOrigin.ModelWorld(Origin, ChunkOrigin.Shift(OriginFrame)));
         }
 
-        // The weapon flies back from where it struck to its thrower, who catches it; a solid on the way drops it there, in the chunk under the drop.
+        // The weapon flies back from where it struck to its thrower, who catches it; a solid on the way drops it there, in the chunk under the drop. One that rebounds farther
+        // than its range increment falls once it has flown that far.
         internal void Finish()
         {
             MapInfo ThrowerFrame = CombatFrame.FrameOf(Thrower);
@@ -132,6 +135,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DropAt(DropPoint - Height);
                     return;
                 }
+            }
+
+            float ReboundDistance = PracticeMath.ToUnits(RangeFeet);
+            if (Rebounds && !ReturnsAfterStrike && Distance > ReboundDistance)
+            {
+                DropAt(From + Direction / Distance * ReboundDistance - Height);
+                return;
             }
 
             if (Thrower.Combat.TakeInHand(Weapon))

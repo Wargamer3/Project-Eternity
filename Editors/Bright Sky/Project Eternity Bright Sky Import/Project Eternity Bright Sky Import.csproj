@@ -44,6 +44,8 @@
     <Compile Include="Dark Cloud Sound Bank.cs" />
     <Compile Include="Dark Cloud Synth Voice.cs" />
     <Compile Include="Dark Cloud Texture Bank.cs" />
+    <Compile Include="Dark Cloud 2 Village Rules.cs" />
+    <Compile Include="Edited Files.cs" />
     <Compile Include="Executable Segment.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>

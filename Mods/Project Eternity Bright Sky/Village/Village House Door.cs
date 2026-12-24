@@ -49,6 +49,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private Vector3 StartPosition;
         private float ViewFacing;
 
+        /// <summary>
+        /// The house is closed, always or by its program: the party stays outside.
+        /// </summary>
+        public bool IsClosed;
+
         public string BaseSoundBank;
         public bool IsExit;
 
@@ -74,17 +79,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Resident = VillagePlacedPart.NoResident;
             Shade = 0f;
+            IsClosed = false;
             BaseSoundBank = string.Empty;
         }
 
         /// <summary>
-        /// The house is closed: the party stays outside.
+        /// The program of the map that takes the party on from the door, 0 for a door to another map.
         /// </summary>
-        public bool IsClosed
+        public int EventNumber
         {
             get
             {
-                return Box.Definition.IsClosedDoor;
+                return Box.Definition.EventNumber;
             }
         }
 
@@ -96,9 +102,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        public void Start(GridPlacedEvent NewBox, ActionCharacter Player, GridFloorCamera Camera)
+        public void Start(GridPlacedEvent NewBox, bool IsClosed, ActionCharacter Player, GridFloorCamera Camera)
         {
             Box = NewBox;
+            this.IsClosed = IsClosed;
             StartPosition = Player.Position;
             Vector3 ViewWay = Camera.Position - Player.Position;
             ViewFacing = (float)Math.Atan2(ViewWay.X, ViewWay.Z);

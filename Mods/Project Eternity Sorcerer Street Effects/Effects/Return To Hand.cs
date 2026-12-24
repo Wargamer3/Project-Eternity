@@ -7,6 +7,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ReturnToHandEffect : SorcererStreetEffect
     {
         public enum Targets { Self = 0, Opponent = 1, LastDestroyed = 2, Source = 3 }
+        public enum FullHandOutcomes { Return, Stay, Destroy }
 
         public static string Name = "Sorcerer Street Return To Hand";
 
@@ -14,7 +15,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int HPPerEffectiveness = 5;
 
         private Targets _Target;
-        private bool _RequireHandSpace;
+        private FullHandOutcomes _FullHandOutcome;
         private string _ReturnAnimation;
         private string _LeftAnimation;
         private string _RightAnimation;
@@ -38,7 +39,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Load(BinaryReader BR)
         {
             _Target = (Targets)BR.ReadByte();
-            _RequireHandSpace = BR.ReadBoolean();
+            _FullHandOutcome = (FullHandOutcomes)BR.ReadByte();
             _ReturnAnimation = BR.ReadString();
             _LeftAnimation = BR.ReadString();
             _RightAnimation = BR.ReadString();
@@ -47,7 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override void Save(BinaryWriter BW)
         {
             BW.Write((byte)_Target);
-            BW.Write(_RequireHandSpace);
+            BW.Write((byte)_FullHandOutcome);
             BW.Write(_ReturnAnimation);
             BW.Write(_LeftAnimation);
             BW.Write(_RightAnimation);
@@ -96,7 +97,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 HandSize -= SpellContext.HandSpell.DiscardCost + 1;
             }
 
-            ExpectedCreatureState.ReturnsToHand = !RequireHandSpace || HandSize < HandLimit;
+            if (_FullHandOutcome == FullHandOutcomes.Destroy && HandSize >= HandLimit)
+            {
+                ExpectedCreatureState.HP = 0;
+                return true;
+            }
+
+            ExpectedCreatureState.ReturnsToHand = _FullHandOutcome == FullHandOutcomes.Return || HandSize < HandLimit;
             return true;
         }
 
@@ -161,7 +168,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CreatureCard CreatureToReturn = TargetTerrain.DefendingCreature;
             Player CreatureOwner = TargetTerrain.PlayerOwner;
-            if (RequireHandSpace)
+            if (_FullHandOutcome != FullHandOutcomes.Return)
             {
                 SpellActivationContext TargetSpellContext = LocalContext.SpellContext;
                 int OwnerHandLimit = HandLimit;
@@ -171,6 +178,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 if (CreatureOwner.ListCardInHand.Count >= OwnerHandLimit)
                 {
+                    if (_FullHandOutcome == FullHandOutcomes.Destroy)
+                    {
+                        Params.Map.KillCreature(TargetTerrain, TargetSpellContext);
+                        Params.Map.UpdateTotalMagic();
+                        return "The hand is full, the creature is destroyed";
+                    }
+
                     return null;
                 }
             }
@@ -200,7 +214,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private string ReturnDefeatedCreature(BattleCreatureInfo DefeatedCreature)
         {
             Player CreatureOwner = DefeatedCreature.Owner;
-            if (_RequireHandSpace && CreatureOwner.ListCardInHand.Count >= HandLimit)
+            if (_FullHandOutcome != FullHandOutcomes.Return && CreatureOwner.ListCardInHand.Count >= HandLimit)
             {
                 return "Unable to return to its hand, the card was destroyed";
             }
@@ -213,7 +227,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private string ReturnSurvivingCreature(BattleCreatureInfo SurvivingCreature)
         {
-            if (_RequireHandSpace && SurvivingCreature.Owner.ListCardInHand.Count >= HandLimit)
+            if (_FullHandOutcome != FullHandOutcomes.Return && SurvivingCreature.Owner.ListCardInHand.Count >= HandLimit)
             {
                 return null;
             }
@@ -237,7 +251,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ReturnToHandEffect NewEffect = new ReturnToHandEffect(Params);
 
             NewEffect._Target = _Target;
-            NewEffect._RequireHandSpace = _RequireHandSpace;
+            NewEffect._FullHandOutcome = _FullHandOutcome;
             NewEffect._ReturnAnimation = _ReturnAnimation;
             NewEffect._LeftAnimation = _LeftAnimation;
             NewEffect._RightAnimation = _RightAnimation;
@@ -250,7 +264,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ReturnToHandEffect SourceEffect = (ReturnToHandEffect)Copy;
 
             _Target = SourceEffect._Target;
-            _RequireHandSpace = SourceEffect._RequireHandSpace;
+            _FullHandOutcome = SourceEffect._FullHandOutcome;
             _ReturnAnimation = SourceEffect._ReturnAnimation;
             _LeftAnimation = SourceEffect._LeftAnimation;
             _RightAnimation = SourceEffect._RightAnimation;
@@ -274,17 +288,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         [Category("Effects")]
-        [Description("Check the owner's hand limit, including the allowance for their own spell. In battle, a full hand shows a message and nothing returns.")]
-        [DefaultValue(false)]
-        public bool RequireHandSpace
+        [Description("What happens when the owner's hand is full: Return gives the card anyway and its owner discards one, Stay returns nothing, Destroy destroys the creature on the board.")]
+        [DefaultValue(FullHandOutcomes.Return)]
+        public FullHandOutcomes FullHandOutcome
         {
             get
             {
-                return _RequireHandSpace;
+                return _FullHandOutcome;
             }
             set
             {
-                _RequireHandSpace = value;
+                _FullHandOutcome = value;
             }
         }
 

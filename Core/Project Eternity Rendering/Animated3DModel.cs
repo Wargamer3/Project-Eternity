@@ -336,6 +336,7 @@ namespace ProjectEternity.Core.Rendering
             LightColors = new Vector3[8];
             ArrayPointLightPositionRadius = new Vector4[MaxGpuPointLights];
             ArrayPointLightColor = new Vector3[MaxGpuPointLights];
+            ArrayPointLightFullDistance = new float[MaxGpuPointLights];
         }
 
         public Animated3DModel(GraphicsDevice GraphicsDevice, ContentManager Content, string ModelPath, IEffectGltfMetadata Metadata = null, SceneLighting Lighting = null)

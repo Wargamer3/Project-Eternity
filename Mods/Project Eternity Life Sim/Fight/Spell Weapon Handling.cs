@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // What the spell user does with its weapons as part of a spell or an action: the one it draws to strike with, before its Strikes, and the one it reloads once it moved.
@@ -6,11 +8,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Null for a spell that draws none.
         public Weapon DrawnWeapon;
         public bool ReloadsWeapon;
+        // The spell only has its user change what it holds, for the weapons chosen. They take the place of all it held when there are several.
+        public bool SwapsWeapons;
+        public readonly List<Weapon> ListSwappedWeapon;
+
+        public SpellWeaponHandling()
+        {
+            ListSwappedWeapon = new List<Weapon>();
+        }
 
         public void Clear()
         {
             DrawnWeapon = null;
             ReloadsWeapon = false;
+            SwapsWeapons = false;
+            ListSwappedWeapon.Clear();
         }
 
         public void DrawWeapon(Skirmish Fight, PlayerCharacter SpellUser)
@@ -20,13 +32,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            DrawCarriedWeapon(Fight, SpellUser, DrawnWeapon);
+        }
+
+        private static void DrawCarriedWeapon(Skirmish Fight, PlayerCharacter SpellUser, Weapon CarriedWeapon)
+        {
             CombatLogLine DrawLine = new CombatLogLine().AddCombatant(SpellUser);
-            foreach (Weapon PutAwayWeapon in CarriedWeapons.Draw(SpellUser, DrawnWeapon, AthleticsManeuverRules.CountFreeHands(Fight, SpellUser)))
+            foreach (Weapon PutAwayWeapon in CarriedWeapons.Draw(SpellUser, CarriedWeapon, AthleticsManeuverRules.CountFreeHands(Fight, SpellUser)))
             {
                 DrawLine.AddText(" puts away ").AddAction(PutAwayWeapon.Name).AddText(" and");
             }
 
-            Fight.Report(DrawLine.AddText(" draws ").AddAction(DrawnWeapon.Name).AddText("."));
+            Fight.Report(DrawLine.AddText(" draws ").AddAction(CarriedWeapon.Name).AddText("."));
+        }
+
+        public void SwapWeapons(Skirmish Fight, PlayerCharacter SpellUser)
+        {
+            if (ListSwappedWeapon.Count > 1)
+            {
+                foreach (Weapon HeldWeapon in SpellUser.Combat.GetHeldWeapons())
+                {
+                    if (!WeaponGrip.IsWorn(HeldWeapon))
+                    {
+                        SpellUser.Combat.ReleaseWeapon(HeldWeapon);
+                        Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" puts away ").AddAction(HeldWeapon.Name).AddText("."));
+                    }
+                }
+            }
+
+            foreach (Weapon SwappedWeapon in ListSwappedWeapon)
+            {
+                DrawCarriedWeapon(Fight, SpellUser, SwappedWeapon);
+            }
         }
 
         // The weapon the character can reload now: the one that isn't ready to fire, or else one that lacks a shot. Null when it has none.
@@ -57,6 +94,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ReloadsWeapon && SpellUser.Combat.CombatEncounter != null && GetWeaponToReload(SpellUser.Combat.CombatEncounter.Fight, SpellUser) == null)
             {
                 return "No weapon to reload.";
+            }
+
+            if (SwapsWeapons && ListSwappedWeapon.Count == 0)
+            {
+                return "No other weapon to draw.";
             }
 
             return string.Empty;

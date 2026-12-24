@@ -59,8 +59,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             Vector3 Highest = new Vector3(float.MinValue);
             foreach (StageModel CastingModel in ListModel)
             {
-                SceneShadow ShadowCue = GetShadowCue(Route, Frame, CastingModel.LentCharacter.Name);
-                if (ShadowCue != null && CastingModel.LentCharacter.Opacity > 0)
+                SceneShadow ShadowCue = GetShadowCue(Route, Frame, CastingModel);
+                if (ShadowCue != null && CastingModel.LentCharacter.Opacity > 0 && CastingModel.ListPart.Count > 0)
                 {
                     BoundingBox Bounds = CastingModel.GetPosedBounds();
                     if (CastingModel.Place != null)
@@ -138,6 +138,18 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             DrawEffect.SetValue("ShadowLight", new Vector4(LightDirection, 0));
             DrawEffect.SetValue("ShadowDarkness", new Vector4(Darkness, Darkness * SceneryDarkness, 0, 0));
             DrawEffect.SetPicture("ShadowPicture", ShadowTarget);
+        }
+
+        // What is held casts the shadow of the one who holds it, unless it has its own.
+        private static SceneShadow GetShadowCue(CinematicScene Route, int Frame, StageModel CastingModel)
+        {
+            SceneShadow ShadowCue = GetShadowCue(Route, Frame, CastingModel.LentCharacter.Name);
+            if (ShadowCue == null && CastingModel.Holder != null)
+            {
+                return GetShadowCue(Route, Frame, CastingModel.Holder);
+            }
+
+            return ShadowCue;
         }
 
         private static SceneShadow GetShadowCue(CinematicScene Route, int Frame, string ModelName)

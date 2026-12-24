@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Name = "Life Sim Initiative Free Action";
 
         private string _ActionPath = "";
+        private Spell LoadedAction;
 
         public InitiativeFreeActionEffect()
             : base(Name, false)
@@ -24,6 +25,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _ActionPath = BR.ReadString();
+            LoadedAction = new Spell(_ActionPath);
         }
 
         protected override void Save(BinaryWriter BW)
@@ -38,14 +40,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.InitiativeContext.ListFreeActionPath.Add(_ActionPath);
-            return "Free action " + _ActionPath;
+            Params.InitiativeContext.ListFreeAction.Add(LoadedAction);
+            return "Free action " + LoadedAction.Name;
         }
 
         protected override BaseEffect DoCopy()
         {
             InitiativeFreeActionEffect NewEffect = new InitiativeFreeActionEffect(Params);
             NewEffect._ActionPath = _ActionPath;
+            NewEffect.LoadedAction = LoadedAction;
             return NewEffect;
         }
 
@@ -53,6 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             InitiativeFreeActionEffect CopyEffect = (InitiativeFreeActionEffect)Copy;
             _ActionPath = CopyEffect._ActionPath;
+            LoadedAction = CopyEffect.LoadedAction;
         }
 
         #region Properties

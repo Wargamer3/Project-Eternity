@@ -230,7 +230,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     int Track = 8;
                     float Phase = 1f - Owner.Movement.Sneak.Blend;
-                    if (Owner.Movement.CurrentPose == Pose.Crouch)
+                    if (SneakMotion.IsCrouched(Owner))
                     {
                         Track = 7;
                         Phase = Owner.Movement.Sneak.Blend;

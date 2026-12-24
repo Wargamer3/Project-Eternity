@@ -71,7 +71,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly CombatStance Second;
 
         internal FusedCombatStance(CombatStance First, CombatStance Second, IReadOnlyList<CharacterCapability> ListComponent)
-            : base(null, First.RestrictsStrikes || Second.RestrictsStrikes, Math.Max(First.CircumstanceArmor, Second.CircumstanceArmor), GetStanceSpell(First, Second), ListComponent)
+            : base(null, First.RestrictsStrikes || Second.RestrictsStrikes, Math.Max(First.CircumstanceArmor, Second.CircumstanceArmor), GetStanceSpell(First, Second), ListComponent,
+                First.EndsOnMove || Second.EndsOnMove)
         {
             this.First = First;
             this.Second = Second;

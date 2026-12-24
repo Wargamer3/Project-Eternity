@@ -96,14 +96,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override bool CanActivate()
         {
+            //A simulated battle has no board to put a creature on.
+            if (Params.Map == null)
+            {
+                return false;
+            }
+
             if (_EmplacementType == EmplacementTypes.RandomVacant)
             {
-                return GetVacantTerritories().Count > 0;
+                return GetVacantTerritories(Params.Map).Count > 0;
             }
             if (_EmplacementType == EmplacementTypes.PlayerPosition)
             {
                 TerrainSorcererStreet PlayerTerritory = Params.Map.GetTerrain(Params.GlobalSpellContext.Target.GamePiece.Position);
-                return GetVacantTerritories().Contains(PlayerTerritory);
+                return GetVacantTerritories(Params.Map).Contains(PlayerTerritory);
             }
             return true;
         }
@@ -127,21 +133,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Effectiveness < HighLevelEffectiveness || Destination.LandLevel >= MinimumHighLevel;
         }
 
-        private List<TerrainSorcererStreet> GetVacantTerritories()
+        public static bool IsVacantCreatureLand(SorcererStreetMap Map, TerrainSorcererStreet Territory)
+        {
+            return Territory != null && Territory.DefendingCreature == null && Territory.PlayerOwner == null && Territory.TerrainTypeIndex < Map.TerrainHolder.ListTerrainType.Count
+                && TerrainSorcererStreet.IsCreatureLand(Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex]);
+        }
+
+        public static List<TerrainSorcererStreet> GetVacantTerritories(SorcererStreetMap Map)
         {
             List<TerrainSorcererStreet> ListVacantTerritory = new List<TerrainSorcererStreet>();
-            foreach (MapLayer ActiveLayer in Params.Map.LayerManager.ListLayer)
+            foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
             {
                 foreach (TerrainSorcererStreet ActiveTerritory in ActiveLayer.ArrayTerrain)
                 {
-                    if (ActiveTerritory != null && ActiveTerritory.DefendingCreature == null && ActiveTerritory.PlayerOwner == null
-                        && ActiveTerritory.TerrainTypeIndex < Params.Map.TerrainHolder.ListTerrainType.Count && TerrainSorcererStreet.IsCreatureLand(
-                        Params.Map.TerrainHolder.ListTerrainType[ActiveTerritory.TerrainTypeIndex]))
+                    if (IsVacantCreatureLand(Map, ActiveTerritory))
                     {
                         ListVacantTerritory.Add(ActiveTerritory);
                     }
                 }
             }
+
             return ListVacantTerritory;
         }
 
@@ -167,7 +178,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            List<TerrainSorcererStreet> ListVacantTerritory = GetVacantTerritories();
+            List<TerrainSorcererStreet> ListVacantTerritory = GetVacantTerritories(Params.Map);
             if (_EmplacementType == EmplacementTypes.ChoseVacant)
             {
                 TerrainSorcererStreet ChosenTerritory = SpellContext.Terrain;
@@ -235,7 +246,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (_EmplacementType == EmplacementTypes.RandomVacant)
             {
-                List<TerrainSorcererStreet> ListVacantTerritory = GetVacantTerritories();
+                List<TerrainSorcererStreet> ListVacantTerritory = GetVacantTerritories(Params.Map);
                 if (ListVacantTerritory.Count == 0)
                 {
                     return null;
@@ -249,7 +260,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     TargetTerritory = Params.Map.GetTerrain(Owner.GamePiece.Position);
                 }
-                if (!GetVacantTerritories().Contains(TargetTerritory))
+                if (!GetVacantTerritories(Params.Map).Contains(TargetTerritory))
                 {
                     return null;
                 }

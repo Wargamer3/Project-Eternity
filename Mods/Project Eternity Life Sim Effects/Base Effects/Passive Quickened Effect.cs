@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private bool _AllowsStride;
         private string _CapabilityPaths = "";
+        private bool _AllowsStrike = false;
 
         public PassiveQuickenedEffect()
             : base(Name, false)
@@ -27,12 +28,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             _AllowsStride = BR.ReadBoolean();
             _CapabilityPaths = BR.ReadString();
+            _AllowsStrike = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_AllowsStride);
             BW.Write(_CapabilityPaths);
+            BW.Write(_AllowsStrike);
         }
 
         public override bool CanActivate()
@@ -42,7 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.BattleContext.Self.Combat.GrantQuickenedActions(_AllowsStride, _CapabilityPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+            Params.BattleContext.Self.Combat.GrantQuickenedActions(_AllowsStride, _AllowsStrike, _CapabilityPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
 
             return "Quickened";
         }
@@ -53,6 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             NewEffect._AllowsStride = _AllowsStride;
             NewEffect._CapabilityPaths = _CapabilityPaths;
+            NewEffect._AllowsStrike = _AllowsStrike;
 
             return NewEffect;
         }
@@ -63,6 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             _AllowsStride = CopyEffect._AllowsStride;
             _CapabilityPaths = CopyEffect._CapabilityPaths;
+            _AllowsStrike = CopyEffect._AllowsStrike;
         }
 
         #region Properties
@@ -94,6 +99,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _CapabilityPaths = value;
+            }
+        }
+
+        [Category("Quickened")]
+        [Description("Allows spending the extra encounter action on a Strike with any weapon or unarmed attack.")]
+        [DefaultValue(false)]
+        public bool AllowsStrike
+        {
+            get
+            {
+                return _AllowsStrike;
+            }
+            set
+            {
+                _AllowsStrike = value;
             }
         }
 

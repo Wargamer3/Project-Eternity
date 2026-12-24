@@ -10,11 +10,33 @@ namespace ProjectEternity.Core.Rendering
         public readonly Vector3 Color;
         public readonly float Radius;
 
+        /// <summary>
+        /// The light is whole up to that distance and then fades with the square of the distance. 0 for one that fades evenly up to its radius.
+        /// </summary>
+        public readonly float FullDistance;
+
         public PointLight(Vector3 Position, Vector3 Color, float Radius)
+            : this(Position, Color, Radius, 0f)
+        {
+        }
+
+        public PointLight(Vector3 Position, Vector3 Color, float Radius, float FullDistance)
         {
             this.Position = Position;
             this.Color = Color;
             this.Radius = Radius;
+            this.FullDistance = FullDistance;
+        }
+
+        public float GetFalloff(float Distance)
+        {
+            if (FullDistance > 0f)
+            {
+                float Level = FullDistance / Distance;
+                return MathF.Min(1f, Level * Level);
+            }
+
+            return 1f - Distance / Radius;
         }
     }
 
@@ -26,6 +48,11 @@ namespace ProjectEternity.Core.Rendering
         public Vector4[] LightDirections { get; set; }
         public Vector3[] LightColors { get; set; }
         public readonly List<PointLight> ListPointLight;
+
+        /// <summary>
+        /// The most a lit colour can be, 1 being the texture's own colours. Above 1 the light brightens the texture; the CPU renderer stops at 1.
+        /// </summary>
+        public float BrightestLight { get; set; }
 
         public static SceneLighting Unlit { get; }
 
@@ -42,6 +69,7 @@ namespace ProjectEternity.Core.Rendering
             LightDirections = Array.Empty<Vector4>();
             LightColors = Array.Empty<Vector3>();
             ListPointLight = new List<PointLight>();
+            BrightestLight = 1f;
         }
 
 
@@ -90,8 +118,7 @@ namespace ProjectEternity.Core.Rendering
                         Facing = MathF.Abs(Facing);
                     }
 
-                    float Falloff = 1 - Distance / ActivePointLight.Radius;
-                    Light += ActivePointLight.Color * (Falloff * MathF.Max(0, Facing));
+                    Light += ActivePointLight.Color * (ActivePointLight.GetFalloff(Distance) * MathF.Max(0, Facing));
                 }
             }
 

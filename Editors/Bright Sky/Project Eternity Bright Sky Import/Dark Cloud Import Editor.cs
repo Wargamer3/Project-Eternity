@@ -75,6 +75,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
         {
             DarkCloudImport ActiveImport = new DarkCloudImport(txtExtractedFolder.Text, txtUnpackedFolder.Text, ListLanguage[cboLanguage.SelectedIndex]);
 
+            ActiveImport.Files.AreReplaced = chkReplace.Checked;
+
             string MissingFilePath = ActiveImport.GetMissingFilePath();
             if (MissingFilePath.Length > 0)
             {

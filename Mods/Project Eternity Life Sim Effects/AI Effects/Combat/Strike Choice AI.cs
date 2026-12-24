@@ -7,7 +7,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public static StrikeChoice GetAIStrikeChoice(PlayerCharacter Striker, Weapon StrikeWeapon, PlayerCharacter Target)
         {
-            return new StrikeChoice(false, GetAIBestDamageType(Striker, StrikeWeapon, PracticeMath.GetVersatileTypes(Striker, StrikeWeapon), Target));
+            // A creature immune to nonlethal attacks is struck to kill.
+            bool UseLethalDamage = Target.Combat.IsImmune(DamageTypeGroups.NonlethalAttacks);
+            return new StrikeChoice(UseLethalDamage, GetAIBestDamageType(Striker, StrikeWeapon, PracticeMath.GetVersatileTypes(Striker, StrikeWeapon), Target));
         }
 
         // The type of damage of the Strike the AI makes with the weapon.
@@ -26,11 +28,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static string GetAIBestDamageType(PlayerCharacter Striker, Weapon StrikeWeapon, List<string> ListDamageType, PlayerCharacter Target)
         {
             int HitDamage = WeaponStrikeEstimate.GetAverageHitDamage(Striker, StrikeWeapon, 0);
-            int BestDamage = LifeSimCombatOperations.GetDamageAfterResistance(Target, StrikeWeapon.DamageType, HitDamage);
+            StrikeRoll HitRoll = WeaponStrikeEstimate.CreateHitRoll(Striker, StrikeWeapon);
+            int BestDamage = LifeSimCombatOperations.GetDamageAfterResistance(Target, StrikeWeapon.DamageType, HitDamage, HitRoll);
             string BestType = string.Empty;
             foreach (string DamageType in ListDamageType)
             {
-                int Damage = LifeSimCombatOperations.GetDamageAfterResistance(Target, DamageType, HitDamage);
+                int Damage = LifeSimCombatOperations.GetDamageAfterResistance(Target, DamageType, HitDamage, HitRoll);
                 if (Damage > BestDamage)
                 {
                     BestDamage = Damage;

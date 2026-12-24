@@ -53,7 +53,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public EncounterChoiceCard CreateCard()
         {
-            string Warning = ConditionRules.GetFlatCheckWarning(CreatureAction.CreateConcentration(Character, "Dismiss"));
+            CreatureAction CardAction = CreatureAction.CreateConcentration(Character, "Dismiss");
+            string Warning = ConditionRules.GetFlatCheckWarning(CardAction) + KnownSpellTriggers.GetWarning(Encounter.Fight, CardAction);
             return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, Warning + "End " + DismissedSpell.CastSpell.Name + ".");
         }
 

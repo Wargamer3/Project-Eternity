@@ -7,6 +7,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // is ready as long as a hand holds nothing.
     public static class WeaponGrip
     {
+        // What a stance or an action needs its user to hold. LoneOneHandedMelee: a melee weapon in one hand and nothing in the other. RangedWithoutReload: a ranged
+        // weapon that takes no action to reload, as a bow. Bow: its archer holds it in one hand while it isn't shot, so the other is free on the turns of the others.
+        public enum HeldWeapons : byte { Any, MeleePair, LoneOneHandedMelee, Melee, Ranged, RangedWithoutReload, Shield, Bow }
+
         public static bool IsWorn(Weapon HeldWeapon)
         {
             return HeldWeapon != null && HeldWeapon.WeaponCategory != Weapon.WeaponCategories.Unarmed && HeldWeapon.GetRequiredHandCount() == 0;
@@ -64,6 +68,109 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // True when the character wields what is needed. A creature in a battle form wields nothing.
+        public static bool Holds(PlayerCharacter Holder, HeldWeapons NeededWeapons)
+        {
+            return Holds(Holder, NeededWeapons, GetSecondWeaponFromStance(Holder));
+        }
+
+        // True when the character wields what a stance needs, which only counts the weapons it holds: the stance can't lean on a weapon that a stance makes.
+        public static bool HoldsForStance(PlayerCharacter Holder, HeldWeapons NeededWeapons)
+        {
+            return Holds(Holder, NeededWeapons, null);
+        }
+
+        private static bool Holds(PlayerCharacter Holder, HeldWeapons NeededWeapons, Weapon StanceWeapon)
+        {
+            if (NeededWeapons == HeldWeapons.Any)
+            {
+                return true;
+            }
+
+            if (Holder.BattleForm.HasForm())
+            {
+                return false;
+            }
+
+            switch (NeededWeapons)
+            {
+                case HeldWeapons.MeleePair:
+                    return GetMeleePair(Holder, StanceWeapon).Count == 2;
+
+                case HeldWeapons.LoneOneHandedMelee:
+                    return HoldsLoneOneHandedMelee(Holder);
+
+                case HeldWeapons.Melee:
+                    return HoldsWeaponOfType(Holder, Weapon.WeaponTypes.Melee, int.MaxValue);
+
+                case HeldWeapons.Shield:
+                    return Holder.Combat.HasShield;
+
+                case HeldWeapons.RangedWithoutReload:
+                    return HoldsWeaponOfType(Holder, Weapon.WeaponTypes.Range, 0);
+
+                case HeldWeapons.Bow:
+                    return HoldsBow(Holder);
+
+                default:
+                    return HoldsWeaponOfType(Holder, Weapon.WeaponTypes.Range, int.MaxValue);
+            }
+        }
+
+        private static bool HoldsWeaponOfType(PlayerCharacter Holder, Weapon.WeaponTypes WeaponType, int MaximumReload)
+        {
+            foreach (Weapon HeldWeapon in Holder.Combat.GetHeldWeapons())
+            {
+                if (HeldWeapon.WeaponType == WeaponType && HeldWeapon.Reload <= MaximumReload)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool HoldsBow(PlayerCharacter Holder)
+        {
+            foreach (Weapon HeldWeapon in Holder.Combat.GetHeldWeapons())
+            {
+                if (HeldWeapon.WeaponGroup == Weapon.WeaponGroups.Bow)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // A weapon worn on the other hand, as a gauntlet, leaves it empty. A hand that joins the weapon for one Strike holds nothing else either.
+        private static bool HoldsLoneOneHandedMelee(PlayerCharacter Holder)
+        {
+            if (Holder.Combat.HeldShield != null)
+            {
+                return false;
+            }
+
+            Weapon LoneWeapon = null;
+            foreach (Weapon HeldWeapon in Holder.Combat.GetHeldWeapons())
+            {
+                if (IsWorn(HeldWeapon))
+                {
+                    continue;
+                }
+
+                if (LoneWeapon != null)
+                {
+                    return false;
+                }
+
+                LoneWeapon = HeldWeapon;
+            }
+
+            return LoneWeapon != null && LoneWeapon.WeaponType == Weapon.WeaponTypes.Melee
+                && (Holder.Combat.CountHandsOn(LoneWeapon) == 1 || LoneWeapon == Holder.Combat.WeaponJoinedByFreeHand);
+        }
+
         // True when the character wields two melee weapons, one in each hand.
         public static bool HoldsMeleePair(PlayerCharacter Holder)
         {
@@ -74,8 +181,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // strikes with both ends of a long weapon, its haft is the other one. Empty for a character without two.
         public static List<Weapon> GetMeleePair(PlayerCharacter Holder)
         {
+            return GetMeleePair(Holder, GetSecondWeaponFromStance(Holder));
+        }
+
+        private static List<Weapon> GetMeleePair(PlayerCharacter Holder, Weapon StanceWeapon)
+        {
             List<Weapon> ListPairedWeapon = new List<Weapon>();
-            Weapon StanceWeapon = GetSecondWeaponFromStance(Holder);
             foreach (Weapon HeldWeapon in Holder.Combat.GetHeldWeapons())
             {
                 if (HeldWeapon.WeaponType == Weapon.WeaponTypes.Melee && (StanceWeapon != null || HeldWeapon.HandType == Weapon.HandTypes.OneHand))
@@ -103,6 +214,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListPairedWeapon;
         }
 
+        // The two weapons held one in each hand, melee or ranged, or those of the melee pair when it has one. Empty when the character doesn't hold two.
+        public static List<Weapon> GetHeldPair(PlayerCharacter Holder)
+        {
+            List<Weapon> ListPairedWeapon = GetMeleePair(Holder);
+            if (ListPairedWeapon.Count == 2)
+            {
+                return ListPairedWeapon;
+            }
+
+            foreach (Weapon HeldWeapon in Holder.Combat.GetHeldWeapons())
+            {
+                if (Holder.Combat.CountHandsOn(HeldWeapon) == 1)
+                {
+                    ListPairedWeapon.Add(HeldWeapon);
+                }
+            }
+
+            if (ListPairedWeapon.Count != 2)
+            {
+                ListPairedWeapon.Clear();
+            }
+
+            return ListPairedWeapon;
+        }
+
         // The part of the weapon it holds that the stance of the character makes a second weapon: the first no longer counts as held in both hands. Null without one.
         public static Weapon GetSecondWeaponFromStance(PlayerCharacter Holder)
         {
@@ -125,7 +261,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SetGrip(Holder, HeldWeapon, Grip);
             SettleWornWeapons(Holder);
-            Holder.ActiveSpells.EndSpellsWithoutMeleePair();
+            Holder.ActiveSpells.EndSpellsWithoutNeededWeapons();
+        }
+
+        // The empty hand takes hold of the weapon for one Strike, over what is worn on it, then lets go.
+        public static void JoinFreeHand(PlayerCharacter Holder, Weapon HeldWeapon)
+        {
+            Holder.Combat.WeaponJoinedByFreeHand = HeldWeapon;
+            SetGrip(Holder, HeldWeapon, Weapon.HandTypes.TwoHands);
+        }
+
+        public static void ReleaseJoinedHand(PlayerCharacter Holder, Weapon HeldWeapon)
+        {
+            Holder.Combat.WeaponJoinedByFreeHand = null;
+            SetGrip(Holder, HeldWeapon, Weapon.HandTypes.OneHand);
         }
 
         // The hands of the character as it goes into a fight or enters the world.
@@ -179,7 +328,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             SettleWornWeapons(Holder);
-            Holder.ActiveSpells.EndSpellsWithoutMeleePair();
+            Holder.ActiveSpells.EndSpellsWithoutNeededWeapons();
         }
 
         private static void SetGrip(PlayerCharacter Holder, Weapon HeldWeapon, Weapon.HandTypes Grip)

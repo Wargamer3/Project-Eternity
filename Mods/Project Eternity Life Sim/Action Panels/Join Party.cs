@@ -111,7 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        internal ActionPanelClaimCharacter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, CharacterSave Save)
+        public ActionPanelClaimCharacter(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, CharacterSave Save)
             : this(Owner, MapManager, ListActionMenuChoice, Save.Name, false, Save)
         {
         }

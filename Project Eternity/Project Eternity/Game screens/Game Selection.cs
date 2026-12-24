@@ -18,7 +18,7 @@ namespace ProjectEternity
     {
         private enum MenuChoices { Normal, SuperTreeWar, Intermission, MultiplayerClassic, MultiplayerLobby, MultiplayerLobbyOffline,
             WorldMap, Conquest, SorcererStreet, SorcererStreetLobby, Racing, SuperTank, TripleThunderOnline, TripleThunderOffline,
-            LifeSimOffline, BrightSky, BrightSky2, InitialRealityXIII };
+            LifeSimOffline, BrightSky, BrightSky2, InitialRealityXIII, SorcererSim };
 
         private int SelectedChoice = 0;
 
@@ -48,14 +48,14 @@ namespace ProjectEternity
                 sndSelection.Play();
 
                 if (SelectedChoice == -1)
-                    SelectedChoice = 17;
+                    SelectedChoice = 18;
             }
             else if (InputHelper.InputDownPressed())
             {
                 SelectedChoice++;
                 sndSelection.Play();
 
-                if (SelectedChoice > 17)
+                if (SelectedChoice > 18)
                     SelectedChoice = 0;
             }
             else if (InputHelper.InputConfirmPressed())
@@ -269,6 +269,10 @@ namespace ProjectEternity
                         Constants.graphics.ApplyChanges();
                         PushScreen(new GameScreens.InitialRealityXIIIScreen.SceneMenuScreen());
                         break;
+
+                    case MenuChoices.SorcererSim:
+                        PushScreen(new GameScreens.SorcererSimScreen.SorcererSimTitleScreen());
+                        break;
                 }
             }
             else if (InputHelper.InputCancelPressed())
@@ -302,6 +306,7 @@ namespace ProjectEternity
             TextHelper.DrawText(g, "Bright Sky", new Vector2(50, 50 + LineHeight * 15), Color.White);
             TextHelper.DrawText(g, "Bright Sky 2", new Vector2(50, 50 + LineHeight * 16), Color.White);
             TextHelper.DrawText(g, "Initial Reality XIII", new Vector2(50, 50 + LineHeight * 17), Color.White);
+            TextHelper.DrawText(g, "Sorcerer Sim", new Vector2(50, 50 + LineHeight * 18), Color.White);
 
             g.Draw(sprPixel, new Rectangle(50, 50 + SelectedChoice * LineHeight, Constants.Width - 100, LineHeight), Color.FromNonPremultiplied(255, 255, 255, 127));
         }

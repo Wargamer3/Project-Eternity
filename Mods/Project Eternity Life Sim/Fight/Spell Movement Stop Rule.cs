@@ -25,7 +25,7 @@
             {
                 if (AppliesOnStop(StopPacket.When, Result))
                 {
-                    int ResistedDamage = FightRoll.ApplyResistance(Result.Target, StopPacket.Type, FightRoll.PacketAmount(StopPacket, 0, false), null, 0, 0);
+                    int ResistedDamage = FightRoll.ApplyResistance(Result.Target, StopPacket.Type, FightRoll.PacketAmount(StopPacket, 0, false), Roll);
                     Damage += FightRoll.Hurt(Result.Target, ResistedDamage, false, null);
                 }
             }

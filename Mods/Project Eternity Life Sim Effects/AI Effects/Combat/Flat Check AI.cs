@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public static int ScaleAIEstimate(Skirmish Fight, PlayerCharacter User, PlayerCharacter Target, int Estimate)
         {
-            int Difficulty = EncounterSight.GetFlatCheckDifficulty(Fight, User, Target, false);
+            int Difficulty = EncounterSight.GetTargetingDifficulty(Fight, User, Target, false);
             if (Difficulty <= 1)
             {
                 return Estimate;

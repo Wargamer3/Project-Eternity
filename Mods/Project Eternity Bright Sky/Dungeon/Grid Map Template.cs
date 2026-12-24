@@ -24,6 +24,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<Vector3> ListHealingPoint;
         public readonly List<GridMapPoint> ListPoint;
         public readonly List<GridMapSubject> ListSubject;
+        public readonly List<GridMapPointLight> ListPointLight;
+        public readonly List<GridMapFire> ListFire;
+
+        /// <summary>
+        /// LIGHT_FLAG: whether the map's lights reach the part, or only its ambient, and whether the map's lamps do.
+        /// </summary>
+        public bool IsLit;
+        public bool IsLitByLamps;
         public int MoveFlag;
 
         public GridMapTemplate(string Name)
@@ -35,6 +43,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListHealingPoint = new List<Vector3>();
             ListPoint = new List<GridMapPoint>();
             ListSubject = new List<GridMapSubject>();
+            ListPointLight = new List<GridMapPointLight>();
+            ListFire = new List<GridMapFire>();
+            IsLit = true;
+            IsLitByLamps = true;
             MoveFlag = 0;
         }
 

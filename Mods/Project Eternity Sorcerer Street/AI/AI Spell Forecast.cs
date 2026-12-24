@@ -32,7 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SpellContext = null;
             SpellCard HandSpell;
-            if (!SpellUser.CanUseCard(HandCard, Map, null, out HandSpell, out _))
+            if (!SpellUser.CanUseCard(HandCard, Map, null, out HandSpell, out _) || SpellUser.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LosesNextSpell)
             {
                 return 0;
             }

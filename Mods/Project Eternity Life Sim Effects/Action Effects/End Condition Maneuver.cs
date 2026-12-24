@@ -1,26 +1,56 @@
 ﻿namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The creature spends an Interact action at ending the first of its conditions that end that way. Each one spent counts; the last ends the condition.
+    // The creature spends an Interact action, or a concentrate one, at ending the first of its conditions that end that way. Each one spent counts; the last ends the condition.
+    // It can also pull at a weapon left in a creature beside it.
     public sealed class EndConditionManeuver : EncounterManeuver
     {
-        public EndConditionManeuver()
+        private const int PullReachFeet = 5;
+
+        private readonly bool Concentrates;
+
+        public EndConditionManeuver(bool Concentrates)
             : base(true, true, false, true)
         {
+            this.Concentrates = Concentrates;
         }
 
         public override bool CanUse(PlayerCharacter Character)
         {
-            return ConditionRules.GetInteractEndableCondition(Character) != null;
+            foreach (PlayerCharacter Combatant in Character.Combat.CombatEncounter.Fight.Bodies)
+            {
+                if (GetEndedCondition(Character, Combatant) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The condition of the creature the character can work at. Null for none.
+        private ActiveCondition GetEndedCondition(PlayerCharacter Character, PlayerCharacter Target)
+        {
+            if (Target == Character)
+            {
+                return ConditionRules.GetInteractEndableCondition(Character, Concentrates);
+            }
+
+            if (Concentrates || Character.Combat.IsRestrained() || CombatFrame.Distance(Character, Target) > OverworldEncounter.GetReachUnits(Character, Target, PullReachFeet))
+            {
+                return null;
+            }
+
+            return Character.Combat.CombatEncounter.LodgedWeapons.GetConditionOn(Target);
         }
 
         public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
         {
-            return Target == Character && CanUse(Character);
+            return GetEndedCondition(Character, Target) != null;
         }
 
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
         {
-            ActiveCondition EndedCondition = ConditionRules.GetInteractEndableCondition(Character);
+            ActiveCondition EndedCondition = GetEndedCondition(Character, Target);
             ConditionRules.NoteInteraction(Character, EndedCondition);
             if (EndedCondition.InteractionCheck.Length > 0)
             {
@@ -49,13 +79,13 @@
             EndedCondition.InteractionsToEnd--;
             if (EndedCondition.InteractionsToEnd <= 0)
             {
-                Character.Combat.EndCondition(EndedCondition);
+                Target.Combat.EndCondition(EndedCondition);
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" ends ").AddCondition(EndedCondition.Name).AddText("."));
             }
             else
             {
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" works at ending ").AddCondition(EndedCondition.Name).AddText(": ")
-                    .AddNumber(EndedCondition.InteractionsToEnd).AddText(" more Interact action."));
+                    .AddNumber(EndedCondition.InteractionsToEnd).AddText(" more to go."));
             }
         }
     }

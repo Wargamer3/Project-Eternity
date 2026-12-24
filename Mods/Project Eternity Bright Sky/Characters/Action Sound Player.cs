@@ -28,6 +28,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Dictionary<string, FMOD.Sound> DicSoundByPath;
         private readonly Dictionary<string, FMOD.Channel> DicChannelByInstance;
         private readonly List<string> ListPlayingInstance;
+        private const int SideCount = 2;
 
         public ActionSoundPlayer(FMOD.System SoundSystem)
         {
@@ -144,6 +145,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ListPlayingInstance.RemoveAt(P);
                 }
             }
+        }
+
+        /// <summary>
+        /// CSound::SetStereoMode: in mono both speakers play the two sides together.
+        /// </summary>
+        public void SetMono(bool IsMono)
+        {
+            FMOD.ChannelGroup MasterGroup;
+            SoundSystem.getMasterChannelGroup(out MasterGroup);
+            float[] ArrayLevel = { 1f, 0f, 0f, 1f };
+            if (IsMono)
+            {
+                ArrayLevel = new float[] { 0.5f, 0.5f, 0.5f, 0.5f };
+            }
+
+            MasterGroup.setMixMatrix(ArrayLevel, SideCount, SideCount, SideCount);
         }
 
         private static void SetVolumePan(FMOD.Channel ActiveChannel, ActionSoundRequest ActiveRequest, ActionSounds Sounds)

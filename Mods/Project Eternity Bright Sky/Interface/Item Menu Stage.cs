@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float MemberFadeStep = 0.25f;
         private static readonly Vector3 RestCamera = new Vector3(0f, 0f, 100f);
         private static readonly Vector3 RestReference = new Vector3(0f, 0f, -100f);
-        private static readonly Vector3 WeaponPosition = new Vector3(-16f, 7.5f, -10f);
+        public static readonly Vector3 WeaponPosition = new Vector3(-16f, 7.5f, -10f);
         private static readonly Vector3 RidepodPartPosition = new Vector3(-16.7f, 7.1f, -10f);
         private static readonly Vector3 RodPosition = new Vector3(-16f, 3f, -10f);
         private static readonly Vector3[] ArrayHumanPosition = { new Vector3(-15f, -14f, -40f), new Vector3(-16f, -14f, -42f) };
@@ -61,9 +61,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private OwnedWeapon ShownWeapon;
 
         /// <summary>
-        /// The build-up's light, from the weapon's place.
+        /// The size of the build-up's light, from the weapon's place.
         /// </summary>
-        private const float EffectScale = 1.5f;
+        public const float BuildUpScale = 1.5f;
 
         /// <summary>
         /// SpectolFrameCalc: a Synth Sphere fused shakes the weapon, with a second image of it further, both less and less.
@@ -77,6 +77,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float ShakeOpacity;
         private bool IsShaken;
         private Vector3 ShakeTint;
+
+        /// <summary>
+        /// The colour an item used gives the member, or the weapon read.
+        /// </summary>
+        public readonly ActionPalette MemberPalette;
+        public readonly ActionPalette WeaponPalette;
 
         /// <summary>
         /// The member fades with its panel when the page is left.
@@ -107,6 +113,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsShaken = false;
             ShakeTint = Vector3.One;
             LeaveOpacity = 1f;
+            MemberPalette = new ActionPalette();
+            WeaponPalette = new ActionPalette();
             foreach (StoryEventCharacter ActiveHuman in ArrayHuman)
             {
                 Stand(ActiveHuman);
@@ -147,6 +155,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Frames = 0;
             ShownWeapon = null;
             LeaveOpacity = 1f;
+            MemberPalette.Stop();
+            WeaponPalette.Stop();
         }
 
         /// <summary>
@@ -187,10 +197,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Vector2 GetWeaponPlace(int HandNumber)
         {
             Vector3 Place = WeaponPosition;
-            Matrix View = Matrix.CreateLookAt(RestCamera, RestReference, Vector3.Up);
+            Matrix View = GetRestView();
             if (ShownWeapon == null)
             {
-                View = Matrix.CreateLookAt(Camera, Reference, Vector3.Up);
+                View = GetView();
                 Place = GetMemberPosition();
                 if (GetHuman() != null)
                 {
@@ -239,6 +249,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return ArrayHuman[MemberNumber];
         }
 
+        /// <summary>
+        /// What the member is seen through.
+        /// </summary>
+        public Matrix GetView()
+        {
+            return Matrix.CreateLookAt(Camera, Reference, Vector3.Up);
+        }
+
+        /// <summary>
+        /// What the weapon read is seen through.
+        /// </summary>
+        public static Matrix GetRestView()
+        {
+            return Matrix.CreateLookAt(RestCamera, RestReference, Vector3.Up);
+        }
+
         private Matrix GetHandWorld(int HandNumber)
         {
             string FrameName = Member.Character.MainWeaponFrame;
@@ -282,6 +308,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void StepMember(ActionSounds Sounds)
         {
+            MemberPalette.Step();
+            WeaponPalette.Step();
             if (Machine != null)
             {
                 Machine.StepMotion();
@@ -298,7 +326,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// Where the member stands in the lens, with its feet there.
         /// </summary>
-        private Vector3 GetMemberPosition()
+        public Vector3 GetMemberPosition()
         {
             if (MemberNumber == ActionCharacter.CharacterRidepod)
             {
@@ -319,7 +347,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return ArrayHumanPosition[MemberNumber];
         }
 
-        private static Matrix GetProjection()
+        public static Matrix GetProjection()
         {
             return Matrix.CreatePerspective(BrightSky2Interface.ModelFrameWidth / MenuProjection, BrightSky2Interface.ModelFrameHeight / MenuProjection, 1f, 1000f);
         }
@@ -333,14 +361,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             g.SamplerStates[0] = SamplerState.LinearWrap;
         }
 
-        private static void DrawModel(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, CharacterModel Model, Matrix View, Matrix World, float Opacity)
+        private static void DrawModel(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, CharacterModel Model, Vector3 ModelColor, Matrix View, Matrix World,
+            float Opacity)
         {
             if (Model == null)
             {
                 return;
             }
 
-            Model.SetColor(new Vector3(CharacterModel.FullIntensity));
+            Model.SetColor(ModelColor);
             Model.SetUnlit();
             Model.Draw(g, gameTime, ModelEffect, View, GetProjection(), World, Opacity);
         }
@@ -358,16 +387,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Prepare(g);
-            Matrix View = Matrix.CreateLookAt(Camera, Reference, Vector3.Up);
+            Matrix View = GetView();
+            Vector3 FullColor = new Vector3(CharacterModel.FullIntensity);
+            Vector3 MemberColor = MemberPalette.GetAmbient(FullColor);
             if (Machine != null)
             {
                 Machine.Position = GetMemberPosition();
                 Machine.Facing = Turn;
                 Machine.PoseModel(Member.Model);
-                DrawModel(g, gameTime, ModelEffect, Member.Model, View, Machine.World, Opacity);
+                DrawModel(g, gameTime, ModelEffect, Member.Model, MemberColor, View, Machine.World, Opacity);
                 foreach (ActionCharacterPart ActivePart in Machine.ListPart)
                 {
-                    DrawModel(g, gameTime, ModelEffect, ActivePart.Model, View, ActivePart.World, Opacity);
+                    DrawModel(g, gameTime, ModelEffect, ActivePart.Model, MemberColor, View, ActivePart.World, Opacity);
                 }
 
                 return;
@@ -382,9 +413,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Human.SetPosition(GetMemberPosition());
             Human.SetRotation(Vector3.Zero);
             Human.SetOpacity(Opacity);
+            Human.SetLight(false, MemberColor);
             Human.Draw(g, gameTime, ModelEffect, View, GetProjection(), Lighting);
-            DrawModel(g, gameTime, ModelEffect, MainWeaponModel, View, GetHandWorld(0), Opacity);
-            DrawModel(g, gameTime, ModelEffect, SubWeaponModel, View, GetHandWorld(1), Opacity);
+            DrawModel(g, gameTime, ModelEffect, MainWeaponModel, FullColor, View, GetHandWorld(0), Opacity);
+            DrawModel(g, gameTime, ModelEffect, SubWeaponModel, FullColor, View, GetHandWorld(1), Opacity);
         }
 
         /// <summary>
@@ -418,11 +450,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Prepare(g);
-            Matrix View = Matrix.CreateLookAt(RestCamera, RestReference, Vector3.Up);
+            Matrix View = GetRestView();
             Matrix World = Matrix.CreateScale(Scale) * Matrix.CreateRotationY(Turn);
             if (!IsShaken)
             {
-                DrawModel(g, gameTime, ModelEffect, WeaponModel, View, World * Matrix.CreateTranslation(Position), 1f);
+                DrawModel(g, gameTime, ModelEffect, WeaponModel, WeaponPalette.GetAmbient(new Vector3(CharacterModel.FullIntensity)), View,
+                    World * Matrix.CreateTranslation(Position), 1f);
                 return;
             }
 
@@ -435,13 +468,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// A build-up's effect model, over the weapon.
+        /// An effect's model, over the weapon.
         /// </summary>
-        public void DrawEffect(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, CharacterModel EffectModel)
+        public void DrawEffect(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, CharacterModel EffectModel, float Scale)
         {
             Prepare(g);
-            Matrix World = Matrix.CreateScale(EffectScale) * Matrix.CreateTranslation(WeaponPosition);
-            DrawModel(g, gameTime, ModelEffect, EffectModel, Matrix.CreateLookAt(RestCamera, RestReference, Vector3.Up), World, 1f);
+            Matrix World = Matrix.CreateScale(Scale) * Matrix.CreateTranslation(WeaponPosition);
+            DrawModel(g, gameTime, ModelEffect, EffectModel, new Vector3(CharacterModel.FullIntensity), GetRestView(), World, 1f);
         }
     }
 }

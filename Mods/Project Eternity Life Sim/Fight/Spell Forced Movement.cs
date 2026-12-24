@@ -8,11 +8,12 @@
         // to the spell user, over what lies between, and no closer than beside it. ChosenBySpellUser: the spell user chooses which way each creature moves, once they all
         // saved (EncounterChosenMovement). TeleportChosenBySpellUser: the spell user can teleport the creature to a free space it chooses within the distance
         // (EncounterChosenTeleport). TossChosenBySpellUser: the spell user throws the creature to a free space it chooses within the distance of itself, where it lands on
-        // its feet (EncounterChosenToss).
+        // its feet (EncounterChosenToss). RepositionedBySpellUser: the spell user moves the creature to a space it chooses within the distance and within its reach, as a
+        // Reposition does (EncounterChosenReposition), and RepositionedThroughSpellUser can lead it through the space of the spell user.
         public enum Directions : byte
         {
             AwayFromSpellUser, TowardSpellUser, AwayFromAreaOrigin, TowardAreaOrigin, AlongArea, SwapWithSpellUser, TeleportTowardSpellUser, ChosenBySpellUser,
-            TeleportChosenBySpellUser, TossChosenBySpellUser
+            TeleportChosenBySpellUser, TossChosenBySpellUser, RepositionedBySpellUser, RepositionedThroughSpellUser
         }
 
         // The When of a condition the spell gives a creature whose movement stopped short, and of one it gives only when a solid stopped it.
@@ -36,7 +37,12 @@
         // True when the spell user chooses which way or where the creature goes.
         public bool IsChosen()
         {
-            return Direction == Directions.ChosenBySpellUser || Direction == Directions.TeleportChosenBySpellUser || Direction == Directions.TossChosenBySpellUser;
+            return Direction == Directions.ChosenBySpellUser || Direction == Directions.TeleportChosenBySpellUser || Direction == Directions.TossChosenBySpellUser || IsReposition();
+        }
+
+        public bool IsReposition()
+        {
+            return Direction == Directions.RepositionedBySpellUser || Direction == Directions.RepositionedThroughSpellUser;
         }
     }
 }

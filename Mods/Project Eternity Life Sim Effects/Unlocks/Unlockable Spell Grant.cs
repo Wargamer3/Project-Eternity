@@ -4,6 +4,7 @@ using System.ComponentModel;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // Gives a spell to the character from one of its sources, such as the focus spell a feat teaches or the spell a bloodline adds to the repertoire at a rank.
+    // Without a path, a repeatable feat gives the spell it was taken for, its subject, such as each warden spell of Initiate Warden.
     public class UnlockableSpellGrant : UnlcokableItemType
     {
         public const string UnlockableTypeName = "Spell Grant";
@@ -21,15 +22,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Unlock()
         {
-            if (GrantedSpell == null)
+            string GrantedSpellPath = _SpellPath;
+            if (GrantedSpellPath.Length == 0)
             {
-                GrantedSpell = new Spell(_SpellPath);
+                GrantedSpellPath = Params.UnlockingFeatSubject;
+            }
+
+            if (GrantedSpellPath.Length == 0)
+            {
+                return;
+            }
+
+            if (GrantedSpell == null || GrantedSpell.RelativePath != GrantedSpellPath)
+            {
+                GrantedSpell = new Spell(GrantedSpellPath);
             }
 
             Params.Owner.Spells.Learn(GrantedSpell, _SourceName, _Rank);
             if (_PsiCantrip)
             {
-                Params.Owner.Spells.MakePsiCantrip(_SpellPath, _SourceName);
+                Params.Owner.Spells.MakePsiCantrip(GrantedSpellPath, _SourceName);
             }
         }
 
@@ -54,7 +66,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Spell Grant")]
-        [Description("Spell path relative to Life Sim/Spells, without the file extension.")]
+        [Description("Spell path relative to Life Sim/Spells, without the file extension. Empty for the spell the feat was taken for, its subject.")]
         [DefaultValue("")]
         public string SpellPath
         {

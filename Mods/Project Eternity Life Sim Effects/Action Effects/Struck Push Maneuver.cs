@@ -7,12 +7,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The Strike that hit the creature: the one its user made as part of the action, or else the one the action follows.
         private readonly StrikeContext FollowedStrike;
         private readonly bool FlattensTarget;
+        // The push is as good as the Strike was, twice as far for a critical hit, and the Stride after it triggers no reactions.
+        private readonly bool FollowsStrikeDegree;
+        // How far the push goes, twice as far when it is critical. 0 for the distance of a Shove.
+        private readonly int PushFeet;
 
-        public StruckPushManeuver(StrikeContext FollowedStrike, bool FlattensTarget)
+        public StruckPushManeuver(StrikeContext FollowedStrike, bool FlattensTarget, bool FollowsStrikeDegree)
+            : this(FollowedStrike, FlattensTarget, FollowsStrikeDegree, 0)
+        {
+        }
+
+        public StruckPushManeuver(StrikeContext FollowedStrike, bool FlattensTarget, bool FollowsStrikeDegree, int PushFeet)
             : base(true, false, false, false, ManeuverMotion.Shove)
         {
+            this.PushFeet = PushFeet;
             this.FollowedStrike = FollowedStrike;
             this.FlattensTarget = FlattensTarget;
+            this.FollowsStrikeDegree = FollowsStrikeDegree;
         }
 
         public override bool CanUse(PlayerCharacter Character)
@@ -39,10 +50,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Fight.Report(PushLine.AddText("."));
-            DisplacementManeuver.PushAsShove(Fight, Character, Target, Degree == StrikeDegree.CriticalSuccess);
+            bool IsCriticalPush = Degree == StrikeDegree.CriticalSuccess || (FollowsStrikeDegree && Character.Combat.GetStrikeFollowed(FollowedStrike).Roll.Critical);
+            int Steps = 1;
+            if (PushFeet > 0)
+            {
+                Steps = PushFeet / 5;
+            }
+
+            DisplacementManeuver.PushAsShove(Fight, Character, Target, IsCriticalPush, !FollowsStrikeDegree, Steps);
             if (Degree >= StrikeDegree.Success && Target.CurrentHP > 0)
             {
-                TripManeuver.KnockDown(Target, Degree == StrikeDegree.CriticalSuccess);
+                TripManeuver.KnockDown(Character, Target, Degree == StrikeDegree.CriticalSuccess);
             }
         }
     }

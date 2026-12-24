@@ -21,6 +21,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly string MomentRequirementName;
         // The degree of the attack, once it is rolled. Before the roll, it isn't read.
         private readonly StrikeDegree Degree;
+        // Once the attack would hit, the lowest circumstance bonus to Armor Class that would make its degree worse. 0 when none would, and at the other moments.
+        private readonly int ArmorThatHelps;
         private readonly AttackReactions Reactions;
         private readonly ReactionTrigger Trigger;
         private readonly List<PlayerCharacter> ListReactor;
@@ -47,8 +49,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <param name="AttackSpell">The spell of a spell attack, which a reaction can counteract. Null for a Strike.</param>
         public EncounterAttackReactionOffer(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, bool IsStrike, bool IsRanged, StrikeRoll Roll, string AttackName,
             StrikeDegree Degree, string MomentRequirementName, AttackReactions Reactions, TriggeringSpell AttackSpell)
+            : this(Fight, Attacker, Target, IsStrike, IsRanged, Roll, AttackName, Degree, MomentRequirementName, Reactions, AttackSpell, 0)
+        {
+        }
+
+        /// <param name="ArmorThatHelps">Once the attack would hit, the lowest circumstance bonus to Armor Class that would make its degree worse. 0 when none would.</param>
+        public EncounterAttackReactionOffer(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, bool IsStrike, bool IsRanged, StrikeRoll Roll, string AttackName,
+            StrikeDegree Degree, string MomentRequirementName, AttackReactions Reactions, TriggeringSpell AttackSpell, int ArmorThatHelps)
         {
             this.Degree = Degree;
+            this.ArmorThatHelps = ArmorThatHelps;
             this.Fight = Fight;
             this.Attacker = Attacker;
             this.Target = Target;
@@ -230,6 +240,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TargetedAttackContext.IsStrike = IsStrike;
             TargetedAttackContext.IsRanged = IsRanged;
             TargetedAttackContext.Degree = Degree;
+            TargetedAttackContext.ArmorThatHelps = ArmorThatHelps;
 
             return OfferedReaction.CanUse(Fight, MomentRequirementName, Trigger);
         }

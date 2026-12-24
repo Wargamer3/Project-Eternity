@@ -132,7 +132,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (StanceStrike.Context.Roll.Hit)
                 {
                     PlayerCharacter Target = StanceStrike.Context.Target;
-                    Target.Combat.Prone = true;
+                    Target.Combat.KnockProne(StanceStrike.Context.Attacker);
                     Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" falls ").AddCondition("prone").AddText("."));
                 }
             }

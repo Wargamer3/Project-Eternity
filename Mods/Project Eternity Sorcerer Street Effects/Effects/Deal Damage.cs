@@ -42,16 +42,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI()
         {
             AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
-            if (ExpectedCreatureState == null)
+            if (ExpectedCreatureState == null || Params.AIEffectPreview.SpellContext == null)
             {
                 return false;
             }
 
-            if (!int.TryParse(_DamageToDeal, NumberStyles.Integer, CultureInfo.InvariantCulture, out int Damage) || Damage < 0)
-            {
-                return false;
-            }
-
+            int Damage = int.Parse(Params.ActiveParser.Evaluate(_DamageToDeal), CultureInfo.InvariantCulture);
             ExpectedCreatureState.HP = Math.Max(0, ExpectedCreatureState.HP - GetSpellDamage(Damage, Params.AIEffectPreview.SpellDamageReduction));
             return true;
         }

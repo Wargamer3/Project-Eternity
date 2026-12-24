@@ -24,6 +24,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly Matrix[] ArrayBone;
 
         public readonly List<StageModelPart> ListPart;
+        // What an effect is made of, from the first layer drawn to the last; empty for the other models.
+        public readonly List<StageVfxLayer> ListLayer;
+        private int LayerBoneIndex;
         // The shaders its parts are drawn with.
         public readonly List<StageEffect> ListEffect;
         // A model that bends, unlike a piece of scenery that stays in one block.
@@ -35,6 +38,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // Those of its placement in the scene.
         public string LightingGroup { get; private set; }
         public CinematicWorldCharacter LentCharacter { get; private set; }
+        // Who holds the model, by one of its nodes; null when it stands by itself.
+        public StageModel Holder { get; private set; }
+        private int HolderNodeIndex;
 
         public StageModel(GraphicsDevice Device, ContentManager Content, string ModelPath, ModelRoot ModelFile, StagePictures Pictures, StageEffect[] ArrayEffect)
         {
@@ -45,6 +51,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ListBoneNodeIndex = new List<int>();
             ListBoneOffset = new List<Matrix>();
             ListPart = new List<StageModelPart>();
+            ListLayer = new List<StageVfxLayer>();
             ListEffect = new List<StageEffect>();
             Lighting = new StageLighting();
             IsSkinned = ModelFile.LogicalSkins.Count > 0;
@@ -95,11 +102,27 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                         {
                             ListPart.Add(new StageModelPart(Device, Triangles, DicMaterial[Triangles.Material], FirstBone));
                         }
+                        else if (IsLayer(Triangles.Material))
+                        {
+                            AddLayer(new StageVfxLayer(Triangles, FolderPath, Pictures));
+                            LayerBoneIndex = FirstBone;
+                        }
                     }
                 }
             }
 
             ArrayBone = new Matrix[ListBoneNodeIndex.Count];
+        }
+
+        private void AddLayer(StageVfxLayer Layer)
+        {
+            int LayerIndex = ListLayer.Count;
+            while (LayerIndex > 0 && ListLayer[LayerIndex - 1].Order > Layer.Order)
+            {
+                LayerIndex--;
+            }
+
+            ListLayer.Insert(LayerIndex, Layer);
         }
 
         private static StageEffect GetEffect(StageEffect[] ArrayEffect, string TechniqueName)
@@ -122,7 +145,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             foreach (Material FileMaterial in ModelFile.LogicalMaterials)
             {
-                if (IsStageMaterial(FileMaterial))
+                if (IsStageMaterial(FileMaterial) || IsLayer(FileMaterial))
                 {
                     return true;
                 }
@@ -142,8 +165,10 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// <summary>
         /// Puts the model where a scene has it. One that was in another scene before starts over.
         /// </summary>
-        public void PlaceInScene(SceneModel Placement)
+        public void PlaceInScene(SceneModel Placement, StageModel Holder)
         {
+            this.Holder = Holder;
+            HolderNodeIndex = Placement.ParentNodeIndex;
             PosedModel.Rest();
             LightingGroup = Placement.LightingGroup;
             Vector3 Position = CinematicScene.ReadVector(Placement.PositionText, Vector3.Zero);
@@ -154,6 +179,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         {
             JsonNode Settings = FileMaterial.Extras;
             return Settings != null && Settings["Shader"] != null;
+        }
+
+        private static bool IsLayer(Material FileMaterial)
+        {
+            JsonNode Settings = FileMaterial.Extras;
+            return Settings != null && Settings["Layer"] != null;
         }
 
         private void AddBones(Skin FileSkin)
@@ -182,6 +213,28 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         /// <summary>
+        /// Where the model stands. What is held follows the node that holds it.
+        /// </summary>
+        public Matrix GetWorldMatrix()
+        {
+            Matrix World = LentCharacter.GetWorldMatrix();
+            if (Holder != null)
+            {
+                World *= Holder.PosedModel.GetNodeModelTransform(HolderNodeIndex) * Holder.GetWorldMatrix();
+            }
+
+            return World;
+        }
+
+        /// <summary>
+        /// Where the layers of an effect stand.
+        /// </summary>
+        public Matrix GetLayerWorld()
+        {
+            return ArrayBone[LayerBoneIndex] * GetWorldMatrix();
+        }
+
+        /// <summary>
         /// Reads the pose the scene gave to the model.
         /// </summary>
         public void ReadPose()
@@ -197,7 +250,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// </summary>
         public BoundingSphere GetPlacedBounds(StageModelPart ModelPart)
         {
-            return ModelPart.Bounds.Transform(ArrayBone[ModelPart.BoneIndex] * LentCharacter.GetWorldMatrix());
+            return ModelPart.Bounds.Transform(ArrayBone[ModelPart.BoneIndex] * GetWorldMatrix());
         }
 
         /// <summary>
@@ -205,7 +258,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// </summary>
         public BoundingBox GetPosedBounds()
         {
-            Matrix World = LentCharacter.GetWorldMatrix();
+            Matrix World = GetWorldMatrix();
             Vector3 Lowest = new Vector3(float.MaxValue);
             Vector3 Highest = new Vector3(float.MinValue);
             foreach (int NodeIndex in ListBoneNodeIndex)
@@ -223,7 +276,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// </summary>
         public BoundingBox GetSceneryBounds()
         {
-            Matrix World = LentCharacter.GetWorldMatrix();
+            Matrix World = GetWorldMatrix();
             BoundingBox Bounds = BoundingBox.CreateFromSphere(ListPart[0].Bounds.Transform(World));
             foreach (StageModelPart ModelPart in ListPart)
             {
@@ -235,7 +288,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
         public void ApplyPose(StageEffect DrawEffect)
         {
-            DrawEffect.SetValue("World", LentCharacter.GetWorldMatrix());
+            DrawEffect.SetValue("World", GetWorldMatrix());
             DrawEffect.SetValues("Bones", ArrayBone);
         }
 
@@ -260,6 +313,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             foreach (StageModelPart DrawnPart in ListPart)
             {
                 DrawnPart.Dispose();
+            }
+
+            foreach (StageVfxLayer Layer in ListLayer)
+            {
+                Layer.Dispose();
             }
         }
     }

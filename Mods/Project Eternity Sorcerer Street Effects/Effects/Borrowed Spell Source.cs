@@ -79,6 +79,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void ReturnToSpellChoice(SorcererStreetMap Map)
         {
+            ReturnToSpellEnd(Map);
+        }
+
+        public static void ReturnToSpellEnd(SorcererStreetMap Map)
+        {
             List<ActionPanel> ListPanel = Map.ListActionMenuChoice.GetActionPanels();
             for (int P = ListPanel.Count - 1; !(ListPanel[P] is ActionPanelSpellEndPhase); P--)
             {

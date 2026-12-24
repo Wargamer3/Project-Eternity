@@ -32,7 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 SaveCreature(BW, Map, OccupiedTerritory.DefendingCreature);
             }
 
-            List<TerrainSorcererStreet> ListEnchantedLand = GetEnchantedLands(Map);
+            List<TerrainSorcererStreet> ListEnchantedLand = EnchantHelper.GetEnchantedLands(Map);
             BW.Write(ListEnchantedLand.Count);
             foreach (TerrainSorcererStreet EnchantedLand in ListEnchantedLand)
             {
@@ -72,47 +72,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private static List<TerrainSorcererStreet> GetEnchantedLands(SorcererStreetMap Map)
-        {
-            List<TerrainSorcererStreet> ListEnchantedLand = new List<TerrainSorcererStreet>();
-            foreach (MapLayer LandLayer in Map.LayerManager.ListLayer)
-            {
-                foreach (TerrainSorcererStreet Land in LandLayer.ArrayTerrain)
-                {
-                    if (Land.Enchant != null)
-                    {
-                        ListEnchantedLand.Add(Land);
-                    }
-                }
-            }
-
-            return ListEnchantedLand;
-        }
-
         private static List<TerrainSorcererStreet> GetTerritories(SorcererStreetMap Map)
         {
             List<TerrainSorcererStreet> ListTerritory = new List<TerrainSorcererStreet>();
-            AddTerritories(ListTerritory, Map, Map);
-            foreach (BoardPlatform ActivePlatform in Map.ListBoardPlatform)
+            foreach (TerrainSorcererStreet Square in Map.GetBoardSquares())
             {
-                AddTerritories(ListTerritory, Map, ActivePlatform.PlatformMap);
+                if (TerrainSorcererStreet.IsCreatureLand(Map.TerrainHolder.ListTerrainType[Square.TerrainTypeIndex]))
+                {
+                    ListTerritory.Add(Square);
+                }
             }
 
             return ListTerritory;
-        }
-
-        private static void AddTerritories(List<TerrainSorcererStreet> ListTerritory, SorcererStreetMap Map, SorcererStreetMap SquareMap)
-        {
-            foreach (MapLayer SquareLayer in SquareMap.LayerManager.ListLayer)
-            {
-                foreach (TerrainSorcererStreet Square in SquareLayer.ArrayTerrain)
-                {
-                    if (TerrainSorcererStreet.IsCreatureLand(Map.TerrainHolder.ListTerrainType[Square.TerrainTypeIndex]))
-                    {
-                        ListTerritory.Add(Square);
-                    }
-                }
-            }
         }
 
         private static void SaveCreature(BinaryWriter BW, SorcererStreetMap Map, CreatureCard StationedCreature)
@@ -121,6 +92,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(StationedCreature.MaxHP);
             BW.Write(StationedCreature.CurrentHP);
             BW.Write(StationedCreature.CurrentST);
+            BW.Write(StationedCreature.BattleCount);
             BW.Write(StationedCreature.TollMultiplier);
             BW.Write(StationedCreature.Enchant != null);
             if (StationedCreature.Enchant != null)
@@ -137,6 +109,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             StationedCreature.MaxHP = BR.ReadInt32();
             StationedCreature.CurrentHP = BR.ReadInt32();
             StationedCreature.CurrentST = BR.ReadInt32();
+            StationedCreature.BattleCount = BR.ReadInt32();
             StationedCreature.TollMultiplier = BR.ReadSingle();
             if (BR.ReadBoolean())
             {

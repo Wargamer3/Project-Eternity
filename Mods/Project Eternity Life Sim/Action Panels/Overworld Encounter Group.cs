@@ -53,6 +53,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            if (EncounterMenu.RefreshChoices())
+            {
+                if (!HasChoices())
+                {
+                    RemoveFromPanelList(this);
+                    Owner.EndKeys();
+                    return;
+                }
+
+                KeepCursorReadable();
+            }
+
             // A click on the turn menu leaves the list and picks the line of the turn menu.
             if (EncounterMenu.IsMenuPointed())
             {

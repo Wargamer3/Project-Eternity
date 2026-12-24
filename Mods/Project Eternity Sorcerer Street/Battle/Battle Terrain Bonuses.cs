@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -15,8 +16,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Battle.DefenderCreature.LandHP = Territory.LandLevel * 10;
             }
-            Battle.InvaderCreature.BonusST = GetSupportBonus(Battle, Battle.InvaderCreature.Owner.TeamIndex);
-            Battle.DefenderCreature.BonusST = GetSupportBonus(Battle, Battle.DefenderCreature.Owner.TeamIndex);
+            Battle.InvaderCreature.BonusST = 0;
+            Battle.DefenderCreature.BonusST = 0;
+            if (!DefenderAbilities.AdjacentSupportLimit)
+            {
+                Battle.InvaderCreature.BonusST = GetSupportBonus(Battle.ListSummonedCreature, Territory, Battle.InvaderCreature.Owner.TeamIndex);
+                Battle.DefenderCreature.BonusST = GetSupportBonus(Battle.ListSummonedCreature, Territory, Battle.DefenderCreature.Owner.TeamIndex);
+            }
         }
 
         public static int GetLandBonus(CardAbilities Abilities, string TerrainType, int LandLevel)
@@ -52,21 +58,59 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private static int GetSupportBonus(SorcererStreetBattleContext Battle, int TeamIndex)
+        public static int GetSupportBonus(List<TerrainSorcererStreet> ListSummonedCreature, TerrainSorcererStreet BattleTerritory, int TeamIndex)
         {
             int BonusST = 0;
-            foreach (TerrainSorcererStreet Territory in Battle.ListSummonedCreature)
+            foreach (TerrainSorcererStreet Territory in ListSummonedCreature)
             {
                 if (Territory.PlayerOwner.TeamIndex == TeamIndex)
                 {
-                    Point Distance = Territory.GridPosition - Battle.BattleTerritory.GridPosition;
-                    if (Territory.LayerIndex == Battle.BattleTerritory.LayerIndex && ((Math.Abs(Distance.X) == 1 && Distance.Y == 0) || (Math.Abs(Distance.Y) == 1 && Distance.X == 0)))
+                    if (IsAdjacent(Territory, BattleTerritory))
                     {
                         BonusST += 10;
                     }
                 }
             }
+
             return BonusST;
+        }
+
+        public static int CountAdjacentTerritories(List<TerrainSorcererStreet> ListSummonedCreature, TerrainSorcererStreet CenterTerritory, Player TerritoryOwner)
+        {
+            int AdjacentTerritoryCount = 0;
+            foreach (TerrainSorcererStreet Territory in ListSummonedCreature)
+            {
+                if (Territory.PlayerOwner == TerritoryOwner && IsAdjacent(Territory, CenterTerritory))
+                {
+                    AdjacentTerritoryCount++;
+                }
+            }
+
+            return AdjacentTerritoryCount;
+        }
+
+        /// <summary>
+        /// Number of lands of the player's team that share the element and the area of the battle territory.
+        /// </summary>
+        public static int GetBattleChainLength(SorcererStreetBattleContext Battle, Player ChainOwner)
+        {
+            int ChainLength = 0;
+            foreach (TerrainSorcererStreet Territory in Battle.ListSummonedCreature)
+            {
+                if (Territory.PlayerOwner.TeamIndex == ChainOwner.TeamIndex && Territory.TerrainTypeIndex == Battle.BattleTerritory.TerrainTypeIndex
+                    && (Battle.BattleArea == null || Battle.BattleArea.ListTerrainInArea.Contains(Territory)))
+                {
+                    ChainLength++;
+                }
+            }
+
+            return ChainLength;
+        }
+
+        public static bool IsAdjacent(TerrainSorcererStreet Territory, TerrainSorcererStreet OtherTerritory)
+        {
+            Point Distance = Territory.GridPosition - OtherTerritory.GridPosition;
+            return Territory.LayerIndex == OtherTerritory.LayerIndex && Math.Abs(Distance.X) + Math.Abs(Distance.Y) == 1;
         }
     }
 }

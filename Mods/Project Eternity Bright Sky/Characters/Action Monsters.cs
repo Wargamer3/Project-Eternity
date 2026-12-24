@@ -173,6 +173,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public ActionDamageScores DamageScores;
 
         /// <summary>
+        /// The pad shakes when the player is hurt.
+        /// </summary>
+        public readonly PadVibration Vibration;
+
+        /// <summary>
         /// The pictures bosses change to, and the event's clock, at whose end the moon falls.
         /// </summary>
         public MonsterSparePictures SparePictures;
@@ -306,6 +311,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListBitFlag = new List<int>();
             RequestedEvent = NoEvent;
             Primitives = new ActionCollisionPrimitives();
+            Vibration = new PadVibration();
             RandomStones = new ActionRandomStones();
             PullItems = new ActionPullItems();
             KillCounts = new MonsterKillCounts();

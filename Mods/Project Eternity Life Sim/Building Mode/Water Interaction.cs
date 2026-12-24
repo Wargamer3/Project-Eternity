@@ -579,7 +579,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int L = Map.LooseFurniture.Count - 1; L >= 0; L--)
             {
                 FurnitureItem Box = Map.LooseFurniture[L];
-                if (Box == null || Box.IsRope || Box.RoomProp)
+                // A dungeon's entrance is built into the ground: water does not carry it away.
+                if (Box == null || Box.IsRope || Box.RoomProp || Box.Interaction == "Dungeon Gate")
                 {
                     continue;
                 }

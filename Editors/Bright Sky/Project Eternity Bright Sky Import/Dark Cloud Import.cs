@@ -402,6 +402,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private readonly List<string> ListRenamedPath;
         private readonly List<string> ListMonsterPathByNumber;
 
+        /// <summary>
+        /// The files the editors change, which the import can leave as they are.
+        /// </summary>
+        public readonly EditedFiles Files;
+
         private DarkCloudExecutable Executable;
         private List<List<string>> ListCharacterWeaponPath;
 
@@ -439,6 +444,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.ExtractedFolder = ExtractedFolder;
             this.UnpackedFolder = UnpackedFolder;
             this.Language = Language;
+            Files = new EditedFiles();
             ListReport = new List<string>();
             ListRenamedPath = new List<string>();
             ListMonsterPathByNumber = new List<string>();
@@ -467,7 +473,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
         /// <summary>
         /// Writes every weapon, attachment, item and monster and returns a report of what was written.
-        /// Files with the same names are replaced; other files are left alone.
+        /// Files decides whether those with the same names are replaced; other files are left alone.
         /// </summary>
         public string Import()
         {
@@ -501,6 +507,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
             ListReport.AddRange(new DarkCloudOpeningImport(UnpackedFolder).Import());
 
             StringBuilder Report = new StringBuilder();
+            string KeptReport = Files.GetReport();
+            if (KeptReport.Length > 0)
+            {
+                Report.AppendLine(KeptReport);
+            }
+
             Report.AppendLine("Imported " + ImportedWeaponCount + " weapons, " + ImportedAttachmentCount + " attachments, " + ImportedItemCount + " items and "
                 + ImportedMonsterCount + " monsters, " + ImportedCharacterCount + " characters and " + ImportedDungeonCount + " dungeons into Content/Bright Sky.");
             foreach (string ReportLine in ListReport)
@@ -3979,8 +3991,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
         }
 
-        private static void WriteFile(string FilePath, Item ActiveItem)
+        private void WriteFile(string FilePath, Item ActiveItem)
         {
+            if (!Files.CanWrite(FilePath))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             FileStream FS = new FileStream(FilePath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
@@ -3991,8 +4008,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
             FS.Close();
         }
 
-        private static void WriteFile(string FilePath, Weapon ActiveWeapon)
+        private void WriteFile(string FilePath, Weapon ActiveWeapon)
         {
+            if (!Files.CanWrite(FilePath))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             FileStream FS = new FileStream(FilePath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
@@ -4003,8 +4025,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
             FS.Close();
         }
 
-        private static void WriteFile(string FilePath, Attachment ActiveAttachment)
+        private void WriteFile(string FilePath, Attachment ActiveAttachment)
         {
+            if (!Files.CanWrite(FilePath))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             FileStream FS = new FileStream(FilePath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
@@ -4015,8 +4042,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
             FS.Close();
         }
 
-        private static void WriteFile(string FilePath, PlayerCharacter ActiveCharacter)
+        private void WriteFile(string FilePath, PlayerCharacter ActiveCharacter)
         {
+            if (!Files.CanWrite(FilePath))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             FileStream FS = new FileStream(FilePath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
@@ -4027,8 +4059,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
             FS.Close();
         }
 
-        private static void WriteFile(string FilePath, DungeonDefinition ActiveDungeon)
+        private void WriteFile(string FilePath, DungeonDefinition ActiveDungeon)
         {
+            if (!Files.CanWrite(FilePath))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             FileStream FS = new FileStream(FilePath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
@@ -4039,8 +4076,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
             FS.Close();
         }
 
-        private static void WriteFile(string FilePath, Monster ActiveMonster)
+        private void WriteFile(string FilePath, Monster ActiveMonster)
         {
+            if (!Files.CanWrite(FilePath))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             FileStream FS = new FileStream(FilePath, FileMode.Create, FileAccess.Write);
             BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);

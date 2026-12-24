@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void OnSelect()
         {
-            Encounter.Fight.LastResult = "Choose a destination within " + (PracticeMath.LandSpeedFeet(Character) / 2f).ToString(CultureInfo.InvariantCulture) + " feet.";
+            Encounter.Fight.LastResult = "Choose a destination within " + Character.Combat.WildSkills.GetSneakSpeedFeet().ToString(CultureInfo.InvariantCulture) + " feet.";
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Owner.Session.WatchFight(Character);
-            MapManager.AddGroundRing(ActionPanelOverworldEncounter.GetRingCenter(Character), PracticeMath.ToUnits(PracticeMath.LandSpeedFeet(Character) / 2f), 2f,
+            MapManager.AddGroundRing(ActionPanelOverworldEncounter.GetRingCenter(Character), PracticeMath.ToUnits(Character.Combat.WildSkills.GetSneakSpeedFeet()), 2f,
                 new Color(120, 190, 255, 150));
             if (PointCursor())
             {

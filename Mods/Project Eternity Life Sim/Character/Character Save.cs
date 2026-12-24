@@ -9,11 +9,11 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal sealed class CharacterSave
+    public sealed class CharacterSave
     {
         private const string DirectoryPath = "User data/Saves/Life Sim";
         private const string Signature = "Life Sim Character";
-        private const int Format = 19;
+        private const int Format = 20;
 
         public readonly Guid Id;
         public readonly string World;
@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Path.Combine(GetFolder(), Id.ToString("N") + ".bin");
         }
 
-        internal static string GetWorldName(WorldSlot Slot)
+        public static string GetWorldName(WorldSlot Slot)
         {
             if (Slot == null)
             {
@@ -65,7 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Slot.StorageName;
         }
 
-        internal static List<CharacterSave> GetCharacters(string World)
+        public static List<CharacterSave> GetCharacters(string World)
         {
             List<CharacterSave> ListSave = new List<CharacterSave>();
             if (string.IsNullOrEmpty(World) || !Directory.Exists(GetFolder()))
@@ -563,7 +563,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             CharacterCombat Combat = Character.Combat;
-            List<Weapon> ListWeapon = GetSavedWeapons(Combat);
+            List<Weapon> ListWeapon = GetSavedWeapons(Character);
             BW.Write(Convert.ToUInt16(ListWeapon.Count));
             foreach (Weapon SavedWeapon in ListWeapon)
             {
@@ -598,8 +598,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The weapons of a character in the order its save writes them, which is the order of its list once loaded.
-        public static List<Weapon> GetSavedWeapons(CharacterCombat Combat)
+        public static List<Weapon> GetSavedWeapons(PlayerCharacter Character)
         {
+            CharacterCombat Combat = Character.Combat;
             List<Weapon> ListWeapon = new List<Weapon>();
             if (Combat.ListWeapon != null)
             {
@@ -614,6 +615,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Combat.OtherWeapon != null && !ListWeapon.Contains(Combat.OtherWeapon))
             {
                 ListWeapon.Add(Combat.OtherWeapon);
+            }
+
+            // Those that fight on their own still belong to it.
+            if (Combat.CombatEncounter != null)
+            {
+                foreach (FreedWeapon ActiveWeapon in Combat.CombatEncounter.FreedWeapons.GetWeaponsOf(Character))
+                {
+                    ListWeapon.Add(ActiveWeapon.Weapon);
+                }
+
+                // So do those left in a creature.
+                ListWeapon.AddRange(Combat.CombatEncounter.LodgedWeapons.GetWeaponsOf(Character));
             }
 
             return ListWeapon;

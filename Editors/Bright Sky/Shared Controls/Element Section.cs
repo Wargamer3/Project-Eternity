@@ -91,15 +91,7 @@ namespace ProjectEternity.Editors.BrightSkyControls
                 return;
             }
 
-            ActivePanel = null;
-            foreach (FieldPanel ActiveFields in ListFieldPanel)
-            {
-                if (ActiveFields.EditedType == NewObject.GetType())
-                {
-                    ActivePanel = ActiveFields;
-                }
-            }
-
+            ActivePanel = GetPanel(NewObject);
             if (ActivePanel != null)
             {
                 ActivePanel.SetObject(NewObject);
@@ -112,8 +104,31 @@ namespace ProjectEternity.Editors.BrightSkyControls
             ShowActivePanel();
         }
 
+        /// <summary>
+        /// Null for an object that no panel is for.
+        /// </summary>
+        private FieldPanel GetPanel(object ShownObject)
+        {
+            foreach (FieldPanel ActiveFields in ListFieldPanel)
+            {
+                if (ActiveFields.IsFor(ShownObject))
+                {
+                    return ActiveFields;
+                }
+            }
+
+            return null;
+        }
+
         public void RefreshFields()
         {
+            if (EditedObject != null && GetPanel(EditedObject) != ActivePanel)
+            {
+                // The change made it another kind of object.
+                SetObject(EditedObject);
+                return;
+            }
+
             if (ActivePanel != null)
             {
                 ActivePanel.RefreshFields();

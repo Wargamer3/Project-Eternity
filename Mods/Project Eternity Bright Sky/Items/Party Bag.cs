@@ -98,6 +98,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int ShieldKitsFitted;
         public bool IsVoiceOn;
         public string RidepodName;
+
+        /// <summary>
+        /// The hats, clothes and shoes the bag has ever had (costume_bit), which a new game can start with once the seventh chapter was finished.
+        /// </summary>
+        public readonly List<int> ListFoundClothes;
         public const string DefaultRidepodName = "Ridepod";
 
         /// <summary>
@@ -145,6 +150,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ShieldKitsFitted = 0;
             IsVoiceOn = false;
             RidepodName = DefaultRidepodName;
+            ListFoundClothes = new List<int>();
             IsMapRevealed = false;
             IsSymbolRevealed = false;
         }
@@ -161,6 +167,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(ShieldKitsFitted);
             BW.Write(IsVoiceOn);
             BW.Write(RidepodName);
+            BrightSky2SaveData.WriteNumbers(BW, ListFoundClothes);
             foreach (PartyBagSlot ActiveSlot in ArraySlot)
             {
                 ActiveSlot.Save(BW);
@@ -194,6 +201,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ShieldKitsFitted = BR.ReadInt32();
             IsVoiceOn = BR.ReadBoolean();
             RidepodName = BR.ReadString();
+            BrightSky2SaveData.ReadNumbers(BR, ListFoundClothes);
             foreach (PartyBagSlot ActiveSlot in ArraySlot)
             {
                 ActiveSlot.Load(BR);
@@ -460,6 +468,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Info == null)
             {
                 return 0;
+            }
+
+            if (CostumePiece.IsWorn(Info.Type) && !ListFoundClothes.Contains(ItemNumber))
+            {
+                ListFoundClothes.Add(ItemNumber);
             }
 
             if (ItemNumber == DarkCloud2ItemTable.ItemMap)

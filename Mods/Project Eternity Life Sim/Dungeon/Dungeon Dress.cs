@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Floor.GenerationVersion >= DungeonGenerator.Version)
+            if (Floor.GenerationVersion != 0)
             {
                 FillCurrent(Floor, Seed, Wing); Floor.Populated = true; return;
             }
@@ -107,13 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListChoices.Sort((A, B) => ArrayDistance[B.Y * Floor.Width + B.X].CompareTo(ArrayDistance[A.Y * Floor.Width + A.X]));
                 foreach (DungeonCell Cell in ListChoices)
                 {
-                    string ChestItem = "Herb";
-                    if (Floor.Index % 2 == 0)
-                    {
-                        ChestItem = "Iron Ingot";
-                    }
-                    DungeonObject Chest = new DungeonObject
-                    { X = Cell.X, Y = Cell.Y, Gold = 12 + Floor.Index * 5 + Random.Next(12), Item = ChestItem, Amount = 1 + Floor.Index / 3 };
+                    DungeonObject Chest = CreateChest(Floor, Cell, Random);
                     Floor.Objects.Add(Chest);
                     if (DungeonObjects.Traversable(Floor))
                     {
@@ -143,58 +137,64 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Pick = Rng.Next(Open.Count);
                 DungeonCell Cell = Open[Pick];
                 Open.RemoveAll(ActiveCell => Math.Abs(ActiveCell.X - Cell.X) + Math.Abs(ActiveCell.Y - Cell.Y) < 2);
-                DungeonSpawn Spawn = new DungeonSpawn();
-                Spawn.X = Cell.X;
-                Spawn.Y = Cell.Y;
-                Spawn.Kind = Kind;
-                Spawn.Name = Name + " " + Floor.Index + " " + O;
-                if (Kind == DungeonPersonKind.Monster)
-                {
-                    if (O % 2 == 0)
-                    {
-                        Spawn.Model = "Jester.glb";
-                    }
-                    else
-                    {
-                        Spawn.Model = "Goth Coco.glb";
-                    }
-                }
-
-                Spawn.Body = Spellcast.Unlisted(Spawn.Name);
-                if (Kind == DungeonPersonKind.Monster)
-                {
-                    int PurseAdjustment;
-
-                    if (Wing > 0)
-                    {
-                        PurseAdjustment = 16;
-                    }
-                    else
-                    {
-                        PurseAdjustment = 0;
-                    }
-
-                    Spawn.Purse = 8 + Floor.Index + (PurseAdjustment);
-                    if ((Floor.Index + O) % 4 == 0)
-                    {
-                        Spawn.Drop = "Iron Ingot";
-                    }
-
-                    if (Wing > 0)
-                    {
-                        Spawn.Body.MaxHP += 10;
-                        Spawn.Body.CurrentHP = Spawn.Body.MaxHP;
-                    }
-                }
-                else if (Kind == DungeonPersonKind.Captive)
-                {
-                    Spawn.Trade = Trades.ByFloor(Floor.Index, O);
-                }
-
-                Spawn.HP = Spawn.Body.CurrentHP;
-                Spawn.Body.Position = new Vector3((Cell.X + 0.5f) * DungeonView.Cell, (Cell.Y + 0.5f) * DungeonView.Cell, Cell.Height * DungeonView.Rise);
-                Floor.Spawns.Add(Spawn);
+                Floor.Spawns.Add(CreateSpawn(Floor, Cell, Kind, Name, O, Wing));
             }
+        }
+
+        // Someone who waits on the cell. The order tells those of the same name apart.
+        public static DungeonSpawn CreateSpawn(DungeonFloor Floor, DungeonCell Cell, DungeonPersonKind Kind, string Name, int Order, int Wing)
+        {
+            DungeonSpawn Spawn = new DungeonSpawn();
+            Spawn.X = Cell.X;
+            Spawn.Y = Cell.Y;
+            Spawn.Kind = Kind;
+            Spawn.Name = Name + " " + Floor.Index + " " + Order;
+            Spawn.Body = Spellcast.Unlisted(Spawn.Name);
+            if (Kind == DungeonPersonKind.Monster)
+            {
+                Spawn.Model = "Goth Coco.glb";
+                if (Order % 2 == 0)
+                {
+                    Spawn.Model = "Jester.glb";
+                }
+
+                Spawn.Purse = 8 + Floor.Index;
+                if ((Floor.Index + Order) % 4 == 0)
+                {
+                    Spawn.Drop = "Iron Ingot";
+                }
+
+                if (Wing > 0)
+                {
+                    Spawn.Purse += 16;
+                    Spawn.Body.MaxHP += 10;
+                    Spawn.Body.CurrentHP = Spawn.Body.MaxHP;
+                }
+            }
+            else if (Kind == DungeonPersonKind.Captive)
+            {
+                Spawn.Trade = Trades.ByFloor(Floor.Index, Order);
+            }
+
+            Spawn.HP = Spawn.Body.CurrentHP;
+            Spawn.Body.Position = new Vector3((Cell.X + 0.5f) * DungeonView.Cell, (Cell.Y + 0.5f) * DungeonView.Cell, Cell.Height * DungeonView.Rise);
+            return Spawn;
+        }
+
+        public static DungeonObject CreateChest(DungeonFloor Floor, DungeonCell Cell, Random Dice)
+        {
+            DungeonObject Chest = new DungeonObject();
+            Chest.X = Cell.X;
+            Chest.Y = Cell.Y;
+            Chest.Gold = 12 + Floor.Index * 5 + Dice.Next(12);
+            Chest.Item = "Herb";
+            if (Floor.Index % 2 == 0)
+            {
+                Chest.Item = "Iron Ingot";
+            }
+
+            Chest.Amount = 1 + Floor.Index / 3;
+            return Chest;
         }
 
         static int[] EntryDistances(DungeonFloor Floor)

@@ -467,7 +467,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Yaw = MathHelper.PiOver2;
             }
 
-            if (Roll == 0 && Floor.GenerationVersion < DungeonGenerator.Version)
+            if (Roll == 0 && Floor.GenerationVersion == 0)
             {
                 Kit(DungeonPieces.Chest, "Dungeon Chest Closed 1.glb", new Vector3(15f), Vector3.Zero, Prop, Yaw, 0f, Pass);
             }

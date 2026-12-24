@@ -60,6 +60,14 @@ namespace ProjectEternity.Editors.BrightSkyControls
             }
         }
 
+        /// <summary>
+        /// A number whose meanings a converter lists: the property itself has none.
+        /// </summary>
+        public void AddChoice(string Title, string PropertyPath, TypeConverter ValueConverter)
+        {
+            AddRow(new ChoiceRow(Title, PropertyPath, ValueConverter));
+        }
+
         public void AddLongText(string Title, string PropertyPath)
         {
             AddRow(new TextRow(Title, PropertyPath, true, null));
@@ -77,7 +85,15 @@ namespace ProjectEternity.Editors.BrightSkyControls
 
         public void AddFlagList(string PropertyPath)
         {
-            AddRow(new FlagListRow(Text, PropertyPath, GetProperty(PropertyPath).PropertyType));
+            AddFlagList(PropertyPath, GetProperty(PropertyPath).PropertyType);
+        }
+
+        /// <summary>
+        /// The property can hold the flags as a plain number.
+        /// </summary>
+        public void AddFlagList(string PropertyPath, Type FlagType)
+        {
+            AddRow(new FlagListRow(Text, PropertyPath, FlagType));
         }
 
         public void AddNumberList(string PropertyPath)
@@ -128,7 +144,15 @@ namespace ProjectEternity.Editors.BrightSkyControls
             Type OwnerType = EditedType;
             foreach (string ActiveName in PropertyPath.Split('.'))
             {
-                FoundProperty = TypeDescriptor.GetProperties(OwnerType)[ActiveName];
+                if (OwnerType.IsArray)
+                {
+                    FoundProperty = new ArrayElementProperty(ActiveName, OwnerType.GetElementType());
+                }
+                else
+                {
+                    FoundProperty = TypeDescriptor.GetProperties(OwnerType)[ActiveName];
+                }
+
                 OwnerType = FoundProperty.PropertyType;
             }
 

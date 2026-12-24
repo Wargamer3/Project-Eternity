@@ -85,6 +85,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Body.PrepareAnimation(ExitClip);
         }
 
+        // A creature crouches to go unseen, and stays down behind the cover it took.
+        public static bool IsCrouched(PlayerCharacter Owner)
+        {
+            return Owner.Movement.CurrentPose == Pose.Crouch || (!Owner.Combat.Prone && TakenCover.IsTaken(Owner));
+        }
+
         public void PoseBody(PlayerCharacter Owner, float Seconds, Xna.Vector3 Shift, GroundSample Ground)
         {
             if (Owner.Animation.BodyModel == null || Owner.Movement.Seating.Active || Owner.Movement.BedRest.Active || Owner.Movement.Pickup.Active || Owner.Movement.HandingItem
@@ -94,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Reset();
                 return;
             }
-            bool Crouching = Owner.Movement.CurrentPose == Pose.Crouch;
+            bool Crouching = IsCrouched(Owner);
             if (!Crouching && !Active)
             {
                 return;

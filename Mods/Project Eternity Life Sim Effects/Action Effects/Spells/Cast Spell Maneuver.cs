@@ -5,7 +5,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// Casts a spell during an encounter, with the actions the capability spends on it. A spell that targets several creatures is cast at the ones the player chose,
-    /// the target of the maneuver first; without a choice, the AI adds the nearest ones it would aim the spell at.
+    /// the target of the maneuver first; without a choice, the AI adds the nearest ones it would aim the spell at. It also names what the player didn't (SpellNamingAI).
     /// </summary>
     public sealed class CastSpellManeuver : EncounterManeuver
     {
@@ -29,6 +29,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;
             this.ListChosenTarget = new List<PlayerCharacter>(ListChosenTarget);
+        }
+
+        public override bool KeepsUserHidden(PlayerCharacter Target)
+        {
+            return SpellToCast.KeepsUserHidden(ActionsSpent, Target);
         }
 
         public override bool CanUse(PlayerCharacter Character)
@@ -65,7 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             else
             {
-                SpellToCast.Cast(Fight, GetAITargets(Fight, Character, Target), ActionsSpent, Natural);
+                SpellNamingAI.CreateNamedAI(Fight, SpellToCast, Target, ActionsSpent).Cast(Fight, GetAITargets(Fight, Character, Target), ActionsSpent, Natural);
             }
         }
 

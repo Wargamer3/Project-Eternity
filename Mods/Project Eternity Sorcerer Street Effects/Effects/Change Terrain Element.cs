@@ -115,7 +115,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            if (Params.Map.GetGlobalCreatureAbilities().ProtectTerritoryElement)
+            if (ExpectedCreatureState.Territory.IsElementProtected(Params.Map.GetGlobalCreatureAbilities()))
             {
                 return true;
             }
@@ -134,7 +134,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Enchant && Params.GlobalContext.GetGlobalAbilities().ProtectTerritoryElement)
+            if (LocalContext.EffectActivationPhase == SorcererStreetBattleContext.EffectActivationPhases.Enchant
+                && LocalContext.ActiveTerrain.IsElementProtected(Params.GlobalContext.GetGlobalAbilities()))
             {
                 return "Land element change prevented";
             }

@@ -8,12 +8,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetCreatureMovementTarget : ManualSkillActivationSorcererStreet
     {
         public enum Sources { Any, Own, AbilityCreature }
+        public enum Destinations { Any, Vacant, Enemy }
 
         public static string Name = "Sorcerer Street CreatureMovement Target";
 
         private byte _MinimumDistance = 1;
         private byte _MaximumDistance = 1;
         private Sources _Source;
+        private Destinations _Destination;
 
         public SorcererStreetCreatureMovementTarget()
             : this(null)
@@ -30,6 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _MinimumDistance = BR.ReadByte();
             _MaximumDistance = BR.ReadByte();
             _Source = (Sources)BR.ReadByte();
+            _Destination = (Destinations)BR.ReadByte();
         }
 
         protected override void DoSave(BinaryWriter BW)
@@ -37,6 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(_MinimumDistance);
             BW.Write(_MaximumDistance);
             BW.Write((byte)_Source);
+            BW.Write((byte)_Destination);
         }
 
         public override ManualSkillTarget Copy()
@@ -52,6 +56,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             _MinimumDistance = SourceTarget._MinimumDistance;
             _MaximumDistance = SourceTarget._MaximumDistance;
             _Source = SourceTarget._Source;
+            _Destination = SourceTarget._Destination;
         }
 
         public override bool CanActivateOnTarget(ManualSkill Spell)
@@ -194,6 +199,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
+                if ((_Destination == Destinations.Vacant && DestinationTerritory.DefendingCreature != null) || (_Destination == Destinations.Enemy && DestinationTerritory.DefendingCreature == null))
+                {
+                    continue;
+                }
+
                 if (MapSpellCast.AllowsTerrainSpell(Spell, DestinationTerritory, SpellType, true))
                 {
                     ListDestinationTerritory.Add(DestinationTerritory);
@@ -307,6 +317,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             set
             {
                 _Source = value;
+            }
+        }
+
+        [Category("Target")]
+        [Description("Which lands the creature can go to: any land, only the vacant ones, or only the ones of another player.")]
+        [DefaultValue(Destinations.Any)]
+        public Destinations Destination
+        {
+            get
+            {
+                return _Destination;
+            }
+            set
+            {
+                _Destination = value;
             }
         }
 

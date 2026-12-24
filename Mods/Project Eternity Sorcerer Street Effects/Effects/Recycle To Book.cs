@@ -37,12 +37,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            SpellActivationContext SpellContext = LocalContext.SpellContext;
-
-            Card ReturnedSpell = SpellContext.CastingCard.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-            SpellContext.SpellUser.ListRemainingCardInDeck.Add(ReturnedSpell);
+            ReturnSpellToBook(Params, LocalContext.SpellContext);
 
             return "Recycle to Book";
+        }
+
+        public static void ReturnSpellToBook(SorcererStreetBattleParams Params, SpellActivationContext SpellContext)
+        {
+            Card ReturnedSpell = SpellContext.CastingCard.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
+            SpellContext.SpellUser.ListRemainingCardInDeck.Add(ReturnedSpell);
         }
 
         protected override BaseEffect DoCopy()

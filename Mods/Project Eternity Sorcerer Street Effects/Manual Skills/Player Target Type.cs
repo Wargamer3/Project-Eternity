@@ -147,6 +147,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
+            if (_PlayerTarget != PlayerTargets.Self && MapSpellCast.IsProtectedFromTargetingSpells(TargetPlayer, Spell))
+            {
+                return false;
+            }
+
             if (TargetSpellContext.SpellType == SpellCard.SpellTypes.SingleFlash && Map.GetGlobalCreatureAbilities().ProtectPlayersFromSingleFlash && !EnchantHelper.RemovesEnchantments(Spell))
             {
                 return false;

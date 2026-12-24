@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float CenterHeight = PhysicsManager.CharacterLength * .5f;
             Vector3 Origin = ChunkOrigin.ModelWorld(Viewer.Position, Shift) + Vector3.Up * CenterHeight;
             Vector3 Center = ChunkOrigin.ModelWorld(Point, Shift) + Vector3.Up * CenterHeight;
-            return !IsObstructed(GetChunksAlong(Area, ChunkCross.At(Center.X, Center.Z)), Origin, Center);
+            return !IsObstructed(GetChunksAlong(Area, ChunkCross.At(Center.X, Center.Z), Origin, Center), Origin, Center);
         }
 
         // True when a standing section of a barrier the viewer raised that it sees through, as a wall of flesh with eyes, sees the point: from just off the section on
@@ -201,7 +201,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            return new RangedCover(false, Math.Max(WorldCover.ArmorBonus, FixedArmorBonus), FixedArmorBonus, StopsAmmunition, ThrownWeaponPenalty);
+            Skirmish Fight = Attacker.Combat.CombatEncounter.Fight;
+            int ArmorBonus = TakenCover.GetRaisedBonus(Fight, Target, Math.Max(WorldCover.ArmorBonus, FixedArmorBonus));
+            return new RangedCover(false, ArmorBonus, TakenCover.GetRaisedBonus(Fight, Target, FixedArmorBonus), StopsAmmunition, ThrownWeaponPenalty);
         }
 
         // The line between the origin and the target against the solids and the creatures of the world.
@@ -217,10 +219,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float CenterHeight = PhysicsManager.CharacterLength * .5f;
             Vector3 Origin = ChunkOrigin.ModelWorld(OriginPosition, ChunkOrigin.Shift(OriginFrame)) + Vector3.Up * CenterHeight;
             Vector3 Center = ChunkOrigin.ModelWorld(Target.Position, ChunkOrigin.Shift(TargetFrame)) + Vector3.Up * CenterHeight;
-            MapInfo[] ArrayChunk = GetChunksAlong(OriginFrame, TargetFrame);
-            if (!IsObstructed(ArrayChunk, Origin, Center))
+            List<MapInfo> ListChunk = GetChunksAlong(OriginFrame, TargetFrame, Origin, Center);
+            if (!IsObstructed(ListChunk, Origin, Center))
             {
-                return new RangedCover(false, GetCreatureCover(ArrayChunk, OriginCreature, Target, Origin, Center, Rule), 0, false, 0);
+                return new RangedCover(false, GetCreatureCover(ListChunk, OriginCreature, Target, Origin, Center, Rule), 0, false, 0);
             }
 
             Vector3 Side = Vector3.Cross(Vector3.Up, Center - Origin);
@@ -234,7 +236,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int OpenEdges = 0;
             foreach (Vector3 TargetEdge in ArrayEdge)
             {
-                if (!IsObstructed(ArrayChunk, Origin, TargetEdge))
+                if (!IsObstructed(ListChunk, Origin, TargetEdge))
                 {
                     OpenEdges++;
                 }
@@ -256,21 +258,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 Shift = ChunkOrigin.Shift(Frame);
-            return IsObstructed(new MapInfo[] { Frame }, ChunkOrigin.ModelWorld(From, Shift), ChunkOrigin.ModelWorld(To, Shift));
+            Vector3 Start = ChunkOrigin.ModelWorld(From, Shift);
+            Vector3 End = ChunkOrigin.ModelWorld(To, Shift);
+            return IsObstructed(GetChunksAlong(Frame, null, Start, End), Start, End);
         }
 
-        // The chunks a line between two chunks crosses: both of them, or the one when they are the same.
-        private static MapInfo[] GetChunksAlong(MapInfo From, MapInfo To)
+        // The chunks a line crosses, or passes near enough for a body of theirs to stand on it.
+        private static List<MapInfo> GetChunksAlong(MapInfo From, MapInfo To, Vector3 Origin, Vector3 Center)
         {
-            if (To == null || To == From)
-            {
-                return new MapInfo[] { From };
-            }
-
-            return new MapInfo[] { From, To };
+            return ChunkCross.ChunksAlong(From, To, Origin, Center, PhysicsManager.CharacterRadius);
         }
 
-        private static bool IsObstructed(MapInfo[] ArrayChunk, Vector3 From, Vector3 To)
+        private static bool IsObstructed(List<MapInfo> ListChunk, Vector3 From, Vector3 To)
         {
             Vector3 Direction = To - From;
             float Length = Direction.Length();
@@ -280,7 +279,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             Ray Path = new Ray(From, Direction / Length);
             float Reach = Length - .1f;
-            return ChunkSolidQuery.TryRay(ArrayChunk, Path, Reach, int.MaxValue, out _) || ChunkSurfaceQuery.TryRay(ArrayChunk, Path, Reach, out _);
+            return ChunkSolidQuery.TryRay(ListChunk, Path, Reach, int.MaxValue, out _) || ChunkSurfaceQuery.TryRay(ListChunk, Path, Reach, out _);
         }
 
         // The creatures that stand between the two and give the target no more than lesser cover. None without ground or without a cover rule.
@@ -297,7 +296,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Rise = Vector3.Up * (PhysicsManager.CharacterLength * .5f);
             Vector3 Origin = ChunkOrigin.ModelWorld(Attacker.Position, ChunkOrigin.Shift(OriginFrame)) + Rise;
             Vector3 Center = ChunkOrigin.ModelWorld(Target.Position, ChunkOrigin.Shift(TargetFrame)) + Rise;
-            foreach (KeyValuePair<PlayerCharacter, int> CreatureCover in GetCoverByCreature(GetChunksAlong(OriginFrame, TargetFrame), Attacker, Target, Origin, Center, RangedCoverRule.Active))
+            List<MapInfo> ListChunk = GetChunksAlong(OriginFrame, TargetFrame, Origin, Center);
+            foreach (KeyValuePair<PlayerCharacter, int> CreatureCover in GetCoverByCreature(ListChunk, Attacker, Target, Origin, Center, RangedCoverRule.Active))
             {
                 if (CreatureCover.Value == LesserCoverBonus)
                 {
@@ -309,10 +309,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The cover the creatures standing between the origin and the target give. The points are in the world model space.
-        private static int GetCreatureCover(MapInfo[] ArrayChunk, PlayerCharacter OriginCreature, PlayerCharacter Target, Vector3 Origin, Vector3 Center, RangedCoverRule Rule)
+        private static int GetCreatureCover(List<MapInfo> ListChunk, PlayerCharacter OriginCreature, PlayerCharacter Target, Vector3 Origin, Vector3 Center, RangedCoverRule Rule)
         {
             int Bonus = 0;
-            foreach (int CreatureBonus in GetCoverByCreature(ArrayChunk, OriginCreature, Target, Origin, Center, Rule).Values)
+            foreach (int CreatureBonus in GetCoverByCreature(ListChunk, OriginCreature, Target, Origin, Center, Rule).Values)
             {
                 Bonus = Math.Max(Bonus, CreatureBonus);
             }
@@ -321,7 +321,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The cover each creature on the line gives by itself, in each of the chunks the line crosses.
-        private static Dictionary<PlayerCharacter, int> GetCoverByCreature(MapInfo[] ArrayChunk, PlayerCharacter OriginCreature, PlayerCharacter Target, Vector3 Origin, Vector3 Center,
+        private static Dictionary<PlayerCharacter, int> GetCoverByCreature(List<MapInfo> ListChunk, PlayerCharacter OriginCreature, PlayerCharacter Target, Vector3 Origin, Vector3 Center,
             RangedCoverRule Rule)
         {
             Dictionary<PlayerCharacter, int> DicBonusByCreature = new Dictionary<PlayerCharacter, int>();
@@ -335,7 +335,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 LowerCorner = new Vector3(-PhysicsManager.CharacterRadius, 0f, -PhysicsManager.CharacterRadius);
             Vector3 UpperCorner = new Vector3(PhysicsManager.CharacterRadius, PhysicsManager.CharacterLength, PhysicsManager.CharacterRadius);
             int LargestEndpoint = Math.Max(Convert.ToInt32(OriginCreature.CreatureSize.GetSize()), Convert.ToInt32(Target.CreatureSize.GetSize()));
-            foreach (MapInfo Chunk in ArrayChunk)
+            foreach (MapInfo Chunk in ListChunk)
             {
                 Vector3 Shift = ChunkOrigin.Shift(Chunk);
                 foreach (PlayerCharacter InterveningCreature in Chunk.People)

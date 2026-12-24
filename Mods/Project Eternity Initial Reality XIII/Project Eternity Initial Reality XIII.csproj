@@ -28,6 +28,8 @@
     <Compile Include="Rendering\Picture File.cs" />
     <Compile Include="Rendering\Stage Effect.cs" />
     <Compile Include="Rendering\Stage Finish.cs" />
+    <Compile Include="Rendering\Stage Focus.cs" />
+    <Compile Include="Rendering\Stage Focus Amount.cs" />
     <Compile Include="Rendering\Stage Fog.cs" />
     <Compile Include="Rendering\Stage Glow Curve.cs" />
     <Compile Include="Rendering\Stage Lighting.cs" />
@@ -39,6 +41,16 @@
     <Compile Include="Rendering\Stage Place.cs" />
     <Compile Include="Rendering\Stage Posed Model.cs" />
     <Compile Include="Rendering\Stage Shadow Map.cs" />
+    <Compile Include="Rendering\Stage Vfx Copy.cs" />
+    <Compile Include="Rendering\Stage Vfx Curve.cs" />
+    <Compile Include="Rendering\Stage Vfx Flock.cs" />
+    <Compile Include="Rendering\Stage Vfx Layer.cs" />
+    <Compile Include="Rendering\Stage Vfx Member.cs" />
+    <Compile Include="Rendering\Stage Vfx Painter.cs" />
+    <Compile Include="Rendering\Stage Vfx Picture Place.cs" />
+    <Compile Include="Rendering\Stage Vfx Trail.cs" />
+    <Compile Include="Rendering\Stage Vfx Vertex.cs" />
+    <Compile Include="Rendering\Stage Vfx View.cs" />
     <Compile Include="Rendering\Stage World.cs" />
     <Compile Include="Scenes\Edited Scene Screen.cs" />
     <Compile Include="Scenes\Loading Notice.cs" />
@@ -54,6 +66,12 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Shaders\Stage Glow Curve Samples.cso">
       <LogicalName>Stage Glow Curve Samples.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Stage Focus Amount.cso">
+      <LogicalName>Stage Focus Amount.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Stage Focus Amount Samples.cso">
+      <LogicalName>Stage Focus Amount Samples.cso</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 

@@ -11,7 +11,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // of each other combatant, allies included, the creature was hidden from or undetected by as it started: undetected on a success, hidden on a failure,
     // observed on a critical failure.
     // Cover against a combatant all along the way, at the start and at the end, gives +2, or +4 for greater cover. A combatant the creature ends with neither cover against
-    // nor concealment from observes it without a check, unless it can't see the creature at all, as an invisible one: such a creature is hidden at worst.
+    // nor concealment from observes it without a check, unless the creature blends in the wild, or the combatant can't see it at all, as an invisible one: such a
+    // creature is hidden at worst.
     public sealed class EncounterSneakEnd : AutomatedAction
     {
         private readonly Skirmish Fight;
@@ -70,7 +71,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 int CoverBonus = Math.Min(DicStartCoverBonusByObserver[Observer], StealthRules.GetCoverBonus(Fight, Observer, Owner));
-                if (!EncounterAwareness.IsUnseenBy(Observer, Owner) && CoverBonus == 0 && !StealthRules.IsConcealedFrom(Fight, Observer, Owner))
+                bool IsHidingPlace = CoverBonus > 0 || Owner.Combat.WildSkills.CanHideAnywhere() || StealthRules.IsConcealedFrom(Fight, Observer, Owner);
+                if (!EncounterAwareness.IsUnseenBy(Observer, Owner) && !IsHidingPlace)
                 {
                     Fight.Awareness.NoteStealth(Observer, Owner, EncounterAwareness.DetectionStates.Observed);
                     continue;

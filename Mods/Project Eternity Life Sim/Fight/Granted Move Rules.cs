@@ -57,6 +57,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A mover without a flight of its own can fly for this move, until what gave the move is over.
         public bool GivesFlight;
         public Endings Ending;
+        // The enemy the mover springs away from, near which it doesn't count as ending near an enemy. Null for none.
+        public PlayerCharacter LeftCreature;
         public Destinations Destination;
         // How many destinations its mover picks when one is drawn or when they are kept, and how far apart they are.
         public int PickedDestinations;

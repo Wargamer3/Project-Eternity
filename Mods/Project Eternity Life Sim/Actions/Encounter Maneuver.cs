@@ -47,6 +47,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Motion = Motion;
         }
 
+        // True when the maneuver leaves its user as hidden as it is.
+        public virtual bool KeepsUserHidden(PlayerCharacter Target)
+        {
+            return false;
+        }
+
         public abstract bool CanUse(PlayerCharacter Character);
         public abstract bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target);
         public abstract void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural);

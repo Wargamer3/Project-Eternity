@@ -138,9 +138,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprCard = Content.Load<Texture2D>("Sorcerer Street/Item Cards/" + Path);
         }
 
+        public override bool IsItemOfType(ItemTypes ItemType)
+        {
+            return this.ItemType == ItemType;
+        }
+
         public override bool IsEquipmentRestricted(CreatureCard Creature)
         {
-            return Array.IndexOf(Creature.ArrayItemLimit, ItemType) >= 0;
+            return Array.IndexOf(Creature.ArrayItemLimit, ItemType) >= 0
+                || Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).ListItemTypeLimit.Contains(ItemType);
         }
 
         public override Card DoCopy(Dictionary<string, BaseSkillRequirement> DicRequirement, Dictionary<string, BaseEffect> DicEffects, Dictionary<string,

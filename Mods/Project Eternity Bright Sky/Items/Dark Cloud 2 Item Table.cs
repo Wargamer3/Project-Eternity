@@ -1,20 +1,12 @@
 using System.Collections.Generic;
-using System.IO;
-using System.Text;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// The game's item tables as the import copied them into Data/menu: the COM lines of comdat.cfg (CDataCommon), the English names of
-    /// comdatmes1.cfg (MES_SYS) and the ITEM lines of itemdat.cfg (CDataItem, what using an item does).
+    /// The game's items as it has them once their files are read (DarkCloud2ItemFiles).
     /// </summary>
     public class DarkCloud2ItemTable
     {
-        public const string ItemTableFile = "comdat.cfg";
-        public const string ItemNameFile = "comdatmes1.cfg";
-        public const string ItemUseFile = "itemdat.cfg";
-        public const string AttachmentFile = "atdat.cfg";
-
         /// <summary>
         /// The items the rules name (ITEM_ID).
         /// </summary>
@@ -66,22 +58,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int ItemBoiledFish = 0x1AA;
 
         /// <summary>
-        /// _DATACOM's arguments: item_no, type, list_no, active_set, stack_num, max_num, icon_texture_no, icon_no, message_no, file_name,
-        /// attribute.
-        /// </summary>
-        private const int ComItemArgument = 0;
-        private const int ComTypeArgument = 1;
-        private const int ComListArgument = 2;
-        private const int ComActiveSetArgument = 3;
-        private const int ComStackArgument = 4;
-        private const int ComMaximumArgument = 5;
-        private const int ComIconTextureArgument = 6;
-        private const int ComIconArgument = 7;
-        private const int ComMessageArgument = 8;
-        private const int ComFileArgument = 9;
-        private const int ComAttributeArgument = 10;
-
-        /// <summary>
         /// _DATACOM: a weapon's max_num over 100 is 0x90.
         /// </summary>
         private const int WeaponMaximumLimit = 0x64;
@@ -97,140 +73,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public DarkCloud2ItemTable(List<string> ListLoadError)
         {
             DicInfoByItem = new Dictionary<int, DarkCloud2ItemInfo>();
-            ListAttachment = new List<DarkCloud2Attachment>();
-
-            string MenuPath = BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder;
-            string TablePath = MenuPath + ItemTableFile;
-            string NamePath = MenuPath + ItemNameFile;
-            string UsePath = MenuPath + ItemUseFile;
-            if (!File.Exists(TablePath) || !File.Exists(NamePath))
+            DarkCloud2ItemFiles Files = new DarkCloud2ItemFiles(ListLoadError);
+            ListAttachment = Files.ListAttachment;
+            foreach (DarkCloud2ItemInfo ActiveInfo in Files.ListInfo)
             {
-                ListLoadError.Add("Missing " + TablePath + " or " + NamePath);
-                return;
-            }
-
-            Encoding ShiftJis = CodePagesEncodingProvider.Instance.GetEncoding(932);
-            Dictionary<int, string> DicNameByMessage = new Dictionary<int, string>();
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(ShiftJis.GetString(File.ReadAllBytes(NamePath))))
-            {
-                if (ActiveStatement.Tag == "MES_SYS" && ActiveStatement.ListArgument.Count >= 2 && !DicNameByMessage.ContainsKey(ActiveStatement.GetInteger(0)))
+                if (ActiveInfo.UsedType == DarkCloud2ItemInfo.UsedTypes.Weapon && ActiveInfo.Maximum > WeaponMaximumLimit)
                 {
-                    DicNameByMessage.Add(ActiveStatement.GetInteger(0), ActiveStatement.GetText(1));
-                }
-            }
-
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(ShiftJis.GetString(File.ReadAllBytes(TablePath))))
-            {
-                if (ActiveStatement.Tag != "COM" || ActiveStatement.ListArgument.Count <= ComMessageArgument)
-                {
-                    continue;
-                }
-
-                DarkCloud2ItemInfo NewInfo = new DarkCloud2ItemInfo();
-                NewInfo.ItemNumber = ActiveStatement.GetInteger(ComItemArgument);
-                if (DicInfoByItem.ContainsKey(NewInfo.ItemNumber))
-                {
-                    continue;
-                }
-
-                NewInfo.Type = ActiveStatement.GetInteger(ComTypeArgument);
-                NewInfo.ListNumber = ActiveStatement.GetInteger(ComListArgument);
-                NewInfo.ActiveSet = ActiveStatement.GetInteger(ComActiveSetArgument);
-                NewInfo.StackCount = ActiveStatement.GetInteger(ComStackArgument);
-                NewInfo.Maximum = ActiveStatement.GetInteger(ComMaximumArgument);
-                if (NewInfo.UsedType == DarkCloud2ItemInfo.UsedTypes.Weapon && NewInfo.Maximum > WeaponMaximumLimit)
-                {
-                    NewInfo.Maximum = WeaponMaximum;
-                }
-
-                NewInfo.IconTexture = ActiveStatement.GetInteger(ComIconTextureArgument);
-                NewInfo.IconNumber = ActiveStatement.GetInteger(ComIconArgument);
-                NewInfo.MessageNumber = ActiveStatement.GetInteger(ComMessageArgument);
-                if (ActiveStatement.ListArgument.Count > ComFileArgument)
-                {
-                    NewInfo.FileName = ActiveStatement.GetText(ComFileArgument);
-                }
-
-                if (ActiveStatement.ListArgument.Count > ComAttributeArgument)
-                {
-                    NewInfo.Attribute = ActiveStatement.GetInteger(ComAttributeArgument);
-                }
-
-                string Name;
-                if (DicNameByMessage.TryGetValue(NewInfo.MessageNumber, out Name))
-                {
-                    NewInfo.Name = Name;
-                }
-
-                DicInfoByItem.Add(NewInfo.ItemNumber, NewInfo);
-            }
-
-            if (!File.Exists(UsePath))
-            {
-                ListLoadError.Add("Missing " + UsePath);
-                return;
-            }
-
-            LoadAttachments(MenuPath + AttachmentFile, ShiftJis, ListLoadError);
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(ShiftJis.GetString(File.ReadAllBytes(UsePath))))
-            {
-                DarkCloud2ItemInfo UsedInfo;
-                if (ActiveStatement.Tag != "ITEM" || ActiveStatement.ListArgument.Count < 7
-                    || !DicInfoByItem.TryGetValue(ActiveStatement.GetInteger(0), out UsedInfo))
-                {
-                    continue;
+                    ActiveInfo.Maximum = WeaponMaximum;
                 }
 
                 // _DATAITEM: the cure-all becomes every cure.
-                int Flags = ActiveStatement.GetInteger(1);
-                if ((Flags & DarkCloud2ItemInfo.UseCureAll) != 0)
+                if ((ActiveInfo.UseFlags & DarkCloud2ItemInfo.UseCureAll) != 0)
                 {
-                    Flags = (Flags & ~DarkCloud2ItemInfo.UseCureAll) | DarkCloud2ItemInfo.UseCures;
+                    ActiveInfo.UseFlags = (ActiveInfo.UseFlags & ~DarkCloud2ItemInfo.UseCureAll) | DarkCloud2ItemInfo.UseCures;
                 }
 
-                UsedInfo.HasUse = true;
-                UsedInfo.UseFlags = Flags;
-                UsedInfo.ActionFlags = ActiveStatement.GetInteger(2);
-                UsedInfo.TargetFlags = ActiveStatement.GetInteger(3);
-                for (int V = 0; V < UsedInfo.ArrayValue.Length; ++V)
-                {
-                    UsedInfo.ArrayValue[V] = ActiveStatement.GetInteger(4 + V);
-                }
-            }
-        }
-
-        /// <summary>
-        /// atdat.cfg: each attachment's AT_ST (attack, durability), AT_ST2 (the 8 elements) and AT_ST_SP (special bits), which ends it.
-        /// </summary>
-        private void LoadAttachments(string AttachmentPath, Encoding ShiftJis, List<string> ListLoadError)
-        {
-            if (!File.Exists(AttachmentPath))
-            {
-                ListLoadError.Add("Missing " + AttachmentPath);
-                return;
-            }
-
-            DarkCloud2Attachment NewAttachment = new DarkCloud2Attachment();
-            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(ShiftJis.GetString(File.ReadAllBytes(AttachmentPath))))
-            {
-                if (ActiveStatement.Tag == "AT_ST")
-                {
-                    NewAttachment.ArrayStatus[DarkCloud2Attachment.StatusAttack] = ActiveStatement.GetInteger(0);
-                    NewAttachment.ArrayStatus[DarkCloud2Attachment.StatusEndurance] = ActiveStatement.GetInteger(1);
-                }
-                else if (ActiveStatement.Tag == "AT_ST2")
-                {
-                    for (int E = 0; E < ActionHit.ElementCount && E < ActiveStatement.ListArgument.Count; ++E)
-                    {
-                        NewAttachment.ArrayStatus[DarkCloud2Attachment.StatusFirstElement + E] = ActiveStatement.GetInteger(E);
-                    }
-                }
-                else if (ActiveStatement.Tag == "AT_ST_SP")
-                {
-                    NewAttachment.Special = ActiveStatement.GetInteger(0);
-                    ListAttachment.Add(NewAttachment);
-                    NewAttachment = new DarkCloud2Attachment();
-                }
+                DicInfoByItem.TryAdd(ActiveInfo.ItemNumber, ActiveInfo);
             }
         }
 
@@ -268,7 +126,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The first item of a type family (a weapon, a ridepod part) named Name, or null: the weapon files keep their item's name.
+        /// The first item of a type family (a weapon, a ridepod part) named Name, or null.
         /// </summary>
         public DarkCloud2ItemInfo FindByName(string Name, DarkCloud2ItemInfo.UsedTypes UsedType)
         {
@@ -276,6 +134,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             foreach (DarkCloud2ItemInfo Info in DicInfoByItem.Values)
             {
                 if (Info.Name == Name && Info.UsedType == UsedType && (Found == null || Info.ItemNumber < Found.ItemNumber))
+                {
+                    Found = Info;
+                }
+            }
+
+            return Found;
+        }
+
+        /// <summary>
+        /// The first item of a type family (a weapon, a ridepod part) whose weapon file has that name, or null.
+        /// </summary>
+        public DarkCloud2ItemInfo FindByWeaponFile(string WeaponFileName, DarkCloud2ItemInfo.UsedTypes UsedType)
+        {
+            DarkCloud2ItemInfo Found = null;
+            foreach (DarkCloud2ItemInfo Info in DicInfoByItem.Values)
+            {
+                if (Info.UsedType == UsedType && BrightSky2Content.GetWeaponFileName(Info) == WeaponFileName && (Found == null || Info.ItemNumber < Found.ItemNumber))
                 {
                     Found = Info;
                 }

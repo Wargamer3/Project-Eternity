@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int EventConfirmArgument = 7;
         private const int EventItemArgument = 8;
         private const string PlaceKind = "pos";
-        private const int PointLightType = 2;
+        private const string FlareKind = "flare";
         private const string HouseDoorKind = "ed_door";
         private const int EventFirstArgument = 3;
         private const string DoorKind = "door";
@@ -65,6 +65,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool HasSky;
 
         /// <summary>
+        /// LENS_FLARE: the sun's glare shows over a map with a sky, unless it says otherwise.
+        /// </summary>
+        public bool HasLensFlare;
+
+        /// <summary>
         /// The parts a finished map places (MAP_PARTS), such as a boss room's; a floor's library map has none.
         /// </summary>
         public readonly List<GridMapPlacedPart> ListPlacedPart;
@@ -85,6 +90,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The map's own point lights, which its events show and move.
         /// </summary>
         public readonly List<GridMapPointLight> ListPointLight;
+
+        /// <summary>
+        /// The fires and the flares of the map itself.
+        /// </summary>
+        public readonly List<GridMapFire> ListFire;
 
         /// <summary>
         /// The walls and the zones of the map's .cfg that leave out the parts no one sees.
@@ -117,6 +127,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private readonly Dictionary<int, GridMapLight> DicLightBySet;
         private int ActiveLightSet;
+
+        /// <summary>
+        /// The hour the map shows, which its lamps and its fires follow.
+        /// </summary>
+        public float ShownHour { get; private set; }
         private int LightSetCount;
         private bool HasClock;
         private bool HasSun;
@@ -141,11 +156,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             DicLightBySet = new Dictionary<int, GridMapLight>();
             ActiveLightSet = 0;
+            ShownHour = NoonHour;
             LightSetCount = 0;
             HasClock = false;
             HasSun = false;
             IsHourCrossfaded = false;
             HasSky = false;
+            HasLensFlare = true;
             FixedHour = NoFixedHour;
             SkyHeight = 0f;
             SunAngle = 0f;
@@ -161,6 +178,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListMapSound = new List<GridMapSound>();
             ListPoint = new List<GridMapPoint>();
             ListPointLight = new List<GridMapPointLight>();
+            ListFire = new List<GridMapFire>();
             ListOcclusion = new List<GridMapOcclusion>();
             ListHiddenZone = new List<GridMapHiddenZone>();
             ListFixedCamera = new List<GridFixedCamera>();
@@ -194,6 +212,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ReadEvent.IsDoor = ReadEvent.IsHouseDoor || Kind == DoorKind || ReadEvent.IsClosedDoor;
             ReadEvent.IsLadderBottom = Kind == LadderBottomKind;
             ReadEvent.IsLadderTop = Kind == LadderTopKind;
+            ReadEvent.FirstArgument = EventStatement.GetInteger(EventFirstArgument);
+            ReadEvent.SecondArgument = EventStatement.GetInteger(EventDoorSoundArgument);
             ReadEvent.LadderHeight = EventStatement.GetNumber(EventFirstArgument);
             ReadEvent.IsTreasureBox = Kind == TreasureKind;
             ReadEvent.ItemNumber = EventStatement.GetInteger(EventFirstArgument);
@@ -240,8 +260,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             string PointName = string.Empty;
             string PointKind = string.Empty;
             int PointFlag = 0;
+            float PointStartHour = 0f;
+            float PointEndHour = 0f;
             bool IsPointShown = false;
             GridMapPointLight ActivePointLight = null;
+            GridMapFire ActiveFire = null;
             GridMapLight ActiveLight = null;
             GridMapStatement CharacterLight = null;
             List<string> ListStack = new List<string>();
@@ -286,6 +309,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         NewScript.HasSky = ActiveStatement.GetInteger(0) != 0;
                         NewScript.SkyHeight = ActiveStatement.GetNumber(1);
                         NewScript.SunAngle = MathHelper.ToRadians(ActiveStatement.GetNumber(2));
+                        break;
+
+                    case "LENS_FLARE":
+                        NewScript.HasLensFlare = ActiveStatement.GetInteger(0) != 0;
                         break;
 
                     case "BGCOLOR":
@@ -339,6 +366,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         {
                             NewScript.DicTemplateByName.Add(ActiveTemplate.Name, ActiveTemplate);
                         }
+                        break;
+
+                    case "LIGHT_FLAG":
+                        if (ActiveTemplate != null)
+                        {
+                            ActiveTemplate.IsLit = ActiveStatement.GetInteger(0) == 0;
+                            ActiveTemplate.IsLitByLamps = ActiveStatement.GetInteger(1) == 0;
+                        }
+
                         break;
 
                     case "MOVE_FLAG":
@@ -494,14 +530,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         PointName = string.Empty;
                         PointKind = ActiveStatement.GetText(0);
                         IsPointShown = ActiveStatement.GetInteger(1) != 0;
+                        PointStartHour = 0f;
+                        PointEndHour = 0f;
                         ActivePointLight = null;
+                        ActiveFire = null;
                         break;
 
                     case "FUNC_PLIGHT_DATA":
-                        if (ActiveTemplate == null && ActiveStatement.GetInteger(4) == PointLightType)
+                        ActivePointLight = new GridMapPointLight(PointName, IsPointShown, PointStartHour, PointEndHour, ActiveStatement);
+                        if (ActiveTemplate != null)
                         {
-                            ActivePointLight = new GridMapPointLight(PointName, IsPointShown, ActiveStatement.GetNumber(0), ReadVector(ActiveStatement, 1));
+                            ActiveTemplate.ListPointLight.Add(ActivePointLight);
+                        }
+                        else if (ActivePointLight.LightMode == GridMapPointLight.LightModes.Point)
+                        {
                             NewScript.ListPointLight.Add(ActivePointLight);
+                        }
+
+                        break;
+
+                    case "FUNC_FIRE_DATA":
+                        ActiveFire = new GridMapFire(PointName, PointKind == FlareKind, IsPointShown, PointStartHour, PointEndHour, ActiveStatement);
+                        if (ActiveTemplate != null)
+                        {
+                            ActiveTemplate.ListFire.Add(ActiveFire);
+                        }
+                        else
+                        {
+                            NewScript.ListFire.Add(ActiveFire);
                         }
 
                         break;
@@ -512,6 +568,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     case "FUNC_FLAG":
                         PointFlag = ActiveStatement.GetInteger(0);
+                        PointStartHour = ActiveStatement.GetNumber(2);
+                        PointEndHour = ActiveStatement.GetNumber(3);
                         break;
 
                     case "FUNC_SOUND_DATA":
@@ -577,6 +635,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         else if (ActivePointLight != null)
                         {
                             ActivePointLight.Position = ReadVector(ActiveStatement);
+                        }
+                        else if (ActiveFire != null)
+                        {
+                            ActiveFire.Position = ReadVector(ActiveStatement);
+                            ActiveFire.Scale = ReadVector(ActiveStatement, 6);
                         }
                         else if (PointName == HealingPointName && ActiveTemplate != null)
                         {
@@ -664,30 +727,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The point light a character takes: the light set's, or the nearest of the map's own that reaches it.
-        /// </summary>
-        public void SetPointLighting(DungeonLighting Lighting, Vector3 CharacterPosition)
-        {
-            Light.SetPointLighting(Lighting, CharacterPosition);
-            GridMapPointLight NearestLight = null;
-            float NearestDistance = float.MaxValue;
-            foreach (GridMapPointLight ActiveLight in ListPointLight)
-            {
-                float Distance = Vector3.Distance(ActiveLight.Position, CharacterPosition);
-                if (ActiveLight.IsShown && Distance < ActiveLight.Range && Distance < NearestDistance)
-                {
-                    NearestLight = ActiveLight;
-                    NearestDistance = Distance;
-                }
-            }
-
-            if (NearestLight != null)
-            {
-                Lighting.SetLight(GridMapLight.PointLightNumber, NearestLight.Position - CharacterPosition, NearestLight.GetCharacterColor(NearestDistance));
-            }
-        }
-
-        /// <summary>
         /// GetNowTime: the hour the map shows at that of the clock, its own when it does not follow it.
         /// </summary>
         public float GetShownHour(float Hour)
@@ -711,6 +750,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetHour(float Hour)
         {
+            ShownHour = GetShownHour(Hour);
             int LightSet = ActiveLightSet;
             bool IsSetOfHour = (HasClock || FixedHour != NoFixedHour) && ActiveLightSet < LightSetCount;
             if (IsSetOfHour)
@@ -880,6 +920,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListMapSound.AddRange(District.ListMapSound);
             ListPoint.AddRange(District.ListPoint);
             ListPointLight.AddRange(District.ListPointLight);
+            ListFire.AddRange(District.ListFire);
         }
 
         private bool HasPlacedPart(string PartName)

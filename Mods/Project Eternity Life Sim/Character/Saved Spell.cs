@@ -253,7 +253,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Where the save of its holder writes the weapon.
         private static int GetWeaponIndex(EnchantedWeapon SpellWeapon)
         {
-            List<Weapon> ListWeapon = CharacterSave.GetSavedWeapons(SpellWeapon.Holder.Combat);
+            List<Weapon> ListWeapon = CharacterSave.GetSavedWeapons(SpellWeapon.Holder);
             for (int W = 0; W < ListWeapon.Count; W++)
             {
                 if (SpellWeapon.HeldWeapon.IsSameObjectAs(ListWeapon[W]))

@@ -13,6 +13,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// The hostile the combatant fights: the one its leader told it to strike first while it still stands in the fight,
         /// or else the hostile nearest to where its posture keeps it.
         /// </summary>
+        // The creature it would fight once it left one of them for another. Null when there is no other.
+        public static PlayerCharacter GetTargetBesides(PlayerCharacter Combatant, PlayerCharacter LeftCreature)
+        {
+            PlayerCharacter Target = GetTarget(Combatant);
+            if (LeftCreature == null || Target != LeftCreature)
+            {
+                return Target;
+            }
+
+            return Combatant.Combat.CombatEncounter.Fight.NearestHostile(Combatant, GetAnchor(Combatant), LeftCreature);
+        }
+
         public static PlayerCharacter GetTarget(PlayerCharacter Combatant)
         {
             PlayerCharacter FocusTarget = GetFocusTarget(Combatant);

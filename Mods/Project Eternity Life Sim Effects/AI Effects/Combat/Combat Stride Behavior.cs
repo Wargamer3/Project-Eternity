@@ -52,6 +52,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
+            // Nor on one that a spell on it would answer with more damage than the Strike it goes for.
+            int AnswerDamage = KnownSpellTriggers.GetAnswerDamage(Encounter.Fight, CreatureAction.CreateMove(Owner, NamedAction.StrideName, CreatureAction.Scopes.Whole));
+            if (AnswerDamage > 0 && AnswerDamage >= GetAIStrikeWorth(Encounter, AITarget))
+            {
+                return ListSteps;
+            }
+
             CharacterCapability SneakCapability = GetAICapability(EncounterSneakEffect.Name);
             if (SneakCapability != null && EncounterAwareness.GetDetectionState(Encounter.Fight, AITarget, Owner) != EncounterAwareness.DetectionStates.Observed)
             {
@@ -68,6 +75,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListSteps.Add(new CombatStrideStep(Owner, Encounter, Destination));
             return ListSteps;
+        }
+
+        // The damage of the Strike the owner walks up to its target for. 0 when it has none.
+        private int GetAIStrikeWorth(OverworldEncounter Encounter, PlayerCharacter AITarget)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            Weapon ApproachWeapon = Encounter.GetAIApproachWeapon(Owner);
+            if (ApproachWeapon == null)
+            {
+                return 0;
+            }
+
+            return StrikeValueAI.GetAIHitDamage(Owner, AITarget, ApproachWeapon, StrikeChoiceAI.GetAIStrikeType(Owner, ApproachWeapon, AITarget));
         }
 
         // The spell that brings the owner that far with the fewest actions, when as many Strides wouldn't. Null when it has none.

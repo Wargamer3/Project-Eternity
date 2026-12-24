@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<SpellZone> ListLeavableZone;
         // The extra feet per foot moved that difficult terrain doesn't cost the mover (IgnoredTerrain).
         private readonly int IgnoredMoveCost;
+        // Those the ground of the world alone doesn't cost it, in the terrain it favors.
+        private readonly int IgnoredGroundCost;
         private readonly bool RequiresClearTerrain;
         private readonly Vector3 Start;
         private bool LeftStartingTile;
@@ -52,6 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Distance = Distance;
             Remaining = Distance;
             IgnoredMoveCost = IgnoredTerrain.GetMoveCost(Mover);
+            IgnoredGroundCost = Mover.Combat.WildSkills.GetIgnoredMoveCost();
             this.RequiresClearTerrain = RequiresClearTerrain;
             this.Start = Start;
             ListEdgedZone = new List<SpellZone>();
@@ -220,7 +223,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<SpellZoneLeveling> ListLeveling = GetLevelingAt(Point);
             if (Grid != null && ListLeveling.Count == 0)
             {
-                Surcharge = Math.Max(Surcharge, GridNavGeometry.GetExtraStrideCost(Grid, Point));
+                Surcharge = Math.Max(Surcharge, GridNavGeometry.GetExtraStrideCost(Grid, Point) - IgnoredGroundCost);
             }
 
             foreach (SpellZone ActiveZone in ListZone)

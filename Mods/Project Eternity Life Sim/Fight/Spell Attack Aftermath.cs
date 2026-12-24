@@ -38,8 +38,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Damage = FightRoll.PacketAmount(ActiveSplash.Damage, 0, false);
             foreach (PlayerCharacter SplashedCreature in DamageSplash.GetSplashedCreatures(Fight, Target, ActiveSplash.RangeFeet))
             {
-                ListFollowUpSequence.Add(DamageSplash.CreateDamage(Fight, SpellUser, SplashedCreature, SpellName, ActiveSplash.Damage.Type, Damage,
-                    Spellcast.CreateAutomaticDamageRoll()));
+                StrikeRoll SplashRoll = Spellcast.CreateAutomaticDamageRoll();
+                SplashRoll.DealsSplashDamage = true;
+                ListFollowUpSequence.Add(DamageSplash.CreateDamage(Fight, SpellUser, SplashedCreature, SpellName, ActiveSplash.Damage.Type, Damage, SplashRoll));
             }
         }
     }

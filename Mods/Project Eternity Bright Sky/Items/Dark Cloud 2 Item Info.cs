@@ -72,6 +72,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int UseRestoreHP = 0x100;
         public const int UseRepair = 0x400;
         public const int UseFillAbs = 0x1000;
+        public const int UseAddPower = 0x400000;
         public const int UseCureAll = 0x800000;
         public const int UseCures = 0x8000 | 0x20000 | 0x80000 | 0x200000 | 0x4000000 | 0x10000000;
 

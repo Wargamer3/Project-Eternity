@@ -25,6 +25,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The folder of Monica's monster forms among the characters and among the weapons.
         /// </summary>
         public const string MonsterFormFolder = "Monster";
+        /// <summary>
+        /// The folder of Max's and Monica's motions with the melee weapons of another kind than their first one (Characters/Weapon Moves/Max 1.bsc).
+        /// </summary>
+        public const string WeaponMovesFolder = "Weapon Moves/";
         public const string TexturesPath = "Content/Bright Sky 2/Textures/";
 
         /// <summary>
@@ -38,6 +42,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const string SystemTextureFolder = "system";
         public const string EffectTextureFolder = "eff_script/";
+
+        /// <summary>
+        /// The pictures of the maps' fires and of their glow, and the TEX_ANIME text that draws the flame.
+        /// </summary>
+        public const string FireEffectPath = "effect/fire";
 
         /// <summary>
         /// The pictures the grenades' and the laser beams' trails are drawn with (CRocketLauncherMan and CLaserGunMan::Initialize): Shell_kemuri
@@ -124,6 +133,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const string BuildUpEffectScriptName = "buildup.cfg";
         public const string BuildUpEffectModelPath = "menu/eff/buildup.chr__buildup.mds";
+        public const string RepairEffectModelPath = "menu/eff/repair_powder.chr__repair_powder.mds";
         public const string SpectrumizeSoundBank = "sp_002";
         public const string FusionSoundBank = "sp_005";
 
@@ -193,6 +203,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string TitleTextureFolder = "title";
         public const string TitleLogoPictureName = "chro";
         public const string TitleTextPictureName = "moji";
+        public const string TitleAmbienceBank = "SR_600";
+        public const string TitleSoundBank = "EV_600_000";
 
         /// <summary>
         /// What the party builds with (etc/gsys.pak): the shovel, the arm and the brush, whose info.cfg are in Data/etc and whose models are in
@@ -347,7 +359,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             "event/opening/p5", "event/opening/p6", "event/e00/e50",
             "event/e00/e70", "event/e00/e75", "event/e100/e103", "event/e100/e104", "event/e100/e107", "event/e100/e108",
             "event/e100/e110", "event/e100/e111", "event/helpreceiver", "event/e100/e101", "event/e100/e102", "event/e100/e105", "event/e100/e106",
-            "event/e100/e109", "event/e200/e201", "event/e200/e202", "event/train/steam", "event/itemget_ev", "event/basic_evmot", "event/e200/e215",
+            "event/e100/e109", "event/e200/e201", "event/e200/e202", "event/train/steam", TrainPersonFolder, "event/itemget_ev", "event/basic_evmot", "event/e200/e215",
             "event/e200/e220", "event/e200/e230", "event/e200/e235", "event/e200/e240", "event/e200/e245", "event/e200/e247", "event/e200/e253",
             "event/e200/e255", "event/e200/e256", "event/e200/e257", "event/e200/e260", "event/e600/e624",
             "event/e200/e203", "event/e200/e204", "event/e200/e205", "event/e200/e206", "event/e200/e207", "event/e200/e209", "event/e200/e212", "event/e500/e500",
@@ -432,6 +444,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The sky of the maps that have none of their own.
         /// </summary>
         public const string DefaultSkyPath = "map/def" + SkyExtension;
+
+        /// <summary>
+        /// GetLoadMapInfo: the maps have other skies, with this at the end of their names, from one chapter to the other.
+        /// </summary>
+        private const string LateSkyEnd = "b";
+        private const int FirstLateSkyChapter = 8;
+        private const int LastLateSkyChapter = 9;
         public const string StoryTextEnd = "_1.txt";
         private const string TalkTextPathStart = "event/talk/npc_talk_c";
 
@@ -465,18 +484,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string TownspersonPackFolder = "chara/";
 
         /// <summary>
+        /// The townspeople as they sit in the train: the folder of their packs, whose names start with a t.
+        /// </summary>
+        public const string TrainPersonFolder = "event/train";
+        public const string TrainPersonPackStart = TrainPersonFolder + "/t";
+
+        /// <summary>
         /// The parts of each village (gpi), its first layout and its river (cfg), and what the future asks of all of them (geo1.cfg).
         /// </summary>
-        public const string SindainPartPath = "map/g/g01/g011.gpi";
-        public const string SindainLayoutPath = "map/g/g01/g01.cfg";
-        public const string BalanceValleyPartPath = "map/g/g02/g021.gpi";
-        public const string BalanceValleyLayoutPath = "map/g/g02/g02.cfg";
-        public const string VeniccioPartPath = "map/g/g03/g031.gpi";
-        public const string VeniccioLayoutPath = "map/g/g03/g03.cfg";
-        public const string HeimRadaPartPath = "map/g/g04/g041.gpi";
-        public const string HeimRadaLayoutPath = "map/g/g04/g04.cfg";
-        public const string MoonPalacePartPath = "map/g/g05/g051.gpi";
-        public const string MoonPalaceLayoutPath = "map/g/g05/g05.cfg";
+        public static readonly string[] ArrayVillagePartPath =
+        {
+            "map/g/g01/g011.gpi", "map/g/g02/g021.gpi", "map/g/g03/g031.gpi", "map/g/g04/g041.gpi", "map/g/g05/g051.gpi"
+        };
+        public static readonly string[] ArrayVillageLayoutPath =
+        {
+            "map/g/g01/g01.cfg", "map/g/g02/g02.cfg", "map/g/g03/g03.cfg", "map/g/g04/g04.cfg", "map/g/g05/g05.cfg"
+        };
         public const string VillageConditionPath = "geo1.cfg";
 
         /// <summary>
@@ -491,6 +514,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string DungeonTitleStart = "logo_d";
         public const string TextureAnimationEnd = "_texanime.cfg";
 
+        /// <summary>
+        /// Where the monsters and the ridepod's pieces are, whose pictures move by themselves.
+        /// </summary>
+        public const string FloorCharacterFolder = "dungeon/";
+
         private const string CostumePieceFolder = "costume/";
         private const string CostumePackFolder = "mainchr/";
 
@@ -499,6 +527,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const string RidepodDriverPartName = "mints";
         public const string RidepodCapPartName = "cap";
+
+        /// <summary>
+        /// GetItemFileName: once the seventh chapter is over, the clothes of Max and Monica (and the Max inside the ridepod) are the ones without their
+        /// Atlamillia, whose names end with this.
+        /// </summary>
+        public const string LateClothesEnd = "t";
+        public const string ClothesMenuSheetName = "fukusen";
 
         /// <summary>
         /// Monica's clothes at the castle, before she leaves it: the ones of a princess. The first scene there has a Monica of its own.
@@ -589,6 +624,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static string GetPackShadowPath(string BodyModelPath, string ShadowModelName)
         {
             return BodyModelPath.Substring(0, BodyModelPath.IndexOf(PackSeparator, StringComparison.Ordinal) + PackSeparator.Length) + ShadowModelName;
+        }
+
+        /// <summary>
+        /// The shadow's model in the pack of a pair of the ridepod's legs: leg02s.mds for leg02.mds.
+        /// </summary>
+        public static string GetLegShadowName(string LegModelPath)
+        {
+            string LegName = LegModelPath.Substring(LegModelPath.IndexOf(PackSeparator, StringComparison.Ordinal) + PackSeparator.Length);
+            return LegName.Insert(LegName.IndexOf('.'), "s");
         }
 
         /// <summary>
@@ -792,6 +836,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The character file of a member's motions with the melee weapons of an action code, relative to CharactersPath, without its extension.
+        /// </summary>
+        public static string GetWeaponMovesPath(string MemberName, int ActionCode)
+        {
+            return WeaponMovesFolder + MemberName + " " + ActionCode;
+        }
+
+        /// <summary>
         /// The glTF export of a model of a character pack, such as Models/dungeon/chara/c01_base.chr__c01b.mds.glb.
         /// </summary>
         public static string GetPackedModelPath(string PackPath, string ModelName)
@@ -805,6 +857,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static string GetFloorMapPath(string FloorFolder, string FloorName)
         {
             return DataPath + FloorFolder + "/" + FloorName + MapExtension;
+        }
+
+        public static bool IsLateSkyShown(int Chapter)
+        {
+            return Chapter >= FirstLateSkyChapter && Chapter <= LastLateSkyChapter;
+        }
+
+        /// <summary>
+        /// The sky of the last chapters beside another, such as map/g/g03/g03b.sky.
+        /// </summary>
+        public static string GetLateSkyPath(string SkyPath)
+        {
+            return SkyPath.Substring(0, SkyPath.Length - SkyExtension.Length) + LateSkyEnd + SkyExtension;
         }
 
         /// <summary>

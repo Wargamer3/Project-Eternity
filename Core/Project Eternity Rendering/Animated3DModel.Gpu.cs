@@ -42,7 +42,7 @@ namespace ProjectEternity.Core.Rendering
             }
         }
 
-        private const int MaxGpuPointLights = 3;
+        private const int MaxGpuPointLights = 4;
         private readonly bool EnableGpu = true;
         private Effect GpuEffect;
         // The same shader with room for one bone, for the parts without a skin.
@@ -57,6 +57,7 @@ namespace ProjectEternity.Core.Rendering
         private readonly Vector3[] LightColors;
         private readonly Vector4[] ArrayPointLightPositionRadius;
         private readonly Vector3[] ArrayPointLightColor;
+        private readonly float[] ArrayPointLightFullDistance;
         private static readonly Dictionary<MorphTextureKey, MorphTargetTexture> MorphTextureCache;
         public bool UsesGpuMesh { get; private set; }
         public string GpuFallbackReason { get; private set; }
@@ -93,6 +94,7 @@ namespace ProjectEternity.Core.Rendering
             public readonly EffectParameter TransformNormals;
             public readonly EffectParameter SelfIllumination;
             public readonly ShaderNumber LightingEnabled;
+            public readonly ShaderNumber BrightestLight;
             public readonly ShaderVector Ambient;
             public readonly EffectParameter LightCount;
             public readonly EffectParameter LightDirections;
@@ -100,6 +102,7 @@ namespace ProjectEternity.Core.Rendering
             public readonly ShaderNumber PointLightCount;
             public readonly EffectParameter PointLightPositionRadius;
             public readonly EffectParameter PointLightColor;
+            public readonly EffectParameter PointLightFullDistance;
             public readonly EffectParameter PointLightWorld;
             public readonly EffectParameter PointLightNormalTransform;
             public readonly ShaderNumber AlphaPass;
@@ -136,6 +139,7 @@ namespace ProjectEternity.Core.Rendering
                 TransformNormals = Parameters["TransformNormals"];
                 SelfIllumination = Parameters["SelfIllumination"];
                 LightingEnabled = new ShaderNumber(Parameters["LightingEnabled"]);
+                BrightestLight = new ShaderNumber(Parameters["BrightestLight"]);
                 Ambient = new ShaderVector(Parameters["Ambient"]);
                 LightCount = Parameters["LightCount"];
                 LightDirections = Parameters["LightDirections"];
@@ -143,6 +147,7 @@ namespace ProjectEternity.Core.Rendering
                 PointLightCount = new ShaderNumber(Parameters["PointLightCount"]);
                 PointLightPositionRadius = Parameters["PointLightPositionRadius"];
                 PointLightColor = Parameters["PointLightColor"];
+                PointLightFullDistance = Parameters["PointLightFullDistance"];
                 PointLightWorld = Parameters["PointLightWorld"];
                 PointLightNormalTransform = Parameters["PointLightNormalTransform"];
                 AlphaPass = new ShaderNumber(Parameters["AlphaPass"]);
@@ -297,7 +302,7 @@ namespace ProjectEternity.Core.Rendering
 
             if (CurrentLighting.ListPointLight.Count > MaxGpuPointLights)
             {
-                GpuFallbackReason = "More than three point lights requires the CPU renderer.";
+                GpuFallbackReason = "More than four point lights requires the CPU renderer.";
                 return;
             }
 
@@ -892,8 +897,10 @@ namespace ProjectEternity.Core.Rendering
             {
                 PointLight ActivePointLight = CurrentLighting.ListPointLight[P];
                 Vector4 PositionRadius = new Vector4(ActivePointLight.Position, ActivePointLight.Radius);
-                if (ArrayPointLightPositionRadius[P] != PositionRadius || ArrayPointLightColor[P] != ActivePointLight.Color)
+                if (ArrayPointLightPositionRadius[P] != PositionRadius || ArrayPointLightColor[P] != ActivePointLight.Color
+                    || ArrayPointLightFullDistance[P] != ActivePointLight.FullDistance)
                 {
+                    ArrayPointLightFullDistance[P] = ActivePointLight.FullDistance;
                     ArrayPointLightPositionRadius[P] = PositionRadius;
                     ArrayPointLightColor[P] = ActivePointLight.Color;
                     Changed = true;
@@ -962,6 +969,7 @@ namespace ProjectEternity.Core.Rendering
                 ShaderParameters.LightColors.SetValue(LightColors);
                 ShaderParameters.PointLightPositionRadius.SetValue(ArrayPointLightPositionRadius);
                 ShaderParameters.PointLightColor.SetValue(ArrayPointLightColor);
+                ShaderParameters.PointLightFullDistance.SetValue(ArrayPointLightFullDistance);
                 ShaderParameters.PointLightWorld.SetValue(PointLightWorld);
                 ShaderParameters.PointLightNormalTransform.SetValue(PointLightNormalTransform);
             }
@@ -983,6 +991,7 @@ namespace ProjectEternity.Core.Rendering
             ShaderParameters.MaterialColor.SetValue(new Vector4(Material.X, Material.Y, Material.Z, Material.W));
             ShaderParameters.IsTranslucent.SetValue(Convert.ToSingle(IsPartTranslucent(Part, ReferenceEffect.Alpha)));
             ShaderParameters.LightingEnabled.SetValue(Convert.ToSingle(CurrentLighting.Enabled));
+            ShaderParameters.BrightestLight.SetValue(CurrentLighting.BrightestLight);
             ShaderParameters.Ambient.SetValue(CurrentLighting.Ambient);
             ShaderParameters.PointLightCount.SetValue(CurrentLighting.ListPointLight.Count);
             float AlphaPass;

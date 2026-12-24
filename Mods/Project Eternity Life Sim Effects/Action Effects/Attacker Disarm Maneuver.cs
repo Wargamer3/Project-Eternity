@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
         {
-            if (!AthleticsManeuverRules.IsWithinSizeLimit(Character, Target) || StrikeWeapon == null || !Target.Combat.IsHoldingWeapon(StrikeWeapon) || WeaponGrip.IsWorn(StrikeWeapon))
+            if (!AthleticsManeuverRules.IsWithinDisarmSizeLimit(Character, Target) || StrikeWeapon == null || !Target.Combat.IsHoldingWeapon(StrikeWeapon) || WeaponGrip.IsWorn(StrikeWeapon))
             {
                 return false;
             }

@@ -185,8 +185,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            Player.PlayerAbilities TargetAbilities = TargetPlayer.GetCurrentAbilities(EffectActivationPhases.Enchant);
-            return TargetAbilities.NeutralizeNextSpell || TargetAbilities.NeutralizeSpells;
+            return TargetPlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).NeutralizeNextSpell;
         }
 
         public static CreatureCard GetCreatureEnchantTarget(SorcererStreetBattleContext Context, bool SelfAtCreaturePhase = false, bool DefenderInBattle = false)
@@ -233,12 +232,51 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public static List<TerrainSorcererStreet> GetEnchantedLands(SorcererStreetMap Map)
+        {
+            List<TerrainSorcererStreet> ListEnchantedLand = new List<TerrainSorcererStreet>();
+            foreach (TerrainSorcererStreet BoardSquare in Map.GetBoardSquares())
+            {
+                if (BoardSquare.Enchant != null)
+                {
+                    ListEnchantedLand.Add(BoardSquare);
+                }
+            }
+
+            return ListEnchantedLand;
+        }
+
+        public static void EnchantLandUnderPlayer(SorcererStreetMap Map, SorcererStreetBattleContext Context, Player SpellUser, Enchant LandEnchant)
+        {
+            TerrainSorcererStreet EnchantedLand = Map.GetTerrain(SpellUser.GamePiece.Position);
+            EnchantedLand.Enchant = LandEnchant;
+            StartEnchantLifetimes(LandEnchant, Map.ListPlayer.IndexOf(SpellUser));
+            if (EnchantedLand.DefendingCreature != null && EnchantedLand.DefendingCreature.Enchant != null)
+            {
+                //A creature and its land share one enchantment, a new one replaces the other.
+                EnchantedLand.DefendingCreature.Enchant = null;
+                ActivateOnCreatures(Map, Context, Map.ListSummonedCreature);
+            }
+        }
+
+        /// <summary>
+        /// A land enchantment with a turn limit takes effect when its turns run out, any other one when a player stops on the land.
+        /// </summary>
+        public static bool WaitsForVisitor(Enchant LandEnchant)
+        {
+            return LandEnchant != null && !LandEnchant.HasTurnLimit();
+        }
+
         public static void ActivateLandEnchant(SorcererStreetMap Map, TerrainSorcererStreet EnchantedLand, int StoppingPlayerIndex)
         {
             Player StoppingPlayer = Map.ListPlayer[StoppingPlayerIndex];
             Enchant LandEnchant = EnchantedLand.Enchant;
             EnchantedLand.Enchant = null;
-            int GoldBefore = StoppingPlayer.Gold;
+            List<int> ListGoldBefore = new List<int>();
+            foreach (Player BoardPlayer in Map.ListPlayer)
+            {
+                ListGoldBefore.Add(BoardPlayer.Gold);
+            }
 
             foreach (BaseSkillActivation LandActivation in LandEnchant.Skill.CurrentSkillLevel.ListActivation)
             {
@@ -252,13 +290,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             string EnchantMessage = "This land's enchantment takes effect";
-            if (StoppingPlayer.Gold > GoldBefore)
+            for (int P = 0; P < Map.ListPlayer.Count; ++P)
             {
-                EnchantMessage += "\nAcquired " + (StoppingPlayer.Gold - GoldBefore) + "G";
-            }
-            else if (StoppingPlayer.Gold < GoldBefore)
-            {
-                EnchantMessage += "\nLost " + (GoldBefore - StoppingPlayer.Gold) + "G";
+                Player AffectedPlayer = Map.ListPlayer[P];
+                int GoldChange = AffectedPlayer.Gold - ListGoldBefore[P];
+                if (GoldChange == 0)
+                {
+                    continue;
+                }
+
+                EnchantMessage += "\n";
+                if (AffectedPlayer != StoppingPlayer)
+                {
+                    EnchantMessage += AffectedPlayer.Name + ": ";
+                }
+
+                if (GoldChange > 0)
+                {
+                    EnchantMessage += "Acquired " + GoldChange + "G";
+                }
+                else
+                {
+                    EnchantMessage += "Lost " + -GoldChange + "G";
+                }
             }
 
             Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, StoppingPlayerIndex, EnchantMessage, null));
@@ -336,11 +390,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (NeutralizesSpell(ActivePlayer, Spell))
             {
-                if (ActivePlayer.GetCurrentAbilities(EffectActivationPhases.Enchant).NeutralizeNextSpell)
-                {
-                    ActivePlayer.Enchant = null;
-                    ActivePlayer.ClearAbilities();
-                }
+                ActivePlayer.Enchant = null;
+                ActivePlayer.ClearAbilities();
                 return;
             }
 
@@ -507,6 +558,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 if (EnchantedPlayer.Enchant != null)
                 {
                     CountDownLifetimes(EnchantedPlayer.Enchant, TurnLifetime);
+                }
+            }
+
+            foreach (TerrainSorcererStreet EnchantedLand in GetEnchantedLands(Map))
+            {
+                CountDownLifetimes(EnchantedLand.Enchant, TurnLifetime);
+                if (EnchantedLand.Enchant.HasTurnLimit() && EnchantedLand.Enchant.GetRemainingTurns() == 0)
+                {
+                    ActivateLandEnchant(Map, EnchantedLand, EndingTurnPlayerIndex);
                 }
             }
         }

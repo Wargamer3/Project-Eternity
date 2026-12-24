@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The train took the party to Sindain for the first time (s02b): from then on it goes back to the town.
         /// </summary>
         public const int OpenFlag = 207;
-        private const int SeventhChapterEndFlag = 799;
+        public const int SeventhChapterEndFlag = 799;
         private const int LastChapterFlag = 800;
         private const int NoonHour = 12;
         private const int TownMusic = 0;

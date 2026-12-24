@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -83,12 +84,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// Asks each effect of the capability to preview its activation on the target, and returns what the effects expect.
+        /// Asks each effect of the capability to preview its activation on the target, and returns what the effects expect, less what the action would cost the owner.
         /// </summary>
         protected AIActionPreview GetAIPreview(CharacterCapability EncounterCapability, PlayerCharacter AimTarget)
         {
             bool IsFullyPreviewed;
-            return GetAIPreview(EncounterCapability, AimTarget, out IsFullyPreviewed);
+            AIActionPreview CapabilityPreview = GetAIPreview(EncounterCapability, AimTarget, out IsFullyPreviewed);
+            LowerForAnswerAI(CapabilityPreview, EncounterCapability, AimTarget);
+            return CapabilityPreview;
         }
 
         /// <summary>
@@ -114,8 +117,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Params.AIActionPreview = null;
-
             return CapabilityPreview;
+        }
+
+        // What the spells on the owner whose trigger it knows would deal it for the action counts against what it expects from it. One that only weakens isn't worth being hurt.
+        private void LowerForAnswerAI(AIActionPreview CapabilityPreview, CharacterCapability EncounterCapability, PlayerCharacter AimTarget)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            Skirmish Fight = Owner.Combat.CombatEncounter.Fight;
+            CreatureAction ConsideredAction = new CreatureAction(Fight, Owner, Owner.Combat.GetActionKind(EncounterCapability), CreatureAction.Scopes.Whole, EncounterCapability, AimTarget);
+            int AnswerDamage = KnownSpellTriggers.GetAnswerDamage(Fight, ConsideredAction);
+            if (AnswerDamage <= 0)
+            {
+                return;
+            }
+
+            CapabilityPreview.ExpectedWeakenedPercent = 0;
+            CapabilityPreview.ExpectedDamage = Math.Max(0, CapabilityPreview.ExpectedDamage - AnswerDamage);
+            CapabilityPreview.ExpectedHealing = Math.Max(0, CapabilityPreview.ExpectedHealing - AnswerDamage);
+            CapabilityPreview.ExpectedDamageAvoided = Math.Max(0, CapabilityPreview.ExpectedDamageAvoided - AnswerDamage);
+            CapabilityPreview.ExpectedAddedStrikeDamage = Math.Max(0, CapabilityPreview.ExpectedAddedStrikeDamage - AnswerDamage);
+            if (CapabilityPreview.ExpectedDamage <= 0)
+            {
+                CapabilityPreview.ExpectedHostileTargetCount = 0;
+            }
         }
 
         /// <summary>

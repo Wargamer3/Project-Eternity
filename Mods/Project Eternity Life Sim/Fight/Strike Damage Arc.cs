@@ -23,6 +23,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DicDamageByType.Add(ExtraDamage.Type, Context.ListExtraAmount[E]);
                     StrikeRoll ArcRoll = new StrikeRoll();
                     ArcRoll.ListIgnoredResistanceType.AddRange(Context.Roll.ListIgnoredResistanceType);
+                    ArcRoll.IsMagical = Context.Roll.IsMagical;
                     CombatLogLine OpeningLine = new CombatLogLine().AddText("The " + ExtraDamage.Type.ToLowerInvariant() + " arcs from ").AddCombatant(StruckCreature)
                         .AddText(" to ").AddCombatant(ArcedCreature).AddText(".");
                     ListFollowUpSequence.Add(new EncounterAutomaticDamage(Fight, Context.Attacker, ArcedCreature, Context.Attack.Name, OpeningLine, DicDamageByType, false, ArcRoll));

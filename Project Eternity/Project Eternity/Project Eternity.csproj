@@ -39,6 +39,8 @@
     <ProjectReference Include="..\..\Mods\Project Eternity Initial Reality XIII\Project Eternity Initial Reality XIII.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Life Sim\Project Eternity Life Sim.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Racing\Project Eternity Racing.csproj" />
+    <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Sim\Project Eternity Sorcerer Sim.csproj" />
+    <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Sim Scripts\Project Eternity Sorcerer Sim Scripts.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Street\Project Eternity Sorcerer Street.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Street Scripts\Project Eternity Sorcerer Street Scripts.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Street Mutators\Project Eternity Sorcerer Street Mutators.csproj" ReferenceOutputAssembly="false" />

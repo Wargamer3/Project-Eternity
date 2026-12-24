@@ -39,7 +39,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AddChoiceToCurrentPanel(new ActionPanelInfo(Map, ActivePlayerIndex));
             AddChoiceToCurrentPanel(new ActionPanelOptions(Map));
             AddChoiceToCurrentPanel(new ActionPanelHelp(Map));
-            AddChoiceToCurrentPanel(new ActionPanelSuspend(Map));
+            if (Map.CanSuspend)
+            {
+                AddChoiceToCurrentPanel(new ActionPanelSuspend(Map));
+            }
+            else
+            {
+                AddChoiceToCurrentPanel(new ActionPanelGiveUpMatch(Map));
+            }
+
             if (Debugger.IsAttached)
             {
                 AddChoiceToCurrentPanel(new ActionPanelDrawAnyCardPhase(Map, ActivePlayerIndex));

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -25,19 +26,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListFreeAction;
             }
 
-            List<string> ListUntargetedPath = GetActionPaths(Combatant, null);
-            foreach (string FreeActionPath in ListUntargetedPath)
+            List<string> ListUntargetedPath = new List<string>();
+            foreach (Spell UntargetedAction in GetSkillActions(Combatant, null))
             {
-                AddOptions(ListFreeAction, Combatant, FreeActionPath, null);
+                ListUntargetedPath.Add(UntargetedAction.RelativePath);
+                AddOptions(ListFreeAction, Combatant, UntargetedAction, null);
             }
 
             foreach (PlayerCharacter OtherCombatant in GetOthersNearestFirst(Combatant))
             {
-                foreach (string FreeActionPath in GetActionPaths(Combatant, OtherCombatant))
+                foreach (Spell TargetedAction in GetSkillActions(Combatant, OtherCombatant))
                 {
-                    if (!ListUntargetedPath.Contains(FreeActionPath))
+                    if (!ListUntargetedPath.Contains(TargetedAction.RelativePath))
                     {
-                        AddOptions(ListFreeAction, Combatant, FreeActionPath, OtherCombatant);
+                        AddOptions(ListFreeAction, Combatant, TargetedAction, OtherCombatant);
                     }
                 }
             }
@@ -46,12 +48,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The actions its skills let the combatant use because of the other one. Null for those it can use whoever fights.
-        private List<string> GetActionPaths(PlayerCharacter Combatant, PlayerCharacter OtherCombatant)
+        private List<Spell> GetSkillActions(PlayerCharacter Combatant, PlayerCharacter OtherCombatant)
         {
-            List<string> ListFreeActionPath = LifeSimCharacterParams.GlobalParams.InitiativeContext.ListFreeActionPath;
-            ListFreeActionPath.Clear();
+            List<Spell> ListSkillAction = LifeSimCharacterParams.GlobalParams.InitiativeContext.ListFreeAction;
+            ListSkillAction.Clear();
             TraitMoment.Play(Fight, Combatant, OtherCombatant, LifeSimRequirement.RollsInitiativeRequirementName);
-            return new List<string>(ListFreeActionPath);
+            return new List<Spell>(ListSkillAction);
         }
 
         private List<PlayerCharacter> GetOthersNearestFirst(PlayerCharacter Combatant)
@@ -77,10 +79,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListOtherCombatant;
         }
 
-        private void AddOptions(List<CastableSpell> ListFreeAction, PlayerCharacter Combatant, string FreeActionPath, PlayerCharacter Target)
+        private void AddOptions(List<CastableSpell> ListFreeAction, PlayerCharacter Combatant, Spell SkillAction, PlayerCharacter Target)
         {
-            CastableSpell FreeAction = new CastableSpell(Combatant, InventoryEditing.FindSpell(FreeActionPath));
-            if (ListUsedActionPath.Contains(FreeActionPath) || !FreeAction.CanCast() || (Target != null && !FreeAction.CanTarget(Fight, Target, 0)))
+            CastableSpell FreeAction = new CastableSpell(Combatant, SkillAction);
+            if (ListUsedActionPath.Contains(SkillAction.RelativePath) || !FreeAction.CanCast() || (Target != null && !FreeAction.CanTarget(Fight, Target, 0)))
             {
                 return;
             }
@@ -107,7 +109,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListUsedActionPath.Add(FreeAction.CastSpell.RelativePath);
             FreeAction.UsedOnInitiative = true;
-            FreeAction.Cast(Fight, FreeAction.InitiativeTarget, 0, 0);
+            FreeAction.Cast(Fight, FreeAction.InitiativeTarget, 0, RandomHelper.Next(20) + 1);
         }
 
         // The next combatant chooses: it used nothing yet.

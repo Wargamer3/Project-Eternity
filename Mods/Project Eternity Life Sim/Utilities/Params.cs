@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
+using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Skill;
@@ -25,6 +26,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerCharacter ThreatenedCreature;
         // At the Uses An Action moment: the action the character starts. At the Targeted By Hostile Action moment: the one the opponent starts against it.
         public CreatureAction TriggeringAction;
+        // At the Finished A Move moment: the move the character made.
+        public CreatureMove FinishedMove;
     }
 
     // The two Strikes of a pair activity, once both are made. The first target is the opponent of the battle context.
@@ -55,6 +58,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsRanged;
         // The degree of the attack, at the moments once it is rolled.
         public StrikeDegree Degree;
+        // At the Would Hit moment, the lowest circumstance bonus to the target's Armor Class that would make that degree worse. 0 when none would.
+        public int ArmorThatHelps;
         public TargetedAttackReaction UsedReaction;
         // What the reaction does after the attack, for the game to play, as a Step away. Written by an effect of the reaction.
         public EncounterSequence ReactionSequence;
@@ -105,12 +110,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The moment the character rolls initiative, and the actions its skills let it use for free then.
     public class LifeSimInitiativeContext
     {
-        // Filled by the effects of the moment: paths of actions under Life Sim/Spells.
-        public readonly List<string> ListFreeActionPath;
+        // Filled by the effects of the moment.
+        public readonly List<Spell> ListFreeAction;
 
         public LifeSimInitiativeContext()
         {
-            ListFreeActionPath = new List<string>();
+            ListFreeAction = new List<Spell>();
         }
     }
 
@@ -151,6 +156,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool CriticalSuccess;
         // Steps the effects add to the push before it is made.
         public int ExtraSteps;
+        // The creature is knocked back by the critical specialization of a weapon instead of a Shove.
+        public bool IsStrikePush;
         // How the push went, once it is made.
         public CombatPushResult PushResult;
     }
@@ -227,6 +234,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool TargetAllowed;
         // Set with TargetAllowed by an effect that also lets a spell for willing creatures or allies affect a hostile one, such as a heal on an undead foe.
         public bool HostileTargetAllowed;
+        // The cast doesn't give away where its user hides.
+        public bool KeepsUserHidden;
         // The target check is for a creature the spell user chooses as the target, not for one a zone of the spell acts on.
         public bool ChoosesTarget;
         // Set by an effect for a spell whose damage is nonlethal, such as one with the nonlethal trait: every damage packet of the moment is nonlethal.
@@ -247,6 +256,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SpellStrikeGroupRules StrikeGroup;
         // Their damage is combined against the defenses of a creature several of them hit.
         public bool CombinesStrikeDamage;
+        // The precision damage counts for one of those combined hits alone.
+        public bool AddsPrecisionOnce;
         // The creatures those Strikes hit save against what the spell does, instead of taking it by the degree of the Strike.
         public bool SavesAfterStrike;
         // The enemies it also catches around its target.
@@ -256,6 +267,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The maneuvers the spell user makes against the targets of the spell, or against the creatures its Strikes hit, as a Shove. None raises the multiple attack
         // penalty of the others.
         public readonly List<EncounterManeuver> ListManeuver;
+        // Those it makes against each creature its Strikes fail to hit, without a critical failure.
+        public readonly List<EncounterManeuver> ListMissManeuver;
         // What the spell has creatures do once it took effect or was Sustained, as to Escape.
         public readonly List<SpellFollowUp> ListFollowUp;
         // The shield the spell user raises as part of the spell, before its Strikes.
@@ -319,6 +332,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly SpellItemLight ItemLight;
         // The weapon the spell is cast on. Nothing when no effect asks for one.
         public readonly SpellWeaponRules WeaponRules;
+        // What its user names once its target is chosen. Nothing when no effect asks for it.
+        public readonly SpellNamingRules NamingRules;
         // How the creatures the spell affects come out of it: its incapacitation and the temporary immunity it gives.
         public readonly SpellOutcomeRules Outcome;
 
@@ -334,6 +349,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             HealingHarm = new SpellHealingHarm();
             ItemLight = new SpellItemLight();
             WeaponRules = new SpellWeaponRules();
+            NamingRules = new SpellNamingRules();
             Outcome = new SpellOutcomeRules();
             SourceName = string.Empty;
             SectionLook = string.Empty;
@@ -346,6 +362,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Spread = new SpellSpreadRules();
             Aftermath = new SpellUserAftermath();
             ListManeuver = new List<EncounterManeuver>();
+            ListMissManeuver = new List<EncounterManeuver>();
             ListFollowUp = new List<SpellFollowUp>();
             ShieldRaise = new SpellShieldRaise();
             WeaponHandling = new SpellWeaponHandling();
@@ -489,10 +506,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool RaisesShield;
         // The circumstance bonus to AC the capability gives its user until its next turn, as a parry.
         public int ExpectedArmorBonus;
+        // The chance, in percent, that the capability weakens each hostile it reaches without damage, as by frightening it, added together.
+        public int ExpectedWeakenedPercent;
         // The capability has its user stand up from prone.
         public bool StandsUp;
         // The capability goes on with the last Strike of its user on the target and rolls no attack, as a push behind the blow.
         public bool FollowsStrikeOnTarget;
+        // The stance the capability enters helps the Strikes its user would make next against the target.
+        public bool HelpsStrikes;
         // How far the moves that are part of a spell bring its user, in world units, when the spell does nothing more.
         public float ExpectedMoveUnits;
     }
@@ -591,12 +612,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private const string LifeCapabilityPathPrefix = "Life Actions/";
         private const string ExplorationCapabilityPathPrefix = "Exploration Actions/";
+        // The folder of each ruleset under Life Sim/Spells for the actions of its creatures. No character learns or prepares one: each is read with the creature that has it.
+        private const string CreatureActionFolder = "Creature Abilities";
         // Every feat under Life Sim/Feats. A feat slot offers the ones that fit it.
         public static readonly List<Feat> ListFeat = new List<Feat>();
         // Every spell under Life Sim/Spells. A spell repertoire offers the ones of its tradition and rank.
         public static readonly List<Spell> ListSpell = new List<Spell>();
-        // Every bestiary entry under Life Sim/Bestiary, loaded the first time a spell summons, as summoning is the only use of the whole list.
-        private static readonly List<BestiaryEntry> ListBestiaryEntry = new List<BestiaryEntry>();
+        // Reads every bestiary entry under Life Sim/Bestiary behind the game. Null until the first need for them.
+        private static Task<List<BestiaryEntry>> BestiaryReading;
         // Every condition under Life Sim/Conditions, by its name: the rules a condition given by name follows.
         public static readonly Dictionary<string, Condition> DicConditionByName = new Dictionary<string, Condition>(StringComparer.OrdinalIgnoreCase);
         // Every affliction under Life Sim/Afflictions, by its path without the extension, such as Pathfinder 2e/Goblin Pox.
@@ -892,7 +915,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            List<string> ListSpellPath = new List<string>(Directory.EnumerateFiles(SpellFolder, "*.pesp", SearchOption.AllDirectories));
+            List<string> ListSpellPath = new List<string>(Directory.EnumerateFiles(SpellFolder, "*.pesp"));
+            foreach (string RulesetFolder in Directory.EnumerateDirectories(SpellFolder))
+            {
+                ListSpellPath.AddRange(Directory.EnumerateFiles(RulesetFolder, "*.pesp"));
+                foreach (string RulesetSubfolder in Directory.EnumerateDirectories(RulesetFolder))
+                {
+                    if (Path.GetFileName(RulesetSubfolder) != CreatureActionFolder)
+                    {
+                        ListSpellPath.AddRange(Directory.EnumerateFiles(RulesetSubfolder, "*.pesp", SearchOption.AllDirectories));
+                    }
+                }
+            }
+
             ListSpellPath.Sort(StringComparer.Ordinal);
             foreach (string ActivePath in ListSpellPath)
             {
@@ -966,9 +1001,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListCategoryPath;
         }
 
+        // There are thousands of files: started early, their reading is over when a summoning or a dungeon needs them.
+        public static void PrepareBestiary()
+        {
+            if (BestiaryReading == null)
+            {
+                BestiaryReading = Task.Run(ReadBestiary);
+            }
+        }
+
+        // Waits for the end of the reading.
         public static List<BestiaryEntry> GetBestiaryEntries()
         {
-            if (ListBestiaryEntry.Count == 0 && Directory.Exists(BestiaryEntry.FolderPath))
+            PrepareBestiary();
+            return BestiaryReading.GetAwaiter().GetResult();
+        }
+
+        private static List<BestiaryEntry> ReadBestiary()
+        {
+            List<BestiaryEntry> ListBestiaryEntry = new List<BestiaryEntry>();
+            if (Directory.Exists(BestiaryEntry.FolderPath))
             {
                 List<string> ListEntryPath = new List<string>(Directory.EnumerateFiles(BestiaryEntry.FolderPath, "*" + BestiaryEntry.Extension, SearchOption.AllDirectories));
                 ListEntryPath.Sort(StringComparer.Ordinal);

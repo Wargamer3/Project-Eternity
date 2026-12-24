@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {//HP & MHP cannot be altered by spells or territory abilities.
     public sealed class HPProtectionEffect : SorcererStreetEffect
     {
-        public enum Scopes { AllHPChanges, DamageOnly }
+        public enum Scopes { AllHPChanges, DamageOnly, AttackDamage }
 
         public static string Name = "Sorcerer Street HP Protection";
 
@@ -38,8 +38,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        public override bool PreviewForAI()
+        {
+            AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
+            if (_Scope != Scopes.AttackDamage || ExpectedCreatureState == null)
+            {
+                return false;
+            }
+
+            ++ExpectedCreatureState.DefenseAbilityCount;
+            return true;
+        }
+
         protected override string DoExecuteSorcererStreetEffect()
         {
+            if (_Scope == Scopes.AttackDamage)
+            {
+                LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).BattleDamageProtection = true;
+                return "Unlimited HP";
+            }
+
             if (_Scope == Scopes.DamageOnly)
             {
                 LocalContext.SelfCreature.Creature.GetCurrentAbilities(LocalContext.EffectActivationPhase).DamageProtection = true;
@@ -67,7 +85,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         #region Properties
 
         [Category("Effects")]
-        [Description("All HP changes blocks every HP and MHP change from spells and territory abilities. Damage only blocks their damage.")]
+        [Description("All HP changes blocks every HP and MHP change from spells and territory abilities. Damage only blocks their damage. Attack damage blocks the damage of attacks in battle.")]
         [DefaultValue(Scopes.AllHPChanges)]
         public Scopes Scope
         {

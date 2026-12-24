@@ -137,22 +137,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
         
-            Note = TakeLoot(Closest, Home);
+            Note = TakeLoot(Closest, Home, Run.Party.Find(Id).Body);
             return true;
         }
 
-        // Opens the chest and gives the household what it holds. Returns what to tell the player.
-        public static string TakeLoot(DungeonObject Chest, HouseholdState Home)
+        // Opens the chest and gives what it holds: its gold and its goods to the household, its treasure to the one who opens it. It stays closed
+        // when its treasure is too much to carry. Returns what to tell the player.
+        public static string TakeLoot(DungeonObject Chest, HouseholdState Home, PlayerCharacter Opener)
         {
+            string Found = Chest.Amount + " " + Chest.Item + ".";
+            bool HoldsTreasure = DungeonTreasure.IsTreasure(Chest.Item);
+            if (HoldsTreasure && !DungeonTreasure.Give(Chest.Item, Opener, out Found))
+            {
+                return "The chest stays closed. " + Found;
+            }
+
             Home.Funds += Chest.Gold;
-            if (!string.IsNullOrEmpty(Chest.Item) && Chest.Amount > 0)
+            if (!HoldsTreasure && !string.IsNullOrEmpty(Chest.Item) && Chest.Amount > 0)
             {
                 Home.Pouch.TryGetValue(Chest.Item, out int Held);
                 Home.Pouch[Chest.Item] = Held + Chest.Amount;
             }
 
             Chest.Opened = true;
-            return "Opened chest: " + Chest.Gold + " gold, " + Chest.Amount + " " + Chest.Item + ".";
+            return "Opened chest: " + Chest.Gold + " gold. " + Found;
         }
     }
 }

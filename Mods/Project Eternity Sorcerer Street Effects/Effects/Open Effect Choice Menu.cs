@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class OpenEffectChoiceMenu : SorcererStreetEffect
     {
-        public enum Scopes { SpellUser, OwnedCreatures, AllCreatures, OwnedCreaturesInRandomArea }
+        public enum Scopes { SpellUser, OwnedCreatures, AllCreatures, OwnedCreaturesInRandomArea, AllPlayers }
 
         public static string Name = "Sorcerer Street Choose Effect";
 
@@ -87,12 +87,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 else if (ChosenOption.Scope == Scopes.SpellUser)
                 {
-                    Params.GlobalContext.SetMapEffectTarget(Map, null, SpellUserIndex, null, null, SpellUserIndex);
-                    Params.GlobalContext.SpellContext = TargetSpellContext;
-
-                    for (int E = Spell.ListEffect.Count - 1; E >= 0; E--)
+                    EnchantHelper.ActivateOnPlayer(Map, Params.GlobalContext, Spell, SpellUserIndex, null, TargetSpellContext);
+                }
+                else if (ChosenOption.Scope == Scopes.AllPlayers)
+                {
+                    foreach (int PlayerIndex in Map.GetOccupiedPlayerIndexes())
                     {
-                        Spell.ListEffect[E].ExecuteEffect();
+                        Player AffectedPlayer = Map.ListPlayer[PlayerIndex];
+                        if (AffectedPlayer.TeamIndex >= 0)
+                        {
+                            SpellActivationContext PlayerSpellContext = new SpellActivationContext(TargetSpellContext);
+                            PlayerSpellContext.Target = AffectedPlayer;
+                            EnchantHelper.ActivateOnPlayer(Map, Params.GlobalContext, Spell, PlayerIndex, null, PlayerSpellContext);
+                        }
                     }
                 }
                 else

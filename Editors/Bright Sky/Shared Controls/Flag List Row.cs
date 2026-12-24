@@ -9,7 +9,8 @@ namespace ProjectEternity.Editors.BrightSkyControls
     /// </summary>
     public class FlagListRow : FieldRow
     {
-        private const int ListHeight = 140;
+        private const int MaximumListHeight = 140;
+        private const int ListBorder = 6;
         private const int ListSpacing = 6;
 
         private readonly CheckedListBox lstFlag;
@@ -37,8 +38,8 @@ namespace ProjectEternity.Editors.BrightSkyControls
         public override int AddControls(GroupBox gbOwner, int RowTop, int FieldLeft, int FieldWidth)
         {
             AddField(gbOwner, lstFlag, LabelLeft, RowTop, FieldLeft + FieldWidth - LabelLeft);
-            lstFlag.Height = ListHeight;
-            return ListHeight + ListSpacing;
+            lstFlag.Height = Math.Min(MaximumListHeight, lstFlag.Items.Count * lstFlag.ItemHeight + ListBorder);
+            return lstFlag.Height + ListSpacing;
         }
 
         protected override void ShowValue(object ShownValue)
@@ -74,7 +75,14 @@ namespace ProjectEternity.Editors.BrightSkyControls
                 ChangedFlags &= ~ChangedFlag;
             }
 
-            ChangeValue(Enum.ToObject(FlagType, ChangedFlags));
+            if (GetProperty().PropertyType.IsEnum)
+            {
+                ChangeValue(Enum.ToObject(FlagType, ChangedFlags));
+            }
+            else
+            {
+                ChangeValue(ChangedFlags);
+            }
         }
     }
 }

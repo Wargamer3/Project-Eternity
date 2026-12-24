@@ -14,6 +14,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string AthleticsAttack = "Athletics Attack";
         public const string Escape = "Escape";
 
+        // True for a check or a DC of what a creature does, not for what it defends with nor for an attribute, whose penalty also lowers damage.
+        public static bool IsOfAction(string RollName)
+        {
+            return RollName != "AC" && GetGroup(RollName) != Save && !BattleCondition.IsAttribute(RollName);
+        }
+
         // True when the list, separated by commas, has the roll or the group it belongs to.
         public static bool Includes(string Rolls, string RollName)
         {

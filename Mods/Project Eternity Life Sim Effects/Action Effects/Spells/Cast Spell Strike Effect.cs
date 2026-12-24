@@ -11,6 +11,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class CastSpellStrikeEffect : ActionEffect
     {
+        // Damage high enough to compare what the defenses of a target leave of each type.
+        private const int ComparedAIDamage = 1000;
+
         private string _SpellPath = "";
         private string _PairPath = "";
         private bool _Flourish;
@@ -153,23 +156,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// The damage type the target takes the most from: its weakness minus its resistance, skipping the types it is immune to. The first listed type wins ties.
+        /// The damage type the target takes the most from once its defenses count. The first listed type wins ties.
         /// </summary>
         private static string ChooseAIDamageType(List<string> ListDamageType, PlayerCharacter Target)
         {
             string BestDamageType = ListDamageType[0];
-            int BestDamageChange = int.MinValue;
+            int BestDamage = 0;
             foreach (string DamageType in ListDamageType)
             {
-                if (Target.Combat.IsImmune(DamageType))
+                int Damage = LifeSimCombatOperations.GetDamageAfterResistance(Target, DamageType, ComparedAIDamage, Spellcast.CreateAutomaticDamageRoll());
+                if (Damage > BestDamage)
                 {
-                    continue;
-                }
-
-                int DamageChange = Target.Combat.Weakness(DamageType) - Target.Combat.Resistance(DamageType);
-                if (DamageChange > BestDamageChange)
-                {
-                    BestDamageChange = DamageChange;
+                    BestDamage = Damage;
                     BestDamageType = DamageType;
                 }
             }

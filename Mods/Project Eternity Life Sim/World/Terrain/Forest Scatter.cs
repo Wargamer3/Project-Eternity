@@ -715,6 +715,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Open;
         }
 
+        // True when at least that many trees grow within the distance of the place, as in a forest. Bushes aren't trees.
+        public static bool HasTreesAround(float WorldX, float WorldZ, float Distance, int LeastTrees)
+        {
+            List<MapInfo> ListMaps = ChunkCross.Maps;
+            if (ListMaps == null)
+            {
+                return false;
+            }
+
+            int Trees = 0;
+            foreach (MapInfo Info in ListMaps)
+            {
+                if (Info == null || Info.Scatter == null || Info.MapMapContainer == null)
+                {
+                    continue;
+                }
+
+                float LocalX = WorldX - Info.MapMapContainer.OffsetX;
+                float LocalY = WorldZ - Info.MapMapContainer.OffsetY;
+                if (LocalX < -Distance || LocalY < -Distance || LocalX > Info.MapMapContainer.SpanX + Distance || LocalY > Info.MapMapContainer.SpanY + Distance)
+                {
+                    continue;
+                }
+
+                foreach (ScatterSpot Spot in Info.Scatter)
+                {
+                    float OffsetX = Spot.Position.X - LocalX;
+                    float OffsetY = Spot.Position.Y - LocalY;
+                    if (CrownRadius(Spot) > 0f && OffsetX * OffsetX + OffsetY * OffsetY <= Distance * Distance)
+                    {
+                        Trees++;
+                    }
+                }
+            }
+
+            return Trees >= LeastTrees;
+        }
+
         // The share of the rain one crown stops at a ground offset from its trunk: most at the trunk, none past the crown.
         public static float LeafCover(ScatterSpot Spot, float DX, float DY)
         {

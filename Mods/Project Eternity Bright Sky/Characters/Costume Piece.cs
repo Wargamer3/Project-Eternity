@@ -24,6 +24,11 @@
         /// </summary>
         private static readonly int[][] ArrayStartingItem = { new int[] { 111, 117, 260 }, new int[] { 123, 129, 263 } };
 
+        /// <summary>
+        /// What Monica wears at the castle (SetChrEquipDirect of a new game), by kind.
+        /// </summary>
+        private static readonly int[] ArrayPrincessItem = { 127, 133, 266 };
+
         public readonly Kinds Kind;
         public readonly int CharacterNumber;
         public readonly string FilePath;
@@ -74,11 +79,6 @@
             return ActionCharacter.CharacterMonica;
         }
 
-        public static bool IsStartingItem(int CharacterNumber, Kinds Kind, int ItemNumber)
-        {
-            return ArrayStartingItem[CharacterNumber][(int)Kind] == ItemNumber;
-        }
-
         /// <summary>
         /// What a character wears when it joins, by kind; nothing but for Max and Monica.
         /// </summary>
@@ -90,6 +90,13 @@
                 ArrayStartingItem[CharacterNumber].CopyTo(ArrayItem, 0);
             }
 
+            return ArrayItem;
+        }
+
+        public static int[] GetPrincessItems()
+        {
+            int[] ArrayItem = new int[KindCount];
+            ArrayPrincessItem.CopyTo(ArrayItem, 0);
             return ArrayItem;
         }
     }

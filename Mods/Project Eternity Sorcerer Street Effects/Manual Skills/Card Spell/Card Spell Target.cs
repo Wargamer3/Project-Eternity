@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public enum CardChoices { None, Card, Type }
 
-        public enum CardFilters { All, Item, NonCreature, Spell, Creature, OtherSpell }
+        public enum CardFilters { All, Item, NonCreature, Spell, Creature, OtherSpell, SingleFlashSpell }
 
         public static string Name = "Sorcerer Street Card Spell";
 
@@ -197,6 +197,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
+            if (_PlayerTarget != PlayerTargets.Self && MapSpellCast.IsProtectedFromTargetingSpells(TargetPlayer, Spell))
+            {
+                return false;
+            }
+
             if (TargetSpellContext.SpellType == SpellCard.SpellTypes.SingleFlash && Map.GetGlobalCreatureAbilities().ProtectPlayersFromSingleFlash && !EnchantHelper.RemovesEnchantments(Spell))
             {
                 return false;
@@ -262,6 +267,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
+                if (_Filter == CardFilters.SingleFlashSpell && !SearchedCard.IsSpellOfType(SpellCard.SpellTypes.SingleFlash))
+                {
+                    continue;
+                }
                 if (_Filter == CardFilters.Creature && !(SearchedCard is CreatureCard))
                 {
                     continue;

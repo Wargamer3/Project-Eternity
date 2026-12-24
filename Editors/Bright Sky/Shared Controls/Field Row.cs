@@ -7,7 +7,7 @@ namespace ProjectEternity.Editors.BrightSkyControls
 {
     /// <summary>
     /// A line of a field group: it shows a property of the edited object and changes it when the user does. The property's name can lead through
-    /// another object, such as Attributes.Fire.
+    /// another object, such as Attributes.Fire, or to an element of an array, such as ArrayElement.3.
     /// </summary>
     public abstract class FieldRow
     {
@@ -84,7 +84,7 @@ namespace ProjectEternity.Editors.BrightSkyControls
             string[] ArrayName = PropertyPath.Split('.');
             for (int N = 0; N < ArrayName.Length - 1; ++N)
             {
-                PropertyOwner = TypeDescriptor.GetProperties(PropertyOwner)[ArrayName[N]].GetValue(PropertyOwner);
+                PropertyOwner = GetProperty(PropertyOwner, ArrayName[N]).GetValue(PropertyOwner);
             }
 
             return PropertyOwner;
@@ -92,7 +92,17 @@ namespace ProjectEternity.Editors.BrightSkyControls
 
         protected PropertyDescriptor GetProperty()
         {
-            return TypeDescriptor.GetProperties(GetPropertyOwner())[PropertyPath.Substring(PropertyPath.LastIndexOf('.') + 1)];
+            return GetProperty(GetPropertyOwner(), PropertyPath.Substring(PropertyPath.LastIndexOf('.') + 1));
+        }
+
+        private static PropertyDescriptor GetProperty(object PropertyOwner, string PropertyName)
+        {
+            if (PropertyOwner is Array)
+            {
+                return new ArrayElementProperty(PropertyName, PropertyOwner.GetType().GetElementType());
+            }
+
+            return TypeDescriptor.GetProperties(PropertyOwner)[PropertyName];
         }
 
         protected IList GetList()
@@ -105,6 +115,12 @@ namespace ProjectEternity.Editors.BrightSkyControls
             if (EditedObject == null)
             {
                 return string.Empty;
+            }
+
+            if (GetPropertyOwner() is Array)
+            {
+                // The property holding the array describes its elements.
+                return GetProperty(EditedObject, PropertyPath.Split('.')[0]).Description;
             }
 
             return GetProperty().Description;

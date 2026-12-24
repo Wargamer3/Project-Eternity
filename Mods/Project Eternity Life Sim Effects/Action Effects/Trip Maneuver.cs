@@ -7,12 +7,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private readonly string TripTraitPath;
         private readonly string FlankingTripTraitPath;
+        // How much farther than the weapon the Trip reaches, as a lunge.
+        private readonly int ReachBonusFeet;
 
         public TripManeuver(string TripTraitPath, string FlankingTripTraitPath)
+            : this(TripTraitPath, FlankingTripTraitPath, 0)
+        {
+        }
+
+        public TripManeuver(string TripTraitPath, string FlankingTripTraitPath, int ReachBonusFeet)
             : base(true, false, false, false, ManeuverMotion.Trip)
         {
             this.TripTraitPath = TripTraitPath;
             this.FlankingTripTraitPath = FlankingTripTraitPath;
+            this.ReachBonusFeet = ReachBonusFeet;
         }
 
         public override bool CanUse(PlayerCharacter Character)
@@ -51,7 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, Penalty, DC);
             if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
             {
-                KnockDown(Target, Degree == StrikeDegree.CriticalSuccess);
+                KnockDown(Character, Target, Degree == StrikeDegree.CriticalSuccess);
             }
             else if (Degree == StrikeDegree.CriticalFailure)
             {
@@ -70,9 +78,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // What a Trip that succeeded does to its target.
-        public static void KnockDown(PlayerCharacter Target, bool IsCritical)
+        public static void KnockDown(PlayerCharacter TripUser, PlayerCharacter Target, bool IsCritical)
         {
-            Target.Combat.Prone = true;
+            Target.Combat.KnockProne(TripUser);
             if (IsCritical)
             {
                 LifeSimCombatOperations.ApplyDamage(Target, "Bludgeoning", RandomHelper.Next(6) + 1);
@@ -99,7 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (CombatFrame.Distance(Character, Target) > OverworldEncounter.GetMeleeReachUnits(Character, Target, Weapon))
+            if (!AthleticsManeuverRules.IsWithinReach(Character, Target, Weapon, ReachBonusFeet))
             {
                 return false;
             }

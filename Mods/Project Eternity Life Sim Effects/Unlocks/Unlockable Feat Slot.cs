@@ -64,13 +64,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                string Label = OfferedFeat.Name;
-                if (OfferedFeat.ListActiveSkill.Count == 0 && OfferedFeat.ListUnlockable.Count == 0)
-                {
-                    Label += " (placeholder)";
-                }
-
-                FeatChoice.ListOption.Add(new LevelUpChoiceOption(OfferedFeat.RelativePath, Label));
+                FeatChoice.ListOption.Add(new LevelUpChoiceOption(OfferedFeat.RelativePath, FeatOptionLabel.GetLabel(OfferedFeat)));
                 if (OfferedFeat.RelativePath == Selection)
                 {
                     SelectedFeat = OfferedFeat;

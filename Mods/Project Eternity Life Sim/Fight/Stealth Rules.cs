@@ -74,10 +74,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return EncounterSight.GetConcealmentDifficulty(Fight, Observer, Creature, false, true) >= EncounterSight.ConcealedDifficulty;
         }
 
-        // True when the creature has cover or greater cover against the observer or is concealed from it: what Hide needs, and what keeps it hidden.
+        // True when the creature has cover or greater cover against the observer, is concealed from it or blends in the wild: what Hide needs, and what keeps it hidden.
         public static bool CanHideFrom(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
         {
-            return GetCoverBonus(Fight, Observer, Creature) > 0 || IsConcealedFrom(Fight, Observer, Creature);
+            return Creature.Combat.WildSkills.CanHideAnywhere() || GetCoverBonus(Fight, Observer, Creature) > 0 || IsConcealedFrom(Fight, Observer, Creature);
         }
     }
 }

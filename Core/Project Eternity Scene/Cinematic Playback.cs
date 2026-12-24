@@ -1600,7 +1600,7 @@ namespace ProjectEternity.Core.Scene
             }
 
             View = Matrix.CreateLookAt(Eye, LookAt, CameraUp);
-            Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(Math.Clamp(CameraPose.FieldOfView, 10, 120)), Canvas.Width / (float)Canvas.Height, NearPlane, FarPlane);
+            Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(Math.Clamp(CameraPose.FieldOfView, 1, 120)), Canvas.Width / (float)Canvas.Height, NearPlane, FarPlane);
         }
 
         /// <summary>

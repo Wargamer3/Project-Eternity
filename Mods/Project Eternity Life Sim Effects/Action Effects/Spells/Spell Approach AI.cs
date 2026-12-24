@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static PlayerCharacter GetApproachedFoeAI(PlayerCharacter SpellUser, PlayerCharacter AimTarget, LifeSimSpellCastContext SpellCastContext)
         {
-            PlayerCharacter Foe = GetFoeAI(SpellUser, AimTarget);
+            PlayerCharacter Foe = GetFoeAI(SpellUser, AimTarget, SpellCastContext);
             Vector3 Arrival;
             if (Foe == null || !GetArrivalAI(SpellUser, Foe, SpellCastContext, out Arrival))
             {
@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static List<PlayerCharacter> GetLandingTargetsAI(CastableSpell SpellToCast, Skirmish Fight, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext)
         {
-            PlayerCharacter Foe = GetFoeAI(SpellToCast.SpellUser, ListTarget[0]);
+            PlayerCharacter Foe = GetFoeAI(SpellToCast.SpellUser, ListTarget[0], SpellCastContext);
             Vector3 Arrival;
             if (Foe == null || !GetArrivalAI(SpellToCast.SpellUser, Foe, SpellCastContext, out Arrival))
             {
@@ -45,14 +45,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SpellToCast.CreateAimedAt(Arrival).GetAffectedCreatures(Fight, ListTarget, SpellCastContext);
         }
 
-        private static PlayerCharacter GetFoeAI(PlayerCharacter SpellUser, PlayerCharacter AimTarget)
+        private static PlayerCharacter GetFoeAI(PlayerCharacter SpellUser, PlayerCharacter AimTarget, LifeSimSpellCastContext SpellCastContext)
         {
             if (AimTarget != null && SpellUser.Combat.CombatEncounter.Fight.Relations.IsHostile(SpellUser, AimTarget))
             {
                 return AimTarget;
             }
 
-            return ApproachAI.GetTarget(SpellUser);
+            PlayerCharacter LeftCreature = null;
+            foreach (GrantedMoveRules MadeMove in SpellCastContext.ListGrantedMove)
+            {
+                if (MadeMove.LeftCreature != null)
+                {
+                    LeftCreature = MadeMove.LeftCreature;
+                }
+            }
+
+            return ApproachAI.GetTargetBesides(SpellUser, LeftCreature);
         }
 
         // The nearest free space beside the foe, when the moves reach it.

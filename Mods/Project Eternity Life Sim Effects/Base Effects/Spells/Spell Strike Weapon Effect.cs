@@ -5,8 +5,8 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What the weapon of the last Strike the spell has its user make must be: one of the two it wields, one with a trait, one that takes that many actions to reload. Runs at
-    // the Spell Cast moment, after the Strike.
+    // What the weapon of the last Strike the spell has its user make must be: one of the two it wields, one with a trait or from a group, one that takes that many actions to
+    // reload, and how much farther it reaches. Runs at the Spell Cast moment, after the Strike.
     public sealed class SpellStrikeWeaponEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Spell Strike Weapon";
@@ -16,6 +16,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int _MinimumReload = 0;
         private int _MaximumReload = -1;
         private bool _NeedsEarlierReload = false;
+        private string _WeaponGroups = "";
+        private int _ReachBonusFeet = 0;
 
         public SpellStrikeWeaponEffect()
             : base(Name, false)
@@ -34,6 +36,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _MinimumReload = BR.ReadInt32();
             _MaximumReload = BR.ReadInt32();
             _NeedsEarlierReload = BR.ReadBoolean();
+            _WeaponGroups = BR.ReadString();
+            _ReachBonusFeet = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -43,6 +47,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_MinimumReload);
             BW.Write(_MaximumReload);
             BW.Write(_NeedsEarlierReload);
+            BW.Write(_WeaponGroups);
+            BW.Write(_ReachBonusFeet);
         }
 
         public override bool CanActivate()
@@ -62,6 +68,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LastStrikeRules.PairedWeapon = _PairedWeapon;
             LastStrikeRules.MinimumReload = _MinimumReload;
             LastStrikeRules.NeedsEarlierReload = _NeedsEarlierReload;
+            LastStrikeRules.ReachBonusFeet = _ReachBonusFeet;
             if (_MaximumReload >= 0)
             {
                 LastStrikeRules.MaximumReload = _MaximumReload;
@@ -70,6 +77,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (_WeaponTraitPaths.Length > 0)
             {
                 LastStrikeRules.ListWeaponTraitPath.AddRange(_WeaponTraitPaths.Split('|'));
+            }
+
+            if (_WeaponGroups.Length > 0)
+            {
+                LastStrikeRules.ListWeaponGroup.AddRange(_WeaponGroups.Split('|'));
             }
 
             return "Limits the weapon of a Strike";
@@ -83,6 +95,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._MinimumReload = _MinimumReload;
             NewEffect._MaximumReload = _MaximumReload;
             NewEffect._NeedsEarlierReload = _NeedsEarlierReload;
+            NewEffect._WeaponGroups = _WeaponGroups;
+            NewEffect._ReachBonusFeet = _ReachBonusFeet;
             return NewEffect;
         }
 
@@ -94,6 +108,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _MinimumReload = CopyEffect._MinimumReload;
             _MaximumReload = CopyEffect._MaximumReload;
             _NeedsEarlierReload = CopyEffect._NeedsEarlierReload;
+            _WeaponGroups = CopyEffect._WeaponGroups;
+            _ReachBonusFeet = CopyEffect._ReachBonusFeet;
         }
 
         #region Properties
@@ -125,6 +141,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _WeaponTraitPaths = value;
+            }
+        }
+
+        [Category("Weapon")]
+        [Description("Groups the weapon can be from, separated by |, as Spear|Polearm. With traits too, one of the traits or one of the groups is enough. Empty for any weapon.")]
+        [DefaultValue("")]
+        public string WeaponGroups
+        {
+            get
+            {
+                return _WeaponGroups;
+            }
+            set
+            {
+                _WeaponGroups = value;
+            }
+        }
+
+        [Category("Reach")]
+        [Description("How much farther than its weapon a melee Strike reaches, in feet, as a lunge.")]
+        [DefaultValue(0)]
+        public int ReachBonusFeet
+        {
+            get
+            {
+                return _ReachBonusFeet;
+            }
+            set
+            {
+                _ReachBonusFeet = value;
             }
         }
 

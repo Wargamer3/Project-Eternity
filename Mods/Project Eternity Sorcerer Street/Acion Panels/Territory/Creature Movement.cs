@@ -139,6 +139,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             List<TerrainSorcererStreet> ListMovementDestination = new List<TerrainSorcererStreet>();
             ListMovementDestination.AddRange(Map.GetTerritoriesWithinCreatureMovementRange(SourceTerritory, 1, Abilities.MoveDistance));
             AddFreeTravelDestinations(Map, SourceTerritory, Abilities, ListMovementDestination);
+            if (Abilities.TravelsToMismatchedCreatures)
+            {
+                AddMismatchedCreatureDestinations(Map, SourceTerritory, ListMovementDestination);
+            }
+
 
             bool CanInvade = !Map.IsOnlineClient && Map.OnlineServer == null;
             List<TerrainSorcererStreet> ListDestination = new List<TerrainSorcererStreet>();
@@ -212,6 +217,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private static void AddMismatchedCreatureDestinations(SorcererStreetMap Map, TerrainSorcererStreet SourceTerritory, List<TerrainSorcererStreet> ListDestination)
+        {
+            foreach (TerrainSorcererStreet AreaTerritory in Map.GetTerrainArea(SourceTerritory).ListTerrainInArea)
+            {
+                if (AreaTerritory.DefendingCreature == null || ListDestination.Contains(AreaTerritory))
+                {
+                    continue;
+                }
+
+                CardAbilities DefenderAbilities = AreaTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+                if (!BattleTerrainBonuses.HasMatchingElement(DefenderAbilities, Map.TerrainHolder.ListTerrainType[AreaTerritory.TerrainTypeIndex]))
+                {
+                    ListDestination.Add(AreaTerritory);
+                }
+            }
+        }
+
         private static bool IsLegalTerritoryDestination(Player CreatureOwner, TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory, bool CanInvade)
         {
             if (DestinationTerritory == SourceTerritory || !(DestinationTerritory is ElementalTerrain))
@@ -224,7 +246,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return true;
             }
 
-            return CanInvade && DestinationTerritory.CanBeInvadedBy(CreatureOwner);
+            return CanInvade && DestinationTerritory.CanBeInvadedBy(CreatureOwner)
+                && !DestinationTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).MovedInvaderProtection;
         }
 
         public static void MoveTerritoryCreature(SorcererStreetMap Map, Player CreatureOwner, TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory)

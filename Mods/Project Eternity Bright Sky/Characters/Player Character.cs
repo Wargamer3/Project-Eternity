@@ -865,6 +865,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The model and the motions of another file of the same character, which keeps its own numbers.
+        /// </summary>
+        public void TakeMoves(PlayerCharacter Moves)
+        {
+            _ModelPath = Moves._ModelPath;
+            _ListMotion = Moves._ListMotion;
+            _ListMotionName = Moves._ListMotionName;
+            _ListEntryObject = Moves._ListEntryObject;
+            _ListSoundCue = Moves._ListSoundCue;
+        }
+
+        /// <summary>
         /// The key frames of a motion of the character's model, or null when its KEY lines do not reach it.
         /// </summary>
         public MonsterMotion GetMotion(int Motion)

@@ -41,6 +41,8 @@ cbuffer Material
     float4 OverMaskChannel;
     float4 OverMaskUv;
     float4 OverReflectionMaskChannel;
+    // x: 1 when the colour of the second layer says how much it reflects, after y is added to it.
+    float4 OverReflectionShift;
     float4 OverReflectivity;
     // 1 when the reflection of the second layer takes the place of the one of the first, 0 when it adds to it.
     float4 OverReplaces;
@@ -63,6 +65,8 @@ cbuffer Material
     float4 Shininess;
     float4 StandingShadowChannel;
     float4 StandingShadowColor;
+    // Added to what the picture says.
+    float4 StandingShadowShift;
     float4 StandingShadowUv;
 };
 
@@ -89,7 +93,8 @@ LayeredSurface ReadSurface(PixelInput Input, float3 Normal, float OverShare)
 
     float3 Color = (tex2D(ColorSampler, Input.FirstUv.xy).rgb + ColorOffset.x) * ColorScale.rgb;
     Color *= tex2D(ColorDetailSampler, ReadUv(Input, ColorDetailUv.x)).rgb + ColorDetailOffset.x;
-    Surface.Color = lerp(Color, tex2D(OverSampler, ReadUv(Input, OverUv.x)).rgb * OverColor.rgb, OverShare);
+    float3 OverPicture = tex2D(OverSampler, ReadUv(Input, OverUv.x)).rgb;
+    Surface.Color = lerp(Color, OverPicture * OverColor.rgb, OverShare);
 
     float3 View = GetView(Input);
     Surface.Reflected = reflect(View, Normal);
@@ -97,7 +102,8 @@ LayeredSurface ReadSurface(PixelInput Input, float3 Normal, float OverShare)
     float4 MaskPicture = tex2D(ReflectionMaskSampler, ReadUv(Input, ReflectionMaskUv.x));
     float Mask = dot(MaskPicture, ReflectionMaskChannel);
     float3 Share = lerp(Mask * ReflectionMaskRange.x + ReflectionMaskRange.y, MaskPicture.rgb, ReflectionMaskColored.x) * Reflectivity.rgb;
-    float OverMask = dot(tex2D(OverReflectionMaskSampler, Input.FirstUv.xy), OverReflectionMaskChannel);
+    float3 OverMask = dot(tex2D(OverReflectionMaskSampler, Input.FirstUv.xy), OverReflectionMaskChannel);
+    OverMask = lerp(OverMask, OverPicture + OverReflectionShift.y, OverReflectionShift.x);
     Share = Share * (1 - OverShare * OverReplaces.x) + OverReflectivity.rgb * OverMask * OverShare;
     float Fresnel = saturate(lerp(FresnelBias.x, 1, pow(max(1 - saturate(abs(dot(View, Normal))), 0.0001), FresnelPower.x)));
     Surface.Reflection = Reflection.rgb * ReflectionColor.rgb * (1 + Mask * ReflectionGain.x);
@@ -109,7 +115,7 @@ LayeredSurface ReadSurface(PixelInput Input, float3 Normal, float OverShare)
     Surface.LitShare = 1 - (1 - ReadLitShare(Input.WorldPosition.xyz, FlatNormal)) * FacingShare;
     // The shadow of a character does not add to the one that is already there.
     float Shadow = (1 - Surface.LitShare) * ShadowDarkness.y;
-    float StandingShadow = dot(tex2D(StandingShadowSampler, ReadUv(Input, StandingShadowUv.x)), StandingShadowChannel);
+    float StandingShadow = dot(tex2D(StandingShadowSampler, ReadUv(Input, StandingShadowUv.x)), StandingShadowChannel) + StandingShadowShift.x;
     Surface.ShadowTint = 1 + max(StandingShadow, Shadow) * (StandingShadowColor.rgb - 1);
     return Surface;
 }

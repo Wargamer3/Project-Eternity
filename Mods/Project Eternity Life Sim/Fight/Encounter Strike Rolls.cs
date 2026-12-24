@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ActionStart = new EncounterActionStart(Fight, StrikeAction);
             Stage = Stages.StartAction;
             OverworldEncounter Encounter = Context.Attacker.Combat.CombatEncounter;
-            if (Context.Ranged && Encounter != null)
+            if (Context.Ranged && Encounter != null && Context.Attacker.Combat.GivesOpeningWithShots())
             {
                 WatcherReactions = new EncounterWatcherReactions(Encounter, Context.Attacker, EncounterWatcherReactions.Openings.RangedAttack);
             }
@@ -119,6 +119,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Stage == Stages.RollAttack)
             {
+                Fight.Strikes.AddStatusPenalties(Context, StrikeAction);
                 if (Fight.Strikes.RollStrikeAttack(Context))
                 {
                     if (Context.Degree < StrikeDegree.Success && !Context.FailsCritically)
@@ -247,7 +248,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             WouldHitReactionOffer = new EncounterAttackReactionOffer(Fight, Context.Attacker, Context.Target, true, Context.Ranged, Context.Roll, Context.Attack.Name,
-                Degree, LifeSimRequirement.TargetedAttackWouldHitRequirementName, Context.Reactions);
+                Degree, LifeSimRequirement.TargetedAttackWouldHitRequirementName, Context.Reactions, null, Fight.Strikes.GetArmorThatHelps(Context));
             Stage = Stages.OfferWouldHitReactions;
         }
 

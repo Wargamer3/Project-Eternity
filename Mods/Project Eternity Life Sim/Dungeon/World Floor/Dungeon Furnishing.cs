@@ -47,6 +47,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StairsUp = CreateFurniture(DungeonStairs.UpName, UpCell, GetUseDirection(UpCell).ToVector2());
             }
 
+            StairsUp.Model = Plan.GetTheme(UpCell).StairsUpModel;
+
             if (DownCell != null)
             {
                 // These are taken from their top step, which is their back.

@@ -10,18 +10,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class DamageReactions
     {
         public readonly List<DamageProtection> ListProtection;
+        // The shields raised against the damage, one for each creature a shield covers.
+        private readonly List<ShieldCover> ListShieldCover;
         // What the reactions do once the damage is dealt, as an attack made at once with a stored charge, for the game to play in order.
         public readonly List<EncounterSequence> ListFollowUpSequence;
         // What each type of the damage left each creature after its resistances, for the reactions to the damage it took.
         private readonly Dictionary<PlayerCharacter, Dictionary<string, int>> DicDamageByTypeByCreature;
+        // How the defenses of each creature changed the damage, until the log tells it.
+        private readonly Dictionary<PlayerCharacter, HitDefenses> DicDefensesByCreature;
         // The hurts the damage started, taken with the reactions to them: what follows the damage waits for them.
         private readonly List<EncounterHurt> ListStartedHurt;
 
         public DamageReactions()
         {
             ListProtection = new List<DamageProtection>();
+            ListShieldCover = new List<ShieldCover>();
             ListFollowUpSequence = new List<EncounterSequence>();
             DicDamageByTypeByCreature = new Dictionary<PlayerCharacter, Dictionary<string, int>>();
+            DicDefensesByCreature = new Dictionary<PlayerCharacter, HitDefenses>();
             ListStartedHurt = new List<EncounterHurt>();
         }
 
@@ -60,6 +66,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Resistance;
+        }
+
+        // The resistances the reactions give the creature against this effect join its own.
+        public void AddResistances(PlayerCharacter Creature, HitDefenses Defenses)
+        {
+            foreach (DamageProtection ActiveProtection in ListProtection)
+            {
+                if (ActiveProtection.Creature == Creature)
+                {
+                    Defenses.AddResistance(ActiveProtection.DamageTypes, ActiveProtection.Resistance);
+                }
+            }
+        }
+
+        // The defenses that counted against the damage, kept for the log (ReportDefenses).
+        public void RecordDefenses(PlayerCharacter Creature, HitDefenses Defenses)
+        {
+            DicDefensesByCreature[Creature] = Defenses;
+        }
+
+        // Tells once in the log of the fight how the defenses of the creature changed the damage.
+        public void ReportDefenses(Skirmish Fight, PlayerCharacter Creature)
+        {
+            HitDefenses Defenses;
+            if (!DicDefensesByCreature.Remove(Creature, out Defenses))
+            {
+                return;
+            }
+
+            CombatLogLine DefenseLine = Defenses.CreateLogLine();
+            if (DefenseLine != null)
+            {
+                Fight.ReportOutcome(DefenseLine);
+            }
         }
 
         // True when a reaction has the creature ignore the precision damage of this effect.
@@ -114,6 +154,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return new Dictionary<string, int>();
+        }
+
+        // The blocker uses Shield Block for the creature, itself or another one. A shield covers a creature once.
+        public void AddShieldCover(PlayerCharacter Blocker, PlayerCharacter CoveredCreature)
+        {
+            foreach (ShieldCover ActiveCover in ListShieldCover)
+            {
+                if (ActiveCover.Blocker == Blocker && ActiveCover.CoveredCreature == CoveredCreature)
+                {
+                    return;
+                }
+            }
+
+            ListShieldCover.Add(new ShieldCover(Blocker, CoveredCreature));
+        }
+
+        // True when the creature uses Shield Block against the damage, for itself or another one.
+        public bool IsBlockedBy(PlayerCharacter Blocker)
+        {
+            foreach (ShieldCover ActiveCover in ListShieldCover)
+            {
+                if (ActiveCover.Blocker == Blocker)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The creature's damage once it got through its resistances, less what the shields that cover it prevent (ShieldBlock). Returns what the creature still takes.
+        public int BlockDamage(Skirmish Fight, PlayerCharacter Creature, int Damage, PlayerCharacter Attacker, BlockedHit Hit)
+        {
+            foreach (ShieldCover ActiveCover in ListShieldCover)
+            {
+                if (ActiveCover.CoveredCreature == Creature)
+                {
+                    Damage = ShieldBlock.Block(Fight, ActiveCover, Attacker, Damage, Hit);
+                }
+            }
+
+            return Damage;
         }
 
         // The creature's damage once it got through its resistances, less the highest reduction the reactions give it. Returns what the creature still takes.

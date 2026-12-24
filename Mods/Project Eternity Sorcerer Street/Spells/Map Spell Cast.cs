@@ -86,9 +86,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (SpellCanBeCast)
             {
                 Source.PayCosts(Map, CastingCost, ArrayCardToDiscard);
-                Params.GlobalSpellContext = TargetSpellContext;
-                RememberHostileSpellAI();
-                ExecuteSpell();
+                if (TargetSpellContext.HandSpell != null && SpellUser.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).LosesNextSpell)
+                {
+                    SpellUser.Enchant = null;
+                    SpellUser.ClearAbilities();
+                }
+                else
+                {
+                    Params.GlobalSpellContext = TargetSpellContext;
+                    RememberHostileSpellAI();
+                    ExecuteSpell();
+                }
                 Source.FinishCast(Map);
             }
 
@@ -137,6 +145,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             return TargetCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TargetProtection
                 && !TargetCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+        }
+
+        public static bool IsProtectedFromTargetingSpells(Player TargetPlayer, ManualSkill Spell)
+        {
+            return TargetPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TargetProtection && !EnchantHelper.RemovesEnchantments(Spell);
         }
 
         public static bool MeetsSpellRequirements(SorcererStreetMap Map, ManualSkill Spell, SpellActivationContext SpellContext)

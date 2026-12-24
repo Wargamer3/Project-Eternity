@@ -262,6 +262,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string RequestedType;
         // The attacker threw the weapon.
         public bool IsThrown;
+        // The weapon it threw flies back once the Strike is over, as far as its range increment.
+        public bool WeaponRebounds;
         // It fires every barrel of its weapon at once.
         public bool FiresAllBarrels;
         // The types a versatile weapon can deal instead of its usual one.
@@ -287,6 +289,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int IgnoreCircumstance;
         public int SaveDifficulty;
         public bool HoldPenalty;
+        // The Strike doesn't count toward the multiple attack penalty when it fails without critically failing.
+        public bool HoldsPenaltyOnFailure;
         public string Save = "";
         public string Activity = "";
         public int ActivityActionCost;
@@ -305,6 +309,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int LastUnpenalizedIncrement = 1;
         // The attacker hadn't attacked the target since its turn started (RoundStrikes).
         public bool IsFirstAttackOnTarget;
+        // The attack roll made the hit critical by itself, not a rule that turns a hit into a critical one.
+        public bool IsCriticalByRoll;
         // The attack ignores the concealment of its target, and one its attacker sees as concealed when it is invisible.
         public bool IgnoresConcealment;
         public bool SeesInvisibleAsConcealed;
@@ -328,6 +334,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public SpellOutcomeRules SpellOutcome;
         // Its damage comes from a spell, which a resistance against spells counts for.
         public bool DealsSpellDamage;
+        // Its damage is only the splash of another attack.
+        public bool DealsSplashDamage;
+        // The target is immune to critical hits: one deals it normal damage.
+        public bool TargetIgnoresCriticalHits;
 
         public StrikeRoll()
         {
@@ -470,6 +480,97 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             return false;
+        }
+
+        // What the weapon or the spell is made of, as silver, and the kind of the weapon, as Axe Weapons.
+        public List<string> GetMaterials()
+        {
+            List<string> ListMaterial = new List<string>();
+            if (ListStrikeMaterial != null)
+            {
+                ListMaterial.AddRange(ListStrikeMaterial);
+            }
+
+            if (Weapon != null)
+            {
+                ListMaterial.Add(Weapon.WeaponGroup + " Weapons");
+            }
+
+            return ListMaterial;
+        }
+
+        // What the whole damage is besides its types, by the names the defenses of a creature have for it: magical or not, a spell's, an area's, a splash's or a critical
+        // hit's, and the traits of the spell or the weapon, as Holy or Ghost Touch.
+        public List<string> GetDamageTraits()
+        {
+            List<string> ListDamageTrait = new List<string>();
+            foreach (string SpellTraitPath in ListSpellTraitPath)
+            {
+                AddDamageTrait(ListDamageTrait, SaveEffect.GetTraitName(SpellTraitPath));
+            }
+
+            foreach (Trait AddedTrait in ListAddedTrait)
+            {
+                AddDamageTrait(ListDamageTrait, SaveEffect.GetTraitName(AddedTrait.AssetPath));
+            }
+
+            if (Weapon != null && Weapon.ListTraitsRelativePath != null)
+            {
+                foreach (string WeaponTraitPath in Weapon.ListTraitsRelativePath)
+                {
+                    AddDamageTrait(ListDamageTrait, SaveEffect.GetTraitName(WeaponTraitPath.Replace('\\', '/')));
+                }
+            }
+
+            if (IsMagical || DealsSpellDamage || DamageTypeGroups.HasTrait(ListDamageTrait, DamageTypeGroups.Magical))
+            {
+                AddDamageTrait(ListDamageTrait, DamageTypeGroups.Magical);
+            }
+            else
+            {
+                AddDamageTrait(ListDamageTrait, DamageTypeGroups.NonmagicalAttacks);
+            }
+
+            if (DealsSpellDamage)
+            {
+                AddDamageTrait(ListDamageTrait, DamageTypeGroups.Spells);
+                if (SaveEffect.HasTraitName(ListSpellTraitPath, "Nonlethal"))
+                {
+                    AddDamageTrait(ListDamageTrait, DamageTypeGroups.NonlethalAttacks);
+                }
+            }
+
+            if (SpellOutcome.Area != null || SpellOutcome.DealsAreaDamage)
+            {
+                AddDamageTrait(ListDamageTrait, DamageTypeGroups.AreaDamage);
+            }
+
+            if (DealsSplashDamage || SplashDamage > 0)
+            {
+                AddDamageTrait(ListDamageTrait, DamageTypeGroups.SplashDamage);
+            }
+
+            if (Critical)
+            {
+                AddDamageTrait(ListDamageTrait, DamageTypeGroups.CriticalHits);
+            }
+
+            return ListDamageTrait;
+        }
+
+        // The defenses against a type of damage count for its type alone, not for a trait of the same name.
+        private static void AddDamageTrait(List<string> ListDamageTrait, string TraitName)
+        {
+            if (!DamageTypeGroups.IsDamageType(TraitName) && !DamageTypeGroups.HasTrait(ListDamageTrait, TraitName))
+            {
+                ListDamageTrait.Add(TraitName);
+            }
+        }
+
+        // True when the damage of the hit is doubled, as on a critical hit.
+        public bool DoublesDamage()
+        {
+            return Critical && !TargetIgnoresCriticalHits;
         }
 
         // The degree of the attack roll against the Armor Class.

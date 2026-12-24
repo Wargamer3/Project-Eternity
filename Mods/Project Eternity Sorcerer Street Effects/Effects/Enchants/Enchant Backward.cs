@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.ComponentModel;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
 
@@ -8,6 +9,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class EnchantBackwardEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Backward";
+
+        private string _LifetimeType = SkillEffect.LifetimeTypeTurns;
 
         public EnchantBackwardEffect()
             : base(Name, false)
@@ -21,10 +24,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            _LifetimeType = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(_LifetimeType);
         }
 
         public override bool CanActivate()
@@ -47,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override string DoExecuteSorcererStreetEffect()
         {
             BackwardEffect NewBackwardEffect = new BackwardEffect(Params);
-            NewBackwardEffect.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
+            NewBackwardEffect.Lifetime[0].LifetimeType = _LifetimeType;
             NewBackwardEffect.Lifetime[0].LifetimeTypeValue = 1;
             Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewBackwardEffect, IconHolder.Icons.sprPlayerMovement);
             return "Backward";
@@ -56,13 +61,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override BaseEffect DoCopy()
         {
             EnchantBackwardEffect NewEffect = new EnchantBackwardEffect(Params);
-
+            NewEffect.DoCopyMembers(this);
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            EnchantBackwardEffect SourceEffect = (EnchantBackwardEffect)Copy;
+            _LifetimeType = SourceEffect._LifetimeType;
         }
+
+        #region Properties
+
+        [Category("Enchant")]
+        [Description("How the rounds are counted: Turns counts the current turn, Next Move starts at the next turn of the player.")]
+        [DefaultValue(SkillEffect.LifetimeTypeTurns)]
+        public string LifetimeType
+        {
+            get
+            {
+                return _LifetimeType;
+            }
+            set
+            {
+                _LifetimeType = value;
+            }
+        }
+
+        #endregion
     }
 
     public sealed class BackwardEffect : SorcererStreetEffect

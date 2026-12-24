@@ -103,7 +103,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 UpdateTurnEnchants(Map);
             }
-            while (Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex < 0 || ShrinePlayerEnchantment.IsImprisoned(Map.ListPlayer[Map.ActivePlayerIndex]));
+            while (Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex < 0 || SkipsTurn(Map.ListPlayer[Map.ActivePlayerIndex]));
 
             ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
             Map.ListPassedTerrain.Clear();
@@ -114,6 +114,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActiveMutator.StartPlayerTurn(Map.ActivePlayerIndex);
             }
             SorcererStreetAudio.PlayTurnStart(Map);
+        }
+
+        private static bool SkipsTurn(Player NextPlayer)
+        {
+            Player.PlayerAbilities NextPlayerAbilities = NextPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            return NextPlayerAbilities.Imprisoned || NextPlayerAbilities.SkipsTurns;
         }
 
         public static void UpdateTurnEnchants(SorcererStreetMap Map)

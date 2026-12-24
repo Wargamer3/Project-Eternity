@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class PhotoCamera
     {
-        private enum Steps { Closed, Aim, Shutter, AfterShot }
+        private enum Steps { Closed, LookRound, Aim, Shutter, AfterShot }
 
         /// <summary>
         /// The photo menu the player asks for while aiming.
@@ -80,6 +80,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The eye alone, without Max's camera (R2).
+        /// </summary>
+        public bool IsLookingRound
+        {
+            get
+            {
+                return Step == Steps.LookRound;
+            }
+        }
+
         public bool IsPictureNeeded
         {
             get
@@ -118,7 +129,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Open(float Facing)
         {
+            LookRound(Facing);
             Step = Steps.Aim;
+        }
+
+        /// <summary>
+        /// Anyone's eye, with nothing in the hands.
+        /// </summary>
+        public void LookRound(float Facing)
+        {
+            Step = Steps.LookRound;
             Turn = Facing;
             Tilt = 0f;
             Zoom = 0f;
@@ -146,13 +166,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// One tick of the eye: the sticks go from -1 to 1, right and down being positive.
+        /// One tick of the eye: the sticks go from -1 to 1, right and down being positive. As in the game's Options, the stick pushed up looks down
+        /// unless it is reversed.
         /// </summary>
-        public void Look(Vector3 PlayerPosition, float StickX, float StickY, float ZoomStick)
+        public void Look(Vector3 PlayerPosition, float StickX, float StickY, bool IsPitchReversed, float ZoomStick)
         {
+            float TiltStick = -StickY;
+            if (IsPitchReversed)
+            {
+                TiltStick = StickY;
+            }
+
             Position = PlayerPosition + new Vector3(0f, EyeHeight, 0f);
             Turn = MathHelper.WrapAngle(Turn - StickX * LookSpeed);
-            Tilt = MathHelper.Clamp(Tilt + StickY * LookSpeed, MinimumTilt, MaximumTilt);
+            Tilt = MathHelper.Clamp(Tilt + TiltStick * LookSpeed, MinimumTilt, MaximumTilt);
             if (Step == Steps.Aim)
             {
                 Zoom = MathHelper.Clamp(Zoom + ZoomStick * ZoomSpeed, -MaximumZoom, MaximumZoom);

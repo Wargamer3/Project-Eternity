@@ -90,7 +90,7 @@ namespace ProjectEternity.Editors.SceneEditor
             Matrix Tilt = Matrix.CreateFromAxisAngle(Forward, MathHelper.ToRadians(ShownPose.Roll));
             Vector2 MousePath = Mouse - StartMouse;
             Vector3 PicturePath = Vector3.TransformNormal(Right, Tilt) * MousePath.X - Vector3.TransformNormal(Up, Tilt) * MousePath.Y;
-            float PixelSize = Convert.ToSingle(2 * Math.Tan(MathHelper.ToRadians(Math.Clamp(ShownPose.FieldOfView, 10, 120)) / 2) / CanvasHeight);
+            float PixelSize = Convert.ToSingle(2 * Math.Tan(MathHelper.ToRadians(Math.Clamp(ShownPose.FieldOfView, 1, 120)) / 2) / CanvasHeight);
             float PathRight = Vector3.Dot(PicturePath, Right);
             float PathUp = Vector3.Dot(PicturePath, Up);
             _Position = StartPosition;

@@ -114,13 +114,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DamageDealt = Math.Max(0, Defender.DamageReceived);
             Defender.ReceiveDamage(Defender.DamageReceived);
             Defender.AttackDamageReceived += DamageDealt;
+            CardAbilities AttackerAbilities = Attacker.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle);
+            if (!AttackerAbilities.ScrollAttack)
+            {
+                Defender.NormalAttackDamageReceived += DamageDealt;
+            }
+
             if (Attacker.DamageReflectedByOpponent > 0)
             {
                 Attacker.ReceiveDamage(Attacker.DamageReflectedByOpponent);
                 Attacker.AttackDamageReceived += Attacker.DamageReflectedByOpponent;
             }
 
-            CardAbilities AttackerAbilities = Attacker.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle);
             if (Attacker.FinalHP > 0 && AttackerAbilities.SelfDamageAfterHitPercent > 0 && !AttackerAbilities.ScrollAttack && (AttackerAbilities.SelfDamageAfterHitSource == null
                 || AttackerAbilities.SelfDamageAfterHitSource == Attacker.Creature.Enchant))
             {

@@ -124,6 +124,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         /// </summary>
         private static readonly string[] ArrayCostumeModelStart = { "mainchr/c01_base2.chr__c01b.mds", "mainchr/c02_base0.chr__c02a.mds" };
         private const string RidepodDriverFrame = "joint2";
+        private const int LateDriverOffset = 10;
         private const string RidepodCapFrame = "hat";
 
         /// <summary>
@@ -345,6 +346,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const string HelpMenuPackPath = "menu/1/manual1.pac";
         private const string OptionMenuPackPath = "menu/1/op1.pac";
         private const string OptionMenuPictureMember = "option.img";
+        private const string ClothesMenuPicturePath = "menu/1/fukusel.img";
         private const string WorldMapScriptPath = "menu/1/" + BrightSky2Content.WorldMapScriptName;
         private const string WorldMapPackStart = "menu/1/wmap";
         private const string WorldMapPackEnd = ".pac";
@@ -369,6 +371,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private static readonly string[] ArrayInventionSoundBankPath = { "snd2/sp/SP_003.snd", "snd2/sp/SP_008.snd", "snd2/sp/SP_009.snd", "snd2/sp/SP_001.snd" };
         private static readonly string[] ArrayFishingSoundBankPath = { "snd2/mon/EN_901.snd", "snd2/sp/SP_006.snd" };
         private const string TitlePictureBankPath = "title/title1.img";
+
+        /// <summary>
+        /// The title's own ambience, the sound of its first key (row 500 of MAP_index.txt), and the music of the menus it opens.
+        /// </summary>
+        private static readonly string[] ArrayTitleSoundBankPath = { "snd2/env/SR_600.snd", "snd2/event/EV_600_000.snd", "snd2/bgm/BG_048.snd" };
         public const string ClassChangeEffectPackPath = "menu/eff/mos_chn.chr";
         public const string ClassChangeSoundBankPath = "snd2/sp/sp_045.snd";
         private const string BuildUpEffectPackPath = "menu/eff/buildup.chr";
@@ -539,6 +546,17 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private readonly string UnpackedFolder;
         private readonly string GltfFolder;
         private readonly Encoding ShiftJis;
+
+        /// <summary>
+        /// The files the editors change, which the import can leave as they are.
+        /// </summary>
+        public readonly EditedFiles Files;
+
+        /// <summary>
+        /// The tables of the dungeon, item, shop and village editors, which come with the other files of the game.
+        /// </summary>
+        private readonly List<string> ListEditedTablePath;
+
         private readonly List<string> ListEffectName;
         private readonly List<int> ListEffectType;
         private readonly List<string> ListEffectFile;
@@ -549,7 +567,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private readonly List<string> ListSoundBankPath;
 
         /// <summary>
-        /// The model number (WEP_SPE model_no) of each weapon the import wrote, by item.
+        /// The model number (WEP_SPE model_no) of each melee weapon the import wrote for the last member, by item.
         /// </summary>
         private readonly Dictionary<int, int> DicActionCodeByItem;
 
@@ -558,7 +576,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             ArrayModelFolder = new string[] { DungeonMapFolder, "dungeon/chara", "dungeon/monster", "dungeon/eff_script", "dungeon/articles", "mainchr",
                 "dungeon/robo", "dungeon/sphida", "menu/eff", "event/dng", "event/dng_inout", "event/tbox", "effect", "item", "event/e100/e103",
                 "event/e100/e104", "event/e100/e107", "event/e100/e108", "event/e100/e110", "event/e100/e111", "event/helpreceiver", "event/e100/e101",
-                "event/e100/e102", "event/e100/e105", "event/e100/e106", "event/e100/e109", "event/e200/e201", "event/e200/e202", "event/train/steam",
+                "event/e100/e102", "event/e100/e105", "event/e100/e106", "event/e100/e109", "event/e200/e201", "event/e200/e202", BrightSky2Content.TrainPersonFolder,
                 "event/itemget_ev", "event/basic_evmot", "event/e200/e215", "event/e200/e220", "event/e200/e230", "event/e200/e235",
                 "event/e200/e240", "event/e200/e245", "event/e200/e247", "event/e200/e253", "event/e200/e255", "event/e200/e256", "event/e200/e257",
                 "event/e200/e260", "event/e600/e624", "event/e200/e203", "event/e200/e204", "event/e200/e205", "event/e200/e206",
@@ -617,6 +635,9 @@ namespace ProjectEternity.Editors.BrightSkyImport
             this.ExtractedFolder = ExtractedFolder;
             this.UnpackedFolder = UnpackedFolder;
             this.GltfFolder = GltfFolder;
+            Files = new EditedFiles();
+            ListEditedTablePath = new List<string>();
+            AddEditedTables();
             ShiftJis = System.Text.CodePagesEncodingProvider.Instance.GetEncoding(932);
             ListEffectName = new List<string>();
             ListEffectType = new List<int>();
@@ -726,15 +747,16 @@ namespace ProjectEternity.Editors.BrightSkyImport
             ListSoundBankPath.AddRange(ArrayInventionSoundBankPath);
             ListSoundBankPath.AddRange(ArraySynthesisSoundBankPath);
             ListSoundBankPath.Add(ClownSoundBankPath);
+            ListSoundBankPath.AddRange(ArrayTitleSoundBankPath);
             ListSoundBankPath.AddRange(ArrayFloorSoundBankPath);
             ListSoundBankPath.AddRange(ArrayStorySoundBankPath);
             ReadEffectTable(ArrayExecutable);
 
-            DicActionCodeByItem.Clear();
             foreach (DarkCloud2PartyMember ActiveMember in ArrayPartyMember)
             {
                 ListReport.Add(ImportPartyWeapons(ActiveMember));
                 ListReport.Add(ImportPartyMember(ActiveMember, ListDamageHit));
+                ListReport.Add(ImportWeaponMoves(ActiveMember, ListDamageHit));
             }
 
             ListReport.Add(ImportCostumes());
@@ -744,6 +766,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             ListReport.Add(ImportMonsters(ArrayExecutable, ListDamageHit));
             ListReport.Add(ImportMonsterForms(ArrayExecutable, ListDamageHit));
             ListReport.Add(ImportSparePictures());
+            ListReport.Add(ImportMovingPictures());
             ListReport.Add(ImportSwordTrail());
             ListReport.Add(ImportEffectTextures());
             ListReport.Add(ImportInterfacePictures());
@@ -812,9 +835,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
         }
 
         /// <summary>
-        /// A character of the party from the dungeon pack of its starting melee weapon: its model (its MODEL line, wearing its starting
-        /// equipment), its height (BODY_SIZE) and every KEY line as a motion, at Bright Sky's 60 ticks a second. The motions the dungeon plays
-        /// are found by their names. It moves at _SET_MOVE_SPEED's default and has no water.
+        /// A character of the party from the dungeon pack of its starting melee weapon.
         /// </summary>
         private string ImportPartyMember(DarkCloud2PartyMember Member, List<ActionHit> ListDamageHit)
         {
@@ -824,6 +845,39 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 ActionCode = 0;
             }
 
+            return ImportPartyMemberPack(Member, ActionCode, BrightSky2Content.CharactersPath + Member.Name, ListDamageHit);
+        }
+
+        /// <summary>
+        /// The same character from the pack of every other kind of melee weapon the import wrote for it, each with its own chain of blows.
+        /// </summary>
+        private string ImportWeaponMoves(DarkCloud2PartyMember Member, List<ActionHit> ListDamageHit)
+        {
+            List<int> ListActionCode = new List<int>();
+            foreach (int ActionCode in DicActionCodeByItem.Values)
+            {
+                if (ActionCode > 0 && !ListActionCode.Contains(ActionCode))
+                {
+                    ListActionCode.Add(ActionCode);
+                }
+            }
+
+            List<string> ListReport = new List<string>();
+            foreach (int ActionCode in ListActionCode)
+            {
+                ListReport.Add(ImportPartyMemberPack(Member, ActionCode, BrightSky2Content.CharactersPath + BrightSky2Content.GetWeaponMovesPath(Member.Name, ActionCode), ListDamageHit));
+            }
+
+            return string.Join(Environment.NewLine, ListReport);
+        }
+
+        /// <summary>
+        /// A character of the party from the dungeon pack of a melee weapon's model number: its model (its MODEL line, wearing its starting
+        /// equipment), its height (BODY_SIZE) and every KEY line as a motion, at Bright Sky's 60 ticks a second. The motions the dungeon plays
+        /// are found by their names. It moves at _SET_MOVE_SPEED's default and has no water.
+        /// </summary>
+        private string ImportPartyMemberPack(DarkCloud2PartyMember Member, int ActionCode, string OutputPath, List<ActionHit> ListDamageHit)
+        {
             string PackPath = Member.GetBasePackPath(ActionCode);
             string PackFilePath = Path.Combine(UnpackedFolder, PackPath);
             if (!File.Exists(PackFilePath))
@@ -959,13 +1013,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
             NewCharacter.ChargeEndMotion = NewCharacter.ChargeReleaseMotion;
             SetKeyRange(NewCharacter, NewCharacter.GuardRaiseMotion, NewCharacter.GuardLowerMotion, NewCharacter.DeathMotion);
 
-            string CharacterPath = BrightSky2Content.CharactersPath + Member.Name + PlayerCharacter.FileExtension;
-            Directory.CreateDirectory(Path.GetDirectoryName(CharacterPath));
-            FileStream FS = new FileStream(CharacterPath, FileMode.Create, FileAccess.Write);
-            BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
-            NewCharacter.Save(BW);
-            BW.Close();
-            FS.Close();
+            string CharacterPath = OutputPath + PlayerCharacter.FileExtension;
+            SaveCharacter(NewCharacter, CharacterPath);
 
             string Report = "Wrote " + CharacterPath + " with " + NewCharacter.ListMotion.Count + " motions, " + NewCharacter.ListHit.Count + " hits, " + NewCharacter.ListEffect.Count
                 + " effects, " + NewCharacter.ListSoundCue.Count + " sound cues and the action script " + NewCharacter.ActionScriptPath + ".";
@@ -1224,12 +1273,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             int PieceCount = ImportRidepodPieces(DicItemByNumber, DicPartByItem, NewCharacter.ListPartChoice);
 
             string CharacterPath = BrightSky2Content.CharactersPath + RidepodCharacterName + PlayerCharacter.FileExtension;
-            Directory.CreateDirectory(Path.GetDirectoryName(CharacterPath));
-            FileStream FS = new FileStream(CharacterPath, FileMode.Create, FileAccess.Write);
-            BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
-            NewCharacter.Save(BW);
-            BW.Close();
-            FS.Close();
+            SaveCharacter(NewCharacter, CharacterPath);
 
             string Report = "Wrote " + CharacterPath + " with " + NewCharacter.ListMotion.Count + " motions, " + NewCharacter.ListPart.Count + " parts, "
                 + NewCharacter.ListHit.Count + " hits, " + NewCharacter.ListPartChoice.Count + " part choices and " + PieceCount + " pieces (" + WeaponPath
@@ -1453,8 +1497,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
             return NewWeapon;
         }
 
-        private static void SaveWeapon(Weapon SavedWeapon, string WeaponPath)
+        private void SaveWeapon(Weapon SavedWeapon, string WeaponPath)
         {
+            if (!Files.CanWrite(WeaponPath))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(WeaponPath));
             FileStream WeaponStream = new FileStream(WeaponPath, FileMode.Create, FileAccess.Write);
             BinaryWriter WeaponWriter = new BinaryWriter(WeaponStream, Encoding.UTF8);
@@ -1463,8 +1512,39 @@ namespace ProjectEternity.Editors.BrightSkyImport
             WeaponStream.Close();
         }
 
+        private void SaveCharacter(PlayerCharacter SavedCharacter, string CharacterPath)
+        {
+            if (!Files.CanWrite(CharacterPath))
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(CharacterPath));
+            FileStream CharacterStream = new FileStream(CharacterPath, FileMode.Create, FileAccess.Write);
+            BinaryWriter CharacterWriter = new BinaryWriter(CharacterStream, Encoding.UTF8);
+            SavedCharacter.Save(CharacterWriter);
+            CharacterWriter.Close();
+            CharacterStream.Close();
+        }
+
+        private void SaveMonster(Monster SavedMonster, string MonsterPath)
+        {
+            if (!Files.CanWrite(MonsterPath))
+            {
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(MonsterPath));
+            FileStream MonsterStream = new FileStream(MonsterPath, FileMode.Create, FileAccess.Write);
+            BinaryWriter MonsterWriter = new BinaryWriter(MonsterStream, Encoding.UTF8);
+            SavedMonster.Save(MonsterWriter);
+            MonsterWriter.Close();
+            MonsterStream.Close();
+        }
+
         /// <summary>
-        /// The Max inside a body in each of his clothes, named by the clothes' item.
+        /// The Max inside a body in each of his clothes, named by the clothes' item, with the ones he wears after the seventh chapter
+        /// (GetRoboPartsInfo adds 10 to the body's offset).
         /// </summary>
         private void AddRidepodDrivers(Dictionary<int, GridMapStatement> DicItemByNumber, int BodyOffset, List<PlayerCharacterPart> ListPartChoice)
         {
@@ -1472,13 +1552,20 @@ namespace ProjectEternity.Editors.BrightSkyImport
             {
                 if (ActiveItem.Value.GetInteger(1) == DarkCloud2ItemInfo.TypeMaxClothes)
                 {
-                    string DriverFileName = GetRidepodDriverFileName(ActiveItem.Value.GetText(9), BodyOffset);
-                    PlayerCharacterPart DriverChoice = CreateStillPart(BrightSky2Content.RidepodDriverPartName + ActiveItem.Key, RidepodFolder + DriverFileName,
-                        RidepodDriverFrame);
-                    DriverChoice.Offset = BodyOffset;
-                    ListPartChoice.Add(DriverChoice);
+                    string ClothesFileName = ActiveItem.Value.GetText(9);
+                    string DriverName = BrightSky2Content.RidepodDriverPartName + ActiveItem.Key;
+                    ListPartChoice.Add(CreateRidepodDriver(DriverName, GetRidepodDriverFileName(ClothesFileName, BodyOffset), BodyOffset));
+                    ListPartChoice.Add(CreateRidepodDriver(DriverName + BrightSky2Content.LateClothesEnd,
+                        GetRidepodDriverFileName(ClothesFileName, BodyOffset + LateDriverOffset), BodyOffset));
                 }
             }
+        }
+
+        private PlayerCharacterPart CreateRidepodDriver(string DriverName, string DriverFileName, int BodyOffset)
+        {
+            PlayerCharacterPart NewDriver = CreateStillPart(DriverName, RidepodFolder + DriverFileName, RidepodDriverFrame);
+            NewDriver.Offset = BodyOffset;
+            return NewDriver;
         }
 
         /// <summary>
@@ -1499,10 +1586,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
         /// <summary>
         /// Each head item, pair of shoes and clothes of Max and Monica (the item table's types 5 to 10) cut from an export of them wearing it, and
-        /// the faces of the clothes. The export of a head item or of shoes has the ones of the same number together.
+        /// the faces of the clothes, which have a second version for the end of the story. The export of a head item or of shoes has the ones of the same
+        /// number together. The picture is the one of the menu where a new game's clothes are chosen.
         /// </summary>
         private string ImportCostumes()
         {
+            SavePictures(File.ReadAllBytes(Path.Combine(UnpackedFolder, ClothesMenuPicturePath)), BrightSky2Content.MenuTextureFolder);
             int PieceCount = 0;
             List<string> ListMissingModel = new List<string>();
             foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(ShiftJis.GetString(File.ReadAllBytes(Path.Combine(UnpackedFolder, ItemTablePath)))))
@@ -1519,34 +1608,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 }
 
                 string FileName = ActiveStatement.GetText(9);
-                string PackName = FileName + BrightSky2Content.CharacterPackExtension;
-                CostumePiece Piece = new CostumePiece(CostumePiece.GetKind(ItemType), CostumePiece.GetOwner(ItemType), BrightSky2Content.GetCostumePiecePath(FileName));
-                DarkCloud2PartyMember Member = ArrayPartyMember[Piece.CharacterNumber];
-                string ClothesPackName = Member.ClothesPackName;
-                string FeetPackName = Member.FeetPackName;
-                string HeadPackName = Member.HeadPackName;
-                if (Piece.Kind == CostumePiece.Kinds.Clothes)
+                PieceCount += ImportCostumePiece(ItemType, FileName, ListMissingModel);
+                if (CostumePiece.GetKind(ItemType) == CostumePiece.Kinds.Clothes)
                 {
-                    ClothesPackName = PackName;
-                    ImportEventFaces(PartyWeaponFolder + PackName);
+                    PieceCount += ImportCostumePiece(ItemType, FileName + BrightSky2Content.LateClothesEnd, ListMissingModel);
                 }
-                else if (PackName != FeetPackName && PackName != HeadPackName)
-                {
-                    string NumberEnd = FileName.Substring(FileName.Length - 1) + BrightSky2Content.CharacterPackExtension;
-                    FeetPackName = FeetPackName.Substring(0, FeetPackName.Length - NumberEnd.Length) + NumberEnd;
-                    HeadPackName = HeadPackName.Substring(0, HeadPackName.Length - NumberEnd.Length) + NumberEnd;
-                }
-
-                string ModelPath = Path.Combine(GltfFolder, ArrayCostumeModelStart[Piece.CharacterNumber] + "__" + ClothesPackName + "__" + FeetPackName + "__"
-                    + HeadPackName + BrightSky2Content.ModelExtension);
-                if (!File.Exists(ModelPath))
-                {
-                    ListMissingModel.Add(ModelPath);
-                    continue;
-                }
-
-                DressedModel.SavePiece(ModelPath, Piece);
-                ++PieceCount;
             }
 
             string Report = "Wrote " + PieceCount + " pieces of clothing.";
@@ -1556,6 +1622,41 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             return Report;
+        }
+
+        /// <summary>
+        /// One piece of clothing, by the name of its pack; returns how many were written.
+        /// </summary>
+        private int ImportCostumePiece(int ItemType, string FileName, List<string> ListMissingModel)
+        {
+            string PackName = FileName + BrightSky2Content.CharacterPackExtension;
+            CostumePiece Piece = new CostumePiece(CostumePiece.GetKind(ItemType), CostumePiece.GetOwner(ItemType), BrightSky2Content.GetCostumePiecePath(FileName));
+            DarkCloud2PartyMember Member = ArrayPartyMember[Piece.CharacterNumber];
+            string ClothesPackName = Member.ClothesPackName;
+            string FeetPackName = Member.FeetPackName;
+            string HeadPackName = Member.HeadPackName;
+            if (Piece.Kind == CostumePiece.Kinds.Clothes)
+            {
+                ClothesPackName = PackName;
+                ImportEventFaces(PartyWeaponFolder + PackName);
+            }
+            else if (PackName != FeetPackName && PackName != HeadPackName)
+            {
+                string NumberEnd = FileName.Substring(FileName.Length - 1) + BrightSky2Content.CharacterPackExtension;
+                FeetPackName = FeetPackName.Substring(0, FeetPackName.Length - NumberEnd.Length) + NumberEnd;
+                HeadPackName = HeadPackName.Substring(0, HeadPackName.Length - NumberEnd.Length) + NumberEnd;
+            }
+
+            string ModelPath = Path.Combine(GltfFolder, ArrayCostumeModelStart[Piece.CharacterNumber] + "__" + ClothesPackName + "__" + FeetPackName + "__"
+                + HeadPackName + BrightSky2Content.ModelExtension);
+            if (!File.Exists(ModelPath))
+            {
+                ListMissingModel.Add(ModelPath);
+                return 0;
+            }
+
+            DressedModel.SavePiece(ModelPath, Piece);
+            return 1;
         }
 
         /// <summary>
@@ -1746,6 +1847,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             Dictionary<int, string> DicNameByMessage = ReadItemNames();
+            DicActionCodeByItem.Clear();
 
             // The items are taken in the order of their numbers, so the first item of a model names its file.
             List<int> ListItem = new List<int>(DicItemByNumber.Keys);
@@ -1819,7 +1921,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     if (SpecialStatement.ListArgument.Count >= 7)
                     {
                         NewWeapon.ActionCode = SpecialStatement.GetInteger(6);
-                        DicActionCodeByItem[ActiveItem] = NewWeapon.ActionCode;
+                        if (ItemStatement.GetInteger(1) == Member.MainWeaponType)
+                        {
+                            DicActionCodeByItem[ActiveItem] = NewWeapon.ActionCode;
+                        }
                     }
                 }
 
@@ -1888,13 +1993,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     WeaponFileName = BrightSky2Content.CircusWrenchFileName;
                 }
 
-                string WeaponPath = BrightSky2Content.WeaponsPath + Member.Name + "/" + WeaponFileName + Weapon.FileExtension;
-                Directory.CreateDirectory(Path.GetDirectoryName(WeaponPath));
-                FileStream FS = new FileStream(WeaponPath, FileMode.Create, FileAccess.Write);
-                BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
-                NewWeapon.Save(BW);
-                BW.Close();
-                FS.Close();
+                SaveWeapon(NewWeapon, BrightSky2Content.WeaponsPath + Member.Name + "/" + WeaponFileName + Weapon.FileExtension);
                 if (ItemStatement.GetInteger(1) == Member.MainWeaponType)
                 {
                     ++MainWeaponCount;
@@ -2051,13 +2150,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     NewMonster.ListHit.Add(FindHit(ListDamageHit, ActionMonster.RocketHitName));
                 }
 
-                string MonsterPath = BrightSky2Content.GetMonsterPath(NewMonster.Number);
-                Directory.CreateDirectory(Path.GetDirectoryName(MonsterPath));
-                FileStream FS = new FileStream(MonsterPath, FileMode.Create, FileAccess.Write);
-                BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
-                NewMonster.Save(BW);
-                BW.Close();
-                FS.Close();
+                SaveMonster(NewMonster, BrightSky2Content.GetMonsterPath(NewMonster.Number));
                 ++MonsterCount;
             }
 
@@ -2203,13 +2296,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 NewCharacter.JumpLandMotion = NewCharacter.IdleMotion;
                 SetKeyRange(NewCharacter, PlayerCharacter.NoMotion, PlayerCharacter.NoMotion, NewCharacter.DeathMotion);
 
-                string CharacterPath = BrightSky2Content.CharactersPath + FormPath + PlayerCharacter.FileExtension;
-                Directory.CreateDirectory(Path.GetDirectoryName(CharacterPath));
-                FileStream FS = new FileStream(CharacterPath, FileMode.Create, FileAccess.Write);
-                BinaryWriter BW = new BinaryWriter(FS, Encoding.UTF8);
-                NewCharacter.Save(BW);
-                BW.Close();
-                FS.Close();
+                SaveCharacter(NewCharacter, BrightSky2Content.CharactersPath + FormPath + PlayerCharacter.FileExtension);
 
                 Weapon FormWeapon = new Weapon();
                 FormWeapon.Name = NewCharacter.Name;
@@ -2439,6 +2526,15 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 PictureCount += SavePictures(ArrayGrenadeBank, BrightSky2Content.GrenadeTrailTextureFolder);
             }
 
+            string FireBankPath = Path.Combine(UnpackedFolder, BrightSky2Content.FireEffectPath + ".img");
+            if (File.Exists(FireBankPath))
+            {
+                byte[] ArrayFireBank = File.ReadAllBytes(FireBankPath);
+                PictureCount += SavePictures(ArrayFireBank, BrightSky2Content.FireEffectPath);
+                WriteFile(BrightSky2Content.DataPath + BrightSky2Content.FireEffectPath + BrightSky2Content.TextureAnimationEnd,
+                    ShiftJis.GetBytes(ReadTextureAnimationText(ArrayFireBank)));
+            }
+
             List<string> ListMissingFile = new List<string>();
             foreach (string TextureFile in ListEffectTextureFile)
             {
@@ -2496,17 +2592,17 @@ namespace ProjectEternity.Editors.BrightSkyImport
             string ItemNameFilePath = Path.Combine(UnpackedFolder, ItemNamePath);
             if (File.Exists(ItemTableFilePath) && File.Exists(ItemNameFilePath))
             {
-                WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemTable.ItemTableFile, File.ReadAllBytes(ItemTableFilePath));
-                WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemTable.ItemNameFile, File.ReadAllBytes(ItemNameFilePath));
+                WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemFiles.ItemTableFile, File.ReadAllBytes(ItemTableFilePath));
+                WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemFiles.ItemNameFile, File.ReadAllBytes(ItemNameFilePath));
             }
 
             string ItemUseTableFilePath = Path.Combine(UnpackedFolder, ItemUseTablePath);
             if (File.Exists(ItemUseTableFilePath))
             {
-                WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemTable.ItemUseFile, File.ReadAllBytes(ItemUseTableFilePath));
+                WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemFiles.ItemUseFile, File.ReadAllBytes(ItemUseTableFilePath));
             }
 
-            CopyFile(Path.Combine(UnpackedFolder, AttachmentTablePath), BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemTable.AttachmentFile);
+            CopyFile(Path.Combine(UnpackedFolder, AttachmentTablePath), BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemFiles.AttachmentFile);
 
             string TownspeopleFilePath = Path.Combine(UnpackedFolder, DarkCloud2Townspeople.FileName);
             if (File.Exists(TownspeopleFilePath))
@@ -3229,6 +3325,23 @@ namespace ProjectEternity.Editors.BrightSkyImport
         }
 
         /// <summary>
+        /// The game's geo1.cfg, with what its program has about the villages.
+        /// </summary>
+        private void ImportVillageConditions()
+        {
+            string TargetPath = BrightSky2Content.DataPath + BrightSky2Content.VillageConditionPath;
+            if (!Files.CanWrite(TargetPath))
+            {
+                return;
+            }
+
+            File.Copy(Path.Combine(UnpackedFolder, BrightSky2Content.VillageConditionPath), TargetPath, true);
+            VillageConditionFile Conditions = new VillageConditionFile(TargetPath, new List<string>());
+            DarkCloud2VillageRules.Fill(Conditions);
+            Conditions.Save();
+        }
+
+        /// <summary>
         /// What the story events read: the first dungeon's script, the boss rooms' maps, meshes and scripts, and each scene folder's English
         /// subtitles, pictures and packs. A pack gives its info.cfg, the pictures its characters wear and the TEX_ANIME text of its banks.
         /// </summary>
@@ -3251,12 +3364,8 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 SavePictures(File.ReadAllBytes(Path.Combine(UnpackedFolder, ActiveSealPath)), BrightSky2Content.EventTextureFolder);
             }
 
-            ListFilePath.Add(BrightSky2Content.SindainPartPath);
-            ListFilePath.Add(BrightSky2Content.BalanceValleyPartPath);
-            ListFilePath.Add(BrightSky2Content.VeniccioPartPath);
-            ListFilePath.Add(BrightSky2Content.HeimRadaPartPath);
-            ListFilePath.Add(BrightSky2Content.MoonPalacePartPath);
-            ListFilePath.Add(BrightSky2Content.VillageConditionPath);
+            ListFilePath.AddRange(BrightSky2Content.ArrayVillagePartPath);
+            ImportVillageConditions();
             for (int C = FirstPictureChapter; C <= LastPictureChapter; ++C)
             {
                 SavePictures(File.ReadAllBytes(Path.Combine(UnpackedFolder, ChapterPictureStart + C + ChapterPictureEnd)),
@@ -3298,6 +3407,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             ImportSkyScript(BrightSky2Content.DefaultSkyPath);
+            ImportSkyScript(BrightSky2Content.GetLateSkyPath(BrightSky2Content.DefaultSkyPath));
             CopyPackConfigs(BrightSky2Content.ArrayStoryPackPath);
             CopyPackConfigs(BrightSky2Content.ArrayResidentPackPath);
             CopyPackConfigs(BrightSky2Content.ArrayMapPersonPackPath);
@@ -3369,7 +3479,9 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
             ListFilePath.Add(MapPath);
             ImportMapTextures(MapPath);
-            ImportSkyScript(Path.ChangeExtension(MapPath, BrightSky2Content.SkyExtension));
+            string SkyPath = Path.ChangeExtension(MapPath, BrightSky2Content.SkyExtension);
+            ImportSkyScript(SkyPath);
+            ImportSkyScript(BrightSky2Content.GetLateSkyPath(SkyPath));
             string ModelPackPath = Path.Combine(UnpackedFolder, MapFolder, MapName + BrightSky2Content.ModelPackExtension);
             CopyModelPack(ModelPackPath, ref PackCount);
         }
@@ -3416,6 +3528,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             ModelCount += CopySkyModels(BrightSky2Content.DefaultSkyPath, ListMissingFolder);
+            ModelCount += CopySkyModels(BrightSky2Content.GetLateSkyPath(BrightSky2Content.DefaultSkyPath), ListMissingFolder);
             ModelCount += CopyModelFiles("map", Path.GetFileName(TownTreasureBoxes.ModelPath), ListMissingFolder);
             List<string> ListPersonPath = new List<string>(ArrayPersonPackPath);
             ListPersonPath.AddRange(BrightSky2Content.ArrayResidentPackPath);
@@ -3441,6 +3554,12 @@ namespace ProjectEternity.Editors.BrightSkyImport
             if (File.Exists(Path.Combine(UnpackedFolder, SkyPath)))
             {
                 ModelCount += CopySkyModels(SkyPath, ListMissingFolder);
+            }
+
+            string LateSkyPath = BrightSky2Content.GetLateSkyPath(SkyPath);
+            if (File.Exists(Path.Combine(UnpackedFolder, LateSkyPath)))
+            {
+                ModelCount += CopySkyModels(LateSkyPath, ListMissingFolder);
             }
 
             string[] ArrayPackFolder = Array.Empty<string>();
@@ -3910,6 +4029,30 @@ namespace ProjectEternity.Editors.BrightSkyImport
         }
 
         /// <summary>
+        /// The pictures that move by themselves on the monsters and the ridepod's pieces (their fires, eyes and treads).
+        /// </summary>
+        private string ImportMovingPictures()
+        {
+            int PackCount = 0;
+            string[] ArrayFolder = { MonsterFolder, RidepodFolder };
+            foreach (string ActiveFolder in ArrayFolder)
+            {
+                foreach (string PackFilePath in Directory.GetFiles(Path.Combine(UnpackedFolder, ActiveFolder), "*" + BrightSky2Content.CharacterPackExtension))
+                {
+                    string PackPath = ActiveFolder + Path.GetFileName(PackFilePath);
+                    ImportEventFaces(PackPath);
+                    string PackName = PackPath.Substring(0, PackPath.Length - BrightSky2Content.CharacterPackExtension.Length);
+                    if (File.Exists(BrightSky2Content.DataPath + PackName + BrightSky2Content.TextureAnimationEnd))
+                    {
+                        ++PackCount;
+                    }
+                }
+            }
+
+            return "Moving pictures of " + PackCount + " monsters and pieces of the ridepod.";
+        }
+
+        /// <summary>
         /// The sword trail's picture, saved as Textures/sweff.png.
         /// </summary>
         private string ImportSwordTrail()
@@ -4019,14 +4162,54 @@ namespace ProjectEternity.Editors.BrightSkyImport
             return Path.GetRelativePath(UnpackedFolder, FilePath).Replace('\\', '/');
         }
 
-        private static void CopyFile(string SourcePath, string TargetPath)
+        private void AddEditedTables()
         {
+            foreach (GridDungeon ActiveDungeon in GridDungeon.ArrayDungeon)
+            {
+                ListEditedTablePath.Add(BrightSky2Content.GetFloorTaskPath(ActiveDungeon.Number));
+                ListEditedTablePath.Add(BrightSky2Content.GetFloorTitlePath(ActiveDungeon.Number));
+                ListEditedTablePath.Add(BrightSky2Content.GetMonsterPlacePath(ActiveDungeon.Number));
+                ListEditedTablePath.Add(BrightSky2Content.GetTreasureTablePath(ActiveDungeon.Number));
+            }
+
+            string MenuPath = BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder;
+            ListEditedTablePath.Add(MenuPath + DarkCloud2ItemFiles.ItemTableFile);
+            ListEditedTablePath.Add(MenuPath + DarkCloud2ItemFiles.ItemNameFile);
+            ListEditedTablePath.Add(MenuPath + DarkCloud2ItemFiles.ItemUseFile);
+            ListEditedTablePath.Add(MenuPath + DarkCloud2ItemFiles.AttachmentFile);
+            ListEditedTablePath.Add(MenuPath + BrightSky2Content.MenuMessageName);
+            ListEditedTablePath.Add(MenuPath + BrightSky2Content.ShopNameFile);
+            for (int C = DarkCloud2ShopFile.FirstChapter; C <= DarkCloud2ShopFile.LastChapter; ++C)
+            {
+                ListEditedTablePath.Add(DarkCloud2ShopFile.GetPath(C));
+            }
+
+            ListEditedTablePath.Add(MenuPath + BrightSky2Content.EventMessageName);
+            for (int V = 0; V < BrightSky2Content.ArrayVillagePartPath.Length; ++V)
+            {
+                ListEditedTablePath.Add(BrightSky2Content.DataPath + BrightSky2Content.ArrayVillagePartPath[V]);
+                ListEditedTablePath.Add(BrightSky2Content.DataPath + BrightSky2Content.ArrayVillageLayoutPath[V]);
+            }
+        }
+
+        private void CopyFile(string SourcePath, string TargetPath)
+        {
+            if (ListEditedTablePath.Contains(TargetPath) && !Files.CanWrite(TargetPath))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(TargetPath));
             File.Copy(SourcePath, TargetPath, true);
         }
 
-        private static void WriteFile(string TargetPath, byte[] ArrayData)
+        private void WriteFile(string TargetPath, byte[] ArrayData)
         {
+            if (ListEditedTablePath.Contains(TargetPath) && !Files.CanWrite(TargetPath))
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(TargetPath));
             File.WriteAllBytes(TargetPath, ArrayData);
         }

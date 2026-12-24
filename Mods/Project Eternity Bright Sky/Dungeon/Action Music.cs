@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string MusicBankStart = "BG_";
         private const string BattleMusicBank = "EV_200_000";
         private const string FloorAmbienceBank = "SR_110";
-        private const int AmbienceDay = 0;
+        public const int AmbienceDay = 0;
         private const string SourceBankStart = "OB_";
         private const string BankNumberFormat = "000";
         public const int NoMusic = -1;

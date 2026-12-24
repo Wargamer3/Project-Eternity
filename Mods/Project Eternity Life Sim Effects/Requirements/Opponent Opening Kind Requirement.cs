@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool _Movement = false;
         private bool _ManipulateAction = true;
         private bool _RangedAttack = true;
+        private bool _ConcentrateAction = false;
 
         public OpponentOpeningKindRequirement()
             : this(null)
@@ -26,6 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _Movement = BR.ReadBoolean();
             _ManipulateAction = BR.ReadBoolean();
             _RangedAttack = BR.ReadBoolean();
+            _ConcentrateAction = BR.ReadBoolean();
         }
 
         protected override void DoSave(BinaryWriter BW)
@@ -33,6 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_Movement);
             BW.Write(_ManipulateAction);
             BW.Write(_RangedAttack);
+            BW.Write(_ConcentrateAction);
         }
 
         public override bool CanActivatePassive()
@@ -45,6 +48,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case EncounterWatcherReactions.Openings.ManipulateAction:
                     return _ManipulateAction;
 
+                case EncounterWatcherReactions.Openings.ConcentrateAction:
+                    return _ConcentrateAction;
+
                 default:
                     return _RangedAttack;
             }
@@ -56,6 +62,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewRequirement._Movement = _Movement;
             NewRequirement._ManipulateAction = _ManipulateAction;
             NewRequirement._RangedAttack = _RangedAttack;
+            NewRequirement._ConcentrateAction = _ConcentrateAction;
             return NewRequirement;
         }
 
@@ -65,6 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _Movement = CopyRequirement._Movement;
             _ManipulateAction = CopyRequirement._ManipulateAction;
             _RangedAttack = CopyRequirement._RangedAttack;
+            _ConcentrateAction = CopyRequirement._ConcentrateAction;
         }
 
         #region Properties
@@ -111,6 +119,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _RangedAttack = value;
+            }
+        }
+
+        [Category("Opening")]
+        [Description("A concentrate action that is not a manipulate action too.")]
+        [DefaultValue(false)]
+        public bool ConcentrateAction
+        {
+            get
+            {
+                return _ConcentrateAction;
+            }
+            set
+            {
+                _ConcentrateAction = value;
             }
         }
 

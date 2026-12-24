@@ -85,6 +85,7 @@
     <Compile Include="Acion Panels\MAP Attack\MAP Targeted.cs" />
     <Compile Include="Acion Panels\MAP Attack\Use MAP Attack.cs" />
     <Compile Include="Acion Panels\Options\Suspend.cs" />
+    <Compile Include="Acion Panels\Options\Give Up Match.cs" />
     <Compile Include="Acion Panels\Options\Match Suspended.cs" />
     <Compile Include="Acion Panels\Options\Replace Suspended Match.cs" />
     <Compile Include="Acion Panels\Player\Bankrupt Phase.cs" />

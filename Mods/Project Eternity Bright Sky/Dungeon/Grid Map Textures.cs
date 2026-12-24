@@ -47,6 +47,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly BasicEffect Effect;
 
         public GridMapTextures(GraphicsDevice Device, string MapFilePath)
+            : this(Device, MapFilePath, MapFilePath)
+        {
+        }
+
+        /// <summary>
+        /// The groups of a pack drawn with the pictures of another bank of the same names.
+        /// </summary>
+        public GridMapTextures(GraphicsDevice Device, string MapFilePath, string PictureFolder)
         {
             this.Device = Device;
             ListGroup = new List<GridTextureGroup>();
@@ -64,7 +72,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (File.Exists(AnimationPath))
             {
                 Encoding ShiftJis = CodePagesEncodingProvider.Instance.GetEncoding(ShiftJisCodePage);
-                ReadGroups(MapFilePath, ShiftJis.GetString(File.ReadAllBytes(AnimationPath)));
+                ReadGroups(PictureFolder, ShiftJis.GetString(File.ReadAllBytes(AnimationPath)));
                 CreateCanvases();
             }
         }
@@ -84,7 +92,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// LoadCFGFile. A record naming a picture the map lacks is left out.
         /// </summary>
-        private void ReadGroups(string MapFilePath, string AnimationText)
+        private void ReadGroups(string PictureFolder, string AnimationText)
         {
             GridTextureGroup ActiveGroup = null;
             GridTextureRecord ActiveRecord = null;
@@ -101,8 +109,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         break;
 
                     case "TEX_ANIME_DATA_END":
-                        LoadPicture(MapFilePath, ActiveRecord.SourceName);
-                        LoadPicture(MapFilePath, ActiveRecord.DestinationName);
+                        LoadPicture(PictureFolder, ActiveRecord.SourceName);
+                        LoadPicture(PictureFolder, ActiveRecord.DestinationName);
                         if (DicPictureByName.ContainsKey(ActiveRecord.SourceName) && DicPictureByName.ContainsKey(ActiveRecord.DestinationName))
                         {
                             ActiveRecord.TurnOver(DicPictureByName[ActiveRecord.SourceName].Height, DicPictureByName[ActiveRecord.DestinationName].Height);
@@ -126,9 +134,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        private void LoadPicture(string MapFilePath, string PictureName)
+        private void LoadPicture(string PictureFolder, string PictureName)
         {
-            string PicturePath = BrightSky2Content.GetTexturePath(MapFilePath, PictureName);
+            string PicturePath = BrightSky2Content.GetTexturePath(PictureFolder, PictureName);
             if (DicPictureByName.ContainsKey(PictureName) || !File.Exists(PicturePath))
             {
                 return;
@@ -216,6 +224,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 MapModel.SetMaterialTextures(DicTexture);
             }
+        }
+
+        /// <summary>
+        /// A picture the groups draw on, as the game's memory holds it.
+        /// </summary>
+        public Texture2D GetDrawnPicture(string PictureName)
+        {
+            return DicCanvasByName[PictureName];
+        }
+
+        public bool HasMovingPicture
+        {
+            get { return ListGroup.Count > 0; }
+        }
+
+        /// <summary>
+        /// The drawn pictures by the materials of a character's model that wear them, ready to be shown.
+        /// </summary>
+        public Dictionary<int, Texture2D> GetMaterialTextures(CharacterModel Model)
+        {
+            Dictionary<int, Texture2D> DicTexture = new Dictionary<int, Texture2D>();
+            foreach (KeyValuePair<string, RenderTarget2D> ActiveCanvas in DicShownCanvasByName)
+            {
+                foreach (int ActiveMaterial in Model.GetPictureMaterials(ActiveCanvas.Key))
+                {
+                    DicTexture[ActiveMaterial] = ActiveCanvas.Value;
+                }
+            }
+
+            return DicTexture;
         }
 
         private static string GetPictureName(Material ActiveMaterial)

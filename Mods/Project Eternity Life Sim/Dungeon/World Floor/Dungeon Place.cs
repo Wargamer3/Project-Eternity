@@ -19,6 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly DungeonDwellers Dwellers;
         readonly DungeonFloorLayout Layout;
         readonly DungeonRoute Route;
+        readonly DungeonSight Sight;
         readonly Vector2 Size;
 
         public DungeonPlace(DungeonFloor Floor, Vector2 Origin)
@@ -29,6 +30,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Dwellers = new DungeonDwellers(Floor);
             Layout = new DungeonFloorLayout(Floor);
             Route = new DungeonRoute(Layout.Plan, Layout.Furnishing);
+            Sight = new DungeonSight(Layout.Plan);
             Size = new Vector2(Floor.Width, Floor.Height) * DungeonKit.CellSize;
         }
 
@@ -103,16 +105,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListPoint;
         }
 
+        // Whether nothing of the floor hides two points of the world from each other.
+        public bool IsInSight(Vector3 Viewer, Vector3 Seen)
+        {
+            return Sight.IsOpen(GetFloorPoint(Viewer), GetFloorPoint(Seen));
+        }
+
+        // Whether a wall, a ceiling or the rock stands between two points of the world, the eye of a camera and what it watches.
+        public bool IsCutOff(Vector3 Eye, Vector3 Watched)
+        {
+            return Sight.IsCutOff(GetFloorPoint(Eye), GetFloorPoint(Watched));
+        }
+
         public bool IsChestClosed(FurnitureItem Chest)
         {
             return !Layout.Furnishing.DicLootByChest[Chest].Opened;
         }
 
-        // Lifts the lid and gives the household what the chest holds. Returns what to tell the player.
-        public string OpenChest(FurnitureItem Chest, HouseholdState Home)
+        // Lifts the lid and gives what the chest holds to the household and to the one who opens it. Returns what to tell the player.
+        public string OpenChest(FurnitureItem Chest, HouseholdState Home, PlayerCharacter Opener)
         {
-            DungeonKit.OpenChest(Chest);
-            return DungeonObjects.TakeLoot(Layout.Furnishing.DicLootByChest[Chest], Home);
+            string Note = DungeonObjects.TakeLoot(Layout.Furnishing.DicLootByChest[Chest], Home, Opener);
+            if (!IsChestClosed(Chest))
+            {
+                DungeonKit.OpenChest(Chest);
+            }
+
+            return Note;
         }
 
         Vector3 GetWorldPoint(Vector3 FloorPoint)

@@ -47,7 +47,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What the Strike costs and does, for the bottom of the turn menu.
         public EncounterChoiceCard CreateCard()
         {
-            return EncounterChoiceCard.CreateStrike(Encounter, Character, StrikeVariant.GetWeapon(Character), StrikeVariant.Choice, StrikeVariant.GetDescription(Character));
+            Weapon Attack = StrikeVariant.GetWeapon(Character);
+            string Warning = KnownSpellTriggers.GetWarning(Encounter.Fight, CreatureAction.CreateStrike(Encounter.Fight, Character, null, Attack, CreatureAction.Scopes.Whole));
+            return EncounterChoiceCard.CreateStrike(Encounter, Character, Attack, StrikeVariant.Choice, Warning + StrikeVariant.GetDescription(Character));
         }
 
         public override string ToString()

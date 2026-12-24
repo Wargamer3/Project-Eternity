@@ -305,6 +305,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// A weapon whose owner is not in the party cannot be equipped.
+        /// </summary>
+        public static void RemoveEquip(List<DarkCloud2ItemCommand> ListCommand)
+        {
+            for (int C = ListCommand.Count - 1; C >= 0; --C)
+            {
+                if (ListCommand[C].Number == Equip || ListCommand[C].Number == EquipRidepodPart)
+                {
+                    ListCommand.RemoveAt(C);
+                }
+            }
+        }
+
+        /// <summary>
         /// A name is only changed in the bag, with a Name-Change Ticket and no item over.
         /// </summary>
         private static bool CanRename(PartyBag Bag, Places Place)

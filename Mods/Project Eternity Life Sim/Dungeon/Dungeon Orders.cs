@@ -4,22 +4,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class DungeonOrders
     {
-        public static bool Enter(HouseholdState Home, PlaySession Session, PlayerCharacter Who, MapInfo Area, FurnitureItem Stair = null)
+        // Its floors stand in the world. It stays closed until its drawing is finished.
+        static bool EnterDrawnDungeon(PlaySession Session, PlayerCharacter Who, string Id, DungeonRun Run, int FloorIndex)
         {
-            if (Home == null || Session == null || Who == null)
+            if (!DungeonDrawnCheck.IsReady(Run))
             {
-                throw new System.ArgumentException("Dungeon entry requires a household, session and character.");
+                Session.PracticeNote = "This dungeon is still being dug.";
+                Who.Logs.AddLog(Session.PracticeNote);
+                return false;
             }
 
+            Who.PartyId = Id;
+            Session.PartyId = Id;
+            Session.PracticeNote = "";
+            DungeonVisit.Start(Who.SharedMapContex.RootMapContainer, Session, Run, Run.Visit(FloorIndex));
+            return true;
+        }
+
+        // Goes straight to a floor of the dungeon, to see what was drawn.
+        public static bool VisitDrawnFloor(HouseholdState Home, PlaySession Session, PlayerCharacter Who, DungeonRun Run, int FloorIndex)
+        {
             string Id;
-            if (string.IsNullOrEmpty(Who.PartyId))
+            return JoinParty(Home, Session, Who, out Id) && EnterDrawnDungeon(Session, Who, Id, Run, FloorIndex);
+        }
+
+        // Whether the character is the session's own in the party. The first one to go starts it.
+        static bool JoinParty(HouseholdState Home, PlaySession Session, PlayerCharacter Who, out string Id)
+        {
+            Id = Who.PartyId;
+            if (string.IsNullOrEmpty(Id))
             {
                 Id = Who.Name;
             }
-            else
-            {
-                Id = Who.PartyId;
-            }
+
             PartyMember Member = Home.Party.Find(Id);
             if (Member == null && !Home.Party.Started)
             {
@@ -37,6 +54,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            return true;
+        }
+
+        public static bool Enter(HouseholdState Home, PlaySession Session, PlayerCharacter Who, MapInfo Area, FurnitureItem Stair = null)
+        {
+            if (Home == null || Session == null || Who == null)
+            {
+                throw new System.ArgumentException("Dungeon entry requires a household, session and character.");
+            }
+
+            string Id;
+            if (!JoinParty(Home, Session, Who, out Id))
+            {
+                return false;
+            }
+
             DungeonRun Run;
             if (Stair != null)
             {
@@ -49,6 +82,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Run.Floors.Count == 0)
             {
                 Run.Wing = Biomes.Wing(Area, Home);
+            }
+
+            if (Run.Drawing != null)
+            {
+                return EnterDrawnDungeon(Session, Who, Id, Run, 0);
             }
 
             if (!Run.Enter(Id))

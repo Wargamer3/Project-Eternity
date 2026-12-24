@@ -92,16 +92,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
+            TerrainSorcererStreet TargetLand = null;
+            if (LocalContext.SpellContext != null)
+            {
+                TargetLand = LocalContext.SpellContext.Terrain;
+            }
+
             if (LocalContext.SelfCreature.Creature != null)
             {
                 CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, false, true);
                 Target.Enchant = null;
                 Target.ClearAbilities();
             }
-            else
+            else if (TargetLand == null)
             {
                 LocalContext.SelfCreature.Owner.Enchant = null;
                 LocalContext.SelfCreature.Owner.ClearAbilities();
+            }
+
+            if (TargetLand != null)
+            {
+                TargetLand.Enchant = null;
             }
 
             if (_RemoveLandEnchants)
@@ -114,12 +125,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void RemoveLandEnchantsFromBoard()
         {
-            foreach (MapLayer ActiveLayer in Params.Map.LayerManager.ListLayer)
+            foreach (TerrainSorcererStreet EnchantedLand in EnchantHelper.GetEnchantedLands(Params.Map))
             {
-                foreach (TerrainSorcererStreet EnchantedLand in ActiveLayer.ArrayTerrain)
-                {
-                    EnchantedLand.Enchant = null;
-                }
+                EnchantedLand.Enchant = null;
             }
         }
 

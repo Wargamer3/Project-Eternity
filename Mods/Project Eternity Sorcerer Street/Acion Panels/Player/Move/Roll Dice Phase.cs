@@ -248,6 +248,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             EnchantHelper.StartNextMoveLifetimes(ActivePlayer, ActivePlayerIndex);
             Player ReleasedPlayer = ShrinePlayerEnchantment.ReleaseImprisonedPlayers(Map, VisibleDiceValue);
+            Map.ActivateDiceRolled(ActivePlayerIndex, VisibleDiceValue);
             List<string> ListRewardMessage = GiveRollRewards();
             RemoveFromPanelList(this);
             ActionPanelSorcererStreet NextPanel = GetMovementPanel();
@@ -274,6 +275,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Player.PlayerAbilities Abilities = RewardedPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
                 if (RewardedPlayer.TeamIndex < 0 || Abilities.RollReward == 0 || VisibleDiceValue < Abilities.RewardedRollMinimum || VisibleDiceValue > Abilities.RewardedRollMaximum)
+                {
+                    continue;
+                }
+
+                if (Abilities.RewardsOwnRollsOnly && RewardedPlayer != ActivePlayer)
                 {
                     continue;
                 }

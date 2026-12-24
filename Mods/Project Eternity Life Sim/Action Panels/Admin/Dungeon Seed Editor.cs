@@ -6,12 +6,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     internal sealed class DungeonSeedEditor
     {
+        // What a new drawing begins with.
+        public enum Sheets { Seed, Empty }
+
         readonly NavMapGameManager Manager;
-        readonly DungeonRun Run;
+        public readonly DungeonRun Run;
+        // Null for a drawn dungeon, which may not be ready to be built.
         internal DungeonFloor FirstFloor;
         internal string SeedText;
         internal bool EditingSeed;
         internal bool Confirming;
+        // Chooses what the drawing begins with, or confirms that it can go.
+        public bool ChoosingDrawing;
         internal string Message = "";
         // What the pending regeneration replaces, listed while it waits for confirmation.
         internal readonly List<string> ListScope;
@@ -31,7 +37,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void Refresh()
         {
-            DungeonFloor Floor = Run.Visit(0);
+            DungeonFloor Floor = null;
+            if (Run.Drawing == null)
+            {
+                Floor = Run.Visit(0);
+            }
+
             if (FirstFloor != Floor)
             {
                 FirstFloor = Floor;
@@ -43,9 +54,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             EditingSeed = false;
             Confirming = false;
+            ChoosingDrawing = false;
             SeedText = CurrentSeed();
             Message = "";
             ListScope.Clear();
+        }
+
+        public bool CanStartDrawing()
+        {
+            if (Run.FloorOf.Count > 0)
+            {
+                ChoosingDrawing = false;
+                Message = "Someone is still in this dungeon.";
+                return false;
+            }
+
+            return true;
+        }
+
+        // The dungeon goes on from the floors its seed gave, or from nothing.
+        public void StartDrawing(Sheets FirstSheet)
+        {
+            WorldStream.DungeonPlaces.SendOutside(Run);
+            DungeonDrawing NewDrawing = new DungeonDrawing();
+            if (FirstSheet == Sheets.Seed)
+            {
+                NewDrawing = DungeonTracing.Trace(Run);
+            }
+            else
+            {
+                NewDrawing.ListFloor.Add(new DungeonDrawnFloor());
+            }
+
+            Run.SetDrawing(NewDrawing);
+            Refresh();
+        }
+
+        void ForgetDrawing()
+        {
+            WorldStream.DungeonPlaces.SendOutside(Run);
+            Run.SetDrawing(null);
+            Refresh();
+            Message = "This entrance has the dungeon of its seed again.";
         }
 
         internal void Command(EditorButton Button)
@@ -65,6 +115,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         SeedText = Random.Shared.Next().ToString();
                     }
+                    break;
+
+                case EditorControls.DrawDungeon:
+                    // Value 1 is the Cancel half of the row.
+                    ChoosingDrawing = Button.Value == 0;
+                    break;
+
+                case EditorControls.ForgetDrawing:
+                    ForgetDrawing();
                     break;
 
                 case EditorControls.SeedDigit:

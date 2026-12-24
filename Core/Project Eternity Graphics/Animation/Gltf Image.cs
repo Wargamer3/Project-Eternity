@@ -104,19 +104,30 @@ namespace ProjectEternity.Core.Graphics
         }
     }
 
+    // A texture UploadImages fills over several frames, and the first of its rows still to send.
+    public sealed class GltfImageUpload
+    {
+        public readonly Texture2D Texture;
+        public int NextRow;
+
+        public GltfImageUpload(GraphicsDevice Device, GltfPreparedImage Source)
+        {
+            Texture = new Texture2D(Device, Source.Width, Source.Height, true, SurfaceFormat.Color);
+        }
+    }
+
     public sealed class GltfImageCache : IDisposable
     {
         private readonly GraphicsDevice Device;
         private readonly Dictionary<string, GltfImage> DicImages;
-        // The image UploadImages is sending, its texture, and the first of its rows still to send.
-        private GltfPreparedImage UploadingImage;
-        private Texture2D UploadingTexture;
-        private int UploadingRow;
+        // The images UploadImages is sending. Several models can send theirs over the same frames, so each image keeps its own progress.
+        private readonly Dictionary<string, GltfImageUpload> DicUploadByKey;
 
         public GltfImageCache(GraphicsDevice Device)
         {
             this.Device = Device;
             DicImages = new Dictionary<string, GltfImage>();
+            DicUploadByKey = new Dictionary<string, GltfImageUpload>();
         }
 
         public GltfImage GetImage(ReadOnlyMemory<byte> Source, string ImageName, GltfImage.ColorProcessings ColorProcessing, float AlphaCoverageReference)
@@ -182,28 +193,27 @@ namespace ProjectEternity.Core.Graphics
                     return;
                 }
 
-                if (UploadingImage != PreparedImage)
+                if (!DicUploadByKey.TryGetValue(PreparedImage.Key, out GltfImageUpload ImageUpload))
                 {
-                    UploadingImage = PreparedImage;
-                    UploadingTexture = new Texture2D(Device, PreparedImage.Width, PreparedImage.Height, true, SurfaceFormat.Color);
-                    UploadingRow = 0;
+                    ImageUpload = new GltfImageUpload(Device, PreparedImage);
+                    DicUploadByKey.Add(PreparedImage.Key, ImageUpload);
                 }
 
                 int RowBytes = PreparedImage.Width * 4;
-                int Rows = Math.Min(PreparedImage.Height - UploadingRow, Math.Max(1, Budget / RowBytes));
-                UploadingTexture.SetData(0, new Microsoft.Xna.Framework.Rectangle(0, UploadingRow, PreparedImage.Width, Rows), PreparedImage.ArrayPixels, UploadingRow * RowBytes, Rows * RowBytes);
-                UploadingRow += Rows;
+                int Rows = Math.Min(PreparedImage.Height - ImageUpload.NextRow, Math.Max(1, Budget / RowBytes));
+                Microsoft.Xna.Framework.Rectangle Band = new Microsoft.Xna.Framework.Rectangle(0, ImageUpload.NextRow, PreparedImage.Width, Rows);
+                ImageUpload.Texture.SetData(0, Band, PreparedImage.ArrayPixels, ImageUpload.NextRow * RowBytes, Rows * RowBytes);
+                ImageUpload.NextRow += Rows;
                 Budget -= Rows * RowBytes;
-                if (UploadingRow < PreparedImage.Height)
+                if (ImageUpload.NextRow < PreparedImage.Height)
                 {
                     return;
                 }
 
                 // The smaller levels add a third of the first level's bytes. They go out with its last band.
-                GltfImage.SetMipLevels(UploadingTexture, PreparedImage.ListMipPixels);
-                DicImages.Add(PreparedImage.Key, new GltfImage(UploadingTexture, PreparedImage));
-                UploadingImage = null;
-                UploadingTexture = null;
+                GltfImage.SetMipLevels(ImageUpload.Texture, PreparedImage.ListMipPixels);
+                DicImages.Add(PreparedImage.Key, new GltfImage(ImageUpload.Texture, PreparedImage));
+                DicUploadByKey.Remove(PreparedImage.Key);
             }
         }
 
@@ -224,12 +234,11 @@ namespace ProjectEternity.Core.Graphics
                 SharedImage.Texture.Dispose();
             }
             DicImages.Clear();
-            if (UploadingTexture != null)
+            foreach (GltfImageUpload ImageUpload in DicUploadByKey.Values)
             {
-                UploadingTexture.Dispose();
-                UploadingTexture = null;
-                UploadingImage = null;
+                ImageUpload.Texture.Dispose();
             }
+            DicUploadByKey.Clear();
         }
     }
 

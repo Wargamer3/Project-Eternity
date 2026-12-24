@@ -7,9 +7,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class DrawCardsEffect : SorcererStreetEffect
     {
-        public enum Targets { Self, Opponent }
+        public enum Targets { Self, Opponent, SpellUser }
 
-        public enum DrawModes { Count, FillHand }
+        public enum DrawModes { Count, FillHand, MagicRank }
 
         public enum EmptyBookPolicies { Refill, Stop }
 
@@ -74,6 +74,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Player Owner = DrawingCreature.Owner;
+            if (_Target == Targets.SpellUser)
+            {
+                Owner = LocalContext.SpellContext.SpellUser;
+            }
+
             int Count = GetDrawCount(Owner, Owner.ListCardInHand.Count);
             if (Count == 0)
             {
@@ -125,6 +130,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             AISpellResourcesEstimates ResourceEstimates = Params.AIEffectPreview.ResourceEstimates;
 
+            if (_Target == Targets.SpellUser && ResourceEstimates.SpellContext.Target != ResourceEstimates.SpellContext.SpellUser)
+            {
+                Player SpellUser = ResourceEstimates.SpellContext.SpellUser;
+                ResourceEstimates.AddBoardGoldEstimate(GetDrawCount(SpellUser, SpellUser.ListCardInHand.Count) * SpellBoardValue.GetExpectedDrawValue(SpellUser.ListRemainingCardInDeck));
+                return true;
+            }
+
             Player TargetPlayer = ResourceEstimates.SpellContext.Target;
             int DrawCount = GetDrawCount(TargetPlayer, ResourceEstimates.TargetHandSize);
             ResourceEstimates.EstimateCardDraw(DrawCount, out bool DrawEstimated);
@@ -138,6 +150,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 DrawCount = Math.Max(0, _NumberOfCards - HandSize);
             }
+            else if (Mode == DrawModes.MagicRank)
+            {
+                DrawCount = Params.Map.GetMagicRank(Owner);
+            }
+
             if (HandLimit > 0)
             {
                 DrawCount = Math.Min(DrawCount, Math.Max(0, HandLimit - HandSize));

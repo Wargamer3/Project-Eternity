@@ -454,7 +454,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    int ResistedDamage = FightRoll.ApplyResistance(Owner, StagePacket.Type, FightRoll.PacketAmount(StagePacket, 0, false), null, 0, 0);
+                    StrikeRoll StageRoll = new StrikeRoll();
+                    StageRoll.IsMagical = HeldAffliction.IsMagical;
+                    int ResistedDamage = FightRoll.ApplyResistance(Owner, StagePacket.Type, FightRoll.PacketAmount(StagePacket, 0, false), StageRoll);
                     Damage += FightRoll.Hurt(Owner, ResistedDamage, false, null);
                 }
             }
@@ -474,7 +476,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (AfflictionCondition StageCondition in HeldAffliction.Asset.Stages[HeldAffliction.Stage - 1].Conditions)
             {
-                ActiveCondition GivenCondition = Owner.Combat.AddIndependentCondition(StageCondition.CreateCondition(), HeldAffliction.SourceCreature);
+                RollCondition StageRollCondition = StageCondition.CreateCondition();
+                if (Owner.Combat.IsImmune(StageRollCondition.Name))
+                {
+                    continue;
+                }
+
+                ActiveCondition GivenCondition = Owner.Combat.AddIndependentCondition(StageRollCondition, HeldAffliction.SourceCreature);
                 GivenCondition.SourceAffliction = HeldAffliction;
             }
         }

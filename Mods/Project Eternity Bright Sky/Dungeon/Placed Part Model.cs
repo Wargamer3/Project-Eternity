@@ -118,6 +118,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The part of that light over full, which a second draw adds: the PS2 brightens a colour up to twice, the engine stops at its own.
         /// </summary>
         private SceneLighting ExcessLighting;
+
+        /// <summary>
+        /// The light of a piece of a Dark Cloud 2 map, null for any other model.
+        /// </summary>
+        private GridPieceLight PieceLight;
         private bool HasExcess;
         private Vector3 BoostColor;
 
@@ -206,6 +211,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ExcessLighting = null;
             HasExcess = false;
             BoostColor = Vector3.One;
+            PieceLight = null;
+        }
+
+        /// <summary>
+        /// Has a piece of a Dark Cloud 2 map take the light of its part from now on.
+        /// </summary>
+        public void SetPieceLight(GridPieceLight NewPieceLight)
+        {
+            PieceLight = NewPieceLight;
         }
 
         public bool HasSubtraction
@@ -813,6 +827,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 Pose.ApplyTurns(Model, GetDrawnTurns(View));
+                if (PieceLight != null)
+                {
+                    PieceLight.Update(World);
+                    Model.Lighting = PieceLight.Lighting;
+                }
+
                 return Model.DrawStage(g, ModelEffect, View, Projection, World, 1f, Stage);
             }
 

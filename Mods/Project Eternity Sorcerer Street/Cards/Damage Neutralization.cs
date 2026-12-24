@@ -10,12 +10,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public readonly AttackTypes[] ArrayNeutralizeType;
         public readonly NumberTypes SignOperator;
         public readonly string Value;
+        public readonly bool OnlyOddTens;
 
         public DamageNeutralization(AttackTypes[] ArrayNeutralizeType, NumberTypes SignOperator, string Value)
+            : this(ArrayNeutralizeType, SignOperator, Value, false)
+        {
+        }
+
+        public DamageNeutralization(AttackTypes[] ArrayNeutralizeType, NumberTypes SignOperator, string Value, bool OnlyOddTens)
         {
             this.ArrayNeutralizeType = ArrayNeutralizeType;
             this.SignOperator = SignOperator;
             this.Value = Value;
+            this.OnlyOddTens = OnlyOddTens;
         }
 
         public bool AppliesTo(CardAbilities AttackerAbilities)
@@ -33,6 +40,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public int GetNeutralizedDamage(int IncomingDamage)
         {
+            if (OnlyOddTens && IncomingDamage / 10 % 2 == 0)
+            {
+                return 0;
+            }
+
             double NeutralizedDamage = double.Parse(Value, CultureInfo.InvariantCulture);
             if (SignOperator == NumberTypes.Relative)
             {

@@ -50,6 +50,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Instruction = string.Empty;
         }
 
+        // How the selection is shown. "None" for a choice not made yet.
+        public string GetLabel(string Selection)
+        {
+            foreach (LevelUpChoiceOption ActiveOption in ListOption)
+            {
+                if (ActiveOption.Value == Selection)
+                {
+                    return ActiveOption.Label;
+                }
+            }
+
+            return "None";
+        }
+
         public bool Allows(string Selection)
         {
             if (UsesText)

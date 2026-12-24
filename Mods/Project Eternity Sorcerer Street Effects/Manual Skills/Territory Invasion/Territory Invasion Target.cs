@@ -79,21 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (Card CardInHand in InvadingPlayer.ListCardInHand)
             {
                 CreatureCard CreatureInHand = CardInHand as CreatureCard;
-                if (CreatureInHand == null || CreatureInHand.DiscardCardRequired != 0)
-                {
-                    continue;
-                }
-
-                bool AsksForOwnedTerritory = false;
-                foreach (int RequiredTerritoryCount in CreatureInHand.DicTerrainRequiement.Values)
-                {
-                    if (RequiredTerritoryCount != 0)
-                    {
-                        AsksForOwnedTerritory = true;
-                    }
-                }
-
-                if (!AsksForOwnedTerritory)
+                if (CreatureInHand != null && !CreatureInHand.HasSummoningConditions())
                 {
                     ListInvadingCreature.Add(CreatureInHand);
                 }

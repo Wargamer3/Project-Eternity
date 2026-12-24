@@ -3,7 +3,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
-    //The first player who stops on the land loses half of their magic.
+    //Lays a mine on the land where the player stands. The next player who stops there loses half of their magic.
     public sealed class EnchantMineEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Mine";
@@ -34,22 +34,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override bool PreviewForAI()
         {
             AIEffectPreview Preview = Params.AIEffectPreview;
-            if (Preview.SpellContext == null || Preview.SpellContext.Terrain == null)
+            if (Preview.SpellContext == null)
             {
                 return false;
             }
 
-            if (Preview.SpellContext.Terrain.Enchant != null)
+            TerrainSorcererStreet MinedLand = Params.Map.GetTerrain(Preview.SpellContext.SpellUser.GamePiece.Position);
+            if (MinedLand.Enchant != null || (MinedLand.DefendingCreature != null && MinedLand.DefendingCreature.Enchant != null))
             {
                 Preview.TargetExcludedByAI = true;
             }
 
-            if (Preview.ExpectedCreatureState != null)
-            {
-                Preview.ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, 0);
-            }
-
-            Preview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetWaitingEffectValueForAI(Params.Map, Preview, CreateStopEffect()));
+            Preview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetWaitingEffectValueForAI(Params.Map, Preview, MinedLand, CreateStopEffect()));
             return true;
         }
 
@@ -63,7 +59,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            LocalContext.ActiveTerrain.Enchant = EnchantHelper.CreatePassiveEnchant(Name, CreateStopEffect(), IconHolder.Icons.sprCreatureQuicksand);
+            Enchant MineEnchant = EnchantHelper.CreatePassiveEnchant(Name, CreateStopEffect(), IconHolder.Icons.sprCreatureQuicksand);
+            EnchantHelper.EnchantLandUnderPlayer(Params.Map, Params.GlobalContext, LocalContext.SelfCreature.Owner, MineEnchant);
             return "Mine";
         }
 

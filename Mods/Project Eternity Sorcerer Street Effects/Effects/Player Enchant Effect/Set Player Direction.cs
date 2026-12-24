@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.IO;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Units;
@@ -12,7 +13,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static string Name = "Sorcerer Street Set Player Direction";
 
         private PlayerDirections _PlayerDirection;
-
 
         public SetPlayerDirectionEffect()
             : base(Name, false)
@@ -105,6 +105,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         #region Properties
 
+        [Category("Effects")]
+        [Description("Direction the player faces afterwards. None lets the player choose any direction on their next move.")]
+        [DefaultValue(PlayerDirections.None)]
+        public PlayerDirections PlayerDirection
+        {
+            get
+            {
+                return _PlayerDirection;
+            }
+            set
+            {
+                _PlayerDirection = value;
+            }
+        }
 
         #endregion
     }

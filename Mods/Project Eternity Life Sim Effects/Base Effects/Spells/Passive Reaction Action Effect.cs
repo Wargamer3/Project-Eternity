@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Name = "Life Sim Passive Reaction Action";
 
         private string _SpellPath = "";
+        private Spell LoadedAction;
 
         public PassiveReactionActionEffect()
             : base(Name, false)
@@ -24,6 +25,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _SpellPath = BR.ReadString();
+            LoadedAction = new Spell(_SpellPath);
         }
 
         protected override void Save(BinaryWriter BW)
@@ -38,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.BattleContext.Self.Combat.GrantedReactions.Grant(InventoryEditing.FindSpell(_SpellPath));
+            Params.BattleContext.Self.Combat.GrantedReactions.Grant(LoadedAction);
             return "Reaction";
         }
 
@@ -46,6 +48,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PassiveReactionActionEffect NewEffect = new PassiveReactionActionEffect(Params);
             NewEffect._SpellPath = _SpellPath;
+            NewEffect.LoadedAction = LoadedAction;
             return NewEffect;
         }
 
@@ -53,6 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PassiveReactionActionEffect CopyEffect = (PassiveReactionActionEffect)Copy;
             _SpellPath = CopyEffect._SpellPath;
+            LoadedAction = CopyEffect.LoadedAction;
         }
 
         #region Properties

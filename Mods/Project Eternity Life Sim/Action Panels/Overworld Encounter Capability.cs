@@ -80,7 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             CreatureAction.Kinds ActionKind = Character.Combat.GetActionKind(Capability);
             CreatureAction CardAction = new CreatureAction(Encounter.Fight, Character, ActionKind, CreatureAction.Scopes.Whole, Capability, null);
-            string Description = ConditionRules.GetFlatCheckWarning(CardAction) + Capability.Description;
+            string Description = ConditionRules.GetFlatCheckWarning(CardAction) + KnownSpellTriggers.GetWarning(Encounter.Fight, CardAction) + Capability.Description;
             if (UnavailableReason.Length > 0)
             {
                 Description = UnavailableReason + " " + Description;
@@ -91,6 +91,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override string ToString()
         {
+            if (Character.Combat.IsOfferedForFree(Capability))
+            {
+                return Capability.Name + " (free on one creature)";
+            }
+
             int ActionCost = Character.Combat.GetDiscountedActionCost(Capability);
             if (ActionCost < Capability.ActionCost)
             {

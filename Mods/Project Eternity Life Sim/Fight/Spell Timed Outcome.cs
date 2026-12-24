@@ -117,7 +117,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                PlayerCharacter Bearer = GivenMark.GetBearer(SpellUser, Creature);
+                PlayerCharacter Bearer = GivenMark.GetMarkedCreature(SpellUser, Creature);
                 SourceSpell.RemoveMark(Bearer, GivenMark.MarkName);
                 if (!GivenMark.Removes)
                 {

@@ -9,9 +9,26 @@ StagePicture(DirtMask, Wrap);
 StagePicture(StandingShadow, Wrap);
 StagePicture(Dots, Wrap);
 
+#define PlaceLampCount 2
+
+// The lamps of the scene that light the scenery only, pixel by pixel.
+cbuffer PlaceLamps
+{
+    // Where they are, then how fast they fade.
+    float4 PlaceLampPlaces[PlaceLampCount];
+    // Their colour, then how far they reach.
+    float4 PlaceLampColors[PlaceLampCount];
+    // Toward where they come from, then the edge of their beam and one over its softness.
+    float4 PlaceLampWays[PlaceLampCount];
+    float4 PlaceLampEdges[PlaceLampCount];
+    float4 PlaceLampNumber;
+};
+
 cbuffer Material
 {
     float4 BaseColor;
+    // The colour gets deeper where its picture is dark: how much for its green, then the least.
+    float4 ColorDepth;
     float4 ColorOffset;
     float4 ColorScale;
     float4 DetailNormalPower;
@@ -31,6 +48,8 @@ cbuffer Material
     float4 HeightFogBottom;
     float4 HeightFogRange;
     float4 HeightFogTop;
+    // 1 for what the lamps of the scene light.
+    float4 LampShare;
     float4 NormalPower;
     // 1 when the fog of the place doesn't reach the material.
     float4 OwnFog;
@@ -47,6 +66,8 @@ cbuffer Material
     float4 ReflectionRestrain;
     float4 StandingShadowChannel;
     float4 StandingShadowColor;
+    // Added to what the picture says, before what is under zero is left out.
+    float4 StandingShadowShift;
     float4 StandingShadowUv;
     float4 WaterScale;
     float4 Wear;
@@ -67,7 +88,7 @@ float4 ReadReflection(PixelInput Input)
 
 float ReadStandingShadow(PixelInput Input)
 {
-    return dot(tex2D(StandingShadowSampler, ReadUv(Input, StandingShadowUv.x)), StandingShadowChannel);
+    return max(dot(tex2D(StandingShadowSampler, ReadUv(Input, StandingShadowUv.x)), StandingShadowChannel) + StandingShadowShift.x, 0);
 }
 
 // The colour of the material before its light and its reflection.
@@ -81,6 +102,7 @@ float3 ReadColor(PixelInput Input, float StandingShadow)
     }
 
     Color *= ColorScale.rgb + (1 - StandingShadow) * Wear.x;
+    Color *= Picture.g * ColorDepth.x + ColorDepth.y;
     Color = lerp(Color, BaseColor.rgb, FlatColor.x);
 
     float DirtShare = (dot(tex2D(DirtMaskSampler, ReadUv(Input, DirtUv.x)), DirtChannel) * DirtRange.x + DirtRange.y) * Input.LastUv.z;
@@ -95,6 +117,36 @@ float3 ReadColor(PixelInput Input, float StandingShadow)
     }
 
     return lerp(Color, Dirt, DirtShare);
+}
+
+// The colour in the light painted in the vertices, that the lamps make brighter. They shine where the mask of the reflection lets them.
+float3 GetLitColor(PixelInput Input, float StandingShadow)
+{
+    float3 Color = ReadColor(Input, StandingShadow);
+    float3 Light = 1;
+    float3 Shine = 0;
+    [branch]
+    if (PlaceLampNumber.x * LampShare.x > 0)
+    {
+        float3 Facing = normalize(Input.Normal);
+        float3 Reflected = reflect(GetView(Input), Facing);
+        for (int L = 0; L < PlaceLampCount; L++)
+        {
+            float3 Way = PlaceLampPlaces[L].xyz - Input.WorldPosition.xyz;
+            float Distance = max(length(Way), 0.001);
+            Way /= Distance;
+            float Reach = max(PlaceLampColors[L].w, 0.001);
+            float Strength = max(Reach - Distance, 0) / (Reach * pow(Distance, PlaceLampPlaces[L].w));
+            Strength *= saturate((dot(PlaceLampWays[L].xyz, Way) - PlaceLampEdges[L].x) * PlaceLampEdges[L].y);
+            Light += PlaceLampColors[L].rgb * Strength * saturate(dot(Facing, Way));
+            Shine += PlaceLampColors[L].rgb * Strength * pow(max(dot(Reflected, Way), 0.0001), max(LampShine.w, 0.001));
+        }
+
+        float Mask = dot(tex2D(ReflectionMaskSampler, ReadUv(Input, ReflectionMaskUv.x)), ReflectionMaskChannel);
+        Shine *= LampShine.rgb * max(Mask * ReflectionMaskRange.x + ReflectionMaskRange.y, 0);
+    }
+
+    return (Color * Light + Shine) * Input.Light.rgb;
 }
 
 float4 FinishScenery(PixelInput Input, float3 Light, float StandingShadow)
@@ -115,7 +167,7 @@ float4 SceneryPS(PixelInput Input) : SV_TARGET0
 {
     KeepAlpha(ReadAlpha(Input.FirstUv.xy) * Input.Light.a);
     float StandingShadow = ReadStandingShadow(Input);
-    return FinishScenery(Input, ReadColor(Input, StandingShadow) * Input.Light.rgb, StandingShadow);
+    return FinishScenery(Input, GetLitColor(Input, StandingShadow), StandingShadow);
 }
 
 // The reflection takes the place of the colour.
@@ -131,19 +183,21 @@ float4 SceneryLerpPS(PixelInput Input) : SV_TARGET0
 // The reflection brightens the colour, less where it is bright already.
 float4 SceneryScreenPS(PixelInput Input) : SV_TARGET0
 {
+    KeepAlpha(ReadAlpha(Input.FirstUv.xy) * Input.Light.a);
     float StandingShadow = ReadStandingShadow(Input);
     float4 Reflection = ReadReflection(Input);
     float3 Shine = Reflection.rgb * Reflection.a;
-    float3 Color = ReadColor(Input, StandingShadow) * Input.Light.rgb;
+    float3 Color = GetLitColor(Input, StandingShadow);
     return FinishScenery(Input, Color + Shine - Color * saturate(Shine), StandingShadow);
 }
 
 // The reflection shows where the lit colour is dark.
 float4 SceneryBrightPS(PixelInput Input) : SV_TARGET0
 {
+    KeepAlpha(ReadAlpha(Input.FirstUv.xy) * Input.Light.a);
     float StandingShadow = ReadStandingShadow(Input);
     float4 Reflection = ReadReflection(Input);
-    float3 Color = ReadColor(Input, StandingShadow) * Input.Light.rgb;
+    float3 Color = GetLitColor(Input, StandingShadow);
     float3 Shine = Reflection.rgb * Reflection.a * Reflectivity.rgb;
     return FinishScenery(Input, Color + Shine * (1 - saturate(length(Color) * ReflectionInfluence.x)), StandingShadow);
 }
@@ -214,7 +268,7 @@ float4 HologramPS(PixelInput Input) : SV_TARGET0
     float4 Dots = tex2D(DotsSampler, Input.FirstUv.xy) * DotsColor;
     Color.rgb = min(lerp(Color.rgb, Dots.rgb, Dots.a) * Input.Light.rgb, BrightestColor);
     float Alpha = saturate(Color.a * Input.Light.a) * Opacity.x;
-    return float4(Color.rgb * Alpha, Alpha);
+    return float4(Color.rgb * Alpha * DrawnLight.x, Alpha);
 }
 
 texture DistancePicture;
@@ -244,7 +298,7 @@ float4 MistPS(PixelInput Input) : SV_TARGET0
     float Depth = mul(float4(Input.WorldPosition.xyz, 1), ViewProjection).w;
     float FreeDepth = tex2Dlod(DistanceSampler, float4(Input.Position.xy * ScreenPixel.xy, 0, 0)).x - Depth;
     float FreeShare = pow(max(saturate(FreeDepth * SoftEdge.y), 0.0001), SoftEdge.x);
-    return float4(min(Clouds.rgb, BrightestColor), Clouds.a * FacingShare * FreeShare * Opacity.x);
+    return float4(min(Clouds.rgb, BrightestColor) * DrawnLight.x, Clouds.a * FacingShare * FreeShare * Opacity.x);
 }
 
 technique Scenery

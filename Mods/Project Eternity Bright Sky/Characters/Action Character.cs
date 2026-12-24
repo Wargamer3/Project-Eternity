@@ -19,6 +19,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     public class ActionCharacter : IScriptFunctionHost
     {
         public const int TicksPerSecond = 30;
+        private const int GuardVibration = 96;
+        private const int GuardVibrationTime = 6;
+        private const int KnockdownVibration = 180;
+        private const int KnockdownVibrationTime = 30;
+        private const int HurtVibration = 128;
+        private const int HurtVibrationTime = 20;
 
         public const int ProgramRunning = -1;
         public const int ProgramInit = 100;
@@ -1612,6 +1618,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 IsKnockedDown = false;
                 IsStaggered = false;
                 KeepGuardedElement(Hit);
+                Monsters.Vibration.Set(PadVibration.Motors.Small, GuardVibration, GuardVibrationTime);
                 if (Damage > 0f)
                 {
                     Palette.Set(255, 128, 128, 1, 45, 0);
@@ -1622,11 +1629,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 DamageTime = Hit.Hit.StunTime * 7;
                 Palette.Set(255, 128, 128, 1, 90, 0);
+                Monsters.Vibration.Set(PadVibration.Motors.Large, KnockdownVibration, KnockdownVibrationTime);
             }
             else
             {
                 DamageTime = Hit.Hit.StunTime * 3;
                 Palette.Set(255, 128, 128, 1, 30, 0);
+                Monsters.Vibration.Set(PadVibration.Motors.Large, HurtVibration, HurtVibrationTime);
             }
 
             PlayDamageEffects(Hit, IsGuarded, Damage);

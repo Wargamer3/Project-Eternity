@@ -615,28 +615,66 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Resources.PlacedBoxEffect = Effect;
         }
 
-        // Draws the pieces of a structure that stop light into a depth map, in the structure's render frame.
+        // The pieces of a structure that stop light, for the many maps of a bake. Place goes from the structure to the one being baked.
         // Windows, glazing, and fog are left out so light passes them. Lamps are left out so a shade does not hide its own bulb.
-        // An effect with an Albedo parameter, as for the traced bakes' voxel slices, gets the color of each piece without a glTF model;
-        // glTF parts send their own texture.
-        // FloorsOnly is for a horizontal voxel slice: walls show it only their edges, so they are left out.
-        public static void StructureDepth(GraphicsDevice GraphicsDevice, Effect Depth, Structure House, Matrix View, Matrix Projection, bool FloorsOnly)
+        public static void CopyLightBlockers(GraphicsDevice GraphicsDevice, Structure House, Matrix Place, List<LightBlockerPiece> ListBlocker)
         {
-            PiecesDepth(GraphicsDevice, Depth, House.Buildings, House.Furniture, View, Projection, FloorsOnly, false);
+            Ensure(GraphicsDevice);
+            LifeSimRenderResources Resources = LifeSimRenderResources.Get(GraphicsDevice);
+            foreach (BuildingItem ActiveBuilding in House.Buildings)
+            {
+                if (ActiveBuilding.Kind != BuildingKind.Window)
+                {
+                    bool Upright = ActiveBuilding.Kind == BuildingKind.Wall || ActiveBuilding.Kind == BuildingKind.Door || ActiveBuilding.Kind == BuildingKind.FlimsyWall
+                        || ActiveBuilding.Kind == BuildingKind.Railing;
+                    ListBlocker.Add(CreateLightBlocker(Resources, ActiveBuilding, ActiveBuilding.Body, Tint(ActiveBuilding), ActiveBuilding.Kind == BuildingKind.OverheadBeam, Upright, Place));
+                }
+            }
+
+            foreach (FurnitureItem ActiveFurniture in House.Furniture)
+            {
+                if (StopsLight(ActiveFurniture))
+                {
+                    ListBlocker.Add(CreateLightBlocker(Resources, ActiveFurniture, ActiveFurniture.VisibleBody(), Tint(ActiveFurniture), false, false, Place));
+                }
+            }
         }
 
-        // StructureDepth for any piece lists, such as a chunk's loose pieces, in the frame View starts from. With LoadedModelsOnly, a piece
+        static LightBlockerPiece CreateLightBlocker(LifeSimRenderResources Resources, PlacedPiece Piece, BoxVolume Body, Vector3 BoxTint, bool Overhead, bool Upright, Matrix Place)
+        {
+            GltfModel Model = null;
+            Matrix Pose = Matrix.Identity;
+            if (!string.IsNullOrEmpty(Piece.Model) && Piece.ModelMeters > 0f && !Piece.Model.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase) && !LetsLightThrough(Piece.Model))
+            {
+                Model = GetPlacedModel(Resources, Piece.Model, false);
+                Pose = ModelPose(Piece.Model, Piece.ModelMeters, Piece.ModelShift, Body, Vector3.Zero, Overhead);
+            }
+
+            return new LightBlockerPiece(Piece, Body, BoxTint, Overhead, Upright, Model, Pose, Place);
+        }
+
+        static bool StopsLight(FurnitureItem Furnishing)
+        {
+            Vector4 Bulb;
+            return !LampGlow.HasLampLight(Furnishing, Vector3.Zero, out Bulb) && (Furnishing.Brushes == null || Furnishing.Brushes.Count == 0);
+        }
+
+        static bool LetsLightThrough(string ModelPath)
+        {
+            SurfaceItem Surface = WallCatalog.FittedModel(ModelPath);
+            return (Surface != null && Surface.HasGlazing) || BuildCatalog.IsFogModel(ModelPath);
+        }
+
+        // Draws the pieces that stop light, such as a chunk's loose ones, into a depth map, in the frame View starts from. With LoadedModelsOnly, a piece
         // whose glTF model is not loaded yet is drawn as its box instead of loading the model on the spot.
         public static void PiecesDepth(GraphicsDevice GraphicsDevice, Effect Depth, IList<BuildingItem> Buildings, IList<FurnitureItem> Furniture, Matrix View, Matrix Projection,
-            bool FloorsOnly, bool LoadedModelsOnly)
+            bool LoadedModelsOnly)
         {
             Ensure(GraphicsDevice);
             LifeSimRenderResources Resources = LifeSimRenderResources.Get(GraphicsDevice);
             foreach (BuildingItem ActiveBuilding in Buildings)
             {
-                bool Upright = ActiveBuilding.Kind == BuildingKind.Wall || ActiveBuilding.Kind == BuildingKind.Door || ActiveBuilding.Kind == BuildingKind.FlimsyWall
-                    || ActiveBuilding.Kind == BuildingKind.Railing;
-                if (ActiveBuilding.Kind != BuildingKind.Window && !(FloorsOnly && Upright))
+                if (ActiveBuilding.Kind != BuildingKind.Window)
                 {
                     PieceDepth(Resources, Depth, ActiveBuilding.Body, ActiveBuilding.Model, ActiveBuilding.ModelMeters, ActiveBuilding.ModelShift, ActiveBuilding.Kind == BuildingKind.OverheadBeam, LoadedModelsOnly, Tint(ActiveBuilding), View, Projection);
                 }
@@ -644,8 +682,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (FurnitureItem ActiveFurniture in Furniture)
             {
-                Vector4 Bulb;
-                if (!LampGlow.HasLampLight(ActiveFurniture, Vector3.Zero, out Bulb) && (ActiveFurniture.Brushes == null || ActiveFurniture.Brushes.Count == 0))
+                if (StopsLight(ActiveFurniture))
                 {
                     PieceDepth(Resources, Depth, ActiveFurniture.VisibleBody(), ActiveFurniture.Model, ActiveFurniture.ModelMeters, ActiveFurniture.ModelShift, false, LoadedModelsOnly,
                         Tint(ActiveFurniture), View, Projection);
@@ -764,7 +801,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return (Surface == null || !Surface.HasGlazing) && !BuildCatalog.IsFogModel(ModelPath) && !BuildCatalog.HasGlazedFurniture(ModelPath);
         }
 
-        static void PieceDepth(LifeSimRenderResources Resources, Effect Depth, BoxVolume Box, string ModelPath, float ModelMeters, Vector3 ModelShift, bool Overhead, bool LoadedModelsOnly,
+        // An effect with an Albedo parameter, as for the traced bakes' voxel slices, gets the color of a piece without a glTF model; glTF parts send their own texture.
+        public static void PieceDepth(LifeSimRenderResources Resources, Effect Depth, BoxVolume Box, string ModelPath, float ModelMeters, Vector3 ModelShift, bool Overhead, bool LoadedModelsOnly,
             Vector3 BoxTint, Matrix View, Matrix Projection)
         {
             EffectParameter AlbedoParameter = Depth.Parameters["Albedo"];
@@ -786,8 +824,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    SurfaceItem Surface = WallCatalog.FittedModel(ModelPath);
-                    if ((Surface != null && Surface.HasGlazing) || BuildCatalog.IsFogModel(ModelPath))
+                    if (LetsLightThrough(ModelPath))
                     {
                         return;
                     }

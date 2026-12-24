@@ -975,7 +975,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return EditorEscape.Steps.CancelPlaytest;
             }
-            if (Entrance != null && (Entrance.EditingSeed || Entrance.Confirming))
+            if (Entrance != null && (Entrance.EditingSeed || Entrance.Confirming || Entrance.ChoosingDrawing))
             {
                 return EditorEscape.Steps.ResetEntrance;
             }
@@ -2806,13 +2806,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         break;
                 }
             }
-            if (Button.Control == EditorControls.Seed || Button.Control == EditorControls.SeedDigit || Button.Control == EditorControls.RegenerateDungeon)
+            switch (Button.Control)
             {
-                if (Entrance != null && !TransformEntrance)
-                {
-                    Entrance.Command(Button);
-                }
-                return;
+                case EditorControls.Seed:
+                case EditorControls.SeedDigit:
+                case EditorControls.RegenerateDungeon:
+                case EditorControls.DrawDungeon:
+                case EditorControls.ForgetDrawing:
+                    if (Entrance != null && !TransformEntrance)
+                    {
+                        Entrance.Command(Button);
+                    }
+                    return;
+
+                case EditorControls.StartDrawing:
+                    if (Entrance.CanStartDrawing())
+                    {
+                        Entrance.StartDrawing(Enum.GetValues<DungeonSeedEditor.Sheets>()[Button.Value]);
+                        OpenDrawing();
+                    }
+                    return;
+
+                case EditorControls.OpenDrawing:
+                    OpenDrawing();
+                    return;
             }
             if (Entrance != null)
             {
@@ -6141,7 +6158,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Grab.Clear();
         }
 
-        void Play()
+        void OpenDrawing()
+        {
+            AddToPanelListAndSelect(new ActionPanelDungeonDrawing(Owner, MapManager, ListActionMenuChoice, this, Input, Entrance.Run));
+        }
+
+        public void Play()
         {
             FinishStroke();
             ClearDrag();

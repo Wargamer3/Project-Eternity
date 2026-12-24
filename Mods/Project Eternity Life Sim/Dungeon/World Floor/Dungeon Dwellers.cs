@@ -3,9 +3,12 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The people who wait on a floor: captives to free and explorers to talk to.
+    // Those who wait on a floor: creatures that guard it, captives to free and explorers to talk to.
     public sealed class DungeonDwellers
     {
+        // No side of a fight: the captives and the explorers stay out of those around them.
+        const string BystanderFaction = "Dungeon Bystander";
+
         static readonly string[] ArrayModel = new string[]
         {
             "Amelia.glb", "Edna.glb", "Elyza.glb", "Megumi.glb", "Mia.glb", "Monica.glb", "Nicole.glb",
@@ -24,18 +27,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (DungeonSpawn WaitingSpawn in Floor.Spawns)
             {
-                if (WaitingSpawn.Kind == DungeonPersonKind.Monster || WaitingSpawn.Freed || WaitingSpawn.HP <= 0)
+                if (WaitingSpawn.Freed || WaitingSpawn.HP <= 0)
                 {
                     continue;
                 }
 
-                PlayerCharacter Body = CreateBody(WaitingSpawn);
-                Body.SharedMapContex.RootMapContainer = Manager;
+                PlayerCharacter Body;
+                if (WaitingSpawn.Kind == DungeonPersonKind.Monster)
+                {
+                    Body = CreateCreature(WaitingSpawn, Manager);
+                }
+                else
+                {
+                    Body = CreateBystander(WaitingSpawn);
+                    Body.SharedMapContex.RootMapContainer = Manager;
+                }
+
                 DicSpawnByBody.Add(Body, WaitingSpawn);
                 WorldTravel.StandAt(Manager, Body, Place.GetWorldPoint(Floor.At(WaitingSpawn.X, WaitingSpawn.Y)));
                 if (GameScreen.GraphicsDevice != null)
                 {
                     Body.Animation.LoadSelectedBodyModel(GameScreen.GraphicsDevice);
+                }
+
+                if (WaitingSpawn.Kind == DungeonPersonKind.Monster)
+                {
+                    Body.AI.AIControlled = true;
+                    Body.AI.SeedBelief();
+                    Body.Init();
                 }
             }
         }
@@ -48,9 +67,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WaitingDweller.Value.HP = WaitingDweller.Key.CurrentHP;
                 WaitingDweller.Value.Body.CurrentHP = WaitingDweller.Key.CurrentHP;
                 WaitingDweller.Key.Movement.ResidentChunk.Drop(WaitingDweller.Key);
+                if (WaitingDweller.Key.Movement.BodyPhysics != null)
+                {
+                    WaitingDweller.Key.Movement.BodyPhysics.Release(WaitingDweller.Key);
+                }
             }
 
             DicSpawnByBody.Clear();
+        }
+
+        public bool IsFighting()
+        {
+            foreach (PlayerCharacter Dweller in DicSpawnByBody.Keys)
+            {
+                if (Dweller.Combat.CombatEncounter != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The household gets what the fallen creatures had on them, once for each. Finder is the one told about it.
+        public void CollectPurses(HouseholdState Home, PlayerCharacter Finder)
+        {
+            foreach (KeyValuePair<PlayerCharacter, DungeonSpawn> WaitingDweller in DicSpawnByBody)
+            {
+                DungeonSpawn FallenSpawn = WaitingDweller.Value;
+                if (WaitingDweller.Key.CurrentHP <= 0 && FallenSpawn.Kind == DungeonPersonKind.Monster && !FallenSpawn.Paid)
+                {
+                    FallenSpawn.HP = WaitingDweller.Key.CurrentHP;
+                    DungeonPay.Claim(Home, FallenSpawn);
+                    Finder.Logs.AddLog("Found " + FallenSpawn.Purse + " gold on " + FallenSpawn.Name + ".");
+                }
+            }
         }
 
         // Whether the character is a captive who waits here.
@@ -66,15 +117,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DungeonSpawn ReleasedSpawn = DicSpawnByBody[Captive];
             DicSpawnByBody.Remove(Captive);
             ReleasedSpawn.Body = Captive;
+            Captive.Combat.CombatFactionId = string.Empty;
             return ReleasedSpawn;
         }
 
+        // Without the content manager it reads no model: the one of its sheet is read next.
+        static PlayerCharacter CreateCreature(DungeonSpawn WaitingSpawn, NavMapGameManager Manager)
+        {
+            PlayerCharacter Body = new PlayerCharacter(DungeonMonsters.GetCreature(WaitingSpawn.Name), null, Manager, null);
+            Body.CurrentHP = WaitingSpawn.HP;
+            return Body;
+        }
+
         // A name and a look of its own, the same each time the floor is built.
-        PlayerCharacter CreateBody(DungeonSpawn WaitingSpawn)
+        PlayerCharacter CreateBystander(DungeonSpawn WaitingSpawn)
         {
             int Hash = Floor.VisualHash(WaitingSpawn.X, WaitingSpawn.Y);
             PlayerCharacter Body = Spellcast.Unlisted(TownBook.NeighborName(Hash));
             Body.Combat.Side = SkirmishSide.Hero;
+            Body.Combat.CombatFactionId = BystanderFaction;
             Body.MaxHP = WaitingSpawn.Body.MaxHP;
             Body.CurrentHP = WaitingSpawn.HP;
             Body.Model3DPath = ArrayModel[Hash / 32 % ArrayModel.Length];

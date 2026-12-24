@@ -227,7 +227,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Theme;
             if (Room >= 0 && Room < Floor.RoomDetails.Count)
             {
-                Theme = Floor.RoomDetails[Room].Theme;
+                Theme = Floor.RoomDetails[Room].TileStyle;
             }
             else
             {
