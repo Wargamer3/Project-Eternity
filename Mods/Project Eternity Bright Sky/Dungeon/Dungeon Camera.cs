@@ -18,7 +18,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class DungeonCamera
     {
+        /// <summary>
+        /// MGSetRenderInfo's near depth on the floors (movechara), nearer than which nothing is drawn.
+        /// </summary>
         public const float NearPlane = 1f;
+
+        /// <summary>
+        /// The same in the towns and their houses (EditLoop, EditInLoop), where the scenes set the camera behind walls.
+        /// </summary>
+        public const float TownNearPlane = 5f;
+
+        /// <summary>
+        /// The same there from the character's eyes (EdCheckViewMode).
+        /// </summary>
+        public const float TownEyeNearPlane = 4f;
 
         /// <summary>
         /// MGSetRenderInfo's far depth on the floors and the maps: the moon's sky (gedit/s11) stands 12717 around the camera.
@@ -144,6 +157,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public Matrix View;
         public Matrix Projection;
+        public float ActiveNearPlane;
 
         /// <summary>
         /// camera_shake_offset: how far the shake moves the point the camera looks at, up or down.
@@ -171,6 +185,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListHitPoint = new List<Vector3>();
             ListHitDistance = new List<float>();
             ShownProjectionScale = 0f;
+            ActiveNearPlane = NearPlane;
             SetProjectionScale(ProjectionScale);
             Reset(Vector3.Zero, 0f);
         }
@@ -254,6 +269,35 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The view and projection of a scene of the scene editor. The next SetProjectionScale takes the projection back.
+        /// </summary>
+        public void ShowScene(Matrix SceneView, Matrix SceneProjection)
+        {
+            View = SceneView;
+            Projection = SceneProjection;
+            ShownProjectionScale = 0f;
+        }
+
+        /// <summary>
+        /// Has the next views show nothing nearer than that depth, with the projection scale they have.
+        /// </summary>
+        public void SetNearPlane(float NewNearPlane)
+        {
+            if (NewNearPlane == ActiveNearPlane)
+            {
+                return;
+            }
+
+            ActiveNearPlane = NewNearPlane;
+            float KeptProjectionScale = ShownProjectionScale;
+            if (KeptProjectionScale != 0f)
+            {
+                ShownProjectionScale = 0f;
+                SetProjectionScale(KeptProjectionScale);
+            }
+        }
+
+        /// <summary>
         /// MGSetRenderInfo(Scale): Scale pixels for a unit at unit depth over the 448-line frame; 800 in the dungeons.
         /// </summary>
         public void SetProjectionScale(float Scale)
@@ -265,7 +309,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ShownProjectionScale = Scale;
             float FieldOfView = 2f * (float)Math.Atan(HalfFrameHeight / Scale);
-            Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, NearPlane, FarPlane);
+            Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, ActiveNearPlane, FarPlane);
         }
 
         /// <summary>

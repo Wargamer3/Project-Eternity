@@ -88,6 +88,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private Point MapSize;
         private List<TeamInfo> ListAllTeamInfo;
         public Texture2D sprMapImage;
+        private readonly TextWrapCache MapNameWrap;
         private readonly TextWrapCache MapDescriptionWrap;
         private List<GameRuleError> ListGameRuleError;
 
@@ -109,6 +110,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             this.OnlineGameClient = OnlineGameClient;
             this.OnlineCommunicationClient = OnlineCommunicationClient;
             this.Room = Room;
+            MapNameWrap = new TextWrapCache();
             MapDescriptionWrap = new TextWrapCache();
 
             ActiveDropdownType = ActiveDropdownTypes.None;
@@ -639,9 +641,14 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
                 DrawY += (int)(444 * Ratio);
                 g.DrawString(fntOxanimumBoldSmall, "Map:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
-                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MapName, new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
+                foreach (string NameLine in MapNameWrap.WrapToWidth(fntOxanimumBoldSmall, Room.MapName, (int)(700 * Ratio)))
+                {
+                    g.DrawStringRightAligned(fntOxanimumBoldSmall, NameLine.TrimEnd(), new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
+                    DrawY += (int)(108 * Ratio);
+                }
 
-                DrawY += (int)(148 * Ratio);
+                DrawY += (int)(40 * Ratio);
+
                 foreach (string DescriptionLine in MapDescriptionWrap.WrapToWidth(fntOxanimumBoldSmaller, Room.MapDescription, (int)(872 * Ratio)))
                 {
                     g.DrawString(fntOxanimumBoldSmaller, DescriptionLine, new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);

@@ -75,7 +75,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Modifier")]
-        [Description("Status, Circumstance or Item, or Untyped for Healing Received and Hardness. Only the best bonus and the worst penalty of a kind apply to a roll.")]
+        [Description("Status, Circumstance or Item, or Untyped for Healing Received, Hardness, and penalties to AC and saves. Only the best bonus and the worst penalty of a kind apply to a roll.")]
         [DefaultValue("Status")]
         public string Kind
         {
@@ -120,7 +120,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Modifier")]
-        [Description("The rolls it changes, separated by commas: Attack, Damage, AC, Fortitude, Reflex, Will, Speed, Perception, Skill or a skill, Jump (High Jump and Long Jump, a penalty only), Athletics DC (against maneuvers), Shove DC, Trip DC, Disarm DC, Grapple DC, Initiative, Healing Received, Hardness, Physical Ranged AC (AC against ranged attacks that deal physical damage, a Circumstance bonus only).")]
+        [Description("The rolls it changes, separated by commas: Attack, Damage, AC, Fortitude, Reflex, Will, Speed, Perception, Skill or a skill, "
+            + "Jump (High Jump and Long Jump, a penalty only), Athletics DC (against maneuvers), Shove DC, Trip DC, Disarm DC, Grapple DC, "
+            + "Initiative, Healing Received, Hardness, Physical Ranged AC (AC against ranged attacks that deal physical damage, a Circumstance bonus only), "
+            + "Ranged Cover (cover against every ranged attack, a Circumstance bonus only).")]
         [DefaultValue("")]
         public string Rolls
         {

@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// CVillagerMngr::GetAppearVlgr: the places of the last point of the story that gives some, the first ones when it gives none.
         /// </summary>
-        public List<int> GetPlaces(int Progress)
+        public List<int> GetPlaces(int Progress, bool IsNight)
         {
             for (int P = ListProgress.Count - 1; P >= 0; --P)
             {
@@ -59,15 +59,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
                 }
 
-                if (ActiveProgress.ListPlaceNumber.Count > 0)
+                if (ActiveProgress.GetPlaces(IsNight).Count > 0)
                 {
-                    return ActiveProgress.ListPlaceNumber;
+                    return ActiveProgress.GetPlaces(IsNight);
                 }
             }
 
             if (ListProgress[0].Progress == FirstProgress)
             {
-                return ListProgress[0].ListPlaceNumber;
+                return ListProgress[0].GetPlaces(IsNight);
             }
 
             return new List<int>();

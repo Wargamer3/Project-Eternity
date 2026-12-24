@@ -32,6 +32,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsHouseDoor;
         public string Target;
         public int DoorSound;
+
+        /// <summary>
+        /// The program of the map's script a door runs before it opens (event_data.arg3), which can keep it shut; none at 0.
+        /// </summary>
+        public int DoorProgram;
         private const string ExitTarget = "exit";
 
         /// <summary>
@@ -102,6 +107,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsHouseDoor = false;
             Target = string.Empty;
             DoorSound = 0;
+            DoorProgram = 0;
             IsDoor = false;
             IsClosedDoor = false;
             IsLadderBottom = false;

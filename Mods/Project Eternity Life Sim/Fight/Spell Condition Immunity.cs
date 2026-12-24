@@ -4,6 +4,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // whoever casts it, as one that swarms of fireflies can't blind anymore for 24 hours. What else the spell does still affects it.
     public sealed class SpellConditionImmunity
     {
+        // The name for being killed by the spell (SpellOutcomeRules.KillCreature).
+        public const string DeathName = "Death";
+
         public readonly string When;
         public readonly string ConditionName;
         // How long the immunity lasts, in rounds or in hours.
@@ -17,7 +20,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ConditionName = ConditionName;
             this.Rounds = Rounds;
             this.Hours = Hours;
-            Key = SpellOutcomeRules.GetImmunityKey(ImmuneSpell) + ":" + ConditionName;
+            Key = GetKey(ImmuneSpell, ConditionName);
+        }
+
+        public static string GetKey(Spell ImmuneSpell, string ConditionName)
+        {
+            return SpellOutcomeRules.GetImmunityKey(ImmuneSpell) + ":" + ConditionName;
         }
     }
 }

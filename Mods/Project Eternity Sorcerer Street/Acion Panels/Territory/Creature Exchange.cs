@@ -105,7 +105,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             base.DoUpdate(gameTime);
-            if (ActivePlayer.IsPlayerControlled && AnimationPhase == AnimationPhases.CardSelection && InputHelper.InputCancelPressed())
+            if (!ActivePlayer.IsAIControlled() && AnimationPhase == AnimationPhases.CardSelection && InputHelper.InputCancelPressed())
             {
                 SorcererStreetAudio.PlayMenuCancel(Map);
                 ReturnToTerritoryActions();
@@ -309,7 +309,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             CreatureCard LandCreature = Territory.DefendingCreature;
-            return !AITerritoryCommands.HasLandElementAI(LandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant), TerrainType) || AITerritoryCommands.IsVulnerableAI(LandCreature);
+            bool HasLandElement = AITerritoryCommands.HasLandElementAI(LandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant), TerrainType);
+            return !HasLandElement || AITerritoryCommands.IsVulnerableAI(Territory);
         }
 
         private static bool IsReplacementElementKeptAI(CardAbilities ReplacementAbilities)
@@ -343,7 +344,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ExchangeScore += ReplacementOnElementScore * Territory.LandLevel;
             }
 
-            if (AITerritoryCommands.IsVulnerableAI(LandCreature))
+            if (AITerritoryCommands.IsVulnerableAI(Territory))
             {
                 ExchangeScore += VulnerableLandCreatureScore * Territory.LandLevel;
             }

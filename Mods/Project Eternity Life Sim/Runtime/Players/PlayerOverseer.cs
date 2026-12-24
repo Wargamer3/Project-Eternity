@@ -190,6 +190,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ActionHolder.AddToPanelListAndSelect(Next);
         }
 
+        // No menu covers the view: the player drives the character or follows it from above.
+        public bool IsPlayingInWorld()
+        {
+            if (!ActionHolder.HasMainPanel)
+            {
+                return false;
+            }
+
+            ActionPanel Top = ActionHolder.Last();
+            return Top is ActionPanelLifeCursor || Top is ActionPanelThirdPersonControlCharacter || Top is ActionPanelTopDownControlCharacter;
+        }
+
         public void OpenPracticeMenu()
         {
             if (Session == null || Session.Practice == null || !ActionHolder.HasMainPanel)
@@ -711,18 +723,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Session != null && Session.InDungeon && Session.SynchronizeDungeonReturn(MapManager.Home.RunFor(Session)))
             {
-                if (ActionHolder.HasMainPanel)
-                {
-                    ActionPanel Root = ActionHolder.GetMainPanel();
-                    if (Root is ActionPanelLifeCursor)
-                    {
-                        Root.OnSelect();
-                    }
-                    else if (Root is ActionPanelThirdPersonControlCharacter CharacterPanel)
-                    {
-                        CharacterPanel.FrameCharacter();
-                    }
-                }
+                FramePlayView();
             }
         
             UpdateEncounterNotice(MapManager.Encounters.Current, gameTime.ElapsedGameTime.TotalSeconds);
@@ -749,6 +750,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             UpdateFightCamera(gameTime);
+        }
+
+        // Points the view the player plays in at the character again, under any open menu. The views below it keep their cameras.
+        void FramePlayView()
+        {
+            List<ActionPanel> ListOpenPanel = ActionHolder.GetActionPanels();
+            for (int P = ListOpenPanel.Count - 1; P >= 0; P--)
+            {
+                if (ListOpenPanel[P] is ActionPanelLifeCursor || ListOpenPanel[P] is ActionPanelThirdPersonControlCharacter)
+                {
+                    ListOpenPanel[P].OnSelect();
+                    return;
+                }
+            }
         }
 
         // The open menu belongs to this player, so the input of this player closes it and not that of the whole machine.
@@ -1010,7 +1025,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ForegroundPanel = ActionHolder.Last();
             }
             // The admin menu and a scene draw the whole pane themselves.
-            if (ForegroundPanel is ActionPanelAdminMenu || ForegroundPanel is ActionPanelPlayScene)
+            if (ForegroundPanel is ActionPanelAdminMenu || ForegroundPanel is ActionPanelPlayScene || ForegroundPanel is ActionPanelShowScene || ForegroundPanel is ActionPanelShowEditedScene)
             {
                 ForegroundPanel.Draw(g);
                 g.GraphicsDevice.Viewport = Previous;

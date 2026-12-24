@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public readonly List<string> ListTerrainType;
         private readonly Dictionary<string, TerrainChangeCue> DicTerrainChangeCue;
-        private readonly Dictionary<string, List<string>> DicTileModelPathByTerrainType;
+        private readonly Dictionary<string, TilesetModels> DicModelsByTileset;
 
         public sealed class TerrainChangeCue
         {
@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ListTerrainType = new List<string>();
             DicTerrainChangeCue = new Dictionary<string, TerrainChangeCue>();
-            DicTileModelPathByTerrainType = new Dictionary<string, List<string>>();
+            DicModelsByTileset = new Dictionary<string, TilesetModels>();
         }
 
         public void LoadData()
@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ListTerrainType.Clear();
             DicTerrainChangeCue.Clear();
-            DicTileModelPathByTerrainType.Clear();
+            DicModelsByTileset.Clear();
 
             int TerrainTypeCount = BR.ReadInt32();
             for (int T = 0; T < TerrainTypeCount; T++)
@@ -53,15 +53,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 string SoundPath = BR.ReadString();
                 ListTerrainType.Add(TerrainType);
                 SetTerrainChangeCue(TerrainType, AnimationPath, SoundPath);
+            }
 
-                int TileModelCount = BR.ReadInt32();
-                List<string> ListTileModelPath = new List<string>(TileModelCount);
-                for (int M = 0; M < TileModelCount; M++)
-                {
-                    ListTileModelPath.Add(BR.ReadString());
-                }
-
-                DicTileModelPathByTerrainType.Add(TerrainType, ListTileModelPath);
+            int TilesetCount = BR.ReadInt32();
+            for (int T = 0; T < TilesetCount; T++)
+            {
+                string TilesetName = BR.ReadString();
+                DicModelsByTileset.Add(TilesetName, new TilesetModels(BR, ListTerrainType));
             }
         }
 
@@ -82,13 +80,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     BW.Write(Cue.AnimationPath);
                     BW.Write(Cue.SoundPath);
                 }
+            }
 
-                List<string> ListTileModelPath = GetTileModelPaths(TerrainType);
-                BW.Write(ListTileModelPath.Count);
-                foreach (string TileModelPath in ListTileModelPath)
-                {
-                    BW.Write(TileModelPath);
-                }
+            BW.Write(DicModelsByTileset.Count);
+            foreach (KeyValuePair<string, TilesetModels> ActiveTilesetModels in DicModelsByTileset)
+            {
+                BW.Write(ActiveTilesetModels.Key);
+                ActiveTilesetModels.Value.Write(BW, ListTerrainType);
             }
         }
 
@@ -98,16 +96,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Cue;
         }
 
-        public List<string> GetTileModelPaths(string TerrainType)
+        public List<string> GetTileModelPaths(string TilesetName, string TerrainType)
         {
-            List<string> ListTileModelPath;
-            if (!DicTileModelPathByTerrainType.TryGetValue(TerrainType, out ListTileModelPath))
+            TilesetModels ActiveTilesetModels;
+            if (!DicModelsByTileset.TryGetValue(TilesetName, out ActiveTilesetModels))
             {
-                ListTileModelPath = new List<string>();
-                DicTileModelPathByTerrainType.Add(TerrainType, ListTileModelPath);
+                ActiveTilesetModels = new TilesetModels();
+                DicModelsByTileset.Add(TilesetName, ActiveTilesetModels);
             }
 
-            return ListTileModelPath;
+            return ActiveTilesetModels.GetModelPaths(TerrainType);
         }
 
         public void SetTerrainChangeCue(string TerrainType, string AnimationPath, string SoundPath)
@@ -137,17 +135,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DicTerrainChangeCue.Add(NewTerrainType, Cue);
             }
 
-            if (DicTileModelPathByTerrainType.TryGetValue(PreviousTerrainType, out List<string> ListTileModelPath))
+            foreach (TilesetModels ActiveTilesetModels in DicModelsByTileset.Values)
             {
-                DicTileModelPathByTerrainType.Remove(PreviousTerrainType);
-                DicTileModelPathByTerrainType.Add(NewTerrainType, ListTileModelPath);
+                ActiveTilesetModels.RenameTerrainType(PreviousTerrainType, NewTerrainType);
             }
         }
 
         public void RemoveTerrainType(int TerrainTypeIndex)
         {
             DicTerrainChangeCue.Remove(ListTerrainType[TerrainTypeIndex]);
-            DicTileModelPathByTerrainType.Remove(ListTerrainType[TerrainTypeIndex]);
+            foreach (TilesetModels ActiveTilesetModels in DicModelsByTileset.Values)
+            {
+                ActiveTilesetModels.RemoveTerrainType(ListTerrainType[TerrainTypeIndex]);
+            }
+
             ListTerrainType.RemoveAt(TerrainTypeIndex);
         }
 

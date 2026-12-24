@@ -27,6 +27,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Enchant SelfDamageAfterHitSource;
 
         public bool IsDefensive;//Can't move
+        public bool MovementLimit;//Cannot be moved by its owner.
+        public bool BattleItemLimit;//No item can be used in a battle on the creature's land.
+        public int MoveDistance;//Number of lands target creature can cross with the creature movement territory command.
         public bool FreeTravel;
         public bool TargetEnchantProtection;
         public List<string> ListFreeTravelTerrainType;//Target creature can travel to any vacant land within the area when moving.
@@ -60,6 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public ElementalAffinity[] ArrayPenetrateAffinity;
 
         public bool AttackDamageDisabled;
+        public bool IgnoresAttackProtection;//Neutralizations and reflections do not stop this creature's attacks, except its scrolls.
         public bool ScrollAttack;//HP from Land Bonus is negated, attack with scroll, can't be reflected or negated
         public bool ScrollCriticalHit;
         public byte ScrollValue;
@@ -80,6 +84,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DamageModifier = -1;
 
             IsDefensive = false;
+            MovementLimit = false;
+            BattleItemLimit = false;
+            MoveDistance = 1;
             FreeTravel = false;
 
             SupportCreature = false;
@@ -109,6 +116,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ArrayElementAffinity = new ElementalAffinity[0];
 
             AttackDamageDisabled = false;
+            IgnoresAttackProtection = false;
             ScrollAttack = false;
             ScrollCriticalHit = false;
             ScrollValue = 0;
@@ -130,6 +138,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SelfDamageAfterHitSource = Other.SelfDamageAfterHitSource;
 
             IsDefensive = Other.IsDefensive;
+            MovementLimit = Other.MovementLimit;
+            BattleItemLimit = Other.BattleItemLimit;
+            MoveDistance = Other.MoveDistance;
             FreeTravel = Other.FreeTravel;
             TargetEnchantProtection = Other.TargetEnchantProtection;
             ListFreeTravelTerrainType = new List<string>(Other.ListFreeTravelTerrainType);
@@ -166,6 +177,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ArrayElementAffinity = (ElementalAffinity[])Other.ArrayElementAffinity.Clone();
 
             AttackDamageDisabled = Other.AttackDamageDisabled;
+            IgnoresAttackProtection = Other.IgnoresAttackProtection;
             ScrollAttack = Other.ScrollAttack;
             ScrollCriticalHit = Other.ScrollCriticalHit;
             ScrollValue = Other.ScrollValue;
@@ -175,11 +187,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListReflection = new List<DamageReflection>(Other.ListReflection);
         }
 
+        public bool CanMove()
+        {
+            return !IsDefensive && !MovementLimit;
+        }
+
         public bool NeutralizesAttackType(AttackTypes AttackType)
         {
             foreach (DamageNeutralization ActiveNeutralization in ListNeutralization)
             {
                 if (Array.IndexOf(ActiveNeutralization.ArrayNeutralizeType, AttackType) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public bool ReflectsAttack(CardAbilities AttackerAbilities)
+        {
+            foreach (DamageReflection ActiveReflection in ListReflection)
+            {
+                if (ActiveReflection.AppliesTo(AttackerAbilities))
                 {
                     return true;
                 }
@@ -593,17 +623,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void InitTextParser(ContentManager Content, CardSymbols Symbols, SpriteFont fntMenuText, Color TextColor)
         {
-            Card.TextParser = new DynamicText();
-            Card.TextParser.TextMaxWidthInPixel = InfoTextWidth * Constants.Height / 720f;
-            Card.TextParser.LineHeight = fntMenuText.LineSpacing;
-            Card.TextParser.TextColor = TextColor;
-            Card.TextParser.ListProcessor.Add(new RegularTextProcessor(Card.TextParser, fntMenuText));
-            IconProcessor IconParser = new IconProcessor(Card.TextParser);
-            Card.TextParser.ListProcessor.Add(IconParser);
-            Card.TextParser.ListProcessor.Add(new DefaultTextProcessor(Card.TextParser, fntMenuText));
-            Card.TextParser.SetDefaultProcessor(new DefaultTextProcessor(Card.TextParser, fntMenuText));
-            Card.TextParser.Load(Content);
+            Card.TextParser = CreateTextParser(Content, Symbols, fntMenuText, TextColor, InfoTextWidth * Constants.Height / 720f);
+        }
+
+        public static DynamicText CreateTextParser(ContentManager Content, CardSymbols Symbols, SpriteFont fntMenuText, Color TextColor, float TextWidth)
+        {
+            DynamicText NewTextParser = new DynamicText();
+            NewTextParser.TextMaxWidthInPixel = TextWidth;
+            NewTextParser.LineHeight = fntMenuText.LineSpacing;
+            NewTextParser.TextColor = TextColor;
+            NewTextParser.ListProcessor.Add(new RegularTextProcessor(NewTextParser, fntMenuText));
+            IconProcessor IconParser = new IconProcessor(NewTextParser);
+            NewTextParser.ListProcessor.Add(IconParser);
+            NewTextParser.ListProcessor.Add(new DefaultTextProcessor(NewTextParser, fntMenuText));
+            NewTextParser.SetDefaultProcessor(new DefaultTextProcessor(NewTextParser, fntMenuText));
+            NewTextParser.Load(Content);
             PreloadIcons(IconParser, Symbols);
+
+            return NewTextParser;
         }
 
         public static void PreloadIcons(IconProcessor IconParser, CardSymbols Symbols)
@@ -670,7 +707,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             float Ratio = Constants.Height / 720f;
             //Draw Card on left
-            g.Draw(sprCard, new Vector2(450, 70), new Rectangle(0, 0, sprCard.Width, sprCard.Height), Color.White, 0f, new Vector2(sprCard.Width / 2, 0), Ratio, SpriteEffects.None, 0f);
+            g.Draw(sprCard, new Vector2(300, 140f / 3) * Ratio, new Rectangle(0, 0, sprCard.Width, sprCard.Height), Color.White, 0f, new Vector2(sprCard.Width / 2, 0), Ratio, SpriteEffects.None, 0f);
         }
 
         public abstract List<Texture2D> GetIcons(CardSymbols Symbols);

@@ -45,6 +45,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const char SecondNamePlace = '\u0003';
         public const char SecondNumberPlace = '\u0004';
         public const char ThirdNamePlace = '\u0005';
+        public const char ThirdNumberPlace = '\u0006';
 
         private readonly BrightSky2Interface Interface;
         private readonly MessageWindow Window;
@@ -65,6 +66,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public Modes Mode;
         public int Cursor;
+
+        /// <summary>
+        /// A menu hides the hand of its commands while another list has it.
+        /// </summary>
+        public bool IsHandShown;
 
         public bool IsOpen
         {
@@ -95,7 +101,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Interface = Interface;
             this.Window = Window;
             SystemMessages = new MenuMessageBank(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.SystemMessageName,
-                Interface.Font, ListLoadError);
+                Interface.Font, false, ListLoadError);
             ListCommand = new List<DarkCloud2ItemCommand>();
             CommandPlace = Point.Zero;
             TextAnchor = new Vector2(0.5f, 0.5f);
@@ -104,6 +110,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FirstShownCommand = 0;
             Mode = Modes.Closed;
             Cursor = 0;
+            IsHandShown = true;
         }
 
         /// <summary>
@@ -121,6 +128,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             return Message.Replace(NamePlace.ToString(), Name).Replace(SecondNamePlace.ToString(), SecondName).Replace(NumberPlace.ToString(), Number.ToString())
                 .Replace(SecondNumberPlace.ToString(), SecondNumber.ToString());
+        }
+
+        /// <summary>
+        /// A text with three numbers put in their places.
+        /// </summary>
+        public static string FillNumbers(string Message, int Number, int SecondNumber, int ThirdNumber)
+        {
+            return Fill(Message, string.Empty, string.Empty, Number, SecondNumber).Replace(ThirdNumberPlace.ToString(), ThirdNumber.ToString());
         }
 
         public string GetSystemText(int TextNumber)
@@ -169,8 +184,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void OpenAsk(string AskText, int StartCursor)
         {
+            OpenAsk(AskText, StartCursor, new Vector2(0.5f, 0.5f));
+        }
+
+        /// <summary>
+        /// The question at one of the bubble places (SetAbsPos): Anchor is where its middle goes on the screen, 0 to 1 each way.
+        /// </summary>
+        public void OpenAsk(string AskText, int StartCursor, Vector2 Anchor)
+        {
             Text = AskText;
-            TextAnchor = new Vector2(0.5f, 0.5f);
+            TextAnchor = Anchor;
             Cursor = StartCursor;
             CursorTime = 0;
             Mode = Modes.Ask;
@@ -404,10 +427,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         Interface.Font.DrawText(g, GetCommandName(ListCommand[C]), Place.X + TextLeft, Y, TextRed, TextGreen, TextBlue, WindowAlpha);
                     }
+
+                    if (ListCommand[C].IsMarked)
+                    {
+                        ActionItemMenu.DrawBuildUpMark(g, Interface, Place.Right - TextRight, Y, CursorTime);
+                    }
                 }
 
-                Window.DrawSelectCursor(g, Place.X - HandLeft, Place.Y + TextTop + (Cursor - FirstShownCommand) * MessageFont.LineHeight + HandDrop, CursorTime,
-                    WindowAlpha);
+                if (IsHandShown)
+                {
+                    Window.DrawSelectCursor(g, Place.X - HandLeft, Place.Y + TextTop + (Cursor - FirstShownCommand) * MessageFont.LineHeight + HandDrop, CursorTime,
+                        WindowAlpha);
+                }
             }
             else
             {

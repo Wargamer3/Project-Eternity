@@ -315,7 +315,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (PreviewCreaturePiece != null && PreviewCreaturePiece.UnitGltfModel != null)
             {
                 GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                PreviewCreaturePiece.DrawBoardModel(SorcererStreetGltf.Portrait(2f, ModelX * Ratio, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
+                Matrix PreviewView = SorcererStreetGltf.Portrait(4f * Ratio, ModelX * Ratio, 1360f * Ratio);
+                PreviewCreaturePiece.DrawBoardModel(PreviewView, SorcererStreetGltf.PortraitProjection(-1200f * Ratio, 1400f * Ratio), Matrix.Identity, false);
             }
         }
     }

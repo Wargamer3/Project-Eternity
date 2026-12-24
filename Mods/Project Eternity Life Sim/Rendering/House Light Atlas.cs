@@ -502,7 +502,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The structure's lighting file was traced for the structure and its lamps as they are now. The header is read once and kept.
         bool HasCurrentSavedBake(Structure SavedStructure)
         {
-            if (!HasLightingFolder())
+            if (!CanSaveLighting(SavedStructure))
             {
                 return false;
             }
@@ -620,7 +620,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool Saved = false;
-            if (Bake.Quality && Bake.Revision == BakedStructure.Revision && Bake.AreLampsCurrent() && HasLightingFolder())
+            if (Bake.Quality && Bake.Revision == BakedStructure.Revision && Bake.AreLampsCurrent() && CanSaveLighting(BakedStructure))
             {
                 ulong Fingerprint = LightingFile.Fingerprint(BakedStructure);
                 LightingVolumeData Volume = new LightingVolumeData(Bake.Level, Bake.Origin, Bake.Step, Bake.SizeX, Bake.SizeY, Bake.SizeZ, Bake.ArrayLight, Bake.ArrayAim, Bake.ArraySun);
@@ -826,6 +826,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static bool HasLightingFolder()
         {
             return WorldStream.Slot != null && !string.IsNullOrEmpty(WorldStream.Slot.Folder);
+        }
+
+        // The lighting of a structure the world does not save is only kept while it stands.
+        static bool CanSaveLighting(Structure LitStructure)
+        {
+            return LitStructure.IsSaved() && HasLightingFolder();
         }
 
         // A bake without lightmaps drops the files of an older Max bake, which would otherwise come back with it.

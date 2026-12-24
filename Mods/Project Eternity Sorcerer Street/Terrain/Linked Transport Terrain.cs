@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return null;
         }
 
-        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        public override void PreloadContent(SorcererStreetMap Map, List<string> ListAnimationPath)
         {
             ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(DepartureAnimation));
             if (ArrivalAnimation != null)
@@ -154,6 +154,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Direction = DirectionUp;
             }
+
+            //The other bridge is behind the piece, not the square next to it, so that square stays open.
+            float DirectionBack = (Direction + 180) % 360;
+            if (ActionPanelMovementPhase.GetNextTerrains(Map, Destination.WorldPosition, DirectionNone, false).ContainsKey(DirectionBack))
+            {
+                Direction = DirectionNone;
+            }
+
             return Destination;
         }
     }

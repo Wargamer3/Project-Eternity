@@ -14,7 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<PlayerCharacter> ListChosenTarget;
 
         public CastSpellManeuver(CastableSpell SpellToCast, int ActionsSpent)
-            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), true, SpellToCast.CanTargetSelf(), SpellToCast.TargetsCorpse(ActionsSpent))
+            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(ActionsSpent), true, SpellToCast.CanTargetSelf(ActionsSpent), SpellToCast.TargetsCorpse(ActionsSpent),
+                SpellToCast.IsRevealedByItsParts(ActionsSpent))
         {
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;
@@ -22,7 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public CastSpellManeuver(CastableSpell SpellToCast, int ActionsSpent, List<PlayerCharacter> ListChosenTarget)
-            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(), true, SpellToCast.CanTargetSelf(), SpellToCast.TargetsCorpse(ActionsSpent))
+            : base(SpellToCast.NeedsTarget(ActionsSpent), SpellToCast.CanTargetNonHostile(ActionsSpent), true, SpellToCast.CanTargetSelf(ActionsSpent), SpellToCast.TargetsCorpse(ActionsSpent),
+                SpellToCast.IsRevealedByItsParts(ActionsSpent))
         {
             this.SpellToCast = SpellToCast;
             this.ActionsSpent = ActionsSpent;
@@ -37,7 +39,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return SpellToCast.CanCast();
+            Spell CastSpell = SpellToCast.CastSpell;
+            if (CastSpell.CastingTime == Spell.CastingTimes.Reaction && !Character.Combat.CombatEncounter.Fight.HasReaction(Character, CastSpell.Name))
+            {
+                return false;
+            }
+
+            return SpellToCast.CanCast() && SpellToCast.GetUserActionError(ActionsSpent).Length == 0;
         }
 
         public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
@@ -73,6 +81,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int MaxTargets = SpellToCast.GetMaxTargets(ActionsSpent);
+            if (MaxTargets > 1 && SpellToCast.IsSharedAsCast(ActionsSpent))
+            {
+                AddAISharingAllies(Fight, Character, ListTarget, MaxTargets);
+            }
+
             bool TargetIsHostile = Fight.Relations.IsHostile(Character, Target);
             bool TargetsBothSides = SpellToCast.TargetsBothSides(ActionsSpent);
             List<PlayerCharacter> ListOtherCreature = new List<PlayerCharacter>();
@@ -96,11 +109,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
-                ListTarget.Add(NearestCreature);
                 ListOtherCreature.Remove(NearestCreature);
+                if (SpellToCast.FitsChosenTargets(Fight, ListTarget, NearestCreature, ActionsSpent))
+                {
+                    ListTarget.Add(NearestCreature);
+                }
             }
 
             return ListTarget;
+        }
+
+        // The allies the AI shares the spell with as it casts it, the nearest first: they hunt the same prey instead of its user hunting two. Its own companion shares it
+        // already.
+        private void AddAISharingAllies(Skirmish Fight, PlayerCharacter Character, List<PlayerCharacter> ListTarget, int MaxTargets)
+        {
+            while (ListTarget.Count < MaxTargets)
+            {
+                PlayerCharacter NearestAlly = null;
+                foreach (PlayerCharacter Combatant in Fight.Bodies)
+                {
+                    bool IsFreeAlly = Combatant != Character && Combatant.CurrentHP > 0 && Combatant.Combat.Owner != Character && !ListTarget.Contains(Combatant)
+                        && Fight.Relations.IsAllied(Character, Combatant);
+                    if (IsFreeAlly && (NearestAlly == null || CombatFrame.Distance(Character, Combatant) < CombatFrame.Distance(Character, NearestAlly))
+                        && SpellToCast.CanTarget(Fight, Combatant, ActionsSpent) && SpellToCast.FitsChosenTargets(Fight, ListTarget, Combatant, ActionsSpent))
+                    {
+                        NearestAlly = Combatant;
+                    }
+                }
+
+                if (NearestAlly == null)
+                {
+                    return;
+                }
+
+                ListTarget.Add(NearestAlly);
+            }
         }
     }
 }

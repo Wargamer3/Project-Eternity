@@ -34,6 +34,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int DropItemCount = 3;
 
         /// <summary>
+        /// A monster the book of the monsters does not have.
+        /// </summary>
+        public const int NoBookPage = -1;
+
+        /// <summary>
         /// MONSTER_TBL_FLAG bits: hits never make the monster flinch, hits never knock it back.
         /// </summary>
         public const int ReactionNoStagger = 1;
@@ -95,6 +100,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int _GiftType;
         private int _Grade;
         private int _SwordEffectCount;
+        private int _BookArea;
+        private int _BookNumber;
         private int[] _ArrayElementResist;
         private int[] _ArrayAttackKindRate;
         private List<MonsterEffect> _ListEffect;
@@ -126,6 +133,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _ArrayDropItem = new int[DropItemCount];
             _BadgeNumber = -1;
             _GiftType = -1;
+            _BookArea = NoBookPage;
+            _BookNumber = NoBookPage;
             _ListSoundCue = new List<ActionSoundCue>();
         }
 
@@ -300,6 +309,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             _Grade = BR.ReadInt32();
             _SwordEffectCount = BR.ReadInt32();
+            _BookArea = BR.ReadInt32();
+            _BookNumber = BR.ReadInt32();
         }
 
         public void Save(BinaryWriter BW)
@@ -428,6 +439,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             BW.Write(_Grade);
             BW.Write(_SwordEffectCount);
+            BW.Write(_BookArea);
+            BW.Write(_BookNumber);
         }
 
         /// <summary>
@@ -1375,6 +1388,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             set
             {
                 _SwordEffectCount = value;
+            }
+        }
+
+        [DisplayName("Area"),
+        Category("Monster book"),
+        Description("area_no: the dungeon the book of the monsters says it lives in, from 0; -1 for a monster without a page."),
+        DefaultValue(NoBookPage)]
+        public int BookArea
+        {
+            get
+            {
+                return _BookArea;
+            }
+            set
+            {
+                _BookArea = value;
+            }
+        }
+
+        [DisplayName("Page"),
+        Category("Monster book"),
+        Description("memo_index: the monster's page in the book of the monsters, from 1; monsters of a same page share it. -1 for none."),
+        DefaultValue(NoBookPage)]
+        public int BookNumber
+        {
+            get
+            {
+                return _BookNumber;
+            }
+            set
+            {
+                _BookNumber = value;
             }
         }
 

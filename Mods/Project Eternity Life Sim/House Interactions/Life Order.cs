@@ -36,7 +36,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Area != null && Area.Structures != null)
             {
                 List<PieceGroup> ListGroups = new List<PieceGroup>();
-                StructureWorld.Near(Area, Cursor.X - Reach, Cursor.Y - Reach, Cursor.X + Reach, Cursor.Y + Reach, new List<Structure>(), ListGroups);
+                List<Structure> ListNearStructure = new List<Structure>();
+                StructureWorld.Near(Area, Cursor.X - Reach, Cursor.Y - Reach, Cursor.X + Reach, Cursor.Y + Reach, ListNearStructure, ListGroups);
                 foreach (PieceGroup Group in ListGroups)
                 {
                     if (Group.Furniture == Room)
@@ -49,6 +50,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         if (Leaf.Kind == BoxKind.DoorLeaf)
                         {
                             AddFurnitureTarget(InteractingCharacter, Session, Area, Leaf, Cursor, Floor, ListFound);
+                        }
+                    }
+                }
+
+                // A building on no lot, such as a dungeon's room, belongs to nobody: whoever stands near its furniture can use it.
+                foreach (Structure NearStructure in ListNearStructure)
+                {
+                    if (NearStructure.Lot != null || NearStructure.Furniture == Room)
+                    {
+                        continue;
+                    }
+
+                    foreach (FurnitureItem NearFurniture in NearStructure.Furniture)
+                    {
+                        if (NearFurniture.Kind != BoxKind.DoorLeaf)
+                        {
+                            AddFurnitureTarget(InteractingCharacter, Session, Area, NearFurniture, Cursor, Floor, ListFound);
                         }
                     }
                 }

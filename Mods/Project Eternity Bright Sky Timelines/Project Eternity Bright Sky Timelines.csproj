@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ProjectEternity.GameScreens.BrightSkyScreen</RootNamespace>
+    <AssemblyName>Project Eternity Bright Sky Timelines</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Timelines\Bright Sky\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Project Eternity Animation Screen\Project Eternity Animation Screen.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Base Item\Project Eternity Base Item.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Scene\Project Eternity Scene.csproj" />
+    <ProjectReference Include="..\Project Eternity Bright Sky\Project Eternity Bright Sky.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Balloon Pictures.cs" />
+    <Compile Include="Balloon Timeline.cs" />
+    <Compile Include="Scene Character Definitions.cs" />
+    <Compile Include="Scene Face Painter.cs" />
+    <Compile Include="Scene Face.cs" />
+    <Compile Include="Scene Model Light.cs" />
+    <Compile Include="Scene Preview Floor.cs" />
+    <Compile Include="Scene Preview Map Hour.cs" />
+    <Compile Include="Scene Preview Map Shadow.cs" />
+    <Compile Include="Scene Preview Map.cs" />
+    <Compile Include="Scene Preview Model.cs" />
+    <Compile Include="Scene Preview Models.cs" />
+    <Compile Include="Scene Preview Painter.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+</Project>

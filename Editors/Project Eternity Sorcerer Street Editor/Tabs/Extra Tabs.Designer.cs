@@ -40,15 +40,33 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.btnAddArea = new System.Windows.Forms.Button();
             this.lblAreas = new System.Windows.Forms.Label();
             this.cbAreas = new System.Windows.Forms.ComboBox();
+            this.tabLandValue = new System.Windows.Forms.TabPage();
+            this.gbLandValue = new System.Windows.Forms.GroupBox();
+            this.lblLandValueHelp = new System.Windows.Forms.Label();
+            this.txtLandValue = new System.Windows.Forms.NumericUpDown();
+            this.lblLandValue = new System.Windows.Forms.Label();
+            this.tabCardShop = new System.Windows.Forms.TabPage();
+            this.gbCardShop = new System.Windows.Forms.GroupBox();
+            this.lblCardShopSquare = new System.Windows.Forms.Label();
+            this.lsCardShopCards = new System.Windows.Forms.ListBox();
+            this.btnAddCardShopCard = new System.Windows.Forms.Button();
+            this.btnRemoveCardShopCard = new System.Windows.Forms.Button();
             this.tabControl1.SuspendLayout();
             this.tabAreas.SuspendLayout();
             this.gbAreasTiles.SuspendLayout();
             this.gbAreas.SuspendLayout();
+            this.tabLandValue.SuspendLayout();
+            this.gbLandValue.SuspendLayout();
+            this.tabCardShop.SuspendLayout();
+            this.gbCardShop.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLandValue)).BeginInit();
             this.SuspendLayout();
             // 
             // tabControl1
             // 
             this.tabControl1.Controls.Add(this.tabAreas);
+            this.tabControl1.Controls.Add(this.tabLandValue);
+            this.tabControl1.Controls.Add(this.tabCardShop);
             this.tabControl1.Location = new System.Drawing.Point(3, 3);
             this.tabControl1.Name = "tabControl1";
             this.tabControl1.SelectedIndex = 0;
@@ -165,6 +183,138 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.cbAreas.Size = new System.Drawing.Size(304, 21);
             this.cbAreas.TabIndex = 0;
             // 
+            // tabLandValue
+            // 
+            this.tabLandValue.Controls.Add(this.gbLandValue);
+            this.tabLandValue.Location = new System.Drawing.Point(4, 22);
+            this.tabLandValue.Name = "tabLandValue";
+            this.tabLandValue.Padding = new System.Windows.Forms.Padding(3);
+            this.tabLandValue.Size = new System.Drawing.Size(331, 594);
+            this.tabLandValue.TabIndex = 3;
+            this.tabLandValue.Text = "Land Value";
+            this.tabLandValue.UseVisualStyleBackColor = true;
+            // 
+            // gbLandValue
+            // 
+            this.gbLandValue.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.gbLandValue.Controls.Add(this.lblLandValueHelp);
+            this.gbLandValue.Controls.Add(this.txtLandValue);
+            this.gbLandValue.Controls.Add(this.lblLandValue);
+            this.gbLandValue.Location = new System.Drawing.Point(6, 6);
+            this.gbLandValue.Name = "gbLandValue";
+            this.gbLandValue.Size = new System.Drawing.Size(319, 100);
+            this.gbLandValue.TabIndex = 0;
+            this.gbLandValue.TabStop = false;
+            this.gbLandValue.Text = "Land Value";
+            // 
+            // lblLandValueHelp
+            // 
+            this.lblLandValueHelp.Location = new System.Drawing.Point(6, 50);
+            this.lblLandValueHelp.Name = "lblLandValueHelp";
+            this.lblLandValueHelp.Size = new System.Drawing.Size(307, 42);
+            this.lblLandValueHelp.TabIndex = 2;
+            this.lblLandValueHelp.Text = "The value of the land at level 1. The toll is a fifth of it, and each level doubles both.";
+            // 
+            // txtLandValue
+            // 
+            this.txtLandValue.Increment = new decimal(new int[] {
+            10,
+            0,
+            0,
+            0});
+            this.txtLandValue.Location = new System.Drawing.Point(75, 19);
+            this.txtLandValue.Maximum = new decimal(new int[] {
+            1000,
+            0,
+            0,
+            0});
+            this.txtLandValue.Minimum = new decimal(new int[] {
+            5,
+            0,
+            0,
+            0});
+            this.txtLandValue.Name = "txtLandValue";
+            this.txtLandValue.Size = new System.Drawing.Size(80, 20);
+            this.txtLandValue.TabIndex = 1;
+            this.txtLandValue.Value = new decimal(new int[] {
+            100,
+            0,
+            0,
+            0});
+            // 
+            // lblLandValue
+            // 
+            this.lblLandValue.AutoSize = true;
+            this.lblLandValue.Location = new System.Drawing.Point(6, 21);
+            this.lblLandValue.Name = "lblLandValue";
+            this.lblLandValue.Size = new System.Drawing.Size(37, 13);
+            this.lblLandValue.TabIndex = 0;
+            this.lblLandValue.Text = "Value:";
+            // 
+            // tabCardShop
+            // 
+            this.tabCardShop.Controls.Add(this.gbCardShop);
+            this.tabCardShop.Location = new System.Drawing.Point(4, 22);
+            this.tabCardShop.Name = "tabCardShop";
+            this.tabCardShop.Padding = new System.Windows.Forms.Padding(3);
+            this.tabCardShop.Size = new System.Drawing.Size(331, 594);
+            this.tabCardShop.TabIndex = 4;
+            this.tabCardShop.Text = "Card Shop";
+            this.tabCardShop.UseVisualStyleBackColor = true;
+            // 
+            // gbCardShop
+            // 
+            this.gbCardShop.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.gbCardShop.Controls.Add(this.btnRemoveCardShopCard);
+            this.gbCardShop.Controls.Add(this.btnAddCardShopCard);
+            this.gbCardShop.Controls.Add(this.lsCardShopCards);
+            this.gbCardShop.Controls.Add(this.lblCardShopSquare);
+            this.gbCardShop.Location = new System.Drawing.Point(6, 6);
+            this.gbCardShop.Name = "gbCardShop";
+            this.gbCardShop.Size = new System.Drawing.Size(319, 188);
+            this.gbCardShop.TabIndex = 0;
+            this.gbCardShop.TabStop = false;
+            this.gbCardShop.Text = "Cards For Sale";
+            // 
+            // lblCardShopSquare
+            // 
+            this.lblCardShopSquare.AutoSize = true;
+            this.lblCardShopSquare.Location = new System.Drawing.Point(6, 21);
+            this.lblCardShopSquare.Name = "lblCardShopSquare";
+            this.lblCardShopSquare.Size = new System.Drawing.Size(37, 13);
+            this.lblCardShopSquare.TabIndex = 0;
+            // 
+            // lsCardShopCards
+            // 
+            this.lsCardShopCards.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.lsCardShopCards.FormattingEnabled = true;
+            this.lsCardShopCards.HorizontalScrollbar = true;
+            this.lsCardShopCards.Location = new System.Drawing.Point(9, 42);
+            this.lsCardShopCards.Name = "lsCardShopCards";
+            this.lsCardShopCards.Size = new System.Drawing.Size(304, 108);
+            this.lsCardShopCards.TabIndex = 1;
+            // 
+            // btnAddCardShopCard
+            // 
+            this.btnAddCardShopCard.Location = new System.Drawing.Point(9, 157);
+            this.btnAddCardShopCard.Name = "btnAddCardShopCard";
+            this.btnAddCardShopCard.Size = new System.Drawing.Size(60, 23);
+            this.btnAddCardShopCard.TabIndex = 2;
+            this.btnAddCardShopCard.Text = "Add";
+            this.btnAddCardShopCard.UseVisualStyleBackColor = true;
+            // 
+            // btnRemoveCardShopCard
+            // 
+            this.btnRemoveCardShopCard.Location = new System.Drawing.Point(75, 157);
+            this.btnRemoveCardShopCard.Name = "btnRemoveCardShopCard";
+            this.btnRemoveCardShopCard.Size = new System.Drawing.Size(60, 23);
+            this.btnRemoveCardShopCard.TabIndex = 3;
+            this.btnRemoveCardShopCard.Text = "Remove";
+            this.btnRemoveCardShopCard.UseVisualStyleBackColor = true;
+            // 
             // ExtraTabsUserControl
             // 
             this.Controls.Add(this.tabControl1);
@@ -175,6 +325,13 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.gbAreasTiles.ResumeLayout(false);
             this.gbAreas.ResumeLayout(false);
             this.gbAreas.PerformLayout();
+            this.tabLandValue.ResumeLayout(false);
+            this.gbLandValue.ResumeLayout(false);
+            this.gbLandValue.PerformLayout();
+            this.tabCardShop.ResumeLayout(false);
+            this.gbCardShop.ResumeLayout(false);
+            this.gbCardShop.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.txtLandValue)).EndInit();
             this.ResumeLayout(false);
 
         }
@@ -191,5 +348,16 @@ namespace ProjectEternity.Editors.ConquestMapEditor
         public System.Windows.Forms.ComboBox cbAreas;
         private System.Windows.Forms.Label lblAreaName;
         public System.Windows.Forms.TextBox txtAreaName;
+        public System.Windows.Forms.TabPage tabLandValue;
+        private System.Windows.Forms.GroupBox gbLandValue;
+        private System.Windows.Forms.Label lblLandValue;
+        public System.Windows.Forms.NumericUpDown txtLandValue;
+        private System.Windows.Forms.Label lblLandValueHelp;
+        public System.Windows.Forms.TabPage tabCardShop;
+        private System.Windows.Forms.GroupBox gbCardShop;
+        public System.Windows.Forms.Label lblCardShopSquare;
+        public System.Windows.Forms.ListBox lsCardShopCards;
+        public System.Windows.Forms.Button btnAddCardShopCard;
+        public System.Windows.Forms.Button btnRemoveCardShopCard;
     }
 }

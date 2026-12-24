@@ -5,7 +5,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class RecycleToBookEffect : SorcererStreetEffect
     {
-        public static string Name = "Sorcerer Street Recycle To Book";
+        public static string Name = EnchantHelper.RecycleToBookEffectName;
 
         public RecycleToBookEffect()
             : base(Name, false)

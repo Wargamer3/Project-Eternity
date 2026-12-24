@@ -405,15 +405,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static void AddStanceVariants(List<EncounterStrikeVariant> ListStrikeVariant, PlayerCharacter Character, CombatStance Stance)
         {
-            if (Stance.ListComponent != null)
+            Weapon DefaultAttack = Stance.GetStrikeWeapon(Character);
+            foreach (Weapon StanceWeapon in Character.Combat.GetStanceWeapons())
             {
-                Weapon DefaultAttack = Stance.GetStrikeWeapon(Character);
-                foreach (Weapon StanceWeapon in Character.Combat.GetStanceWeapons())
+                if (StanceWeapon != DefaultAttack)
                 {
-                    if (StanceWeapon != DefaultAttack)
-                    {
-                        AddVariants(ListStrikeVariant, Character, EncounterStrikeVariant.StrikeSources.Named, StanceWeapon, StanceWeapon, false);
-                    }
+                    AddVariants(ListStrikeVariant, Character, EncounterStrikeVariant.StrikeSources.Named, StanceWeapon, StanceWeapon, false);
                 }
             }
 
@@ -441,12 +438,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ActiveCapability.Init(Character.SharedMapContex);
+                // A spell that only lacks the weapon its Strikes need stays in the list, grayed out with what it needs.
+                string ActionError = Character.Combat.GetSpellActionError(ActiveCapability);
                 foreach (ActionEffect ActiveEffect in ActiveCapability.ListActionEffect)
                 {
-                    if (ActiveEffect.CanActivate(ActiveCapability))
+                    if (ActionError.Length > 0 || ActiveEffect.CanActivate(ActiveCapability))
                     {
                         ActionPanelOverworldEncounterCapability Choice = new ActionPanelOverworldEncounterCapability(Owner, MapManager, ListActionMenuChoice, Encounter, Character, this,
-                            ActiveCapability, ActiveEffect);
+                            ActiveCapability, ActiveEffect, ActionError);
                         CapabilityGroup.AddDescribedChoice(Choice, Choice.CreateCard());
                     }
                 }
@@ -594,7 +593,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public enum EncounterOption
     {
-        Stride, RaiseShield, EndTurn, CriticalSpecialization, StrikeFortune, DismissStance, Fly, FreeStance, KeepRegularAction, KeepQuickenedAction, StrikeSpace
+        Stride, RaiseShield, EndTurn, CriticalSpecialization, StrikeFortune, DismissStance, Fly, FreeStance, DeclineFreeActions, KeepRegularAction, KeepQuickenedAction, StrikeSpace
     }
 
     public class ActionPanelOverworldEncounterOption : OverworldEncounterPanel
@@ -620,6 +619,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ListActionMenuChoice.Last().OnSelect();
                 }
+                return;
+            }
+            if (Option == EncounterOption.DeclineFreeActions)
+            {
+                Encounter.DeclineFreeActions(Character);
+                RemoveFromPanelList(this);
                 return;
             }
             if (!IsCurrent())
@@ -742,11 +747,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case EncounterOption.KeepQuickenedAction:
                     return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "You lost actions: keep the quickened action, which only its own uses accept.");
 
+                case EncounterOption.DeclineFreeActions:
+                    return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "Use no free action.");
+
                 case EncounterOption.FreeStance:
-                    if (Capability == null)
-                    {
-                        return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, "Enter no stance.");
-                    }
                     return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Free, 0, Capability.Description);
 
                 default:
@@ -759,11 +763,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (Option)
             {
 
+                case EncounterOption.DeclineFreeActions:
+                    return "Decline";
+
                 case EncounterOption.FreeStance:
-                    if (Capability == null)
-                    {
-                        return "Decline";
-                    }
                     return Capability.Name;
 
                 case EncounterOption.DismissStance:
@@ -955,10 +958,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (Encounter.UseCombatDisplacement(CursorGround.From(Owner.Cursor.LocalPosition), Owner.Cursor.CurrentMapInfo))
                     {
-                        if (!Encounter.IsFollowingDisplacement())
-                        {
-                            CloseChoice();
-                        }
+                        // The Stride after the creature is asked again by the encounter, once what moved the creature is over.
+                        ClosePanel();
                     }
                     else
                     {
@@ -972,6 +973,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void CloseChoice()
         {
             Encounter.ClearDisplacementChoice();
+            ClosePanel();
+        }
+
+        private void ClosePanel()
+        {
             RemoveFromPanelList(this);
             if (IsCurrent() && ListActionMenuChoice.HasMainPanel)
             {
@@ -1031,13 +1037,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool UsesWallRun;
         private bool HasDestination;
         private Vector3 DestinationNormal;
-        // The walk a click starts, in the area's local space, planned again when the pointed destination or the combatant moves.
-        private readonly List<Vector3> ListPathPoint;
-        private bool HasPlannedPath;
-        private Vector3 PlannedDestination;
-        private Vector3 PlannedStart;
-        private float PathUnits;
-        private float ReachUnits;
+        private readonly StridePathPreview PathPreview;
 
         public ActionPanelOverworldEncounterStride(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
             CharacterCapability MovementCapability = null, bool UsesGrantedStride = false, EncounterWallRun WallRunRules = null)
@@ -1047,7 +1047,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.UsesGrantedStride = UsesGrantedStride;
             this.WallRunRules = WallRunRules;
             UsesWallRun = WallRunRules != null;
-            ListPathPoint = new List<Vector3>();
+            PathPreview = new StridePathPreview(MapManager, Encounter, Character, UsesGrantedStride);
         }
 
         public override void OnSelect()
@@ -1102,10 +1102,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 HasDestination = true;
             }
 
-            HasPlannedPath = HasPlannedPath && HasDestination && !UsesWallRun;
             if (HasDestination && !UsesWallRun)
             {
-                ShowStridePath();
+                PathPreview.Show(GetCursorGroundForCharacter());
+            }
+            else
+            {
+                PathPreview.Clear();
             }
 
             if (Owner.CancelPressed())
@@ -1151,97 +1154,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Owner.EndKeys();
         }
 
-        // Plans the walk to the pointed destination when it changed, then lays it on the ground: blue as far as the Stride goes, orange past it.
-        private void ShowStridePath()
-        {
-            Vector3 Destination = GetCursorGroundForCharacter();
-            if (!HasPlannedPath || Vector3.DistanceSquared(Destination, PlannedDestination) > 1f || Vector3.DistanceSquared(Character.Position, PlannedStart) > 1f)
-            {
-                ReachUnits = Encounter.PlanStridePreview(Character, Destination, UsesGrantedStride, ListPathPoint);
-                PathUnits = 0f;
-                for (int P = 1; P < ListPathPoint.Count; P++)
-                {
-                    PathUnits += Vector3.Distance(ListPathPoint[P - 1], ListPathPoint[P]);
-                }
-
-                PlannedDestination = Destination;
-                PlannedStart = Character.Position;
-                HasPlannedPath = true;
-            }
-
-            Vector3 Shift = ChunkOrigin.Shift(CombatFrame.FrameOf(Character));
-            List<Vector3> ListReached = new List<Vector3>();
-            List<Vector3> ListBeyond = new List<Vector3>();
-            float Walked = 0f;
-            for (int P = 0; P < ListPathPoint.Count; P++)
-            {
-                if (P > 0)
-                {
-                    float Length = Vector3.Distance(ListPathPoint[P - 1], ListPathPoint[P]);
-                    if (Walked < ReachUnits && Walked + Length > ReachUnits)
-                    {
-                        Vector3 StopPoint = ChunkOrigin.ModelWorld(Vector3.Lerp(ListPathPoint[P - 1], ListPathPoint[P], (ReachUnits - Walked) / Length), Shift);
-                        ListReached.Add(StopPoint);
-                        ListBeyond.Add(StopPoint);
-                    }
-
-                    Walked += Length;
-                }
-
-                Vector3 PathPoint = ChunkOrigin.ModelWorld(ListPathPoint[P], Shift);
-                if (Walked <= ReachUnits + .01f)
-                {
-                    ListReached.Add(PathPoint);
-                }
-                else
-                {
-                    if (ListBeyond.Count == 0 && ListReached.Count > 0)
-                    {
-                        ListBeyond.Add(ListReached[ListReached.Count - 1]);
-                    }
-
-                    ListBeyond.Add(PathPoint);
-                }
-            }
-
-            MapManager.AddGroundPath(ListReached, 3f, new Color(120, 190, 255, 230));
-            MapManager.AddGroundPath(ListBeyond, 3f, new Color(255, 110, 60, 230));
-        }
-
-        // Beside the mouse: how far the walk to the pointed destination goes, and where the Stride stops when its Speed runs out first.
+        // Beside the mouse: how far the walk to the pointed destination goes, or how far that wall is.
         private void DrawPathDistance(CustomSpriteBatch g)
         {
-            string DistanceText;
-            Color DistanceColor = Color.White;
-            if (UsesWallRun)
+            if (!UsesWallRun)
             {
-                float DistanceFeet = Vector3.Distance(Character.Position, CursorGround.From(Owner.Cursor.LocalPosition)) / PracticeMath.ToUnits(1f);
-                DistanceText = Math.Round(DistanceFeet) + " ft, Speed " + PracticeMath.LandSpeedFeet(Character) + " ft";
-                if (DistanceFeet > PracticeMath.LandSpeedFeet(Character))
+                if (PathPreview.HasPlannedPath)
                 {
-                    DistanceColor = Color.OrangeRed;
+                    PathPreview.DrawDistance(g, "Stride");
                 }
-            }
-            else if (!HasPlannedPath)
-            {
+
                 return;
             }
-            else if (ListPathPoint.Count < 2)
+
+            float DistanceFeet = Vector3.Distance(Character.Position, CursorGround.From(Owner.Cursor.LocalPosition)) / PracticeMath.ToUnits(1f);
+            Color DistanceColor = Color.White;
+            if (DistanceFeet > PracticeMath.LandSpeedFeet(Character))
             {
-                DistanceText = "No path";
                 DistanceColor = Color.OrangeRed;
             }
-            else
-            {
-                DistanceText = Math.Round(PathUnits / PracticeMath.ToUnits(1f)) + " ft";
-                if (PathUnits > ReachUnits + 1f)
-                {
-                    DistanceText += " (Stride stops at " + Math.Round(ReachUnits / PracticeMath.ToUnits(1f)) + " ft)";
-                    DistanceColor = Color.OrangeRed;
-                }
-            }
 
-            EncounterPointer.DrawBesideMouse(g, DistanceText, DistanceColor);
+            EncounterPointer.DrawBesideMouse(g, Math.Round(DistanceFeet) + " ft, Speed " + PracticeMath.LandSpeedFeet(Character) + " ft", DistanceColor);
         }
 
         public override void DoRead(ByteReader BR)

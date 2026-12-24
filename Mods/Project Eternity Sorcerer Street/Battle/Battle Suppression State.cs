@@ -78,6 +78,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Abilities.ArrayPenetrateAffinity = null;
             Abilities.ScrollValue = 0;
             Abilities.AttackDamageDisabled = false;
+            Abilities.IgnoresAttackProtection = false;
             Abilities.ListNeutralization.Clear();
             Abilities.ListReflection.Clear();
         }

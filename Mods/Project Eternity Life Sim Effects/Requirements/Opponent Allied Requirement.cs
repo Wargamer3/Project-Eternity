@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            return Params.BattleContext.Fight.Relations.IsAllied(Params.BattleContext.Opponent, Params.BattleContext.Self);
+            return Params.BattleContext.Fight.Relations.IsAlly(Params.BattleContext.Opponent, Params.BattleContext.Self);
         }
 
         public override BaseSkillRequirement Copy()

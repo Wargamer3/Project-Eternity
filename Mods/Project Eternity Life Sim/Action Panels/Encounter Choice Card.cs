@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class EncounterChoiceCard
     {
         // None is for a line that opens a list: it costs nothing by itself, so its card says nothing about a cost.
-        public enum Costs { None, Free, Actions }
+        public enum Costs { None, Free, Actions, Reaction }
 
         const int MaxCardWidth = 600;
         const int MinimumCardWidth = 220;
@@ -158,6 +158,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else if (Cost == Costs.Actions)
             {
                 Details = "Cost: " + ActionCount + " actions";
+            }
+            else if (Cost == Costs.Reaction)
+            {
+                Details = "Cost: 1 reaction";
             }
 
             if (!string.IsNullOrEmpty(Damage))

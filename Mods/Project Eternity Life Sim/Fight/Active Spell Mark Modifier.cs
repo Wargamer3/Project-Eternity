@@ -7,11 +7,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public readonly ActiveSpellModifier Modifier;
         public readonly Beneficiaries Beneficiary;
+        // The trait of the spell user a creature that shares the spell with it (CastShare) needs to share too for a bonus of the spell user, as what a masterful hunter adds.
+        // Empty for a bonus it always shares.
+        public readonly string SharedTraitPath;
 
-        public ActiveSpellMarkModifier(ActiveSpellModifier Modifier, Beneficiaries Beneficiary)
+        public ActiveSpellMarkModifier(ActiveSpellModifier Modifier, Beneficiaries Beneficiary, string SharedTraitPath)
         {
             this.Modifier = Modifier;
             this.Beneficiary = Beneficiary;
+            this.SharedTraitPath = SharedTraitPath;
+        }
+
+        // True when the mark helps the creature against those the spell affects.
+        public bool Helps(ActiveSpell MarkingSpell, PlayerCharacter Creature)
+        {
+            if (Helps(Beneficiary, MarkingSpell.SpellUser, Creature))
+            {
+                return true;
+            }
+
+            return Beneficiary == Beneficiaries.SpellUser && Creature.ActiveSpells.SharesCast(MarkingSpell)
+                && (SharedTraitPath.Length == 0 || Creature.ActiveSpells.HasSharedTrait(SharedTraitPath));
         }
 
         // True when the creature is one of those the mark helps.

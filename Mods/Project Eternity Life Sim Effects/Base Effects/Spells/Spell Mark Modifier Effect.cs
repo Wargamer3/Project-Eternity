@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int _ValuePerHeighten = 0;
         private string _Rolls = "Attack";
         private ActiveSpellMarkModifier.Beneficiaries _Beneficiary = ActiveSpellMarkModifier.Beneficiaries.SpellUser;
+        private string _SharedTraitPath = "";
 
         public SpellMarkModifierEffect()
             : base(Name, false)
@@ -32,6 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ValuePerHeighten = BR.ReadInt32();
             _Rolls = BR.ReadString();
             _Beneficiary = (ActiveSpellMarkModifier.Beneficiaries)BR.ReadByte();
+            _SharedTraitPath = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -41,6 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_ValuePerHeighten);
             BW.Write(_Rolls);
             BW.Write((byte)_Beneficiary);
+            BW.Write(_SharedTraitPath);
         }
 
         public override bool CanActivate()
@@ -52,7 +55,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
             ActiveSpellModifier GivenModifier = new ActiveSpellModifier(_Kind, _Value + _ValuePerHeighten * SpellCastContext.HeightenSteps, _Rolls);
-            SpellCastContext.LastingSpell.ListMarkModifier.Add(new ActiveSpellMarkModifier(GivenModifier, _Beneficiary));
+            SpellCastContext.LastingSpell.ListMarkModifier.Add(new ActiveSpellMarkModifier(GivenModifier, _Beneficiary, _SharedTraitPath));
             return _Kind + " " + GivenModifier.Value + " to " + _Rolls + " against its target";
         }
 
@@ -64,6 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._ValuePerHeighten = _ValuePerHeighten;
             NewEffect._Rolls = _Rolls;
             NewEffect._Beneficiary = _Beneficiary;
+            NewEffect._SharedTraitPath = _SharedTraitPath;
             return NewEffect;
         }
 
@@ -75,6 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ValuePerHeighten = CopyEffect._ValuePerHeighten;
             _Rolls = CopyEffect._Rolls;
             _Beneficiary = CopyEffect._Beneficiary;
+            _SharedTraitPath = CopyEffect._SharedTraitPath;
         }
 
         #region Properties
@@ -151,6 +156,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _Beneficiary = value;
+            }
+        }
+
+        [Category("Mark")]
+        [Description("Path of the trait of the spell user, without the extension, that a creature it shares the spell with needs to share too to get its bonus. Empty for a bonus it always shares.")]
+        [DefaultValue("")]
+        public string SharedTraitPath
+        {
+            get
+            {
+                return _SharedTraitPath;
+            }
+            set
+            {
+                _SharedTraitPath = value;
             }
         }
 

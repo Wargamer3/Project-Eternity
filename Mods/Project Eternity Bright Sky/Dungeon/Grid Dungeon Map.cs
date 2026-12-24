@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using System.Text;
 using System.Collections.Generic;
 
@@ -9,15 +10,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class GridDungeonMap
     {
-        private const int Up = 0;
-        private const int Down = 1;
-        private const int Left = 2;
-        private const int Right = 3;
+        public const int Up = 0;
+        public const int Down = 1;
+        public const int Left = 2;
+        public const int Right = 3;
 
         /// <summary>
         /// GetNextGlid: from a floor the passage lies on the side of the linked floor, or else on one of the two sides beside it.
         /// </summary>
-        private static readonly int[][] ArraySearchSide =
+        private static readonly int[][] ArrayUsualSearchSide =
         {
             new int[] { Up, Left, Right },
             new int[] { Down, Left, Right },
@@ -26,15 +27,49 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         };
 
         /// <summary>
+        /// The canyon and the cave look at the two sides beside it in another order.
+        /// </summary>
+        private static readonly int[][] ArrayCanyonSearchSide =
+        {
+            new int[] { Up, Left, Right },
+            new int[] { Down, Right, Left },
+            new int[] { Left, Down, Up },
+            new int[] { Right, Up, Down },
+        };
+        private static readonly int[][] ArrayCaveSearchSide =
+        {
+            new int[] { Up, Left, Right },
+            new int[] { Down, Right, Left },
+            new int[] { Left, Up, Down },
+            new int[] { Right, Up, Down },
+        };
+
+        /// <summary>
+        /// The kinds of floors by their names in RI_OP.
+        /// </summary>
+        private static readonly string[] ArrayFloorKindName = { string.Empty, "start", "exit", "boss", "sub" };
+
+        /// <summary>
         /// GetDngMapNextFloorID's answer for a way on that leads nowhere.
         /// </summary>
         public const int NoNextFloor = 0;
 
-        private readonly List<GridDungeonMapCell> ListCell;
+        public readonly List<GridDungeonMapCell> ListCell;
+        private readonly int[][] ArraySearchSide;
 
-        public GridDungeonMap(string MapPath, List<string> ListLoadError)
+        public GridDungeonMap(int DungeonNumber, string MapPath, List<string> ListLoadError)
         {
             ListCell = new List<GridDungeonMapCell>();
+            ArraySearchSide = ArrayUsualSearchSide;
+            if (DungeonNumber == GridDungeon.StarlightCanyon)
+            {
+                ArraySearchSide = ArrayCanyonSearchSide;
+            }
+            else if (DungeonNumber == GridDungeon.OceanCave)
+            {
+                ArraySearchSide = ArrayCaveSearchSide;
+            }
+
             if (!File.Exists(MapPath))
             {
                 ListLoadError.Add("Missing " + MapPath);
@@ -64,14 +99,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                         break;
 
+                    case "RI_KEYROOM":
+                        for (int S = 0; S < GridDungeonMapCell.SideCount; ++S)
+                        {
+                            ActiveCell.ArrayKeyFloor[S] = ActiveStatement.GetInteger(S);
+                        }
+
+                        break;
+
+                    case "RI_TEX":
+                        ActiveCell.PictureNumber = ActiveStatement.GetInteger(0);
+                        break;
+
+                    case "RI_OP":
+                        ActiveCell.FloorKind = (GridDungeonMapCell.FloorKinds)Array.IndexOf(ArrayFloorKindName, ActiveStatement.GetText(0));
+                        break;
+
                     case "RT":
                         ActiveCell.Route = ActiveStatement.GetInteger(0);
+                        ActiveCell.Shape = ActiveStatement.GetInteger(1);
+                        ActiveCell.IsMarkShown = ActiveStatement.GetInteger(2) != 0;
                         break;
                 }
             }
         }
 
-        private GridDungeonMapCell GetFloorCell(int FloorNumber)
+        public GridDungeonMapCell GetFloorCell(int FloorNumber)
         {
             foreach (GridDungeonMapCell ActiveCell in ListCell)
             {
@@ -141,6 +194,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// The passages from a floor to the one linked on a side, one after the other.
+        /// </summary>
+        public List<GridDungeonMapCell> GetPassages(GridDungeonMapCell FloorCell, int Side)
+        {
+            List<GridDungeonMapCell> ListPassage = new List<GridDungeonMapCell>();
+            GridDungeonMapCell ActiveCell = FloorCell;
+            int ActiveSide = Side;
+            while (ActiveCell != null)
+            {
+                GridDungeonMapCell NextCell = null;
+                foreach (int SearchSide in ArraySearchSide[ActiveSide])
+                {
+                    NextCell = GetCellBeside(ActiveCell, SearchSide);
+                    if (NextCell != null)
+                    {
+                        ActiveSide = SearchSide;
+                        break;
+                    }
+                }
+
+                ActiveCell = null;
+                if (NextCell != null && !NextCell.IsFloor && !ListPassage.Contains(NextCell))
+                {
+                    ListPassage.Add(NextCell);
+                    ActiveCell = NextCell;
+                }
+            }
+
+            return ListPassage;
         }
 
         /// <summary>

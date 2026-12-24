@@ -91,10 +91,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetFloors(int DungeonNumber, GridDungeonDefinition Definition)
         {
-            SetDungeon(DungeonNumber);
+            DescribeFloors(DungeonNumber, Definition);
+            ListRecord = GetDungeonRecords(DungeonNumber);
+        }
+
+        /// <summary>
+        /// What the floors of a dungeon ask, for its map as well as for the party.
+        /// </summary>
+        public void DescribeFloors(int DungeonNumber, GridDungeonDefinition Definition)
+        {
             foreach (GridFloorDefinition ActiveFloor in Definition.ListFloor)
             {
-                ActionFloorRecord FloorRecord = GetRecord(ActiveFloor.Number);
+                ActionFloorRecord FloorRecord = GetRecord(DungeonNumber, ActiveFloor.Number);
                 FloorRecord.Title = ActiveFloor.Title;
                 FloorRecord.HasGeostone = ActiveFloor.HasGeostone;
                 FloorRecord.ClearTime = ActiveFloor.ClearTime;
@@ -109,13 +117,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        private void SetDungeon(int DungeonNumber)
+        private List<ActionFloorRecord> GetDungeonRecords(int DungeonNumber)
         {
-            if (!DicListRecordByDungeon.TryGetValue(DungeonNumber, out ListRecord))
+            List<ActionFloorRecord> ListDungeonRecord;
+            if (!DicListRecordByDungeon.TryGetValue(DungeonNumber, out ListDungeonRecord))
             {
-                ListRecord = new List<ActionFloorRecord>();
-                DicListRecordByDungeon.Add(DungeonNumber, ListRecord);
+                ListDungeonRecord = new List<ActionFloorRecord>();
+                DicListRecordByDungeon.Add(DungeonNumber, ListDungeonRecord);
             }
+
+            return ListDungeonRecord;
         }
 
         /// <summary>
@@ -134,6 +145,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     BW.Write(ActiveRecord.BestTime);
                     BW.Write(ActiveRecord.IsTaskDone);
                     BW.Write(ActiveRecord.IsFishingDone);
+                    BW.Write(ActiveRecord.SphedaClearCount);
+                    BW.Write(ActiveRecord.IsOpen);
+                    BW.Write(ActiveRecord.IsCleared);
+                    BW.Write(ActiveRecord.IsSealBroken);
+                    BW.Write(ActiveRecord.VisitCount);
+                    BW.Write(ActiveRecord.KillCount);
                 }
             }
         }
@@ -146,21 +163,76 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int DungeonCount = BR.ReadInt32();
             for (int D = 0; D < DungeonCount; ++D)
             {
-                SetDungeon(BR.ReadInt32());
+                int DungeonNumber = BR.ReadInt32();
                 int FloorCount = BR.ReadInt32();
                 for (int F = 0; F < FloorCount; ++F)
                 {
-                    ActionFloorRecord LoadedRecord = GetRecord(BR.ReadInt32());
+                    ActionFloorRecord LoadedRecord = GetRecord(DungeonNumber, BR.ReadInt32());
                     LoadedRecord.BestTime = BR.ReadInt32();
                     LoadedRecord.IsTaskDone = BR.ReadBoolean();
                     LoadedRecord.IsFishingDone = BR.ReadBoolean();
+                    LoadedRecord.SphedaClearCount = BR.ReadInt32();
+                    LoadedRecord.IsOpen = BR.ReadBoolean();
+                    LoadedRecord.IsCleared = BR.ReadBoolean();
+                    LoadedRecord.IsSealBroken = BR.ReadBoolean();
+                    LoadedRecord.VisitCount = BR.ReadInt32();
+                    LoadedRecord.KillCount = BR.ReadInt32();
                 }
             }
         }
 
+        /// <summary>
+        /// The floors of all the dungeons whose Spheda was won.
+        /// </summary>
+        public int GetSphedaStageCount()
+        {
+            int StageCount = 0;
+            foreach (List<ActionFloorRecord> ActiveDungeon in DicListRecordByDungeon.Values)
+            {
+                foreach (ActionFloorRecord ActiveRecord in ActiveDungeon)
+                {
+                    if (ActiveRecord.SphedaClearCount > 0)
+                    {
+                        ++StageCount;
+                    }
+                }
+            }
+
+            return StageCount;
+        }
+
+        /// <summary>
+        /// Whether the party has been to a floor of any dungeon.
+        /// </summary>
+        public bool HasVisitedFloor()
+        {
+            foreach (List<ActionFloorRecord> ActiveDungeon in DicListRecordByDungeon.Values)
+            {
+                foreach (ActionFloorRecord ActiveRecord in ActiveDungeon)
+                {
+                    if (ActiveRecord.FloorNumber != 0 && ActiveRecord.VisitCount > 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         public ActionFloorRecord GetRecord(int FloorNumber)
         {
-            foreach (ActionFloorRecord ActiveRecord in ListRecord)
+            return GetRecord(ListRecord, FloorNumber);
+        }
+
+        public ActionFloorRecord GetRecord(int DungeonNumber, int FloorNumber)
+        {
+            return GetRecord(GetDungeonRecords(DungeonNumber), FloorNumber);
+        }
+
+        private static ActionFloorRecord GetRecord(List<ActionFloorRecord> ListDungeonRecord, int FloorNumber)
+        {
+            foreach (ActionFloorRecord ActiveRecord in ListDungeonRecord)
             {
                 if (ActiveRecord.FloorNumber == FloorNumber)
                 {
@@ -169,14 +241,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             ActionFloorRecord NewRecord = new ActionFloorRecord(FloorNumber);
-            ListRecord.Add(NewRecord);
+            ListDungeonRecord.Add(NewRecord);
             return NewRecord;
         }
 
         /// <summary>
-        /// A floor starts: nothing done yet. A floor without monsters counts as cleared, so it is never cleared again.
+        /// A floor starts: nothing done yet. A floor without monsters counts as cleared, so it is never cleared again. Its blue seal
+        /// waits for Monica to be in the party.
         /// </summary>
-        public void Start(int FloorNumber, bool HasMonsters)
+        public void Start(int FloorNumber, bool HasMonsters, bool HasMonica)
         {
             Record = GetRecord(FloorNumber);
             Actions = 0;
@@ -184,7 +257,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             PlaySeconds = 0;
             IsBattleClear = !HasMonsters;
             Seals = 0;
-            if (Record.SealType != GridFloorDefinition.SealTypes.None)
+            if (Record.SealType != GridFloorDefinition.SealTypes.None && !Record.IsSealBroken && (HasMonica || Record.SealType != GridFloorDefinition.SealTypes.Blue))
             {
                 Seals = 1 << ((int)Record.SealType - 1);
             }
@@ -201,6 +274,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return (Seals & SealMonica) != 0;
+        }
+
+        public void BreakSeal()
+        {
+            Record.IsSealBroken = true;
+            Seals = 0;
         }
 
         public bool IsSealed()

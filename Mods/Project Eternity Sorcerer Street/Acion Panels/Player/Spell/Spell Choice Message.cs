@@ -27,7 +27,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             Source.ReturnToSpellChoice(Map);
 
-            if (SpellUser.IsPlayerControlled && !Map.IsOnlineClient && Map.OnlineServer == null)
+            if (!SpellUser.IsAIControlled() && !Map.IsOnlineClient && Map.OnlineServer == null)
             {
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSpellChoiceMessage(Map, SpellUser, CastingCard, Message));
             }
@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Choose(int ChoiceIndex)
         {
-            if (!SpellUser.IsPlayerControlled)
+            if (SpellUser.IsAIControlled())
             {
                 ActionPanelCardSelectionPhase.AbandonCard(Map, CastingCard);
             }

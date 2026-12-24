@@ -529,7 +529,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListIcon;
         }
 
-        private static Texture2D GetElementIcon(CardSymbols Symbols, ElementalAffinity Affinity)
+        public static Texture2D GetElementIcon(CardSymbols Symbols, ElementalAffinity Affinity)
         {
             switch (Affinity)
             {

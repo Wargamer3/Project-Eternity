@@ -30,6 +30,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FightRoll.RunTraits(ListTrait, Roll);
         }
 
+        // Runs every skill that acts on a Strike at one of its moments (FightRoll.PlayStrikeMoment).
+        public static void PlayStrikeMoment(Skirmish Fight, PlayerCharacter Target, StrikeRoll Roll, string MomentRequirementName)
+        {
+            FightRoll.PlayStrikeMoment(Fight, Target, Roll, MomentRequirementName);
+        }
+
         // A separate weapon with the same properties, to try a change on it, as another grip.
         public static Weapon CopyWeapon(Weapon Source)
         {
@@ -150,20 +156,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            int DC = Math.Max(EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoreConcealment), BattleCondition.GetSightCheck(Attacker.Combat.Conditions, IgnoreConcealment));
+            int DC = Math.Max(EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoreConcealment), GetOwnSightCheck(Attacker, IgnoreConcealment));
             return FailsFlatCheckAgainst(Field, Attacker, DC);
         }
 
         // An attack also asks the flat check its target's spells give against the attacks of its range, as a cloak of mist that has the target treated as hidden
-        // from ranged attacks. Ignoring concealment doesn't ignore it.
-        internal static bool FailsAttackFlatCheck(Skirmish Field, PlayerCharacter Attacker, PlayerCharacter Target, bool IgnoreConcealment, bool IsRanged)
+        // from ranged attacks. Ignoring concealment doesn't ignore it. A spell on the target can lay bare what conceals it, as a trail of light.
+        internal static bool FailsAttackFlatCheck(Skirmish Field, PlayerCharacter Attacker, PlayerCharacter Target, StrikeRoll Roll, bool IsRanged)
         {
             if (Field == null || Attacker == null || Target == null)
             {
                 return false;
             }
 
-            int DC = Math.Max(EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoreConcealment), BattleCondition.GetSightCheck(Attacker.Combat.Conditions, IgnoreConcealment));
+            bool IgnoresConcealment = Roll.IgnoresConcealment || Target.ActiveSpells.NegatesConcealment();
+            int SightDifficulty = EncounterSight.GetFlatCheckDifficulty(Field, Attacker, Target, IgnoresConcealment);
+            if (Roll.SeesInvisibleAsConcealed && ConditionRules.IsInvisible(Target))
+            {
+                SightDifficulty = Math.Min(SightDifficulty, EncounterSight.ConcealedDifficulty);
+            }
+
+            int DC = Roll.GetSightDifficulty(Math.Max(SightDifficulty, GetOwnSightCheck(Attacker, IgnoresConcealment)));
             // A spell can have the attacker's next attack ignore them all.
             if (Attacker.ActiveSpells.IgnoresAttackHindrances())
             {
@@ -171,6 +184,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return FailsFlatCheckAgainst(Field, Attacker, Math.Max(DC, Target.ActiveSpells.GetAttackFlatCheck(IsRanged)));
+        }
+
+        // The flat check the conditions of the attacker itself ask, as blinded or dazzled, with what it learned of fighting those it doesn't see well.
+        private static int GetOwnSightCheck(PlayerCharacter Attacker, bool IgnoreConcealment)
+        {
+            SightTraining Training = Attacker.Combat.SightTraining;
+            return Training.GetDifficulty(BattleCondition.GetSightCheck(Attacker.Combat.Conditions, IgnoreConcealment || Training.IgnoresConcealment), false);
         }
 
         private static bool FailsFlatCheckAgainst(Skirmish Field, PlayerCharacter Attacker, int DC)
@@ -193,10 +213,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Flat < DC;
         }
 
-        // The flat check its conditions ask before an action with one of the traits, such as an auditory action while deafened. True when the action is lost.
-        internal static bool FailsTraitFlatCheck(Skirmish Field, PlayerCharacter Character, List<string> ListActionTrait)
+        // The one flat check the conditions of the acting creature ask before an action, at the highest DC of them all, as for an auditory action while deafened or for a spell
+        // while stupefied. True when the action is lost.
+        public static bool FailsActionFlatCheck(Skirmish Field, CreatureAction StartedAction)
         {
-            int DC = ConditionRules.GetTraitFlatCheck(Character, ListActionTrait);
+            ActiveCondition AskingCondition;
+            int DC = ConditionRules.GetActionFlatCheck(StartedAction, out AskingCondition);
             if (DC <= 0)
             {
                 return false;
@@ -211,34 +233,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Flat = RandomHelper.Next(20) + 1;
             }
-            Field.NextFlatCheck = 0;
-            return Flat < DC;
-        }
 
-        internal static bool FailsCastCheck(Skirmish Field, PlayerCharacter SpellUser)
-        {
-            if (Field == null || SpellUser == null)
+            Field.NextFlatCheck = 0;
+            if (Flat >= DC)
             {
                 return false;
             }
 
-            int DC = SpellUser.Combat.CastCheckDC();
-            if (DC <= 0)
-            {
-                return false;
-            }
-
-            int Flat;
-            if (Field.NextFlatCheck > 0)
-            {
-                Flat = Field.NextFlatCheck;
-            }
-            else
-            {
-                Flat = RandomHelper.Next(20) + 1;
-            }
-            Field.NextFlatCheck = 0;
-            return Flat < DC;
+            CombatLogLine LostLine = new CombatLogLine().AddCombatant(StartedAction.ActingCreature).AddText(" wastes its action, ").AddAction(StartedAction.Name);
+            Field.Report(LostLine.AddText(": flat check ").AddNumber(Flat).AddText(" against DC ").AddNumber(DC).AddText(", ").AddCondition(AskingCondition.Name).AddText("."));
+            return true;
         }
 
         internal static void ApplyConditions(PlayerCharacter Target, StrikeRoll Roll, StrikeDegree Degree, PlayerCharacter Source)
@@ -363,7 +367,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                Total += PacketAmount(Packet, DieFace, Double, Roll.ListDamageDetail);
+                Total += PacketAmount(Packet, DieFace, Double, Roll.ListDamageDetail, Roll.SharedDice);
             }
 
             return Total;
@@ -473,6 +477,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Damage = PacketAmount(Packet, DieFace, false);
                 }
+                else if (Degree == StrikeDegree.Success && Packet.When == "Success" && !Packet.Basic)
+                {
+                    Damage = PacketAmount(Packet, DieFace, false);
+                }
 
                 AddDamage(DicDamageByType, Packet.Type, Damage);
             }
@@ -567,12 +575,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Highest = 0;
             foreach (string SpellTraitPath in Roll.ListSpellTraitPath)
             {
-                string TraitName = SaveEffect.GetTraitName(SpellTraitPath);
-                bool IsMaterial = Roll.ListStrikeMaterial != null && Roll.ListStrikeMaterial.Contains(TraitName);
-                if (!IsMaterial && !DamageTypeGroups.IsDamageType(TraitName))
-                {
-                    Highest = Math.Max(Highest, Target.Combat.Weakness(TraitName));
-                }
+                Highest = Math.Max(Highest, GetWeaknessToTrait(Target, SpellTraitPath, Roll));
+            }
+
+            return Highest;
+        }
+
+        private static int GetWeaknessToTrait(PlayerCharacter Target, string TraitPath, StrikeRoll Roll)
+        {
+            string TraitName = SaveEffect.GetTraitName(TraitPath);
+            bool IsMaterial = Roll.ListStrikeMaterial != null && Roll.ListStrikeMaterial.Contains(TraitName);
+            if (IsMaterial || DamageTypeGroups.IsDamageType(TraitName))
+            {
+                return 0;
+            }
+
+            return Target.Combat.Weakness(TraitName);
+        }
+
+        // The target's highest weakness to a trait the Strike was given, as holy, which counts once for the whole hit. 0 when nothing hurts it.
+        public static int GetStrikeTraitWeakness(PlayerCharacter Target, StrikeRoll Roll)
+        {
+            int Highest = 0;
+            foreach (Trait AddedTrait in Roll.ListAddedTrait)
+            {
+                Highest = Math.Max(Highest, GetWeaknessToTrait(Target, AddedTrait.AssetPath, Roll));
             }
 
             return Highest;
@@ -580,11 +607,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal static int PacketAmount(DamagePacket Packet, int DieFace, bool Double)
         {
-            return PacketAmount(Packet, DieFace, Double, null);
+            return PacketAmount(Packet, DieFace, Double, null, null);
         }
 
-        // ListDetail, when given, receives the dice of the packet and its total.
-        internal static int PacketAmount(DamagePacket Packet, int DieFace, bool Double, List<string> ListDetail)
+        // ListDetail, when given, receives the dice of the packet and its total. SharedDice: the dice several Strikes share, null for a packet that rolls its own.
+        public static int PacketAmount(DamagePacket Packet, int DieFace, bool Double, List<string> ListDetail, SharedDamageDice SharedDice)
         {
             if (Packet == null)
             {
@@ -606,7 +633,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (DieFace < 1)
                 {
                     int TotalAdjustment2;
-                    if (Packet.Faces > 0)
+                    if (Packet.Faces > 0 && SharedDice != null)
+                    {
+                        TotalAdjustment2 = SharedDice.Roll(Packet.Faces);
+                    }
+                    else if (Packet.Faces > 0)
                     {
                         TotalAdjustment2 = RandomHelper.Next(Packet.Faces) + 1;
                     }
@@ -1142,6 +1173,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
             bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
+            return KeepNatural(Creature, Natural, HasFortune, HasMisfortune);
+        }
+
+        private static int KeepNatural(PlayerCharacter Creature, int Natural, bool HasFortune, bool HasMisfortune)
+        {
             if (HasMisfortune)
             {
                 return RollWithMisfortune(Creature, Natural, Natural, HasFortune);
@@ -1217,9 +1253,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static StrikeDegree RollCheck(PlayerCharacter Creature, CheckEvent.CheckKinds Kind, string SkillName, int Natural, int Bonus, int Penalty, int DC)
         {
-            int KeptNatural = RollCheckNatural(Creature, CheckEvent.GetRollName(Kind, SkillName), Natural);
+            string RollName = CheckEvent.GetRollName(Kind, SkillName);
+            bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
+            bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
+            int KeptNatural = KeepNatural(Creature, Natural, HasFortune, HasMisfortune);
             StrikeDegree Degree = PracticeMath.Degree(KeptNatural, Bonus, Penalty, DC);
-            if (Kind == CheckEvent.CheckKinds.Skill && Degree < StrikeDegree.Success)
+            SpellReroll Reroll = null;
+            if (!HasMisfortune && !HasFortune && Degree < StrikeDegree.Success)
+            {
+                Reroll = Creature.ActiveSpells.RerollNumber(RollName, KeptNatural);
+                if (Reroll != null)
+                {
+                    KeptNatural = Reroll.Natural;
+                    Degree = PracticeMath.Degree(KeptNatural, Bonus, Penalty, DC);
+                }
+            }
+
+            // A failed check without a fortune can be rolled again by a reaction of the creature.
+            if (Reroll == null && !HasMisfortune && !HasFortune)
+            {
+                DefensiveRollChoice OwnReroll = RerollFailedCheck(new CheckEvent(Creature, Kind, SkillName, Degree), KeptNatural);
+                if (OwnReroll != null)
+                {
+                    KeptNatural = OwnReroll.SelectedNatural;
+                    Bonus += OwnReroll.CircumstanceBonus;
+                    Degree = PracticeMath.Degree(KeptNatural, Bonus, Penalty, DC);
+                }
+            }
+
+            if (Reroll != null && Reroll.IsCriticalFailure)
+            {
+                Degree = StrikeDegree.CriticalFailure;
+            }
+            else if (Kind == CheckEvent.CheckKinds.Skill && Degree < StrikeDegree.Success)
             {
                 StrikeDegree NudgedDegree = PracticeMath.Degree(KeptNatural, Bonus + Creature.ActiveSpells.GetRollNudge(SkillName), Penalty, DC);
                 if (NudgedDegree > Degree)
@@ -1231,6 +1297,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             OfferCheckResult(new CheckEvent(Creature, Kind, SkillName, Degree));
             return Degree;
+        }
+
+        // In a fight, a creature that fails a Perception check or a skill check uses its reaction to roll it again. Null for another roll or without a reaction for it.
+        public static DefensiveRollChoice RerollFailedCheck(CheckEvent RolledCheck, int Natural)
+        {
+            OverworldEncounter Encounter = RolledCheck.Creature.Combat.CombatEncounter;
+            if (Encounter == null || RolledCheck.Kind == CheckEvent.CheckKinds.Attack || RolledCheck.Degree >= StrikeDegree.Success)
+            {
+                return null;
+            }
+
+            return Encounter.Fight.RerollCheck(RolledCheck, Natural);
         }
 
         // In a fight, the creatures are asked about the result of the creature's check (Check Result). The spells that lasted until that check end.
@@ -1620,7 +1698,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PlayerCharacter Attacker = Roll.Who;
             PlayTraitStrikeMoment(Roll.Weapon.ListTraits, Fight, Target, Roll, MomentRequirementName);
-            PlayTraitStrikeMoment(Attacker.Combat.ListCombatTrait, Fight, Target, Roll, MomentRequirementName);
+            PlayTraitStrikeMoment(Attacker.GetActingTraits(Roll.AIPreviewedSpell), Fight, Target, Roll, MomentRequirementName);
+            PlaySharedTraitStrikeMoment(Attacker, Fight, Target, Roll, MomentRequirementName);
             foreach (Feat ActiveFeat in Attacker.ListFeat)
             {
                 ActivateStrikeMomentSkills(ActiveFeat.ListActiveSkill, Fight, Target, Roll, MomentRequirementName);
@@ -1631,9 +1710,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActivateStrikeMomentSkills(GrantedFeat.ListActiveSkill, Fight, Target, Roll, MomentRequirementName);
             }
 
-            PlayTraitStrikeMoment(Attacker.Class.ListTraits, Fight, Target, Roll, MomentRequirementName);
             Attacker.ActiveSpells.PlayStrikeMoment(Fight, Target, Roll, MomentRequirementName);
             PlayTraitStrikeMoment(Roll.ListAddedTrait, Fight, Target, Roll, MomentRequirementName);
+        }
+
+        // The traits other creatures share with the attacker, without those it has.
+        private static void PlaySharedTraitStrikeMoment(PlayerCharacter Attacker, Skirmish Fight, PlayerCharacter Target, StrikeRoll Roll, string MomentRequirementName)
+        {
+            foreach (Trait SharedTrait in Attacker.ActiveSpells.GetSharedTraits())
+            {
+                if (!Attacker.HasCreatureTrait(SharedTrait.AssetPath))
+                {
+                    ActivateStrikeMomentSkills(SharedTrait.ListActiveSkill, Fight, Target, Roll, MomentRequirementName);
+                }
+            }
         }
 
         public static void PlayTraitStrikeMoment(List<Trait> ListTrait, Skirmish Fight, PlayerCharacter Target, StrikeRoll Roll, string MomentRequirementName)

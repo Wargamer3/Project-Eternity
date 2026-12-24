@@ -1,0 +1,116 @@
+using ProjectEternity.Core;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // A Trip, with a free hand or with an attack that has the trait for it.
+    public sealed class TripManeuver : EncounterManeuver
+    {
+        private readonly string TripTraitPath;
+        private readonly string FlankingTripTraitPath;
+
+        public TripManeuver(string TripTraitPath, string FlankingTripTraitPath)
+            : base(true, false, false, false, ManeuverMotion.Trip)
+        {
+            this.TripTraitPath = TripTraitPath;
+            this.FlankingTripTraitPath = FlankingTripTraitPath;
+        }
+
+        public override bool CanUse(PlayerCharacter Character)
+        {
+            return !Character.Combat.IsRestrained();
+        }
+
+        public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            if (!AthleticsManeuverRules.IsWithinSizeLimit(Character, Target))
+            {
+                return false;
+            }
+            if (GetTripWeapon(Fight, Character, Target) != null)
+            {
+                return true;
+            }
+
+            float Reach = OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
+            return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= Reach;
+        }
+
+        public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
+        {
+            Weapon Weapon = GetTripWeapon(Fight, Character, Target);
+            if (Weapon == null)
+            {
+                WeaponGrip.FreeHand(Character);
+            }
+
+            int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, Weapon);
+
+            Character.Combat.CountAttack(Target);
+            int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Reflex", "Trip"));
+            int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, Weapon);
+            StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, Penalty, DC);
+            if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
+            {
+                KnockDown(Target, Degree == StrikeDegree.CriticalSuccess);
+            }
+            else if (Degree == StrikeDegree.CriticalFailure)
+            {
+                GivenUnarmedAttack SpellAttack = Character.UnarmedAttacks.GetGivenAttack(Weapon);
+                if (SpellAttack != null && SpellAttack.Rules.IsLostOnFailedTrip)
+                {
+                    SpellAttack.IsLost = true;
+                }
+                else
+                {
+                    Character.Combat.Prone = true;
+                }
+            }
+            Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Trip").AddText(": ").AddDegree(Degree).AddText("."));
+            AthleticsManeuverRules.FinishManeuver(Fight, Character, Target, Weapon, Degree);
+        }
+
+        // What a Trip that succeeded does to its target.
+        public static void KnockDown(PlayerCharacter Target, bool IsCritical)
+        {
+            Target.Combat.Prone = true;
+            if (IsCritical)
+            {
+                LifeSimCombatOperations.ApplyDamage(Target, "Bludgeoning", RandomHelper.Next(6) + 1);
+            }
+        }
+
+        private Weapon GetTripWeapon(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            foreach (Weapon TrippingAttack in AthleticsManeuverRules.GetManeuverWeapons(Character))
+            {
+                if (CanTripWith(Fight, Character, Target, TrippingAttack))
+                {
+                    return TrippingAttack;
+                }
+            }
+
+            return null;
+        }
+
+        private bool CanTripWith(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon Weapon)
+        {
+            if (Weapon.WeaponType != Weapon.WeaponTypes.Melee)
+            {
+                return false;
+            }
+
+            if (CombatFrame.Distance(Character, Target) > OverworldEncounter.GetMeleeReachUnits(Character, Target, Weapon))
+            {
+                return false;
+            }
+
+            Weapon.EnsureTraits();
+            if (Weapon.HasTraitAsset(TripTraitPath))
+            {
+                return true;
+            }
+
+            return Weapon.HasTraitAsset(FlankingTripTraitPath) && Fight.IsFlanked(Target, Character);
+        }
+    }
+}

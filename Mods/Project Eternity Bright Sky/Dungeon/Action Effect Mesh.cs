@@ -314,6 +314,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Texture2D FirstPicture = GetTexture(BrightSky2Content.SystemTextureFolder, SystemEffectPicture1);
             Texture2D SecondPicture = GetTexture(BrightSky2Content.SystemTextureFolder, SystemEffectPicture2);
+            Texture2D HitPicture = FirstPicture;
+            if (BattleEffects.HitPicture != null)
+            {
+                HitPicture = BattleEffects.HitPicture;
+            }
 
             foreach (ActionBattleEffects.HitEffect ActiveHit in BattleEffects.ArrayHit)
             {
@@ -324,7 +329,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 if (ActiveHit.Kind == ActionBattleEffects.HitKinds.Board)
                 {
-                    DrawHitBoard(ActiveHit, FirstPicture);
+                    DrawHitBoard(ActiveHit, HitPicture);
                 }
                 else
                 {

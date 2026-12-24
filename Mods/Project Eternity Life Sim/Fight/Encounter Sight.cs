@@ -14,8 +14,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The flag of the invisible condition: the creature can't be seen, and is undetected or hidden (EncounterAwareness).
         public const string InvisibleFlag = "Invisible";
 
-        // Ignoring concealment leaves out the concealment of the creature, not its being hidden.
+        // The flat check the observer attempts, with what it learned of fighting those it doesn't see well. Ignoring concealment leaves out the concealment of the creature,
+        // not its being hidden.
         public static int GetFlatCheckDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment)
+        {
+            SightTraining Training = Observer.Combat.SightTraining;
+            bool IsUndetected = EncounterAwareness.GetDetectionState(Fight, Observer, Target) == EncounterAwareness.DetectionStates.Undetected;
+            return Training.GetDifficulty(GetSightDifficulty(Fight, Observer, Target, IgnoreConcealment || Training.IgnoresConcealment), IsUndetected);
+        }
+
+        // How hard the creature is to see for the observer, whatever it learned.
+        public static int GetSightDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment)
         {
             if (SenseRules.SensesPrecisely(Observer, Target))
             {
@@ -31,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static int GetConcealmentDifficulty(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target, bool IgnoreConcealment, bool Hiding)
         {
             bool IsRevealed = Target.Combat.HasFlag(RevealedFlag);
-            int ConditionDifficulty = Target.Combat.GetConditionFlatCheckDC(IgnoreConcealment);
+            int ConditionDifficulty = Target.Combat.GetConditionFlatCheckDC(IgnoreConcealment, Hiding);
             int LightDifficulty = GetLightDifficulty(Fight, Observer, Target);
             if (IsRevealed || IgnoreConcealment)
             {

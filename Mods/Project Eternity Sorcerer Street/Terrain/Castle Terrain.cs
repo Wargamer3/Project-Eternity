@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -13,7 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         }
 
-        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        public override void PreloadContent(SorcererStreetMap Map, List<string> ListAnimationPath)
         {
             ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(LapAnimationName));
         }
@@ -78,24 +79,52 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return GoalReached;
         }
 
-        public static TerrainSorcererStreet FindCastle(SorcererStreetMap Map)
+        //A board can have several castles. Players only return to the one where they start.
+        public static TerrainSorcererStreet FindStartingCastle(SorcererStreetMap Map)
         {
+            TerrainSorcererStreet FirstCastle = null;
+
             for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
             {
+                MapLayer ActiveLayer = Map.LayerManager.ListLayer[L];
+
                 for (int X = 0; X < Map.MapSize.X; ++X)
                 {
                     for (int Y = 0; Y < Map.MapSize.Y; ++Y)
                     {
-                        TerrainSorcererStreet Terrain = Map.LayerManager.ListLayer[L].ArrayTerrain[X, Y];
-                        if (Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex] == TerrainSorcererStreet.Castle)
+                        TerrainSorcererStreet Terrain = ActiveLayer.ArrayTerrain[X, Y];
+                        if (Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex] != TerrainSorcererStreet.Castle)
+                        {
+                            continue;
+                        }
+
+                        if (IsStartingPoint(ActiveLayer, X, Y))
                         {
                             return Terrain;
+                        }
+
+                        if (FirstCastle == null)
+                        {
+                            FirstCastle = Terrain;
                         }
                     }
                 }
             }
 
-            return null;
+            return FirstCastle;
+        }
+
+        private static bool IsStartingPoint(MapLayer ActiveLayer, int X, int Y)
+        {
+            foreach (EventPoint StartingPoint in ActiveLayer.ListMultiplayerSpawns)
+            {
+                if (StartingPoint.Position.X == X && StartingPoint.Position.Y == Y)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

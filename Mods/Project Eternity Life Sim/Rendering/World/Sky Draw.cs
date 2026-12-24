@@ -101,6 +101,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void Light(WorldClock Clock, NavMapGameManager World, Vector3 Eye)
         {
             Paint(Clock, World, Eye);
+            if (UndergroundView.IsInDungeon)
+            {
+                PutOut();
+            }
+        }
+
+        // No sun, moon or haze reaches a dungeon. A faint glow is left, so the parts far from its torches can still be made out.
+        static void PutOut()
+        {
+            FogDensity = 0f;
+            FogColor = Vector3.Zero;
+            ZenithColor = Vector3.Zero;
+            SunTint = Vector3.Zero;
+            MoonShine = Vector3.Zero;
+            KeyColor = Vector3.Zero;
+            FillColor = Vector3.Zero;
+            SkyAmbient = new Vector3(0.055f, 0.048f, 0.04f);
         }
 
         public static void Draw(GraphicsDevice Device, Camera3D Camera, WorldClock Clock, NavMapGameManager World)

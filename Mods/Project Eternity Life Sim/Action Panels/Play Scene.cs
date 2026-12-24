@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core.ControlHelper;
 using ProjectEternity.Core.Graphics;
@@ -8,45 +9,44 @@ using ProjectEternity.Core.Scene;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// Plays a scene in a building of the world, with the people it finds there, in the pane of the player who watches it. The rest of the world goes on.
-    /// It closes without playing when someone the scene needs is missing or busy.
+    /// Plays a scene in the world, with the people it finds there, in the pane of the player who watches it. The rest of the world goes on. It closes
+    /// without playing when someone the scene needs is missing or busy.
     /// </summary>
     public class ActionPanelPlayScene : ActionPanelLifeSimPlayer
     {
         private const string PanelName = "PlayScene";
 
-        private readonly string ScenePath;
+        private readonly SceneRun SceneRun;
         private readonly BuildingZone Lot;
-        private SceneChain Chain;
-        private SceneCast Cast;
-        private LifeSimSceneWorld SceneWorld;
+        private readonly SceneAnchor Anchor;
+        private SceneOpening Opening;
         // Null until the animations of the scene are read.
         private CinematicPlayback Playback;
 
-        // ScenePath: from the content folder, such as Scenes/Life Sim/Welcome.pes. The scene counts its positions from the origin of the lot.
-        public ActionPanelPlayScene(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, string ScenePath, BuildingZone Lot)
+        // Lot: the building whose workers the scene names, or null outside of one. Anchor: what the scene counts its positions from.
+        public ActionPanelPlayScene(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder ListActionMenuChoice, SceneRun SceneRun, BuildingZone Lot, SceneAnchor Anchor)
             : base(PanelName, Owner, MapManager, ListActionMenuChoice, false)
         {
-            this.ScenePath = ScenePath;
+            this.SceneRun = SceneRun;
             this.Lot = Lot;
+            this.Anchor = Anchor;
         }
 
         public override void OnSelect()
         {
-            Chain = new SceneChain(ScenePath, MapManager.Content.RootDirectory);
-            Cast = new SceneCast(Owner.Session.Controlled, Lot);
-            SceneWorld = new LifeSimSceneWorld(Owner, MapManager, new SceneAnchor(Lot.OriginX, Lot.OriginY, Lot.Level), Cast);
+            SceneChain Chain = new SceneChain(SceneCatalog.GetScenePath(SceneRun.SceneName), MapManager.Content.RootDirectory);
+            Opening = new SceneOpening(Owner, MapManager, Chain, SceneRun.WatchingCharacter, new SceneCast(SceneRun.WatchingCharacter, Lot), Anchor);
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
             if (Playback == null)
             {
-                StartWhenReady();
+                StartWhenReady(gameTime);
                 return;
             }
 
-            SceneWorld.Update(gameTime);
+            Opening.SceneWorld.Update(gameTime);
             if (Owner.CancelPressed())
             {
                 Skip();
@@ -60,17 +60,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        private void StartWhenReady()
+        private void StartWhenReady(GameTime gameTime)
         {
-            if (!Cast.IsReady(Chain))
+            string Refusal;
+            bool IsReady = Opening.IsReady(gameTime, out Refusal);
+            if (Refusal.Length > 0)
             {
-                RemoveFromPanelList(this);
+                Close(Refusal);
             }
-            else if (Cast.ReadClips(Chain))
+            else if (IsReady)
             {
-                Playback = new CinematicPlayback(Chain.ListScene[0], GameScreen.GraphicsDevice, MapManager.Content, Owner.Session.Controlled.Name, string.Empty, string.Empty, SceneWorld);
+                Playback = Opening.CreatePlayback();
+                Playback.ListStoryAnswer.AddRange(SceneRun.WatchingCharacter.Story.ListStoryAnswer);
+                Playback.AnswerChosen += RememberChosenAnswer;
                 Playback.PlayFrom(0);
+                SceneRun.Start();
             }
+        }
+
+        private void Close(string Refusal)
+        {
+            RemoveFromPanelList(this);
+            SceneRun.Refuse(Refusal);
+        }
+
+        private void RememberChosenAnswer(object sender, EventArgs e)
+        {
+            SceneRun.RememberAnswer(Playback.ChosenAnswer, Playback.PlayingScene.GetAllAnswers());
         }
 
         // A skipped scene still asks what it has to ask.
@@ -113,16 +129,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Playback.Update(gameTime.ElapsedGameTime.TotalSeconds, ConfirmPressed);
             if (Playback.PendingSignal.Length > 0)
             {
-                // Nothing in the world answers a signal: the scene goes on.
+                // The graph does what it has for the signal at once, then the scene goes on.
+                SceneRun.GiveSignal(Playback.PendingSignal);
                 Playback.CompleteSignal(Playback.PendingSignal);
             }
         }
 
         private void EndScene()
         {
-            SceneWorld.TakeBack(Playback.ReturnCharactersToWorld());
+            Opening.SceneWorld.TakeBack(Playback.ReturnCharactersToWorld());
+            Playback.AnswerChosen -= RememberChosenAnswer;
             Playback.Dispose();
             RemoveFromPanelList(this);
+            SceneRun.End();
         }
 
         private Rectangle GetCanvas()
@@ -144,7 +163,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelPlayScene(Owner, MapManager, ListActionMenuChoice, ScenePath, Lot);
+            return new ActionPanelPlayScene(Owner, MapManager, ListActionMenuChoice, SceneRun, Lot, Anchor);
         }
 
         public override void Draw(CustomSpriteBatch g)

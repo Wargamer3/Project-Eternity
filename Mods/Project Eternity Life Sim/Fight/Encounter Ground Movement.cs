@@ -15,6 +15,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A walker that hasn't moved this far in this time has its way blocked.
         private const float HeadwayUnits = 1f;
         private const float BlockedSeconds = 1f;
+        // How much longer than the straight line a path that counts as one is.
+        private const float StraightTolerance = 1.1f;
 
         private readonly Skirmish Fight;
         // The path as it was planned, in the frame of the chunk the move started in: what is left of it is measured again when the Speed drops.
@@ -30,11 +32,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<SpellZone> ListKnownBarringZone;
         // Where the walker last stood outside each zone, in the world. A zone it walked in from the start of its move has none.
         private readonly Dictionary<SpellZone, Vector3> DicOutsidePositionByZone;
+        // What the move passes through, as the space of an enemy.
+        public readonly SpaceCrossing Crossing;
+        // How much of the distance of the move the path spends, with what the terrain adds, in world units.
+        public float SpentUnits;
 
         public EncounterGroundMovement(Skirmish Fight, PlayerCharacter Owner, List<PathSegment> Segments, MapInfo Frame, float SpeedDistance)
+            : this(Fight, Owner, Segments, Frame, SpeedDistance, new SpaceCrossing(Owner))
+        {
+        }
+
+        public EncounterGroundMovement(Skirmish Fight, PlayerCharacter Owner, List<PathSegment> Segments, MapInfo Frame, float SpeedDistance, SpaceCrossing Crossing)
             : base(Owner, Segments, Frame, true)
         {
             this.Fight = Fight;
+            this.Crossing = Crossing;
             this.SpeedDistance = SpeedDistance;
             PlannedFrame = Frame;
             PlannedSpeed = PracticeMath.StrideUnits(Owner);
@@ -65,6 +77,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CopiedSegment;
         }
 
+        // Where the path as it was planned ends, in the frame of the chunk the move starts in.
+        public Vector3 GetEnd()
+        {
+            List<Vector3> ListLastPoint = ListPlannedSegment[ListPlannedSegment.Count - 1].Polyline;
+            return ListLastPoint[ListLastPoint.Count - 1];
+        }
+
+        // False for a path that turns, as around a wall, beyond the detours of a run over uneven ground.
+        public bool IsStraight()
+        {
+            float LengthUnits = 0f;
+            foreach (PathSegment PlannedSegment in ListPlannedSegment)
+            {
+                for (int P = 1; P < PlannedSegment.Polyline.Count; P++)
+                {
+                    LengthUnits += Vector3.Distance(PlannedSegment.Polyline[P - 1], PlannedSegment.Polyline[P]);
+                }
+            }
+
+            return LengthUnits <= Vector3.Distance(ListPlannedSegment[0].Polyline[0], GetEnd()) * StraightTolerance;
+        }
+
+        public override void OnStarted()
+        {
+            Crossing.Open(Fight);
+            base.OnStarted();
+        }
+
+        public override void OnCancel()
+        {
+            base.OnCancel();
+            Crossing.Close(Fight);
+        }
+
         public override bool Update(GameTime gameTime)
         {
             if (SegmentIndex < Segments.Count)
@@ -76,7 +122,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     StopAtEdge(NewBarringZone);
                 }
-                else if (Owner.CurrentHP <= 0 || Owner.Combat.Prone || Owner.Combat.Immobilized)
+                else if (Owner.CurrentHP <= 0 || Owner.Combat.Prone || Owner.Combat.Immobilized || Crossing.IsBarred())
                 {
                     StopWalking();
                 }
@@ -87,7 +133,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            return base.Update(gameTime);
+            bool IsGoingOn = base.Update(gameTime);
+            if (IsGoingOn)
+            {
+                Crossing.Follow();
+            }
+            else
+            {
+                Crossing.Close(Fight);
+            }
+
+            return IsGoingOn;
         }
 
         private void NoteOutsidePositions()
@@ -160,7 +216,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (IsWalking())
             {
                 FirstDroppedSegment = SegmentIndex;
-                OnCancel();
+                base.OnCancel();
             }
 
             Segments.RemoveRange(FirstDroppedSegment, Segments.Count - FirstDroppedSegment);
@@ -195,7 +251,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (IsWalking())
             {
                 FirstReplacedSegment = SegmentIndex;
-                OnCancel();
+                base.OnCancel();
             }
 
             Segments.RemoveRange(FirstReplacedSegment, Segments.Count - FirstReplacedSegment);
@@ -251,7 +307,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override AutomatedAction Copy()
         {
-            return new EncounterGroundMovement(Fight, Owner, Segments, Frame, SpeedDistance);
+            return new EncounterGroundMovement(Fight, Owner, Segments, Frame, SpeedDistance, Crossing);
         }
     }
 }

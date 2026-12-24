@@ -74,6 +74,9 @@
             this.txtReload = new System.Windows.Forms.NumericUpDown();
             this.lblMaterial = new System.Windows.Forms.Label();
             this.txtMaterial = new System.Windows.Forms.TextBox();
+            this.lblBaseWeapon = new System.Windows.Forms.Label();
+            this.txtBaseWeapon = new System.Windows.Forms.TextBox();
+            this.btnSetBaseWeapon = new System.Windows.Forms.Button();
             this.lblRange = new System.Windows.Forms.Label();
             this.gbCapabilities = new System.Windows.Forms.GroupBox();
             this.btnDeleteCapability = new System.Windows.Forms.Button();
@@ -572,9 +575,12 @@
             this.gbRangeStats.Controls.Add(this.lblRange);
             this.gbRangeStats.Controls.Add(this.lblMaterial);
             this.gbRangeStats.Controls.Add(this.txtMaterial);
+            this.gbRangeStats.Controls.Add(this.lblBaseWeapon);
+            this.gbRangeStats.Controls.Add(this.txtBaseWeapon);
+            this.gbRangeStats.Controls.Add(this.btnSetBaseWeapon);
             this.gbRangeStats.Location = new System.Drawing.Point(12, 376);
             this.gbRangeStats.Name = "gbRangeStats";
-            this.gbRangeStats.Size = new System.Drawing.Size(395, 75);
+            this.gbRangeStats.Size = new System.Drawing.Size(395, 102);
             this.gbRangeStats.TabIndex = 78;
             this.gbRangeStats.TabStop = false;
             this.gbRangeStats.Text = "Range Stats";
@@ -617,6 +623,32 @@
             this.txtMaterial.Name = "txtMaterial";
             this.txtMaterial.Size = new System.Drawing.Size(327, 20);
             this.txtMaterial.TabIndex = 72;
+            //
+            // lblBaseWeapon
+            //
+            this.lblBaseWeapon.AutoSize = true;
+            this.lblBaseWeapon.Location = new System.Drawing.Point(6, 75);
+            this.lblBaseWeapon.Name = "lblBaseWeapon";
+            this.lblBaseWeapon.Size = new System.Drawing.Size(74, 13);
+            this.lblBaseWeapon.TabIndex = 73;
+            this.lblBaseWeapon.Text = "Base weapon:";
+            //
+            // txtBaseWeapon
+            //
+            this.txtBaseWeapon.Location = new System.Drawing.Point(86, 72);
+            this.txtBaseWeapon.Name = "txtBaseWeapon";
+            this.txtBaseWeapon.Size = new System.Drawing.Size(266, 20);
+            this.txtBaseWeapon.TabIndex = 74;
+            //
+            // btnSetBaseWeapon
+            //
+            this.btnSetBaseWeapon.Location = new System.Drawing.Point(358, 71);
+            this.btnSetBaseWeapon.Name = "btnSetBaseWeapon";
+            this.btnSetBaseWeapon.Size = new System.Drawing.Size(31, 22);
+            this.btnSetBaseWeapon.TabIndex = 75;
+            this.btnSetBaseWeapon.Text = "...";
+            this.btnSetBaseWeapon.UseVisualStyleBackColor = true;
+            this.btnSetBaseWeapon.Click += new System.EventHandler(this.btnSetBaseWeapon_Click);
             //
             // lblRange
             //
@@ -729,7 +761,7 @@
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(954, 463);
+            this.ClientSize = new System.Drawing.Size(954, 490);
             this.Controls.Add(this.gbCapabilities);
             this.Controls.Add(this.gbPassiveSkills);
             this.Controls.Add(this.gbRangeStats);
@@ -809,6 +841,9 @@
         private System.Windows.Forms.NumericUpDown txtReload;
         private System.Windows.Forms.Label lblMaterial;
         private System.Windows.Forms.TextBox txtMaterial;
+        private System.Windows.Forms.Label lblBaseWeapon;
+        private System.Windows.Forms.TextBox txtBaseWeapon;
+        private System.Windows.Forms.Button btnSetBaseWeapon;
         private System.Windows.Forms.Label lblRange;
         private System.Windows.Forms.ComboBox cbHands;
         private System.Windows.Forms.Label lblCategory;

@@ -173,7 +173,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Member.HP = CurrentHP;
             int Sound;
-            int Used = DarkCloud2ItemUse.Use(Slot, ItemTable, Target, Member, TargetWeapon, Max, Monica, true, UseRandom, FloorTask, out Sound);
+            int Used = DarkCloud2ItemUse.Use(Slot, ItemTable, Target, Member, TargetWeapon, Max, Monica, true, Bag.AllyNumber, UseRandom, FloorTask, out Sound);
             CurrentHP = Member.HP;
             if (Used == 0)
             {

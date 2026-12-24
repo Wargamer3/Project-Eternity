@@ -22,6 +22,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool UsesBestProficiency;
         // After a hit with it, its creature can spend an action to hold the creature it struck.
         public bool OffersGrab;
+        // Its Strikes are spell attacks: rolled with the spell attack modifier, without an attribute on their damage.
+        public bool IsSpellAttack;
+        // Its creature Strikes with it only as part of the spell (SpellStrikeRules), but can still Trip and make its Strike reactions with it, as a rope a spell lashes.
+        public bool StrikesOnlyWithSpell;
+        // A critical failure to Trip with it keeps its creature from using it until the start of its next turn, instead of making it fall.
+        public bool IsLostOnFailedTrip;
         public readonly List<DamagePacket> ListExtraDamage;
 
         public SpellUnarmedAttack(string Name, string DamageDice, string DamageType, Weapon.WeaponGroups WeaponGroup, List<string> ListTraitPath, int ReachFeet)

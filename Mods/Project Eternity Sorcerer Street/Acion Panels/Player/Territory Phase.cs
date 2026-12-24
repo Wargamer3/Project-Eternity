@@ -78,7 +78,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AddChoiceToCurrentPanel(new ActionPanelHelp(Map));
             AddChoiceToCurrentPanel(new ActionPanelEndPlayerPhase(Map));
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 AICursorIndex = ListNextChoice.Count - 1;
                 if (ChooseTerritoryCommandForAI(Choose, ImmediateActions))
@@ -286,7 +286,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 AnimationTime -= Math.PI;
             }
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 DoUpdateAI(gameTime);
                 return;

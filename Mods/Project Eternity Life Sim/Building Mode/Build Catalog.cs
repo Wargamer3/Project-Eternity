@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public enum PlaceRule { Floor, Surface, Wall, Ceiling, Ladder, BeamCorner, Hanging, Noticeboard, RockFace, RockHanging, RockPanel, }
 
-    public enum ApproachSide { Front, Any, }
+    public enum ApproachSide { Front, Any, Back, }
 
     internal enum DrinkServiceSides { None, Shelf, Back }
 
@@ -152,6 +152,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Item(CatalogPage.Miscellaneous, "Laundry Basket", 40, "Clothes wait here.", 0, 0, 0, 1, 0, new Vector3(0.55f, 0.6f, 0.7f)),
                 Item(CatalogPage.Miscellaneous, "Combat Dummy", 80, "A practice target. A character can strike it.", 0, 0, 0, 0, 0, new Vector3(0.72f, 0.2f, 0.18f), null, 0f, 0.5f, 0.5f, 0.9f),
                 Item(CatalogPage.Miscellaneous, "Dungeon Gate", 0, "The stair down into the dungeon.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Half Stair.glb", .313f, 1.25f, .963f, .391f),
+                Item(CatalogPage.Miscellaneous, DungeonStairs.ExitName, 0, "The stair out of the dungeon.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs 1.glb", 1f, 1.6f, 2.08f, 3.29f),
+                Item(CatalogPage.Miscellaneous, DungeonStairs.UpName, 0, "The stairs to the floor above.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs 1.glb", 1f, 1.6f, 2.08f, 3.29f),
+                Item(CatalogPage.Miscellaneous, DungeonStairs.DownName, 0, "The stairs to the floor below, seen from the top.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs 1.glb", .409f, 1.5f, 1.5f, .9f,
+                    new Vector3(0f, -1f, 0f)),
+                Item(CatalogPage.Miscellaneous, DungeonKit.ChestName, 0, "It may hold gold and more.", 0, 0, 0, 0, 1, new Vector3(0.45f, 0.32f, 0.2f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Chest Closed 1.glb", .573f, 1f, .61f, .573f),
                 Item(CatalogPage.Miscellaneous, "Tent", 120, "A camp bed. Sleep here and the rest still counts.", 4, 0, 0, 0, 0, new Vector3(0.45f, 0.42f, 0.28f)),
                 Item(CatalogPage.Hobby, "Garden Plot", 60, "A patch of soil for herbs and vegetables.", 0, 2, 0, 0, 1, new Vector3(0.35f, 0.45f, 0.22f)),
                 Item(CatalogPage.Hobby, "Fishing Spot", 80, "A place to sit and fish.", 0, 2, 1, 0, 0, new Vector3(0.3f, 0.45f, 0.62f)),
@@ -851,6 +856,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Use("Chess Table", ApproachSide.Any, 1, 0, false);
             Use("Combat Dummy", ApproachSide.Any, 1, 0, false);
             Use("Dungeon Gate", ApproachSide.Front, 1, 0, false);
+            Use(DungeonStairs.ExitName, ApproachSide.Front, 1, 0, false);
+            Use(DungeonStairs.UpName, ApproachSide.Front, 1, 0, false);
+            Use(DungeonStairs.DownName, ApproachSide.Back, 1, 0, false);
+            Use(DungeonKit.ChestName, ApproachSide.Front, 1, 0, false);
             Use("Tent", ApproachSide.Front, 1, 0, false);
             Use("Garden Plot", ApproachSide.Front, 1, 0, false);
             Use("Fishing Spot", ApproachSide.Front, 1, 0, false);
@@ -1090,7 +1099,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Tag("Materials, Sets/Hearthvale", "Hearthvale Damaged Brick A", "Hearthvale Damaged Brick B", "Hearthvale Damaged Brick C", "Hearthvale Tied Plank A");
             Tag("Materials, Sets/Hearthvale", "Hearthvale Plank Sample Wall Trim", "Hearthvale Plank Sample Angled Trim", "Hearthvale Plank A 3m Bar Trim", "Hearthvale Plank A 1.2m Angled Trim");
             Tag("Outdoor/Backdrop, Sets/Medieval Tavern", "Tavern Mountain Backdrop", "Tavern Fog", "Tavern Fog Bank");
-            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Dungeon Gate");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Dungeon Gate", DungeonStairs.ExitName, DungeonStairs.UpName, DungeonStairs.DownName, DungeonKit.ChestName);
             Tag("Outdoor/Camp and dungeon, Sets/Modern", "Tent");
             Tag("Outdoor/Ground, Sets/Medieval Tavern", "Tavern Stone Path", "Tavern Ground Debris 1", "Tavern Ground Debris 2", "Tavern Ground Debris 3", "Tavern Ground Debris 4");
             Tag("Outdoor/Ground, Sets/Medieval Tavern", "Tavern Ground Stone");

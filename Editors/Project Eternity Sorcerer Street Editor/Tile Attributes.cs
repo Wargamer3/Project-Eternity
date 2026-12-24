@@ -17,12 +17,18 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
         public SorcererStreetTileAttributes()
         {
             InitializeComponent();
+
+            SorcererStreetTerrainHolder TerrainHolder = new SorcererStreetTerrainHolder();
+            TerrainHolder.LoadData();
+            foreach (string TerrainType in TerrainHolder.ListTerrainType)
+            {
+                cboTerrainType.Items.Add(TerrainType);
+            }
         }
 
         public SorcererStreetTileAttributes(byte TerrainTypeIndex, float Height)
+            : this()
         {
-            InitializeComponent();
-
             cboTerrainType.SelectedIndex = TerrainTypeIndex;
             txtHeight.Value = (decimal)Height;
         }

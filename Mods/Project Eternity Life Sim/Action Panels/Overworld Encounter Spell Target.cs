@@ -7,7 +7,7 @@ using ProjectEternity.Core.Online;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The creature the character has its spell act on now, as the one it casts its reaction spell at, or Decline (SpellTargetChoice).
+    // The creature the character has its spell or its Strike act on now, as the one it casts its reaction spell at, or Decline (SpellTargetChoice).
     public sealed class ActionPanelOverworldEncounterSpellTarget : OverworldEncounterPanel
     {
         private readonly SpellTargetChoice Choice;
@@ -63,7 +63,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void Draw(CustomSpriteBatch Batch)
         {
-            TextHelper.DrawText(Batch, Choice.Prompt + " " + Choice.TargetingSpell.CastSpell.Name + " on:", new Vector2(40, 48), Color.LightGray);
+            TextHelper.DrawText(Batch, Choice.GetQuestion(), new Vector2(40, 48), Color.LightGray);
             for (int L = 0; L <= Choice.ListTarget.Count; L++)
             {
                 Color LineColor = Color.White;

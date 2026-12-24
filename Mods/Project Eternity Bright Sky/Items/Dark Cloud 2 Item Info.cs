@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int TypeMonicaWeapon = 3;
         public const int TypeMonicaArmband = 4;
         public const int TypeMaxClothes = 5;
+        public const int TypeMaxHat = 6;
+        public const int TypeMonicaBoots = 10;
         public const int TypeRidepodCore = 11;
         public const int TypeRidepodEnergyPack = 15;
         public const int TypeCrystal = 16;
@@ -36,10 +38,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int TypeBoiled = 35;
 
         /// <summary>
-        /// ITEM_ATTRIBUTE_TRUSH: the item can be thrown away; ITEM_ATTRIBUTE_UNIQUE: an item held no more than max_num times, picked up or not.
+        /// ITEM_ATTRIBUTE_TRUSH: the item can be thrown away; ITEM_ATTRIBUTE_SPECTOL_TRANS: it can be Spectrumized; ITEM_ATTRIBUTE_GEORAMA_MATERIA: listed among the materials of a dungeon's floor;
+        /// ITEM_ATTRIBUTE_UNIQUE: an item held no more than max_num times, picked up or not.
         /// </summary>
         public const int AttributeTrush = 0x1;
+        public const int AttributeSpectrumize = 0x2;
         public const int AttributeBait = 0x4;
+        public const int AttributeMaterial = 0x10;
         public const int AttributeUnique = 0x40;
 
         /// <summary>

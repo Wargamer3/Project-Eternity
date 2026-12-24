@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -28,6 +29,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Area == Areas.Cone || RangedCover.HasClearSight(Seeker, Point);
         }
 
+        // True when an ally the seeker sees or hears shows it where the creature is, as a hunter that watches its prey (Ally Seeks).
+        private static bool IsGuided(Skirmish Fight, PlayerCharacter Seeker, PlayerCharacter Creature)
+        {
+            LifeSimSeekContext SeekContext = LifeSimCharacterParams.GlobalParams.SeekContext;
+            foreach (PlayerCharacter Guide in Fight.Bodies)
+            {
+                bool CanGuide = Guide != Seeker && Guide != Creature && Guide.CurrentHP > 0 && !Guide.Combat.Incapacitated && Fight.Relations.IsAllied(Seeker, Guide);
+                if (!CanGuide || (!ConditionRules.SeesCreature(Seeker, Guide) && Seeker.Combat.FindCondition("Deafened") != null))
+                {
+                    continue;
+                }
+
+                SeekContext.IsGuided = false;
+                TraitMoment.Play(Fight, Guide, Creature, LifeSimRequirement.AllySeeksRequirementName);
+                if (SeekContext.IsGuided)
+                {
+                    Fight.ReportLearned(Seeker, new CombatLogLine().AddCombatant(Guide).AddText(" shows ").AddCombatant(Seeker).AddText(" where to look."));
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public static bool Use(OverworldEncounter Encounter, PlayerCharacter Seeker, CharacterCapability Capability, int Cost, SpellDamageArea ScannedArea, int Natural)
         {
             Skirmish Fight = Encounter.Fight;
@@ -38,14 +63,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Seeker.Combat.SpendEncounterActions(Cost);
-            if (FightRoll.FailsTraitFlatCheck(Fight, Seeker, Capability.ListTraitsRelativePath))
-            {
-                Fight.Report(new CombatLogLine().AddCombatant(Seeker).AddText(" used ").AddAction(Capability.Name).AddText(": ").AddCondition("flat check failed").AddText("."));
-                return true;
-            }
+            CreatureAction SeekAction = new CreatureAction(Fight, Seeker, CreatureAction.Kinds.Other, CreatureAction.Scopes.Whole, Capability, null);
+            Fight.StartAction(SeekAction, new EncounterSeekAction(Fight, Seeker, Capability.Name, ScannedArea, Natural));
+            return true;
+        }
 
-            Fight.Report(new CombatLogLine().AddCombatant(Seeker).AddText(" used ").AddAction(Capability.Name).AddText("."));
+        // What the action does once its start is over.
+        public static void ScanArea(Skirmish Fight, PlayerCharacter Seeker, string ActionName, SpellDamageArea ScannedArea, int Natural)
+        {
+            Fight.Report(new CombatLogLine().AddCombatant(Seeker).AddText(" used ").AddAction(ActionName).AddText("."));
             bool HasFound = false;
+            List<PlayerCharacter> ListMissedCreature = new List<PlayerCharacter>();
             CheckAgainstEachDC PerceptionCheck = new CheckAgainstEachDC(Seeker, CheckEvent.CheckKinds.Perception, "", Natural);
             foreach (PlayerCharacter Creature in Fight.Bodies)
             {
@@ -61,9 +89,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 StrikeDegree Degree = StealthRules.RollPerception(Seeker, PerceptionCheck.RollNatural(), Creature);
+                if (PerceptionCheck.RerollsFailure(Degree))
+                {
+                    Degree = StealthRules.RollPerception(Seeker, PerceptionCheck.RollNatural(), Creature);
+                }
+
+                bool IsMissed = Degree == StrikeDegree.Failure || Degree == StrikeDegree.CriticalFailure;
+                if (IsMissed && IsGuided(Fight, Seeker, Creature))
+                {
+                    Degree = StrikeDegree.Success;
+                }
+
                 PerceptionCheck.NoteDegree(Degree);
                 if (Degree != StrikeDegree.Success && Degree != StrikeDegree.CriticalSuccess)
                 {
+                    if (StateBefore == EncounterAwareness.DetectionStates.Undetected)
+                    {
+                        ListMissedCreature.Add(Creature);
+                    }
+
                     continue;
                 }
 
@@ -109,7 +153,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             PerceptionCheck.OfferResult();
-            return true;
+            if (ListMissedCreature.Count > 0)
+            {
+                Fight.OfferFailedSeek(Seeker, ListMissedCreature);
+            }
         }
     }
 }

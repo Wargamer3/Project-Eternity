@@ -509,7 +509,7 @@ namespace ProjectEternity.Editors.CardEditor
             // 
             cboSubtype.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             cboSubtype.FormattingEnabled = true;
-            cboSubtype.Items.AddRange(new object[] { "None", "Animal", "Dragon" });
+            cboSubtype.Items.AddRange(new object[] { "None", "Humanoid", "Animal", "Dragon", "Plant", "Spirit" });
             cboSubtype.Location = new System.Drawing.Point(7, 102);
             cboSubtype.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             cboSubtype.Name = "cboSubtype";

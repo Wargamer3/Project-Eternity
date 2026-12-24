@@ -1,21 +1,32 @@
+using System;
+
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// A creature landing from a fall that would hurt it, while the creatures are asked about it (EncounterLanding): how far it fell, the damage the fall deals it
-    /// past its resistances, and whether a reaction prevented that damage, as one that slows its fall.
+    /// past its resistances, and what the reactions change: that damage prevented, as by one that slows its fall, or less of it, and the creature on its feet.
     /// </summary>
     public sealed class FallLanding
     {
         public readonly PlayerCharacter Creature;
         public readonly float FallFeet;
-        public readonly int Damage;
+        private readonly int FallDamage;
         public bool IsDamagePrevented;
+        // The feet the fall counts for less.
+        public int IgnoredFeet;
+        public bool LandsOnFeet;
 
-        public FallLanding(PlayerCharacter Creature, float FallFeet, int Damage)
+        public FallLanding(PlayerCharacter Creature, float FallFeet, int FallDamage)
         {
             this.Creature = Creature;
             this.FallFeet = FallFeet;
-            this.Damage = Damage;
+            this.FallDamage = FallDamage;
+        }
+
+        // A fall deals half its feet.
+        public int GetDamage()
+        {
+            return Math.Max(0, FallDamage - IgnoredFeet / 2);
         }
     }
 }

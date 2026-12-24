@@ -71,15 +71,20 @@
         /// </summary>
         public static DarkCloud2FishKind GetKindOfItem(int ItemNumber)
         {
+            return GetKind(GetKindNumberOfItem(ItemNumber));
+        }
+
+        public static int GetKindNumberOfItem(int ItemNumber)
+        {
             for (int K = KindNothing + 1; K < ArrayKind.Length; ++K)
             {
                 if (ArrayKind[K].ItemNumber == ItemNumber)
                 {
-                    return ArrayKind[K];
+                    return K;
                 }
             }
 
-            return null;
+            return KindNothing;
         }
 
         /// <summary>

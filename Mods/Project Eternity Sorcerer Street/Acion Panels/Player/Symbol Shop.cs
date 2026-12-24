@@ -1,5 +1,4 @@
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Item;
@@ -64,7 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 if (!AIPlanReady)
                 {
@@ -616,7 +615,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             for (int E = 0; E < SymbolMarket.Elements.Count; E++)
             {
                 float ColumnX = WindowX + (350 + 135 * E) * Ratio;
-                g.Draw(GetElementIcon(SymbolMarket.Elements[E]), new Rectangle((int)ColumnX, (int)HeaderY, IconHeight, IconHeight), Color.White);
+                g.Draw(GetElementIcon(Map.Symbols, SymbolMarket.Elements[E]), new Rectangle((int)ColumnX, (int)HeaderY, IconHeight, IconHeight), Color.White);
                 g.DrawString(Map.fntMenuText, Market.GetPrice(SymbolMarket.Elements[E]).ToString(), new Vector2(ColumnX + 45 * Ratio, HeaderY), SorcererStreetMap.TextColor);
             }
 
@@ -642,24 +641,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     MenuHelper.DrawFingerIcon(g, new Vector2(WindowX + (299 + 135 * ElementIndex) * Ratio, NameY), Ratio);
                 }
-            }
-        }
-
-        private Texture2D GetElementIcon(ElementalAffinity Element)
-        {
-            switch (Element)
-            {
-                case ElementalAffinity.Fire:
-                    return Map.Symbols.sprElementFire;
-
-                case ElementalAffinity.Water:
-                    return Map.Symbols.sprElementWater;
-
-                case ElementalAffinity.Earth:
-                    return Map.Symbols.sprElementEarth;
-
-                default:
-                    return Map.Symbols.sprElementAir;
             }
         }
 

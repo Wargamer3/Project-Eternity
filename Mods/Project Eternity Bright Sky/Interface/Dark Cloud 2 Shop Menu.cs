@@ -196,7 +196,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Bag = Bag;
             this.ItemTable = ItemTable;
             string MenuPath = BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder;
-            ShopNames = new MenuMessageBank(MenuPath + BrightSky2Content.ShopNameFile, Interface.Font, ListLoadError);
+            ShopNames = new MenuMessageBank(MenuPath + BrightSky2Content.ShopNameFile, Interface.Font, false, ListLoadError);
             Layout = new MenuLayout();
             string[] ArrayScriptName = { BrightSky2Content.CommonMenuScriptName, BrightSky2Content.ShopMenuScriptName };
             foreach (string ScriptName in ArrayScriptName)
@@ -510,8 +510,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             List<OwnedWeapon> ListWeapon = Party.GetBagWeapons();
             List<int> ListItemSlot = ActionItemMenu.GetBoardItems(Bag);
-            ActionItemMenu.MenuResults Result = Board.Update(ListWeapon.Count, ListItemSlot.Count, false, Pad.IsLeftPressed, Pad.IsRightPressed, Pad.IsUpPressed,
-                Pad.IsDownPressed, Pad.IsConfirmPressed, Pad.IsCancelPressed, false, Pad.IsSquarePressed);
+            ActionItemMenu.MenuResults Result = Board.Update(ListWeapon.Count, ListItemSlot.Count, Pad.IsLeftPressed, Pad.IsRightPressed, Pad.IsUpPressed,
+                Pad.IsDownPressed, Pad.IsConfirmPressed, Pad.IsCancelPressed, 0, Pad.IsSquarePressed);
             switch (Result)
             {
                 case ActionItemMenu.MenuResults.Cursor:
@@ -1003,7 +1003,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void DrawEntryTexts(CustomSpriteBatch g, bool IsOnBoard)
         {
             int ShownItem = 0;
-            int ShownCount = 1;
+            string Name = string.Empty;
+            string Description = string.Empty;
             if (IsOnBoard)
             {
                 OwnedWeapon EntryWeapon;
@@ -1012,7 +1013,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ReadBoardEntry(Party.GetBagWeapons(), ActionItemMenu.GetBoardItems(Bag), out EntryWeapon, out EntrySlot, out ShownItem, out EntryPrice);
                 if (EntrySlot != null)
                 {
-                    ShownCount = EntrySlot.Count;
+                    Description = Board.GetItemText(EntrySlot, ItemTable);
+                }
+                else if (EntryWeapon != null)
+                {
+                    Name = EntryWeapon.GetNameWithLevel();
                 }
 
                 if (Shop.Currency == DarkCloud2Shop.Currencies.Gilda && !Shop.IsGift && (EntryWeapon != null || EntrySlot != null))
@@ -1031,8 +1036,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            string Description = ActionCommandWindow.Fill(Messages.GetText(Info.MessageNumber + DescriptionMessageBase), Info.Name, ShownCount);
-            if (Description == string.Empty)
+            if (Name.Length == 0)
+            {
+                Name = Info.Name;
+            }
+
+            if (Description.Length == 0)
+            {
+                Description = ActionCommandWindow.Fill(Messages.GetText(Info.MessageNumber + DescriptionMessageBase), ActionItemMenu.Quote(Name), 1);
+            }
+
+            if (Description.Length == 0)
             {
                 Description = Info.Name;
             }

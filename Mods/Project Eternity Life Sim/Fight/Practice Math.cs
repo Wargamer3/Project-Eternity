@@ -60,7 +60,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Speed = Who.Ancestry.Speed;
             }
-            int EffectiveSpeed = System.Math.Max(0, Speed + Who.ActiveSpells.GetStatusSpeedBonusFeet() - Who.Combat.SpeedPenaltyFeet - Who.Combat.GetStanceSpeedPenaltyFeet());
+
+            int PenaltyFeet = Who.Combat.SpeedPenaltyFeet + Who.Combat.GetStanceSpeedPenaltyFeet();
+            GrantedMove Move = GrantedMoveQueue.GetMoveOf(Who);
+            if (Move != null && Move.Rules.IgnoresSpeedPenalties)
+            {
+                PenaltyFeet = 0;
+            }
+
+            int EffectiveSpeed = System.Math.Max(0, Speed + Who.ActiveSpells.GetStatusSpeedBonusFeet() - PenaltyFeet);
             EffectiveSpeed = Who.Inventory.AdjustSpeedForEncumbrance(EffectiveSpeed);
             return Who.Combat.GetFlightLandSpeed(EffectiveSpeed);
         }
@@ -506,10 +514,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int Total = Roll.FlatBonus + Roll.DamageAbility + Roll.ExtraDamage + Roll.WeaponSpecializationDamage + Roll.CircumstanceDamageBonus + Roll.StatusDamageBonus;
             List<int> ListFace = new List<int>();
+            Roll.WeaponDiceDamage = 0;
             for (int I = 0; I < Roll.DiceCount; I++)
             {
-                ListFace.Add(FaceOf(Roll.DiceFaces, I, Rolls));
+                ListFace.Add(RollDie(Roll, Roll.DiceFaces, I, Rolls));
                 Total += ListFace[I];
+                if (I < Roll.WeaponDiceCount)
+                {
+                    Roll.WeaponDiceDamage += ListFace[I];
+                }
             }
             Roll.ListDamageDetail.Add("  Weapon: " + Roll.DiceCount + "d" + Roll.DiceFaces + " " + FightRoll.FormatFaces(ListFace) + " + " + Roll.FlatBonus + " flat + " + Roll.DamageAbility + " ability + "
                 + Roll.ExtraDamage + " extra + " + Roll.WeaponSpecializationDamage + " specialization + " + Roll.CircumstanceDamageBonus + " circumstance + " + Roll.StatusDamageBonus + " status");
@@ -520,7 +533,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListFace.Clear();
                 for (int P = 0; P < Roll.PrecisionDiceCount; P++)
                 {
-                    ListFace.Add(FaceOf(Roll.PrecisionFaces, P, null));
+                    ListFace.Add(RollDie(Roll, Roll.PrecisionFaces, P, null));
                     Total += ListFace[P];
                     Roll.PrecisionDamage += ListFace[P];
                 }
@@ -539,16 +552,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListFace.Clear();
                 for (int I = 0; I < Roll.ExtraDiceCount; I++)
                 {
-                    ListFace.Add(FaceOf(Roll.ExtraFaces, I, ExtraRolls));
+                    ListFace.Add(RollDie(Roll, Roll.ExtraFaces, I, ExtraRolls));
                     Total += ListFace[I];
                 }
                 Roll.ListDamageDetail.Add("  Extra: " + Roll.ExtraDiceCount + "d" + Roll.ExtraFaces + " " + FightRoll.FormatFaces(ListFace));
             }
             if (Roll.Critical && Roll.AdditionalCriticalDieFaces > 0)
             {
-                int CriticalFace = FaceOf(Roll.AdditionalCriticalDieFaces, Roll.ExtraDiceCount, ExtraRolls);
+                int CriticalFace = RollDie(Roll, Roll.AdditionalCriticalDieFaces, Roll.ExtraDiceCount, ExtraRolls);
                 Total += CriticalFace;
                 Roll.ListDamageDetail.Add("  Critical die: 1d" + Roll.AdditionalCriticalDieFaces + " [" + CriticalFace + "]");
+            }
+            if (Roll.Critical && Roll.CriticalDamage > 0)
+            {
+                Total += Roll.CriticalDamage;
+                Roll.ListDamageDetail.Add("  Critical hit: " + Roll.CriticalDamage + " more");
             }
 
             if (Total < 0)
@@ -632,7 +650,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Feet * FeetToMeters * UnitsPerMeter;
         }
 
-        public static int RangeCircumstancePenalty(float DistanceUnits, float IncrementFeet, bool FarShot)
+        // LastUnpenalizedIncrement: the range increment up to which the attack takes no penalty, the first for most attacks.
+        public static int RangeCircumstancePenalty(float DistanceUnits, float IncrementFeet, bool FarShot, int LastUnpenalizedIncrement)
         {
             if (IncrementFeet <= 0f || DistanceUnits <= 0f)
             {
@@ -647,6 +666,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int Bands = (int)((DistanceUnits - 0.001f) / Increment);
+            if (Bands < LastUnpenalizedIncrement)
+            {
+                return 0;
+            }
+
             return Bands * 2;
         }
 
@@ -771,6 +795,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 FightRoll.RunDamage(Roll.Weapon.ListTraits, Roll);
             }
+        }
+
+        private static int RollDie(StrikeRoll Roll, int Faces, int Index, int[] Rolls)
+        {
+            if (Roll.DealsMaximumDamage)
+            {
+                return System.Math.Max(0, Faces);
+            }
+
+            bool IsGiven = Rolls != null && Index < Rolls.Length;
+            if (Roll.SharedDice != null && Faces > 0 && !IsGiven)
+            {
+                return Roll.SharedDice.Roll(Faces);
+            }
+
+            return FaceOf(Faces, Index, Rolls);
         }
 
         static int FaceOf(int Faces, int Index, int[] Rolls)

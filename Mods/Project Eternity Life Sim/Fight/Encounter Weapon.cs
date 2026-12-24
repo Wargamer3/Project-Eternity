@@ -72,13 +72,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal readonly Weapon Weapon;
         internal readonly float RangeFeet;
         public readonly bool ReturnsAtTurnEnd;
+        // It comes back to the hand once its Strike is over whatever the weapon, as one a spell hurls.
+        public readonly bool ReturnsAfterStrike;
         internal Vector3 Origin;
         // The chunk whose frame Origin is in.
         internal MapInfo OriginFrame;
         internal PlayerCharacter OriginCreature;
 
         public EncounterWeaponFlight(PlayerCharacter Thrower, Weapon Weapon, float RangeFeet, bool ReturnsAtTurnEnd)
+            : this(Thrower, Weapon, RangeFeet, ReturnsAtTurnEnd, Weapon.ReturnsAfterThrow)
         {
+        }
+
+        public EncounterWeaponFlight(PlayerCharacter Thrower, Weapon Weapon, float RangeFeet, bool ReturnsAtTurnEnd, bool ReturnsAfterStrike)
+        {
+            this.ReturnsAfterStrike = ReturnsAfterStrike;
             this.Thrower = Thrower;
             this.Weapon = Weapon;
             this.RangeFeet = RangeFeet;
@@ -185,6 +193,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Target = Target;
             this.Motion = Motion;
             this.GroundReachFeet = GroundReachFeet;
+        }
+
+        // An action that draws a weapon or picks one up takes it in hand.
+        public CreatureAction.Kinds GetActionKind()
+        {
+            if (Target == Targets.Carried || Target == Targets.Ground)
+            {
+                return CreatureAction.Kinds.WeaponInHand;
+            }
+
+            return CreatureAction.Kinds.Other;
         }
 
         public abstract bool CanUse(Skirmish Fight, PlayerCharacter Character);

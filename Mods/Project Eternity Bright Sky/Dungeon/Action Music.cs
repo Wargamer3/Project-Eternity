@@ -61,6 +61,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int KeptMusicNumber;
         private int KeptPieceNumber;
         private float KeptVolume;
+        private float KeptAmbienceVolume;
+        private bool IsKeptPaused;
 
         /// <summary>
         /// DNG_PAUSE_BATTLE_MUSIC: an event holds the music as it is.
@@ -108,6 +110,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             KeptMusicNumber = NoMusic;
             KeptPieceNumber = 0;
             KeptVolume = 1f;
+            KeptAmbienceVolume = 1f;
+            IsKeptPaused = false;
             IsBattlePaused = false;
             AmbienceBank = FloorAmbienceBank;
             FadeOutStep = 0f;
@@ -159,6 +163,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// _PLAY_ENV_BGM and _STOP_ENV_BGM: a sound of the place's ambience.
+        /// </summary>
+        public void PlayAmbience(int Entry)
+        {
+            if (!AmbienceTrack.IsPlaying || AmbienceTrack.Bank != AmbienceBank || AmbienceTrack.SoundNumber != Entry)
+            {
+                AmbienceTrack.Start(AmbienceBank, Entry, 1f);
+            }
+        }
+
+        public void StopAmbience()
+        {
+            AmbienceTrack.Stop();
+        }
+
+        /// <summary>
+        /// _SET_BGM_VOL: the floor's music at Rate of its volume, until the next one.
+        /// </summary>
+        public void ScaleMusicVolume(float Rate)
+        {
+            MapTrack.Volume *= Rate;
+        }
+
+        /// <summary>
         /// _LOAD_BGM and _PLAY_BGM.
         /// </summary>
         public void PlayMusic(int NewMusicNumber)
@@ -204,6 +232,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             KeptMusicNumber = MusicNumber;
             KeptPieceNumber = MapTrack.SoundNumber;
             KeptVolume = MapTrack.Volume;
+            IsKeptPaused = MapTrack.IsPaused;
+            BattleTrack.IsPaused = true;
             PlayMusic(MenuMusicNumber);
         }
 
@@ -212,6 +242,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void EndMenuMusic()
         {
+            BattleTrack.IsPaused = false;
             if (KeptMusicNumber == NoMusic)
             {
                 StopMusic();
@@ -220,6 +251,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             PlayMusic(KeptMusicNumber, KeptPieceNumber);
             MapTrack.Volume = KeptVolume;
+            MapTrack.IsPaused = IsKeptPaused;
+        }
+
+        /// <summary>
+        /// StopEnvSoundMenu and ReStartEnvSoundMenu: a movie or a page of the Help plays without the ambience and the sound sources of the place.
+        /// </summary>
+        public void HoldAmbience(bool IsHeld)
+        {
+            AmbienceTrack.IsPaused = IsHeld;
+            foreach (ActionMusicTrack SourceTrack in ArraySourceTrack)
+            {
+                SourceTrack.IsPaused = IsHeld;
+            }
+        }
+
+        /// <summary>
+        /// The aquarium's quiet (MenuAquaInit): the place's music at Rate of its volume, without its ambience.
+        /// </summary>
+        public void StartQuiet(float Rate)
+        {
+            KeptVolume = MapTrack.Volume;
+            KeptAmbienceVolume = AmbienceTrack.Volume;
+            MapTrack.Volume = KeptVolume * Rate;
+            AmbienceTrack.Volume = 0f;
+        }
+
+        public void EndQuiet()
+        {
+            MapTrack.Volume = KeptVolume;
+            AmbienceTrack.Volume = KeptAmbienceVolume;
         }
 
         /// <summary>

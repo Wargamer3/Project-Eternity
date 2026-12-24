@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
 using ProjectEternity.Core.Skill;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -6,6 +8,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class SorcererStreetTerritoryTargetType : ManualSkillActivationSorcererStreet
     {
         public static string Name = "Sorcerer Street Territory";
+
+        private bool _IncludeSpecialLands;
 
         public SorcererStreetTerritoryTargetType()
             : this(null)
@@ -17,13 +21,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
+        protected override void Load(BinaryReader BR)
+        {
+            _IncludeSpecialLands = BR.ReadBoolean();
+        }
+
+        protected override void DoSave(BinaryWriter BW)
+        {
+            BW.Write(_IncludeSpecialLands);
+        }
+
         public override ManualSkillTarget Copy()
         {
-            return new SorcererStreetTerritoryTargetType(Params);
+            SorcererStreetTerritoryTargetType NewTarget = new SorcererStreetTerritoryTargetType(Params);
+            NewTarget._IncludeSpecialLands = _IncludeSpecialLands;
+            return NewTarget;
         }
 
         public override void CopyMembers(ManualSkillTarget Copy)
         {
+            SorcererStreetTerritoryTargetType SourceTarget = (SorcererStreetTerritoryTargetType)Copy;
+            _IncludeSpecialLands = SourceTarget._IncludeSpecialLands;
         }
 
         public override bool CanActivateOnTarget(ManualSkill Spell)
@@ -82,7 +100,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetMap Map = Params.Map;
             TerrainSorcererStreet TargetTerritory = TargetSpellContext.Terrain;
             string TerrainType = Map.TerrainHolder.ListTerrainType[TargetTerritory.TerrainTypeIndex];
-            if (!TerrainSorcererStreet.IsCreatureLand(TerrainType))
+            bool IsSpecialLand = _IncludeSpecialLands && TargetTerritory.TerrainTypeIndex != 0;
+            if (!TerrainSorcererStreet.IsCreatureLand(TerrainType) && !IsSpecialLand)
             {
                 return false;
             }
@@ -90,5 +109,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return MapSpellCast.AllowsTerrainSpell(Spell, TargetTerritory, TargetSpellContext.SpellType, true) && MapSpellCast.CanActivateSpellEffects(Map, Spell, TargetSpellContext)
                 && MapSpellCast.MeetsSpellRequirements(Map, Spell, TargetSpellContext);
         }
+
+        #region Properties
+
+        [Category("Target")]
+        [Description("When enabled, the spell also targets lands without territory, such as castles, towers and shrines.")]
+        [DefaultValue(false)]
+        public bool IncludeSpecialLands
+        {
+            get
+            {
+                return _IncludeSpecialLands;
+            }
+            set
+            {
+                _IncludeSpecialLands = value;
+            }
+        }
+
+        #endregion
     }
 }

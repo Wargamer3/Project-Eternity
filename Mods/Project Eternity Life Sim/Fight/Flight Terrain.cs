@@ -24,6 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0f;
             }
 
+            int IgnoredMoveCost = IgnoredTerrain.GetMoveCost(Flyer);
             MapInfo Frame = CombatFrame.FrameOf(Flyer);
             Vector3 Offset = Destination - Flyer.Position;
             float Length = Offset.Length();
@@ -39,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ExtraMoveCost = Math.Max(ExtraMoveCost, SlowingZone.GetExtraMoveCost(Flyer, true, Middle, Frame));
                 }
 
-                ExtraCost += PieceLength * ExtraMoveCost;
+                ExtraCost += PieceLength * Math.Max(0, ExtraMoveCost - IgnoredMoveCost);
             }
 
             return ExtraCost;

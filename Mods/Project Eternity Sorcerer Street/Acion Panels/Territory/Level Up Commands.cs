@@ -64,7 +64,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
                 if (AITimer > 0.6f)
@@ -220,7 +220,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
             {
                 if (CanUpgrade(Decision.ActivePlayer, OwnedTerritory) && GetFinalUpgradePrice(OwnedTerritory, OwnedTerritory.LandLevel + 1) <= Decision.SpendableGold
-                    && !AITerritoryCommands.IsVulnerableAI(OwnedTerritory.DefendingCreature))
+                    && !AITerritoryCommands.IsVulnerableAI(OwnedTerritory))
                 {
                     return true;
                 }

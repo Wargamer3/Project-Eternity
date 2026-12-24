@@ -56,7 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A Strike after the second of the turn is worth it with a weapon that lowers the multiple attack penalty, such as an agile one, or against a target nearly down.
         public static bool IsThirdStrikeWorthAI(PlayerCharacter Striker, Weapon StrikeWeapon, PlayerCharacter Target)
         {
-            return GetAIStrikePenalty(Striker, StrikeWeapon, 2) < PracticeMath.MapPenalty(2) || IsNearlyDown(Target);
+            return IsNearlyDown(Target) || (Target != null && GetAIStrikePenalty(Striker, StrikeWeapon, Target, 2) < PracticeMath.MapPenalty(2));
         }
 
         // The Strides that bring the striker where it Strikes from: within its reach, or within the first range increment of a ranged weapon. All the actions when it can't
@@ -85,18 +85,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Math.Max(1, (int)Math.Ceiling(DistanceLeft / StrideUnits));
         }
 
-        // The multiple attack penalty of the striker's next Strike with the weapon, after the weapon's traits, such as agile, lower it.
-        private static int GetAIStrikePenalty(PlayerCharacter Striker, Weapon StrikeWeapon, int StrikesMade)
+        // The multiple attack penalty of the striker's next Strike with the weapon at the target, after the weapon's traits, such as agile, and its own features lower it.
+        private static int GetAIStrikePenalty(PlayerCharacter Striker, Weapon StrikeWeapon, PlayerCharacter Target, int StrikesMade)
         {
-            int Penalty = PracticeMath.MapPenalty(StrikesMade);
-            StrikeWeapon.EnsureTraits();
-            if (StrikeWeapon.ListTraits == null)
-            {
-                return Penalty;
-            }
-
-            StrikeRoll Roll = new StrikeRoll { Who = Striker, Weapon = StrikeWeapon, DamageType = StrikeWeapon.DamageType, StrikesAlreadyMade = StrikesMade, UntypedPenalty = Penalty };
-            LifeSimCombatOperations.RunTraits(StrikeWeapon.ListTraits, Roll);
+            StrikeRoll Roll = PracticeMath.Prepare(Striker, StrikeWeapon, StrikesMade, StrikesMade, false, CombatFrame.Distance(Striker, Target));
+            Roll.Attacker = Striker;
+            LifeSimCombatOperations.PlayStrikeMoment(Striker.Combat.CombatEncounter.Fight, Target, Roll, LifeSimRequirement.BeforeStrikeRollRequirementName);
             return Roll.UntypedPenalty;
         }
 

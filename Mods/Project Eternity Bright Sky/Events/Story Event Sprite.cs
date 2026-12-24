@@ -29,18 +29,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Vector2 PutSize;
         public Rectangle Source;
 
+        /// <summary>
+        /// _SPRITE_SET_TYPE: the picture stands in the map instead of on the screen, and _SPRITE_SET_ALPHAB: it is added to what is behind it.
+        /// </summary>
+        public bool IsInWorld;
+        public bool IsAdditive;
+
         public StoryEventSprite()
         {
             Picture = null;
             HasPicture = false;
             PutSize = Vector2.Zero;
             Source = Rectangle.Empty;
+            IsInWorld = false;
+            IsAdditive = false;
             IsShown = false;
         }
 
         public void Draw(CustomSpriteBatch g, BrightSky2Interface Interface)
         {
-            if (!IsShown || (HasPicture && Picture == null) || Color.W <= 0f)
+            if (!IsShown || IsInWorld || (HasPicture && Picture == null) || Color.W <= 0f)
             {
                 return;
             }
@@ -56,9 +64,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Color Tint = new Color(Color / CharacterModel.FullIntensity);
             Interface.DrawStretch(g, Picture, (int)(Center.X - Width / 2f), (int)(Center.Y - Height / 2f), (int)Width, (int)Height, Source.X, Source.Y,
-                Source.Width, Source.Height, Tint);
+                Source.Width, Source.Height, GetTint());
+        }
+
+        public void DrawInWorld(StoryEventSpriteMesh SpriteMesh)
+        {
+            if (IsShown && IsInWorld && Picture != null && Color.W > 0f)
+            {
+                SpriteMesh.Draw(Picture, Source, GetPosition(), 0f, new Vector2(PutSize.X * Scale.X, PutSize.Y * Scale.Y), GetTint());
+            }
+        }
+
+        /// <summary>
+        /// The colour a picture is multiplied by, its own colours being already multiplied by their alpha. An added one covers nothing.
+        /// </summary>
+        private Color GetTint()
+        {
+            Vector4 Tint = Vector4.Clamp(Color / CharacterModel.FullIntensity, Vector4.Zero, Vector4.One);
+            float Cover = Tint.W;
+            if (IsAdditive)
+            {
+                Cover = 0f;
+            }
+
+            return new Color(Tint.X * Tint.W, Tint.Y * Tint.W, Tint.Z * Tint.W, Cover);
         }
     }
 }

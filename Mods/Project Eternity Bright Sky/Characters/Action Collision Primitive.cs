@@ -343,7 +343,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// mgDistLinePoint: the distance from a point to the segment, and its nearest point; past either end, the nearer end.
         /// </summary>
-        private static float GetDistanceToLine(Vector3 Point, Vector3 Start, Vector3 End, out Vector3 Nearest)
+        public static float GetDistanceToLine(Vector3 Point, Vector3 Start, Vector3 End, out Vector3 Nearest)
         {
             Vector3 ToStart = Start - Point;
             Vector3 Along = End - Start;

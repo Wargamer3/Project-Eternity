@@ -53,8 +53,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return SpellGoldEstimate;
         }
 
-        public long GetSkillValueForAI(ManualSkill Skill, SpellActivationContext SpellContext)
+        public long GetSkillValueForAI(ManualSkill Skill, SpellActivationContext SpellContext, out SpellActivationContext BestSpellContext)
         {
+            BestSpellContext = null;
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
             AIEffectPreview OuterPreview = Params.AIEffectPreview;
             SpellActivationContext OuterSpellContext = Params.GlobalSpellContext;
@@ -63,7 +64,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             long SkillGoldEstimate = 0;
             if (Skill.Target.PreviewForAI(Skill))
             {
-                SkillGoldEstimate = GetTargetSpellScore(Skill, SpellContext, 0, 0, out _);
+                SkillGoldEstimate = GetTargetSpellScore(Skill, SpellContext, 0, 0, out BestSpellContext);
             }
 
             Params.AIEffectPreview = OuterPreview;
@@ -168,9 +169,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 else if (Territory == null)
                 {
                     Player TargetPlayer = TargetSpellContext.Target;
-                    Player.PlayerAbilities TargetAbilities = TargetPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-                    if (!TargetSkill.CanActivateEffectsOnTarget(TargetPlayer.Effects) || (TargetPlayer.Enchant != null && !EnchantHelper.RemovesEnchantments(TargetSkill)
-                        && TargetAbilities.NeutralizeNextSpell))
+                    if (!TargetSkill.CanActivateEffectsOnTarget(TargetPlayer.Effects) || EnchantHelper.NeutralizesSpell(TargetPlayer, TargetSkill))
                     {
                         continue;
                     }

@@ -55,7 +55,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public List<Card> GetItemChoices(Player Owner, CreatureCard Creature)
         {
-            List<Card> ListItemChoice = ActionPanelBattleItemSelectionPhase.GetItemChoices(Owner, Creature, Original);
+            List<Card> ListItemChoice = ActionPanelBattleItemSelectionPhase.GetItemChoices(Owner, Creature, OriginalDefender.Creature, Original);
             if (SpellContext != null && Owner == SpellContext.SpellUser)
             {
                 for (int I = ListItemChoice.Count - 1; I > 0; I--)

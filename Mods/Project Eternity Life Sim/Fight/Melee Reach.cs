@@ -38,10 +38,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float ReachFeet = 5f;
             if (Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Melee)
             {
-                ReachFeet = Math.Max(ReachFeet, Attack.FarRange / PracticeMath.FeetToMeters);
+                ReachFeet = Math.Max(ReachFeet, Math.Max(Attack.FarRange / PracticeMath.FeetToMeters, Attacker.ActiveSpells.GetMinimumReachFeet()));
             }
 
             return ReachFeet + Attacker.ActiveSpells.GetReachBonusFeet(Attack);
+        }
+
+        // The melee attack of a basic Strike when it reaches the target, or its ranged weapon when the reactor can react with one this close; otherwise the first of its
+        // unarmed attacks that reaches it. Null for none.
+        public static Weapon GetReactionWeapon(PlayerCharacter Reactor, PlayerCharacter Target)
+        {
+            OverworldEncounter Encounter = Reactor.Combat.CombatEncounter;
+            Weapon Attack = OverworldEncounter.GetEncounterStrikeWeapon(Reactor);
+            if (Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Melee && Encounter.IsStrikeTarget(Reactor, Target, Attack))
+            {
+                return Attack;
+            }
+
+            int RangedReactionFeet = Reactor.Combat.RangedReactionFeet;
+            if (Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Range && RangedReactionFeet > 0 && Attack.Load.IsReady()
+                && OverworldEncounter.IsWithinRange(Reactor, Target, RangedReactionFeet) && Encounter.IsStrikeTarget(Reactor, Target, Attack))
+            {
+                return Attack;
+            }
+
+            foreach (Weapon UnarmedAttack in Reactor.UnarmedAttacks.GetReactionWeapons())
+            {
+                if (Encounter.IsStrikeTarget(Reactor, Target, UnarmedAttack))
+                {
+                    return UnarmedAttack;
+                }
+            }
+
+            return null;
         }
     }
 }

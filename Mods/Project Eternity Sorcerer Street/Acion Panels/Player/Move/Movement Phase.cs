@@ -21,7 +21,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private float TravelDirection;
         private float RotationValue;
         private TerrainSorcererStreet NextTerrain;
-        private bool WaitingForTerrainTransport;
+        private bool WaitingForPieceArrival;
         private bool WaitingForTransportArrival;
         private Vector3 TransportDeparturePosition;
         private ActionPanelChooseDirection DirectionPicker;
@@ -49,7 +49,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 TravelDirection = (TravelDirection + 180) % 360;
                 SorcererStreetAudio.PlayRouteChanged(Map);
             }
-            PrepareToMoveToNextTerrain(ActivePlayer.GamePiece.Position, TravelDirection == DirectionNone);
+
+            //Moving backward starts with the square behind the piece. The player only chooses when there is none.
+            PrepareToMoveToNextTerrain(ActivePlayer.GamePiece.Position, !Backward);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -77,13 +79,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (WaitingForTerrainTransport)
+            if (WaitingForPieceArrival)
             {
-                if (Map.MovementAnimation.Count == 0)
+                if (Map.MovementAnimation.Count > 0)
                 {
-                    WaitingForTerrainTransport = false;
-                    ReachTerrain();
+                    return;
                 }
+
+                if (StopsOnEnchantedLand())
+                {
+                    EnchantHelper.ActivateLandEnchant(Map, NextTerrain, ActivePlayerIndex);
+                    return;
+                }
+
+                WaitingForPieceArrival = false;
+                ReachTerrain();
                 return;
             }
 
@@ -212,20 +222,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             --Movement;
-            TerrainSorcererStreet TransportDestination = NextTerrain.GetTransportDestination(Map, Movement, out _);
-            if (Movement > 0 && TransportDestination == null && GetNextTerrains(Map, ActivePlayer.GamePiece.Position, TravelDirection, false).Count == 0)
+            if (NextTerrain.GetTransportDestination(Map, Movement, out _) != null || StopsOnEnchantedLand())
             {
-                Movement = 0;
-                TransportDestination = NextTerrain.GetTransportDestination(Map, Movement, out _);
-            }
-
-            if (TransportDestination != null)
-            {
-                WaitingForTerrainTransport = true;
+                WaitingForPieceArrival = true;
                 return;
             }
 
             ReachTerrain();
+        }
+
+        private bool StopsOnEnchantedLand()
+        {
+            return Movement <= 0 && NextTerrain.Enchant != null;
         }
 
         private void ReachTerrain()
@@ -252,10 +260,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ChangedPosition)
             {
                 TravelDirection = ActivePlayer.GamePiece.Direction;
-                if (Movement > 0 && GetNextTerrains(Map, ActivePlayer.GamePiece.Position, TravelDirection, false).Count == 0)
-                {
-                    Movement = 0;
-                }
             }
 
             if (Movement <= 0 && ListActionMenuChoice.HasMainPanel)
@@ -295,7 +299,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (DicNextTerrain.Count > 1 && AllowDirectionChange)
+            if (DicNextTerrain.Count > 1 && (AllowDirectionChange || !DicNextTerrain.ContainsKey(TravelDirection)))
             {
                 NextTerrain = null;
                 DirectionPicker = new ActionPanelChooseDirection(Map, ActivePlayerIndex, Movement, DicNextTerrain);
@@ -406,26 +410,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             List<float> ListDirection = new List<float>(DicNextTerrain.Keys);
             foreach (float ActiveDirection in ListDirection)
             {
-                if (PlayerDirection == DirectionLeft && ActiveDirection == DirectionRight)
+                if (DicNextTerrain[ActiveDirection].TerrainTypeIndex == 0)
                 {
                     DicNextTerrain.Remove(ActiveDirection);
                 }
-                else if (PlayerDirection == DirectionRight && ActiveDirection == DirectionLeft)
-                {
-                    DicNextTerrain.Remove(ActiveDirection);
-                }
-                else if (PlayerDirection == DirectionUp && ActiveDirection == DirectionDown)
-                {
-                    DicNextTerrain.Remove(ActiveDirection);
-                }
-                else if (PlayerDirection == DirectionDown && ActiveDirection == DirectionUp)
-                {
-                    DicNextTerrain.Remove(ActiveDirection);
-                }
-                else if (DicNextTerrain[ActiveDirection].TerrainTypeIndex == 0)
-                {
-                    DicNextTerrain.Remove(ActiveDirection);
-                }
+            }
+
+            //A piece only goes back the way it came when it reaches a dead end.
+            if (PlayerDirection != DirectionNone && DicNextTerrain.Count > 1)
+            {
+                DicNextTerrain.Remove((PlayerDirection + 180) % 360);
             }
 
             return DicNextTerrain;

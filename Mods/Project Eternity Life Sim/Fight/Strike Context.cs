@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -12,6 +13,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly StrikeRoll Roll;
         // The weapon the Strike throws, which falls beside the target or comes back to its thrower later. Null for any other Strike.
         public EncounterWeaponFlight ThrownWeapon;
+
+        // The projectile goes on to other creatures: whoever makes the Strikes spends the shot or lands the weapon once they are all over.
+        public bool SharesProjectile;
 
         // What the Strike was asked with.
         public int DieFace;
@@ -29,6 +33,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int CoverArmorBonus;
         public bool StrikeOpening;
         public bool OnOwnTurn;
+        // Whether the Strike is an action of its own, a part of another one or a reaction (CreatureAction).
+        public CreatureAction.Scopes ActionScope;
         public int StatusPenalty;
         // The damage the spells affecting the attacker add to the Strike on a hit.
         public readonly List<DamagePacket> ListSpellStrikeDamage;
@@ -42,6 +48,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int NaturalBeforeDefense;
         public int Natural;
         public bool UsesFortune;
+        // The attack critically fails whatever its roll, as a lucky number that came up twice (SpellReroll).
+        public bool FailsCritically;
         public int AttackBonus;
         public int AttackPenalty;
         public int Armor;
@@ -74,9 +82,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListExtraAmount = new List<int>();
         }
 
+        // The attacker answered about its failed attack roll: the natural it keeps, with the bonus of its reroll when the Strike has no better circumstance bonus.
+        public void KeepReroll(DefensiveRollChoice Reroll)
+        {
+            if (!Reroll.IsRerolled)
+            {
+                return;
+            }
+
+            AttackBonus += Math.Max(0, Reroll.CircumstanceBonus - Roll.CircumstanceBonus);
+            Roll.RaiseCircumstanceBonus(Reroll.CircumstanceBonus);
+            Natural = Reroll.SelectedNatural;
+            NaturalBeforeDefense = Natural;
+            UsesFortune = true;
+            Degree = GetDegree();
+        }
+
         // The degree of the attack roll as it stands, once a fortune, a defensive reroll or a raised Armor Class changed it.
         public StrikeDegree GetDegree()
         {
+            if (FailsCritically)
+            {
+                return StrikeDegree.CriticalFailure;
+            }
+
             return Roll.GetDegree(Natural, AttackBonus, AttackPenalty, Armor);
         }
     }

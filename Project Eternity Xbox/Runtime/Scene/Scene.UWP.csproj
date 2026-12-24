@@ -23,11 +23,13 @@
     <Compile Include="$(RuntimeSource)Scene Rotation Track.cs"><Link>Shared\Scene Rotation Track.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Vector Track.cs"><Link>Shared\Scene Vector Track.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cinematic Stage Model.cs"><Link>Shared\Cinematic Stage Model.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Model Painter.cs"><Link>Shared\Scene Model Painter.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cinematic World.cs"><Link>Shared\Cinematic World.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cinematic World Character.cs"><Link>Shared\Cinematic World Character.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene World Model.cs"><Link>Shared\Scene World Model.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Motion.cs"><Link>Shared\Scene Motion.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Motion Segment.cs"><Link>Shared\Scene Motion Segment.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Dialogue Expression.cs"><Link>Shared\Scene Dialogue Expression.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Dialogue Motion.cs"><Link>Shared\Scene Dialogue Motion.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Moving Key.cs"><Link>Shared\Scene Moving Key.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Key Easing.cs"><Link>Shared\Scene Key Easing.cs</Link></Compile>
@@ -37,9 +39,9 @@
     <Compile Include="$(RuntimeSource)Scene Mouth Texture.cs"><Link>Shared\Scene Mouth Texture.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Mouth Key.cs"><Link>Shared\Scene Mouth Key.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Voice Mouth Movement.cs"><Link>Shared\Voice Mouth Movement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Text Mouth Movement.cs"><Link>Shared\Text Mouth Movement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Clip Timing.cs"><Link>Shared\Scene Clip Timing.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Shadow.cs"><Link>Shared\Scene Shadow.cs</Link></Compile>
-    <Compile Include="$(RuntimeSource)Scene Section.cs"><Link>Shared\Scene Section.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Camera Roll.cs"><Link>Shared\Scene Camera Roll.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Camera Follow.cs"><Link>Shared\Scene Camera Follow.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Camera Focus.cs"><Link>Shared\Scene Camera Focus.cs</Link></Compile>

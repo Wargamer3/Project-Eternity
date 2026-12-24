@@ -39,14 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         protected PlayerCharacter GetAITarget()
         {
-            PlayerCharacter FocusTarget = GetAIFocusTarget();
-            if (FocusTarget != null)
-            {
-                return FocusTarget;
-            }
-
-            PlayerCharacter Owner = Params.Owner;
-            return Owner.Combat.CombatEncounter.Fight.NearestHostile(Owner, GetAIAnchor());
+            return ApproachAI.GetTarget(Params.Owner);
         }
 
         /// <summary>
@@ -54,16 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         protected PlayerCharacter GetAIFocusTarget()
         {
-            PlayerCharacter Owner = Params.Owner;
-            Skirmish Fight = Owner.Combat.CombatEncounter.Fight;
-            PlayerCharacter FocusTarget = Owner.Combat.Tactics.GetFocusTarget();
-            if (FocusTarget != null && FocusTarget.CurrentHP > 0 && Fight.Bodies.Contains(FocusTarget) && Fight.Relations.IsHostile(Owner, FocusTarget)
-                && EncounterAwareness.CanTarget(Fight, Owner, FocusTarget))
-            {
-                return FocusTarget;
-            }
-
-            return null;
+            return ApproachAI.GetFocusTarget(Params.Owner);
         }
 
         /// <summary>
@@ -87,18 +71,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         protected Vector3 GetAIAnchor()
         {
-            PlayerCharacter Owner = Params.Owner;
-            CombatTactics Tactics = Owner.Combat.Tactics;
-            if (Tactics.Posture == CombatTactics.Postures.HoldPosition)
-            {
-                return Tactics.GetHeldPlace(Owner.SharedMapContex.CurrentMapInfo);
-            }
-            if (Tactics.Posture == CombatTactics.Postures.Follow && IsFollowing())
-            {
-                return CombatFrame.PositionSeenBy(Owner, Tactics.FollowedCharacter);
-            }
-
-            return Owner.Position;
+            return ApproachAI.GetAnchor(Params.Owner);
         }
 
         /// <summary>
@@ -106,9 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         protected bool IsFollowing()
         {
-            PlayerCharacter Owner = Params.Owner;
-            PlayerCharacter Leader = Owner.Combat.Tactics.FollowedCharacter;
-            return Leader != null && Leader.CurrentHP > 0 && Leader.SharedMapContex != null && Leader.SharedMapContex.CurrentMapInfo == Owner.SharedMapContex.CurrentMapInfo;
+            return ApproachAI.IsFollowing(Params.Owner);
         }
 
         /// <summary>
@@ -204,23 +175,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         protected void GetStrikeBand(out float Near, out float Far)
         {
-            PlayerCharacter Owner = Params.Owner;
-            FightStand.WeaponBand(Owner, out Near, out Far);
-            // The weapon it approaches with, such as the attack of its battle form, sets the band even when it is the weapon it holds.
-            Weapon StrikeWeapon = Owner.Combat.CombatEncounter.GetAIApproachWeapon(Owner);
-            if (StrikeWeapon != null)
-            {
-                if (StrikeWeapon.NearRange > 0f)
-                {
-                    Near = StrikeWeapon.NearRange;
-                }
-
-                Far = StrikeWeapon.FarRange + Owner.ActiveSpells.GetReachBonusFeet(StrikeWeapon) * PracticeMath.FeetToMeters;
-                if (Far < Near)
-                {
-                    Near = Far;
-                }
-            }
+            ApproachAI.GetStrikeBand(Params.Owner, out Near, out Far);
         }
     }
 }

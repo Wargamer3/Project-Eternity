@@ -119,6 +119,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             private Camera3D AreaCamera;
             private Camera3D PreviousCamera;
             private Vector3 CameraOffset;
+            private Matrix BoardProjection;
 
             public AreaChoice(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill Spell, Dictionary<Area, List<TerrainSorcererStreet>> DicAffectedTerritoryByArea, List<Area> ListTargetArea)
                 : base(Map, SpellContext.SpellUser, "Select an area", ListTargetArea.Count)
@@ -142,7 +143,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     CameraOffset = BoardCamera.CameraPosition3D - BoardCamera.LookAtTarget;
                     AreaCamera = new DefaultCamera(GameScreen.GraphicsDevice);
-                    AreaCamera.Projection = BoardCamera.Projection;
+                    BoardProjection = BoardCamera.Projection;
                     AreaCamera.CameraRotation = BoardCamera.CameraRotation;
                     Map.Camera3DOverride = AreaCamera;
                 }
@@ -180,6 +181,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     float CameraDistance = MathHelper.Max(CameraOffset.Length(), Vector3.Distance(Minimum, Maximum) * 1.5f);
                     AreaCamera.CameraPosition3D = AreaCamera.LookAtTarget + Vector3.Normalize(CameraOffset) * CameraDistance;
                     AreaCamera.View = Matrix.CreateLookAt(AreaCamera.CameraPosition3D, AreaCamera.LookAtTarget, Vector3.Up);
+                    AreaCamera.Projection = Map.GetProjectionAtDistance(BoardProjection, CameraDistance / CameraOffset.Length());
                 }
             }
 

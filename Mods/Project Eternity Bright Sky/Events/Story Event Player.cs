@@ -20,7 +20,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private const int SkipFadeTicks = 30;
         private const int MessageCount = 4;
-        private const int SystemMessageIndex = 1;
+        private const int TalkMessageIndex = 0;
+        private const int BalloonSpotArguments = 5;
+        private const int LanguageEnglish = 1;
+        public const int SystemMessageIndex = 1;
 
         /// <summary>
         /// The button that starts the event of a box (MAP_EVENT_CHECK_ACTION and _ITEM).
@@ -35,8 +38,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const int FloorFlagInfo = 5;
         private const int GeostoneFoundFlag = 0x100;
+
         private const int StatusCharacter = 1;
         private const int NoProgram = -1;
+
+        /// <summary>
+        /// The program of the dungeons' scripts that shows their map first.
+        /// </summary>
+        private const int FloorMapProgram = 1000;
         private const int PartyLockBit = 1;
 
         private const float PointOffLine = -1f;
@@ -46,7 +55,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const int MenuDungeonMap = 3;
         private const int MenuFloorResult = 2;
-        private const int StageWood = 1;
         private const int NoInterior = -1;
 
         /// <summary>
@@ -79,9 +87,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _SET_NPC_STATUS's status of who goes with the party, of who waits in the train and of who lives in the village, _GET_NOW_PARTY_CHARA's
         /// answer when nobody goes with the party, and how a resident stands at home.
         /// </summary>
+        private const int MessageHalfWidth = 2;
         private const int MessageWindowPlace = 4;
+        private const int MessageColor = 7;
+        private const int MessageOutline = 8;
         private const int MessageTextPlace = 9;
+        private const int WindowPlaceArguments = 6;
         private const int TalkChoiceCount = 3;
+        private const int StatusNone = 0;
         private const int StatusInParty = 1;
         private const int StatusInTrain = 2;
         private const int StatusAtHome = 4;
@@ -91,7 +104,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int DataCharacter = 13;
         private const int DataResident = 14;
         private const int DataSavePoint = 15;
-        private const int QuestOver = 2;
+
+        /// <summary>
+        /// _SET_QUEST_ETC's commands: the party accepts what someone asks for, then has done it.
+        /// </summary>
+        private const int QuestAccept = 0;
+        private const int QuestClear = 1;
 
         /// <summary>
         /// _CHECK_INVENT_PHOTO's kinds of subject, an idea without one, and _GET_MENU_ETC's questions about the photographer.
@@ -102,6 +120,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int PhotographerShowsScoops = 4;
         private const int PhotographerScoopTotal = 5;
         private const int PhotographerPrizes = 6;
+
+        /// <summary>
+        /// _GET_MENU_ETC's other questions: the stages of Spheda cleared, and the size of the largest fish of a kind.
+        /// </summary>
+        private const int SphedaStages = 0;
+        private const int StickArguments = 2;
+        private const int NoTreasureBox = -1;
+        private const int FishRecordSize = 2;
+        private const int FuncResetEdit = 1;
+        private const float CentimetresPerMetre = 100f;
+        private const int MenuKeyword = 5;
+        private const int KeywordCancelled = -1;
+        private const int KeywordWrong = 0;
+        private const int KeywordRight = 1;
         private const int LastTownsperson = 32;
         private const int MessagePersonInfo = 3;
 
@@ -112,11 +144,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int SaveMonsterForm = 1;
 
         /// <summary>
-        /// The fish charged by the electric worm in the Aquarium: without the Aquarium, the worm itself stands for it.
+        /// The fish charged by the electric worm in the Aquarium.
         /// </summary>
         private const int SaveElectricFish = 2;
         private const int SaveUseElectricFish = 4;
-        private const int ElectricWorm = 360;
         private const int SaveRepair = 2;
 
         /// <summary>
@@ -143,11 +174,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int BaseBankId = 2;
 
         /// <summary>
-        /// _GOTO_SUBGAME: the shooting game of the train is not ported, the scene that follows its victory comes at once.
-        /// </summary>
-        private const int TrainGameEndEvent = 503;
-
-        /// <summary>
         /// _SET_SAVEDATA_ETC's kind of how far the story went, how far it is in the Underground Channel, and how far a progress past the train is from
         /// its chapter (GetNowChapter).
         /// </summary>
@@ -168,7 +194,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int MenuSave = 7;
         private const int MenuShop = 6;
         private const int MenuWorldMove = 19;
-        private const int SecondNameSlot = 2;
+
+        /// <summary>
+        /// The menus of Spheda's nine holes and what theirs answers: to play or to go back to the title.
+        /// </summary>
+        private const int MenuSpheda = 24;
+        private const int MenuExtrasSave = 26;
+        private const int MenuSphedaCard = 28;
+        private const int SphedaStarted = 0x12;
+        private const int SphedaLeft = 0x14;
+
+        /// <summary>
+        /// The contest and the races of Palm Brinks' square.
+        /// </summary>
+        public StoryEventFishing Fishing;
 
         public readonly StoryEventScene Scene;
         public readonly StoryEventPad Pad;
@@ -205,9 +244,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly StoryEventVoice Voice;
         private readonly StoryEventMessage[] ArrayMessage;
         private readonly ChapterCard Card;
+        public readonly StoryEventMovie Movie;
         public readonly StoryEventRaster Raster;
         public readonly StoryEventSepia Sepia;
         public readonly StoryEventStopwatch Stopwatch;
+
+        /// <summary>
+        /// EVENT_REQUEST_RESET_EDIT: the program of a door keeps the party out.
+        /// </summary>
+        public bool IsDoorKeptShut;
         private readonly Dictionary<int, int> DicFlagByNumber;
         private readonly Dictionary<int, int> DicLocalFlagByNumber;
 
@@ -215,6 +260,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The save's short flags (_SET_CNT): how far the longer parts of the story went, such as the swamp's.
         /// </summary>
         private readonly Dictionary<int, int> DicCounterByNumber;
+
+        /// <summary>
+        /// The townspeople who joined the party and what they asked for.
+        /// </summary>
+        public readonly TownspeopleRecord Recruits;
+
+        /// <summary>
+        /// _SET_MENU_ETC: what the script asks the player to type, its question, and what came of it.
+        /// </summary>
+        private string KeywordTopic;
+        private string Keyword;
+        private int KeywordResult;
+        private int SphedaResult;
 
         /// <summary>
         /// _GET_MONSTER_TALK_DATA: the monster the running event talks with, null for the other events, and its number among the characters.
@@ -254,6 +312,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private readonly int[] ArrayLocalCounter;
         private readonly Dictionary<int, int> DicVillagerByCharacter;
+        private readonly Random EventRandom;
 
         /// <summary>
         /// _SET_KEEP_TIME: a time a scene leaves for the next one.
@@ -265,6 +324,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private SkipSteps SkipStep;
         private bool _IsRunning;
         private bool _IsPartyLocked;
+
+        /// <summary>
+        /// The ambience _LOAD_SOUND took for the scenes of the map, empty for the map's own.
+        /// </summary>
+        private string SceneAmbience;
 
         /// <summary>
         /// _SET_SKIP_FCOL: the colour a skipped scene fades to.
@@ -285,6 +349,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int ChosenFloor;
 
         /// <summary>
+        /// The number of a place's effect, which its scripts keep for themselves.
+        /// </summary>
+        private const int NoMapEffect = -1;
+        private int MapEffectNumber;
+
+        /// <summary>
         /// The character of the map the player talks to, and the message of an item found outside of a script.
         /// </summary>
         private int TalkCharacter;
@@ -301,7 +371,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool IsItemNotice;
 
         public StoryEventPlayer(IStoryEventStage Stage, BrightSky2Interface Interface, MessageWindow Window, Texture2D Sheet, ActionSounds Sounds,
-            ActionMusic Music, ActionEffects Effects)
+            ActionMusic Music, ActionEffects Effects, DarkCloud2MoviePlayer Movies)
         {
             this.Stage = Stage;
             this.Interface = Interface;
@@ -312,18 +382,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Pad = new StoryEventPad();
             Voice = new StoryEventVoice(Sounds);
             Card = new ChapterCard(Interface, Sounds, Voice);
+            Movie = new StoryEventMovie(Movies, Interface, Scene.Fade);
             Raster = new StoryEventRaster();
             Sepia = new StoryEventSepia();
             Stopwatch = new StoryEventStopwatch(Interface, Window);
+            IsDoorKeptShut = false;
             ArrayMessage = new StoryEventMessage[MessageCount];
             for (int M = 0; M < MessageCount; ++M)
             {
-                ArrayMessage[M] = new StoryEventMessage(Interface, Window, Sheet);
+                float LetterSpeed = StoryEventMessage.WholeTextSpeed;
+                if (M == TalkMessageIndex)
+                {
+                    LetterSpeed = StoryEventMessage.TalkDrawSpeed;
+                }
+
+                ArrayMessage[M] = new StoryEventMessage(Interface, Window, Sheet, LetterSpeed);
             }
 
             DicFlagByNumber = new Dictionary<int, int>();
             DicLocalFlagByNumber = new Dictionary<int, int>();
             DicCounterByNumber = new Dictionary<int, int>();
+            Recruits = new TownspeopleRecord();
+            KeywordTopic = string.Empty;
+            Keyword = string.Empty;
+            KeywordResult = KeywordCancelled;
             ListPartyMember = new List<int>();
             ListPartyMember.Add(ActionCharacter.CharacterMax);
             ListUnknownFunction = new List<int>();
@@ -337,6 +419,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsFloorMapNext = false;
             ArrayLocalCounter = new int[LocalCounterCount];
             DicVillagerByCharacter = new Dictionary<int, int>();
+            EventRandom = new Random();
             KeptTime = 0f;
             PauseBits = 0;
             LoadedMusic = 0;
@@ -344,6 +427,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SkipStep = SkipSteps.None;
             _IsRunning = false;
             _IsPartyLocked = false;
+            SceneAmbience = string.Empty;
             HasFollowCamera = false;
             FollowAngle = 0f;
             FollowHeight = 0f;
@@ -355,6 +439,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             EventButton = NoButton;
             ItemAnswerSlot = NoButton;
             ChosenFloor = 0;
+            MapEffectNumber = NoMapEffect;
             TalkCharacter = 0;
             TalkTownsperson = 0;
             SavePointNumber = 0;
@@ -374,6 +459,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BrightSky2SaveData.WriteNumbers(BW, ListPartyMember);
             BrightSky2SaveData.WriteValues(BW, DicFlagByNumber);
             BrightSky2SaveData.WriteValues(BW, DicCounterByNumber);
+            Recruits.Save(BW);
         }
 
         public void Load(BinaryReader BR)
@@ -383,6 +469,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BrightSky2SaveData.ReadNumbers(BR, ListPartyMember);
             BrightSky2SaveData.ReadValues(BR, DicFlagByNumber);
             BrightSky2SaveData.ReadValues(BR, DicCounterByNumber);
+            Recruits.Load(BR);
         }
 
         public bool IsRunning
@@ -450,6 +537,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicCounterByNumber[CounterNumber] = Value;
         }
 
+        public bool HasPartyMember(int CharacterNumber)
+        {
+            return ListPartyMember.Contains(CharacterNumber);
+        }
+
         public void SetPartyMember(int CharacterNumber, bool IsJoined)
         {
             ListPartyMember.Remove(CharacterNumber);
@@ -489,6 +581,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The characters of the map its script made townspeople of, whom the party can talk to as to the others.
+        /// </summary>
+        public List<int> GetVillagerCharacters()
+        {
+            return new List<int>(DicVillagerByCharacter.Keys);
+        }
+
+        /// <summary>
         /// The character of the map the next event is a talk with (event_data.chara_slot).
         /// </summary>
         public void SetTalkCharacter(int TalkCharacter)
@@ -510,6 +610,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             TalkTexts = new StoryEventTexts(BrightSky2Content.DataPath + BrightSky2Content.GetTalkTextPath(GetChapter()));
         }
 
+        public StoryEventMessage GetMessage(int MessageIndex)
+        {
+            return ArrayMessage[MessageIndex];
+        }
+
+        public bool IsTourRunning()
+        {
+            return Stage.GetPartyFishing().Tour.GetRunningTour() != DarkCloud2Tour.Tours.None;
+        }
+
         /// <summary>
         /// The item chosen for the script that waits for it, 0 or less for none.
         /// </summary>
@@ -526,6 +636,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ScriptName = NewScriptName;
             Machine = null;
             Stopwatch.Reset();
+            MapEffectNumber = NoMapEffect;
             MonsterScript Script = Stage.LoadEventScript(ScriptName);
             if (Script != null)
             {
@@ -610,7 +721,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StoryEventMessage Notice = ArrayMessage[SystemMessageIndex];
             Notice.SetPreset(ItemFoundMode);
             Notice.SetWindowMode(ItemFoundMode);
-            Notice.ItemName = ItemName;
+            Notice.SetName(1, ItemName);
             Notice.SetText(Stage.GetSystemMessage(MessageNumber));
             IsItemNotice = true;
             _IsRunning = true;
@@ -636,7 +747,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void SetMap(int MapMusic, bool AreCharactersKept)
         {
             LoadedMusic = MapMusic;
+            SceneAmbience = string.Empty;
             this.AreCharactersKept = AreCharactersKept;
+        }
+
+        /// <summary>
+        /// Whether the characters stay in the map between two events: as the map asks, or for a game of Spheda.
+        /// </summary>
+        public bool AreCharactersStaying()
+        {
+            return AreCharactersKept || Scene.Spheda.IsPlaying;
         }
 
         /// <summary>
@@ -645,7 +765,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void LeaveCharacters()
         {
             Scene.Origin.Clear();
-            if (AreCharactersKept)
+            if (AreCharactersStaying())
             {
                 Scene.ClearHandles();
             }
@@ -667,6 +787,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _IsRunning = false;
             Voice.Stop();
             Card.Stop();
+            Movie.Stop();
             Raster.Clear();
             Sepia.Dispose();
             CloseMessages();
@@ -710,6 +831,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Card.IsShown)
             {
                 Card.Step();
+                Pad.Clear();
+                return;
+            }
+
+            if (Movie.IsShown)
+            {
+                Movie.Step(Pad);
                 Pad.Clear();
                 return;
             }
@@ -823,7 +951,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return false;
         }
 
-        public void DrawMessages(CustomSpriteBatch g)
+        /// <summary>
+        /// The words of the event over its picture, which View and Projection show: a balloon points at who speaks in it.
+        /// </summary>
+        public void DrawMessages(CustomSpriteBatch g, Matrix View, Matrix Projection)
         {
             if (Card.IsShown)
             {
@@ -833,7 +964,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             for (int M = 0; M < MessageCount; ++M)
             {
-                ArrayMessage[M].Draw(g, Voice.IsPlaying);
+                ArrayMessage[M].Draw(g, Voice.IsPlaying, View, Projection);
             }
         }
 
@@ -882,7 +1013,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public void CallScriptFunction(MonsterScriptMachine Machine, int Function, int FirstArgument, int ArgumentCount, MonsterScriptContext Context)
         {
-            if (Scene.CallFunction(Machine, Function, FirstArgument, ArgumentCount) || CallEventFunction(Machine, Function, FirstArgument, ArgumentCount)
+            if (Fishing.Call(Machine, Function, FirstArgument, ArgumentCount)
+                || Scene.CallFunction(Machine, Function, FirstArgument, ArgumentCount) || CallEventFunction(Machine, Function, FirstArgument, ArgumentCount)
                 || CallMessageFunction(Machine, Function, FirstArgument, ArgumentCount) || CallSoundFunction(Machine, Function, FirstArgument, ArgumentCount)
                 || CallMapFunction(Machine, Function, FirstArgument, ArgumentCount) || CallItemFunction(Machine, Function, FirstArgument, ArgumentCount)
                 || CallFloorFunction(Machine, Function, FirstArgument, ArgumentCount) || CallControlFunction(Machine, Function, FirstArgument)
@@ -911,9 +1043,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 526: // _SET_CAMERA_NEXT_POS: the scenes set the camera itself
                 case 508: // _SET_CAMERA_NEXT_REF
                 case 1063: // _CTRLC_STAY
+                case 1026: // _CTRLC_SET_ROT_CANCEL: the scripts turn the camera themselves
+                case 1042: // _PAD_AUTO_REPEAT_OFF
+                case 23: // _SET_MARKER: a mark for the makers
+                case 1227: // _DNG_RUN_EVENT: the scripts only ask for -1, no event
                 case 1089: // _SET_SKIP_BOTTON
                 case 1094: // _SET_MAP_DRAW
-                case 563: // _SET_MENU_ETC: the memory of the menus
                 case 1087: // _LOAD_ARG: points the scene that loads them never reads
                 case 12: // _ASSIGN_STACK
                 case 36: // _CHECK_LOADBG_FILE(&loading): the packs are read when they are asked for
@@ -929,21 +1064,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 643: // _SOUND_LOAD_CANCEL
                 case 644: // _BGM_LOAD_ENABLE
                 case 645: // _SOUND_LOAD_ENABLE
-                case 647: // _LOAD_SOUND: the room's ambience, which its floor already plays
                 case 667: // _BGM_PLAY_ENABLE
                 case 1100: // _ESM_INITIALIZE
                 case 1101: // _ESM_INIT_FIX
                 case 1103: // _ESM_LOAD_BASE
                 case 66: // _AUTO_SET_TREASURE_BOX: the floor's boxes are placed with the floor
                 case 552: // _SET_AI(on, character): nobody walks in the town
-                case 583: // _SET_FUNC_ETC: the map's quests
                 case 1242: // _DELETE_VILLAGER: those who leave once their quest is over
                 case 1266: // _AUTO_CHENGE_BGM_VOL
                 case 85: // _SET_MOTION_BLUR
-                case 623: // _PLAY_ENV_BGM: the room's ambience plays from the start
+                case 112: // _SHADOW_CLIP_OFF: the shadows are never cut here
                 case 650: // _LOAD_BGM_PACK
                 case 1110: // _ESM_LOAD_BASE_PACK
-                case 634: // _STOP_ENV_BGM
                 case 656: // _SND_IN_REVERB
                 case 666: // _BGM_PLAY_CANCEL
                 case 219: // _MES_SET_BUFF: the system's texts are always at hand
@@ -954,19 +1086,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 1098: // _CANCEL_LOAD_VILLAGER
                 case 1099: // _CANCEL_NOW_LOADING
                 case 34: // _GOTO_SELECT_PARTY: the party's menu opens for who joined it
-                case 359: // _SPRITE_SET_ALPHAB
                 case 657: // _SND_STOP_SRC: the map's own sounds stop with the map
                 case 1229: // _INIT_SEPIA
                 case 1210: // _RESET_SUBJECT_COUNTER
                 case 1219: // _SET_FLOOR_EPISODE
                 case 61: // _GOTO_DNG_MAP: the way on already chose the floor
-                case 352: // _SPRITE_SET_TYPE: the sprites of the screen, not of the map
                 case 519: // _DNGMAP_LOAD: the floors are not picked on the dungeon's map
                 case 520: // _DNGMAP_DELETE
                 case 521: // _DNGMAP_MOVE_PIECE
                 case 522: // _DNGMAP_ONOFF
                 case 523: // _DNGMAP_SET_FADE
-                case 750: // _SPHIDA_INIT: the game played on a cleared floor
                 case 1036: // _DNG_SET_PREV_FLOOR
                 case 1223: // _ADD_FUSION_POINT
                 case 1243: // _DNG_SET_WEATHER: the floor's own map has its weather
@@ -974,7 +1103,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 600: // _SND_INIT_PORT
                 case 1233: // _UNLOCK_STACK
                 case 1234: // _RESET_EVENT_TRG
-                case 1274: // _FORCE_BOOT_TOUR: the party does not know the tours
                 case 123: // _SET_CHARA_EX_SOUNDID: a character's own sounds come with its pack
                 case 124: // _ACTCHR_SOUND_INFO_COPY
                 case 575: // _EYE_VIEW_DRAW_ON_OFF
@@ -998,7 +1126,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Machine.SetInteger(A, Pad.GetDirectionBits());
                     return true;
 
-                case 3: // _GET_APAD(&x, &y): the directions are read by _GET_PADDOWN
+                case 3: // _GET_APAD(&x, &y), or of both sticks for a question, whose directions are read by _GET_PADDOWN
+                    if (ArgumentCount == StickArguments)
+                    {
+                        Machine.SetFloat(A, Pad.StickX);
+                        Machine.SetFloat(A + 1, Pad.StickY);
+                        return true;
+                    }
+
                     for (int G = 0; G < ArgumentCount; ++G)
                     {
                         Machine.SetFloat(A + G, 0f);
@@ -1010,12 +1145,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Machine.SetInteger(A, 1);
                     return true;
 
+                case 590: // _SET_OMAKE_FLAG(on): the scripts only leave the extras, with the exit flag
+                    return true;
+
                 case 1059: // _SET_EXIT_FLAG(on)
                     IsExitAsked = Machine.GetInteger(A) != 0;
                     return true;
 
-                case 1062: // _CHK_PAD_CTRL(0, &pressed): the confirm button
-                    Machine.SetInteger(A + 1, GetFlag(Pad.IsConfirmPressed));
+                case 1062: // _CHK_PAD_CTRL(control, &pressed): 0 for the confirm button, 1 for the cancel one
+                    if (Machine.GetInteger(A) == 0)
+                    {
+                        Machine.SetInteger(A + 1, GetFlag(Pad.IsConfirmPressed));
+                    }
+                    else
+                    {
+                        Machine.SetInteger(A + 1, GetFlag(Pad.IsCancelPressed));
+                    }
+
                     return true;
 
                 case 549: // _CHECK_BUTTON(button, &pressed)
@@ -1090,6 +1236,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     string LoadedScript = GetScriptName(Machine.GetString(A));
+                    SphedaHole NextHole = SphedaTour.GetHole(LoadedScript, Machine.GetInteger(A + 1));
+                    if (NextHole != null)
+                    {
+                        Stage.GoToEventSphedaHole(NextHole);
+                        return true;
+                    }
+
                     GridDungeon ScriptDungeon = GridDungeon.GetScriptDungeon(LoadedScript);
                     if (ScriptDungeon != null)
                     {
@@ -1111,8 +1264,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return true;
 
                 case 557: // _GOTO_SUBGAME(game)
-                    NextScriptName = ScriptName;
-                    NextProgram = TrainGameEndEvent;
+                    if (Machine.GetInteger(A) != TrainBattle.SubGameNumber)
+                    {
+                        return false;
+                    }
+
+                    Stage.StartTrainBattle();
                     return true;
 
                 case 77: // _GOTO_DRAW_CHAPTER(chapter)
@@ -1218,6 +1375,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Machine.SetFloat(A, KeptTime);
                     return true;
 
+                case 583: // _SET_FUNC_ETC(what): the door whose program runs stays shut
+                    IsDoorKeptShut |= Machine.GetInteger(A) == FuncResetEdit;
+                    return true;
+
                 case 574: // _REGISTER_VILLAGER(character, townsperson)
                 case 670: // _REGISTER_VILLAGER2(character, townsperson, talk)
                     DicVillagerByCharacter[Machine.GetInteger(A)] = Machine.GetInteger(A + 1);
@@ -1248,6 +1409,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return true;
 
                 case 550: // _GET_LANGUAGE(&language)
+                    Machine.SetInteger(A, LanguageEnglish);
+                    return true;
+
                 case 1058: // _GET_ROBO_MOVE_TYPE(&kind)
                 case 1061: // _GET_E3_VERSION(&on)
                 case 1218: // _GET_TRIAL_VERSION(&on)
@@ -1307,19 +1471,52 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         return true;
                     }
 
-                    Machine.SetInteger(A + 1, GetFlag(Machine.GetInteger(A) == SaveElectricFish && Stage.GetEventItemCount(ElectricWorm) > 0));
+                    Machine.SetInteger(A + 1, GetFlag(Machine.GetInteger(A) == SaveElectricFish && Stage.GetPartyFishing().GetElectricFish() != null));
                     return true;
 
                 case 537: // _DNG_SET_STAGE_ID: the script leaves the dungeon for a map of the town
                 case 585: // _SET_CHARA_FAR_DIST: how far a character of the map is drawn
                 case 1034: // _SET_CHARA_TYPE: the layer it is drawn in
                 case 1259: // _SET_NEAR_DIST
-                case 44: // _LOAD_MOVIE: the staff roll of the end is not shown
-                case 669: // _SET_MOVIE_CC: the subtitles of a movie, which are not shown
+                    return true;
+
+                case 44: // _LOAD_MOVIE(stack, file, stops the sounds)
+                    if (ArgumentCount < 3 || Machine.GetInteger(A + 2) != 0)
+                    {
+                        Voice.Stop();
+                        Stage.StopEventSounds();
+                        Music.StopMusic();
+                    }
+
+                    if (Movie.Start(Path.GetFileNameWithoutExtension(Machine.GetString(A + 1))))
+                    {
+                        Machine.Pause();
+                    }
+
+                    return true;
+
+                case 669: // _SET_MOVIE_CC(0, on) or (1, caption, first frame, text, frames)
+                    if (Machine.GetInteger(A) == 0)
+                    {
+                        Movie.SetCaptions(Machine.GetInteger(A + 1) != 0);
+                    }
+                    else
+                    {
+                        Movie.SetCaption(Machine.GetInteger(A + 1), Machine.GetInteger(A + 2), Machine.GetString(A + 3), Machine.GetInteger(A + 4));
+                    }
+
                     return true;
 
                 case 1235: // _SET_CHARA_NO(character, number): the townsperson the character is
                     DicVillagerByCharacter[Machine.GetInteger(A)] = Machine.GetInteger(A + 1);
+                    return true;
+
+                case 1201: // _ADD_WHP(character, points)
+                    Stage.RepairEventWeapons(Machine.GetInteger(A), Machine.GetInteger(A + 1));
+                    return true;
+
+                case 1263: // _CHECK_EQUEP_CHANGE
+                    Stage.ResetEventEquipment();
                     return true;
 
                 case 1200: // _SET_CHARA_CONDITION(character, conditions, on)
@@ -1345,7 +1542,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                     else if (Machine.GetInteger(A) == SaveUseElectricFish)
                     {
-                        Stage.RemoveEventItem(ElectricWorm, 1);
+                        Stage.GetPartyFishing().GetElectricFish().Clear();
                     }
 
                     return true;
@@ -1386,9 +1583,58 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        private void SetQuest(int Command, int QuestNumber, bool IsOn)
+        {
+            if (Command == QuestAccept && IsOn)
+            {
+                Recruits.SetQuest(QuestNumber, TownspeopleRecord.QuestStates.Accepted);
+            }
+            else if (Command == QuestClear && IsOn)
+            {
+                Recruits.SetQuest(QuestNumber, TownspeopleRecord.QuestStates.Cleared);
+            }
+            else
+            {
+                Recruits.SetQuest(QuestNumber, TownspeopleRecord.QuestStates.None);
+            }
+        }
+
+        /// <summary>
+        /// The menu of the nine holes was left, to play them or not.
+        /// </summary>
+        public void EndSphedaMenu(bool IsStarted)
+        {
+            SphedaResult = SphedaLeft;
+            if (IsStarted)
+            {
+                SphedaResult = SphedaStarted;
+            }
+        }
+
+        /// <summary>
+        /// What the player typed on the board, empty when they left it.
+        /// </summary>
+        public void EndKeyword(string TypedText)
+        {
+            KeywordResult = KeywordWrong;
+            if (TypedText == string.Empty)
+            {
+                KeywordResult = KeywordCancelled;
+            }
+            else if (TypedText == Keyword)
+            {
+                KeywordResult = KeywordRight;
+            }
+        }
+
         /// <summary>
         /// The dungeon's map gives the floor to go to, 0 to stay.
         /// </summary>
+        public void SetTalkSpeed(bool IsFast)
+        {
+            ArrayMessage[TalkMessageIndex].IsFast = IsFast;
+        }
+
         public void EndFloorChoice(int FloorNumber)
         {
             ChosenFloor = FloorNumber;
@@ -1511,12 +1757,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ActiveMessage.ShowNextPage();
                     return true;
 
-                case 195: // _SET_MES_AUTOSET(message, x, y): its place comes from _SET_MES_POS
-                case 196: // _SET_MES_SHIPPO(message, on): no event of the dungeon hangs its bubble on a character
+                case 195: // _SET_MES_AUTOSET(message, speaker, listener), or the two places of the screen
+                    PlaceBalloon(ActiveMessage.Balloon, Machine, A, ArgumentCount);
                     return true;
 
-                case 226: // _SET_MES_ETC(message, kind, value...): the other kinds make the subtitles' half letters a little wider
-                    if (Machine.GetInteger(A + 1) == MessageWindowPlace)
+                case 196: // _SET_MES_SHIPPO(message, on, length, half width): the tail of the balloon
+                    ActiveMessage.Balloon.HasTail = Machine.GetInteger(A + 1) != 0;
+                    if (ArgumentCount > 2)
+                    {
+                        ActiveMessage.Balloon.TailLength = Machine.GetInteger(A + 2);
+                    }
+
+                    if (ArgumentCount > 3)
+                    {
+                        ActiveMessage.Balloon.TailHalfWidth = Machine.GetInteger(A + 3);
+                    }
+
+                    return true;
+
+                case 226: // _SET_MES_ETC(message, kind, value...)
+                    if (Machine.GetInteger(A + 1) == MessageWindowPlace && ArgumentCount < WindowPlaceArguments)
+                    {
+                        ActiveMessage.OwnWindow = new Rectangle(ActiveMessage.OwnWindow.X, ActiveMessage.OwnWindow.Y, Machine.GetInteger(A + 2), Machine.GetInteger(A + 3));
+                    }
+                    else if (Machine.GetInteger(A + 1) == MessageWindowPlace)
                     {
                         ActiveMessage.OwnWindow = new Rectangle(Machine.GetInteger(A + 2), Machine.GetInteger(A + 3), Machine.GetInteger(A + 4), Machine.GetInteger(A + 5));
                     }
@@ -1524,23 +1788,35 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         ActiveMessage.OwnText = new Point(Machine.GetInteger(A + 2), Machine.GetInteger(A + 3));
                     }
+                    else if (Machine.GetInteger(A + 1) == MessageColor)
+                    {
+                        ActiveMessage.TextColor = new Vector4(Machine.GetInteger(A + 2), Machine.GetInteger(A + 3), Machine.GetInteger(A + 4), Machine.GetInteger(A + 5));
+                    }
+                    else if (Machine.GetInteger(A + 1) == MessageHalfWidth)
+                    {
+                        ActiveMessage.HalfWidthRate = Machine.GetFloat(A + 2);
+                        if (ActiveMessage.HalfWidthRate < 0f)
+                        {
+                            ActiveMessage.HalfWidthRate = MessageFont.UsualHalfWidthRate;
+                        }
+                    }
+                    else if (Machine.GetInteger(A + 1) == MessageOutline)
+                    {
+                        ActiveMessage.HasOutline = Machine.GetInteger(A + 2) != 0;
+                    }
 
                     return true;
 
                 case 214: // _SET_MES_ITEM_DIRECT(message, slot, text): the system text a message names, such as the place it leads to
-                    if (Machine.GetInteger(A + 1) == SecondNameSlot)
-                    {
-                        ActiveMessage.SecondName = Stage.GetSystemName(Machine.GetInteger(A + 2));
-                    }
-                    else
-                    {
-                        ActiveMessage.ItemName = Stage.GetSystemName(Machine.GetInteger(A + 2));
-                    }
-
+                    ActiveMessage.SetName(Machine.GetInteger(A + 1), Stage.GetSystemName(Machine.GetInteger(A + 2)));
                     return true;
 
                 case 215: // _SET_MES_ITEM(message, slot, item): the item a message of the menus names
-                    ActiveMessage.ItemName = Stage.GetItemName(Machine.GetInteger(A + 2));
+                    ActiveMessage.SetName(Machine.GetInteger(A + 1), Stage.GetItemName(Machine.GetInteger(A + 2)));
+                    return true;
+
+                case 230: // _SET_MES_STR(message, slot, words)
+                    ActiveMessage.SetWord(Machine.GetInteger(A + 1), Machine.GetString(A + 2));
                     return true;
 
                 case 216: // _SET_MES_VALUE(message, slot, number)
@@ -1551,8 +1827,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ActiveMessage.Place = Machine.GetInteger(A + 1);
                     return true;
 
-                case 198: // _SET_MES_DRAWSPEED(message, speed)
+                case 198: // _SET_MES_DRAWSPEED(message, speed, the speed of the next texts)
                     ActiveMessage.DrawSpeed = Machine.GetFloat(A + 1);
+                    if (ArgumentCount > 2)
+                    {
+                        ActiveMessage.UsualDrawSpeed = Machine.GetFloat(A + 2);
+                    }
+
                     return true;
 
                 case 199: // _SET_MES_CURSOR(message, choice)
@@ -1605,6 +1886,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The text comes from the event's own file, else from the dungeon's. The second window (GetSystemMessage) has the system's messages only.
         /// </summary>
+        private void PlaceBalloon(DarkCloud2TalkBalloon Balloon, MonsterScriptMachine Machine, int A, int ArgumentCount)
+        {
+            if (ArgumentCount == BalloonSpotArguments)
+            {
+                Balloon.SetSpots(new Point(Machine.GetInteger(A + 1), Machine.GetInteger(A + 2)), new Point(Machine.GetInteger(A + 3), Machine.GetInteger(A + 4)));
+                return;
+            }
+
+            StoryEventObject Speaker = Scene.GetCharacter(Machine.GetInteger(A + 1));
+            StoryEventObject Listener = Scene.GetCharacter(Machine.GetInteger(A + 2));
+            if (Speaker != null && Listener != null)
+            {
+                Balloon.SetHeads(DarkCloud2TalkBalloon.GetHead(Speaker), DarkCloud2TalkBalloon.GetHead(Listener));
+            }
+        }
+
         private void MakeMessage(int MessageIndex, MonsterScriptMachine Machine, int A)
         {
             StoryEventMessage ActiveMessage = ArrayMessage[MessageIndex];
@@ -1722,6 +2019,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     Machine.SetInteger(A + ArgumentCount - 1, MusicRoom.Music);
+                    return true;
+
+                case 647: // _LOAD_SOUND(row): the ambience of the opening's scenes; the others have the one of their room, which its floor already plays
+                    int SoundRow = Machine.GetInteger(A);
+                    SceneAmbience = StoryEventSoundBanks.GetRowAmbience(SoundRow);
+                    if (SceneAmbience != string.Empty)
+                    {
+                        Stage.SetSceneSounds(SceneAmbience, StoryEventSoundBanks.GetRowBaseBank(SoundRow));
+                        Music.PlayAmbience(StoryEventSoundBanks.GetRowAmbienceEntry(SoundRow));
+                    }
+
+                    return true;
+
+                case 623: // _PLAY_ENV_BGM(entry): the room's ambience plays from the start
+                    if (SceneAmbience != string.Empty)
+                    {
+                        Music.PlayAmbience(Math.Max(0, Machine.GetInteger(A)));
+                    }
+
+                    return true;
+
+                case 634: // _STOP_ENV_BGM
+                    if (SceneAmbience != string.Empty)
+                    {
+                        Music.StopAmbience();
+                    }
+
+                    return true;
+
+                case 637: // _SET_BGM_VOL(rate)
+                    Music.ScaleMusicVolume(Machine.GetFloat(A));
                     return true;
 
                 case 611: // _PLAY_BGM(track)
@@ -1842,13 +2170,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     int WantedFloor = Machine.GetInteger(A + 1);
+                    if (Machine.GetInteger(A + 2) == FloorMapProgram)
+                    {
+                        Stage.GoToEventFloorMap(GridDungeon.GetDungeon(WantedDungeon), WantedFloor);
+                        return true;
+                    }
+
                     if (WantedFloor == FloorAfter && WantedDungeon != Stage.GetStageNumber() + 1)
                     {
                         WantedFloor = FirstFloor;
                     }
                     else if (WantedFloor == FloorAfter)
                     {
-                        WantedFloor = Stage.GetFloorNumber() + 1;
+                        WantedFloor = Stage.GetNextFloorNumber();
                     }
 
                     Stage.GoToEventDungeon(GridDungeon.GetDungeon(WantedDungeon), WantedFloor, Machine.GetInteger(A + 2));
@@ -1938,7 +2272,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return true;
 
                 case 47: // _SET_TIME(hour)
-                    Stage.SetEventHour((int)Machine.GetFloat(A));
+                    Stage.SetEventHour(Machine.GetFloat(A));
+                    return true;
+
+                case 563: // _SET_MENU_ETC(kind, topic, keyword, code), or the memory of the menus
+                    if (Machine.GetInteger(A) == 0 && ArgumentCount > 2)
+                    {
+                        KeywordTopic = Machine.GetString(A + 1);
+                        Keyword = Machine.GetString(A + 2);
+                    }
+
                     return true;
 
                 case 1203: // _GET_TIME(&hour)
@@ -1986,8 +2329,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Stage.AddEventItem(Machine.GetInteger(A), GetItemCount(Machine, A, ArgumentCount));
                     return true;
 
+                case 1083: // _SET_CHARA_EQUIP(character, item)
+                    Stage.EquipEventItem(Machine.GetInteger(A), Machine.GetInteger(A + 1));
+                    return true;
+
                 case 1082: // _SUB_ITEM(item[, number])
                     Stage.RemoveEventItem(Machine.GetInteger(A), GetItemCount(Machine, A, ArgumentCount));
+                    return true;
+
+                case 546: // _GET_MONEY(&money)
+                    Machine.SetInteger(A, Stage.GetMoney());
                     return true;
 
                 case 547: // _ADD_MONEY(money)
@@ -2000,7 +2351,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return true;
 
                 case 509: // _GOTO_MENU(menu): the bag is never full
-                    if (Machine.GetInteger(A) == MenuDungeonMap && ArgumentCount > 1 && Machine.GetInteger(A + 1) >= StageWood)
+                    if (Machine.GetInteger(A) == MenuDungeonMap && ArgumentCount > 1)
                     {
                         Stage.OpenEventFloorChoice(Machine.GetInteger(A + 1) + GridDungeon.FirstDungeon);
                     }
@@ -2012,15 +2363,42 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         Stage.OpenEventStationChoice();
                     }
+                    else if (Machine.GetInteger(A) == MenuKeyword)
+                    {
+                        KeywordResult = KeywordCancelled;
+                        Stage.OpenEventKeyword(KeywordTopic);
+                    }
                     else if (Machine.GetInteger(A) == MenuShop)
                     {
                         Stage.OpenEventShop(Machine.GetInteger(A + 1));
+                    }
+                    else if (Machine.GetInteger(A) == MenuSpheda)
+                    {
+                        Stage.OpenEventSphedaMenu();
+                    }
+                    else if (Machine.GetInteger(A) == MenuSphedaCard)
+                    {
+                        Stage.OpenEventSphedaCard();
+                    }
+                    else if (Machine.GetInteger(A) == MenuExtrasSave && Scene.Spheda.Tour != null)
+                    {
+                        // The fish of the Free Race are written as they change.
+                        Scene.Spheda.Tour.EnterScore();
                     }
 
                     return true;
 
                 case 564: // _GET_MENU_ETC(kind, value..., &done): the geostone's page is read at once
-                    if (!ReadPhotographer(Machine, A))
+                    if (Machine.GetInteger(A) == FishRecordSize)
+                    {
+                        // The scripts count a fish in metres.
+                        Machine.SetFloat(A + 2, Stage.GetPartyFishing().GetRecord(Machine.GetInteger(A + 1)).Size / CentimetresPerMetre);
+                    }
+                    else if (Machine.GetInteger(A) == SphedaStages)
+                    {
+                        Machine.SetInteger(A + 1, Stage.GetSphedaStageCount());
+                    }
+                    else if (!ReadPhotographer(Machine, A))
                     {
                         Machine.SetInteger(A + ArgumentCount - 1, 1);
                     }
@@ -2036,6 +2414,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (ArgumentCount > MenuFloorResult)
                     {
                         Machine.SetInteger(A + MenuFloorResult, ChosenFloor);
+                    }
+
+                    if (Keyword != string.Empty)
+                    {
+                        Machine.SetInteger(A, KeywordResult);
+                        Keyword = string.Empty;
+                    }
+
+                    if (SphedaResult != 0)
+                    {
+                        Machine.SetInteger(A, SphedaResult);
+                        SphedaResult = 0;
                     }
 
                     return true;
@@ -2073,11 +2463,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Machine.SetInteger(A, PhotoRecord.CountPhotos(Stage.GetPhotos().ArrayPhoto));
                     return true;
 
-                case 576: // _SET_QUEST_ETC(townsperson, kind, value)
+                case 576: // _SET_QUEST_ETC(command, quest, on)
+                    SetQuest(Machine.GetInteger(A), Machine.GetInteger(A + 1), Machine.GetInteger(A + 2) != 0);
                     return true;
 
-                case 577: // _GET_QUEST_ETC(townsperson, kind, &value): what the townspeople asked for before they came along is over
-                    Machine.SetInteger(A + 2, QuestOver);
+                case 577: // _GET_QUEST_ETC(command, quest, &state)
+                    Machine.SetInteger(A + 2, (int)Recruits.GetQuest(Machine.GetInteger(A + 1)));
                     return true;
 
                 case 1021: // _POST_TREASURE_BOX(x, y, z, angle, item), or with its count
@@ -2168,7 +2559,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         return true;
                     }
 
-                    Machine.SetInteger(A + 1, StatusInTrain);
+                    Machine.SetInteger(A + 1, StatusNone);
+                    if (Recruits.HasJoined(Machine.GetInteger(A)))
+                    {
+                        Machine.SetInteger(A + 1, StatusInTrain);
+                    }
+
                     if (Machine.GetInteger(A) == Stage.GetEventAlly())
                     {
                         Machine.SetInteger(A + 1, StatusInParty);
@@ -2180,7 +2576,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     return true;
 
-                case 71: // _SET_NPC_STATUS(townsperson, status): the ones who may join the party's train are all in it
+                case 71: // _SET_NPC_STATUS(townsperson, status)
+                    if (Machine.GetInteger(A) > 0 && Machine.GetInteger(A + 1) != StatusNone)
+                    {
+                        Recruits.Join(Machine.GetInteger(A));
+                    }
+
                     if (Machine.GetInteger(A + 1) == StatusInParty)
                     {
                         Stage.SetEventAlly(Machine.GetInteger(A));
@@ -2192,12 +2593,63 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     return true;
 
-                case 512: // _GET_EQUIP_ITEMNO(character, place, &item): only the first floors' lessons ask for it
-                    Machine.SetInteger(A + 2, 0);
+                case 512: // _GET_EQUIP_ITEMNO(character, place, &item): the scripts only ask for the weapon of the right hand
+                    Machine.SetInteger(A + 2, Stage.GetHeldWeaponNumber(Machine.GetInteger(A)));
                     return true;
 
-                case 1040: // _GET_FLOOR_INFO(dungeon, floor, kind, &value): each floor is a new one
-                    Machine.SetInteger(A + 3, 0);
+                case 1040: // _GET_FLOOR_INFO(dungeon, floor, kind, &value)
+                    Machine.SetInteger(A + 3, Stage.GetEventFloorInfo(Machine.GetInteger(A) + GridDungeon.FirstDungeon, Machine.GetInteger(A + 1),
+                        (ActionFloorRecord.InfoKinds)Machine.GetInteger(A + 2)));
+                    return true;
+
+                case 1250: // _ADD_YARIKOMI_MEDAL(count)
+                    Stage.AddEventMedal(Machine.GetInteger(A));
+                    return true;
+
+                case 1258: // _AMG_GET_ATTR_STATUS(x, y, z, &out of the floor)
+                    Machine.SetInteger(A + 3, GetFlag(Stage.GetFloor().IsOutside(GetVector(Machine, A))));
+                    return true;
+
+                case 1028: // _GET_NEAR_TBOX_POS(x, y, z, &x, &y, &z, &box)
+                    ActionTreasureBox NearBox = Stage.GetNearTreasureBox(GetVector(Machine, A));
+                    if (NearBox == null)
+                    {
+                        SetVector(Machine, A + 3, Vector3.Zero);
+                        Machine.SetInteger(A + 6, NoTreasureBox);
+                    }
+                    else
+                    {
+                        SetVector(Machine, A + 3, NearBox.Position);
+                        Machine.SetInteger(A + 6, 0);
+                    }
+
+                    return true;
+
+                case 1022: // _GET_PARTS_ORIGIN(x, y, z, range, &x, &y, &z)
+                    Vector3 PartOrigin;
+                    if (Stage.GetFloor().GetNearPart(GetVector(Machine, A), out PartOrigin) != null)
+                    {
+                        SetVector(Machine, A + 4, PartOrigin);
+                    }
+
+                    return true;
+
+                case 1050: // _GET_PARTS_FUNC_POS(x, y, z, range, name, &found, &x, &y, &z)
+                    Vector3 PartPosition;
+                    GridMapTemplate NearPart = Stage.GetFloor().GetNearPart(GetVector(Machine, A), out PartPosition);
+                    if (NearPart == null)
+                    {
+                        return true;
+                    }
+
+                    GridMapPoint PartPoint = NearPart.GetPoint(Machine.GetString(A + 4));
+                    Machine.SetInteger(A + 5, 0);
+                    if (PartPoint != null)
+                    {
+                        Machine.SetInteger(A + 5, 1);
+                        SetVector(Machine, A + 6, PartPosition + PartPoint.Position);
+                    }
+
                     return true;
 
                 case 1256: // _GET_FLOOR_STATUS(&seals)
@@ -2229,8 +2681,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Machine.SetInteger(A + 2, Stage.GetEventTaskMessage());
                     return true;
 
-                case 1254: // _DNG_FLOOR_FINISH
-                    Stage.GoToEventFloor(NextFloor, NoProgram);
+                case 1251: // _SET_MAP_EFFECT_ID(number)
+                    MapEffectNumber = Machine.GetInteger(A);
+                    return true;
+
+                case 1252: // _GET_MAP_EFFECT_ID(&number)
+                    Machine.SetInteger(A, MapEffectNumber);
+                    return true;
+
+                case 1254: // _DNG_FLOOR_FINISH: the dungeon's map, the piece on the floor the party leaves
+                    Stage.GoToEventFloorMap(GridDungeon.GetDungeon(Stage.GetStageNumber() + GridDungeon.FirstDungeon), Stage.GetFloorNumber());
                     return true;
 
                 case 1225: // _MINIMAP_DOOR_ENABLE(x, y, z)
@@ -2443,8 +2903,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Machine.SetFloat(A, Stage.GetEventCameraAngle());
                     return true;
 
-                case 1013: // _GET_RAND(limit, &value): the floor's map was drawn with the floor
-                    Machine.SetInteger(A + 1, 0);
+                case 1013: // _GET_RAND(limit, &value): a number under the limit, of its kind
+                    if (Machine.GetKind(A) == MonsterScriptValue.ValueKinds.Float)
+                    {
+                        Machine.SetFloat(A + 1, Machine.GetFloat(A) * (float)EventRandom.NextDouble());
+                    }
+                    else
+                    {
+                        Machine.SetInteger(A + 1, (int)(Machine.GetInteger(A) * EventRandom.NextDouble()));
+                    }
+
                     return true;
 
                 case 581: // _SET_EVENT_DATA(kind, value): who the talk is with
@@ -2474,11 +2942,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case 1025: // _CTRLC_MOVE_CAMERA(character): done with _CTRLC_STEP
                     return true;
 
-                case 1039: // _SET_FLOOR_INFO(dungeon, floor, kind, value): only the floor's geostone is written by the events
+                case 506: // _GET_BEFORE_CAMERA_POS(&x, &y, &z)
+                case 524: // _GET_BEFORE_CAMERA_NEXT_POS(&x, &y, &z)
+                    SetVector(Machine, A, Stage.GetCameraPositionBefore());
+                    return true;
+
+                case 507: // _GET_BEFORE_CAMERA_REF(&x, &y, &z)
+                case 525: // _GET_BEFORE_CAMERA_NEXT_REF(&x, &y, &z)
+                    SetVector(Machine, A, Stage.GetCameraReferenceBefore());
+                    return true;
+
+                case 1024: // _CTRLC_SET_ROTATE(angle)
+                    Stage.SetEventCameraAngle(Machine.GetFloat(A));
+                    return true;
+
+                case 1039: // _SET_FLOOR_INFO(dungeon, floor, kind, value): the events write the floor's geostone and its Spheda
                     if (Machine.GetInteger(A + 2) == FloorFlagInfo && Machine.GetInteger(A + 3) == GeostoneFoundFlag)
                     {
                         Stage.TakeGeostone();
                     }
+
+                    Stage.SetEventFloorInfo(Machine.GetInteger(A) + GridDungeon.FirstDungeon, Machine.GetInteger(A + 1),
+                        (ActionFloorRecord.InfoKinds)Machine.GetInteger(A + 2), Machine.GetInteger(A + 3));
 
                     return true;
 

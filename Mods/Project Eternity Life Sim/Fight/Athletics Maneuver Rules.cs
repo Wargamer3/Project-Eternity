@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -40,20 +41,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListWeapon.Add(Character.Combat.CurrentWeapon());
             }
 
-            if (Character.Combat.OtherWeapon != null)
+            if (Character.Combat.OtherWeapon != null && !Character.Combat.StrikesWithBodyOnly())
             {
                 ListWeapon.Add(Character.Combat.OtherWeapon);
             }
 
             ListWeapon.AddRange(Character.BattleForm.GetWeapons());
-            ListWeapon.AddRange(Character.UnarmedAttacks.GetWeapons());
+            ListWeapon.AddRange(Character.UnarmedAttacks.GetReactionWeapons());
             return ListWeapon;
         }
 
         public static int GetAthleticsModifier(PlayerCharacter Character, Weapon ManeuverWeapon)
         {
             int Penalty = Math.Max(Character.Combat.CircumstancePenalty("Athletics"), Character.Combat.GetWeaponGripPenalty(ManeuverWeapon));
-            return Character.Combat.GetAthleticsModifier() - Penalty;
+            List<string> ListCheckName = new List<string>();
+            ListCheckName.Add(RollNames.AthleticsAttack);
+            return Character.Combat.GetAthleticsModifier() + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName) - Penalty;
+        }
+
+        // The modifier of an Athletics check to Escape, which is an attack too.
+        public static int GetEscapeModifier(PlayerCharacter Character)
+        {
+            List<string> ListCheckName = new List<string>();
+            ListCheckName.Add(RollNames.AthleticsAttack);
+            ListCheckName.Add(RollNames.Escape);
+            return Character.Combat.GetAthleticsModifier() + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName)
+                - Character.Combat.CircumstancePenalty("Athletics");
         }
 
         public static int GetMultipleAttackPenalty(PlayerCharacter Character, Weapon ManeuverWeapon)
@@ -99,19 +112,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Degree;
         }
 
-        // A maneuver that succeeds with the body, a hand or an unarmed attack, touches its target. One with a weapon doesn't.
-        public static void OfferTouch(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, StrikeDegree Degree)
+        // What follows a maneuver that succeeded: what the traits and feats of its user add, as a bruise, then the touch of one made with the body, a hand or an unarmed
+        // attack. One with a weapon doesn't touch its target.
+        public static void FinishManeuver(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, StrikeDegree Degree)
         {
-            if (Degree >= StrikeDegree.Success && (ManeuverWeapon == null || ManeuverWeapon.WeaponCategory == Weapon.WeaponCategories.Unarmed))
+            if (Degree < StrikeDegree.Success)
+            {
+                return;
+            }
+
+            PlaySuccessMoment(Fight, Character, Target);
+            if (ManeuverWeapon == null || ManeuverWeapon.WeaponCategory == Weapon.WeaponCategories.Unarmed)
             {
                 Fight.OfferTouch(Character, Target);
+            }
+        }
+
+        private static void PlaySuccessMoment(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            foreach (BaseAutomaticSkill ActiveSkill in Character.GetTraitSkills())
+            {
+                // Written before each skill: an effect can start damage, whose reactions use the context.
+                BattleContext.Self = Character;
+                BattleContext.Opponent = Target;
+                BattleContext.Roll = null;
+                BattleContext.Fight = Fight;
+                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterManeuverSuccessRequirementName);
             }
         }
 
         // The same for a Grapple, which also holds its target.
         public static void OfferGrapple(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon GripWeapon, StrikeDegree Degree)
         {
-            OfferTouch(Fight, Character, Target, GripWeapon, Degree);
+            FinishManeuver(Fight, Character, Target, GripWeapon, Degree);
             if (Degree >= StrikeDegree.Success)
             {
                 Fight.OfferGrab(Character, Target);

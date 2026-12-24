@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Units;
@@ -133,6 +134,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 EnchantHelper.ReapplyPlayerEnchant(Map, EnchantOwner);
             }
 
+            //An ended enchantment can change the symbol prices.
+            Map.UpdateTotalMagic();
             EnchantHelper.ActivateOnCreatures(Map, Context, Map.ListSummonedCreature);
             Player ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
             if (ActivePlayer.Enchant != null)
@@ -254,7 +257,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
 
@@ -435,13 +438,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TextHelper.DrawTextMultiline(g, Map.fntMenuText, ListLine, TextHelper.TextAligns.Left, 738 * Ratio + TextWidth / 2, 76 * Ratio, TextWidth, SorcererStreetMap.TextColor);
         }
 
-        public static void DrawPlayerInformation(CustomSpriteBatch g, SorcererStreetMap Map, Player ActivePlayer)
+        public static void DrawPlayerInformation(CustomSpriteBatch g, SorcererStreetMap Map, Player ShownPlayer)
         {
             float Ratio = Constants.Height / 720f;
-            DrawPlayerInformation(g, Map, ActivePlayer, 96 * Ratio, 52 * Ratio);
+            DrawPlayerInformation(g, Map, ShownPlayer, 96 * Ratio, 52 * Ratio);
         }
 
-        public static void DrawPlayerInformation(CustomSpriteBatch g, SorcererStreetMap Map, Player ActivePlayer, float X, float Y)
+        public static void DrawPlayerInformation(CustomSpriteBatch g, SorcererStreetMap Map, Player ShownPlayer, float X, float Y)
         {
             float Ratio = Constants.Height / 720f;
             int IconWidth = (int)(17 * Ratio);
@@ -450,94 +453,116 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MenuHelper.DrawBox(g, new Vector2(X, Y), (int)(350 * Ratio), (int)(149 * Ratio));
 
             //Draw Player name
-            g.DrawString(Map.fntMenuText, ActivePlayer.Name, new Vector2(X + 40 * Ratio, Y + 24 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, ShownPlayer.Name, new Vector2(X + 40 * Ratio, Y + 24 * Ratio), SorcererStreetMap.TextColor);
 
             //Draw Player Magic
             float MagicY = Y + 59 * Ratio;
             g.Draw(Map.Symbols.sprMenuG, new Rectangle((int)(X + 39 * Ratio), (int)MagicY, IconWidth, IconHeight), Color.White);
-            g.DrawString(Map.fntMenuText, ActivePlayer.Gold.ToString(), new Vector2(X + 60 * Ratio, MagicY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, ShownPlayer.Gold.ToString(), new Vector2(X + 60 * Ratio, MagicY), SorcererStreetMap.TextColor);
 
             //Draw Player Total Magic
             g.Draw(Map.Symbols.sprMenuTG, new Rectangle((int)(X + 178 * Ratio), (int)MagicY, IconWidth, IconHeight), Color.White);
-            g.DrawString(Map.fntMenuText, Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic.ToString(), new Vector2(X + 199 * Ratio, MagicY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, Map.DicTeam[ShownPlayer.TeamIndex].TotalMagic.ToString(), new Vector2(X + 199 * Ratio, MagicY), SorcererStreetMap.TextColor);
 
-            X += 39 * Ratio;
-            Y += 95 * Ratio;
-            //Draw Player color and it's position
-            //Position if based on the number of checkpoints and then player order
-            if (ActivePlayer.Color == Color.Red)
+            float StatusY = Y + 95 * Ratio;
+            DrawPlayerRank(g, Map, ShownPlayer, X + 39 * Ratio, StatusY);
+
+            if (ShownPlayer.Enchant != null && ShownPlayer.Enchant.sprIcon != null)
             {
-                if (Map.DicTeam[ActivePlayer.TeamIndex].Rank == 1)
-                {
-                    g.Draw(Map.sprPlayerRed1, new Rectangle((int)X, (int)Y, IconHeight, IconHeight), Color.White);
-                }
-                else
-                {
-                    g.Draw(Map.sprPlayerRed2, new Rectangle((int)X, (int)Y, IconHeight, IconHeight), Color.White);
-                }
-            }
-            else if (ActivePlayer.Color == Color.Blue)
-            {
-                if (Map.DicTeam[ActivePlayer.TeamIndex].Rank == 1)
-                {
-                    g.Draw(Map.sprPlayerBlue1, new Rectangle((int)X, (int)Y, IconHeight, IconHeight), Color.White);
-                }
-                else
-                {
-                    g.Draw(Map.sprPlayerBlue2, new Rectangle((int)X, (int)Y, IconHeight, IconHeight), Color.White);
-                }
-            }
-            else
-            {
-                g.Draw(Map.sprPlayerBackground, new Rectangle((int)X, (int)Y, IconHeight, IconHeight), ActivePlayer.Color);
-                g.DrawStringCentered(Map.fntMenuText, Map.DicTeam[ActivePlayer.TeamIndex].Rank.ToString(), new Vector2(X + IconHeight / 2 - 2, Y + IconHeight / 2 + 4), SorcererStreetMap.TextColor);
+                MenuHelper.DrawIcon(g, ShownPlayer.Enchant.sprIcon, new Vector2(X + 74 * Ratio, StatusY));
             }
 
+            if (Map.HasAlliedPlayers())
+            {
+                MenuHelper.DrawIcon(g, Map.ListTeamIcon[ShownPlayer.TeamIndex], new Vector2(X + 109 * Ratio, StatusY));
+            }
+
+            DrawPassedCheckpoints(g, Map, ShownPlayer, X + 171 * Ratio, StatusY);
+        }
+
+        public static void DrawPlayerRank(CustomSpriteBatch g, SorcererStreetMap Map, Player RankedPlayer, float X, float Y)
+        {
+            float Ratio = Constants.Height / 720f;
+            int Rank = Map.DicTeam[RankedPlayer.TeamIndex].Rank;
+            Texture2D sprRank = GetRankIcon(Map, RankedPlayer.Color, Rank);
+            if (sprRank != null)
+            {
+                MenuHelper.DrawIcon(g, sprRank, new Vector2(X, Y));
+                return;
+            }
+
+            int RankSize = Convert.ToInt32(32 * Ratio);
+            g.Draw(Map.sprPlayerBackground, new Rectangle(Convert.ToInt32(X), Convert.ToInt32(Y), RankSize, RankSize), RankedPlayer.Color);
+            g.DrawStringCentered(Map.fntMenuText, Rank.ToString(), new Vector2(X + 15 * Ratio, Y + 18 * Ratio), SorcererStreetMap.TextColor);
+        }
+
+        private static Texture2D GetRankIcon(SorcererStreetMap Map, Color PlayerColor, int Rank)
+        {
+            if (PlayerColor == Color.Red && Rank == 1)
+            {
+                return Map.sprPlayerRed1;
+            }
+
+            if (PlayerColor == Color.Red && Rank == 2)
+            {
+                return Map.sprPlayerRed2;
+            }
+
+            if (PlayerColor == Color.Blue && Rank == 1)
+            {
+                return Map.sprPlayerBlue1;
+            }
+
+            if (PlayerColor == Color.Blue && Rank == 2)
+            {
+                return Map.sprPlayerBlue2;
+            }
+
+            return null;
+        }
+
+        public static void DrawPassedCheckpoints(CustomSpriteBatch g, SorcererStreetMap Map, Player MarkedPlayer, float X, float Y)
+        {
+            float Ratio = Constants.Height / 720f;
             for (int C = 0; C < Map.ListCheckpoint.Count; C++)
             {
                 SorcererStreetMap.Checkpoints ActiveCheckpoint = Map.ListCheckpoint[C];
-                if (ActivePlayer.ListPassedCheckpoint.Contains(ActiveCheckpoint))
-                {
-                    switch (ActiveCheckpoint)
+                Texture2D sprCheckpoint = GetCheckpointIcon(Map, ActiveCheckpoint, MarkedPlayer.ListPassedCheckpoint.Contains(ActiveCheckpoint));
+                MenuHelper.DrawIcon(g, sprCheckpoint, new Vector2(X + 35 * C * Ratio, Y));
+            }
+        }
+
+        private static Texture2D GetCheckpointIcon(SorcererStreetMap Map, SorcererStreetMap.Checkpoints ActiveCheckpoint, bool IsPassed)
+        {
+            switch (ActiveCheckpoint)
+            {
+                case SorcererStreetMap.Checkpoints.North:
+                    if (IsPassed)
                     {
-                        case SorcererStreetMap.Checkpoints.North:
-                            g.Draw(Map.sprDirectionNorthFilled, new Rectangle((int)(X + 35 * Ratio * (C + 1)), (int)Y, IconHeight, IconHeight), Color.White);
-                            break;
-
-                        case SorcererStreetMap.Checkpoints.South:
-                            g.Draw(Map.sprDirectionSouthFilled, new Rectangle((int)(X + 35 * Ratio * (C + 1)), (int)Y, IconHeight, IconHeight), Color.White);
-                            break;
-
-                        case SorcererStreetMap.Checkpoints.East:
-                            g.Draw(Map.sprDirectionEastFilled, new Rectangle((int)(X + 35 * Ratio * (C + 1)), (int)Y, IconHeight, IconHeight), Color.White);
-                            break;
-
-                        case SorcererStreetMap.Checkpoints.West:
-                            g.Draw(Map.sprDirectionWestFilled, new Rectangle((int)(X + 35 * Ratio * (C + 1)), (int)Y, IconHeight, IconHeight), Color.White);
-                            break;
+                        return Map.sprDirectionNorthFilled;
                     }
-                }
-                else
-                {
-                    switch (ActiveCheckpoint)
+                    return Map.sprDirectionNorth;
+
+                case SorcererStreetMap.Checkpoints.South:
+                    if (IsPassed)
                     {
-                        case SorcererStreetMap.Checkpoints.North:
-                            g.Draw(Map.sprDirectionNorth, new Rectangle((int)(X + 35 * Ratio * (C + 1)), (int)Y, IconHeight, IconHeight), Color.White);
-                            break;
-
-                        case SorcererStreetMap.Checkpoints.South:
-                            g.Draw(Map.sprDirectionSouth, new Rectangle((int)(X + 35 * Ratio * (C + 1)), (int)Y, IconHeight, IconHeight), Color.White);
-                            break;
-
-                        case SorcererStreetMap.Checkpoints.East:
-                            g.Draw(Map.sprDirectionEast, new Rectangle((int)(X + 35 * Ratio * (C + 1)), (int)Y, IconHeight, IconHeight), Color.White);
-                            break;
-
-                        case SorcererStreetMap.Checkpoints.West:
-                            g.Draw(Map.sprDirectionWest, new Rectangle((int)(X + 35 * Ratio * (C + 1)), (int)Y, IconHeight, IconHeight), Color.White);
-                            break;
+                        return Map.sprDirectionSouthFilled;
                     }
-                }
+                    return Map.sprDirectionSouth;
+
+                case SorcererStreetMap.Checkpoints.East:
+                    if (IsPassed)
+                    {
+                        return Map.sprDirectionEastFilled;
+                    }
+                    return Map.sprDirectionEast;
+
+                default:
+                    if (IsPassed)
+                    {
+                        return Map.sprDirectionWestFilled;
+                    }
+                    return Map.sprDirectionWest;
             }
         }
 
@@ -573,17 +598,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float LineHeight = 36 * Ratio;
 
             string OwnerName = "None";
+            int LandToll = 0;
             if (HoverTerrain.PlayerOwner != null)
             {
                 OwnerName = HoverTerrain.PlayerOwner.Name;
+                LandToll = HoverTerrain.CurrentToll;
             }
 
             g.DrawString(Map.fntMenuText, "Owner:", new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
             g.DrawString(Map.fntMenuText, OwnerName, new Vector2(X + 142 * Ratio, CurrentY), SorcererStreetMap.TextColor);
             CurrentY += LineHeight;
-            g.DrawString(Map.fntMenuText, "Value: " + HoverTerrain.CurrentValue, new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, "Value: " + HoverTerrain.CalculateValue(Map.GetTerrainChainLevel(HoverTerrain)), new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
             CurrentY += LineHeight;
-            g.DrawString(Map.fntMenuText, "Toll: " + HoverTerrain.CurrentToll, new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, "Toll: " + LandToll, new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
             CurrentY += LineHeight;
             g.DrawString(Map.fntMenuText, "Level: " + HoverTerrain.LandLevel, new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
 
@@ -639,6 +666,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case TerrainSorcererStreet.FortuneTeller:
                     return "Fortune-teller\nWhen you stop here, you can\ndraw a card from your book.";
+
+                case TerrainSorcererStreet.CardShop:
+                    return "Card Shop\nWhen you stop here, you can\nbuy a card for the magic\nit costs to use.";
 
                 case TerrainSorcererStreet.Bridge:
                     return "Bridge\nWhen you stop at or pass by\na fort, you are moved to a\ndifferent bridge.";

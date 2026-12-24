@@ -29,6 +29,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int FlagFeedLimitReached = 0x80;
 
         private const int KindCount = 4;
+        private const int RoastedValue = 20;
         private const int FirstFeeds = 200;
         private const int FeedsRange = 0x33;
 
@@ -120,6 +121,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Source.ArrayStat.CopyTo(ArrayStat, 0);
         }
 
+        /// <summary>
+        /// A new tour, or the end of one: the fish is no longer tired of the races, and may win again.
+        /// </summary>
+        public void Rest()
+        {
+            Fatigue = 0;
+            RacePlacementFlags = 0;
+        }
+
         public void Save(BinaryWriter BW)
         {
             BW.Write(Name);
@@ -196,6 +206,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayStat[(int)Stats.Boost] += FishRandom.Next(3);
             ArrayStat[(int)Stats.Endurance] += FishRandom.Next(3);
             ArrayStat[(int)Stats.Tenacity] += FishRandom.Next(3);
+        }
+
+        /// <summary>
+        /// A fish keeps the first name its player gave it.
+        /// </summary>
+        public bool IsNamed
+        {
+            get
+            {
+                return Name != string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Boiled: what a roasted fish is worth more than the others.
+        /// </summary>
+        public int GetRoastedValue()
+        {
+            return RoastedValue + Size / 100 + (ArrayStat[(int)Stats.Boost] + ArrayStat[(int)Stats.Endurance] + ArrayStat[(int)Stats.Tenacity]) / 3;
         }
 
         public bool HasFlag(int Flag)

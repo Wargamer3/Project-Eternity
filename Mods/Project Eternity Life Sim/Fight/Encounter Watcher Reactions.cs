@@ -217,7 +217,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ListTargetChoice.Count > 0)
             {
                 ReactionTargetChoice = Encounter.Fight.AskSpellTarget(ActiveReactor, GetTriggerText(), OfferedReaction.ReactionSpell, ListTargetChoice,
-                    OfferedReaction.ReactionSpell.CastSpell.Defense != Spell.Defenses.None);
+                    OfferedReaction.ReactionSpell.HarmsReactionTarget(Trigger));
             }
             else
             {

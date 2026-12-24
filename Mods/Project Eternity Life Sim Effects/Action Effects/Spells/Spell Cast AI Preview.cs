@@ -23,6 +23,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            // A creature that can only be the second target of the spell isn't one to aim it at.
+            if (Maneuver.NeedsTarget && !SpellToCast.FitsChosenTargets(Encounter.Fight, new List<PlayerCharacter>(), AimTarget, ActionCost))
+            {
+                return true;
+            }
+
             if (SpellToCast.Placement != null)
             {
                 PreviewBarrierAI(Params, Encounter, SpellUser, SpellToCast, ActionCost);
@@ -45,9 +51,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            List<SpellCastShare> ListCastShare = new List<SpellCastShare>(SpellCastContext.Outcome.TimedOutcome.ListCastShare);
+            if (ListCastShare.Count > 0 && AimTarget != SpellUser && Encounter.Fight.Relations.IsAllied(SpellUser, AimTarget))
+            {
+                foreach (SpellCastShare GivenShare in ListCastShare)
+                {
+                    PreviewShareAI(Params, Encounter.Fight, GivenShare, SpellUser, AimTarget);
+                }
+
+                return true;
+            }
+
             if (SpellCastContext.LastingSpell.SustainRules.MovesOnCast)
             {
                 PreviewMovedZoneAI(Params, Encounter, SpellToCast, SpellCastContext);
+                return true;
+            }
+
+            if (SpellMoveAI.PreviewMovesAI(Params, AimTarget, SpellCastContext))
+            {
                 return true;
             }
 
@@ -61,6 +83,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AverageDamage += CastableSpell.GetAverageDamage(SpellToCast.PrepareMoment(PreviewSpell, AimTarget, LifeSimRequirement.SpellZoneTurnStartRequirementName));
             }
 
+            if (Encounter.Fight.Relations.IsHostile(SpellUser, AimTarget))
+            {
+                AverageDamage += SpellTriggerAI.GetAITriggeredDamage(Encounter.Fight, SpellToCast, PreviewSpell, AimTarget);
+            }
+
             // A spell that makes a target that isn't invisible yet invisible, such as invisibility: the hostiles that can strike it this round need the DC 11 flat check
             // of a hidden creature instead of the one they need now.
             if (MakesInvisible(SpellCastContext) && !ConditionRules.IsInvisible(AimTarget) && !Encounter.Fight.Relations.IsHostile(SpellUser, AimTarget))
@@ -71,10 +98,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool IsAimed = !SpellToCast.HasArea(ActionCost);
-            if (SpellCastContext.Outcome.MakesMeleeStrike)
+            if (SpellCastContext.ListStrike.Count > 0)
             {
-                // The Strike comes with the cast: it is worth its own damage, with what the spell adds to it.
-                PreviewMeleeStrikeAI(Params, Encounter, SpellUser, AimTarget, PreviewSpell);
+                PreviewStrikesAI(Params, Encounter, SpellToCast, SpellCastContext, AimTarget, AverageDamage);
                 return true;
             }
 
@@ -89,31 +115,68 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            if (AimTarget == SpellUser)
+            {
+                SpellSelfHelpAI.PreviewSelfHelpAI(Params, Encounter, SpellToCast, SpellCastContext);
+            }
+
             if (AverageHealing > 0)
             {
-                int ExpectedHealing = Math.Min(AimTarget.MaxHP - AimTarget.CurrentHP, AverageHealing);
                 if (IsAimed)
                 {
-                    ExpectedHealing = FlatCheckAI.ScaleAIEstimate(Encounter.Fight, SpellUser, AimTarget, ExpectedHealing);
+                    int ExpectedHealing = Math.Min(AimTarget.MaxHP - AimTarget.CurrentHP, AverageHealing);
+                    Params.AIActionPreview.ExpectedHealing = FlatCheckAI.ScaleAIEstimate(Encounter.Fight, SpellUser, AimTarget, ExpectedHealing);
+                }
+                else
+                {
+                    Params.AIActionPreview.ExpectedHealing = GetAIAreaHealing(Encounter.Fight, SpellToCast, ListAITarget, SpellCastContext, AverageHealing);
                 }
 
-                Params.AIActionPreview.ExpectedHealing = ExpectedHealing;
+                return true;
+            }
+
+            if (AverageDamage <= 0 && SpellCastContext.ListManeuver.Count > 0)
+            {
+                Params.AIActionPreview.ExpectedHostileTargetCount = ListAITarget.Count;
+                Params.AIActionPreview.FollowsStrikeOnTarget = SpellToCast.FollowedStrike != null && SpellToCast.FollowedStrike.Target == AimTarget;
                 return true;
             }
 
             if (AverageDamage <= 0)
             {
-                // A spell that only gives what lasts, such as a bonus, helps the creatures it affects: it is worth nothing aimed at a hostile creature.
+                // A spell that only gives what lasts, such as a bonus, helps the creatures it affects: it is worth nothing aimed at a hostile creature, unless it marks it.
                 // Aimed at another one, no preview value describes it, so an order to cast it on an ally is carried out. No AI behavior picks it on its own yet.
-                if (!GivesConditions && PreviewSpell.HasLastingEffects())
+                // One that has creatures do something, as to Escape, is weighed the same way.
+                if (!GivesConditions && (PreviewSpell.HasLastingEffects() || SpellCastContext.ListFollowUp.Count > 0))
                 {
-                    return Encounter.Fight.Relations.IsHostile(SpellUser, AimTarget);
+                    bool IsAimedAtFoe = Encounter.Fight.Relations.IsHostile(SpellUser, AimTarget);
+                    if (IsAimedAtFoe && PreviewSpell.HelpsUserAgainstTarget())
+                    {
+                        PreviewMarkAI(Params, Encounter.Fight, PreviewSpell, SpellUser, AimTarget);
+                    }
+
+                    // What it has an ally do with its reaction, as to Escape, is worth a little, for an action its user has no better use for.
+                    if (!IsAimedAtFoe && AimTarget != SpellUser && SpellCastContext.ListFollowUp.Count > 0 && AimTarget.Combat.ReactionLeft > 0)
+                    {
+                        Params.AIActionPreview.ExpectedAddedStrikeDamage = 1;
+                    }
+
+                    return IsAimedAtFoe;
                 }
 
                 return EncounterManeuverAI.PreviewAIManeuver(Params, Maneuver);
             }
 
-            List<PlayerCharacter> ListAffected = SpellToCast.GetAffectedCreatures(Encounter.Fight, ListAITarget, SpellCastContext);
+            List<PlayerCharacter> ListAffected;
+            if (SpellApproachAI.LandsWithArea(SpellCastContext))
+            {
+                ListAffected = SpellApproachAI.GetLandingTargetsAI(SpellToCast, Encounter.Fight, ListAITarget, SpellCastContext);
+            }
+            else
+            {
+                ListAffected = SpellToCast.GetAffectedCreatures(Encounter.Fight, ListAITarget, SpellCastContext);
+            }
+
             foreach (PlayerCharacter AffectedCreature in ListAffected)
             {
                 if (!Encounter.Fight.Relations.IsHostile(SpellUser, AffectedCreature))
@@ -135,6 +198,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.AIActionPreview.ExpectedHostileTargetCount = ListAffected.Count;
             Params.AIActionPreview.ExpectedDamage = ExpectedDamage;
             return true;
+        }
+
+        // The Hit Points a healing area gives back to the creatures of its user's side, less those it gives back to its foes.
+        private static int GetAIAreaHealing(Skirmish Fight, CastableSpell SpellToCast, List<PlayerCharacter> ListAITarget, LifeSimSpellCastContext SpellCastContext, int AverageHealing)
+        {
+            int ExpectedHealing = 0;
+            foreach (PlayerCharacter HealedCreature in SpellToCast.GetAffectedCreatures(Fight, ListAITarget, SpellCastContext))
+            {
+                int GivenHealing = Math.Min(HealedCreature.MaxHP - HealedCreature.CurrentHP, AverageHealing);
+                if (SpellCastContext.HealingHarm.Harms(HealedCreature, SpellToCast.CastSpell.RelativePath))
+                {
+                    continue;
+                }
+
+                if (Fight.Relations.IsHostile(SpellToCast.SpellUser, HealedCreature))
+                {
+                    ExpectedHealing -= GivenHealing;
+                }
+                else
+                {
+                    ExpectedHealing += GivenHealing;
+                }
+            }
+
+            return Math.Max(0, ExpectedHealing);
         }
 
         // What a spell that strengthens Strikes adds to those of the creature it helps: the holder of the weapon it is cast on, its user when it has no target, or the
@@ -179,6 +267,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.AIActionPreview.ExpectedAddedStrikeDamage = Turns * AddedDamage;
         }
 
+        // What a mark on a foe, as the prey of a hunter, adds to the Strikes of its user against it. One that only helps other rolls is worth a little, for an action its user
+        // has no better use for. The one that marks the foe already adds nothing.
+        private static void PreviewMarkAI(LifeSimCharacterParams Params, Skirmish Fight, ActiveSpell PreviewSpell, PlayerCharacter SpellUser, PlayerCharacter MarkedFoe)
+        {
+            if (SpellUser.ActiveSpells.HasCastAt(PreviewSpell.CastSpell.RelativePath, MarkedFoe))
+            {
+                return;
+            }
+
+            int AddedDamage = 0;
+            Weapon StrikeWeapon = SpellStrikeEstimate.GetAIStrongestAttack(Fight, SpellUser, OverworldEncounter.GetEncounterStrikeWeapon(SpellUser), MarkedFoe);
+            if (StrikeWeapon != null)
+            {
+                AddedDamage = Math.Min(2, PreviewSpell.RoundsLeft) * SpellStrikeEstimate.GetAIMarkTurnDamage(Fight, PreviewSpell, SpellUser, StrikeWeapon, MarkedFoe);
+            }
+
+            Params.AIActionPreview.ExpectedAddedStrikeDamage = Math.Max(1, FlatCheckAI.ScaleAIEstimate(Fight, SpellUser, MarkedFoe, AddedDamage));
+        }
+
+        // What the casts its user shares with an ally, as its prey, add to the Strikes of a turn of the ally against the foe they are worth the most against.
+        private static void PreviewShareAI(LifeSimCharacterParams Params, Skirmish Fight, SpellCastShare GivenShare, PlayerCharacter SpellUser, PlayerCharacter SharingAlly)
+        {
+            CastShare PreviewShare = new CastShare(SpellUser, GivenShare.SpellPath, GivenShare.TraitPaths, null, GivenShare.StartClock(SharingAlly, SpellUser, Fight));
+            int BestDamage = 0;
+            foreach (PlayerCharacter Combatant in new List<PlayerCharacter>(Fight.Bodies))
+            {
+                if (Combatant.CurrentHP <= 0 || !Fight.Relations.IsHostile(SpellUser, Combatant) || !SpellUser.ActiveSpells.HasCastAt(GivenShare.SpellPath, Combatant))
+                {
+                    continue;
+                }
+
+                Weapon StrikeWeapon = SpellStrikeEstimate.GetAIStrongestAttack(Fight, SharingAlly, OverworldEncounter.GetEncounterStrikeWeapon(SharingAlly), Combatant);
+                if (StrikeWeapon != null)
+                {
+                    int AddedDamage = SpellStrikeEstimate.GetAISharedTurnDamage(Fight, PreviewShare, SharingAlly, StrikeWeapon, Combatant);
+                    BestDamage = Math.Max(BestDamage, FlatCheckAI.ScaleAIEstimate(Fight, SharingAlly, Combatant, AddedDamage));
+                }
+            }
+
+            Params.AIActionPreview.ExpectedAddedStrikeDamage = Math.Max(Params.AIActionPreview.ExpectedAddedStrikeDamage, BestDamage);
+        }
+
         private static PlayerCharacter GetNearestAIFoe(Skirmish Fight, PlayerCharacter Striker)
         {
             PlayerCharacter NearestFoe = null;
@@ -194,13 +324,89 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return NearestFoe;
         }
 
-        private static void PreviewMeleeStrikeAI(LifeSimCharacterParams Params, OverworldEncounter Encounter, PlayerCharacter SpellUser, PlayerCharacter AimTarget, ActiveSpell PreviewSpell)
+        // The Strikes come with the cast: each is worth its own damage, with what the spell adds to it and to the later ones, and what the spell deals besides, to the
+        // creature struck or to those in its area, comes on top. A spell that would hurt a creature that isn't hostile in its area is worth nothing.
+        private static void PreviewStrikesAI(LifeSimCharacterParams Params, OverworldEncounter Encounter, CastableSpell SpellToCast, LifeSimSpellCastContext SpellCastContext,
+            PlayerCharacter AimTarget, int AverageDamage)
         {
-            Weapon Attack = SpellOutcomeRules.GetMeleeStrikeAttack(SpellUser);
-            int StrikeDamage = WeaponStrikeEstimate.GetAverageHitDamage(SpellUser, Attack, 0)
-                + SpellStrikeEstimate.GetAIAddedTurnDamage(Encounter.Fight, PreviewSpell, SpellUser, Attack, AimTarget);
-            Params.AIActionPreview.ExpectedHostileTargetCount = 1;
-            Params.AIActionPreview.ExpectedDamage = FlatCheckAI.ScaleAIEstimate(Encounter.Fight, SpellUser, AimTarget, StrikeDamage);
+            Skirmish Fight = Encounter.Fight;
+            PlayerCharacter SpellUser = SpellToCast.SpellUser;
+            bool HasArea = CastableSpell.HasArea(SpellCastContext.Area);
+            int ExpectedDamage = 0;
+            List<PlayerCharacter> ListStruckCreature = new List<PlayerCharacter>();
+            foreach (SpellStrikeRules MadeStrikeRules in SpellCastContext.ListStrike)
+            {
+                List<PlayerCharacter> ListStrikeTarget = SpellStrikeTargets.GetTargets(SpellToCast, SpellCastContext, MadeStrikeRules, AimTarget, ListStruckCreature);
+                if (ListStrikeTarget.Count == 0)
+                {
+                    // Its user can move to one first.
+                    PlayerCharacter ApproachedFoe = SpellApproachAI.GetApproachedFoeAI(SpellUser, AimTarget, SpellCastContext);
+                    if (ApproachedFoe == null || ListStruckCreature.Contains(ApproachedFoe))
+                    {
+                        continue;
+                    }
+
+                    ListStrikeTarget.Add(ApproachedFoe);
+                }
+
+                SpellStrikeTargets.PutWeakestFirst(ListStrikeTarget);
+                int StruckCount = 1;
+                if (MadeStrikeRules.StrikesEveryTarget())
+                {
+                    StruckCount = ListStrikeTarget.Count;
+                }
+
+                for (int T = 0; T < StruckCount; T++)
+                {
+                    PlayerCharacter StruckCreature = ListStrikeTarget[T];
+                    if (!Fight.Relations.IsHostile(SpellUser, StruckCreature))
+                    {
+                        // A Strike made against every creature in an area would hit an ally.
+                        return;
+                    }
+
+                    int StrikeDamage = GetAIStrikeDamage(Fight, SpellUser, SpellCastContext, MadeStrikeRules, StruckCreature);
+                    if (!HasArea)
+                    {
+                        StrikeDamage += AverageDamage;
+                    }
+
+                    ExpectedDamage += FlatCheckAI.ScaleAIEstimate(Fight, SpellUser, StruckCreature, StrikeDamage);
+                    ListStruckCreature.Add(StruckCreature);
+                }
+            }
+
+            if (ListStruckCreature.Count == 0)
+            {
+                return;
+            }
+
+            if (HasArea)
+            {
+                List<PlayerCharacter> ListAimTarget = new List<PlayerCharacter>();
+                ListAimTarget.Add(AimTarget);
+                foreach (PlayerCharacter AffectedCreature in SpellToCast.GetAffectedCreatures(Fight, ListAimTarget, SpellCastContext))
+                {
+                    if (!Fight.Relations.IsHostile(SpellUser, AffectedCreature))
+                    {
+                        return;
+                    }
+
+                    ExpectedDamage += AverageDamage;
+                }
+            }
+
+            Params.AIActionPreview.ExpectedHostileTargetCount = ListStruckCreature.Count;
+            Params.AIActionPreview.ExpectedDamage = ExpectedDamage;
+        }
+
+        // What one of those Strikes deals when it hits, with what the spell adds to it.
+        private static int GetAIStrikeDamage(Skirmish Fight, PlayerCharacter SpellUser, LifeSimSpellCastContext SpellCastContext, SpellStrikeRules MadeStrikeRules, PlayerCharacter StruckCreature)
+        {
+            Weapon Attack = MadeStrikeRules.GetAttack(SpellUser, SpellCastContext.LastingSpell);
+            return WeaponStrikeEstimate.GetAverageHitDamage(SpellUser, Attack, 0)
+                + SpellStrikeEstimate.GetAIMadeStrikeAddedDamage(Fight, new SpellStrike(SpellCastContext, MadeStrikeRules, null), SpellUser, Attack, StruckCreature)
+                + SpellStrikeEstimate.GetAIAddedTurnDamage(Fight, SpellCastContext.LastingSpell, SpellUser, Attack, StruckCreature);
         }
 
         // A spell whose zone moves as it is cast acts on the hostiles the best move reaches, and is worth nothing when it reaches as many creatures the AI spares.
@@ -238,7 +444,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             bool LeavesNothing;
-            Params.AIActionPreview.ExpectedDamage = Section.Barrier.GetDamageTaken(Section.Section, DicAverageByType, SpellCastContext.Outcome.IgnoredHardness, out LeavesNothing);
+            Params.AIActionPreview.ExpectedDamage = Section.Barrier.GetDamageTaken(Section.Section, DicAverageByType, SpellCastContext.Outcome.IgnoredHardness, 0, out LeavesNothing);
         }
 
         // A barrier keeps the damage of the hostiles it stops from the spell user this round. One whose zone hurts the creatures standing on it, as a wall of fire,
@@ -302,16 +508,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter Hostile in Fight.Bodies)
             {
-                Weapon HostileWeapon = OverworldEncounter.GetEncounterStrikeWeapon(Hostile);
-                if (Hostile.CurrentHP <= 0 || HostileWeapon == null || !Fight.Relations.IsHostile(Hostile, Creature) || !EncounterAwareness.CanTarget(Fight, Hostile, Creature)
-                    || Hostile.ActiveSpells.SeesInvisible())
+                int IncomingDamage = SpellSelfHelpAI.GetAIIncomingDamage(Encounter, Hostile, Creature);
+                if (IncomingDamage > 0 && !Hostile.ActiveSpells.SeesInvisible())
                 {
-                    continue;
-                }
-
-                if (CombatFrame.Distance(Hostile, Creature) <= Encounter.GetStrikeReachUnits(Hostile, Creature, HostileWeapon) + PracticeMath.StrideUnits(Hostile))
-                {
-                    int IncomingDamage = 2 * WeaponStrikeEstimate.GetAverageHitDamage(Hostile, HostileWeapon, 0);
                     DamageAvoided += FlatCheckAI.ScaleAIEstimate(Fight, Hostile, Creature, IncomingDamage) - IncomingDamage / 2;
                 }
             }

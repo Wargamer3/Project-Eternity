@@ -13,6 +13,8 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
         private const uint SoundScheduleTable = 0x8283b838;
         private const uint SoundFadeTable = 0x8283b998;
         private const uint EnglishDialogueTable = 0x8284d788;
+        private const uint SharedVoiceTable = 0x8283bb98;
+        private const int SharedVoiceLength = 6;
         private const int ContinuedSceneNumber = 49;
         private const int FirstContinuationSceneNumber = 83;
         private const int LastContinuationSceneNumber = 87;
@@ -58,8 +60,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
 
                 PortraitId = ReadTag(Page, "^B", PortraitId);
                 ExpressionId = ReadTag(Page, "^F", ExpressionId);
-                string VoiceStem = FormattableString.Invariant($"ev{SceneNumber:D2}s{MessageNumber:D2}m{P + 1:D2}");
-                string VoicePath = GetWavePath(VoiceDirectory, VoiceStem);
+                string VoicePath = GetWavePath(VoiceDirectory, GetVoiceStem(SceneNumber, MessageNumber, P + 1));
 
                 SceneDialoguePage DialoguePage = new SceneDialoguePage
                 {
@@ -84,6 +85,25 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             }
 
             return Dialogue;
+        }
+
+        /// <summary>
+        /// The voice file of a dialogue page. Some scenes repeat the lines of another one and share its voices.
+        /// </summary>
+        public string GetVoiceStem(int SceneNumber, int MessageNumber, int PageNumber)
+        {
+            int VoiceOffset = Convert.ToInt32(SharedVoiceTable - ImageBase);
+            while (ArrayImageByte[VoiceOffset] != 0)
+            {
+                if (ArrayImageByte[VoiceOffset] == SceneNumber && ArrayImageByte[VoiceOffset + 1] == MessageNumber && ArrayImageByte[VoiceOffset + 2] == PageNumber)
+                {
+                    return FormattableString.Invariant($"ev{ArrayImageByte[VoiceOffset + 3]:D2}s{ArrayImageByte[VoiceOffset + 4]:D2}m{ArrayImageByte[VoiceOffset + 5]:D2}");
+                }
+
+                VoiceOffset += SharedVoiceLength;
+            }
+
+            return FormattableString.Invariant($"ev{SceneNumber:D2}s{MessageNumber:D2}m{PageNumber:D2}");
         }
 
         public static string GetStoryAudioDirectory()

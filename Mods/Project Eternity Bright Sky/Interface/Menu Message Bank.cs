@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// message number and the word where its text starts after the table, then the texts as 16-bit codes. A code below 0xF000 is a glyph of the
     /// message font, 0xFF00 starts a new line, 0xFF02 is a space and 0xFF01 ends the text; of the codes that put values in the text, the item's
     /// name (0xFAF9, 0xFBFE), a second name (0xFBFD) and two numbers (0xFBFA, 0xFBF9) keep their places (ActionCommandWindow.NamePlace and the others there),
-    /// the rest is left out.
+    /// the rest is left out. The floors' messages also keep the keys of the buttons they name; the menus write theirs themselves.
     /// </summary>
     public class MenuMessageBank
     {
@@ -24,10 +24,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int SecondNameCode = 0xFBFD;
         private const int EventSecondNameCode = 0xFAF8;
         private const int ThirdNameCode = 0xFAF7;
+        private const int EventThirdNameCode = 0xFBFC;
         private const int SecondNumberCode = 0xFBF9;
+        private const int ThirdNumberCode = 0xFBF8;
         private const int NoticeCode = 0xFD1A;
 
         private readonly Dictionary<int, string> DicTextByNumber;
+        private readonly bool IsButtonNamed;
 
         /// <summary>
         /// The messages that start with the exclamation mark of the game's advice, which their texts leave out.
@@ -37,8 +40,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The texts of the message file at MessagePath, their glyphs read with Font. A missing file is added to ListLoadError.
         /// </summary>
-        public MenuMessageBank(string MessagePath, MessageFont Font, List<string> ListLoadError)
+        public MenuMessageBank(string MessagePath, MessageFont Font, bool IsButtonNamed, List<string> ListLoadError)
         {
+            this.IsButtonNamed = IsButtonNamed;
             DicTextByNumber = new Dictionary<int, string>();
             ListNoticeNumber = new List<int>();
             if (!File.Exists(MessagePath))
@@ -74,9 +78,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        private static string ReadText(byte[] ArrayData, int TextStart, int WordCount, MessageFont Font)
+        private string ReadText(byte[] ArrayData, int TextStart, int WordCount, MessageFont Font)
         {
             StringBuilder Text = new StringBuilder();
+            bool IsAfterButton = false;
             for (int W = TextStart; W < WordCount; ++W)
             {
                 int Code = GetWord(ArrayData, W);
@@ -85,9 +90,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
                 }
 
+                string ButtonKey = string.Empty;
+                if (IsButtonNamed)
+                {
+                    ButtonKey = ButtonKeys.GetKey(Code);
+                }
+
+                if (ButtonKey != string.Empty)
+                {
+                    AddSpaceAfterWord(Text);
+                    Text.Append(ButtonKey);
+                    IsAfterButton = true;
+                    continue;
+                }
+
                 if (Code < GlyphLimit)
                 {
-                    Text.Append(Font.GetGlyphText(Code));
+                    string Glyph = Font.GetGlyphText(Code);
+                    if (IsAfterButton && Glyph.Length > 0 && char.IsLetter(Glyph[0]))
+                    {
+                        AddSpaceAfterWord(Text);
+                    }
+
+                    Text.Append(Glyph);
                 }
                 else if (Code == NewLineCode)
                 {
@@ -105,7 +130,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     Text.Append(ActionCommandWindow.SecondNamePlace);
                 }
-                else if (Code == ThirdNameCode)
+                else if (Code == ThirdNameCode || Code == EventThirdNameCode)
                 {
                     Text.Append(ActionCommandWindow.ThirdNamePlace);
                 }
@@ -117,9 +142,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     Text.Append(ActionCommandWindow.SecondNumberPlace);
                 }
+                else if (Code == ThirdNumberCode)
+                {
+                    Text.Append(ActionCommandWindow.ThirdNumberPlace);
+                }
+
+                IsAfterButton = false;
             }
 
             return Text.ToString();
+        }
+
+        /// <summary>
+        /// The game's button pictures bring their own margins.
+        /// </summary>
+        private static void AddSpaceAfterWord(StringBuilder Text)
+        {
+            if (Text.Length > 0 && char.IsLetterOrDigit(Text[Text.Length - 1]))
+            {
+                Text.Append(' ');
+            }
         }
 
         private static int GetWord(byte[] ArrayData, int WordIndex)

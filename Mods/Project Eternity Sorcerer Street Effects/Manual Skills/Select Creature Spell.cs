@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly SpellActivationContext SpellContext;
 
         public ActionPanelSelectCreatureSpell(SorcererStreetMap Map, SpellActivationContext SpellContext, ManualSkill EnchantToAdd, List<TerrainSorcererStreet> ListTargetTerritory)
-            : base("Select Creature Spell", Map, SpellContext.SpellUser.IsPlayerControlled)
+            : base("Select Creature Spell", Map, !SpellContext.SpellUser.IsAIControlled())
         {
             this.SpellContext = SpellContext;
             this.EnchantToAdd = EnchantToAdd;
@@ -34,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void DoUpdate(GameTime gameTime)
         {
             Player SpellUser = SpellContext.SpellUser;
-            if (!SpellUser.IsPlayerControlled)
+            if (SpellUser.IsAIControlled())
             {
                 if (AIChose)
                 {

@@ -359,7 +359,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 g.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
                 g.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                SorcererStreetGltf.Draw(ActivePlayer.Inventory.Character.Character.GLTFModel, SorcererStreetGltf.Portrait(0.6f, X, Y), SorcererStreetGltf.PortraitProjection(-300, 300), Matrix.CreateScale(1f, 1f, -1f));
+                SorcererStreetGltf.Draw(ActivePlayer.Inventory.Character.Character.GLTFModel, SorcererStreetGltf.Portrait(0.6f, X, Y), SorcererStreetGltf.PortraitProjection(-300, 300), Matrix.Identity);
             }
             else if (ActivePlayer.Inventory.Character.Character.SpriteMap != null)
             {
@@ -419,16 +419,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             GameModeInfo GametypeCampaign = new GameModeInfo(CampaignGameInfo.ModeName, CampaignGameInfo.ModeDescription, GameModeInfo.CategoryPVE, true, null);
 
+            bool HasWonChapter = PlayerManager.ListLocalPlayer[0].Records.DicCampaignLevelInformation.Count > 0;
+            GameModeInfo GametypeArcade = new GameModeInfo(ArcadeGameInfo.ModeName, ArcadeGameInfo.ModeDescription, GameModeInfo.CategoryPVE, HasWonChapter, null);
+
             GameModeInfo GametypeDeathmatch = new GameModeInfo(DeathmatchGameInfo.ModeName, DeathmatchGameInfo.ModeDescription, GameModeInfo.CategoryPVP, true, null);
 
-            SelectedGametype = GametypeCampaign;
-            if (Room.GameMode == DeathmatchGameInfo.ModeName)
+            switch (Room.GameMode)
             {
-                SelectedGametype = GametypeDeathmatch;
+                case ArcadeGameInfo.ModeName:
+                    SelectedGametype = GametypeArcade;
+                    break;
+
+                case DeathmatchGameInfo.ModeName:
+                    SelectedGametype = GametypeDeathmatch;
+                    break;
+
+                default:
+                    SelectedGametype = GametypeCampaign;
+                    break;
             }
 
             ArrayGametypeCategory = new GametypeCategory[2];
-            ArrayGametypeCategory[0] = new GametypeCategory("PVE", new GameModeInfo[] { GametypeCampaign });
+            ArrayGametypeCategory[0] = new GametypeCategory("PVE", new GameModeInfo[] { GametypeCampaign, GametypeArcade });
             ArrayGametypeCategory[1] = new GametypeCategory("PVP", new GameModeInfo[]
             {
                 GametypeDeathmatch,

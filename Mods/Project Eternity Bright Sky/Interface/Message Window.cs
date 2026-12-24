@@ -16,6 +16,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int CornerWidth = 0x17;
         public const int CornerHeight = 0x19;
         public const int ShadowOffset = 5;
+        private const int BalloonHandReach = 8;
+        private const float BalloonHandTap = 12f;
+        private const float BalloonHandTicks = 20f;
 
         /// <summary>
         /// The floating window's pieces in the sheet: its frame and the inside it is filled with, side by side, and their points.
@@ -338,6 +341,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Rectangle ShadowPlace = new Rectangle(X + SwayX + ShadowOffset, Y + SwayY + ShadowOffset, HandSource.Width, HandSource.Height);
             g.Draw(Sheet, ShadowPlace, HandSource, BrightSkyInterface.GetColor(0, 0, 0, Alpha * 0x40 / 128));
             g.Draw(Sheet, new Rectangle(X + SwayX, Y + SwayY, HandSource.Width, HandSource.Height), HandSource, BrightSkyInterface.GetAlpha(Alpha));
+        }
+
+        /// <summary>
+        /// DrawSelectCursor in a balloon: the hand taps toward its line, without a shadow.
+        /// </summary>
+        public void DrawBalloonCursor(CustomSpriteBatch g, int X, int Y, int CursorTime, int Alpha)
+        {
+            if (Sheet == null)
+            {
+                return;
+            }
+
+            int TapX = BalloonHandReach - Math.Abs((int)(BalloonHandTap * (float)Math.Sin(MathHelper.Pi * CursorTime / BalloonHandTicks)));
+            g.Draw(Sheet, new Rectangle(X + TapX, Y, HandSource.Width, HandSource.Height), HandSource, BrightSkyInterface.GetAlpha(Alpha));
         }
 
         private void DrawPart(CustomSpriteBatch g, int Part, int X, int Y, int Width, int Height, Color PartColor)

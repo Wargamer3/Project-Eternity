@@ -15,6 +15,7 @@
     <ProjectReference Include="..\Rendering\Rendering.UWP.csproj"><Name>Rendering.UWP</Name></ProjectReference>
     <ProjectReference Include="..\Scene\Scene.UWP.csproj"><Name>Scene.UWP</Name></ProjectReference>
     <Compile Include="$(RuntimeSource)3D Timeline.cs"><Link>Shared\3D Timeline.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Talking 3D Timeline.cs"><Link>Shared\Talking 3D Timeline.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Model Node Track.cs"><Link>Shared\Model Node Track.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Model Material Track.cs"><Link>Shared\Model Material Track.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Textured Plane Timeline.cs"><Link>Shared\Textured Plane Timeline.cs</Link></Compile>

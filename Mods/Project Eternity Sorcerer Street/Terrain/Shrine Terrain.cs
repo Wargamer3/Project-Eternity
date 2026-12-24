@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        public override void PreloadContent(SorcererStreetMap Map, List<string> ListAnimationPath)
         {
             Map.ShrineEventDraw.PreloadEvents(Map, Map.TerrainHolder.ListTerrainType[TerrainTypeIndex], ListAnimationPath);
         }

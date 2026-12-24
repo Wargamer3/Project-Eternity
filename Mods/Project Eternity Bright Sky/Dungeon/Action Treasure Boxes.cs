@@ -169,6 +169,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// _GET_NEAR_TBOX_POS: the nearest box on the floor, opened or not, closer than Distance, or null.
+        /// </summary>
+        public ActionTreasureBox GetPlacedBox(Vector3 Position, float Distance)
+        {
+            ActionTreasureBox NearBox = null;
+            float Nearest = Distance;
+            foreach (ActionTreasureBox ActiveBox in ArrayBox)
+            {
+                float BoxDistance = Vector3.Distance(ActiveBox.Position, Position);
+                if (ActiveBox.State != ActionTreasureBox.States.None && BoxDistance < Nearest)
+                {
+                    Nearest = BoxDistance;
+                    NearBox = ActiveBox;
+                }
+            }
+
+            return NearBox;
+        }
+
+        /// <summary>
         /// CheckEvent: the nearest unopened box closer than Distance, or null.
         /// </summary>
         public ActionTreasureBox GetNearBox(Vector3 Position, float Distance)

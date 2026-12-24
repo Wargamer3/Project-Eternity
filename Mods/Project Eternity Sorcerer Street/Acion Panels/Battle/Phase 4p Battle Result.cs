@@ -84,6 +84,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return "returned to the hand";
             }
 
+            if (DepartedCreature.ExitDestination == SorcererStreetBattleContext.BattleExitDestinations.OpposingHand)
+            {
+                return "was charmed";
+            }
+
             return "was blown away";
         }
 

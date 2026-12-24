@@ -11,7 +11,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
     public partial class DeityEditor : BaseEditor
     {
-        private enum ItemSelectionChoices { Category,  };
+        private enum ItemSelectionChoices { Category, FavoredWeapon };
 
         private ItemSelectionChoices ItemSelectionChoice;
         private bool AllowEvents = true;
@@ -79,7 +79,13 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
             BW.Write(txtDivineAttribute.Text);
             BW.Write(txtDivineSkill.Text);
-            BW.Write(txtFavoredWeapon.Text);
+
+            string[] ArrayFavoredWeapon = txtFavoredWeapon.Text.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            BW.Write((byte)ArrayFavoredWeapon.Length);
+            foreach (string FavoredWeapon in ArrayFavoredWeapon)
+            {
+                BW.Write(FavoredWeapon);
+            }
 
             BW.Write((byte)lsDomains.Items.Count);
             for (int M = 0; M < lsDomains.Items.Count; ++M)
@@ -94,10 +100,9 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             }
 
             BW.Write((byte)lsClericSpells.Items.Count);
-            for (int M = 0; M < lsClericSpells.Items.Count; ++M)
+            foreach (DevoteeSpell ActiveSpell in lsClericSpells.Items)
             {
-                BW.Write(lsClericSpells.Items[M].ToString());
-                BW.Write(((CharacterCapability)lsClericSpells.Items[M]).LockedLevel);
+                ActiveSpell.Write(BW);
             }
 
             BW.Write((byte)lsUnlockables.Items.Count);
@@ -154,6 +159,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             }
             else
             {
+                rbPanthenon.Checked = true;
                 foreach (string PantheonMemberPath in LoadedDeity.ListPantheonMember)
                 {
                     lsPanthenonMembers.Items.Add(PantheonMemberPath);
@@ -162,7 +168,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
             txtDivineAttribute.Text = LoadedDeity.DevoteeBenefits.DivineAttributeRelativePath;
             txtDivineSkill.Text = LoadedDeity.DevoteeBenefits.DivineSkillRelativePath;
-            txtFavoredWeapon.Text = LoadedDeity.DevoteeBenefits.FavoriteWeapon;
+            txtFavoredWeapon.Text = string.Join("|", LoadedDeity.DevoteeBenefits.ListFavoriteWeapon);
 
             foreach (string DomainPath in LoadedDeity.DevoteeBenefits.ListDomainRelativePath)
             {
@@ -171,12 +177,12 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
             foreach (string AlternateDomainPath in LoadedDeity.DevoteeBenefits.ListAlternateDomainRelativePath)
             {
-                lsDomains.Items.Add(AlternateDomainPath);
+                lsAlternateDomains.Items.Add(AlternateDomainPath);
             }
 
-            foreach (CharacterCapability DevoteeSpell in LoadedDeity.DevoteeBenefits.ListSpell)
+            foreach (DevoteeSpell ActiveSpell in LoadedDeity.DevoteeBenefits.ListSpell)
             {
-                lsClericSpells.Items.Add(DevoteeSpell);
+                lsClericSpells.Items.Add(ActiveSpell);
             }
 
             foreach (Unlockable ActiveUnlockable in LoadedDeity.DevoteeBenefits.ListUnlockable)
@@ -390,6 +396,12 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimCharacterDeityCategories));
         }
 
+        private void btnSetFavoredWeapon_Click(object sender, EventArgs e)
+        {
+            ItemSelectionChoice = ItemSelectionChoices.FavoredWeapon;
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimWeapons));
+        }
+
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
@@ -405,6 +417,16 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                     case ItemSelectionChoices.Category:
                         Name = Items[I].Substring(0, Items[I].Length - 5).Substring(34);
                         txtCategory.Text = Name;
+                        break;
+
+                    case ItemSelectionChoices.FavoredWeapon:
+                        Name = Items[I].Substring(0, Items[I].Length - 4).Substring(25);
+                        if (txtFavoredWeapon.Text.Length > 0)
+                        {
+                            Name = txtFavoredWeapon.Text + "|" + Name;
+                        }
+
+                        txtFavoredWeapon.Text = Name;
                         break;
                 }
             }

@@ -180,6 +180,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return System.Math.Abs(Along) <= HalfW + Reach + 0.01f && System.Math.Abs(Across) <= HalfL + Reach + 0.01f;
             }
 
+            if (Card.Approach == ApproachSide.Back)
+            {
+                Across = -Across;
+            }
+
             float Spread = Card.SpreadTiles * Tile;
             if (System.Math.Abs(Along) > HalfW + Spread + 0.01f)
             {

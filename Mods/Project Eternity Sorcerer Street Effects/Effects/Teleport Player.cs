@@ -71,12 +71,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SorcererStreetBattleContext Context = Params.GlobalContext;
             SpellActivationContext SpellContext = Context.SpellContext;
-            if (SpellContext != null && _Destination != Destinations.Castle && SpellContext.Target != SpellContext.SpellUser)
+            if (SpellContext != null && !CanTransportOtherPlayer() && SpellContext.Target != SpellContext.SpellUser)
             {
                 return false;
             }
 
             return GetDestinations(Params.Map, Context.SelfCreature.Owner).Count > 0;
+        }
+
+        private bool CanTransportOtherPlayer()
+        {
+            return _Destination == Destinations.Castle || _Destination == Destinations.RandomLand;
         }
 
         public override bool PreviewForAI()
@@ -89,7 +94,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AIEffectPreview Preview = Params.AIEffectPreview;
             Player TargetPlayer = Preview.SpellContext.Target;
             Player SpellUser = Preview.SpellContext.SpellUser;
-            if (_Destination != Destinations.Castle && TargetPlayer != SpellUser)
+            if (!CanTransportOtherPlayer() && TargetPlayer != SpellUser)
             {
                 return false;
             }
@@ -142,7 +147,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             List<TerrainSorcererStreet> ListDestination = new List<TerrainSorcererStreet>();
             if (_Destination == Destinations.Castle)
             {
-                TerrainSorcererStreet Castle = CastleTerrain.FindCastle(Map);
+                TerrainSorcererStreet Castle = CastleTerrain.FindStartingCastle(Map);
                 if (Castle != null)
                 {
                     ListDestination.Add(Castle);
@@ -246,7 +251,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return Type == TerrainSorcererStreet.AirElement;
 
                 case Destinations.Special:
-                    return Terrain is CastleTerrain || Terrain is TowerTerrain || Terrain is ShrineTerrain || Terrain is TempleTerrain || Terrain is FortuneTellerTerrain;
+                    return Terrain is CastleTerrain || Terrain is TowerTerrain || Terrain is ShrineTerrain || Terrain is TempleTerrain || Terrain is FortuneTellerTerrain || Terrain is CardShopTerrain;
 
                 case Destinations.Vacant:
                     return Terrain is ElementalTerrain && Terrain.PlayerOwner == null && Terrain.DefendingCreature == null;
@@ -261,7 +266,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetMap Map = Params.Map;
             Player TransportedPlayer = LocalContext.SelfCreature.Owner;
             SpellActivationContext SpellContext = LocalContext.SpellContext;
-            if (SpellContext != null && _Destination != Destinations.Castle && TransportedPlayer != SpellContext.SpellUser)
+            if (SpellContext != null && !CanTransportOtherPlayer() && TransportedPlayer != SpellContext.SpellUser)
             {
                 return null;
             }

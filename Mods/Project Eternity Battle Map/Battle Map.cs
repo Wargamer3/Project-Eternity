@@ -792,6 +792,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public override void Unload()
         {
             MapRenderTarget.Dispose();
+            SoundSystem.ReleaseSound(sndConfirm);
+            SoundSystem.ReleaseSound(sndDeny);
+            SoundSystem.ReleaseSound(sndSelection);
+            SoundSystem.ReleaseSound(sndCancel);
 
             foreach (InteractiveProp PresetProp in DicInteractiveProp.Values)
             {

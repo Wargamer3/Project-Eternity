@@ -68,7 +68,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PreloadCards(SpellOwner.ListCardInHand);
         }
 
-        private void PreloadCards(IEnumerable<Card> ListCard)
+        public void PreloadCards(IEnumerable<Card> ListCard)
         {
             foreach (Card PreloadedCard in ListCard)
             {

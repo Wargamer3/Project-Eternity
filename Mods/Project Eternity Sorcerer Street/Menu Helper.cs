@@ -33,6 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private static Texture2D sprItemCard;
         private static Texture2D sprLandInformation;
         private static Texture2D sprMapInformation;
+        private static Texture2D sprGameInformation;
         private static Texture2D sprMenu;
         private static Texture2D sprSpellCard;
         private static Texture2D sprSupport;
@@ -95,6 +96,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             sprItemCard = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Item Card");
             sprLandInformation = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Land Information");
             sprMapInformation = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Map Information");
+            sprGameInformation = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Game Information");
             sprMenu = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Menu");
             sprSpellCard = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Spell Card");
             sprSupport = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Info/Support");
@@ -183,6 +185,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 case "Map Information":
                     return sprMapInformation;
+
+                case "Game Information":
+                    return sprGameInformation;
 
                 case "Menu":
                     return sprMenu;
@@ -428,6 +433,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static void DrawFingerIcon(CustomSpriteBatch g, Vector2 Position, float Scale)
         {
             g.Draw(sprFinger1, Position, null, Color.White, 0f, Vector2.Zero, Scale, SpriteEffects.None, 0f);
+        }
+
+        public static void DrawSeparator(CustomSpriteBatch g, Vector2 Position, int Width)
+        {
+            float Ratio = Constants.Height / 720f;
+            Rectangle SeparatorRectangle = new Rectangle(Convert.ToInt32(Position.X), Convert.ToInt32(Position.Y), Width, Convert.ToInt32(3 * Ratio));
+            g.Draw(GameScreen.sprPixel, SeparatorRectangle, Color.FromNonPremultiplied(170, 170, 170, 255));
         }
 
         public static void DrawIcon(CustomSpriteBatch g, Texture2D sprIcon, Vector2 Position)

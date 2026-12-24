@@ -139,7 +139,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StatusCode = 200;
-            return InventoryEditing.AddGear(GearOwner, Kind, GearPath, Count, SpellPath);
+            string Result;
+            InventoryEditing.AddGear(GearOwner, Kind, GearPath, Count, SpellPath, out Result);
+            return Result;
         }
 
         // weapon=|item=<name>&count=<n>, armor=1 or shield=1: takes the gear away. An item without count goes entirely.

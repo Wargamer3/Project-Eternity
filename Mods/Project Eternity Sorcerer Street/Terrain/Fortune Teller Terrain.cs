@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        public override void PreloadContent(SorcererStreetMap Map, List<string> ListAnimationPath)
         {
             ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(DrawAnimationName));
         }
@@ -23,20 +23,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (MovementRemaining <= 0)
             {
                 SorcererStreetAudio.PlayLandStop(Map, Map.ListPlayer[ActivePlayerIndex], this, MovementRemaining, false);
-                if (!Map.IsOnlineClient && Map.OnlineServer == null)
+                if (HasSpecialTerrainLimit(Map.ListPlayer[ActivePlayerIndex]))
                 {
-                    Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelFortuneTeller(Map, ActivePlayerIndex));
+                    ShowSpecialTerrainLimit(Map, ActivePlayerIndex, MovementRemaining);
+                }
+                else if (!Map.IsOnlineClient && Map.OnlineServer == null)
+                {
+                    Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelFortuneTeller(Map, ActivePlayerIndex, DrawAnimationName));
                 }
             }
         }
 
         private sealed class ActionPanelFortuneTeller : ActionPanelSpecialTerrainBookDrawChoice
         {
+            private readonly string RevealAnimationName;
             private readonly List<string> ListCardType;
 
-            public ActionPanelFortuneTeller(SorcererStreetMap Map, int ActivePlayerIndex)
+            public ActionPanelFortuneTeller(SorcererStreetMap Map, int ActivePlayerIndex, string RevealAnimationName)
                 : base(Map, ActivePlayerIndex, GetPrompt(Map.ListPlayer[ActivePlayerIndex]), "Don't Get a Fortune Told", 530, "Fortune Teller.mp3")
             {
+                this.RevealAnimationName = RevealAnimationName;
                 ListCardType = new List<string>();
                 AddCardType(CreatureCard.CreatureCardType);
                 AddCardType(ItemCard.ItemCardType);
@@ -127,7 +133,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Card DrawnCard = ActivePlayer.ListRemainingCardInDeck[CardIndex];
                 ActivePlayer.ListRemainingCardInDeck.RemoveAt(CardIndex);
                 ActivePlayer.ListCardInHand.Add(DrawnCard);
-                RevealDrawnCard(DrawnCard, "Fortune Teller Draw");
+                RevealDrawnCard(DrawnCard, RevealAnimationName);
                 return "Drew 1 card";
             }
 
@@ -139,7 +145,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             protected override ActionPanel Copy()
             {
-                return new ActionPanelFortuneTeller(Map, ActivePlayerIndex);
+                return new ActionPanelFortuneTeller(Map, ActivePlayerIndex, RevealAnimationName);
             }
         }
     }

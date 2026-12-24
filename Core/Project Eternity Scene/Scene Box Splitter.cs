@@ -249,11 +249,6 @@ namespace ProjectEternity.Core.Scene
                 SetBoxStart.Add(WaitFrame + 1);
             }
 
-            foreach (SceneSection Section in Timeline.ListSection)
-            {
-                SetBoxStart.Add(GetSectionStart(Section));
-            }
-
             foreach (int BoxStart in SetBoxStart)
             {
                 if (BoxStart > 0 && BoxStart < Timeline.FrameCount)
@@ -261,17 +256,6 @@ namespace ProjectEternity.Core.Scene
                     ListBoxStart.Add(BoxStart);
                 }
             }
-        }
-
-        // A cut made by hand on a frame that waits names what plays after it.
-        private int GetSectionStart(SceneSection Section)
-        {
-            if (SetWaitFrame.Contains(Section.Frame))
-            {
-                return Section.Frame + 1;
-            }
-
-            return Section.Frame;
         }
 
         private int GetBoxIndex(int Frame)
@@ -296,15 +280,6 @@ namespace ProjectEternity.Core.Scene
             // The boxes take the dialogues.
             List<SceneDialogue> ListCopiedDialogue = new List<SceneDialogue>(CopiedTimeline.ListDialogue);
             AddBoxes(CopiedTimeline, BoxedTimeline);
-            foreach (SceneSection Section in Timeline.ListSection)
-            {
-                int SectionStart = GetSectionStart(Section);
-                if (SectionStart >= 0 && SectionStart < Timeline.FrameCount)
-                {
-                    BoxedTimeline.ListBox[GetBoxIndex(SectionStart)].Name = Section.Name;
-                }
-            }
-
             for (int D = 0; D < Timeline.ListDialogue.Count; D++)
             {
                 SplitAnswers(Timeline.ListDialogue[D], ListCopiedDialogue[D]);

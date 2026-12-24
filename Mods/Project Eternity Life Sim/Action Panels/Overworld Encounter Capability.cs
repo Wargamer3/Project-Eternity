@@ -6,21 +6,26 @@ using ProjectEternity.Core.Online;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// A line of the encounter menu for a capability whose effect acts or opens its own panels when activated.
+    /// A line of the encounter menu for a capability whose effect acts or opens its own panels when activated. One that can't be used now is grayed out, and its card
+    /// starts with why.
     /// </summary>
     public sealed class ActionPanelOverworldEncounterCapability : OverworldEncounterPanel
     {
         private readonly ActionPanelOverworldEncounter EncounterMenu;
         private readonly CharacterCapability Capability;
         private readonly ActionEffect MenuEffect;
+        // Empty for a capability that can be used.
+        private readonly string UnavailableReason;
 
         public ActionPanelOverworldEncounterCapability(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Panels, OverworldEncounter Encounter, PlayerCharacter Character,
-            ActionPanelOverworldEncounter EncounterMenu, CharacterCapability Capability, ActionEffect MenuEffect)
+            ActionPanelOverworldEncounter EncounterMenu, CharacterCapability Capability, ActionEffect MenuEffect, string UnavailableReason)
             : base("OverworldEncounterCapability", Owner, MapManager, Panels, Encounter, Character)
         {
             this.EncounterMenu = EncounterMenu;
             this.Capability = Capability;
             this.MenuEffect = MenuEffect;
+            this.UnavailableReason = UnavailableReason;
+            IsEnabled = UnavailableReason.Length == 0;
         }
 
         /// <summary>
@@ -55,7 +60,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override ActionPanel Copy()
         {
-            return new ActionPanelOverworldEncounterCapability(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterMenu, Capability, MenuEffect);
+            return new ActionPanelOverworldEncounterCapability(Owner, MapManager, ListActionMenuChoice, Encounter, Character, EncounterMenu, Capability, MenuEffect,
+                UnavailableReason);
         }
 
         // The capability's cost after discounts, its traits and its description, for the bottom of the turn menu.
@@ -63,12 +69,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             int ActionCost = Character.Combat.GetDiscountedActionCost(Capability);
             EncounterChoiceCard.Costs Cost = EncounterChoiceCard.Costs.Actions;
-            if (ActionCost == 0)
+            if (Character.Combat.CostsReaction(Capability))
+            {
+                Cost = EncounterChoiceCard.Costs.Reaction;
+            }
+            else if (ActionCost == 0)
             {
                 Cost = EncounterChoiceCard.Costs.Free;
             }
 
-            return new EncounterChoiceCard(Cost, ActionCost, string.Empty, string.Empty, EncounterChoiceCard.JoinTraits(Capability.ListTraits), Capability.Description);
+            CreatureAction.Kinds ActionKind = Character.Combat.GetActionKind(Capability);
+            CreatureAction CardAction = new CreatureAction(Encounter.Fight, Character, ActionKind, CreatureAction.Scopes.Whole, Capability, null);
+            string Description = ConditionRules.GetFlatCheckWarning(CardAction) + Capability.Description;
+            if (UnavailableReason.Length > 0)
+            {
+                Description = UnavailableReason + " " + Description;
+            }
+
+            return new EncounterChoiceCard(Cost, ActionCost, string.Empty, string.Empty, EncounterChoiceCard.JoinTraits(Capability.ListTraits), Description);
         }
 
         public override string ToString()

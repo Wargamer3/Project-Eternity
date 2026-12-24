@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override void TakeEffect()
         {
-            EncounterPointOut.InformAllies(Fight, User, Capability, Target);
+            EncounterPointOut.InformAllies(Fight, User, Capability.Name, Target);
         }
     }
 }

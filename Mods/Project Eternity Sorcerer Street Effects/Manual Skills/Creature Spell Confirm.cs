@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!SpellUser.IsPlayerControlled)
+            if (SpellUser.IsAIControlled())
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
                 if (AITimer >= 0.5)

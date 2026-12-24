@@ -96,8 +96,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BattleCreatureInfo AbilityOpponent = Context.OpponentCreature;
             SorcererStreetBattleContext.EffectActivationPhases AbilityPhase = Context.EffectActivationPhase;
             TerrainSorcererStreet AbilityTerritory = Context.ActiveTerrain;
+            if (InBattle && IsReflectedScrollEffect(Activation))
+            {
+                Context.SetCreatures(AbilityOpponent, AbilityOwner);
+            }
+
             Activation.Activate(Skill.Name);
             SetAbilityTarget(AbilityOwner, AbilityOpponent, AbilityPhase, AbilityTerritory);
+        }
+
+        private bool IsReflectedScrollEffect(BaseSkillActivation Activation)
+        {
+            if (!ActivationHasRequirement(Activation, ActionPanelBattleAttackDamagePhase.ScrollHitRequirementName))
+            {
+                return false;
+            }
+
+            CardAbilities ScrollUserAbilities = Context.SelfCreature.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle);
+            return Context.OpponentCreature.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle).ReflectsAttack(ScrollUserAbilities);
         }
 
         private void SetAbilityTarget(BattleCreatureInfo AbilityOwner, BattleCreatureInfo AbilityOpponent, SorcererStreetBattleContext.EffectActivationPhases AbilityPhase,
@@ -231,7 +247,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
+                Context.BoostTerritory = BoostCreatureTerritory;
                 Dictionary<BaseAutomaticSkill, List<BaseSkillActivation>> DicSkillActivation = BoostCreatureTerritory.DefendingCreature.GetAvailableActivation(RequirementName);
+                Context.BoostTerritory = null;
                 if (DicSkillActivation.Count > 0)
                 {
                     ListSkillActivation.Add(new SkillActivationContext(DicSkillActivation, null, false, RequirementName));

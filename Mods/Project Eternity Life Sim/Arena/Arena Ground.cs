@@ -8,8 +8,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public static Vector3 GetWorldPosition(PlayerCharacter Body)
         {
-            Vector3 Shift = ChunkOrigin.Shift(Body.SharedMapContex.CurrentMapInfo);
-            return new Vector3(Body.Position.X + Shift.X, Body.Position.Y + Shift.Z, Body.Position.Z);
+            return GetWorldPosition(Body.SharedMapContex.CurrentMapInfo, Body.Position);
+        }
+
+        // The point of the chunk in the world.
+        public static Vector3 GetWorldPosition(MapInfo Chunk, Vector3 LocalPosition)
+        {
+            Vector3 Shift = ChunkOrigin.Shift(Chunk);
+            return new Vector3(LocalPosition.X + Shift.X, LocalPosition.Y + Shift.Z, LocalPosition.Z);
         }
 
         // The chunk under the world point, loaded if needed, and the point on its ground in the chunk's coordinates.

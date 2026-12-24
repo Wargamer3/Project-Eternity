@@ -7,13 +7,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // a change to the degree, the reactor taking the outcome in the creature's place or sharing it, a prediction of the result, and less damage from the effect.
     public sealed class SaveReaction
     {
-        public enum DegreeChanges : byte { None, OneDegreeBetter, Extreme }
+        public enum DegreeChanges : byte { None, OneDegreeBetter, Extreme, BetterSuccess }
 
         public readonly string Name;
         public readonly PlayerCharacter Reactor;
         // The creatures the reaction reaches: the creature saving, and the ones an effect adds, as the reactor's allies the effect also targets.
         public readonly List<PlayerCharacter> ListCreature;
         public int StatusBonus;
+        public int StatusPenalty;
         public int CircumstanceBonus;
         // A fortune effect: no other fortune applies to the save, and the save's reroll can't be one.
         public bool IsFortune;
@@ -27,7 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasCheck;
         public int CheckNatural;
         public int CheckModifier;
-        // Extreme: a success becomes a critical success, and a failure a critical failure that nothing improves.
+        // Extreme: a success becomes a critical success, and a failure a critical failure that nothing improves. BetterSuccess: only the success changes.
         public DegreeChanges DegreeChange;
         // The reactor takes the outcome of the creature's save in its place, without its own defenses (TakesOutcome), or takes the same outcome as well (SharesOutcome).
         public bool TakesOutcome;

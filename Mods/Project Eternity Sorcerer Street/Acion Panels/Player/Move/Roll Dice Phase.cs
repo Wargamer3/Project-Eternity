@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -22,6 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int MinimumDiceValue;
         private int MaximumDiceValue;
         private int ForcedDiceValue;
+        private int DiceCount;
 
         private double AnimationTimer;
         private double AITimer;
@@ -47,12 +49,59 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void OnSelect()
         {
             Player.PlayerAbilities Abilities = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            GetDiceRange(Map, Abilities, out MinimumDiceValue, out MaximumDiceValue);
+            GetDieRange(Map, Abilities, out MinimumDiceValue, out MaximumDiceValue);
+            DiceCount = Abilities.DiceCount;
             ForcedDiceValue = Abilities.DiceValue;
             VisibleDiceValue = NextDiceValue();
         }
 
         public static void GetDiceRange(SorcererStreetMap Map, Player.PlayerAbilities Abilities, out int MinimumRoll, out int MaximumRoll)
+        {
+            GetDieRange(Map, Abilities, out MinimumRoll, out MaximumRoll);
+            if (Abilities.DiceValue < 0)
+            {
+                MinimumRoll *= Abilities.DiceCount;
+                MaximumRoll *= Abilities.DiceCount;
+            }
+        }
+
+        /// <summary>
+        /// Number of ways the player's dice can give the roll.
+        /// </summary>
+        public static int GetRollCombinationCount(SorcererStreetMap Map, Player.PlayerAbilities Abilities, int Roll)
+        {
+            GetDieRange(Map, Abilities, out int MinimumDieValue, out int MaximumDieValue);
+            int DiceCount = Abilities.DiceCount;
+            if (Abilities.DiceValue >= 0)
+            {
+                DiceCount = 1;
+            }
+
+            return GetRollCombinationCount(Roll, DiceCount, MinimumDieValue, MaximumDieValue);
+        }
+
+        private static int GetRollCombinationCount(int Roll, int DiceCount, int MinimumDieValue, int MaximumDieValue)
+        {
+            if (DiceCount == 0)
+            {
+                if (Roll == 0)
+                {
+                    return 1;
+                }
+
+                return 0;
+            }
+
+            int CombinationCount = 0;
+            for (int V = MinimumDieValue; V <= MaximumDieValue; V++)
+            {
+                CombinationCount += GetRollCombinationCount(Roll - V, DiceCount - 1, MinimumDieValue, MaximumDieValue);
+            }
+
+            return CombinationCount;
+        }
+
+        private static void GetDieRange(SorcererStreetMap Map, Player.PlayerAbilities Abilities, out int MinimumRoll, out int MaximumRoll)
         {
             if (Abilities.DiceValue >= 0)
             {
@@ -84,14 +133,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 return ForcedDiceValue;
             }
-            return Random.Next(MinimumDiceValue, MaximumDiceValue + 1);
+            int DiceTotal = 0;
+            for (int D = 0; D < DiceCount; D++)
+            {
+                DiceTotal += Random.Next(MinimumDiceValue, MaximumDiceValue + 1);
+            }
+
+            return DiceTotal;
         }
 
         public override void DoUpdate(GameTime gameTime)
         {
             AITimer += gameTime.ElapsedGameTime.TotalSeconds;
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 if (AITimer > 2)
                 {
@@ -193,16 +248,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             EnchantHelper.StartNextMoveLifetimes(ActivePlayer, ActivePlayerIndex);
             Player ReleasedPlayer = ShrinePlayerEnchantment.ReleaseImprisonedPlayers(Map, VisibleDiceValue);
+            List<string> ListRewardMessage = GiveRollRewards();
             RemoveFromPanelList(this);
-            ActionPanelSorcererStreet Movement = GetMovementPanel();
-            if (ReleasedPlayer != null && Map.Content != null && !Map.IsServer)
+            ActionPanelSorcererStreet NextPanel = GetMovementPanel();
+            if (Map.Content != null && !Map.IsServer)
             {
-                AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, ActivePlayerIndex, "The effect of Imprisonment on\n" + ReleasedPlayer.Name + " ended", Movement));
+                foreach (string RewardMessage in ListRewardMessage)
+                {
+                    NextPanel = new ActionPanelSystemMessage(Map, ActivePlayerIndex, RewardMessage, NextPanel);
+                }
+
+                if (ReleasedPlayer != null)
+                {
+                    NextPanel = new ActionPanelSystemMessage(Map, ActivePlayerIndex, "The effect of Imprisonment on\n" + ReleasedPlayer.Name + " ended", NextPanel);
+                }
             }
-            else
+
+            AddToPanelListAndSelect(NextPanel);
+        }
+
+        private List<string> GiveRollRewards()
+        {
+            List<string> ListRewardMessage = new List<string>();
+            foreach (Player RewardedPlayer in Map.ListPlayer)
             {
-                AddToPanelListAndSelect(Movement);
+                Player.PlayerAbilities Abilities = RewardedPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+                if (RewardedPlayer.TeamIndex < 0 || Abilities.RollReward == 0 || VisibleDiceValue < Abilities.RewardedRollMinimum || VisibleDiceValue > Abilities.RewardedRollMaximum)
+                {
+                    continue;
+                }
+
+                RewardedPlayer.Gold += Abilities.RollReward;
+                ListRewardMessage.Add(RewardedPlayer.Name + " gained " + Abilities.RollReward + "G");
             }
+
+            Map.UpdateTotalMagic();
+            return ListRewardMessage;
         }
 
         private ActionPanelSorcererStreet GetMovementPanel()

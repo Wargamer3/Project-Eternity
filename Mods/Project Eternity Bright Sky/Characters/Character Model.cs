@@ -128,7 +128,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// Each material's name: the picture it wears, sometimes followed by @ and a draw mode (e101a01@unlit).
         /// </summary>
-        private readonly string[] ArrayMaterialName;
+        public readonly string[] ArrayMaterialName;
         private readonly Dictionary<int, ModelMaterialSample> DicColorSample;
 
         /// <summary>
@@ -150,7 +150,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly CharacterCloths Cloths;
         private readonly Vector3[] ArrayWorldLightDirection;
         private bool IsLit;
-        private Dictionary<int, Texture2D> DicMaterialTexture;
+        private IReadOnlyDictionary<int, Texture2D> DicMaterialTexture;
 
         /// <summary>
         /// The box of every mesh at the glTF's rest pose, which the item menu scales to its lens (MenuAdjustPolygonScale).
@@ -162,6 +162,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// on the glTF camera's yfov), or null.
         /// </summary>
         private readonly List<ICurveSampler<float>> ListFieldOfViewCurve;
+
+        /// <summary>
+        /// The engine's model under it, for a scene of the scene editor.
+        /// </summary>
+        public IPosedModel PosedModel
+        {
+            get
+            {
+                return Model;
+            }
+        }
+
+        /// <summary>
+        /// The same for the preview of the scene editor, which draws it too.
+        /// </summary>
+        public Animated3DModel PreviewModel
+        {
+            get
+            {
+                return Model;
+            }
+        }
 
         public int MotionCount
         {
@@ -177,7 +199,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// which BrightSkyModelMetadata reads for the engine.
         /// </summary>
         public CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath)
-            : this(g, Content, ModelPath, new List<string>(), 0, false)
+            : this(g, Content, ModelPath, new List<ModelRoot>(), 0, false, new List<CostumePiece>())
         {
         }
 
@@ -185,7 +207,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// IsBlendAdded: the parts blended by their alpha add their colour instead, for a model the game draws under its own GS_ALPHA.
         /// </summary>
         public CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath, bool IsBlendAdded)
-            : this(g, Content, ModelPath, new List<string>(), 0, IsBlendAdded)
+            : this(g, Content, ModelPath, new List<ModelRoot>(), 0, IsBlendAdded, new List<CostumePiece>())
         {
         }
 
@@ -193,18 +215,46 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The model with the motions of other exports of it, each from FirstAddedMotion, after its own.
         /// </summary>
         public CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath, List<string> ListMotionPath, int FirstAddedMotion)
-            : this(g, Content, ModelPath, ListMotionPath, FirstAddedMotion, false)
+            : this(g, Content, ModelPath, LoadMotions(ListMotionPath), FirstAddedMotion, false, new List<CostumePiece>())
         {
         }
 
-        private CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath, List<string> ListMotionPath, int FirstAddedMotion, bool IsBlendAdded)
+        /// <summary>
+        /// The model with the motions of other exports of it, wearing the pieces of ListPiece in place of its own clothes.
+        /// </summary>
+        public CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath, List<string> ListMotionPath, int FirstAddedMotion,
+            List<CostumePiece> ListPiece)
+            : this(g, Content, ModelPath, LoadMotions(ListMotionPath), FirstAddedMotion, false, ListPiece)
+        {
+        }
+
+        /// <summary>
+        /// The same with the exports of the motions already read, for a character that changes clothes often.
+        /// </summary>
+        public CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath, List<ModelRoot> ListMotionRoot, int FirstAddedMotion,
+            List<CostumePiece> ListPiece)
+            : this(g, Content, ModelPath, ListMotionRoot, FirstAddedMotion, false, ListPiece)
+        {
+        }
+
+        private CharacterModel(GraphicsDevice g, ContentManager Content, string ModelPath, List<ModelRoot> ListMotionRoot, int FirstAddedMotion, bool IsBlendAdded,
+            List<CostumePiece> ListPiece)
         {
             // The character loads keep the frames' S code (SetAttr's masks leave program_option), such as the forest vines' tree and the
             // church scene's e208ex2: those frames draw their front faces only.
-            ModelRoot Root = MapFrameCodes.Load(ModelPath);
-            foreach (string MotionPath in ListMotionPath)
+            ModelRoot Root;
+            if (ListPiece.Count > 0)
             {
-                ModelMotions.Add(Root, MapFrameCodes.Load(MotionPath), FirstAddedMotion);
+                Root = DressedModel.Load(ModelPath, ListPiece);
+            }
+            else
+            {
+                Root = MapFrameCodes.Load(ModelPath);
+            }
+
+            foreach (ModelRoot MotionRoot in ListMotionRoot)
+            {
+                ModelMotions.Add(Root, MotionRoot, FirstAddedMotion);
             }
 
             if (IsBlendAdded)
@@ -422,6 +472,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 SubtractiveInversion = new ScreenInversion(g);
             }
+        }
+
+        private static List<ModelRoot> LoadMotions(List<string> ListMotionPath)
+        {
+            List<ModelRoot> ListMotionRoot = new List<ModelRoot>();
+            foreach (string MotionPath in ListMotionPath)
+            {
+                ListMotionRoot.Add(MapFrameCodes.Load(MotionPath));
+            }
+
+            return ListMotionRoot;
         }
 
         private static void AddNodeMaterials(Node ActiveNode, List<int> ListMaterialIndex)
@@ -663,6 +724,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListBlendSample.Add(new Animated3DModel.AnimationPoseSample(Model.AnimationNames[FromMotion], GetClampedSeconds(FromMotion, FromSeconds), 1f));
             ListBlendSample.Add(new Animated3DModel.AnimationPoseSample(Model.AnimationNames[ToMotion], GetClampedSeconds(ToMotion, ToSeconds), Weight));
             Model.SetAnimationPoseSequence(ListBlendSample);
+        }
+
+        /// <summary>
+        /// Shows the pose of an edited scene: each step blends into the ones before it. Without a step, the pose of the file.
+        /// </summary>
+        public void PoseSequence(List<EditedScenePose> ListPose)
+        {
+            ListBlendSample.Clear();
+            foreach (EditedScenePose ActivePose in ListPose)
+            {
+                if (ActivePose.Motion >= 0 && ActivePose.Motion < ListMotionDuration.Count)
+                {
+                    ListBlendSample.Add(new Animated3DModel.AnimationPoseSample(Model.AnimationNames[ActivePose.Motion],
+                        GetClampedSeconds(ActivePose.Motion, ActivePose.Seconds), ActivePose.Weight));
+                }
+            }
+
+            if (ListBlendSample.Count > 1)
+            {
+                Model.SetAnimationPoseSequence(ListBlendSample);
+            }
+            else if (ListBlendSample.Count == 1)
+            {
+                Model.PlayAnimation(ListBlendSample[0].Clip);
+                Model.SetAnimationSeconds(ListBlendSample[0].Seconds);
+            }
+            else
+            {
+                Model.StopAnimation();
+                Model.SetAnimationSeconds(0d);
+            }
         }
 
         private float GetClampedSeconds(int Motion, float Seconds)
@@ -1087,12 +1179,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The node's matrix in the model's space as the file has it, before any motion.
+        /// </summary>
+        public Matrix GetRestNodeMatrix(int NodeIndex)
+        {
+            System.Numerics.Matrix4x4 RestMatrix = ArrayRestLocal[NodeIndex];
+            for (int N = ArrayParentIndex[NodeIndex]; N >= 0; N = ArrayParentIndex[N])
+            {
+                RestMatrix *= ArrayRestLocal[N];
+            }
+
+            return ShadowMesh.ToXna(RestMatrix);
+        }
+
+        /// <summary>
         /// The materials that wear the picture, whatever their draw mode.
         /// </summary>
         public List<int> GetPictureMaterials(string PictureName)
         {
+            return GetPictureMaterials(ArrayMaterialName, PictureName);
+        }
+
+        public static List<int> GetPictureMaterials(string[] ArrayMaterialName, string PictureName)
+        {
             List<int> ListMaterialIndex = new List<int>();
-            for (int M = 0; M < MaterialCount; ++M)
+            for (int M = 0; M < ArrayMaterialName.Length; ++M)
             {
                 if (ArrayMaterialName[M] == PictureName || ArrayMaterialName[M].StartsWith(PictureName + "@"))
                 {
@@ -1106,7 +1217,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// Textures drawn in place of the materials' own until the next call; null gives them back. The caller keeps them.
         /// </summary>
-        public void SetMaterialTextures(Dictionary<int, Texture2D> DicTexture)
+        public void SetMaterialTextures(IReadOnlyDictionary<int, Texture2D> DicTexture)
         {
             DicMaterialTexture = DicTexture;
             Model.SetMaterialTextures(DicTexture);
@@ -1204,6 +1315,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 return Cloths != null;
             }
+        }
+
+        /// <summary>
+        /// Draws the cloths alone, for the preview of the scene editor, which poses and draws the model itself: with the lights Lighting comes from,
+        /// and without those of the materials the scene hides.
+        /// </summary>
+        public void DrawClothsAlone(GraphicsDevice g, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, Matrix World, float Opacity,
+            SceneLighting Lighting, DungeonLighting WorldLighting, Dictionary<int, ModelMaterialSample> DicSceneSample, bool IsAdded)
+        {
+            Dictionary<int, ModelMaterialSample> DicSceneHiddenSample = new Dictionary<int, ModelMaterialSample>();
+            foreach (KeyValuePair<int, ModelMaterialSample> ActiveSample in DicSceneSample)
+            {
+                if (ActiveSample.Value.ReplaceOpacity && ActiveSample.Value.Opacity <= 0f)
+                {
+                    DicSceneHiddenSample.Add(ActiveSample.Key, ActiveSample.Value);
+                }
+            }
+
+            DicHiddenSample = DicSceneHiddenSample;
+            for (int L = 0; L < DungeonLighting.LightCount; ++L)
+            {
+                ArrayWorldLightDirection[L] = WorldLighting.ArrayLightDirection[L];
+            }
+
+            DrawCloths(g, ModelEffect, View, Projection, World, Opacity, Lighting, IsAdded);
         }
 
         /// <summary>

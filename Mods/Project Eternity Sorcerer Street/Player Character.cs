@@ -184,6 +184,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int SmallHandSkipPercent = 50;
         private const int MinimumHandForSpells = 3;
         private const int SymbolSaleGoldReserveMultiplier = 20;
+        private const int CardPurchaseGoldPercent = 20;
+        private const int CardPurchasePercentByImportance = 5;
         private static readonly int[] ArraySymbolPurchaseMinimumGold = new int[] { 1100, 1000, 900, 800, 700, 600, 500, 0 };
         private static readonly int[] ArraySymbolPurchasePercent = new int[] { 25, 25, 50, 50, 75, 75, 100, 100 };
         private static readonly int[] ArraySymbolPurchaseCount = new int[] { 10, 15, 20, 25, 30, 35, 40, 45, 50 };
@@ -563,6 +565,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int GetSymbolSaleCount()
         {
             return ArraySymbolSaleCount[SymbolSell - 2];
+        }
+
+        public bool IsWillingToBuyCard(Card SoldCard, int Gold)
+        {
+            if (SoldCard.MagicCost > Gold * CardPurchaseGoldPercent / 100 || Gold - SoldCard.MagicCost < GetGoldReserve())
+            {
+                return false;
+            }
+
+            return RandomHelper.Next(100) < GetCardImportance(SoldCard.CardType) * CardPurchasePercentByImportance;
+        }
+
+        private int GetCardImportance(string CardType)
+        {
+            switch (CardType)
+            {
+                case CreatureCard.CreatureCardType:
+                    return CreatureCardsImportance;
+
+                case ItemCard.ItemCardType:
+                    return ItemCardsImportance;
+
+                default:
+                    return SpellCardsImportance;
+            }
         }
 
         public int GetTerritoryCommandWeight(byte CommandSetting)

@@ -142,7 +142,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private Card ChooseItemForAI(SorcererStreetBattleContext Battle, BattleCreatureInfo ItemUser)
         {
-            List<Card> ListItem = GetItemChoices(ItemUser.Owner, ItemUser.Creature, Battle);
+            CreatureCard DefendingCreature = Battle.DefenderCreature.Creature;
+            List<Card> ListItem = GetItemChoices(ItemUser.Owner, ItemUser.Creature, DefendingCreature, Battle);
             if (ListItem.Count == 1)
             {
                 return null;
@@ -153,12 +154,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ChoosingForInvader)
             {
                 BattleCreatureInfo Defender = Battle.DefenderCreature;
-                List<Card> ListDefenderItem = GetItemChoices(Defender.Owner, Defender.Creature, Battle);
+                List<Card> ListDefenderItem = GetItemChoices(Defender.Owner, Defender.Creature, DefendingCreature, Battle);
                 return Forecast.ChooseItem(ListItem, ListDefenderItem, true).Item;
             }
 
             BattleCreatureInfo Invader = Battle.InvaderCreature;
-            List<Card> ListInvaderItem = GetItemChoices(Invader.Owner, Invader.Creature, Battle);
+            List<Card> ListInvaderItem = GetItemChoices(Invader.Owner, Invader.Creature, DefendingCreature, Battle);
             if (Forecast.IsLandLostWithoutDefenseItemAI(ListInvaderItem) && IsDefenseItemSkippedAI(Battle, ItemUser))
             {
                 return null;
@@ -186,7 +187,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return RandomHelper.Next(100) > ArrayOffElementDefensePercent[Math.Clamp(Convert.ToInt32(DefendElement), 1, 9) - 1];
         }
 
-        public static List<Card> GetItemChoices(Player Owner, CreatureCard Creature, SorcererStreetBattleContext Battle)
+        public static List<Card> GetItemChoices(Player Owner, CreatureCard Creature, CreatureCard Defender, SorcererStreetBattleContext Battle)
         {
             List<Card> ListItem = new List<Card>
             {
@@ -194,7 +195,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             };
             foreach (Card HandCard in Owner.ListCardInHand)
             {
-                if (HandCard != Creature && Owner.CanEquipBattleItem(Creature, HandCard, Battle))
+                if (HandCard != Creature && Owner.CanEquipBattleItem(Creature, HandCard, Defender, Battle))
                 {
                     ListItem.Add(HandCard);
                 }

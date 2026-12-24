@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public enum AttackTypes { NonScrolls, Scrolls, Penetrate, All, Neutral, Fire, Water, Earth, Air }
 
         private const string PanelName = "BattleAttackDamagePhase";
+        public const string ScrollHitRequirementName = "Sorcerer Street Scroll Attack Hits";
 
         private readonly BattleCreatureInfo Attacker;
         private readonly BattleCreatureInfo Defender;
@@ -180,7 +181,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Attacker.DamageWasCritical = false;
             }
 
-            if (!IsScrollAttack)
+            bool IgnoresProtection = AttackerAbilities.IgnoresAttackProtection && !IsScrollAttack;
+            if (!IsScrollAttack && !IgnoresProtection)
             {
                 foreach (DamageNeutralization ActiveNeutralization in DefenderAbilities.ListNeutralization)
                 {
@@ -207,7 +209,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             Attacker.DamageWasPenetrating = !IsScrollAttack && IsPenetratingAttack && FinalDamage + NeutralizedDamage > 0;
 
-            if ((IsScrollAttack && DefenderAbilities.NeutralizesAttackType(AttackTypes.Scrolls)) || (IsPenetratingAttack && DefenderAbilities.NeutralizesAttackType(AttackTypes.Penetrate)))
+            if ((IsScrollAttack && DefenderAbilities.NeutralizesAttackType(AttackTypes.Scrolls))
+                || (IsPenetratingAttack && !IgnoresProtection && DefenderAbilities.NeutralizesAttackType(AttackTypes.Penetrate)))
             {
                 Attacker.DamageReceived = 0;
                 Attacker.DamageNeutralizedByOpponent = FinalDamage;
@@ -268,6 +271,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             int FinalDamage = Defender.DamageReceived;
             CardAbilities AttackerAbilities = Attacker.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle);
+            if (AttackerAbilities.IgnoresAttackProtection && !AttackerAbilities.ScrollAttack)
+            {
+                return;
+            }
+
             CardAbilities DefenderAbilities = Defender.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Battle);
             double ReflectedValue = 0;
             foreach (DamageReflection ActiveReflection in DefenderAbilities.ListReflection)

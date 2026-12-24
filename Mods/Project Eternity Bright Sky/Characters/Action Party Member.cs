@@ -34,6 +34,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public OwnedWeapon HeldLegs;
         public OwnedWeapon HeldBody;
+
+        /// <summary>
+        /// CHARA_EQUIP_HEAD, _FEET and _CLOTHES: the items Max or Monica wears, by CostumePiece.Kinds; 0 for the others.
+        /// </summary>
+        public readonly int[] ArrayWornItem;
         public int HP;
 
         /// <summary>
@@ -106,6 +111,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HeldSubWeapon = null;
             HeldLegs = null;
             HeldBody = null;
+            ArrayWornItem = CostumePiece.GetStartingItems(Character.Number);
             HP = Character.MaximumHP;
             MaximumHPBonus = 0;
             DefenseBonus = 0;

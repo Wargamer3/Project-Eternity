@@ -16,7 +16,7 @@ namespace ProjectEternity.Core.Scene
         private readonly List<string> ListFinishedSound;
         // Sound effects and voices decoded once when their scene loads; each play gets its own channel of them. Music streams instead.
         private readonly Dictionary<string, FMODSound> DicLoadedSoundByPath;
-        // The mouth movements of the voices heard in scenes where a model has mouth textures; null for a voice whose samples can't be read.
+        // The mouth movements of the voices heard with a portrait, or in scenes where a model has mouth textures; null for a voice whose samples can't be read.
         private readonly Dictionary<string, VoiceMouthMovement> DicMouthMovementByVoice;
         private FMODSound PlayingMusic;
         private FMODSound PreviousMusic;
@@ -54,7 +54,7 @@ namespace ProjectEternity.Core.Scene
                     foreach (SceneDialoguePage DialoguePage in DialogueCue.ListPage)
                     {
                         GetLoadedSound(DialoguePage.VoicePath);
-                        if (Scene.ListMouthTexture.Count > 0)
+                        if (Scene.ListMouthTexture.Count > 0 || Scene.ListWorldModel.Count > 0 || DialoguePage.PortraitAnimationPath.Length > 0)
                         {
                             GetMouthMovement(DialoguePage.VoicePath);
                         }

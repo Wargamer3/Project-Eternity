@@ -18,7 +18,7 @@ namespace ProjectEternity
     {
         private enum MenuChoices { Normal, SuperTreeWar, Intermission, MultiplayerClassic, MultiplayerLobby, MultiplayerLobbyOffline,
             WorldMap, Conquest, SorcererStreet, SorcererStreetLobby, Racing, SuperTank, TripleThunderOnline, TripleThunderOffline,
-            LifeSimOffline, BrightSky, BrightSky2 };
+            LifeSimOffline, BrightSky, BrightSky2, InitialRealityXIII };
 
         private int SelectedChoice = 0;
 
@@ -48,14 +48,14 @@ namespace ProjectEternity
                 sndSelection.Play();
 
                 if (SelectedChoice == -1)
-                    SelectedChoice = 16;
+                    SelectedChoice = 17;
             }
             else if (InputHelper.InputDownPressed())
             {
                 SelectedChoice++;
                 sndSelection.Play();
 
-                if (SelectedChoice > 16)
+                if (SelectedChoice > 17)
                     SelectedChoice = 0;
             }
             else if (InputHelper.InputConfirmPressed())
@@ -259,6 +259,16 @@ namespace ProjectEternity
                     case MenuChoices.BrightSky2:
                         PushScreen(new GameScreens.BrightSkyScreen.BrightSky2Screen());
                         break;
+
+                    case MenuChoices.InitialRealityXIII:
+                        Constants.Width = 1920;
+                        Constants.Height = 1080;
+                        Constants.ScreenSize = 0;
+                        Constants.graphics.PreferredBackBufferWidth = Constants.Width;
+                        Constants.graphics.PreferredBackBufferHeight = Constants.Height;
+                        Constants.graphics.ApplyChanges();
+                        PushScreen(new GameScreens.InitialRealityXIIIScreen.SceneMenuScreen());
+                        break;
                 }
             }
             else if (InputHelper.InputCancelPressed())
@@ -291,6 +301,7 @@ namespace ProjectEternity
             TextHelper.DrawText(g, "Life Sim Offline", new Vector2(50, 50 + LineHeight * 14), Color.White);
             TextHelper.DrawText(g, "Bright Sky", new Vector2(50, 50 + LineHeight * 15), Color.White);
             TextHelper.DrawText(g, "Bright Sky 2", new Vector2(50, 50 + LineHeight * 16), Color.White);
+            TextHelper.DrawText(g, "Initial Reality XIII", new Vector2(50, 50 + LineHeight * 17), Color.White);
 
             g.Draw(sprPixel, new Rectangle(50, 50 + SelectedChoice * LineHeight, Constants.Width - 100, LineHeight), Color.FromNonPremultiplied(255, 255, 255, 127));
         }

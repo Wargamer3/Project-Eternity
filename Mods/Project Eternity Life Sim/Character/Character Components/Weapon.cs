@@ -16,6 +16,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public enum WeaponGroups { Sword, Firearm, Brawling, Bow, Club, Axe, Bomb, Crossbow, Dart, Flail, Hammer, Knife, Pick, Polearm, Shield, Sling, Spear }
 
         public readonly string RelativePath = string.Empty;
+        // The weapon it has the shape of, as one with a shifting rune, relative to Life Sim/Weapons. Empty in its own shape.
+        public readonly string ShapePath = string.Empty;
+        // The ordinary weapon it is made from, as the longsword that a smoking sword is, relative to Life Sim/Weapons. Empty for one that is a type of its own.
+        public string BaseWeaponPath = string.Empty;
         public string Name;
         public string Description;
         public WeaponVisual Visual;
@@ -54,6 +58,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Its holder is quickened, with an extra action that only Strikes with the weapon.
         public bool GivesQuickenedStrike;
         public float MaximumStrikeRangeFeet;
+        // How clumsy the weapon makes the creature that wields it, as one built for a larger creature. 0 for a weapon that doesn't.
+        public int WielderClumsiness;
         public bool IgnoresCover;
         public bool IgnoresConcealment;
         public int DamageAmount;
@@ -72,6 +78,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string[] ArrayCapabilityPath;
         // The other use of a combination weapon, once something asked for it.
         private Weapon OtherUse;
+        // The same weapon in the first shape it had, null for one that never changed.
+        private Weapon FirstShape;
         private bool HasReadGroupVisual;
         private WeaponVisual GroupVisual;
 
@@ -117,6 +125,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Range = BR.ReadString();
             Reload = BR.ReadByte();
             Material = BR.ReadString();
+            BaseWeaponPath = BR.ReadString();
         
             float ParsedRange;
             if (float.TryParse(Range, NumberStyles.Float, CultureInfo.InvariantCulture, out ParsedRange) && ParsedRange > 0f)
@@ -141,6 +150,72 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Visual = WeaponVisual.Read(BR);
         }
 
+        // The weapon in the shape of another one. An empty path gives it its own shape.
+        public Weapon(string WeaponPath, string ShapePath, ContentManager Content)
+            : this(WeaponPath, Content)
+        {
+            this.ShapePath = ShapePath;
+            if (ShapePath.Length > 0)
+            {
+                TakeShape(new Weapon(ShapePath, Content));
+            }
+        }
+
+        // It keeps its material, its capabilities and the traits that do not come from its shape, as its runes.
+        private void TakeShape(Weapon Shape)
+        {
+            Name += " (" + Shape.Name + ")";
+            BaseWeaponPath = Shape.GetBaseWeaponPath();
+            Damage = Shape.Damage;
+            Bulk = Shape.Bulk;
+            HandType = Shape.HandType;
+            WeaponType = Shape.WeaponType;
+            WeaponCategory = Shape.WeaponCategory;
+            WeaponGroup = Shape.WeaponGroup;
+            Range = Shape.Range;
+            NearRange = Shape.NearRange;
+            FarRange = Shape.FarRange;
+            Reload = Shape.Reload;
+            Visual = Shape.Visual;
+
+            List<string> ListShapedTraitPath = new List<string>();
+            foreach (string ShapeTraitPath in Shape.ListTraitsRelativePath)
+            {
+                if (new Trait(ShapeTraitPath).IsInGroup(Trait.WeaponGroup))
+                {
+                    ListShapedTraitPath.Add(ShapeTraitPath);
+                }
+            }
+
+            foreach (string OwnTraitPath in ListTraitsRelativePath)
+            {
+                if (!new Trait(OwnTraitPath).IsInGroup(Trait.WeaponGroup))
+                {
+                    ListShapedTraitPath.Add(OwnTraitPath);
+                }
+            }
+
+            ListTraitsRelativePath = ListShapedTraitPath;
+        }
+
+        // The same weapon once it takes another shape, or its own again for an empty path.
+        public Weapon CreateShape(string NewShapePath)
+        {
+            Weapon ShapedWeapon = new Weapon(RelativePath, NewShapePath, null);
+            ShapedWeapon.FirstShape = GetFirstShape();
+            return ShapedWeapon;
+        }
+
+        private Weapon GetFirstShape()
+        {
+            if (FirstShape == null)
+            {
+                return this;
+            }
+
+            return FirstShape;
+        }
+
         public void EnsureTraits()
         {
             if (TraitsReady)
@@ -159,15 +234,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ListTraits != null)
             {
-                LifeSimWeaponPropertiesContext PropertiesContext = LifeSimCharacterParams.GlobalParams.WeaponPropertiesContext;
                 foreach (Trait ActiveTrait in ListTraits)
                 {
-                    foreach (BaseAutomaticSkill ActiveSkill in ActiveTrait.ListActiveSkill)
-                    {
-                        // Written before each skill: an effect can read the traits of another weapon.
-                        PropertiesContext.Weapon = this;
-                        ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.ApplyWeaponPropertiesRequirementName);
-                    }
+                    ApplyTraitProperties(ActiveTrait);
                 }
             }
 
@@ -177,6 +246,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             TraitsReady = true;
+        }
+
+        private void ApplyTraitProperties(Trait WeaponTrait)
+        {
+            LifeSimWeaponPropertiesContext PropertiesContext = LifeSimCharacterParams.GlobalParams.WeaponPropertiesContext;
+            foreach (BaseAutomaticSkill ActiveSkill in WeaponTrait.ListActiveSkill)
+            {
+                // Written before each skill: an effect can read the traits of another weapon.
+                PropertiesContext.Weapon = this;
+                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.ApplyWeaponPropertiesRequirementName);
+            }
+        }
+
+        // Gives a trait to a weapon already in use, for as long as it exists, as to the jaws of a rage.
+        public void AddTrait(string TraitPath)
+        {
+            EnsureTraits();
+            if (!HasTraitAsset(TraitPath))
+            {
+                Trait AddedTrait = new Trait(TraitPath);
+                ListTraitsRelativePath.Add(TraitPath);
+                ListTraits.Add(AddedTrait);
+                ApplyTraitProperties(AddedTrait);
+            }
         }
 
         // What it looks like in a hand, in the air and on the ground: its own model, or a common one of its group. Null for what has neither, as an attack of the body.
@@ -231,10 +324,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return OtherUse;
         }
 
-        // The very same weapon in the hand of its holder, whichever of its uses is ready.
+        // The very same weapon in the hand of its holder, whichever of its uses is ready and whichever shape it has.
         public bool IsSameObjectAs(Weapon OtherWeapon)
         {
-            return OtherWeapon == this || (OtherUse != null && OtherWeapon == OtherUse);
+            if (OtherWeapon == null)
+            {
+                return false;
+            }
+
+            return OtherWeapon == OtherUse || OtherWeapon.GetFirstShape() == GetFirstShape();
         }
 
         public void RefillShots()
@@ -286,10 +384,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ArrayCapabilityPath = ListCapabilityPath.ToArray();
         }
 
-        // Another copy of the same weapon, as each of a pair of twin blades. An attack without a file is of no type.
+        // The file of the ordinary weapon it counts as: the one it is made from or has the shape of, or else its own.
+        public string GetBaseWeaponPath()
+        {
+            if (BaseWeaponPath.Length > 0)
+            {
+                return BaseWeaponPath;
+            }
+
+            return RelativePath;
+        }
+
+        // Two weapons made from the same ordinary one, as each of a pair of twin blades, whatever their magic. An attack without a file is of no type.
         public bool IsSameTypeAs(Weapon OtherWeapon)
         {
-            return RelativePath.Length > 0 && string.Equals(RelativePath, OtherWeapon.RelativePath, StringComparison.OrdinalIgnoreCase);
+            return RelativePath.Length > 0 && string.Equals(GetBaseWeaponPath(), OtherWeapon.GetBaseWeaponPath(), StringComparison.OrdinalIgnoreCase);
         }
 
         // The traits of a weapon are read by EnsureTraits.

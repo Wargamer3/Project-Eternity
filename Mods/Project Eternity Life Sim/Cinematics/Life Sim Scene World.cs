@@ -66,8 +66,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Quaternion Rotation = Quaternion.CreateFromRotationMatrix(HeldCharacter.RotationMatrix);
             Vector3 Scale = new Vector3(HeldCharacter.Animation.BodyScale);
             CinematicWorldCharacter LentCharacter = new CinematicWorldCharacter(CharacterName, Hold.Body, Anchor.GetScenePosition(HeldCharacter), Rotation, Scale);
+            LentCharacter.SpeakerName = HeldCharacter.Name;
             DicHoldByCharacter.Add(LentCharacter, Hold);
             return LentCharacter;
+        }
+
+        // Everyone the scene holds.
+        public List<CinematicWorldCharacter> GetLentCharacters()
+        {
+            return new List<CinematicWorldCharacter>(DicHoldByCharacter.Keys);
         }
 
         public void Update(GameTime gameTime)
@@ -109,6 +116,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SceneHold Hold = DicHoldByCharacter[LentCharacter];
                 Anchor.PlaceCharacter(Hold, LentCharacter.Position, LentCharacter.Rotation, LentCharacter.Scale.X);
                 Hold.Opacity = LentCharacter.Opacity;
+                Hold.MouthShape = LentCharacter.MouthShape;
+                Hold.Expression = LentCharacter.Expression;
             }
         }
 
@@ -116,6 +125,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void TakeBack(List<CinematicWorldCharacter> ListLentCharacter)
         {
             PlaceCharacters(ListLentCharacter);
+            EndHolds();
+        }
+
+        // Gives the characters back to their own lives where the scene took them, as if it had never shown.
+        public void PutBack()
+        {
+            foreach (SceneHold Hold in DicHoldByCharacter.Values)
+            {
+                Hold.PlaceBack();
+            }
+
+            EndHolds();
+        }
+
+        private void EndHolds()
+        {
             foreach (SceneHold Hold in DicHoldByCharacter.Values)
             {
                 Hold.End();

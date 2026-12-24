@@ -4,7 +4,7 @@ using ProjectEternity.Core.Graphics;
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// The trash beside the player's board (CommonTrushDraw): lit while the hand is on it, its lid flapping when something is thrown in.
+    /// The trash beside the player's board (CommonTrushDraw): its lid open while the hand is on it, the can rocking when something is thrown in.
     /// </summary>
     public class TrashCan
     {
@@ -15,18 +15,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The pictures' places on the board's sheet, side by side.
         /// </summary>
-        private const int PointedAtU = 0x130;
-        private const int LiftedLidU = 0x160;
+        private const int OpenU = 0x130;
+        private const int LeaningLeftU = 0x160;
         private const int ClosedU = 0x190;
-        private const int OtherLidU = 0x1C0;
+        private const int LeaningRightU = 0x1C0;
 
         /// <summary>
-        /// The throw shows the lifted lid up to its frame 3 and from its frame 13, the other one from 7 to 9 and the closed can between them.
+        /// The can leans left up to its frame 3 and from its frame 13, right from 7 to 9, and stands straight between them.
         /// </summary>
-        private const int FirstLiftedEnd = 3;
-        private const int OtherLidStart = 7;
-        private const int OtherLidEnd = 9;
-        private const int SecondLiftedStart = 13;
+        private const int FirstLeftEnd = 3;
+        private const int RightStart = 7;
+        private const int RightEnd = 9;
+        private const int SecondLeftStart = 13;
         private const int LastFrame = 16;
 
         private readonly BrightSkyInterface Interface;
@@ -48,14 +48,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (IsThrowing)
             {
-                if (Frame <= FirstLiftedEnd || Frame >= SecondLiftedStart)
+                if (Frame <= FirstLeftEnd || Frame >= SecondLeftStart)
                 {
-                    return LiftedLidU;
+                    return LeaningLeftU;
                 }
 
-                if (Frame >= OtherLidStart && Frame <= OtherLidEnd)
+                if (Frame >= RightStart && Frame <= RightEnd)
                 {
-                    return OtherLidU;
+                    return LeaningRightU;
                 }
 
                 return ClosedU;
@@ -63,7 +63,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (IsPointedAt)
             {
-                return PointedAtU;
+                return OpenU;
             }
 
             return ClosedU;

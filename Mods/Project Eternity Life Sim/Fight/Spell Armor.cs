@@ -8,9 +8,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public readonly int ItemBonus;
         public readonly int DexterityCap;
+        // Its bonus adds up with the item bonus of what the wearer has on, as a thick hide under a jacket with runes.
+        public readonly bool AddsToWornArmor;
 
-        public SpellArmor(int ItemBonus, int DexterityCap)
+        public SpellArmor(int ItemBonus, int DexterityCap, bool AddsToWornArmor)
         {
+            this.AddsToWornArmor = AddsToWornArmor;
             this.ItemBonus = ItemBonus;
             this.DexterityCap = DexterityCap;
         }

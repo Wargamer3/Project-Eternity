@@ -35,15 +35,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Bonus;
         }
 
-        // The highest status penalty the reactions give the creature's save, as a predicted failure.
+        // The highest status penalty the reactions give the creature's save, a predicted failure included.
         public int GetStatusPenalty(PlayerCharacter Creature)
         {
             int Penalty = 0;
             foreach (SaveReaction UsedReaction in ListUsedReaction)
             {
-                if (UsedReaction.Reaches(Creature) && UsedReaction.PredictionSpell != null && !UsedReaction.PredictsSuccess)
+                if (UsedReaction.Reaches(Creature))
                 {
-                    Penalty = Math.Max(Penalty, UsedReaction.PredictionAmount);
+                    Penalty = Math.Max(Penalty, UsedReaction.StatusPenalty);
+                    if (UsedReaction.PredictionSpell != null && !UsedReaction.PredictsSuccess)
+                    {
+                        Penalty = Math.Max(Penalty, UsedReaction.PredictionAmount);
+                    }
                 }
             }
 
@@ -161,6 +165,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         Degree = StrikeDegree.CriticalFailure;
                         IsLocked = true;
+                    }
+                }
+                else if (UsedReaction.DegreeChange == SaveReaction.DegreeChanges.BetterSuccess)
+                {
+                    if (Degree == StrikeDegree.Success)
+                    {
+                        Degree = StrikeDegree.CriticalSuccess;
                     }
                 }
                 else if (UsedReaction.DegreeChange == SaveReaction.DegreeChanges.OneDegreeBetter)

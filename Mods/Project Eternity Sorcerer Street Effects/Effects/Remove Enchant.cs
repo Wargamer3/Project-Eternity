@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -10,6 +11,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const int MinimumBeneficiaryCount = 1;
         private const int StrictMinimumBeneficiaryCount = 2;
         private const int StrictEffectiveness = 7;
+
+        private bool _RemoveLandEnchants;
 
         public EnchantRemoveEnchantEffect()
             : base(Name, false)
@@ -23,10 +26,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            _RemoveLandEnchants = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(_RemoveLandEnchants);
         }
 
         public override bool CanActivate()
@@ -89,8 +94,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (LocalContext.SelfCreature.Creature != null)
             {
-                LocalContext.SelfCreature.Creature.Enchant = null;
-                LocalContext.SelfCreature.Creature.ClearAbilities();
+                CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, false, true);
+                Target.Enchant = null;
+                Target.ClearAbilities();
             }
             else
             {
@@ -98,18 +104,56 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 LocalContext.SelfCreature.Owner.ClearAbilities();
             }
 
+            if (_RemoveLandEnchants)
+            {
+                RemoveLandEnchantsFromBoard();
+            }
+
             return "Erase";
+        }
+
+        private void RemoveLandEnchantsFromBoard()
+        {
+            foreach (MapLayer ActiveLayer in Params.Map.LayerManager.ListLayer)
+            {
+                foreach (TerrainSorcererStreet EnchantedLand in ActiveLayer.ArrayTerrain)
+                {
+                    EnchantedLand.Enchant = null;
+                }
+            }
         }
 
         protected override BaseEffect DoCopy()
         {
             EnchantRemoveEnchantEffect NewEffect = new EnchantRemoveEnchantEffect(Params);
+            NewEffect._RemoveLandEnchants = _RemoveLandEnchants;
 
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            EnchantRemoveEnchantEffect SourceEffect = (EnchantRemoveEnchantEffect)Copy;
+            _RemoveLandEnchants = SourceEffect._RemoveLandEnchants;
         }
+
+        #region Properties
+
+        [Category("Effects")]
+        [Description("When enabled, the effect also ends the enchantments that wait on every land of the board.")]
+        [DefaultValue(false)]
+        public bool RemoveLandEnchants
+        {
+            get
+            {
+                return _RemoveLandEnchants;
+            }
+            set
+            {
+                _RemoveLandEnchants = value;
+            }
+        }
+
+        #endregion
     }
 }

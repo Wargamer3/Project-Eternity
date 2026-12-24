@@ -17,35 +17,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The Strike that just hit is known only until the character acts again: the maneuver keeps it for the shot it makes.
-        private OtherUseStrikeRules CreateManeuver(LandedStrike LastStrike)
+        private OtherUseStrikeRules CreateManeuver(StrikeContext LastStrike)
         {
-            return new OtherUseStrikeRules(LastStrike, LastStrike.StrikeWeapon.GetOtherUse(_OtherUsePath));
+            return new OtherUseStrikeRules(LastStrike, LastStrike.Attack.GetOtherUse(_OtherUsePath));
         }
 
         public override bool CanActivate(CharacterCapability Capability)
         {
             PlayerCharacter Striker = Params.Owner;
             OverworldEncounter Encounter = Striker.Combat.CombatEncounter;
-            LandedStrike LastStrike = Striker.Combat.LastLandedStrike;
-            if (Encounter == null || Striker.Combat.ActionsLeft < Capability.ActionCost || LastStrike == null || !LastStrike.StrikeWeapon.GivesCapability(Capability))
+            StrikeContext LastStrike = Striker.Combat.GetLandedMeleeStrike();
+            if (Encounter == null || Striker.Combat.ActionsLeft < Capability.ActionCost || LastStrike == null || !LastStrike.Attack.GivesCapability(Capability))
             {
                 return false;
             }
 
             OtherUseStrikeRules Maneuver = CreateManeuver(LastStrike);
-            return Maneuver.CanUse(Striker) && Encounter.IsManeuverTarget(Striker, LastStrike.StruckCreature, Maneuver);
+            return Maneuver.CanUse(Striker) && Encounter.IsManeuverTarget(Striker, LastStrike.Target, Maneuver);
         }
 
         public override void ActivateFromMenu(CharacterCapability Capability)
         {
             PlayerCharacter Striker = Params.Owner;
-            LandedStrike LastStrike = Striker.Combat.LastLandedStrike;
-            Striker.Combat.CombatEncounter.UseManeuver(Striker, Capability, CreateManeuver(LastStrike), LastStrike.StruckCreature, Capability.ActionCost);
+            StrikeContext LastStrike = Striker.Combat.GetLandedMeleeStrike();
+            Striker.Combat.CombatEncounter.UseManeuver(Striker, Capability, CreateManeuver(LastStrike), LastStrike.Target, Capability.ActionCost);
         }
 
         public override void ActivateAutomatedAction()
         {
-            EncounterManeuverAI.QueueAIManeuver(Params, CreateManeuver(Params.Owner.Combat.LastLandedStrike), Params.ActivationContext.ActivatedAction.ActionCost);
+            EncounterManeuverAI.QueueAIManeuver(Params, CreateManeuver(Params.Owner.Combat.GetLandedMeleeStrike()), Params.ActivationContext.ActivatedAction.ActionCost);
         }
 
         // The shot takes the place of one Strike with the weapon in hand: it is worth what it deals beyond that Strike.
@@ -54,13 +54,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Striker = Params.Owner;
             PlayerCharacter Target = Params.ActivationContext.Target;
             CharacterCapability Capability = Params.ActivationContext.ActivatedAction;
-            LandedStrike LastStrike = Striker.Combat.LastLandedStrike;
-            if (!CanActivate(Capability) || Target != LastStrike.StruckCreature)
+            StrikeContext LastStrike = Striker.Combat.GetLandedMeleeStrike();
+            if (!CanActivate(Capability) || Target != LastStrike.Target)
             {
                 return true;
             }
 
-            Weapon HeldUse = LastStrike.StrikeWeapon;
+            Weapon HeldUse = LastStrike.Attack;
             Weapon OtherUse = HeldUse.GetOtherUse(_OtherUsePath);
             int ActionsLeft = Striker.Combat.ActionsLeft;
             int StrikesBefore = StrikeValueAI.CountAITurnStrikes(Striker, Target, HeldUse, ActionsLeft);
@@ -91,10 +91,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private sealed class OtherUseStrikeRules : EncounterManeuver
         {
-            private readonly LandedStrike LastStrike;
+            private readonly StrikeContext LastStrike;
             private readonly Weapon OtherUse;
 
-            public OtherUseStrikeRules(LandedStrike LastStrike, Weapon OtherUse)
+            public OtherUseStrikeRules(StrikeContext LastStrike, Weapon OtherUse)
                 : base(true)
             {
                 this.LastStrike = LastStrike;
@@ -103,12 +103,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override bool CanUse(PlayerCharacter Character)
             {
-                return Character.Combat.IsHoldingWeapon(LastStrike.StrikeWeapon) && Character.Combat.AllowsStrike(OtherUse) && OtherUse.Load.IsReady();
+                return Character.Combat.IsHoldingWeapon(LastStrike.Attack) && Character.Combat.AllowsStrike(OtherUse) && OtherUse.Load.IsReady();
             }
 
             public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
             {
-                return Target == LastStrike.StruckCreature && Character.Combat.CombatEncounter.IsStrikeTarget(Character, Target, OtherUse);
+                return Target == LastStrike.Target && Character.Combat.CombatEncounter.IsStrikeTarget(Character, Target, OtherUse);
             }
 
             public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)

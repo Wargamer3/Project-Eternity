@@ -65,8 +65,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DamagePacket StrikeDamage = new DamagePacket();
             StrikeDamage.Count = _DiceCount;
             StrikeDamage.Faces = _DiceFaces;
+            if (_DiceFaces == 0)
+            {
+                StrikeDamage.Faces = Params.BattleContext.Roll.DiceFaces;
+            }
+
             StrikeDamage.Flat = _Flat;
             StrikeDamage.Type = _DamageType;
+            if (_DamageType.Length == 0)
+            {
+                StrikeDamage.Type = Params.BattleContext.Roll.DamageType;
+            }
+
             StrikeDamage.When = _When;
             StrikeDamage.ArcCreatureCount = _ArcCreatureCount;
             StrikeDamage.ArcRadiusFeet = _ArcRadiusFeet;
@@ -111,7 +121,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Damage")]
-        [Description("Type of the damage.")]
+        [Description("Type of the damage. Empty for the type of the Strike.")]
         [DefaultValue("Fire")]
         public string DamageType
         {
@@ -141,7 +151,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Damage")]
-        [Description("Faces of the dice.")]
+        [Description("Faces of the dice. 0 for the damage dice of the weapon.")]
         [DefaultValue(6)]
         public int DiceFaces
         {

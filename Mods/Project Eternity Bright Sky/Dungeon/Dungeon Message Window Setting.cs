@@ -112,7 +112,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return ArraySetting;
         }
 
-        private static GaijiTextStyle CreateBubbleStyle(int Width, int Height)
+        /// <summary>
+        /// The letters of a talk balloon: brown, without an edge.
+        /// </summary>
+        public static GaijiTextStyle CreateBubbleStyle(int Width, int Height)
         {
             return new GaijiTextStyle(Width, Height, false, false, GaijiTextStyle.Edges.None, GaijiFont.Brown);
         }

@@ -2901,7 +2901,7 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
         }
 
         [TestMethod]
-        public void TestRollDicePhaseGoingRight()
+        public void TestRollDicePhaseAsksForTheDirectionAtACrossroads()
         {
             SorcererStreetMap DummyMap = CreateDummyMap();
             Player DummyPlayer = DummyMap.ListAllPlayer[0];
@@ -2911,7 +2911,7 @@ namespace ProjectEternity.UnitTests.SorcererStreetTests
             DummyMap.ListActionMenuChoice.AddToPanelListAndSelect(RollDicePhase);
             RollDicePhase.RollDice();
 
-            Assert.IsInstanceOfType(DummyMap.ListActionMenuChoice.Last(), typeof(ActionPanelMovementPhase));
+            Assert.IsInstanceOfType(DummyMap.ListActionMenuChoice.Last(), typeof(ActionPanelChooseDirection));
         }
 
         [TestMethod]

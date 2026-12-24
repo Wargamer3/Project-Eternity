@@ -61,6 +61,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StrikeRoll Roll = CreateSaveRoll(SpellUser, ListSpellTraitPath, Save, SaveDifficulty, ListSaveDamage, ListSaveCondition);
             Roll.TakeSpellOutcome(Outcome);
             EncounterSpellSave SpellSave = new EncounterSpellSave(Field, SpellUser, Target, OpeningLine, SpellName, Roll, Natural);
+            if (EncounterAvoidableSave.CanAvoid(Field, Target, Outcome.ActionsToAvoidSave))
+            {
+                EncounterAvoidableSave AvoidableSave = new EncounterAvoidableSave(Field, Target, SpellSave, SpellName, Save, Outcome.ActionsToAvoidSave);
+                Field.StartSequence(AvoidableSave, SpellUser);
+                return AvoidableSave;
+            }
+
             Field.StartSequence(SpellSave, SpellUser);
             return SpellSave;
         }
@@ -186,7 +193,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// Casts a spell that deals its damage without an attack roll or a save, such as Force Barrage. Each damage type is rolled and resisted once,
         /// once the creatures of the fight were asked about it (EncounterAutomaticDamage).
         /// </summary>
-        public EncounterSequence CastAutomaticDamage(PlayerCharacter SpellUser, PlayerCharacter Target, string SpellName, CombatLogLine OpeningLine, List<DamagePacket> ListDamage)
+        public EncounterSequence CastAutomaticDamage(PlayerCharacter SpellUser, PlayerCharacter Target, string SpellName, IReadOnlyList<string> ListSpellTraitPath, CombatLogLine OpeningLine,
+            List<DamagePacket> ListDamage)
         {
             Field.LastDegree = null;
             Field.LastDamage = 0;
@@ -196,10 +204,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Nonlethal |= ActivePacket.Nonlethal;
             }
 
+            StrikeRoll AutomaticRoll = CreateAutomaticDamageRoll();
+            AutomaticRoll.ListSpellTraitPath.AddRange(ListSpellTraitPath);
             EncounterAutomaticDamage AutomaticDamage = new EncounterAutomaticDamage(Field, SpellUser, Target, SpellName, OpeningLine,
-                FightRoll.RollDamageByType(ListDamage, SpellUser.ActiveSpells.GetBonus("Status", "Damage")), Nonlethal, CreateAutomaticDamageRoll());
+                FightRoll.RollDamageByType(ListDamage, SpellUser.ActiveSpells.GetBonus("Status", "Damage")), Nonlethal, AutomaticRoll);
             Field.StartSequence(AutomaticDamage, SpellUser);
             return AutomaticDamage;
+        }
+
+        // The damage a spell deals to the creature its user struck for it, on the degree of that Strike. Null when it deals none.
+        public EncounterSequence CastStrikeDamage(PlayerCharacter StruckCreature, string SpellName, StrikeRoll OutcomeRoll, StrikeDegree Degree)
+        {
+            Dictionary<string, int> DicDamageByType = FightRoll.GetSpellAttackDamageByType(OutcomeRoll, Degree, 0);
+            int RolledDamage = 0;
+            foreach (int TypeDamage in DicDamageByType.Values)
+            {
+                RolledDamage += TypeDamage;
+            }
+
+            if (RolledDamage == 0)
+            {
+                return null;
+            }
+
+            CombatLogLine OpeningLine = new CombatLogLine().AddAction(SpellName).AddText(" from ").AddCombatant(OutcomeRoll.Who).AddText(" affects ").AddCombatant(StruckCreature).AddText(".");
+            EncounterAutomaticDamage StrikeDamage = new EncounterAutomaticDamage(Field, OutcomeRoll.Who, StruckCreature, SpellName, OpeningLine, DicDamageByType,
+                FightRoll.IsNonlethal(OutcomeRoll, "Hit", "Critical", 2), OutcomeRoll);
+            Field.StartSequence(StrikeDamage, OutcomeRoll.Who);
+            return StrikeDamage;
         }
 
         // The roll of a spell that deals its damage without one, for the defenses that count against spells.
@@ -322,7 +354,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (ActiveSpell AffectingSpell in Target.ActiveSpells.GetAffectingSpells())
                 {
-                    if (TargetsFoe != Field.Relations.IsHostile(AffectingSpell.SpellUser, Target) && HasCounteractTrait(AffectingSpell, Counteract) && !ListTargetSpell.Contains(AffectingSpell))
+                    if (!AffectingSpell.CastSpell.IsAction() && TargetsFoe != Field.Relations.IsHostile(AffectingSpell.SpellUser, Target)
+                        && HasCounteractTrait(AffectingSpell, Counteract) && !ListTargetSpell.Contains(AffectingSpell))
                     {
                         ListTargetSpell.Add(AffectingSpell);
                     }
@@ -335,7 +368,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 bool IsListed = Counteract.ListConditionName.Contains(HeldCondition.Name);
                 if (HeldCondition.OriginSpell != null)
                 {
-                    bool IsSpellCounteracted = Counteract.CounteractsSpells && TargetsFoe != Field.Relations.IsHostile(HeldCondition.OriginSpell.SpellUser, Target);
+                    bool IsSpellCounteracted = Counteract.CounteractsSpells && !HeldCondition.OriginSpell.CastSpell.IsAction() && TargetsFoe != Field.Relations.IsHostile(HeldCondition.OriginSpell.SpellUser, Target);
                     if ((IsListed || IsSpellCounteracted) && HasCounteractTrait(HeldCondition.OriginSpell, Counteract) && !ListTargetSpell.Contains(HeldCondition.OriginSpell))
                     {
                         ListTargetSpell.Add(HeldCondition.OriginSpell);
@@ -438,10 +471,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             PlayerCharacter Chooser = Choice.Chooser;
-            if (Choice.MovedCreature != null)
+            if (Choice.MovedCreature != null && !Choice.IsTeleport)
             {
                 Vector3 Destination = Choice.GetDestination(Point);
-                return Destination != Choice.Origin && IsSpaceFree(Destination, CombatFrame.FrameOf(Chooser), Choice.MovedCreature);
+                return Destination != Choice.Origin && !Choice.IsForbiddenAway(Destination) && IsSpaceFree(Destination, CombatFrame.FrameOf(Chooser), Choice.MovedCreature);
             }
 
             Vector3 Offset = Point - Choice.Origin;
@@ -451,7 +484,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return IsSpaceFree(Point, CombatFrame.FrameOf(Chooser), Chooser);
+            return IsSpaceFree(Point, CombatFrame.FrameOf(Chooser), Choice.GetMover());
         }
 
         // The space the AI takes for a choice: among the free spaces within the distance, every 5 feet in 16 directions, the one farthest from the creatures hostile
@@ -501,14 +534,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return HasSpace;
         }
 
-        // No living creature but the one given takes the space a creature arriving at the point, in the frame of the chunk given, would take:
-        // the given one's, or a Medium creature's for one summoned.
-        private bool IsSpaceFree(Vector3 Point, MapInfo Frame, PlayerCharacter IgnoredCreature)
+        private bool IsSpaceFree(Vector3 Point, MapInfo Frame, PlayerCharacter ArrivingCreature)
+        {
+            return IsSpaceFree(Point, Frame, ArrivingCreature, new List<PlayerCharacter>());
+        }
+
+        // No living creature but the arriving one takes the space it would take at the point, in the frame of the chunk given: its own, or a Medium creature's when none is
+        // given, as for one summoned. Those that leave at the same time don't count.
+        public bool IsSpaceFree(Vector3 Point, MapInfo Frame, PlayerCharacter ArrivingCreature, List<PlayerCharacter> ListLeavingCreature)
         {
             float ArrivingRadius = PracticeMath.ToUnits(2.5f);
-            if (IgnoredCreature != null)
+            if (ArrivingCreature != null)
             {
-                ArrivingRadius = IgnoredCreature.CreatureSize.GetSpaceRadiusUnits();
+                ArrivingRadius = ArrivingCreature.CreatureSize.GetSpaceRadiusUnits();
             }
 
             foreach (PlayerCharacter Body in Field.Bodies)
@@ -516,8 +554,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Vector3 BodyPosition = CombatFrame.PositionIn(Body, Frame);
                 float HorizontalDistance = Vector2.Distance(new Vector2(BodyPosition.X, BodyPosition.Y), new Vector2(Point.X, Point.Y));
                 float Adjacent = Body.CreatureSize.GetSpaceRadiusUnits() + ArrivingRadius - 1f;
-                if (Body != IgnoredCreature && Body.CurrentHP > 0 && !Body.Combat.HasFlag(ConditionRules.TakesNoSpaceFlag) && HorizontalDistance < Adjacent
-                    && Math.Abs(BodyPosition.Z - Point.Z) < PhysicsManager.CharacterLength)
+                bool TakesSpace = Body != ArrivingCreature && Body.CurrentHP > 0 && !Body.Combat.HasFlag(ConditionRules.TakesNoSpaceFlag) && !ListLeavingCreature.Contains(Body);
+                if (TakesSpace && HorizontalDistance < Adjacent && Math.Abs(BodyPosition.Z - Point.Z) < PhysicsManager.CharacterLength)
                 {
                     return false;
                 }
@@ -934,6 +972,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.SpellOutcome.RedirectTargetedAttack(AffectedCreature, Degree);
             Roll.SpellOutcome.HinderTargetedAttack(SpellUser, AffectedCreature, Degree);
             Roll.SpellOutcome.MakeCreatureFall(AffectedCreature, Degree);
+            Roll.SpellOutcome.KillCreature(AffectedCreature, Degree, Field);
             Roll.SpellOutcome.GroundCreature(AffectedCreature, Degree);
             Roll.SpellOutcome.PlaceZones(Degree, Field);
             Roll.SpellOutcome.StrikeItself(AffectedCreature, Degree, Field);
@@ -942,7 +981,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.SpellOutcome.GiveLastingEffect(AffectedCreature, Degree, Field);
             Roll.SpellOutcome.GiveTimedOutcome(AffectedCreature, Degree, Field);
             Roll.SpellOutcome.WasteAction(Degree);
+            Roll.SpellOutcome.DropHandledWeapon(AffectedCreature, Degree, Field);
             Roll.SpellOutcome.SpareDefender(Degree);
+            Roll.SpellOutcome.RaiseSave(Degree);
             Roll.SpellOutcome.EndForCreature(AffectedCreature, Degree);
             Roll.SpellOutcome.ChangeZonesForCreature(AffectedCreature, Degree, Roll.SpellOutcome.GetAlternativeSkillBonus(AffectedCreature, Roll.Save) > 0, Field);
             Roll.SpellOutcome.EndSpell(Degree);

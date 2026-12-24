@@ -20,7 +20,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public enum Targets { Self, Opponent }
 
 
-        private string _CardName;
+        private string[] _ArrayCardPath;
         private Targets _Target;
 #if !WINDOWS_UAP
         public class CardSelector : UITypeEditor
@@ -43,8 +43,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return value;
                 }
 
-                string CardPath = Path.GetRelativePath("Content/Sorcerer Street", ListSelectedCardPath[0]);
-                return Path.ChangeExtension(CardPath, null).Replace('\\', '/');
+                string[] ArraySelectedCardPath = new string[ListSelectedCardPath.Count];
+                for (int C = 0; C < ArraySelectedCardPath.Length; C++)
+                {
+                    string CardPath = Path.GetRelativePath("Content/Sorcerer Street", ListSelectedCardPath[C]);
+                    ArraySelectedCardPath[C] = Path.ChangeExtension(CardPath, null).Replace('\\', '/');
+                }
+
+                return ArraySelectedCardPath;
             }
         }
 #endif
@@ -58,18 +64,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SorcererStreetUsedRequirement(SorcererStreetBattleParams Params)
             : base("Sorcerer Street Item Used", Params)
         {
-            _CardName = string.Empty;
+            _ArrayCardPath = Array.Empty<string>();
         }
 
         protected override void DoSave(BinaryWriter BW)
         {
-            BW.Write(_CardName);
+            BW.Write(_ArrayCardPath.Length);
+            foreach (string CardPath in _ArrayCardPath)
+            {
+                BW.Write(CardPath);
+            }
+
             BW.Write((byte)_Target);
         }
 
         protected override void Load(BinaryReader BR)
         {
-            _CardName = BR.ReadString();
+            _ArrayCardPath = new string[BR.ReadInt32()];
+            for (int C = 0; C < _ArrayCardPath.Length; C++)
+            {
+                _ArrayCardPath[C] = BR.ReadString();
+            }
+
             _Target = (Targets)BR.ReadByte();
         }
 
@@ -96,14 +112,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Folder = "Item Cards/";
             }
-            return string.Equals(_CardName, Folder + Item.Path, StringComparison.OrdinalIgnoreCase);
+
+            string ItemPath = Folder + Item.Path;
+            foreach (string CardPath in _ArrayCardPath)
+            {
+                if (string.Equals(CardPath, ItemPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public override BaseSkillRequirement Copy()
         {
             SorcererStreetUsedRequirement NewRequirement = new SorcererStreetUsedRequirement(Params);
 
-            NewRequirement._CardName = _CardName;
+            NewRequirement._ArrayCardPath = (string[])_ArrayCardPath.Clone();
             NewRequirement._Target = _Target;
 
             return NewRequirement;
@@ -113,7 +139,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             SorcererStreetUsedRequirement CopyRequirement = (SorcererStreetUsedRequirement)Copy;
 
-            _CardName = CopyRequirement._CardName;
+            _ArrayCardPath = (string[])CopyRequirement._ArrayCardPath.Clone();
             _Target = CopyRequirement._Target;
         }
 
@@ -122,24 +148,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 #if !WINDOWS_UAP
         [Editor(typeof(CardSelector), typeof(UITypeEditor))]
 #endif
-        [CategoryAttribute(""),
-        DescriptionAttribute("The equipped item or support creature card path, including its card folder."),
-        DefaultValueAttribute(0)]
-        public string CardName
+        [Category("Requirement")]
+        [Description("The equipped item or support creature must be one of these cards. Each path includes the card folder.")]
+        public string[] ArrayCardPath
         {
             get
             {
-                return _CardName;
+                return _ArrayCardPath;
             }
             set
             {
-                _CardName = value;
+                _ArrayCardPath = value;
             }
         }
 
-        [CategoryAttribute("Effects"),
-        DescriptionAttribute(""),
-        DefaultValueAttribute("")]
+        [Category("Requirement")]
+        [Description("Which creature must be using the card.")]
+        [DefaultValue(Targets.Self)]
         public Targets Target
         {
             get

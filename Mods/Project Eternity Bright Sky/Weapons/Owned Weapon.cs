@@ -70,6 +70,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public int SynthPoints;
 
+        /// <summary>
+        /// The 8 elements and the special bits a Dark Cloud 2 weapon has grown to.
+        /// </summary>
+        public readonly int[] ArrayElement;
+        public int Special;
+
+        /// <summary>
+        /// rename_flag: the name the player gave the weapon in Dark Cloud 2, empty while it has its own.
+        /// </summary>
+        public string GivenName;
+
         private Weapon _Definition;
 
         /// <summary>
@@ -87,8 +98,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             get
             {
+                if (GivenName != string.Empty)
+                {
+                    return GivenName;
+                }
+
                 return Definition.Name;
             }
+        }
+
+        /// <summary>
+        /// GetName(ITEM_NAME_TYPE_LEVEL).
+        /// </summary>
+        public string GetNameWithLevel()
+        {
+            if (Level > 0)
+            {
+                return Name + "+" + Level;
+            }
+
+            return Name;
         }
 
         public int AbsForNextLevel
@@ -122,8 +151,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             _Definition = Definition;
             this.IsBroken = IsBroken;
+            GivenName = string.Empty;
             Attributes = new WeaponAttributes();
             ListAttachment = new List<Attachment>();
+            ArrayElement = new int[ActionHit.ElementCount];
             ReturnToBase();
         }
 
@@ -168,6 +199,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Abilities = Definition.GetAbilities();
             Element = GetHighestElement();
             SynthPoints = Definition.SynthPoints;
+            Array.Copy(Definition.ArrayElement, ArrayElement, ArrayElement.Length);
+            Special = Definition.Special;
+        }
+
+        /// <summary>
+        /// The weapon becomes Target and keeps its values, which the rules of Dark Cloud 2 (WeaponSynthesis) then change, and the name it was
+        /// given unless that is its former own.
+        /// </summary>
+        public void ChangeDefinition(Weapon Target)
+        {
+            if (GivenName == Definition.Name)
+            {
+                GivenName = string.Empty;
+            }
+
+            _Definition = Target;
         }
 
         /// <summary>

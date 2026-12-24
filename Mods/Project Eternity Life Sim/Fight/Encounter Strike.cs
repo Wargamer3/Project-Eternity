@@ -37,6 +37,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Stage = Stages.RollStrike;
         }
 
+        // True once the Strike was lost to a flat check or a reaction: it has no degree.
+        public bool IsLost()
+        {
+            return StrikeRolls.IsStrikeLost;
+        }
+
         public override void PlayStages()
         {
             if (Stage == Stages.RollStrike)
@@ -96,7 +102,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void LandThrownWeapon()
         {
-            if (Context.ThrownWeapon != null)
+            if (Context.ThrownWeapon != null && !Context.SharesProjectile)
             {
                 Context.Attacker.Combat.CombatEncounter.LandThrownWeapon(Context.ThrownWeapon, Context.Target, !StrikeRolls.IsStrikeLost && Context.Roll.Hit);
             }

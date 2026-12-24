@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The Strike is the first of the round, counted from the start of the last turn of the attacker, so that a reaction after its turn is not (RoundStrikes).
     public sealed class StrikeFirstOfRoundRequirement : LifeSimRequirement
     {
-        public enum CountedStrikesKinds { AnyWeapon, ThisWeapon }
+        public enum CountedStrikesKinds { AnyWeapon, ThisWeapon, AnyStrike }
 
         private CountedStrikesKinds _CountedStrikes = CountedStrikesKinds.AnyWeapon;
 
@@ -37,6 +37,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (_CountedStrikes == CountedStrikesKinds.AnyWeapon)
             {
                 return Roll.IsFirstWeaponStrikeOfRound;
+            }
+
+            if (_CountedStrikes == CountedStrikesKinds.AnyStrike)
+            {
+                return Roll.IsFirstStrikeOfRound;
             }
 
             return Roll.IsFirstStrikeOfRoundWithWeapon;

@@ -675,7 +675,6 @@
             this.txtFavoredWeapon.Controls.Add(this.btnSetFavoredWeapon);
             this.txtFavoredWeapon.Location = new System.Drawing.Point(324, 45);
             this.txtFavoredWeapon.Name = "txtFavoredWeapon";
-            this.txtFavoredWeapon.ReadOnly = true;
             this.txtFavoredWeapon.Size = new System.Drawing.Size(110, 20);
             this.txtFavoredWeapon.TabIndex = 85;
             // 
@@ -691,6 +690,7 @@
             this.btnSetFavoredWeapon.TabStop = false;
             this.btnSetFavoredWeapon.Text = "...";
             this.btnSetFavoredWeapon.UseVisualStyleBackColor = true;
+            this.btnSetFavoredWeapon.Click += new System.EventHandler(this.btnSetFavoredWeapon_Click);
             // 
             // lblFavoredWeapon
             // 

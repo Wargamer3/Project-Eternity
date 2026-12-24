@@ -51,6 +51,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            List<PathSegment> ListDungeonWay = WorldStream.DungeonPlaces.GetWay(Character, Map, Spot);
+            if (ListDungeonWay.Count > 0)
+            {
+                ListSteps.Add(new FollowPath(Character, ListDungeonWay, Home));
+                return true;
+            }
+
             if (Ignore != null && Ignore.Floor > 0 && Home != null && ListCuts == null)
             {
                 Vector3 FromFloor = ChunkOrigin.Rebase(Character.Position, Home, Map);

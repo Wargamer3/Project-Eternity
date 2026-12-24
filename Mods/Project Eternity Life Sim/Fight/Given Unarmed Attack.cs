@@ -5,6 +5,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public readonly SpellUnarmedAttack Rules;
         public readonly Weapon AttackWeapon;
+        // Its creature can't use it until the start of its next turn (SpellUnarmedAttack.IsLostOnFailedTrip).
+        public bool IsLost;
 
         public GivenUnarmedAttack(SpellUnarmedAttack Rules)
         {

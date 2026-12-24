@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PlayerLandLevelLockEffect NewLandLevelLock = new PlayerLandLevelLockEffect(Params);
             NewLandLevelLock.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
             NewLandLevelLock.Lifetime[0].LifetimeTypeValue = 3;
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewLandLevelLock, IconHolder.Icons.sprCreatureDrought);
+            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreatePassiveEnchant(Name, NewLandLevelLock, IconHolder.Icons.sprPlayerDrought);
             return "Drought";
         }
 

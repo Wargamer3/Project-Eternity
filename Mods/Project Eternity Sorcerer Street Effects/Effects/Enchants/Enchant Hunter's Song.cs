@@ -62,7 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Reward.Lifetime[0].LifetimeType = SkillEffect.LifetimeTypeTurns;
             Reward.Lifetime[0].LifetimeTypeValue = 4;
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetUponVictoryRequirement(Params), Reward);
+            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetUponVictoryRequirement(Params), Reward, IconHolder.Icons.sprPlayerFairyLight);
 
             return "Hunter's Song";
         }

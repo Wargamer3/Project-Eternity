@@ -74,12 +74,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<PlayerCharacter> ListExposingObserver;
         // The creatures each observer can't observe until the end of its turn, as one a curse of outrage blinds it to.
         private readonly Dictionary<PlayerCharacter, List<PlayerCharacter>> DicBlockedCreaturesByObserver;
+        // Those that didn't observe each creature as its turn in progress started.
+        private readonly Dictionary<PlayerCharacter, List<PlayerCharacter>> DicUnawareObserversByCreature;
 
         public EncounterAwareness()
         {
             DicDetectionByCreature = new Dictionary<PlayerCharacter, CreatureDetection>();
             ListExposingObserver = new List<PlayerCharacter>();
             DicBlockedCreaturesByObserver = new Dictionary<PlayerCharacter, List<PlayerCharacter>>();
+            DicUnawareObserversByCreature = new Dictionary<PlayerCharacter, List<PlayerCharacter>>();
         }
 
         // How the observer detects the creature. Without a fight, such as in a practice, an invisible creature is hidden.
@@ -90,7 +93,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return DetectionStates.Observed;
             }
 
-            return SenseRules.GetSensedState(Observer, Creature, GetSeenState(Fight, Observer, Creature));
+            DetectionStates SensedState = SenseRules.GetSensedState(Observer, Creature, GetSeenState(Fight, Observer, Creature));
+            bool IsLocated = Creature.Combat.HasFlag(ConditionRules.NeverUndetectedFlag) || Observer.Combat.SightTraining.Locates(Observer, Creature);
+            if (SensedState == DetectionStates.Undetected && IsLocated)
+            {
+                return DetectionStates.Hidden;
+            }
+
+            return SensedState;
         }
 
         // How the observer detects the creature with its sight alone.
@@ -145,6 +155,56 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void EndObservationBlocks(PlayerCharacter Observer)
         {
             DicBlockedCreaturesByObserver.Remove(Observer);
+        }
+
+        // The creature's turn starts: those that don't observe it now won't know what comes until it ends.
+        public void NoteTurnStart(Skirmish Fight, PlayerCharacter Creature)
+        {
+            List<PlayerCharacter> ListUnawareObserver = new List<PlayerCharacter>();
+            foreach (PlayerCharacter Observer in Fight.Bodies)
+            {
+                if (GetDetectionState(Fight, Observer, Creature) != DetectionStates.Observed)
+                {
+                    ListUnawareObserver.Add(Observer);
+                }
+            }
+
+            DicUnawareObserversByCreature[Creature] = ListUnawareObserver;
+        }
+
+        public void ForgetTurnStart(PlayerCharacter Creature)
+        {
+            DicUnawareObserversByCreature.Remove(Creature);
+        }
+
+        // True in the turn of the creature when it was hidden from the observer or undetected by it as that turn started.
+        public bool StartedTurnUnobservedBy(PlayerCharacter Creature, PlayerCharacter Observer)
+        {
+            List<PlayerCharacter> ListUnawareObserver;
+            return DicUnawareObserversByCreature.TryGetValue(Creature, out ListUnawareObserver) && ListUnawareObserver.Contains(Observer);
+        }
+
+        // True when a foe of the creature doesn't observe it.
+        public static bool IsHiddenFromFoe(Skirmish Fight, PlayerCharacter Creature)
+        {
+            foreach (PlayerCharacter Observer in Fight.Bodies)
+            {
+                if (Observer.CurrentHP > 0 && Fight.Relations.IsHostile(Observer, Creature) && GetDetectionState(Fight, Observer, Creature) != DetectionStates.Observed)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // What the creature did may have shown it to the last foe it was hidden from: its skills answer it (Leaves Hiding).
+        public static void NoteLeftHiding(Skirmish Fight, PlayerCharacter Creature, bool WasHidden)
+        {
+            if (WasHidden && !IsHiddenFromFoe(Fight, Creature))
+            {
+                TraitMoment.Play(Fight, Creature, Creature, LifeSimRequirement.LeavesHidingRequirementName);
+            }
         }
 
         // A creature the observer can't detect at all can't be its target, nor one that can't be targeted, as a creature dispersed into air.
@@ -247,6 +307,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            bool WasHidden = IsHiddenFromFoe(Fight, Creature);
             Detection.UndetectedByNewObservers = false;
             DetectedPlace CurrentPlace = new DetectedPlace(Creature.Position, CombatFrame.FrameOf(Creature));
             foreach (PlayerCharacter Observer in Fight.Bodies)
@@ -258,6 +319,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Detection.DicLastKnownPlaceByObserver[Observer] = CurrentPlace;
                 }
             }
+
+            NoteLeftHiding(Fight, Creature, WasHidden);
         }
 
         // What Hide or Sneak leaves the observer with: the creature is hidden from it, undetected by it, or observed after a failed Sneak.
@@ -309,10 +372,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
+                if (ListExposingObserver.Count == 0)
+                {
+                    continue;
+                }
+
+                // Only a move of its own is something it did.
+                bool WasHidden = Fight.Acting == Creature && IsHiddenFromFoe(Fight, Creature);
                 foreach (PlayerCharacter ExposingObserver in ListExposingObserver)
                 {
                     NoteStealth(ExposingObserver, Creature, DetectionStates.Observed);
                 }
+
+                NoteLeftHiding(Fight, Creature, WasHidden);
             }
         }
 

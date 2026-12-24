@@ -41,6 +41,8 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
                 ListTab.Add(new ScriptsTab());
                 ListTab.Add(new LayerTab());
                 ListTab.Add(new SorcererStreetAreasTab());
+                ListTab.Add(new SorcererStreetLandValueTab(ActiveMap));
+                ListTab.Add(new SorcererStreetCardShopTab(ActiveMap));
                 ListTab.Add(new PropTab());
                 ListTab.Add(new ZoneTab());
 
@@ -444,6 +446,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             ActiveSorcererStreetMap.Lighting = PropertiesEditor.Lighting;
             ActiveSorcererStreetMap.UpdateModelLighting();
             ActiveSorcererStreetMap.LayerManager.UpdateTileLighting();
+            ActiveSorcererStreetMap.SetBoardCamera();
         }
     }
 }

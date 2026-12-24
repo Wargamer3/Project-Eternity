@@ -1,6 +1,7 @@
 using System.IO;
 using System.ComponentModel;
 using System.Collections.Generic;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Effects;
 using ProjectEternity.Core.Skill;
@@ -9,7 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class OpenEffectChoiceMenu : SorcererStreetEffect
     {
-        public enum Scopes { SpellUser, OwnedCreatures, AllCreatures }
+        public enum Scopes { SpellUser, OwnedCreatures, AllCreatures, OwnedCreaturesInRandomArea }
 
         public static string Name = "Sorcerer Street Choose Effect";
 
@@ -33,7 +34,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             public override void OnSelect()
             {
-                if (!TargetSpellContext.SpellUser.IsPlayerControlled)
+                if (TargetSpellContext.SpellUser.IsAIControlled())
                 {
                     AIChoiceIndex = EffectChoiceOption.GetBestOptionIndexAI(Params, ListEffectChoice, TargetSpellContext, out _);
                 }
@@ -104,6 +105,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             ListTargetTerritory.Add(ActiveTerritory);
                         }
                     }
+                    if (ChosenOption.Scope == Scopes.OwnedCreaturesInRandomArea && ListTargetTerritory.Count > 0)
+                    {
+                        Area ChosenArea = Map.GetTerrainArea(ListTargetTerritory[RandomHelper.Next(ListTargetTerritory.Count)]);
+                        for (int T = ListTargetTerritory.Count - 1; T >= 0; T--)
+                        {
+                            if (Map.GetTerrainArea(ListTargetTerritory[T]) != ChosenArea)
+                            {
+                                ListTargetTerritory.RemoveAt(T);
+                            }
+                        }
+                    }
+
                     foreach (TerrainSorcererStreet ActiveTargetTerritory in ListTargetTerritory)
                     {
                         EnchantHelper.ActivateEnchantOnCreature(Map, Params.GlobalContext, Spell, Map.ListPlayer.IndexOf(ActiveTargetTerritory.PlayerOwner), ActiveTargetTerritory.DefendingCreature, TargetSpellContext);

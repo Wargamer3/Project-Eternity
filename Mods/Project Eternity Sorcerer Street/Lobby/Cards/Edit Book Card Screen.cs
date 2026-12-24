@@ -215,14 +215,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.End();
             g.Begin();
 
-            Matrix World = Matrix.CreateRotationX(MathHelper.ToRadians(180)) * Matrix.CreateRotationY(MathHelper.ToRadians(-45)) * Matrix.CreateRotationX(MathHelper.ToRadians(
-                45)) * Matrix.CreateScale(2f) * Matrix.CreateTranslation(Constants.Width / 2, Constants.Height / 2 + 140, 0);
-            float aspectRatio = GraphicsDevice.Viewport.Width / (float)GraphicsDevice.Viewport.Height;
-            Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, 600, -700);
-            if (GraphicsDevice.UseHalfPixelOffset)
-            {
-                Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
-            }
             GraphicsDevice.SamplerStates[0] = SamplerState.PointWrap;
             GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullNone;
             GameScreen.GraphicsDevice.DepthStencilState = DepthStencilState.Default;
@@ -231,7 +223,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (PreviewCreaturePiece != null && PreviewCreaturePiece.UnitGltfModel != null)
             {
                 GameScreen.GraphicsDevice.RasterizerState = RasterizerState.CullCounterClockwise;
-                PreviewCreaturePiece.DrawBoardModel(SorcererStreetGltf.Portrait(2f, Constants.Width / 2f, Constants.Height / 2f + 140f), SorcererStreetGltf.PortraitProjection(-600, 700), Matrix.Identity);
+                Matrix PreviewView = SorcererStreetGltf.Portrait(4f * Ratio, Constants.Width / 2f, 1360f * Ratio);
+                PreviewCreaturePiece.DrawBoardModel(PreviewView, SorcererStreetGltf.PortraitProjection(-1200f * Ratio, 1400f * Ratio), Matrix.Identity, false);
             }
         }
     }

@@ -6,6 +6,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class HandSpellSource : SpellSource
     {
+        public const string SpellCastLifetimeType = "Sorcerer Street Spell Cast";
+
         private readonly Player SpellUser;
         private readonly SpellCard HandSpell;
 
@@ -73,6 +75,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SpellUser.ListCardInHand.Remove(HandSpell);
+            if (SpellUser.Enchant != null)
+            {
+                EnchantHelper.CountDownLifetimes(SpellUser.Enchant, SpellCastLifetimeType);
+                EnchantHelper.EndExpiredPlayerEnchant(SpellUser, SpellCastLifetimeType);
+            }
         }
 
         public override void FinishCast(SorcererStreetMap Map)
@@ -97,7 +104,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActionPanel OpenPanel = ListPanel[P];
                 if (OpenPanel is ActionPanelSpellCardSelectionPhase)
                 {
-                    if (!SpellUser.IsPlayerControlled)
+                    if (SpellUser.IsAIControlled())
                     {
                         ActionPanelCardSelectionPhase.AbandonCard(Map, HandSpell);
                     }

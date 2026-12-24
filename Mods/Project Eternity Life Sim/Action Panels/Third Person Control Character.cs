@@ -705,7 +705,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The camera comes in front of the ground between it and the character it looks at, so the walls and ceiling of a tunnel, or a
-        // hill behind the character, do not hide the character.
+        // hill behind the character, do not hide the character. In a dungeon the stones stop it the same way.
         private Vector3 GetUnblockedCameraPosition(Vector3 LookTarget, Vector3 WantedPosition)
         {
             Vector3 Boom = WantedPosition - LookTarget;
@@ -716,13 +716,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 Direction = Boom / BoomLength;
-            ChunkSurfaceHit GroundHit;
-            if (!ChunkSurfaceQuery.TryRay(MapManager.UpdatedMaps, new Ray(LookTarget, Direction), BoomLength + GroundMargin, out GroundHit))
+            ChunkSurfaceHit BoomHit;
+            bool IsBlocked;
+            if (WorldStream.DungeonPlaces.GetPlaceOf(ControlledCharacter) != null)
+            {
+                IsBlocked = ChunkSolidQuery.TryRay(MapManager.UpdatedMaps, new Ray(LookTarget, Direction), BoomLength + GroundMargin, int.MaxValue, out BoomHit);
+            }
+            else
+            {
+                IsBlocked = ChunkSurfaceQuery.TryRay(MapManager.UpdatedMaps, new Ray(LookTarget, Direction), BoomLength + GroundMargin, out BoomHit);
+            }
+
+            if (!IsBlocked)
             {
                 return WantedPosition;
             }
 
-            return LookTarget + Direction * Math.Max(GroundHit.Distance - GroundMargin, 0f);
+            return LookTarget + Direction * Math.Max(BoomHit.Distance - GroundMargin, 0f);
         }
 
         internal void FrameCharacter()

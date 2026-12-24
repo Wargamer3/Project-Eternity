@@ -44,6 +44,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
         private const int SquareHeightOffset = 2;
         private const int SquareAreaOffset = 4;
         private const int SquareTypeOffset = 5;
+        private const int SquareLandValueOffset = 6;
         private const int SquareLinkOffset = 7;
         private const int SquareLinkRecordSize = 2;
         private const int SquareLinkDestinationOffset = 1;
@@ -320,6 +321,11 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             SquareLayer.ArrayTile[GridX, GridY] = new DrawableTile(DicTileByTerrainTypeIndex[TerrainTypeIndex]);
             ImportedSquare.Height = ArrayImage[SquareOffset + SquareHeightOffset] * HeightStepInLayers;
             ImportedSquare.WorldPosition.Z = ImportedSquare.Height * SquareMap.LayerHeight;
+            if (ArrayImage[SquareOffset + SquareLandValueOffset] > 0)
+            {
+                ImportedSquare.BaseValue = ArrayImage[SquareOffset + SquareLandValueOffset];
+            }
+
             SquareMap.ListArea[ArrayImage[SquareOffset + SquareAreaOffset] - 1].ListTerrainInArea.Add(ImportedSquare);
         }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -26,7 +27,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (GivenUnarmedAttack GivenAttack in AffectingSpell.ListUnarmedAttack)
                 {
-                    if (!GivenAttack.Rules.ReplacesFist && (!GivenAttack.Rules.NeedsFreeHand || Character.Combat.GetFreeHandCount() > 0))
+                    if (!GivenAttack.Rules.ReplacesFist && !GivenAttack.Rules.StrikesOnlyWithSpell && !GivenAttack.IsLost
+                        && (!GivenAttack.Rules.NeedsFreeHand || Character.Combat.GetFreeHandCount() > 0))
                     {
                         AddAttack(ListAttack, GivenAttack.AttackWeapon);
                     }
@@ -41,6 +43,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (NaturalAttack OwnedAttack in Character.ListNaturalAttack)
             {
                 AddAttack(ListAttack, OwnedAttack.GetWeapon());
+            }
+
+            return ListAttack;
+        }
+
+        // The attacks the character can Trip and make its Strike reactions with: those it can Strike with, and those it Strikes with only as part of a spell.
+        public List<Weapon> GetReactionWeapons()
+        {
+            List<Weapon> ListAttack = GetWeapons();
+            foreach (ActiveSpell AffectingSpell in Character.ActiveSpells.GetAffectingSpells())
+            {
+                foreach (GivenUnarmedAttack GivenAttack in AffectingSpell.ListUnarmedAttack)
+                {
+                    if (GivenAttack.Rules.StrikesOnlyWithSpell && !GivenAttack.IsLost && Character.Combat.AllowsStrike(GivenAttack.AttackWeapon))
+                    {
+                        ListAttack.Add(GivenAttack.AttackWeapon);
+                    }
+                }
             }
 
             return ListAttack;
@@ -67,8 +87,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The attacks one of its spells gives the character get a trait, for as long as they last.
+        public void AddTraitToSpellAttacks(string SpellPath, string TraitPath)
+        {
+            foreach (ActiveSpell AffectingSpell in Character.ActiveSpells.GetAffectingSpells())
+            {
+                if (!string.Equals(AffectingSpell.CastSpell.RelativePath, SpellPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                foreach (GivenUnarmedAttack GivenAttack in AffectingSpell.ListUnarmedAttack)
+                {
+                    GivenAttack.AttackWeapon.AddTrait(TraitPath);
+                }
+            }
+        }
+
+        // The attacks lost until the start of the character's turn, as it starts.
+        public void RecoverLostAttacks()
+        {
+            foreach (ActiveSpell AffectingSpell in Character.ActiveSpells.GetAffectingSpells())
+            {
+                foreach (GivenUnarmedAttack GivenAttack in AffectingSpell.ListUnarmedAttack)
+                {
+                    GivenAttack.IsLost = false;
+                }
+            }
+        }
+
+        // The spell attack modifier the Strikes with the attack are rolled with: that of the spell that gives it.
+        private static int GetSpellAttackBonus(ActiveSpell GivingSpell)
+        {
+            return GivingSpell.SpellUser.Combat.SpellAttackModifier(GivingSpell.SourceCastableSpell.GetSourceName());
+        }
+
         // Null for an attack no spell gives.
-        private SpellUnarmedAttack GetSpellAttack(Weapon Attack)
+        public GivenUnarmedAttack GetGivenAttack(Weapon Attack)
         {
             foreach (ActiveSpell AffectingSpell in Character.ActiveSpells.GetAffectingSpells())
             {
@@ -76,7 +131,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     if (GivenAttack.AttackWeapon == Attack)
                     {
-                        return GivenAttack.Rules;
+                        return GivenAttack;
                     }
                 }
             }
@@ -94,30 +149,39 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            SpellUnarmedAttack SpellAttack = GetSpellAttack(Roll.Weapon);
-            if (SpellAttack != null)
+            foreach (ActiveSpell AffectingSpell in Character.ActiveSpells.GetAffectingSpells())
             {
-                Roll.IsMagical = true;
-                SpellAttack.AddExtraDamage(Roll.Packets, 1);
+                foreach (GivenUnarmedAttack GivenAttack in AffectingSpell.ListUnarmedAttack)
+                {
+                    if (GivenAttack.AttackWeapon == Roll.Weapon)
+                    {
+                        Roll.IsMagical = true;
+                        GivenAttack.Rules.AddExtraDamage(Roll.Packets, 1);
+                        if (GivenAttack.Rules.IsSpellAttack)
+                        {
+                            Roll.MakeSpellAttack(GetSpellAttackBonus(AffectingSpell), 0);
+                        }
+                    }
+                }
             }
         }
 
         public bool IsSpellAttack(Weapon Attack)
         {
-            return GetSpellAttack(Attack) != null;
+            return GetGivenAttack(Attack) != null;
         }
 
         public bool UsesBestProficiency(Weapon Attack)
         {
-            SpellUnarmedAttack SpellAttack = GetSpellAttack(Attack);
-            return SpellAttack != null && SpellAttack.UsesBestProficiency;
+            GivenUnarmedAttack SpellAttack = GetGivenAttack(Attack);
+            return SpellAttack != null && SpellAttack.Rules.UsesBestProficiency;
         }
 
         // After a hit with an attack that grabs, the character can hold the creature it hit.
         public void AddHitFollowUps(Skirmish Fight, PlayerCharacter StruckCreature, StrikeRoll Roll, List<EncounterSequence> ListFollowUpSequence)
         {
-            SpellUnarmedAttack SpellAttack = GetSpellAttack(Roll.Weapon);
-            if (SpellAttack != null && SpellAttack.OffersGrab && Roll.Activity.Length == 0)
+            GivenUnarmedAttack SpellAttack = GetGivenAttack(Roll.Weapon);
+            if (SpellAttack != null && SpellAttack.Rules.OffersGrab && Roll.Activity.Length == 0)
             {
                 ListFollowUpSequence.Add(new EncounterGrabOffer(Fight, Character, StruckCreature, Roll.Weapon));
             }

@@ -157,6 +157,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// Whether a model wears any.
+        /// </summary>
+        public static bool HasCloths(ModelRoot Root)
+        {
+            foreach (Node ActiveNode in Root.LogicalNodes)
+            {
+                if (Read(ActiveNode) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// The cloth a node stands for, its picture not loaded, or null for a node that is none.
         /// </summary>
         public static CharacterCloth Read(Node ClothNode)

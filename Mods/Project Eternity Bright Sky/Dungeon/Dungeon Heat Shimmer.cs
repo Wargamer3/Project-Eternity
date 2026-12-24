@@ -180,7 +180,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Copies the picture and lays each fire's strips over it. Without a mask or a fire, nothing happens.
+        /// Copies the picture and lays each fire's strips over it. Without a mask or a fire, nothing happens. The picture is the target the device
+        /// draws into: the shimmer's own, or the one a scene of the scene editor draws its stage in.
         /// </summary>
         public void Draw(GraphicsDevice g, List<DungeonFirePoint> ListShimmeringFire, Matrix View, Matrix Projection)
         {
@@ -189,8 +190,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            int Width = SceneTarget.Width;
-            int Height = SceneTarget.Height;
+            RenderTarget2D ShownTarget = GetShownTarget(g);
+            int Width = ShownTarget.Width;
+            int Height = ShownTarget.Height;
             ListVertex.Clear();
             foreach (DungeonFirePoint ActiveFire in ListShimmeringFire)
             {
@@ -210,9 +212,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             g.SetRenderTarget(CopyTarget);
             g.Clear(Color.Black);
             CopyBatch.Begin(SpriteSortMode.Immediate, CopyColorOnly, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
-            CopyBatch.Draw(SceneTarget, new Rectangle(0, 0, Width, Height), Color.White);
+            CopyBatch.Draw(ShownTarget, new Rectangle(0, 0, Width, Height), Color.White);
             CopyBatch.End();
-            g.SetRenderTarget(SceneTarget);
+            g.SetRenderTarget(ShownTarget);
 
             g.BlendState = BlendState.NonPremultiplied;
             g.DepthStencilState = DepthStencilState.None;
@@ -250,17 +252,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DepthStencilState OldDepth = g.DepthStencilState;
             RasterizerState OldRasterizer = g.RasterizerState;
             SamplerState OldSampler = g.SamplerStates[0];
+            RenderTarget2D ShownTarget = GetShownTarget(g);
             g.SetRenderTarget(CopyTarget);
             g.Clear(Color.Black);
             CopyBatch.Begin(SpriteSortMode.Immediate, CopyColorOnly, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
-            CopyBatch.Draw(SceneTarget, new Rectangle(0, 0, SceneTarget.Width, SceneTarget.Height), Color.White);
+            CopyBatch.Draw(ShownTarget, new Rectangle(0, 0, ShownTarget.Width, ShownTarget.Height), Color.White);
             CopyBatch.End();
-            g.SetRenderTarget(SceneTarget);
+            g.SetRenderTarget(ShownTarget);
             g.BlendState = OldBlend;
             g.DepthStencilState = OldDepth;
             g.RasterizerState = OldRasterizer;
             g.SamplerStates[0] = OldSampler;
             return CopyTarget;
+        }
+
+        private static RenderTarget2D GetShownTarget(GraphicsDevice g)
+        {
+            return (RenderTarget2D)g.GetRenderTargets()[0].RenderTarget;
         }
 
         /// <summary>

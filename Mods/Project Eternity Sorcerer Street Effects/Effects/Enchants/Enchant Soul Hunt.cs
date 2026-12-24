@@ -51,7 +51,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewGainGoldEffect.Value = "selfcreature.mhp*5";
             NewGainGoldEffect.Target = GainGoldEffect.Targets.SourcePlayer;
 
-            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetDestroyedOutsideBattleRequirement(), NewGainGoldEffect, IconHolder.Icons.sprPlayerFairyLight);
+            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetDestroyedOutsideBattleRequirement(), NewGainGoldEffect, IconHolder.Icons.sprCreatureSoulHunt);
 
             Player SpellUser;
             if (LocalContext.SpellContext != null)

@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private EncounterManeuver CreateManeuver()
         {
-            return new GrappleRules(_WeaponTraitPath, _SuccessDamageMode);
+            return new GrappleManeuver(_WeaponTraitPath, _SuccessDamageMode);
         }
 
         /// <summary>
@@ -67,75 +67,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override ActionEffect LoadCopy(BinaryReader BR)
         {
             return new EncounterGrappleEffect { _WeaponTraitPath = BR.ReadString(), _SuccessDamageMode = (SuccessDamageModes)BR.ReadByte() };
-        }
-
-        private sealed class GrappleRules : EncounterManeuver
-        {
-            private readonly string WeaponTraitPath;
-            private readonly SuccessDamageModes SuccessDamageMode;
-
-            internal GrappleRules(string WeaponTraitPath, SuccessDamageModes SuccessDamageMode)
-                : base(true, false, false, false, ManeuverMotion.Grapple)
-            {
-                this.WeaponTraitPath = WeaponTraitPath;
-                this.SuccessDamageMode = SuccessDamageMode;
-            }
-
-            public override bool CanUse(PlayerCharacter Character)
-            {
-                return !Character.Combat.IsRestrained();
-            }
-
-            public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
-            {
-                if (!AthleticsManeuverRules.IsWithinSizeLimit(Character, Target))
-                {
-                    return false;
-                }
-                if (Target.Combat.IsHeldBy(Character) || GetGrappleWeapon(Character, Target) != null)
-                {
-                    return true;
-                }
-                return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
-            }
-
-            public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
-            {
-                Weapon GripWeapon = GetGrappleWeapon(Character, Target);
-                int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, GripWeapon);
-                StrikeDegree Degree = AthleticsManeuverRules.Grapple(Character, Target, GripWeapon, Natural, Penalty);
-                Character.Combat.StrikesThisTurn++;
-                if ((Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success) && SuccessDamageMode != SuccessDamageModes.None)
-                {
-                    LifeSimCombatOperations.ApplyDamage(Target, "Bludgeoning", Math.Max(0, Character.STR), SuccessDamageMode == SuccessDamageModes.Nonlethal);
-                }
-                Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Grapple").AddText(" on ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
-                AthleticsManeuverRules.OfferGrapple(Fight, Character, Target, GripWeapon, Degree);
-            }
-
-            private Weapon GetGrappleWeapon(PlayerCharacter Character, PlayerCharacter Target)
-            {
-                foreach (Weapon GrapplingAttack in AthleticsManeuverRules.GetManeuverWeapons(Character))
-                {
-                    if (CanGrappleUsing(Character, Target, GrapplingAttack))
-                    {
-                        return GrapplingAttack;
-                    }
-                }
-
-                return null;
-            }
-
-            private bool CanGrappleUsing(PlayerCharacter Character, PlayerCharacter Target, Weapon Weapon)
-            {
-                if (Weapon.WeaponType != Weapon.WeaponTypes.Melee || !Weapon.HasTraitAsset(WeaponTraitPath)
-                    || CombatFrame.Distance(Character, Target) > OverworldEncounter.GetMeleeReachUnits(Character, Target, Weapon))
-                {
-                    return false;
-                }
-                Weapon.EnsureTraits();
-                return true;
-            }
         }
 
         #region Properties

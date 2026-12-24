@@ -101,7 +101,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ActionPanel OpenPanel = ListPanel[P];
                 if (OpenPanel is ActionPanelUseTerritoryAbility)
                 {
-                    if (CreatureOwner.IsPlayerControlled)
+                    if (!CreatureOwner.IsAIControlled())
                     {
                         OpenPanel.OnSelect();
                     }

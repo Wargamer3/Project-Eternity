@@ -45,6 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (Audio != null)
             {
                 Audio.ReleaseSpecialTerrainBookDrawTheme();
+                Audio.ReleaseBoardMusic();
                 Audio.ReleaseSounds();
                 Audio.ReleaseBoardRotationSounds();
                 Audio.Voice.Stop();
@@ -60,6 +61,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
             Audio.ReleaseSpecialTerrainBookDrawTheme();
+            Audio.ReleaseBoardMusic();
             Audio.ReleaseSounds();
             Audio.ReleaseBoardRotationSounds();
             Audio.Voice.Stop();
@@ -377,19 +379,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ReleaseSpecialTerrainBookDrawTheme()
         {
-            if (SpecialTerrainBookDrawTheme == null)
-            {
-                return;
-            }
-
-            if (GameScreen.FMODSystem != null && GameScreen.FMODSystem.sndActiveBGM == SpecialTerrainBookDrawTheme)
-            {
-                GameScreen.FMODSystem.sndActiveBGM = null;
-                GameScreen.FMODSystem.sndActiveBGMName = "";
-            }
-
-            Release(SpecialTerrainBookDrawTheme);
+            ReleaseTheme(SpecialTerrainBookDrawTheme);
             SpecialTerrainBookDrawTheme = null;
+        }
+
+        private void ReleaseBoardMusic()
+        {
+            ReleaseTheme(Map.sndBattleTheme);
+            ReleaseTheme(Map.sndSecondBoardTheme);
+            ReleaseTheme(Map.sndCreatureBattleTheme);
+            Map.sndBattleTheme = null;
+            Map.sndSecondBoardTheme = null;
+            Map.sndCreatureBattleTheme = null;
         }
 
         public static void PlayCreatureBattleMusic(SorcererStreetMap Map)
@@ -778,6 +779,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Theme.SetLoop(true);
             Theme.PlayAsBGM();
             GameScreen.FMODSystem.sndActiveBGMName = ThemePath;
+        }
+
+        private static void ReleaseTheme(FMOD.FMODSound Theme)
+        {
+            if (Theme == null)
+            {
+                return;
+            }
+
+            if (GameScreen.FMODSystem.sndActiveBGM == Theme)
+            {
+                GameScreen.FMODSystem.sndActiveBGM = null;
+                GameScreen.FMODSystem.sndActiveBGMName = "";
+            }
+
+            Release(Theme);
         }
 
         private static void Release(FMOD.FMODSound Sound)

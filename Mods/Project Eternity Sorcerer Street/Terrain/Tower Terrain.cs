@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Convert.ToInt32(Math.Truncate(Map.TowerMagicGain * Multiplier));
         }
 
-        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        public override void PreloadContent(SorcererStreetMap Map, List<string> ListAnimationPath)
         {
             ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(CheckpointAnimationName));
         }

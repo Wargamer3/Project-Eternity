@@ -10,10 +10,10 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A row of the Logic page's list: an area, a node, a node type to add, or a step of the trace.
+    // A row of the Logic page's list: an area, a node, a node type to add, a name to give a setting, or a step of the trace.
     sealed class LogicRow
     {
-        internal enum Kinds { Area, Node, Choice, Trace }
+        internal enum Kinds { Area, Node, Choice, OfferedName, Trace }
 
         internal readonly Kinds Kind;
         internal readonly int Index;
@@ -39,6 +39,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly EditorTextPrompt TextPrompt;
         internal readonly LogicAreaTool AreaTool;
         readonly List<LogicNodeChoice> ListNodeChoice;
+        // The names the list offers for the picked setting. Empty while it shows the areas and the nodes.
+        readonly List<string> ListOfferedName;
         internal readonly List<LogicRow> ListRows;
         internal WorldLogic Logic;
         internal Views View;
@@ -72,6 +74,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.TextPrompt = TextPrompt;
             AreaTool = new LogicAreaTool();
             ListNodeChoice = new List<LogicNodeChoice>();
+            ListOfferedName = new List<string>();
             ListRows = new List<LogicRow>();
             SelectedArea = -1;
             SelectedNode = -1;
@@ -90,6 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             AreaTool.Cancel();
             Adding = false;
+            StopOffering();
             Pick = Picks.None;
             LinkSourceNode = -1;
             LinkSourceOutput = -1;
@@ -100,7 +104,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal bool IsBusy()
         {
-            return Adding || Pick != Picks.None || LinkSourceNode >= 0 || AreaTool.Mode != LogicAreaTool.Modes.Select;
+            return Adding || ListOfferedName.Count > 0 || Pick != Picks.None || LinkSourceNode >= 0 || AreaTool.Mode != LogicAreaTool.Modes.Select;
         }
 
         // Areas and nodes picked by index stay valid after an undo reads the logic back, as long as they still exist.
@@ -145,6 +149,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int C = 0; C < ListNodeChoice.Count; C++)
                 {
                     AddRow(ListLabels, ListNodeChoice[C].GetLabel(), LogicRow.Kinds.Choice, C, Search);
+                }
+                return;
+            }
+            if (ListOfferedName.Count > 0)
+            {
+                for (int O = 0; O < ListOfferedName.Count; O++)
+                {
+                    AddRow(ListLabels, ListOfferedName[O], LogicRow.Kinds.OfferedName, O, Search);
                 }
                 return;
             }
@@ -214,6 +226,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 View = Views.Graph;
                 return Step.Text;
             }
+            if (ChosenRow.Kind == LogicRow.Kinds.OfferedName)
+            {
+                return SetOfferedName(ListOfferedName[ChosenRow.Index]);
+            }
             LogicNodeChoice Choice = ListNodeChoice[ChosenRow.Index];
             int Stagger = (Logic.ListMapScript.Count % 4) * 12;
             Point Position = new Point(CanvasCenter.X + Scroll.X - LogicGraph.NodeWidth / 2 + Stagger, CanvasCenter.Y + Scroll.Y - 40 + Stagger);
@@ -242,6 +258,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SelectedNode = NodeIndex;
             LinkSourceNode = -1;
             Pick = Picks.None;
+            StopOffering();
         }
 
         string GetNodeHint()
@@ -319,6 +336,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 case Commands.AddNode:
                     Adding = !Adding;
+                    StopOffering();
                     if (Adding)
                     {
                         Logic.LoadNodeTypes();
@@ -544,8 +562,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "Deleted " + Name + " and its links.";
         }
 
-        // A switch or a list setting changes in place; an area setting moves to the next area; a door or a person is picked in the
-        // world; text and numbers open the text prompt.
+        // A switch or a list setting changes in place; an area setting moves to the next area; a scene, an answer, a signal or an item is picked in the
+        // page's list; a door or a person is picked in the world; text and numbers open the text prompt.
         string EditProperty(int PropertyIndex)
         {
             MapScript Script = Logic.ListMapScript[SelectedNode];
@@ -577,6 +595,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 return ChangeProperty(Script, Property, new WorldAreaName(Logic.ListArea[Next].Name));
             }
+            if (ValueType == typeof(LogicListedName))
+            {
+                Adding = false;
+                StopOffering();
+                ListOfferedName.AddRange(LogicGraph.GetListedNameSetting(Script, Property).GetOfferedNames());
+                if (ListOfferedName.Count == 0)
+                {
+                    return "Nothing to list. " + Property.Description;
+                }
+                PickedProperty = PropertyIndex;
+                return "Click a name in the list, or type to search it. Esc cancels.";
+            }
             if (ValueType == typeof(WorldDoorReference) || ValueType == typeof(WorldPersonReference) || ValueType == typeof(WorldPointReference))
             {
                 PickedProperty = PropertyIndex;
@@ -605,6 +635,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 PendingText = TextPrompt.Show(Property.DisplayName, Property.Description, Value.ToString());
             }
             return string.Empty;
+        }
+
+        void StopOffering()
+        {
+            ListOfferedName.Clear();
+            ListedRevision = -1;
+        }
+
+        string SetOfferedName(string OfferedName)
+        {
+            MapScript Script = Logic.ListMapScript[SelectedNode];
+            PropertyDescriptor Property = LogicGraph.GetProperties(Script)[PickedProperty];
+            LogicListedName.Sources Source = LogicGraph.GetListedNameSetting(Script, Property).Source;
+            StopOffering();
+            return ChangeProperty(Script, Property, new LogicListedName(Source, OfferedName));
         }
 
         string ChangeProperty(MapScript Script, PropertyDescriptor Property, object NewValue)
@@ -833,13 +878,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "Added " + NewArea.Name + ". Rename it, then name it in an Enter area or Leave area event.";
         }
 
-        // Applies the change made since ArrayBefore as one undoable edit, and reads the logic back so its event list is current.
         void Commit(string Label, byte[] ArrayBefore)
         {
-            byte[] ArrayAfter = WorldLogicEdit.Save(Logic);
-            WorldLogicEdit.Load(Logic, ArrayAfter);
-            History.Add(new WorldLogicEdit(Label, Logic, ArrayBefore, ArrayAfter));
-            WorldStream.Slot.LogicNeedsSave = true;
+            WorldLogicEdit.Commit(Label, Logic, ArrayBefore, History);
             ListedRevision = -1;
         }
 

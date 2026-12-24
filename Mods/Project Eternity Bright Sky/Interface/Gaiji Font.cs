@@ -49,6 +49,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ShortCellHeight = 0x14;
         private const int SingleEdgeAlpha = 0x40;
         private const int TableEdgeDistance = 2;
+        private const float EdgeDepth = 0.05f;
         private const int DoubleEdgeGrey = 0x40;
         private const int WideScale = 2;
 
@@ -76,6 +77,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// black outline, gold.
         /// </summary>
         public static readonly GaijiTextStyle MenuNameStyle;
+
+        /// <summary>
+        /// The towns' help lines, building and fishing (EditSystemMes): 11 by 20 cells, the four-way black outline, white.
+        /// </summary>
+        public static readonly GaijiTextStyle TownHelpStyle;
+
+        /// <summary>
+        /// The name of the part under the building mode's cursor (EditNameMes): 11 by 20 cells, the four-way black outline, gold.
+        /// </summary>
+        public static readonly GaijiTextStyle PartNameStyle;
 
         /// <summary>
         /// The character's name on the tab of its panel on the item page (CommonMenuMes3 after InitItemMode): 12 by 20 cells, the narrow set,
@@ -149,6 +160,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MenuStyle = new GaijiTextStyle(11, 20, true, false, GaijiTextStyle.Edges.Black, White);
             ItemStyle = new GaijiTextStyle(11, 20, true, true, GaijiTextStyle.Edges.None, White);
             MenuNameStyle = new GaijiTextStyle(11, 20, true, false, GaijiTextStyle.Edges.Table, Gold);
+            TownHelpStyle = new GaijiTextStyle(11, 20, false, false, GaijiTextStyle.Edges.Table, White);
+            PartNameStyle = new GaijiTextStyle(11, 20, false, false, GaijiTextStyle.Edges.Table, Gold);
             TabNameStyle = new GaijiTextStyle(12, 20, true, false, GaijiTextStyle.Edges.Table, Gold);
             WeaponNameStyle = new GaijiTextStyle(11, 20, true, true, GaijiTextStyle.Edges.Table, Gold);
             EntranceStyle = new GaijiTextStyle(12, 20, true, false, GaijiTextStyle.Edges.Black, White);
@@ -483,26 +496,34 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             switch (Edge)
             {
                 case GaijiTextStyle.Edges.White:
-                    DrawPass(g, Sheet, Source, ScreenX + 1, ScreenY + 1, BrightSkyInterface.GetColor(0xFF, 0xFF, 0xFF, SingleAlpha));
+                    DrawEdgePass(g, Sheet, Source, ScreenX + 1, ScreenY + 1, BrightSkyInterface.GetColor(0xFF, 0xFF, 0xFF, SingleAlpha));
                     break;
 
                 case GaijiTextStyle.Edges.Black:
-                    DrawPass(g, Sheet, Source, ScreenX + 1, ScreenY + 1, BrightSkyInterface.GetColor(0, 0, 0, SingleAlpha));
+                    DrawEdgePass(g, Sheet, Source, ScreenX + 1, ScreenY + 1, BrightSkyInterface.GetColor(0, 0, 0, SingleAlpha));
                     break;
 
                 case GaijiTextStyle.Edges.Table:
                     Color TableColor = BrightSkyInterface.GetColor(0, 0, 0, FullAlpha);
-                    DrawPass(g, Sheet, Source, ScreenX, ScreenY - TableEdgeDistance, TableColor);
-                    DrawPass(g, Sheet, Source, ScreenX, ScreenY + TableEdgeDistance, TableColor);
-                    DrawPass(g, Sheet, Source, ScreenX + TableEdgeDistance, ScreenY, TableColor);
-                    DrawPass(g, Sheet, Source, ScreenX - TableEdgeDistance, ScreenY, TableColor);
+                    DrawEdgePass(g, Sheet, Source, ScreenX, ScreenY - TableEdgeDistance, TableColor);
+                    DrawEdgePass(g, Sheet, Source, ScreenX, ScreenY + TableEdgeDistance, TableColor);
+                    DrawEdgePass(g, Sheet, Source, ScreenX + TableEdgeDistance, ScreenY, TableColor);
+                    DrawEdgePass(g, Sheet, Source, ScreenX - TableEdgeDistance, ScreenY, TableColor);
                     break;
 
                 case GaijiTextStyle.Edges.Double:
-                    DrawPass(g, Sheet, Source, ScreenX + 1, ScreenY + 1, BrightSkyInterface.GetColor(DoubleEdgeGrey, DoubleEdgeGrey, DoubleEdgeGrey, FullAlpha));
-                    DrawPass(g, Sheet, Source, ScreenX + 2, ScreenY + 2, BrightSkyInterface.GetColor(0, 0, 0, FullAlpha));
+                    DrawEdgePass(g, Sheet, Source, ScreenX + 1, ScreenY + 1, BrightSkyInterface.GetColor(DoubleEdgeGrey, DoubleEdgeGrey, DoubleEdgeGrey, FullAlpha));
+                    DrawEdgePass(g, Sheet, Source, ScreenX + 2, ScreenY + 2, BrightSkyInterface.GetColor(0, 0, 0, FullAlpha));
                     break;
             }
+        }
+
+        /// <summary>
+        /// The edge stands behind its letter where a scene's box sorts its pictures by their depths.
+        /// </summary>
+        private void DrawEdgePass(CustomSpriteBatch g, Texture2D Sheet, Rectangle Source, int ScreenX, int ScreenY, Color PassColor)
+        {
+            g.Draw(Sheet, new Rectangle(ScreenX, ScreenY, Source.Width, Source.Height), Source, PassColor, 0f, Vector2.Zero, SpriteEffects.None, EdgeDepth);
         }
 
         private void DrawPass(CustomSpriteBatch g, Texture2D Sheet, Rectangle Source, int ScreenX, int ScreenY, Color PassColor)

@@ -11,6 +11,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Dictionary<string, List<StrikeDamagePortion>> DicPortionsByType;
         // The resistance to the damage of a type the way it was dealt brings, as one to critical hits. The highest resistance to the type counts.
         private readonly Dictionary<string, int> DicResistanceByType;
+        // The highest weakness of the target to a trait of the Strikes, and the Strike that has the trait.
+        private int TraitWeakness;
+        private int TraitWeaknessStrikeIndex;
 
         public StrikeDamageByType()
         {
@@ -39,6 +42,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicResistanceByType[Type] = Math.Max(Resistance, GetResistance(Type));
         }
 
+        // What the target's weakness to a trait of the Strike, as holy, adds to its damage. Strikes made together count it once, at its highest.
+        public void RaiseTraitWeakness(int StrikeIndex, int Weakness)
+        {
+            if (Weakness > TraitWeakness)
+            {
+                TraitWeakness = Weakness;
+                TraitWeaknessStrikeIndex = StrikeIndex;
+            }
+        }
+
         private int GetResistance(string Type)
         {
             if (DicResistanceByType.ContainsKey(Type))
@@ -55,13 +68,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Dictionary<string, int> DicDamageByType = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (List<StrikeDamagePortion> ListTypePortion in DicPortionsByType.Values)
             {
-                int TypeDamage = 0;
-                foreach (StrikeDamagePortion TypePortion in ListTypePortion)
-                {
-                    TypeDamage += TypePortion.Amount;
-                }
-
-                DicDamageByType.Add(ListTypePortion[0].Type, TypeDamage);
+                DicDamageByType.Add(ListTypePortion[0].Type, GetTotalAmount(ListTypePortion));
             }
 
             return DicDamageByType;
@@ -75,28 +82,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (List<StrikeDamagePortion> ListTypePortion in DicPortionsByType.Values)
             {
                 StrikeDamagePortion FirstPortion = ListTypePortion[0];
-                int TypeDamage = 0;
-                List<string> ListTypeMaterial = new List<string>();
-                foreach (StrikeDamagePortion TypePortion in ListTypePortion)
-                {
-                    TypeDamage += TypePortion.Amount;
-                    if (TypePortion.ListStrikeMaterial != null)
-                    {
-                        foreach (string StrikeMaterial in TypePortion.ListStrikeMaterial)
-                        {
-                            if (!ListTypeMaterial.Contains(StrikeMaterial))
-                            {
-                                ListTypeMaterial.Add(StrikeMaterial);
-                            }
-                        }
-                    }
-                }
-
                 int StrikeResistance = Math.Max(GetResistance(FirstPortion.Type), Reactions.GetResistance(Target, FirstPortion.Type));
-                int RemainingDamage = FightRoll.ApplyResistance(Target, FirstPortion.Type, FirstPortion.DefenseType, TypeDamage, ListTypeMaterial, StrikeResistance,
-                    FirstPortion.ResistanceBypass);
-
-                Reactions.RecordResistedDamage(Target, FirstPortion.Type, TypeDamage, RemainingDamage);
+                int RemainingDamage = GetRemainingDamage(Target, ListTypePortion, StrikeResistance);
+                Reactions.RecordResistedDamage(Target, FirstPortion.Type, GetTotalAmount(ListTypePortion), RemainingDamage);
                 for (int P = ListTypePortion.Count - 1; P > 0; P--)
                 {
                     StrikeDamagePortion LaterPortion = ListTypePortion[P];
@@ -108,7 +96,70 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ArrayDamage[FirstPortion.StrikeIndex] += RemainingDamage;
             }
 
+            ArrayDamage[TraitWeaknessStrikeIndex] += TraitWeakness;
+
             return ArrayDamage;
+        }
+
+        // What a Strike deals when its damage is combined with that of earlier hits, already taken: what they deal together against the target's defenses, less what those dealt.
+        public int GetAddedDamage(PlayerCharacter Target, StrikeDamageByType EarlierDamage, DamageReactions Reactions)
+        {
+            int AddedDamage = Math.Max(0, TraitWeakness - EarlierDamage.TraitWeakness);
+            foreach (List<StrikeDamagePortion> ListTypePortion in DicPortionsByType.Values)
+            {
+                string Type = ListTypePortion[0].Type;
+                List<StrikeDamagePortion> ListCombinedPortion = new List<StrikeDamagePortion>(ListTypePortion);
+                int DealtDamage = 0;
+                if (EarlierDamage.DicPortionsByType.ContainsKey(Type))
+                {
+                    List<StrikeDamagePortion> ListEarlierPortion = EarlierDamage.DicPortionsByType[Type];
+                    DealtDamage = GetRemainingDamage(Target, ListEarlierPortion, EarlierDamage.GetResistance(Type));
+                    ListCombinedPortion.AddRange(ListEarlierPortion);
+                }
+
+                int StrikeResistance = Math.Max(GetResistance(Type), Math.Max(EarlierDamage.GetResistance(Type), Reactions.GetResistance(Target, Type)));
+                int RemainingDamage = Math.Max(0, GetRemainingDamage(Target, ListCombinedPortion, StrikeResistance) - DealtDamage);
+                Reactions.RecordResistedDamage(Target, Type, GetTotalAmount(ListTypePortion), RemainingDamage);
+                AddedDamage += RemainingDamage;
+            }
+
+            return AddedDamage;
+        }
+
+        // What is left of the damage of one type after the target's immunities, weaknesses and resistances to it.
+        private static int GetRemainingDamage(PlayerCharacter Target, List<StrikeDamagePortion> ListTypePortion, int StrikeResistance)
+        {
+            StrikeDamagePortion FirstPortion = ListTypePortion[0];
+            List<string> ListTypeMaterial = new List<string>();
+            foreach (StrikeDamagePortion TypePortion in ListTypePortion)
+            {
+                if (TypePortion.ListStrikeMaterial == null)
+                {
+                    continue;
+                }
+
+                foreach (string StrikeMaterial in TypePortion.ListStrikeMaterial)
+                {
+                    if (!ListTypeMaterial.Contains(StrikeMaterial))
+                    {
+                        ListTypeMaterial.Add(StrikeMaterial);
+                    }
+                }
+            }
+
+            return FightRoll.ApplyResistance(Target, FirstPortion.Type, FirstPortion.DefenseType, GetTotalAmount(ListTypePortion), ListTypeMaterial, StrikeResistance,
+                FirstPortion.ResistanceBypass);
+        }
+
+        private static int GetTotalAmount(List<StrikeDamagePortion> ListTypePortion)
+        {
+            int TotalAmount = 0;
+            foreach (StrikeDamagePortion TypePortion in ListTypePortion)
+            {
+                TotalAmount += TypePortion.Amount;
+            }
+
+            return TotalAmount;
         }
     }
 }

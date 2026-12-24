@@ -43,6 +43,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public float FogNear;
         public float FogFar;
         public Vector3 FogColor;
+
+        /// <summary>
+        /// How much of a model the fog hides at most, however far it is (mgSetFogParam keeps it between the values of the near and the far distance).
+        /// </summary>
+        public float FogShare;
         public float CharacterLightRate;
         public float CharacterAmbientRate;
         public float CharacterMinimumRate;
@@ -65,6 +70,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FogNear = 0f;
             FogFar = 0f;
             FogColor = Vector3.Zero;
+            FogShare = 0f;
             CharacterLightRate = 1f;
             CharacterAmbientRate = 1f;
             CharacterMinimumRate = 0f;
@@ -116,6 +122,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     FogNear = ActiveStatement.GetNumber(0);
                     FogFar = FogNear + (ActiveStatement.GetNumber(1) - FogNear) * GetFogStretch(ActiveStatement.GetNumber(5), ActiveStatement.GetNumber(6));
                     FogColor = ReadVector(ActiveStatement, 2) / FullColor;
+                    FogShare = 1f - ActiveStatement.GetNumber(5) / FullColor;
                     break;
             }
         }
@@ -137,7 +144,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// GetLightInfo with TIME_FLAG's second part: the first light comes from the sun of the hour, straight above at noon, never lower than a fifth.
         /// </summary>
-        public void SetSun(int Hour)
+        public void SetSun(float Hour)
         {
             if (ListLightDirection.Count == 0)
             {
@@ -148,6 +155,59 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Vector3 Direction = Vector3.Normalize(Vector3.Transform(new Vector3(0f, -SunHeight, SunSide), Matrix.CreateRotationZ(Angle)));
             Direction.Y = Math.Max(Direction.Y, LowestSun);
             ListLightDirection[0] = Vector3.Normalize(Direction);
+        }
+
+        /// <summary>
+        /// CMap::GetLightInfo of two sets: the light between the set of the hour and the next one, NextShare being the next one's. A set without fog takes
+        /// from the fog of the other.
+        /// </summary>
+        public GridMapLight CreateBlend(GridMapLight NextLight, float NextShare)
+        {
+            GridMapLight Blend = new GridMapLight();
+            Blend.BackColor = Color.Lerp(BackColor, NextLight.BackColor, NextShare);
+            Blend.SkyFootColor = Color.Lerp(SkyFootColor, NextLight.SkyFootColor, NextShare);
+            Blend.Ambient = Vector3.Lerp(Ambient, NextLight.Ambient, NextShare);
+            Blend.CharacterLightRate = CharacterLightRate;
+            Blend.CharacterAmbientRate = CharacterAmbientRate;
+            Blend.CharacterMinimumRate = CharacterMinimumRate;
+            Blend.PointLightPower = PointLightPower;
+            Blend.PointLightPosition = PointLightPosition;
+            Blend.PointLightColor = PointLightColor;
+            Blend.AddLights(this, 1f - NextShare);
+            Blend.AddLights(NextLight, NextShare);
+            for (int L = 0; L < Blend.ListLightDirection.Count; ++L)
+            {
+                if (Blend.ListLightDirection[L] != Vector3.Zero)
+                {
+                    Blend.ListLightDirection[L] = Vector3.Normalize(Blend.ListLightDirection[L]);
+                }
+            }
+
+            return Blend;
+        }
+
+        private void AddLights(GridMapLight AddedLight, float Share)
+        {
+            for (int L = 0; L < AddedLight.ListLightDirection.Count; ++L)
+            {
+                if (L == ListLightDirection.Count)
+                {
+                    ListLightDirection.Add(Vector3.Zero);
+                    ListLightColor.Add(Vector3.Zero);
+                }
+
+                ListLightDirection[L] += AddedLight.ListLightDirection[L] * Share;
+                ListLightColor[L] += AddedLight.ListLightColor[L] * Share;
+            }
+
+            if (AddedLight.HasFog)
+            {
+                HasFog = true;
+                FogNear += AddedLight.FogNear * Share;
+                FogFar += AddedLight.FogFar * Share;
+                FogColor += AddedLight.FogColor * Share;
+                FogShare += AddedLight.FogShare * Share;
+            }
         }
 
         private static Vector3 ReadVector(GridMapStatement ActiveStatement, int First)

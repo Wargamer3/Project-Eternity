@@ -23,7 +23,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const char BillboardCode = 'b';
 
-        private const string CodeSeparator = "__";
+        public const string CodeSeparator = "__";
 
         /// <summary>
         /// What Dark Cloud 2's names have before their codes, each code followed by its digit (s1); Vu1's prog0 culls the same way there.

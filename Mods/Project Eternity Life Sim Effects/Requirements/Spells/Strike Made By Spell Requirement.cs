@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The Strike is the one made as part of the cast of the spell (Spell Melee Strike).
+    // The Strike is one the spell has its user make, as part of its cast or of its Sustain (Spell Strike).
     public sealed class StrikeMadeBySpellRequirement : LifeSimRequirement
     {
         private bool _Excluded = false;
@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
-            return (Params.BattleContext.Roll.Activity == Params.SpellCastContext.LastingSpell.CastSpell.Name) != _Excluded;
+            return (Params.BattleContext.Roll.MakingSpell == Params.SpellCastContext.LastingSpell) != _Excluded;
         }
 
         public override BaseSkillRequirement Copy()

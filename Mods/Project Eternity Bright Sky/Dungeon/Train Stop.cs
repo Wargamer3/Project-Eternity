@@ -32,8 +32,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private static readonly TrainStop[] ArrayStop = new TrainStop[]
         {
-            new TrainStop(PalmBrinksRoom.StationMap, LastChapterFlag, NoFlag, TownRoom.NoMap),
-            new TrainStop(TownRoom.SindainMap, 283, NoFlag, TownRoom.NoMap),
+            new TrainStop(PalmBrinksRoom.StationMap, PalmBrinksRoom.OpenFlag, NoFlag, TownRoom.NoMap),
+            new TrainStop(TownRoom.SindainMap, PalmBrinksRoom.OpenFlag, NoFlag, TownRoom.NoMap),
             new TrainStop(TownRoom.BalanceStationMap, TownRoom.BalanceArrivalFlag, NoFlag, TownRoom.NoMap),
             new TrainStop(TownRoom.VeniccioStationMap, 400, NoFlag, TownRoom.NoMap),
             new TrainStop(TownRoom.HeimRadaStationMap, TownRoom.HeimRadaArrivalFlag, NoFlag, TownRoom.NoMap),

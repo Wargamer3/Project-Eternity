@@ -36,6 +36,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float GridFloorLeastDrop = 0.8f;
 
         /// <summary>
+        /// EdDrawCharacter's MGEndDrawShadow(0x34) in a town: the shadowed picture keeps Cd * (1 - 52 / 128).
+        /// </summary>
+        public const float TownShade = 0.59375f;
+
+        /// <summary>
+        /// EdLimitShadowLight(light, 3) before a town's shadows: the first light's y takes this many times its size, and at least TownLeastDrop.
+        /// </summary>
+        private const float TownDropScale = 3f;
+        private const float TownLeastDrop = 1f;
+
+        /// <summary>
+        /// What brings a shade mesh, often laid on the very faces it darkens, just before them.
+        /// </summary>
+        private const float ShadeDepthBias = -0.000002f;
+        private const float ShadeSlopeBias = -1f;
+
+        /// <summary>
         /// A light this close to level drops no shadow on the plane (ShadowMatrix's 1e-3 guard).
         /// </summary>
         public const float LevelLight = 0.001f;
@@ -45,10 +62,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly GraphicsDevice GraphicsDevice;
         private readonly List<Vector3> ListCasterCorner;
         private readonly List<Vector3> ListVolumeCorner;
+        private readonly List<Vector3> ListShadeCorner;
         private VertexPosition[] ArrayVolumeVertex;
+        private VertexPosition[] ArrayShadeVertex;
         private readonly BasicEffect ShadowEffect;
         private readonly VertexPosition[] ArrayScreenCorner;
         private readonly DepthStencilState CountState;
+        private readonly DepthStencilState CountBehindState;
+        private readonly DepthStencilState CountShadeState;
+        private readonly RasterizerState ShadeMeshState;
         private readonly DepthStencilState ShadeState;
         private readonly BlendState NoColorState;
         private readonly BlendState ShadeBlendState;
@@ -69,7 +91,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.KeptColor = KeptColor;
             ListCasterCorner = new List<Vector3>();
             ListVolumeCorner = new List<Vector3>();
+            ListShadeCorner = new List<Vector3>();
             ArrayVolumeVertex = new VertexPosition[0];
+            ArrayShadeVertex = new VertexPosition[0];
             ShadowEffect = new BasicEffect(GraphicsDevice);
             ShadowEffect.LightingEnabled = false;
             ShadowEffect.TextureEnabled = false;
@@ -94,6 +118,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CountState.CounterClockwiseStencilPass = StencilOperation.Decrement;
             CountState.CounterClockwiseStencilFail = StencilOperation.Keep;
             CountState.CounterClockwiseStencilDepthBufferFail = StencilOperation.Keep;
+
+            CountBehindState = new DepthStencilState();
+            CountBehindState.DepthBufferEnable = true;
+            CountBehindState.DepthBufferWriteEnable = false;
+            CountBehindState.DepthBufferFunction = CompareFunction.LessEqual;
+            CountBehindState.StencilEnable = true;
+            CountBehindState.TwoSidedStencilMode = true;
+            CountBehindState.StencilFunction = CompareFunction.Always;
+            CountBehindState.StencilPass = StencilOperation.Keep;
+            CountBehindState.StencilFail = StencilOperation.Keep;
+            CountBehindState.StencilDepthBufferFail = StencilOperation.Decrement;
+            CountBehindState.CounterClockwiseStencilFunction = CompareFunction.Always;
+            CountBehindState.CounterClockwiseStencilPass = StencilOperation.Keep;
+            CountBehindState.CounterClockwiseStencilFail = StencilOperation.Keep;
+            CountBehindState.CounterClockwiseStencilDepthBufferFail = StencilOperation.Increment;
+
+            CountShadeState = new DepthStencilState();
+            CountShadeState.DepthBufferEnable = true;
+            CountShadeState.DepthBufferWriteEnable = false;
+            CountShadeState.DepthBufferFunction = CompareFunction.LessEqual;
+            CountShadeState.StencilEnable = true;
+            CountShadeState.StencilFunction = CompareFunction.Always;
+            CountShadeState.StencilPass = StencilOperation.Increment;
+            CountShadeState.StencilFail = StencilOperation.Keep;
+            CountShadeState.StencilDepthBufferFail = StencilOperation.Keep;
+
+            ShadeMeshState = new RasterizerState();
+            ShadeMeshState.CullMode = CullMode.None;
+            ShadeMeshState.DepthBias = ShadeDepthBias;
+            ShadeMeshState.SlopeScaleDepthBias = ShadeSlopeBias;
 
             ShadeState = new DepthStencilState();
             ShadeState.DepthBufferEnable = false;
@@ -132,6 +186,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return Direction;
+        }
+
+        /// <summary>
+        /// The way a town's shadows fall from its first light (EdLimitShadowLight), steep whatever the hour.
+        /// </summary>
+        public static Vector3 GetTownDirection(Vector3 LightDirection)
+        {
+            return Vector3.Normalize(new Vector3(LightDirection.X, Math.Max(TownLeastDrop, LightDirection.Y * TownDropScale), LightDirection.Z));
+        }
+
+        /// <summary>
+        /// What is left of the picture in a shadow that takes that many 128ths of it away (MGEndDrawShadow's alpha).
+        /// </summary>
+        public static float GetKeptColor(int TakenShade)
+        {
+            return 1f - TakenShade / 128f;
         }
 
         /// <summary>
@@ -190,6 +260,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The prisms of the triangles, three corners each, that face away from the light alone (MGDrawShadowFast2, MGDrawShadow), so that what
+        /// casts the shadow stays bright on its lit side. Direction points to the light.
+        /// </summary>
+        public static void AddFarSidePrisms(List<Vector3> ListCorner, Vector3 Direction, float PlaneY, List<Vector3> ListVolumeCorner)
+        {
+            for (int C = 0; C + 2 < ListCorner.Count; C += 3)
+            {
+                Vector3 Normal = Vector3.Cross(ListCorner[C + 1] - ListCorner[C], ListCorner[C + 2] - ListCorner[C]);
+                if (Vector3.Dot(Normal, Direction) <= 0f)
+                {
+                    AddPrism(ListCorner[C], ListCorner[C + 1], ListCorner[C + 2], Direction, PlaneY, ListVolumeCorner);
+                }
+            }
+        }
+
+        /// <summary>
         /// The side of a prism along the top cap's edge from P to Q, as two triangles turned out of the prism.
         /// </summary>
         private static void AddSide(Vector3 P, Vector3 DropP, Vector3 Q, Vector3 DropQ, List<Vector3> ListVolumeCorner)
@@ -208,6 +294,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Begin()
         {
             ListVolumeCorner.Clear();
+            ListShadeCorner.Clear();
+        }
+
+        /// <summary>
+        /// Prisms already built, wound as AddPrism winds them.
+        /// </summary>
+        public void AddVolume(List<Vector3> ListCorner)
+        {
+            ListVolumeCorner.AddRange(ListCorner);
+        }
+
+        /// <summary>
+        /// Triangles that darken the map wherever they are seen (MGDrawShade).
+        /// </summary>
+        public void AddShade(List<Vector3> ListCorner)
+        {
+            ListShadeCorner.AddRange(ListCorner);
         }
 
         /// <summary>
@@ -223,6 +326,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ListCasterCorner.Clear();
             Mesh.AddTriangles(PosedModel, World, ListCasterCorner);
+            AddCasterPrisms(PlaneY, Direction);
+        }
+
+        /// <summary>
+        /// The shadow of a caster whose posed body carries its shadow mesh (see ShadowMesh.AddTrianglesOnBody).
+        /// </summary>
+        public void AddBodyCaster(ShadowMesh Mesh, CharacterModel PosedBody, Matrix World, float PlaneY, Vector3 Direction)
+        {
+            if (Direction == Vector3.Zero)
+            {
+                return;
+            }
+
+            ListCasterCorner.Clear();
+            Mesh.AddTrianglesOnBody(PosedBody, World, ListCasterCorner);
             AddCasterPrisms(PlaneY, Direction);
         }
 
@@ -250,37 +368,73 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Draw(Matrix View, Matrix Projection)
         {
-            int VolumeCornerCount = ListVolumeCorner.Count;
-            if (VolumeCornerCount == 0)
+            Draw(View, Projection, KeptColor, CountState);
+        }
+
+        /// <summary>
+        /// The characters' shadows of a town, which keep more of the picture than a dungeon's.
+        /// </summary>
+        public void DrawTown(Matrix View, Matrix Projection)
+        {
+            Draw(View, Projection, TownShade, CountState);
+        }
+
+        /// <summary>
+        /// The shadows of a map's parts, which keep MapKeptColor of the picture. The camera often stands in one of them, under a roof or behind a
+        /// house: the volumes are counted by their faces behind the scene (the game closes them in front of the camera, Vu_shadow2).
+        /// </summary>
+        public void DrawMap(Matrix View, Matrix Projection, float MapKeptColor)
+        {
+            Draw(View, Projection, MapKeptColor, CountBehindState);
+        }
+
+        private static void FillVertices(List<Vector3> ListCorner, ref VertexPosition[] ArrayVertex)
+        {
+            if (ArrayVertex.Length < ListCorner.Count)
+            {
+                ArrayVertex = new VertexPosition[ListCorner.Count];
+            }
+
+            for (int C = 0; C < ListCorner.Count; ++C)
+            {
+                ArrayVertex[C].Position = ListCorner[C];
+            }
+        }
+
+        private void Draw(Matrix View, Matrix Projection, float ShownColor, DepthStencilState VolumeState)
+        {
+            if (ListVolumeCorner.Count == 0 && ListShadeCorner.Count == 0)
             {
                 return;
             }
 
-            if (ArrayVolumeVertex.Length < VolumeCornerCount)
-            {
-                ArrayVolumeVertex = new VertexPosition[VolumeCornerCount];
-            }
-
-            for (int C = 0; C < VolumeCornerCount; ++C)
-            {
-                ArrayVolumeVertex[C].Position = ListVolumeCorner[C];
-            }
-
-            GraphicsDevice.RasterizerState = RasterizerState.CullNone;
             GraphicsDevice.BlendState = NoColorState;
-            GraphicsDevice.DepthStencilState = CountState;
             ShadowEffect.World = Matrix.Identity;
             ShadowEffect.View = View;
             ShadowEffect.Projection = Projection;
             ShadowEffect.DiffuseColor = Vector3.One;
             ShadowEffect.CurrentTechnique.Passes[0].Apply();
-            GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayVolumeVertex, 0, VolumeCornerCount / 3);
+            if (ListShadeCorner.Count > 0)
+            {
+                FillVertices(ListShadeCorner, ref ArrayShadeVertex);
+                GraphicsDevice.RasterizerState = ShadeMeshState;
+                GraphicsDevice.DepthStencilState = CountShadeState;
+                GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayShadeVertex, 0, ListShadeCorner.Count / 3);
+            }
+
+            GraphicsDevice.RasterizerState = RasterizerState.CullNone;
+            if (ListVolumeCorner.Count > 0)
+            {
+                FillVertices(ListVolumeCorner, ref ArrayVolumeVertex);
+                GraphicsDevice.DepthStencilState = VolumeState;
+                GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayVolumeVertex, 0, ListVolumeCorner.Count / 3);
+            }
 
             GraphicsDevice.BlendState = ShadeBlendState;
             GraphicsDevice.DepthStencilState = ShadeState;
             ShadowEffect.View = Matrix.Identity;
             ShadowEffect.Projection = Matrix.Identity;
-            ShadowEffect.DiffuseColor = new Vector3(KeptColor, KeptColor, KeptColor);
+            ShadowEffect.DiffuseColor = new Vector3(ShownColor, ShownColor, ShownColor);
             ShadowEffect.CurrentTechnique.Passes[0].Apply();
             GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleList, ArrayScreenCorner, 0, ArrayScreenCorner.Length / 3);
 

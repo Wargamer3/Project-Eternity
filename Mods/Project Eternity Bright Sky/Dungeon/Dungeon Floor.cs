@@ -227,6 +227,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly HashSet<int> SetMapFlag;
 
         /// <summary>
+        /// Where the first level of detail of each of the map's parts starts in its scene.scn: those the game cuts at an alpha reference
+        /// (TownModelAlpha).
+        /// </summary>
+        private readonly HashSet<long> SetFirstDetailOffset;
+
+        /// <summary>
         /// The town map's treasure boxes there now (DungeonTownBox), of its ground, its house or its placed parts.
         /// </summary>
         public readonly List<DungeonTownBox> ListTownBox;
@@ -382,6 +388,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListGroundDoor = new List<GeoramaDoor>();
             ListEventPoint = new List<DungeonEventPoint>();
             SetMapFlag = new HashSet<int>();
+            SetFirstDetailOffset = new HashSet<long>();
             ListTownBox = new List<DungeonTownBox>();
             ListGroundTownBox = new List<DungeonTownBox>();
             ListPlacedTownBox = new List<DungeonTownBox>();
@@ -660,6 +667,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListGroundDoor = new List<GeoramaDoor>();
             ListEventPoint = new List<DungeonEventPoint>();
             SetMapFlag = new HashSet<int>();
+            SetFirstDetailOffset = new HashSet<long>();
             ListTownBox = new List<DungeonTownBox>();
             ListGroundTownBox = new List<DungeonTownBox>();
             ListPlacedTownBox = new List<DungeonTownBox>();
@@ -822,6 +830,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListGroundDoor = new List<GeoramaDoor>();
             ListEventPoint = new List<DungeonEventPoint>();
             SetMapFlag = new HashSet<int>();
+            SetFirstDetailOffset = new HashSet<long>();
             ListTownBox = new List<DungeonTownBox>();
             ListGroundTownBox = new List<DungeonTownBox>();
             ListPlacedTownBox = new List<DungeonTownBox>();
@@ -853,6 +862,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ListSceneFunction = DungeonSceneFunction.ReadAll(BrightSkyContent.DataPath + SceneMap.ScenePackPath);
             ListSceneModelPath = SceneMap.GetModelPaths();
+            List<DungeonScenePart> ListScenePart = DungeonScenePart.ReadAll(BrightSkyContent.DataPath + SceneMap.ScenePackPath);
+            foreach (DungeonScenePart ActivePart in ListScenePart)
+            {
+                SetFirstDetailOffset.Add(ActivePart.ModelOffset);
+            }
+
             // A map without a scene.scn only leads somewhere else (gedit/s36, whose program goes into the King's house at once).
             if (ListSceneModelPath.Count == 0 && File.Exists(BrightSkyContent.DataPath + SceneMap.ScenePackPath))
             {
@@ -864,11 +879,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 // CEditGround::Load: the cfg's GROUND lines place the scene's parts by name, such as East Harbor's pier moved and turned a quarter
                 // or the robot's inside 1000 below the cloud passage (s37, whose parts are not in GROUND order); a scene whose GROUND names are not
                 // all its parts' gives its models the GROUND lines' places in their order.
-                List<DungeonScenePart> ListSceneOnlyPart = DungeonScenePart.ReadAll(BrightSkyContent.DataPath + SceneMap.ScenePackPath);
                 List<string> ListGroundModelPath = new List<string>();
+                List<DungeonScenePart> ListGroundPart = new List<DungeonScenePart>();
                 foreach (DungeonGroundPlace ActivePlace in PartSet.ListGround)
                 {
-                    DungeonScenePart PlacedPart = DungeonScenePart.Find(ListSceneOnlyPart, ActivePlace.Name);
+                    DungeonScenePart PlacedPart = DungeonScenePart.Find(ListScenePart, ActivePlace.Name);
                     string GroundModelPath = string.Empty;
                     if (PlacedPart != null)
                     {
@@ -882,14 +897,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     ListGroundModelPath.Add(GroundModelPath);
+                    ListGroundPart.Add(PlacedPart);
                 }
 
                 if (ListGroundModelPath.Count > 0)
                 {
                     for (int G = 0; G < ListGroundModelPath.Count; ++G)
                     {
-                        AddMapPart(PartSet.ListGround[G], null, new GeoramaPartView(null), AddSceneModel(g, Content, ListGroundModelPath[G],
-                            PartSet.ListGround[G].GetWorld(), new List<string>(), new List<DungeonSceneFunction>()));
+                        PlacedPartModel GroundModel = AddSceneModel(g, Content, ListGroundModelPath[G], PartSet.ListGround[G].GetWorld(), new List<string>(),
+                            new List<DungeonSceneFunction>());
+                        AddPartShadow(ListGroundPart[G], GroundModel);
+                        AddMapPart(PartSet.ListGround[G], null, new GeoramaPartView(null), GroundModel);
                     }
                 }
                 else
@@ -916,7 +934,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             // CEditGround::Load: the GROUND and BUILD lines place their scene parts by name, each with its collision; the plots' parts are
             // the georama's.
-            List<DungeonScenePart> ListScenePart = DungeonScenePart.ReadAll(BrightSkyContent.DataPath + SceneMap.ScenePackPath);
             for (int F = 0; F < PartSet.ListFixedPlace.Count; ++F)
             {
                 DungeonGroundPlace ActivePlace = PartSet.ListFixedPlace[F];
@@ -1276,6 +1293,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     AddDetailModels(g, Content, Part, ModelPath, NewPlacedModel);
                 }
+
+                AddPartShadow(Part, NewPlacedModel);
             }
 
             if (Part.ArrayCollisionMesh != null)
@@ -1289,6 +1308,57 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return NewPlacedModel;
+        }
+
+        /// <summary>
+        /// LoadPTS's shadow_frame and shade_frame of a part, for the parts that have any.
+        /// </summary>
+        private void AddPartShadow(DungeonScenePart Part, PlacedPartModel PartModel)
+        {
+            if (PartModel == null || (Part.ShadowOffset == DungeonScenePart.NoExtra && Part.ShadeOffset == DungeonScenePart.NoExtra))
+            {
+                return;
+            }
+
+            PartModel.Shadow = new PlacedPartShadow(GetScenePartMesh(Part.ShadowOffset), GetScenePartMesh(Part.ShadeOffset));
+        }
+
+        private ScenePartMesh GetScenePartMesh(long ModelOffset)
+        {
+            if (ModelOffset == DungeonScenePart.NoExtra)
+            {
+                return null;
+            }
+
+            string ModelPath = DungeonSceneMap.FindModelPath(ListSceneModelPath, ModelOffset);
+            if (ModelPath.Length == 0)
+            {
+                ListMissingModelPath.Add(BrightSkyContent.ModelsPath + PartPackPath + "/" + DungeonSceneMap.ModelPrefix + "*" + DungeonSceneMap.SceneOffsetSeparator
+                    + ModelOffset.ToString("X") + BrightSkyContent.ModelExtension);
+                return null;
+            }
+
+            return ScenePartMesh.Get(ModelPath);
+        }
+
+        /// <summary>
+        /// CEditGround::DrawShadow: the shadows, falling along Direction, of the parts drawn whose place is between Near and Far in the view's depth.
+        /// </summary>
+        public void AddPartShadows(DungeonShadows Shadows, Matrix View, Vector3 Direction, float Near, float Far)
+        {
+            foreach (PlacedPartModel ActiveModel in ListPlacedModel)
+            {
+                if (ActiveModel.Shadow == null || ActiveModel.IsPartHidden || IsPlacedModelClipped(ActiveModel, ActiveModel.IsNeverClipped))
+                {
+                    continue;
+                }
+
+                float Depth = -Vector3.Transform(ActiveModel.World.Translation, View).Z;
+                if (Depth > Near && Depth < Far)
+                {
+                    ActiveModel.Shadow.AddTo(Shadows, ActiveModel, Direction);
+                }
+            }
         }
 
         /// <summary>
@@ -1875,7 +1945,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return LampLighting;
         }
 
-        private static string GetHiddenWindowName(float Clock)
+        /// <summary>
+        /// The windows a placed part of a town does not show at that hour.
+        /// </summary>
+        public static string GetHiddenWindowName(float Clock)
         {
             if (DungeonPartSet.GetTimePeriod(Clock) == DungeonPartSet.NightPeriod)
             {
@@ -2641,6 +2714,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             LoadedRoot = MapFrameCodes.Load(ModelPath);
+            if (SetFirstDetailOffset.Contains(DungeonSceneMap.GetSceneOffset(ModelPath)))
+            {
+                TownModelAlpha.Prepare(g, LoadedRoot);
+            }
+
             TownModelLight.Prepare(LoadedRoot);
             PartModel = new Animated3DModel(g, Content, LoadedRoot, BrightSkyModelMetadata.Instance, null);
             TownModelLight.Add(PartModel, LoadedRoot);

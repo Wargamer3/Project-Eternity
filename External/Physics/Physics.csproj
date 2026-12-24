@@ -22,6 +22,7 @@
     <Compile Include="BepuCharacter\CharacterControllers.cs" />
     <Compile Include="BepuCharacter\CharacterMotionConstraint.cs" />
     <Compile Include="BepuCharacter\CharacterNarrowphaseCallbacks.cs" />
+    <Compile Include="BepuCharacter\IgnoredContacts.cs" />
   </ItemGroup>
 
 </Project>

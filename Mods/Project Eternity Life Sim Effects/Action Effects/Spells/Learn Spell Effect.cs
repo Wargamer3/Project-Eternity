@@ -104,7 +104,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // The source already has the spell: it knows it, the character learned it for the source, or the source prepares it from its tradition.
+        // The source already has the spell: it knows it, the character learned it for the source, or the source prepares it from its spell list.
         private static bool IsAvailableFromSource(PlayerCharacter Student, Spell WrittenSpell, string SourceName, SpellcastingSource StudySource)
         {
             foreach (KnownSpell SourceSpell in Student.Spells.GetSpellsFromSource(SourceName))
@@ -123,6 +123,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (StudySource.Preparation != SpellcastingSource.Preparations.FromTraditionList)
             {
                 return false;
+            }
+
+            if (Student.Combat.IsInSpellList(SourceName, WrittenSpell.RelativePath))
+            {
+                return true;
             }
 
             foreach (string ExcludedTraitPath in StudySource.ListExcludedTraitPath)

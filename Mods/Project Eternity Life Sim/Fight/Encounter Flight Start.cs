@@ -15,6 +15,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly OverworldEncounter Encounter;
         private readonly PlayerCharacter Flyer;
         private readonly Vector3 Destination;
+        // What the flight passes through, as the space of an enemy.
+        private readonly SpaceCrossing Crossing;
+        private readonly bool ProvokesReactions;
         private Stages Stage;
         private EncounterWatcherReactions OpeningReactions;
         // The zones of spells the flyer begins the move in, as a web that can hold it there.
@@ -25,11 +28,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The barrier that throws the flyer back once its flight stops at it.
         private SpellBarrier PushingBarrier;
 
-        public EncounterFlightStart(OverworldEncounter Encounter, PlayerCharacter Flyer, Vector3 Destination)
+        public EncounterFlightStart(OverworldEncounter Encounter, PlayerCharacter Flyer, Vector3 Destination, SpaceCrossing Crossing, bool ProvokesReactions)
         {
             this.Encounter = Encounter;
             this.Flyer = Flyer;
             this.Destination = Destination;
+            this.Crossing = Crossing;
+            this.ProvokesReactions = ProvokesReactions;
             ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Flyer);
             Stage = Stages.OfferReactions;
         }
@@ -38,7 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Stage == Stages.OfferReactions)
             {
-                Encounter.WatchMovement(Flyer, true, false, false, out OpeningReactions);
+                Encounter.WatchMovement(Flyer, ProvokesReactions, false, false, out OpeningReactions);
                 Stage = Stages.LeaveZones;
             }
 
@@ -85,7 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                Encounter.StartFlightStep(Flyer, BarrierFlightCrossing.GetReachedDestination(Encounter.Fight, Flyer, Destination, out PushingBarrier));
+                Encounter.StartFlightStep(Flyer, BarrierFlightCrossing.GetReachedDestination(Encounter.Fight, Flyer, Destination, out PushingBarrier), Crossing);
                 if (PushingBarrier == null)
                 {
                     IsComplete = true;

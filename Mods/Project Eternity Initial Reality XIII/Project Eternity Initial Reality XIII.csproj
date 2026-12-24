@@ -1,0 +1,79 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ProjectEternity.GameScreens.InitialRealityXIIIScreen</RootNamespace>
+    <AssemblyName>Project Eternity Initial Reality XIII</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Mods\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Project Eternity Animation Screen\Project Eternity Animation Screen.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Base Item\Project Eternity Base Item.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Constants\Project Eternity Constants.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Control Helper\Project Eternity Control Helper.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Graphics\Project Eternity Graphics.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Rendering\Project Eternity Rendering.csproj" />
+    <ProjectReference Include="..\..\Core\Project Eternity Scene\Project Eternity Scene.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Rendering\Picture File.cs" />
+    <Compile Include="Rendering\Stage Effect.cs" />
+    <Compile Include="Rendering\Stage Finish.cs" />
+    <Compile Include="Rendering\Stage Fog.cs" />
+    <Compile Include="Rendering\Stage Glow Curve.cs" />
+    <Compile Include="Rendering\Stage Lighting.cs" />
+    <Compile Include="Rendering\Stage Material.cs" />
+    <Compile Include="Rendering\Stage Model.cs" />
+    <Compile Include="Rendering\Stage Model Part.cs" />
+    <Compile Include="Rendering\Stage Model Vertex.cs" />
+    <Compile Include="Rendering\Stage Pictures.cs" />
+    <Compile Include="Rendering\Stage Place.cs" />
+    <Compile Include="Rendering\Stage Posed Model.cs" />
+    <Compile Include="Rendering\Stage Shadow Map.cs" />
+    <Compile Include="Rendering\Stage World.cs" />
+    <Compile Include="Scenes\Edited Scene Screen.cs" />
+    <Compile Include="Scenes\Loading Notice.cs" />
+    <Compile Include="Scenes\Scene Menu Screen.cs" />
+    <Compile Include="Scenes\Scene Player Screen.cs" />
+    <Compile Include="Scenes\Workbench Link.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Shaders\Stage Glow Curve.cso">
+      <LogicalName>Stage Glow Curve.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Stage Glow Curve Samples.cso">
+      <LogicalName>Stage Glow Curve Samples.cso</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <PropertyGroup>
+    <StageEffectCompiler Condition="'$(StageEffectCompiler)' == ''">$(MSBuildProjectDirectory)\..\..\.tools\mgcb381\.store\dotnet-mgcb\3.8.1.303\dotnet-mgcb\3.8.1.303\tools\net6.0\any\mgfxc.dll</StageEffectCompiler>
+    <StageShaderOutput>$(MSBuildProjectDirectory)\..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Content\Initial Reality XIII\Shaders</StageShaderOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <StageShader Include="Shaders\*.fx">
+      <RuntimeName>$([System.String]::Copy('%(Filename)').Replace(' ', ''))</RuntimeName>
+    </StageShader>
+    <StageShaderInclude Include="Shaders\*.fxh" />
+  </ItemGroup>
+  <Target Name="CompileStageShaders" BeforeTargets="CopyFilesToOutputDirectory" Condition="Exists('$(StageEffectCompiler)')"
+          Inputs="@(StageShader);@(StageShaderInclude);$(StageEffectCompiler)" Outputs="@(StageShader->'$(StageShaderOutput)\%(RuntimeName).mgfx')">
+    <MakeDir Directories="$(StageShaderOutput)" />
+    <Exec Command="dotnet &quot;$(StageEffectCompiler)&quot; &quot;%(StageShader.FullPath)&quot; &quot;$(StageShaderOutput)\%(StageShader.RuntimeName).mgfx&quot; /Profile:DirectX_11" />
+  </Target>
+  <Target Name="WarnMissingStageEffectCompiler" BeforeTargets="CopyFilesToOutputDirectory" Condition="!Exists('$(StageEffectCompiler)')">
+    <Warning Text="The shaders of the stage were not rebuilt. Set StageEffectCompiler to the MonoGame 3.8.1 mgfxc.dll path." />
+  </Target>
+
+</Project>

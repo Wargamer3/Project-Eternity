@@ -9,6 +9,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public static class BrightSky2SaveData
     {
+        /// <summary>
+        /// The weapons and parts a member holds, and the whole numbers of a weapon after its WHP.
+        /// </summary>
+        private const int HeldWeaponCount = 4;
+        private const int WeaponValueCount = 7 + ActionHit.ElementCount;
+
         private static void WriteWeapon(BinaryWriter BW, OwnedWeapon SavedWeapon)
         {
             BW.Write(SavedWeapon != null);
@@ -18,6 +24,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             BW.Write(SavedWeapon.Definition.RelativePath);
+            BW.Write(SavedWeapon.GivenName);
             BW.Write(SavedWeapon.IsBroken);
             BW.Write(SavedWeapon.Level);
             BW.Write(SavedWeapon.Abs);
@@ -28,6 +35,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(SavedWeapon.Speed);
             BW.Write(SavedWeapon.Magic);
             BW.Write(SavedWeapon.SynthPoints);
+            BW.Write(SavedWeapon.Special);
+            foreach (int ActiveElement in SavedWeapon.ArrayElement)
+            {
+                BW.Write(ActiveElement);
+            }
+
             SavedWeapon.Attributes.Save(BW);
         }
 
@@ -42,6 +55,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             string WeaponPath = BR.ReadString();
+            string GivenName = BR.ReadString();
             bool IsBroken = BR.ReadBoolean();
             int Level = BR.ReadInt32();
             float Abs = BR.ReadSingle();
@@ -52,6 +66,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int Speed = BR.ReadInt32();
             int Magic = BR.ReadInt32();
             int SynthPoints = BR.ReadInt32();
+            int Special = BR.ReadInt32();
+            int[] ArrayElement = new int[ActionHit.ElementCount];
+            for (int E = 0; E < ActionHit.ElementCount; ++E)
+            {
+                ArrayElement[E] = BR.ReadInt32();
+            }
+
             WeaponAttributes Attributes = new WeaponAttributes(BR);
             string WeaponFilePath = BrightSky2Content.WeaponsPath + WeaponPath + Weapon.FileExtension;
             if (!File.Exists(WeaponFilePath))
@@ -61,6 +82,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             OwnedWeapon LoadedWeapon = new OwnedWeapon(new Weapon(BrightSky2Content.WeaponsPath, WeaponPath), IsBroken);
+            LoadedWeapon.GivenName = GivenName;
             LoadedWeapon.Level = Level;
             LoadedWeapon.Abs = Abs;
             LoadedWeapon.WHP = WHP;
@@ -70,6 +92,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LoadedWeapon.Speed = Speed;
             LoadedWeapon.Magic = Magic;
             LoadedWeapon.SynthPoints = SynthPoints;
+            LoadedWeapon.Special = Special;
+            ArrayElement.CopyTo(LoadedWeapon.ArrayElement, 0);
             LoadedWeapon.Attributes.CopyFrom(Attributes);
             return LoadedWeapon;
         }
@@ -84,6 +108,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             WriteWeapon(BW, Member.HeldSubWeapon);
             WriteWeapon(BW, Member.HeldLegs);
             WriteWeapon(BW, Member.HeldBody);
+            foreach (int WornItem in Member.ArrayWornItem)
+            {
+                BW.Write(WornItem);
+            }
+
             BW.Write(Member.ListBagWeapon.Count);
             foreach (OwnedWeapon ActiveWeapon in Member.ListBagWeapon)
             {
@@ -101,6 +130,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Member.HeldSubWeapon = ReadWeapon(BR, ListLoadError);
             Member.HeldLegs = ReadWeapon(BR, ListLoadError);
             Member.HeldBody = ReadWeapon(BR, ListLoadError);
+            for (int K = 0; K < CostumePiece.KindCount; ++K)
+            {
+                Member.ArrayWornItem[K] = BR.ReadInt32();
+            }
+
             Member.ListBagWeapon.Clear();
             int WeaponCount = BR.ReadInt32();
             for (int W = 0; W < WeaponCount; ++W)
@@ -111,6 +145,53 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Member.ListBagWeapon.Add(LoadedWeapon);
                 }
             }
+        }
+
+        /// <summary>
+        /// Goes over a member of a save that is only looked into.
+        /// </summary>
+        public static void SkipMember(BinaryReader BR)
+        {
+            BR.ReadInt32();
+            BR.ReadInt32();
+            BR.ReadInt32();
+            new ActionCharacterStatus().Load(BR);
+            for (int W = 0; W < HeldWeaponCount; ++W)
+            {
+                SkipWeapon(BR);
+            }
+
+            for (int K = 0; K < CostumePiece.KindCount; ++K)
+            {
+                BR.ReadInt32();
+            }
+
+            int WeaponCount = BR.ReadInt32();
+            for (int W = 0; W < WeaponCount; ++W)
+            {
+                SkipWeapon(BR);
+            }
+        }
+
+        private static void SkipWeapon(BinaryReader BR)
+        {
+            if (!BR.ReadBoolean())
+            {
+                return;
+            }
+
+            BR.ReadString();
+            BR.ReadString();
+            BR.ReadBoolean();
+            BR.ReadInt32();
+            BR.ReadSingle();
+            BR.ReadSingle();
+            for (int V = 0; V < WeaponValueCount; ++V)
+            {
+                BR.ReadInt32();
+            }
+
+            new WeaponAttributes(BR);
         }
 
         public static void WritePosition(BinaryWriter BW, Vector3 SavedPosition)

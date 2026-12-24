@@ -26,7 +26,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 this.CardCount = CardCount;
                 Player ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
                 _ActiveInputManager = ActivePlayer.InputManager;
-                if (!ActivePlayer.IsPlayerControlled)
+                if (ActivePlayer.IsAIControlled())
                 {
                     AIChoiceIndex = RandomHelper.Next(CardCount);
                 }

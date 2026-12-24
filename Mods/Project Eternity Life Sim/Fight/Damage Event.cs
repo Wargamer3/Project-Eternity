@@ -15,7 +15,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly PlayerCharacter Target;
         public readonly LifeSimDamageContext.DamageKinds Kind;
         public readonly Dictionary<string, int> DicDamageByType;
-        // The roll of the effect, which the requirements on a Strike's weapon read. Null for an effect without one.
+        // The roll of the effect, which the requirements on a Strike's weapon read: that of the first hit for several Strikes combined. Null for an effect without one.
         public readonly StrikeRoll Roll;
         public readonly string EffectName;
         public readonly DamageReactions Reactions;
@@ -59,6 +59,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Target);
             return ListTarget;
+        }
+
+        // The weapon of the Strike that deals the damage. Null for another effect.
+        public Weapon GetStrikeWeapon()
+        {
+            if (Kind != LifeSimDamageContext.DamageKinds.Strike || Roll == null)
+            {
+                return null;
+            }
+
+            return Roll.Weapon;
         }
 
         // The damage before the creature's defenses, all types together.

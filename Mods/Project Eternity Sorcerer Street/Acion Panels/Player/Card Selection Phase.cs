@@ -65,7 +65,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AnimationTimer = 0;
             RefreshAvailableSpells();
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 ChooseCardForAI();
             }
@@ -108,7 +108,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             UpdateAnimationTimer();
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 HandleCardSelectionAI(gameTime);
                 return;

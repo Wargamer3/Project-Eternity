@@ -57,8 +57,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SpellAimAI.CreateAimedAI(Params, SpellToCast);
         }
 
-        // In an encounter, the spell needs its actions, and a spell cast in minutes cannot be cast, nor a reaction spell, cast when its trigger happens
-        // (CharacterReaction). Outside one, a spell can be cast that does something there (OutsideSpellCast), and one that travels when a town is within its distance.
+        // In an encounter, the spell needs its actions, and a spell cast in minutes cannot be cast, nor a reaction spell with a trigger, cast when that happens
+        // (CharacterReaction). One without costs a reaction instead. Outside one, a spell can be cast that does something there (OutsideSpellCast), and one that travels
+        // when a town is within its distance.
         public override bool CanActivate(CharacterCapability Capability)
         {
             PlayerCharacter SpellUser = Params.Owner;
@@ -68,7 +69,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return CanTravel(SpellToCast) || OutsideSpellCast.GetCastWays(Params.RootMapContainer, SpellToCast).Count > 0;
             }
 
-            return LoadedSpell.CastingTime != Spell.CastingTimes.Minutes && LoadedSpell.CastingTime != Spell.CastingTimes.Reaction
+            return LoadedSpell.CastingTime != Spell.CastingTimes.Minutes
+                && (LoadedSpell.CastingTime != Spell.CastingTimes.Reaction || CharacterReaction.IsWithoutTrigger(LoadedSpell))
                 && SpellUser.Combat.ActionsLeft >= SpellUser.Combat.GetDiscountedActionCost(Capability) && CreateManeuver(Capability).CanUse(SpellUser);
         }
 
@@ -293,9 +295,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SpellCastAIPreview.PreviewSpellCastAI(Params, SpellToCast, new CastSpellManeuver(SpellToCast, ActionsSpent), ActionsSpent);
         }
 
+        // The menus list an action with the other actions of its user instead of with its spells.
         public override void OnEquip()
         {
-            Params.Owner.Combat.AddSpellCapability(Params.ActivationContext.ActivatedAction);
+            if (LoadedSpell.IsAction())
+            {
+                Params.Owner.Combat.HasClassActions = true;
+            }
+            else
+            {
+                Params.Owner.Combat.AddSpellCapability(Params.ActivationContext.ActivatedAction, LoadedSpell);
+            }
         }
 
         public override void DoWrite(BinaryWriter BW)

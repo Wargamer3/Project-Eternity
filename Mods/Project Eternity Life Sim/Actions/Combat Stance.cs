@@ -50,6 +50,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Attack;
         }
 
+        // A part of the weapon held that strikes as a second one, as the haft of a spear. Null for a stance that makes none of it.
+        public virtual Weapon GetSecondWeapon(PlayerCharacter Character)
+        {
+            return null;
+        }
+
         // The range increment, in feet, of a weapon thrown in this stance that comes back to the hand at the end of the turn. 0 for a weapon the stance doesn't bring back.
         public virtual float GetReturningThrowRangeFeet(Weapon ThrownWeapon)
         {

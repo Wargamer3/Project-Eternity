@@ -28,14 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The modifier of the character's skill check: its trained proficiency in the skill, its bonuses and its status penalty.
         public int GetCheckModifier(PlayerCharacter Student)
         {
-            ProficiencyLink Training = Student.DicProficiencyLevelByName[SkillProficiency];
-            int StatusPenalty = Student.Combat.StatusPenalty(SkillProficiency);
-            foreach (PlayerCharacter.CharacterStats SkillAttribute in Training.LinkedProficiency.ListStatModifier)
-            {
-                StatusPenalty = Math.Max(StatusPenalty, Student.Combat.StatusPenalty(SkillAttribute.ToString()));
-            }
-
-            return Training.GetValue(Student) + Student.ActiveSpells.GetSkillBonus(SkillProficiency) - StatusPenalty;
+            return Student.DicProficiencyLevelByName[SkillProficiency].GetCheckModifier(Student);
         }
     }
 }

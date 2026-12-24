@@ -90,7 +90,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (AISource != null && !ActivePlayer.IsPlayerControlled)
+            if (AISource != null && ActivePlayer.IsAIControlled())
             {
                 if (AIConfirmed)
                 {

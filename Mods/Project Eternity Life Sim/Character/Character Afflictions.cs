@@ -165,15 +165,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void SaveAgainstStage(ActiveAffliction HeldAffliction, Skirmish Fight, int StatusBonus, int StatusPenalty)
         {
             Affliction Asset = HeldAffliction.Asset;
+            List<string> ListTraitPath = new List<string>();
+            ListTraitPath.Add(Asset.ImmunityType);
             int Modifier = Owner.Combat.GetSaveModifier(Asset.Save, StatusPenalty);
-            StrikeDegree Degree = Owner.Combat.GetSaveResult(Asset.Save, RandomHelper.Next(20) + 1, Modifier, 0, HeldAffliction.DifficultyClass, StatusBonus, 0).Degree;
+            int CircumstanceBonus = Owner.ActiveSpells.GetCircumstanceDefense(ListTraitPath);
+            StrikeDegree Degree = Owner.Combat.GetSaveResult(Asset.Save, RandomHelper.Next(20) + 1, Modifier, 0, HeldAffliction.DifficultyClass, StatusBonus, CircumstanceBonus).Degree;
             if (HeldAffliction.IncapacitationRank > 0 && Owner.Level > HeldAffliction.IncapacitationRank * 2)
             {
                 Degree = PracticeMath.Improve(Degree);
             }
 
-            List<string> ListTraitPath = new List<string>();
-            ListTraitPath.Add(Asset.ImmunityType);
             if (Degree == StrikeDegree.Success && Owner.ActiveSpells.ImprovesSaveSuccess(ListTraitPath))
             {
                 Degree = StrikeDegree.CriticalSuccess;

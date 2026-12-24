@@ -21,6 +21,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicTraitPathsByCompanionName = new Dictionary<string, List<string>>();
         }
 
+        // The creatures that stand in the world now, beside their master.
+        public List<PlayerCharacter> GetCreaturesInWorld()
+        {
+            List<PlayerCharacter> ListCreature = new List<PlayerCharacter>();
+            foreach (CharacterCompanion OwnCompanion in ListCompanion)
+            {
+                if (OwnCompanion.Creature != null && OwnCompanion.IsInWorld())
+                {
+                    ListCreature.Add(OwnCompanion.Creature);
+                }
+            }
+
+            return ListCreature;
+        }
+
         public void ClearDefinitions()
         {
             ListDefinedCompanion.Clear();

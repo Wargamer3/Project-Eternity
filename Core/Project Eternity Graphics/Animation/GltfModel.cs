@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -98,6 +97,8 @@ namespace ProjectEternity.Core.Graphics
         protected bool HasMorphs;
         private bool MorphsDirty;
         private bool HasPoseCorrectives;
+        // The meshes an owner shapes by the names of their morph targets; none for a model whose file names none.
+        public readonly List<NamedMorphMesh> ListNamedMorphMesh;
         private readonly List<GltfUvAnimation> UvTracks;
         private readonly List<GltfColorAnimation> ListMaterialColorAnimation;
         private readonly bool[] IsUvOnly;
@@ -139,6 +140,7 @@ namespace ProjectEternity.Core.Graphics
             Tint = Vector3.One;
             GraphicsDevice = Device;
             Groups = new List<DrawableGroup>();
+            ListNamedMorphMesh = new List<NamedMorphMesh>();
             ListLowerDetails = new List<DrawableGroup>();
             OwnedTextures = new List<Texture2D>();
             TextureHasHoles = new Dictionary<Texture2D, bool>();
@@ -248,6 +250,11 @@ namespace ProjectEternity.Core.Graphics
                     {
                         Group.Correctives = new JointPoseCorrectives(SourceMesh, Scene.Armature, SourceMesh.Primitives[0].MorphTargetsCount);
                         HasPoseCorrectives = true;
+                    }
+                    Group.ArrayMorphWeight = new float[SourceMesh.Primitives[0].MorphTargetsCount];
+                    if (NamedMorphMesh.HasTargetNames(SourceMesh))
+                    {
+                        AddNamedMorphMesh(SourceMesh, Drawable.Template.NodeName);
                     }
                     Groups.Add(Group);
                     foreach (MeshPrimitive Primitive in SourceMesh.Primitives)
@@ -1359,6 +1366,25 @@ namespace ProjectEternity.Core.Graphics
             MorphsDirty |= HasMorphs;
         }
 
+        // Shapes a mesh of the model until the next pose, which gives it the weights of its animation again: one weight for each target, at most eight in use.
+        public void SetMorphWeights(NamedMorphMesh MorphMesh, float[] ArrayWeight)
+        {
+            MorphMesh.Node.MorphWeights = SparseWeight8.Create(ArrayWeight);
+            MorphsDirty = true;
+        }
+
+        private void AddNamedMorphMesh(Mesh SourceMesh, string NodeName)
+        {
+            foreach (NodeInstance MeshNode in Scene.Armature.LogicalNodes)
+            {
+                if (MeshNode.Name == NodeName)
+                {
+                    ListNamedMorphMesh.Add(new NamedMorphMesh(SourceMesh, MeshNode));
+                    return;
+                }
+            }
+        }
+
         private void SampleTrack(int Track, float Seconds, bool RequirePose)
         {
 #if WINDOWS_UAP
@@ -1378,14 +1404,7 @@ namespace ProjectEternity.Core.Graphics
         private void ApplyFrame(bool RequirePose = false)
         {
             SampleTrack(ActiveAnimationIndex, (float)AnimationTime, RequirePose);
-            if (HasMorphs)
-            {
-                MorphsDirty = true;
-                if (!HasPoseCorrectives)
-                {
-                    PoseMorphs();
-                }
-            }
+            MorphsDirty |= HasMorphs;
         }
 
         // Called after animation/IK, before either the visible or shadow pass.
@@ -1428,108 +1447,84 @@ namespace ProjectEternity.Core.Graphics
                     continue;
                 }
 
-                SparseWeight8 Weights = Morph.MorphWeights;
-                bool Absolute = Morph.AbsoluteMorphTargets;
+                CopyMorphWeights(Morph.MorphWeights, Group.Correctives, Group.ArrayMorphWeight);
                 foreach (MeshPart Part in Group.Parts)
                 {
-                    if (Part.MorphPositionDelta == null || Part.MorphBasePosition == null)
+                    if (Part.Morph == null)
                     {
                         continue;
                     }
 
+                    bool Moved = Part.Morph.SetWeights(Group.ArrayMorphWeight);
                     if (Group.Skinned && Part.ShadowVertices != null)
                     {
-                        PoseSkinnedMorph(Part, Weights, Absolute, Group.Correctives);
+                        if (Moved)
+                        {
+                            ShowSkinnedMorph(Part);
+                        }
                     }
                     else if (Part.RigidSource != null)
                     {
-                        PoseRigidMorph(Part, Weights, Absolute);
+                        ShowRigidMorph(Part);
                     }
                 }
             }
         }
 
-        private static void PoseSkinnedMorph(MeshPart Part, SparseWeight8 Weights, bool Absolute, JointPoseCorrectives Correctives)
+        private static void CopyMorphWeights(SparseWeight8 Weights, JointPoseCorrectives Correctives, float[] ArrayMorphWeight)
         {
-            SkinnedVertex[] ArrayVertices = Part.ShadowVertices;
-            bool BindPose = Weights.IsWeightless || Weights.Index0 == MorphTransform.COMPLEMENT_INDEX && Weights.Weight0 == 1f && Weights.Weight1 == 0f && Weights.Weight2 == 0f
-                && Weights.Weight3 == 0f && Weights.Weight4 == 0f && Weights.Weight5 == 0f && Weights.Weight6 == 0f && Weights.Weight7 == 0f;
-            if (BindPose)
-            {
-                Array.Copy(Part.MorphBasePosition, Part.ArrayPosedPosition, ArrayVertices.Length);
-                Array.Copy(Part.MorphBaseNormal, Part.ArrayPosedNormal, ArrayVertices.Length);
-            }
-            else
-            {
-                for (int V = 0; V < ArrayVertices.Length; V++)
-                {
-                    Part.ArrayPosedPosition[V] = MorphPoint(Part.MorphBasePosition[V], Part.MorphPositionDelta, V, Weights, Absolute);
-                    Part.ArrayPosedNormal[V] = MorphPoint(Part.MorphBaseNormal[V], Part.MorphNormalDelta, V, Weights, Absolute);
-                }
-            }
-            if (Correctives != null)
-            {
-                for (int W = 0; W < Correctives.ArrayWeights.Length; W++)
-                {
-                    float Weight = Correctives.ArrayWeights[W];
-                    if (Weight != 0f)
-                    {
-                        AddCorrectiveDelta(Part.ArrayPosedPosition, Part.MorphPositionDelta[W], Weight);
-                        AddCorrectiveDelta(Part.ArrayPosedNormal, Part.MorphNormalDelta[W], Weight);
-                    }
-                }
-            }
-            for (int V = 0; V < ArrayVertices.Length; V++)
-            {
-                ArrayVertices[V].Position = Part.ArrayPosedPosition[V];
-                Vector3 Normal = Part.ArrayPosedNormal[V];
-                float Length = MathF.Sqrt(Normal.X * Normal.X + Normal.Y * Normal.Y + Normal.Z * Normal.Z);
-                if (Length > 0.0001f)
-                {
-                    float InverseLength = 1f / Length;
-                    Normal.X *= InverseLength;
-                    Normal.Y *= InverseLength;
-                    Normal.Z *= InverseLength;
-                }
-                ArrayVertices[V].Normal = Normal;
-            }
-            Part.Vertices.SetData(ArrayVertices);
-        }
-
-        private static void AddCorrectiveDelta(Vector3[] ArrayPose, Vector3[] ArrayDelta, float Weight)
-        {
-            if (ArrayDelta == null)
+            Array.Clear(ArrayMorphWeight, 0, ArrayMorphWeight.Length);
+            AddMorphWeight(ArrayMorphWeight, Weights.Index0, Weights.Weight0);
+            AddMorphWeight(ArrayMorphWeight, Weights.Index1, Weights.Weight1);
+            AddMorphWeight(ArrayMorphWeight, Weights.Index2, Weights.Weight2);
+            AddMorphWeight(ArrayMorphWeight, Weights.Index3, Weights.Weight3);
+            AddMorphWeight(ArrayMorphWeight, Weights.Index4, Weights.Weight4);
+            AddMorphWeight(ArrayMorphWeight, Weights.Index5, Weights.Weight5);
+            AddMorphWeight(ArrayMorphWeight, Weights.Index6, Weights.Weight6);
+            AddMorphWeight(ArrayMorphWeight, Weights.Index7, Weights.Weight7);
+            if (Correctives == null)
             {
                 return;
             }
-            Span<float> Components = MemoryMarshal.Cast<Vector3, float>(ArrayPose.AsSpan());
-            ReadOnlySpan<float> Deltas = MemoryMarshal.Cast<Vector3, float>(ArrayDelta.AsSpan());
-            int Width = System.Numerics.Vector<float>.Count;
-            Span<System.Numerics.Vector<float>> Blocks = MemoryMarshal.Cast<float, System.Numerics.Vector<float>>(Components);
-            ReadOnlySpan<System.Numerics.Vector<float>> DeltaBlocks = MemoryMarshal.Cast<float, System.Numerics.Vector<float>>(Deltas);
-            for (int B = 0; B < Blocks.Length; B++)
+
+            for (int W = 0; W < Correctives.ArrayWeights.Length; W++)
             {
-                Blocks[B] += DeltaBlocks[B] * Weight;
-            }
-            for (int C = Blocks.Length * Width; C < Components.Length; C++)
-            {
-                Components[C] += Deltas[C] * Weight;
+                ArrayMorphWeight[W] += Correctives.ArrayWeights[W];
             }
         }
 
-        private static void PoseRigidMorph(MeshPart Part, SparseWeight8 Weights, bool Absolute)
+        // The runtime completes the weights with a share of the mesh at rest, which the targets already start from.
+        private static void AddMorphWeight(float[] ArrayMorphWeight, int Target, float Weight)
+        {
+            if (Weight != 0f && Target != MorphTransform.COMPLEMENT_INDEX)
+            {
+                ArrayMorphWeight[Target] += Weight;
+            }
+        }
+
+        // Only the vertices that changed are sent to the graphics card.
+        private static void ShowSkinnedMorph(MeshPart Part)
+        {
+            SkinnedVertex[] ArrayVertices = Part.ShadowVertices;
+            MorphPose Morph = Part.Morph;
+            for (int V = Morph.FirstChangedVertex; V < Morph.EndChangedVertex; V++)
+            {
+                ArrayVertices[V].Position = Morph.ArrayPosition[V];
+                ArrayVertices[V].Normal = Morph.ArrayNormal[V];
+            }
+
+            int VertexBytes = SkinnedVertex.Declaration.VertexStride;
+            Part.Vertices.SetData(Morph.FirstChangedVertex * VertexBytes, ArrayVertices, Morph.FirstChangedVertex, Morph.EndChangedVertex - Morph.FirstChangedVertex, VertexBytes);
+        }
+
+        // Models read together can share these vertices, so all of them are written for the one about to draw.
+        private static void ShowRigidMorph(MeshPart Part)
         {
             for (int R = 0; R < Part.RigidSource.Length; R++)
             {
                 RigidVertex Vertex = Part.RigidSource[R];
-                Vertex.Position = MorphPoint(Part.MorphBasePosition[R], Part.MorphPositionDelta, R, Weights, Absolute);
-                Vertex.Normal = MorphPoint(Part.MorphBaseNormal[R], Part.MorphNormalDelta, R, Weights, Absolute);
-                float Length = Vertex.Normal.Length();
-                if (Length > 0.0001f)
-                {
-                    Vertex.Normal /= Length;
-                }
-
+                Vertex.Position = Part.Morph.ArrayPosition[R];
+                Vertex.Normal = Part.Morph.ArrayNormal[R];
                 Part.RigidSource[R] = Vertex;
                 if (Part.BindPositions != null && R < Part.BindPositions.Length)
                 {
@@ -1549,120 +1544,31 @@ namespace ProjectEternity.Core.Graphics
             }
         }
 
-        private static Vector3 MorphPoint(Vector3 Base, Vector3[][] Deltas, int Vertex, SparseWeight8 Weights, bool Absolute)
+        private static List<MorphTarget> ReadMorphTargets(MeshPrimitive Primitive, int VertexCount)
         {
-            if (Weights.IsWeightless)
+            List<MorphTarget> ListMorphTarget = new List<MorphTarget>();
+            for (int T = 0; T < Primitive.MorphTargetsCount; T++)
             {
-                return Base;
+                IReadOnlyDictionary<string, Accessor> DicAccessorByAttribute = Primitive.GetMorphTargetAccessors(T);
+                IList<System.Numerics.Vector3> ListPositionOffset = ReadMorphOffsets(DicAccessorByAttribute, "POSITION");
+                IList<System.Numerics.Vector3> ListNormalOffset = ReadMorphOffsets(DicAccessorByAttribute, "NORMAL");
+                ListMorphTarget.Add(new MorphTarget(VertexCount, ListPositionOffset, ListNormalOffset));
             }
 
-            Vector3 Sum = Vector3.Zero;
-            AddMorph(ref Sum, Base, Deltas, Vertex, Weights.Index0, Weights.Weight0, Absolute);
-            AddMorph(ref Sum, Base, Deltas, Vertex, Weights.Index1, Weights.Weight1, Absolute);
-            AddMorph(ref Sum, Base, Deltas, Vertex, Weights.Index2, Weights.Weight2, Absolute);
-            AddMorph(ref Sum, Base, Deltas, Vertex, Weights.Index3, Weights.Weight3, Absolute);
-            AddMorph(ref Sum, Base, Deltas, Vertex, Weights.Index4, Weights.Weight4, Absolute);
-            AddMorph(ref Sum, Base, Deltas, Vertex, Weights.Index5, Weights.Weight5, Absolute);
-            AddMorph(ref Sum, Base, Deltas, Vertex, Weights.Index6, Weights.Weight6, Absolute);
-            AddMorph(ref Sum, Base, Deltas, Vertex, Weights.Index7, Weights.Weight7, Absolute);
-            return Sum;
+            return ListMorphTarget;
         }
 
-        private static void AddMorph(ref Vector3 Sum, Vector3 Base, Vector3[][] Deltas, int Vertex, int Index, float Weight, bool Absolute)
+        // Empty when the target leaves that attribute alone.
+        private static IList<System.Numerics.Vector3> ReadMorphOffsets(IReadOnlyDictionary<string, Accessor> DicAccessorByAttribute, string AttributeName)
         {
-            if (Weight == 0f)
+            Accessor OffsetAccessor;
+            if (DicAccessorByAttribute.TryGetValue(AttributeName, out OffsetAccessor))
             {
-                return;
+                return OffsetAccessor.AsVector3Array();
             }
 
-            Vector3 Value = Base;
-            if (Index != MorphTransform.COMPLEMENT_INDEX)
-            {
-                Vector3 Delta = Vector3.Zero;
-                if (Deltas != null && Index >= 0 && Index < Deltas.Length && Deltas[Index] != null && Vertex < Deltas[Index].Length)
-                {
-                    Delta = Deltas[Index][Vertex];
-                }
-
-                if (Absolute)
-                {
-                    Value = Delta;
-                }
-                else
-                {
-                    Value = Base + Delta;
-                }
-            }
-
-            Sum += Value * Weight;
+            return new List<System.Numerics.Vector3>();
         }
-
-        private void CaptureMorphs(MeshPrimitive Primitive, MeshPart Part, int VertexCount)
-        {
-            int Targets = Primitive.MorphTargetsCount;
-            if (Targets <= 0)
-            {
-                return;
-            }
-
-            Vector3[][] ArrayPositions = new Vector3[Targets][];
-            Vector3[][] ArrayNormals = new Vector3[Targets][];
-            bool Any = false;
-            for (int P = 0; P < Targets; P++)
-            {
-                IReadOnlyDictionary<string, Accessor> DicAccessors = Primitive.GetMorphTargetAccessors(P);
-                Accessor Position;
-                if (DicAccessors.TryGetValue("POSITION", out Position))
-                {
-                    ArrayPositions[P] = CopyMorph(Position.AsVector3Array(), VertexCount);
-                    Any = true;
-                }
-
-                Accessor Normal;
-                if (DicAccessors.TryGetValue("NORMAL", out Normal))
-                {
-                    ArrayNormals[P] = CopyMorph(Normal.AsVector3Array(), VertexCount);
-                }
-            }
-
-            if (!Any)
-            {
-                return;
-            }
-
-            Part.MorphPositionDelta = ArrayPositions;
-            Part.MorphNormalDelta = ArrayNormals;
-            HasMorphs = true;
-        }
-
-        private static Vector3[] CopyMorph(IList<System.Numerics.Vector3> Source, int Count)
-        {
-            Vector3[] ArrayCopy = new Vector3[Count];
-            int Limit = Math.Min(Count, Source.Count);
-            for (int C = 0; C < Limit; C++)
-            {
-                ArrayCopy[C] = ToXna(Source[C]);
-            }
-
-            return ArrayCopy;
-        }
-
-        private static void RememberMorphBase(MeshPart Part, int Count, Func<int, Vector3> Position, Func<int, Vector3> Normal)
-        {
-            if (Part.MorphPositionDelta == null)
-            {
-                return;
-            }
-
-            Part.MorphBasePosition = new Vector3[Count];
-            Part.MorphBaseNormal = new Vector3[Count];
-            for (int M = 0; M < Count; M++)
-            {
-                Part.MorphBasePosition[M] = Position(M);
-                Part.MorphBaseNormal[M] = Normal(M);
-            }
-        }
-
 
         protected virtual void ApplyMaterialParameters(Effect MaterialEffect)
         {
@@ -1864,17 +1770,23 @@ namespace ProjectEternity.Core.Graphics
                 }
 
 
-                CaptureMorphs(Primitive, Part, VertexCount);
-                RememberMorphBase(Part, VertexCount, Index => ArrayVertices[Index].Position, Index => ArrayVertices[Index].Normal);
+                if (Primitive.MorphTargetsCount > 0)
+                {
+                    Vector3[] ArrayRestPosition = new Vector3[VertexCount];
+                    Vector3[] ArrayRestNormal = new Vector3[VertexCount];
+                    for (int V = 0; V < VertexCount; V++)
+                    {
+                        ArrayRestPosition[V] = ArrayVertices[V].Position;
+                        ArrayRestNormal[V] = ArrayVertices[V].Normal;
+                    }
+
+                    Part.Morph = new MorphPose(ArrayRestPosition, ArrayRestNormal, ReadMorphTargets(Primitive, VertexCount));
+                    HasMorphs = true;
+                }
                 // Upload the complete pose with UpdateSubresource so the animation thread never maps an in-flight vertex buffer.
                 Part.Vertices = new VertexBuffer(Device, SkinnedVertex.Declaration, ArrayVertices.Length, BufferUsage.WriteOnly);
                 Part.Vertices.SetData(ArrayVertices);
                 Part.ShadowVertices = ArrayVertices;
-                if (Part.MorphPositionDelta != null)
-                {
-                    Part.ArrayPosedPosition = new Vector3[VertexCount];
-                    Part.ArrayPosedNormal = new Vector3[VertexCount];
-                }
                 Part.ColorMap = Texture;
                 Part.BoneEffect = GetSharedBoneEffect();
             }
@@ -1890,13 +1802,24 @@ namespace ProjectEternity.Core.Graphics
                 Part.HasBakedOcclusion = Geometry.HasBakedOcclusion;
                 Part.ArrayTreeWind = Geometry.ArrayTreeWind;
                 Part.BindPositions = Geometry.ArrayPositions;
-                CaptureMorphs(Primitive, Part, VertexCount);
-                RememberMorphBase(Part, VertexCount, Index => ArrayVertices[Index].Position, Index => ArrayVertices[Index].Normal);
+                if (Primitive.MorphTargetsCount > 0)
+                {
+                    Vector3[] ArrayRestPosition = new Vector3[VertexCount];
+                    Vector3[] ArrayRestNormal = new Vector3[VertexCount];
+                    for (int V = 0; V < VertexCount; V++)
+                    {
+                        ArrayRestPosition[V] = ArrayVertices[V].Position;
+                        ArrayRestNormal[V] = ArrayVertices[V].Normal;
+                    }
+
+                    Part.Morph = new MorphPose(ArrayRestPosition, ArrayRestNormal, ReadMorphTargets(Primitive, VertexCount));
+                    HasMorphs = true;
+                }
                 if (KeepMeshVertices)
                 {
                     Part.ArrayBindVertex = ArrayVertices;
                 }
-                Part.Vertices = CreateRigidBuffer(Device, ArrayVertices, Scrolls || Part.MorphPositionDelta != null || Part.HasColorAnimation, Part);
+                Part.Vertices = CreateRigidBuffer(Device, ArrayVertices, Scrolls || Part.Morph != null || Part.HasColorAnimation, Part);
                 if (Mode == AlphaMode.MASK)
                 {
                     Part.AlphaEffect = new AlphaTestEffect(Device);
@@ -2455,6 +2378,8 @@ namespace ProjectEternity.Core.Graphics
         protected sealed class DrawableGroup
         {
             internal JointPoseCorrectives Correctives;
+            // One for each morph target of the mesh: what its animation, its owner and its correctives ask together.
+            public float[] ArrayMorphWeight;
             public GltfAuthoredLod Detail;
             // The authored lower levels, from LOD1, each placed by RelativePose from the group's own node.
             public List<DrawableGroup> ListDetails;
@@ -2515,12 +2440,8 @@ namespace ProjectEternity.Core.Graphics
             public RigidVertex[] RigidSource;
             public RigidVertex[] ArrayBindVertex;
             public RigidVertex[] RigidScratch;
-            public Vector3[] MorphBasePosition;
-            public Vector3[] MorphBaseNormal;
-            public Vector3[][] MorphPositionDelta;
-            public Vector3[][] MorphNormalDelta;
-            public Vector3[] ArrayPosedPosition;
-            public Vector3[] ArrayPosedNormal;
+            // The shape its morph targets give it; null for a part without any.
+            public MorphPose Morph;
 
             public MeshPart(GltfMaterialData Material)
             {

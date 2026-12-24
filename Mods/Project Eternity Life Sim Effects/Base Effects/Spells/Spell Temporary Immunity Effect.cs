@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public const string Name = "Life Sim Spell Temporary Immunity";
 
-        public enum DurationUnits : byte { Rounds, Minutes, Hours, Days }
+        public enum DurationUnits : byte { Rounds, Minutes, Hours, Days, DailyPreparations }
 
         private DurationUnits _DurationUnit = DurationUnits.Minutes;
         private int _DurationValue = 1;
@@ -78,6 +78,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case DurationUnits.Days:
                     Outcome.ImmunityHours = _DurationValue * 24d;
                     break;
+
+                case DurationUnits.DailyPreparations:
+                    Outcome.ImmunityHours = double.PositiveInfinity;
+                    break;
             }
 
             return "Temporary immunity";
@@ -107,7 +111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Immunity")]
-        [Description("The unit of the immunity's duration: Rounds, Minutes (10 rounds each), Hours or Days.")]
+        [Description("The unit of the immunity's duration: Rounds, Minutes (10 rounds each), Hours, Days, or DailyPreparations until the creature's next ones.")]
         [DefaultValue(DurationUnits.Minutes)]
         public DurationUnits DurationUnit
         {
@@ -122,7 +126,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Immunity")]
-        [Description("How many units the immunity lasts.")]
+        [Description("How many units the immunity lasts. Not used until daily preparations.")]
         [DefaultValue(1)]
         public int DurationValue
         {

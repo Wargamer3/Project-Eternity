@@ -34,9 +34,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int CrowdHours = 6;
         private const int CrowdHealthLoss = 5;
         private const int CrowdLowestHealth = 15;
-        private const float DayHours = 24f;
+        public const float DayHours = 24f;
 
-        private static readonly int[] ArrayTankSize = { 6, 4, 2 };
+        public static readonly int[] ArrayTankSize = { 6, 4, 2 };
 
         public readonly PartyBagSlot[] ArrayBait;
         public readonly PartyBagSlot[][] ArrayTank;
@@ -44,6 +44,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<DarkCloud2ContestEntry> ListContestEntry;
         public int ContestRank;
         public int ActiveTank;
+        public readonly DarkCloud2Tour Tour;
 
         public DarkCloud2PartyFishing()
         {
@@ -58,6 +59,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListContestEntry = new List<DarkCloud2ContestEntry>();
             ContestRank = 0;
             ActiveTank = TankFirst;
+            Tour = new DarkCloud2Tour();
         }
 
         private static PartyBagSlot[] CreateSlots(int Count)
@@ -107,6 +109,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             BW.Write(ContestRank);
             BW.Write(ActiveTank);
+            Tour.Save(BW);
         }
 
         public void Load(BinaryReader BR)
@@ -148,6 +151,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ContestRank = BR.ReadInt32();
             ActiveTank = BR.ReadInt32();
+            Tour.Load(BR);
+        }
+
+        /// <summary>
+        /// ClearFatigue for the tanks.
+        /// </summary>
+        public void RestFish()
+        {
+            foreach (PartyBagSlot[] ActiveTankSlots in ArrayTank)
+            {
+                foreach (PartyBagSlot ActiveSlot in ActiveTankSlots)
+                {
+                    ActiveSlot.Fish.Rest();
+                }
+            }
         }
 
         /// <summary>

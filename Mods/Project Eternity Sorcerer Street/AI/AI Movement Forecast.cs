@@ -25,6 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly CheckpointFlags RequiredCheckpoints;
         private readonly Dictionary<RouteStep, long> DicRouteValue;
         private readonly Dictionary<TerrainSorcererStreet, long> DicLandingValue;
+        private readonly Dictionary<TerrainSorcererStreet, decimal> DicStopChanceByLand;
 
         private readonly struct RouteStep : IEquatable<RouteStep>
         {
@@ -66,6 +67,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             DicRouteValue = new Dictionary<RouteStep, long>();
             DicLandingValue = new Dictionary<TerrainSorcererStreet, long>();
+            DicStopChanceByLand = new Dictionary<TerrainSorcererStreet, decimal>();
             this.Map = Map;
             this.ActivePlayerIndex = ActivePlayerIndex;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
@@ -133,19 +135,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActionPanelRollDicePhase.GetDiceRange(Map, Abilities, out int MinimumRoll, out int MaximumRoll);
             float PaidTollMultiplier = GetPaidTollMultiplierForAI(Abilities);
             decimal TotalValue = 0;
+            int TotalCombinationCount = 0;
             for (int R = MinimumRoll; R <= MaximumRoll; R++)
             {
+                decimal RollValue = GetRollValue(R, Abilities.Backward, PlayerPosition, TravelDirection, PaidTollMultiplier);
                 if (Abilities.ChooseMovementDirection)
                 {
-                    TotalValue += (GetRollValue(R, false, PlayerPosition, TravelDirection, PaidTollMultiplier) + Convert.ToDecimal(GetRollValue(R, true, PlayerPosition, TravelDirection, PaidTollMultiplier))) / 2;
+                    decimal ForwardValue = GetRollValue(R, false, PlayerPosition, TravelDirection, PaidTollMultiplier);
+                    decimal BackwardValue = GetRollValue(R, true, PlayerPosition, TravelDirection, PaidTollMultiplier);
+                    RollValue = (ForwardValue + BackwardValue) / 2;
                 }
-                else
-                {
-                    TotalValue += GetRollValue(R, Abilities.Backward, PlayerPosition, TravelDirection, PaidTollMultiplier);
-                }
+
+                int CombinationCount = ActionPanelRollDicePhase.GetRollCombinationCount(Map, Abilities, R);
+                TotalValue += RollValue * CombinationCount;
+                TotalCombinationCount += CombinationCount;
             }
 
-            return TotalValue / (MaximumRoll - MinimumRoll + 1);
+            return TotalValue / TotalCombinationCount;
         }
 
         public decimal GetExpectedTransportValue(IReadOnlyList<TerrainSorcererStreet> ListDestination)
@@ -197,22 +203,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return GetRouteValue(new RouteStep(CurrentTerrain, TravelDirection, 0, PassedCheckpoints, PaidTollMultiplier));
             }
 
-            if (TravelDirection == DirectionNone)
-            {
-                GetBestDirection(DicNextTerrain, Movement, PaidTollMultiplier, out long BestValue);
-                return BestValue;
-            }
-
-            if (DicNextTerrain.TryGetValue(TravelDirection, out TerrainSorcererStreet NextTerrain))
+            //Moving backward starts with the square behind the piece. The player only chooses when there is none.
+            if (Backward && DicNextTerrain.TryGetValue(TravelDirection, out TerrainSorcererStreet NextTerrain))
             {
                 return GetRouteValue(new RouteStep(NextTerrain, TravelDirection, Movement - 1, PassedCheckpoints, PaidTollMultiplier));
             }
 
-            foreach (KeyValuePair<float, TerrainSorcererStreet> FirstTerrain in DicNextTerrain)
-            {
-                return GetRouteValue(new RouteStep(FirstTerrain.Value, FirstTerrain.Key, Movement - 1, PassedCheckpoints, PaidTollMultiplier));
-            }
-            return 0;
+            GetBestDirection(DicNextTerrain, Movement, PaidTollMultiplier, out long BestValue);
+            return BestValue;
         }
 
         private long GetRouteValue(RouteStep Step)
@@ -252,11 +250,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             TerrainSorcererStreet Destination = Terrain.GetTransportDestination(Map, MovementRemaining, out float TransportHeading);
-            if (Destination == null && MovementRemaining > 0 && ActionPanelMovementPhase.GetNextTerrains(Map, Terrain.WorldPosition, Heading, false).Count == 0)
-            {
-                MovementRemaining = 0;
-                Destination = Terrain.GetTransportDestination(Map, MovementRemaining, out TransportHeading);
-            }
             if (Destination != null)
             {
                 Terrain = Destination;
@@ -301,6 +294,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (!DicLandingValue.TryGetValue(Terrain, out long LandingValue))
             {
                 LandingValue = GetLandingValue(Terrain);
+                if (Terrain.Enchant != null)
+                {
+                    LandingValue += SpellBoardValue.GetLandEnchantValueForAI(Map, ActivePlayer, Terrain.Enchant);
+                }
+
                 DicLandingValue.Add(Terrain, LandingValue);
             }
             return LandingValue - GetTollCostForAI(Terrain, PaidTollMultiplier);
@@ -342,6 +340,49 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return ClaimValue;
+        }
+
+        /// <summary>
+        /// Chance that the player's next roll ends on the land, when every road is as likely as the others.
+        /// </summary>
+        public decimal GetStopChance(TerrainSorcererStreet Land)
+        {
+            if (DicStopChanceByLand.Count == 0)
+            {
+                Player.PlayerAbilities Abilities = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+                ActionPanelRollDicePhase.GetDiceRange(Map, Abilities, out int MinimumRoll, out int MaximumRoll);
+                TerrainSorcererStreet CurrentLand = Map.GetTerrain(ActivePlayer.GamePiece.Position);
+                int TotalCombinationCount = 0;
+                for (int R = MinimumRoll; R <= MaximumRoll; R++)
+                {
+                    TotalCombinationCount += ActionPanelRollDicePhase.GetRollCombinationCount(Map, Abilities, R);
+                }
+
+                for (int R = MinimumRoll; R <= MaximumRoll; R++)
+                {
+                    decimal RollChance = Convert.ToDecimal(ActionPanelRollDicePhase.GetRollCombinationCount(Map, Abilities, R)) / TotalCombinationCount;
+                    AddStopChance(CurrentLand, ActivePlayer.GamePiece.Direction, R, RollChance);
+                }
+            }
+
+            DicStopChanceByLand.TryGetValue(Land, out decimal StopChance);
+            return StopChance;
+        }
+
+        private void AddStopChance(TerrainSorcererStreet Land, float Direction, int StepsLeft, decimal RoadChance)
+        {
+            Dictionary<float, TerrainSorcererStreet> DicNextLand = ActionPanelMovementPhase.GetNextTerrains(Map, Land.WorldPosition, Direction, false);
+            if (StepsLeft == 0 || DicNextLand.Count == 0)
+            {
+                DicStopChanceByLand.TryGetValue(Land, out decimal StopChance);
+                DicStopChanceByLand[Land] = StopChance + RoadChance;
+                return;
+            }
+
+            foreach (KeyValuePair<float, TerrainSorcererStreet> NextLandEntry in DicNextLand)
+            {
+                AddStopChance(NextLandEntry.Value, NextLandEntry.Key, StepsLeft - 1, RoadChance / DicNextLand.Count);
+            }
         }
 
         private long GetTollCostForAI(TerrainSorcererStreet Terrain, float PaidTollMultiplier)

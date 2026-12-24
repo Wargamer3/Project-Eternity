@@ -8,15 +8,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The world's gameplay logic: the named areas and the graph of events, conditions and actions that the world editor wires.
     // The game fires an event by name; the event runs the conditions and actions linked to its output, which read the context
     // below (who set it off, in which area, chunk, hour or door) the way Battle Map scripts read the active squad. Variables are named
-    // numbers that start at 0 when the world starts; they are not saved.
+    // numbers, 0 until something sets them. Those of the world are saved with it, those of a player with the character.
     public class WorldLogic
     {
+        public enum VariableOwners { World, Player }
+
+        // What a scene counts its positions from: the building the player stands in, or the middle of the area that set it off.
+        public enum SceneOrigins { Building, Area }
+
         public const string EventWorldStart = "World start";
         public const string EventEnterArea = "Enter area";
         public const string EventLeaveArea = "Leave area";
         public const string EventHourReached = "Hour reached";
         public const string EventDoorOpened = "Door opened";
         public const string EventDoorClosed = "Door closed";
+        public const string EventSceneSignal = "Scene signal";
         public const string ErrandGoal = "Logic errand";
         public const int TraceLimit = 200;
 
@@ -38,6 +44,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int EventHour;
         public FurnitureItem EventDoorLeaf;
         public FurnitureItem EventOtherDoorLeaf;
+        public string EventSignal;
+        // The variables of the world.
         public readonly Dictionary<string, int> DicValueByVariable;
         // The latest steps of the runs, oldest first. TraceRevision rises with each step, so lists know to rebuild.
         public readonly List<LogicTraceEntry> ListTrace;
@@ -67,6 +75,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicMapEvent.Add(EventHourReached, new HourEvent(this));
             DicMapEvent.Add(EventDoorOpened, new DoorEvent(this, EventDoorOpened, "Opened"));
             DicMapEvent.Add(EventDoorClosed, new DoorEvent(this, EventDoorClosed, "Closed"));
+            DicMapEvent.Add(EventSceneSignal, new SceneSignalEvent(this));
             DicValueByVariable = new Dictionary<string, int>();
             ListTrace = new List<LogicTraceEntry>();
             TestRecord = null;
@@ -74,6 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListDoorChange = new List<LogicDoorChange>();
             ListFiredDoorChange = new List<LogicDoorChange>();
             EventHour = -1;
+            EventSignal = string.Empty;
         }
 
         // The conditions and actions of the Scripts plugins, loaded the first time the graph is read or edited.
@@ -132,7 +142,79 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
-        // Binds the logic to the running game, clears the variables and fires World start again on the next simulated frame.
+        // Plays the scene of the run for the player who set off the event, over the world, which keeps running. The run tells the graph when it starts, ends
+        // or closes because someone in it is away. Refuses when that player can't watch it now or when there is nowhere to play it.
+        public bool OpenScene(LogicSceneRun SceneRun, SceneOrigins SceneOrigin, out string Refusal)
+        {
+            PlayerOverseer WatchingPlayer = GetPlayerControlling(SceneRun.WatchingCharacter);
+            if (WatchingPlayer == null)
+            {
+                Refusal = "No player controls who set this off.";
+                return false;
+            }
+
+            MapInfo WatchingChunk = SceneRun.WatchingCharacter.SharedMapContex.CurrentMapInfo;
+            BuildingZone Lot = BuildingZones.At(WatchingChunk, SceneRun.WatchingCharacter.Position.X, SceneRun.WatchingCharacter.Position.Y);
+            SceneAnchor Anchor;
+            if (SceneOrigin == SceneOrigins.Area)
+            {
+                if (EventArea == null)
+                {
+                    Refusal = "No area set this off.";
+                    return false;
+                }
+                Anchor = SceneAnchor.FromArea(EventArea);
+            }
+            else
+            {
+                if (Lot == null)
+                {
+                    Refusal = SceneRun.WatchingCharacter.Name + " is not in a building.";
+                    return false;
+                }
+                Anchor = SceneAnchor.FromLot(Lot);
+            }
+
+            return PlayScene(WatchingPlayer, SceneRun, Lot, Anchor, out Refusal);
+        }
+
+        // Lot: the building whose workers the scene names, or null outside of one. Anchor: what the scene counts its positions from.
+        public bool PlayScene(PlayerOverseer WatchingPlayer, SceneRun SceneRun, BuildingZone Lot, SceneAnchor Anchor, out string Refusal)
+        {
+            if (!WatchingPlayer.IsPlayingInWorld())
+            {
+                Refusal = "The player is in a menu.";
+                return false;
+            }
+            if (!SceneCatalog.HasFile(SceneRun.SceneName))
+            {
+                Refusal = "The scene " + SceneRun.SceneName + " does not exist.";
+                return false;
+            }
+
+            Refusal = string.Empty;
+            WatchingPlayer.ActionHolder.AddToPanelListAndSelect(new ActionPanelPlayScene(WatchingPlayer, Manager, WatchingPlayer.ActionHolder, SceneRun, Lot, Anchor));
+            return true;
+        }
+
+        // The player whose view follows the character now, or null.
+        PlayerOverseer GetPlayerControlling(PlayerCharacter Person)
+        {
+            if (Person == null)
+            {
+                return null;
+            }
+            foreach (PlayerOverseer LocalPlayer in Manager.ListLocalPlayer)
+            {
+                if (LocalPlayer.Session.InformationCharacter == Person)
+                {
+                    return LocalPlayer;
+                }
+            }
+            return null;
+        }
+
+        // Binds the logic to the running game and fires World start again on the next simulated frame.
         public void Start(NavMapGameManager Manager)
         {
             this.Manager = Manager;
@@ -140,10 +222,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Resync = false;
             Presence.Clear();
             ListDoorChange.Clear();
-            DicValueByVariable.Clear();
         }
 
-        // Runs the logic while the world editor is open as if the world had just started, keeping what it changes.
+        // Runs the logic while the world editor is open as in a new world that just started, with its variables at 0, keeping what it changes.
         public void StartTest()
         {
             TestRecord = new LogicTestRecord(DicValueByVariable, Started);
@@ -174,6 +255,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HoldsForTest(PlayerCharacter Person)
         {
             return TestRecord != null && TestRecord.Holds(Person);
+        }
+
+        // Called before a run changes the story of the character.
+        public void KeepStoryForTest(PlayerCharacter StoryCharacter)
+        {
+            if (TestRecord != null)
+            {
+                TestRecord.KeepStory(StoryCharacter);
+            }
         }
 
         public void KeepDoorForTest(MapInfo Chunk, FurnitureItem Leaf)
@@ -256,6 +346,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EventOtherDoorLeaf = null;
         }
 
+        public void FireSceneSignal(string SignalName, PlayerCharacter WatchingCharacter, WorldArea Area, MapInfo Chunk)
+        {
+            EventSignal = SignalName;
+            FireEvent(EventSceneSignal, WatchingCharacter, Area, Chunk);
+            EventSignal = string.Empty;
+        }
+
         // The people of a chunk that goes to sleep stop counting as inside, without firing Leave area.
         public void ForgetChunk(MapInfo SleepingChunk)
         {
@@ -310,6 +407,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             AddTrace(InputScript, Index, Refusal);
             RunLinks(InputScript, Index);
+        }
+
+        // Continues through a refusal output later, such as when someone a scene needs is away, with the context of the event that started the step.
+        public void ExecuteRefusedScriptsFor(PlayerCharacter Person, WorldArea Area, MapInfo Chunk, MapScript InputScript, int Index, string Refusal)
+        {
+            EventCharacter = Person;
+            EventArea = Area;
+            EventChunk = Chunk;
+            ExecuteRefusedScripts(InputScript, Index, Refusal);
+            EventCharacter = null;
+            EventArea = null;
+            EventChunk = null;
         }
 
         void RunLinks(MapScript InputScript, int Index)
@@ -398,19 +507,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Manager.Clock.Weather.Override = WorldWeather.PeriodFor(System.Convert.ToInt32(Preset));
         }
 
-        public int GetVariable(string VariableName)
+        // Whether the event can read and set these variables: those of a player need one who set it off.
+        public bool HasVariables(VariableOwners VariableOwner)
+        {
+            return VariableOwner == VariableOwners.World || IsEventFromPlayer();
+        }
+
+        public bool IsEventFromPlayer()
+        {
+            return EventCharacter != null && IsPlayer(EventCharacter);
+        }
+
+        Dictionary<string, int> GetVariables(VariableOwners VariableOwner)
+        {
+            if (VariableOwner == VariableOwners.Player)
+            {
+                return EventCharacter.Story.DicValueByVariable;
+            }
+            return DicValueByVariable;
+        }
+
+        public int GetVariable(VariableOwners VariableOwner, string VariableName)
         {
             int Value;
-            if (DicValueByVariable.TryGetValue(VariableName, out Value))
+            if (GetVariables(VariableOwner).TryGetValue(VariableName, out Value))
             {
                 return Value;
             }
             return 0;
         }
 
-        public void SetVariable(string VariableName, int Value)
+        public void SetVariable(VariableOwners VariableOwner, string VariableName, int Value)
         {
-            DicValueByVariable[VariableName] = Value;
+            if (VariableOwner == VariableOwners.Player)
+            {
+                KeepStoryForTest(EventCharacter);
+            }
+            GetVariables(VariableOwner)[VariableName] = Value;
         }
 
         // A loaded character with the saved key, or null.
@@ -500,6 +633,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActiveArea.Write(BW);
             }
             MapScript.SaveMapScripts(BW, ListMapScript);
+        }
+
+        // Apart from Read and Write, which the undo of the world editor compares: the values are not an edit.
+        public void ReadVariables(BinaryReader BR)
+        {
+            int VariableCount = BR.ReadInt32();
+            for (int V = 0; V < VariableCount; V++)
+            {
+                DicValueByVariable.Add(BR.ReadString(), BR.ReadInt32());
+            }
+        }
+
+        // A save during a test run writes the values from before it.
+        public void WriteVariables(BinaryWriter BW)
+        {
+            Dictionary<string, int> DicSavedValueByVariable = DicValueByVariable;
+            if (TestRecord != null)
+            {
+                DicSavedValueByVariable = TestRecord.DicKeptValueByVariable;
+            }
+            BW.Write(DicSavedValueByVariable.Count);
+            foreach (KeyValuePair<string, int> SavedVariable in DicSavedValueByVariable)
+            {
+                BW.Write(SavedVariable.Key);
+                BW.Write(SavedVariable.Value);
+            }
         }
     }
 }

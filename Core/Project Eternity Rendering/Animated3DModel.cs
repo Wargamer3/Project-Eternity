@@ -117,6 +117,11 @@ namespace ProjectEternity.Core.Rendering
         public bool IsPaused { get; set; }
         public bool IsLooping { get; set; } = true;
 
+        /// <summary>
+        /// Swaps the left and the right of the parts that face the camera.
+        /// </summary>
+        public bool AreBillboardsMirrored;
+
         internal Texture2D WhiteTexture;
         private readonly List<AnimatedPart> ListTranslucentPart;
         private readonly List<TranslucentClusterDepth> ListTranslucentClusterDepth;
@@ -1531,6 +1536,10 @@ namespace ProjectEternity.Core.Rendering
                     Basis.M12 = Basis.M21 = Basis.M23 = Basis.M32 = 0;
                     Basis.M22 = 1;
                 }
+                if (AreBillboardsMirrored)
+                {
+                    Basis = System.Numerics.Matrix4x4.CreateScale(-1, 1, 1) * Basis;
+                }
 
                 System.Numerics.Vector3 Scale;
                 System.Numerics.Quaternion Rotation;
@@ -1582,6 +1591,10 @@ namespace ProjectEternity.Core.Rendering
             BillboardView.Decompose(out _, out Quaternion ViewRotation, out _);
             System.Numerics.Quaternion Facing = new System.Numerics.Quaternion(-ViewRotation.X, -ViewRotation.Y, -ViewRotation.Z, ViewRotation.W);
             System.Numerics.Matrix4x4 CameraFacing = System.Numerics.Matrix4x4.CreateFromQuaternion(Facing);
+            if (AreBillboardsMirrored)
+            {
+                CameraFacing = System.Numerics.Matrix4x4.CreateScale(-1, 1, 1) * CameraFacing;
+            }
             System.Numerics.Matrix4x4 VerticalFacing = CameraFacing;
             VerticalFacing.M12 = VerticalFacing.M21 = VerticalFacing.M23 = VerticalFacing.M32 = 0;
             VerticalFacing.M22 = 1;

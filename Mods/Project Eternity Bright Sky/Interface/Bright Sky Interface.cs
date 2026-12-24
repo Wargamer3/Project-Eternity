@@ -15,6 +15,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     {
         public const int ScreenWidth = 640;
         public const int ScreenHeight = 480;
+
+        /// <summary>
+        /// The pictures of a talk balloon: its letters, its page arrow and its paper.
+        /// </summary>
+        public const string LetterName = "gaiji";
+        public const string PageArrowName = "syst04";
+        public const string BalloonPaperName = "fuki256";
         public const int IconSize = 32;
         public const int IconsPerRow = 8;
         public const int FullIntensity = 0x80;
@@ -200,9 +207,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             FootDustSecondSheet = LoadSheet(Device, "fx_foot2", ListLoadError);
             StoneSheet = LoadSheet(Device, "basefx01", ListLoadError);
             FlameSheet = LoadSheet(Device, "c05w_h", ListLoadError);
-            GaijiSheet = LoadSheet(Device, "gaiji", ListLoadError);
-            PageArrowSheet = LoadSheet(Device, "syst04", ListLoadError);
-            BalloonPaperSheet = LoadSheet(Device, "fuki256", ListLoadError);
+            GaijiSheet = LoadSheet(Device, LetterName, ListLoadError);
+            PageArrowSheet = LoadSheet(Device, PageArrowName, ListLoadError);
+            BalloonPaperSheet = LoadSheet(Device, BalloonPaperName, ListLoadError);
             ShopBoardSheet = LoadSheet(Device, "shopbrd", ListLoadError);
             RingSheet = LoadSheet(Device, "dgring", ListLoadError);
             CharacterStatusSheet = LoadSheet(Device, "charastb", ListLoadError);
@@ -238,7 +245,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return Sheet;
         }
 
-        private static Texture2D LoadSheet(GraphicsDevice Device, string TextureName, List<string> ListLoadError)
+        public static Texture2D LoadSheet(GraphicsDevice Device, string TextureName, List<string> ListLoadError)
         {
             string SheetPath = BrightSkyContent.InterfacePath + TextureName + BrightSkyContent.InterfaceExtension;
             if (!File.Exists(SheetPath))

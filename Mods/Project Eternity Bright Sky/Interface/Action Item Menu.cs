@@ -7,28 +7,129 @@ using ProjectEternity.Core.Graphics;
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// The item menu Triangle opens in the dungeon (MenuItemInit), drawn from its own scripts (menu0.cfg and item.cfg) and pictures, with only
-    /// the weapons of the character on the floor in use: the lens frame of the main menu slid to the left (MenuMainFrameDraw, bg16), the bag on
-    /// the item board at the right (MenuItemBrdDraw and MenuItemBrdFrameDraw, six cells to a row, five rows in sight), the character's status
-    /// panel (Max's form_view00, Monica's form_view01) while the cursor is on its weapons and the weapon panel (form_view1) while it is on a
-    /// weapon of the bag, which turns in the lens. Confirm on a weapon of the bag swaps it with the one the character holds of its kind
-    /// (EquipDirect). The party's items follow the weapons on the board, with the money board (moneybrd) at the top: Confirm on an item
-    /// moves the cursor to the targets of its use (the character, its two weapons) and Confirm there uses it (MenuItemUse); Square puts it
-    /// in one of the character's three active slots of its panel, and Square on an active slot puts it back. The command window of the
-    /// game (Use, Active, Throw away) is replaced by these two buttons; other characters and build up are refused.
+    /// The Item page of the main menu (MenuItemInit), drawn from its own scripts (menu0.cfg and item.cfg) and pictures: the lens frame of the main
+    /// menu slid to the left (MenuMainFrameDraw, bg16), the bag on the item board at the right (MenuItemBrdDraw and MenuItemBrdFrameDraw, six cells
+    /// to a row, five rows in sight) with the money board (moneybrd) over it and the description of what the hand is on under it, and at the left
+    /// the page of a member of the party (Max's form_view00, Monica's form_view01, the ridepod's form_view2, the monster form's form_view3), or
+    /// the status of a weapon (form_view1, form_view4 for a rod). The weapons of the member come first on the board, then the party's items. The
+    /// hand goes between the panels (Panels); Confirm opens the commands of what it is on, Square picks a pile up or takes one back, and what is
+    /// carried is used on the place it is put.
     /// </summary>
     public class ActionItemMenu
     {
-        public enum MenuResults { None, Close, Refused, Cursor, Commands, Pick, Place, Drop, TakeBack, Select, Leave }
+        public enum MenuResults { None, Close, Back, Refused, Cursor, Commands, Pick, Place, Drop, TakeBack, Select, Leave, PageBefore, PageAfter }
 
         /// <summary>
-        /// The equipment cursor's places on the character's panel: its two weapons (c_w0, c_w1), its three active slots (c_i0 to c_i2) and,
-        /// while an item's target is chosen, the character itself (chr_cur).
+        /// Where the hand is (key_arg_no): the bag, the member's active items (c_i0 to c_i2), its two weapons (c_w0, c_w1), the member itself
+        /// (chr_cur), the bait of its rod (esac), the weapon whose status is read (chrpos) and its values (index0 to index9).
         /// </summary>
-        public const int EquipmentMainWeapon = 0;
-        public const int EquipmentSubWeapon = 1;
-        public const int EquipmentFirstActive = 2;
+        public enum Panels { Bag, Active, Equipment, Character, Bait, Weapon, WeaponStatus }
+
         private const int ActiveSlotCount = 3;
+        private const int EquipmentCount = 2;
+        private const int StatusColumns = 2;
+        private const int StatusCount = 10;
+
+        /// <summary>
+        /// The row of the bag each panel comes back to, by Panels.
+        /// </summary>
+        private static readonly int[] ArrayBagRow = { 0, 0, 4, 2, 0, 2, 3 };
+
+        /// <summary>
+        /// The rows of the bag from which Left goes to the weapon whose status is read; the others go to its values.
+        /// </summary>
+        private const int WeaponRowCount = 3;
+        private static readonly int[] ArrayStatusOfRow = { 1, 1, 3 };
+        private const int RidepodPartRow = 4;
+
+        /// <summary>
+        /// cur_off of item.cfg: how far the hand is from each of the Panels.
+        /// </summary>
+        private static readonly string[] ArrayHandShiftName = { "cur_off2", "cur_off0", "cur_off1", "cur_off3", "cur_off11", "cur_off4", "cur_off5" };
+        private const string MachineHandShiftName = "cur_off6";
+        private const string MonsterHandShiftName = "cur_off8";
+
+        /// <summary>
+        /// waku_infotbl: the frame round what the hand is on.
+        /// </summary>
+        private const int ActiveFrameSize = 72;
+        private const int EquipmentFrameSize = 82;
+        private const int RidepodPartFrameSize = 72;
+        private const int BaitFrameSize = 66;
+        private const int CellFrameWidth = 36;
+        private const int CellFrameHeight = 42;
+        private const int ActiveFrameLift = 8;
+
+        /// <summary>
+        /// ITEMCHRFADEIN and ITEMCHRFADEOUT: the member's panel fades in and out where it stands.
+        /// </summary>
+        private const int FullAlpha = 0x80;
+        private const int PanelFadeIn = 6;
+        private const int PanelFadeOut = 4;
+        private const int PanelLeaveFade = 24;
+
+        /// <summary>
+        /// The board of the description, which comes up from under the screen.
+        /// </summary>
+        private static readonly Rectangle DescriptionPlace = new Rectangle(230, 310, 272, 102);
+        private const int DescriptionMargin = 16;
+        private const int DescriptionWait = 14;
+        private const float DescriptionRate = 4f;
+        private const int ActiveMessage = 100;
+        private const int EquipmentMessage = 101;
+        private const int CharacterMessage = 0x6A;
+        private const int StatusMessage = 122;
+        private const int RodStatusMessage = 133;
+        private const int NameMessage = 140;
+
+        /// <summary>
+        /// DrawItemDefCounter: the items needed now go darker for the first half of the count, brighter for the other.
+        /// </summary>
+        private const int PulsePeriod = 80;
+        private const int PulseDarker = -36;
+        private const int PulseBrighter = 0x30;
+
+        /// <summary>
+        /// The two arrows over a weapon that can be built up.
+        /// </summary>
+        private static readonly Rectangle BuildUpMark = new Rectangle(0xD0, 0x1B0, 16, 16);
+        private const int BuildUpMarkX = 23;
+        private const int BuildUpMarkY = 16;
+        private const int BuildUpMarkGap = 13;
+        private const float BuildUpMarkStep = 0.25f;
+        private const float BuildUpMarkRise = 10f;
+
+        /// <summary>
+        /// The value under the hand is lit.
+        /// </summary>
+        private const int LitValue = 0xA4;
+
+        /// <summary>
+        /// MenuStatusTex's signs of the twelve special powers, over the weapon's panel.
+        /// </summary>
+        private const int SpecialCount = 12;
+        private const int SpecialsPerRow = 6;
+        private const int SpecialFirstRow = 48;
+        private const int SpecialStep = 20;
+        private const int SpecialSize = 21;
+        private const int SpecialGap = 24;
+        private const int SpecialX = 26;
+        private const int SpecialY = -42;
+
+        /// <summary>
+        /// The sign of the ridepod's voice while it is on: it goes 8 right and up and comes back over 45 frames.
+        /// </summary>
+        private const string VoicePartName = "VOICE";
+        private const int VoiceFrames = 45;
+        private const float VoiceSway = 8f;
+        private const float VoiceTurn = MathHelper.Pi / VoiceFrames;
+
+        private const int IconShadow = 3;
+        private const int IconShadowAlpha = 40;
+        private const int OverRed = 160;
+        private const int OverPulse = 32;
+        private const int OverOther = 0x40;
+        private const float OverStep = 0.1f;
         private const string MoneyFormName = "moneybrd";
 
         /// <summary>
@@ -46,12 +147,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int KomaWidth = 40;
         private const int KomaHeight = 50;
         private const int BoardLeft = 16;
-        private const float LensX = 158f;
-        private const float LensWeaponRange = 4.2f;
-        private const float LensTurnSpeed = 0.01308997f;
-        private const float LensProjection = 800f;
-        private const float LensFrameWidth = 640f;
-        private const float LensFrameHeight = 448f;
+        public const float LensRestX = 158f;
         private const string BoardFormName = "itembrd";
 
         /// <summary>
@@ -60,9 +156,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int CarriedSourceAlpha = 0x40;
         private const int CarriedIconOffset = -12;
         /// <summary>
-        /// ItemMenuFormNameTbl: each character's status panel, by its number (Max, Monica).
+        /// ItemMenuFormNameTbl: each member's panel, by its number.
         /// </summary>
-        private static readonly string[] ArrayCharacterFormName = new string[] { "form_view00", "form_view01" };
+        private static readonly string[] ArrayCharacterFormName = { "form_view00", "form_view01", "form_view2", "form_view3" };
         private const string WeaponFormName = "form_view1";
         private const string RodFormName = "form_view4";
         private const int RodAbilityCount = 5;
@@ -80,8 +176,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string CursorSheetName = "mnmain";
         private const string CursorFormName = "cursor0";
         private const string CursorPartName = "cursor0";
-        private const string BagCursorOffsetName = "cur_off2";
-        private const string EquipmentCursorOffsetName = "cur_off1";
         private const float CursorMoveRate = 2f;
 
         /// <summary>
@@ -125,7 +219,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly string[] ArrayStatusPart = { "st0", "st1", "el0", "el1", "el2", "el3", "el4", "el5", "el6", "el7" };
 
         private readonly BrightSky2Interface Interface;
-        private readonly MenuLayout Layout;
+        public readonly MenuLayout Layout;
         private readonly Dictionary<string, Texture2D> DicSheetByName;
         private readonly MenuMessageBank Messages;
         private readonly Dictionary<string, int> DicNumberByPart;
@@ -133,13 +227,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Dictionary<string, int> DicIconByPart;
         private readonly Dictionary<string, Texture2D> DicIconSheetByPart;
         private readonly List<string> ListHiddenPart;
-        private readonly Vector3 LensCamera;
-        private readonly Vector3 LensReference;
-        private readonly Vector3 LensWeaponPosition;
+        private readonly Dictionary<string, Color> DicColorByPart;
+        private readonly Dictionary<string, Point> DicPlaceByPart;
+        private readonly ItemMenuCursorFrame CursorFrame;
+        private readonly SynthSphereIcon SphereIcon;
+        private readonly MessageWindow Window;
+
+        /// <summary>
+        /// The weapons strong enough to be built up, and the slots of the items needed now (SetReadyWeapons, SetNeededItems).
+        /// </summary>
+        private readonly List<OwnedWeapon> ListReadyWeapon;
+        private readonly List<int> ListNeededItem;
 
         private Vector2 BoardPosition;
         private Vector2 CharacterFormPosition;
         private string CharacterFormName;
+        private int CharacterNumber;
+        private int PanelAlpha;
+        private float FormOpacity;
+        private float DescriptionDrop;
+
+        /// <summary>
+        /// The weapon last read, drawn until its panel is out.
+        /// </summary>
+        private OwnedWeapon DrawnWeapon;
         private Vector2 WeaponFormPosition;
         private Vector2 MoneyFormPosition;
         private float BoardScrollY;
@@ -148,26 +259,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int TopLine;
         private int Counter;
         private Vector2 CursorPosition;
-        private float LensTurn;
 
         public bool IsOpen;
-        public int Cursor;
-        public bool IsOnEquipment;
-        public int EquipmentCursor;
 
-        public bool IsOnActiveSlot
+        /// <summary>
+        /// The forms slide out while the main frame goes back to the main menu.
+        /// </summary>
+        public bool IsLeaving;
+
+        /// <summary>
+        /// Where the main frame's lens is, across.
+        /// </summary>
+        public float LensX;
+        public int Cursor;
+        public Panels Panel;
+
+        /// <summary>
+        /// The place of the hand on its panel, out of the bag.
+        /// </summary>
+        public int SideCursor;
+
+        /// <summary>
+        /// The weapon whose status is read (MENU_ITEM_VIEW_WEAPON), or null.
+        /// </summary>
+        public OwnedWeapon StatusWeapon
         {
-            get
-            {
-                return IsOnEquipment && EquipmentCursor >= EquipmentFirstActive;
-            }
+            get;
+            private set;
         }
+
+        /// <summary>
+        /// Max holds a rod with something on it, which the hand can reach.
+        /// </summary>
+        public bool HasBait;
 
         /// <summary>
         /// The rod's ability the hand is on while its points are given (NoAbility outside), and the text told then.
         /// </summary>
         public int RodAbility;
-        public string RodText;
 
         /// <summary>
         /// have_item: the bag slot of the pile carried on the cursor (-1 for none) and its item, whose icon the hand holds; the pile stays in its slot,
@@ -175,6 +304,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public int CarriedSlot;
         public DarkCloud2ItemInfo CarriedInfo;
+
+        /// <summary>
+        /// What the Synth Sphere carried was made of.
+        /// </summary>
+        public DarkCloud2ItemInfo CarriedSource;
 
         /// <summary>
         /// CItemSelect (_GOTO_USE_ITEM): the board only chooses an item, Confirm on it gives Select; the character's panel is not reached.
@@ -187,6 +321,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsShopping;
 
         /// <summary>
+        /// The hand points at HandGoal, out of the menu's own places.
+        /// </summary>
+        public bool IsHandElsewhere;
+        public Vector2 HandGoal;
+
+        /// <summary>
+        /// The weapon of the bag or the slot of the item drawn in TintColor (NoTint for none), gone when transparent.
+        /// </summary>
+        private OwnedWeapon TintedWeapon;
+        private int TintedSlot;
+        private Color TintColor;
+        private const int NoTint = -1;
+
+        /// <summary>
+        /// allmenu.mes: a Synth Sphere carried over something.
+        /// </summary>
+        private const int PointsLackingMessage = 186;
+        private const int FusionPointsMessage = 188;
+        private const int FusionHelpMessage = 189;
+
+        /// <summary>
+        /// The colours of the names of a weapon's ten values, and of the numbers with them, on the game's scale, by their part.
+        /// </summary>
+        private readonly Dictionary<string, Color> DicStatusColor;
+
+        /// <summary>
         /// Where the board's cursor points on the screen, for the command window.
         /// </summary>
         public Point CursorPlace
@@ -197,9 +357,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        public ActionItemMenu(GraphicsDevice Device, BrightSky2Interface Interface, List<string> ListLoadError)
+        public ActionItemMenu(GraphicsDevice Device, BrightSky2Interface Interface, MessageWindow Window, List<string> ListLoadError)
         {
             this.Interface = Interface;
+            this.Window = Window;
             Layout = new MenuLayout();
             DicSheetByName = new Dictionary<string, Texture2D>();
             DicNumberByPart = new Dictionary<string, int>();
@@ -207,6 +368,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicIconByPart = new Dictionary<string, int>();
             DicIconSheetByPart = new Dictionary<string, Texture2D>();
             ListHiddenPart = new List<string>();
+            DicColorByPart = new Dictionary<string, Color>();
+            DicPlaceByPart = new Dictionary<string, Point>();
+            DicStatusColor = new Dictionary<string, Color>();
+            ListReadyWeapon = new List<OwnedWeapon>();
+            ListNeededItem = new List<int>();
+            FormOpacity = 1f;
 
             string[] ArrayScript = { BrightSky2Content.CommonMenuScriptName, BrightSky2Content.ItemMenuScriptName };
             foreach (string ScriptName in ArrayScript)
@@ -231,13 +398,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             DicSheetByName["itemicon"] = Interface.ItemIconSheet;
             Messages = new MenuMessageBank(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.MenuMessageName, Interface.Font,
-                ListLoadError);
-            LensCamera = new Vector3(0f, 0f, 100f);
-            LensReference = new Vector3(0f, 0f, -100f);
-            LensWeaponPosition = new Vector3(-16f, 7.5f, -10f);
+                false, ListLoadError);
+            CursorFrame = new ItemMenuCursorFrame(Interface, GetSheet("menueff0"));
+            SphereIcon = new SynthSphereIcon();
             CharacterFormName = ArrayCharacterFormName[0];
             RodAbility = NoAbility;
-            RodText = string.Empty;
             Close();
         }
 
@@ -247,36 +412,177 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Open(int CharacterNumber)
         {
-            CharacterFormName = ArrayCharacterFormName[0];
-            if (CharacterNumber >= 0 && CharacterNumber < ArrayCharacterFormName.Length)
-            {
-                CharacterFormName = ArrayCharacterFormName[CharacterNumber];
-            }
-
+            SetMember(CharacterNumber);
             IsOpen = true;
+            IsLeaving = false;
+            LensX = LensRestX;
             Cursor = 0;
             TopLine = 0;
-            IsOnEquipment = false;
-            EquipmentCursor = 0;
+            Panel = Panels.Bag;
+            SideCursor = 0;
             CarriedSlot = -1;
             CarriedInfo = null;
             IsSelecting = false;
             IsShopping = false;
+            IsHandElsewhere = false;
+            DrawnWeapon = null;
             Counter = 0;
-            LensTurn = 0f;
+            ClearTint();
+            ClearStatusColors();
+            DescriptionDrop = BrightSky2Interface.MenuHeight - DescriptionPlace.Y;
             BoardPosition = GetStart(BoardFormName);
-            CharacterFormPosition = GetStart(CharacterFormName);
             WeaponFormPosition = GetStart(WeaponFormName);
             MoneyFormPosition = GetStart(MoneyFormName);
             BoardScrollY = GetBoardTop(0);
             CursorPosition = GetCursorTarget();
+            CursorFrame.SetPosition(GetFrameTarget());
             ScrollBarY = 0f;
             ScrollCursorLength = 256f;
+        }
+
+        /// <summary>
+        /// The page of a member of the party, by its number: its panel fades in.
+        /// </summary>
+        public void SetMember(int NewCharacterNumber)
+        {
+            CharacterNumber = NewCharacterNumber;
+            CharacterFormName = ArrayCharacterFormName[CharacterNumber];
+            Vector4 Rest;
+            Layout.GetForm(CharacterFormName).DicActionByName.TryGetValue(InAction, out Rest);
+            CharacterFormPosition = new Vector2(Rest.X, Rest.Y);
+            PanelAlpha = 0;
+            StatusWeapon = null;
+            if (Panel != Panels.Bag)
+            {
+                ReturnToBag();
+            }
+        }
+
+        /// <summary>
+        /// Status: the panel of a weapon in place of the member's, or back to the member with null.
+        /// </summary>
+        public void ShowWeapon(OwnedWeapon NewWeapon)
+        {
+            StatusWeapon = NewWeapon;
+            if (NewWeapon != null)
+            {
+                DrawnWeapon = NewWeapon;
+                if (Panel != Panels.Bag)
+                {
+                    Panel = Panels.Weapon;
+                    SideCursor = 0;
+                }
+            }
+            else if (Panel == Panels.Weapon || Panel == Panels.WeaponStatus)
+            {
+                Panel = Panels.Character;
+                SideCursor = 0;
+            }
+        }
+
+        /// <summary>
+        /// The status of a weapon whose place the hand goes to.
+        /// </summary>
+        public void ReadWeapon(OwnedWeapon NewWeapon)
+        {
+            Panel = Panels.Weapon;
+            SideCursor = 0;
+            ShowWeapon(NewWeapon);
+        }
+
+        /// <summary>
+        /// The pile carried goes back to its cell.
+        /// </summary>
+        public void DropCarried()
+        {
+            CarriedSlot = -1;
+            CarriedInfo = null;
+            CarriedSource = null;
+        }
+
+        public void SetTint(OwnedWeapon NewWeapon, int NewSlot, Color NewColor)
+        {
+            TintedWeapon = NewWeapon;
+            TintedSlot = NewSlot;
+            TintColor = NewColor;
+        }
+
+        public void ClearTint()
+        {
+            SetTint(null, NoTint, Color.Transparent);
+        }
+
+        /// <summary>
+        /// The colour of one of a weapon's ten values, in the order of an attachment's; IsNumberToo for its number with its name.
+        /// </summary>
+        public void SetStatusColor(int Status, Color StatusColor, bool IsNumberToo)
+        {
+            DicStatusColor["index" + Status] = StatusColor;
+            if (IsNumberToo)
+            {
+                DicStatusColor[ArrayStatusPart[Status]] = StatusColor;
+            }
+        }
+
+        public void ClearStatusColors()
+        {
+            DicStatusColor.Clear();
+        }
+
+        /// <summary>
+        /// The corner of a cell of the board, by its place from 0.
+        /// </summary>
+        public Vector2 GetCell(int Entry)
+        {
+            return new Vector2(BoardPosition.X + BoardLeft + (Entry % BoardColumns) * KomaWidth, BoardScrollY + (Entry / BoardColumns) * KomaHeight);
+        }
+
+        /// <summary>
+        /// The hand goes to a cell of the board, which scrolls to it.
+        /// </summary>
+        public void ShowEntry(int Entry)
+        {
+            Panel = Panels.Bag;
+            Cursor = Entry;
+            int Line = Entry / BoardColumns;
+            TopLine = Math.Max(Math.Min(TopLine, Line), Line - BoardViewLines + 1);
+        }
+
+        /// <summary>
+        /// The weapons that can be built up and the slots of the items the party needs now.
+        /// </summary>
+        public void SetMarks(List<OwnedWeapon> ListNewReadyWeapon, List<int> ListNewNeededItem)
+        {
+            ListReadyWeapon.Clear();
+            ListReadyWeapon.AddRange(ListNewReadyWeapon);
+            ListNeededItem.Clear();
+            ListNeededItem.AddRange(ListNewNeededItem);
         }
 
         public void Close()
         {
             IsOpen = false;
+            IsLeaving = false;
+        }
+
+        /// <summary>
+        /// One frame of the forms while no button counts.
+        /// </summary>
+        public void StepForms(int EntryCount)
+        {
+            ++Counter;
+            int LineCount = Math.Max(BoardViewLines, (EntryCount + BoardColumns - 1) / BoardColumns);
+            if (!IsLeaving)
+            {
+                SlideForms(LineCount);
+                return;
+            }
+
+            BoardPosition = Slide(BoardFormName, BoardPosition, OutAction);
+            MoneyFormPosition = Slide(MoneyFormName, MoneyFormPosition, OutAction);
+            WeaponFormPosition = Slide(WeaponFormName, WeaponFormPosition, OutAction);
+            PanelAlpha = Math.Max(0, PanelAlpha - PanelLeaveFade);
+            DescriptionDrop += (BrightSky2Interface.MenuHeight - DescriptionPlace.Y - DescriptionDrop) / DescriptionRate;
         }
 
         /// <summary>
@@ -338,7 +644,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            DicNumberByPart.Clear();
+            ClearValues();
             DicNumberByPart["num"] = Bag.Money;
             Interface.BeginMenu(g, false, Rectangle.Empty);
             DrawForm(g, Layout.GetForm(MoneyFormName), MoneyFormPosition);
@@ -353,6 +659,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Interface.BeginMenu(g, false, Rectangle.Empty);
             DrawCursor(g);
             g.End();
+            CursorFrame.Draw(g);
         }
 
         private Vector2 GetStart(string FormName)
@@ -375,16 +682,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// One frame of the menu (CMenuItemInfo::PushKey): the keys (cursor, Confirm for the command window or to put the carried pile down,
-        /// Square to pick a pile up (TAKE_ALL) or to take back an active item, Cancel or Triangle to put the carried pile back or to leave,
-        /// L1 and R1 for the pages it does not have) and the forms sliding toward their places. The board holds WeaponCount weapons, then
-        /// ItemCount items; HasActiveSlots tells whether the character has active slots.
+        /// One frame of the menu (CMenuItemInfo::PushKey): the cursor, Confirm for the command window or to put the carried pile down, Square to
+        /// pick a pile up (TAKE_ALL) or to take back an active item, Cancel to put the carried pile back, to leave a weapon's status or the menu,
+        /// PageStep (L1 -1, R1 1) for the page of another member, and the forms sliding toward their places. The board holds WeaponCount weapons,
+        /// then ItemCount items.
         /// </summary>
-        public MenuResults Update(int WeaponCount, int ItemCount, bool HasActiveSlots, bool IsLeftPressed, bool IsRightPressed, bool IsUpPressed,
-            bool IsDownPressed, bool IsConfirmPressed, bool IsCancelPressed, bool IsPagePressed, bool IsSquarePressed)
+        public MenuResults Update(int WeaponCount, int ItemCount, bool IsLeftPressed, bool IsRightPressed, bool IsUpPressed, bool IsDownPressed,
+            bool IsConfirmPressed, bool IsCancelPressed, int PageStep, bool IsSquarePressed)
         {
             ++Counter;
-            LensTurn += LensTurnSpeed;
             MenuResults Result = MenuResults.None;
             int BagCount = WeaponCount + ItemCount;
             int LineCount = Math.Max(1, (BagCount + BoardColumns - 1) / BoardColumns);
@@ -396,214 +702,362 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     return MenuResults.Drop;
                 }
 
+                if (StatusWeapon != null)
+                {
+                    return MenuResults.Back;
+                }
+
                 return MenuResults.Close;
             }
 
-            if (IsPagePressed)
+            if (PageStep != 0 && (CarriedSlot >= 0 || IsSelecting || IsShopping))
             {
                 Result = MenuResults.Refused;
             }
-
-            if (IsOnEquipment)
+            else if (PageStep < 0)
             {
-                Result = UpdateEquipment(HasActiveSlots, IsLeftPressed, IsRightPressed, IsUpPressed, IsDownPressed, IsConfirmPressed, IsSquarePressed, Result);
+                Result = MenuResults.PageBefore;
+            }
+            else if (PageStep > 0)
+            {
+                Result = MenuResults.PageAfter;
+            }
+            else if (Panel != Panels.Bag)
+            {
+                Result = UpdateSide(IsLeftPressed, IsRightPressed, IsUpPressed, IsDownPressed, IsConfirmPressed, IsSquarePressed);
             }
             else
             {
-                int OldCursor = Cursor;
-                if (IsUpPressed)
-                {
-                    Cursor -= BoardColumns;
-                }
-                else if (IsDownPressed)
-                {
-                    Cursor += BoardColumns;
-                }
-                else if (IsRightPressed && Cursor % BoardColumns != BoardColumns - 1)
-                {
-                    ++Cursor;
-                }
-                else if (IsLeftPressed)
-                {
-                    if (Cursor % BoardColumns == 0 && IsShopping && CarriedSlot < 0)
-                    {
-                        Result = MenuResults.Leave;
-                    }
-                    else if (Cursor % BoardColumns == 0 && (IsSelecting || IsShopping))
-                    {
-                        Result = MenuResults.Refused;
-                    }
-                    else if (Cursor % BoardColumns == 0)
-                    {
-                        IsOnEquipment = true;
-                        Result = MenuResults.Cursor;
-                    }
-                    else
-                    {
-                        --Cursor;
-                    }
-                }
-
-                while (Cursor < 0)
-                {
-                    Cursor += BoardColumns;
-                }
-
-                while (Cursor >= LineCount * BoardColumns)
-                {
-                    Cursor -= BoardColumns;
-                }
-
-                if (OldCursor != Cursor)
-                {
-                    Result = MenuResults.Cursor;
-                }
-
-                int CursorLine = Cursor / BoardColumns;
-                if (CursorLine < TopLine)
-                {
-                    TopLine = CursorLine;
-                }
-
-                if (CursorLine >= TopLine + BoardViewLines)
-                {
-                    TopLine = CursorLine - BoardViewLines + 1;
-                }
-
-                if (IsSelecting)
-                {
-                    if (IsConfirmPressed && Cursor >= WeaponCount && Cursor < BagCount)
-                    {
-                        Result = MenuResults.Select;
-                    }
-                    else if (IsConfirmPressed)
-                    {
-                        Result = MenuResults.Refused;
-                    }
-                }
-                else if ((IsConfirmPressed || IsSquarePressed) && CarriedSlot >= 0)
-                {
-                    Result = MenuResults.Place;
-                }
-                else if (IsConfirmPressed)
-                {
-                    if (Cursor < BagCount && IsShopping)
-                    {
-                        Result = MenuResults.Select;
-                    }
-                    else if (Cursor < BagCount)
-                    {
-                        Result = MenuResults.Commands;
-                    }
-                    else
-                    {
-                        Result = MenuResults.Refused;
-                    }
-                }
-                else if (IsSquarePressed)
-                {
-                    if (Cursor >= WeaponCount && Cursor < BagCount)
-                    {
-                        Result = MenuResults.Pick;
-                    }
-                    else
-                    {
-                        Result = MenuResults.Refused;
-                    }
-                }
+                Result = UpdateBag(WeaponCount, BagCount, LineCount, IsLeftPressed, IsRightPressed, IsUpPressed, IsDownPressed, IsConfirmPressed, IsSquarePressed);
             }
 
             SlideForms(LineCount);
             return Result;
         }
 
-        /// <summary>
-        /// The cursor on the character's panel: up and down between its weapons and its active slots, left and right along them, right off
-        /// the last back to the board; Square on an active slot takes its item back, and on a rod
-        /// its bait.
-        /// </summary>
-        private MenuResults UpdateEquipment(bool HasActiveSlots, bool IsLeftPressed, bool IsRightPressed, bool IsUpPressed, bool IsDownPressed,
-            bool IsConfirmPressed, bool IsSquarePressed, MenuResults Result)
+        private MenuResults UpdateBag(int WeaponCount, int BagCount, int LineCount, bool IsLeftPressed, bool IsRightPressed, bool IsUpPressed,
+            bool IsDownPressed, bool IsConfirmPressed, bool IsSquarePressed)
         {
-            bool IsOnActive = EquipmentCursor >= EquipmentFirstActive;
-            if ((IsUpPressed || IsDownPressed) && HasActiveSlots)
+            int OldCursor = Cursor;
+            if (IsUpPressed)
             {
-                if (IsOnActive)
-                {
-                    EquipmentCursor = Math.Min(EquipmentCursor - EquipmentFirstActive, EquipmentSubWeapon);
-                }
-                else
-                {
-                    EquipmentCursor = EquipmentFirstActive + EquipmentCursor;
-                }
-
+                Cursor -= BoardColumns;
+            }
+            else if (IsDownPressed)
+            {
+                Cursor += BoardColumns;
+            }
+            else if (IsRightPressed && Cursor % BoardColumns != BoardColumns - 1)
+            {
+                ++Cursor;
+            }
+            else if (IsLeftPressed && Cursor % BoardColumns != 0)
+            {
+                --Cursor;
+            }
+            else if (IsLeftPressed && IsShopping && CarriedSlot < 0)
+            {
+                return MenuResults.Leave;
+            }
+            else if (IsLeftPressed && (IsSelecting || IsShopping))
+            {
+                return MenuResults.Refused;
+            }
+            else if (IsLeftPressed)
+            {
+                LeaveBag();
                 return MenuResults.Cursor;
             }
 
-            if (IsUpPressed || IsDownPressed)
+            while (Cursor < 0)
             {
-                EquipmentCursor = EquipmentSubWeapon - EquipmentCursor;
+                Cursor += BoardColumns;
+            }
+
+            while (Cursor >= LineCount * BoardColumns)
+            {
+                Cursor -= BoardColumns;
+            }
+
+            int CursorLine = Cursor / BoardColumns;
+            if (CursorLine < TopLine)
+            {
+                TopLine = CursorLine;
+            }
+
+            if (CursorLine >= TopLine + BoardViewLines)
+            {
+                TopLine = CursorLine - BoardViewLines + 1;
+            }
+
+            if (OldCursor != Cursor)
+            {
                 return MenuResults.Cursor;
             }
 
-            int RowEnd = EquipmentSubWeapon;
-            int RowStart = EquipmentMainWeapon;
-            if (IsOnActive)
+            if (!IsConfirmPressed && !IsSquarePressed)
             {
-                RowStart = EquipmentFirstActive;
-                RowEnd = EquipmentFirstActive + ActiveSlotCount - 1;
+                return MenuResults.None;
             }
 
-            if (IsRightPressed)
+            bool IsOnItem = Cursor >= WeaponCount && Cursor < BagCount;
+            if (IsSelecting)
             {
-                if (EquipmentCursor >= RowEnd)
+                if (IsConfirmPressed && IsOnItem)
                 {
-                    IsOnEquipment = false;
-                }
-                else
-                {
-                    ++EquipmentCursor;
-                }
-
-                return MenuResults.Cursor;
-            }
-
-            if (IsLeftPressed && EquipmentCursor > RowStart)
-            {
-                --EquipmentCursor;
-                return MenuResults.Cursor;
-            }
-
-            if (IsConfirmPressed)
-            {
-                if (IsOnActive && CarriedSlot >= 0)
-                {
-                    return MenuResults.Place;
+                    return MenuResults.Select;
                 }
 
                 return MenuResults.Refused;
             }
 
-            if (IsSquarePressed)
+            if (CarriedSlot >= 0)
             {
-                if (IsOnActive && CarriedSlot >= 0)
-                {
-                    return MenuResults.Place;
-                }
+                return MenuResults.Place;
+            }
 
-                if (IsOnActive || EquipmentCursor == EquipmentMainWeapon)
-                {
-                    return MenuResults.TakeBack;
-                }
+            if (IsSquarePressed && IsOnItem)
+            {
+                return MenuResults.Pick;
+            }
 
+            if (IsSquarePressed || Cursor >= BagCount)
+            {
                 return MenuResults.Refused;
             }
 
-            return Result;
+            if (IsShopping)
+            {
+                return MenuResults.Select;
+            }
+
+            return MenuResults.Commands;
         }
 
         /// <summary>
-        /// The forms sliding toward their places and the board scrolling to the cursor's line.
+        /// Left off the bag's first column: the panel beside the row.
+        /// </summary>
+        private void LeaveBag()
+        {
+            int Row = ShownRow;
+            SideCursor = 0;
+            Panel = Panels.Character;
+            if (StatusWeapon != null)
+            {
+                Panel = Panels.Weapon;
+                if (Row >= WeaponRowCount)
+                {
+                    Panel = Panels.WeaponStatus;
+                    SideCursor = ArrayStatusOfRow[Row - WeaponRowCount];
+                    if (DarkCloud2FishingRod.IsRod(StatusWeapon))
+                    {
+                        SideCursor = Row - WeaponRowCount + 1;
+                    }
+                }
+            }
+            else if (Row == 0 && CharacterNumber < PartyBag.ActiveCharacterCount)
+            {
+                Panel = Panels.Active;
+                SideCursor = ActiveSlotCount - 1;
+            }
+            else if (Row >= RidepodPartRow && CharacterNumber == ActionCharacter.CharacterRidepod)
+            {
+                Panel = Panels.Equipment;
+            }
+        }
+
+        private void ReturnToBag()
+        {
+            Cursor = (TopLine + ArrayBagRow[(int)Panel]) * BoardColumns;
+            Panel = Panels.Bag;
+            SideCursor = 0;
+        }
+
+        /// <summary>
+        /// The hand out of the bag: it moves between the panels, and Confirm or Square act on what it is on.
+        /// </summary>
+        private MenuResults UpdateSide(bool IsLeftPressed, bool IsRightPressed, bool IsUpPressed, bool IsDownPressed, bool IsConfirmPressed, bool IsSquarePressed)
+        {
+            if (IsLeftPressed || IsRightPressed || IsUpPressed || IsDownPressed)
+            {
+                Panels OldPanel = Panel;
+                int OldCursor = SideCursor;
+                MoveSide(IsLeftPressed, IsRightPressed, IsUpPressed, IsDownPressed);
+                if (Panel != OldPanel || SideCursor != OldCursor)
+                {
+                    return MenuResults.Cursor;
+                }
+
+                return MenuResults.None;
+            }
+
+            if (!IsConfirmPressed && !IsSquarePressed)
+            {
+                return MenuResults.None;
+            }
+
+            if (CarriedSlot >= 0 && Panel != Panels.WeaponStatus && Panel != Panels.Bait)
+            {
+                return MenuResults.Place;
+            }
+
+            if (IsSquarePressed && (Panel == Panels.Active || Panel == Panels.Bait))
+            {
+                return MenuResults.TakeBack;
+            }
+
+            if (IsConfirmPressed && Panel != Panels.Character && Panel != Panels.WeaponStatus && CarriedSlot < 0)
+            {
+                return MenuResults.Commands;
+            }
+
+            return MenuResults.Refused;
+        }
+
+        /// <summary>
+        /// The panels' neighbours (ItemMenuKeyTbl).
+        /// </summary>
+        private void MoveSide(bool IsLeftPressed, bool IsRightPressed, bool IsUpPressed, bool IsDownPressed)
+        {
+            switch (Panel)
+            {
+                case Panels.Active:
+                    if (IsDownPressed)
+                    {
+                        SetPanel(Panels.Character, 0);
+                    }
+                    else
+                    {
+                        MoveAlong(IsLeftPressed, IsRightPressed, ActiveSlotCount);
+                    }
+                    break;
+
+                case Panels.Character:
+                    if (IsRightPressed)
+                    {
+                        ReturnToBag();
+                    }
+                    else if (IsUpPressed && CharacterNumber < PartyBag.ActiveCharacterCount)
+                    {
+                        SetPanel(Panels.Active, 0);
+                    }
+                    else if (IsDownPressed && CharacterNumber != ActionCharacter.CharacterMonster)
+                    {
+                        SetPanel(Panels.Equipment, 0);
+                    }
+                    break;
+
+                case Panels.Equipment:
+                    if (IsUpPressed)
+                    {
+                        SetPanel(Panels.Character, 0);
+                    }
+                    else if (IsDownPressed && HasBait)
+                    {
+                        SetPanel(Panels.Bait, 0);
+                    }
+                    else
+                    {
+                        MoveAlong(IsLeftPressed, IsRightPressed, EquipmentCount);
+                    }
+                    break;
+
+                case Panels.Bait:
+                    if (!IsDownPressed)
+                    {
+                        SetPanel(Panels.Equipment, 0);
+                    }
+                    break;
+
+                case Panels.Weapon:
+                    if (IsDownPressed)
+                    {
+                        SetPanel(Panels.WeaponStatus, 0);
+                    }
+                    else if (IsRightPressed)
+                    {
+                        ReturnToBag();
+                    }
+                    break;
+
+                case Panels.WeaponStatus:
+                    MoveStatus(IsLeftPressed, IsRightPressed, IsUpPressed);
+                    break;
+            }
+        }
+
+        private void SetPanel(Panels NewPanel, int NewCursor)
+        {
+            Panel = NewPanel;
+            SideCursor = NewCursor;
+        }
+
+        /// <summary>
+        /// A row of Count places, with the bag at its right.
+        /// </summary>
+        private void MoveAlong(bool IsLeftPressed, bool IsRightPressed, int Count)
+        {
+            if (IsLeftPressed && SideCursor > 0)
+            {
+                --SideCursor;
+            }
+            else if (IsRightPressed && SideCursor < Count - 1)
+            {
+                ++SideCursor;
+            }
+            else if (IsRightPressed)
+            {
+                ReturnToBag();
+            }
+        }
+
+        /// <summary>
+        /// The values of a weapon stand in two columns, a rod's in one.
+        /// </summary>
+        private void MoveStatus(bool IsLeftPressed, bool IsRightPressed, bool IsUpPressed)
+        {
+            int Columns = StatusColumns;
+            int Count = StatusCount;
+            if (DarkCloud2FishingRod.IsRod(StatusWeapon))
+            {
+                Columns = 1;
+                Count = RodAbilityCount;
+            }
+
+            if (IsLeftPressed)
+            {
+                if (SideCursor % Columns > 0)
+                {
+                    --SideCursor;
+                }
+            }
+            else if (IsRightPressed)
+            {
+                if (SideCursor % Columns < Columns - 1)
+                {
+                    ++SideCursor;
+                }
+                else
+                {
+                    ReturnToBag();
+                }
+            }
+            else if (IsUpPressed)
+            {
+                SideCursor -= Columns;
+                if (SideCursor < 0)
+                {
+                    SetPanel(Panels.Weapon, 0);
+                }
+            }
+            else if (SideCursor + Columns < Count)
+            {
+                SideCursor += Columns;
+            }
+        }
+
+        /// <summary>
+        /// The forms sliding or fading toward their places and the board scrolling to the cursor's line.
         /// </summary>
         private void SlideForms(int LineCount)
         {
@@ -615,18 +1069,58 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             float ScrollBarNext = (252f - ScrollCursorLength) * Math.Min(TopLine, HiddenLines) / HiddenLines;
             ScrollBarY += (ScrollBarNext - ScrollBarY) / 4f;
 
-            if (IsOnEquipment)
+            if (StatusWeapon == null && RodAbility == NoAbility)
             {
-                CharacterFormPosition = Slide(CharacterFormName, CharacterFormPosition, InAction);
                 WeaponFormPosition = Slide(WeaponFormName, WeaponFormPosition, OutAction);
+                PanelAlpha = Math.Min(FullAlpha, PanelAlpha + PanelFadeIn);
             }
             else
             {
-                CharacterFormPosition = Slide(CharacterFormName, CharacterFormPosition, OutAction);
                 WeaponFormPosition = Slide(WeaponFormName, WeaponFormPosition, InAction);
+                PanelAlpha = Math.Max(0, PanelAlpha - PanelFadeOut);
+            }
+
+            if (Counter > DescriptionWait)
+            {
+                DescriptionDrop -= DescriptionDrop / DescriptionRate;
             }
 
             CursorPosition += (GetCursorTarget() - CursorPosition) / CursorMoveRate;
+            StepFrame();
+        }
+
+        private void StepFrame()
+        {
+            switch (Panel)
+            {
+                case Panels.Bag:
+                    CursorFrame.SetShape(ItemMenuCursorFrame.Shapes.Rectangle, CellFrameWidth, CellFrameHeight);
+                    break;
+
+                case Panels.Active:
+                    CursorFrame.SetShape(ItemMenuCursorFrame.Shapes.Circle, ActiveFrameSize, ActiveFrameSize);
+                    break;
+
+                case Panels.Equipment:
+                    int Size = EquipmentFrameSize;
+                    if (CharacterNumber == ActionCharacter.CharacterRidepod)
+                    {
+                        Size = RidepodPartFrameSize;
+                    }
+
+                    CursorFrame.SetShape(ItemMenuCursorFrame.Shapes.Circle, Size, Size);
+                    break;
+
+                case Panels.Bait:
+                    CursorFrame.SetShape(ItemMenuCursorFrame.Shapes.Circle, BaitFrameSize, BaitFrameSize);
+                    break;
+
+                default:
+                    CursorFrame.SetShape(ItemMenuCursorFrame.Shapes.None, 0, 0);
+                    break;
+            }
+
+            CursorFrame.Step(GetFrameTarget());
         }
 
         /// <summary>
@@ -648,82 +1142,358 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The menu's back, over the dungeon: black, then the main frame with its lens. The lens model goes over it, under DrawPanels.
+        /// The menu's back, over the dungeon: the dark lens, then the main frame with its lens. The lens model goes over it, under DrawPanels.
         /// </summary>
         public void DrawBack(CustomSpriteBatch g)
         {
             Interface.BeginMenu(g, false, Rectangle.Empty);
-            Interface.FillBox(g, 0, 0, BrightSky2Interface.ScreenWidth, BrightSky2Interface.MenuHeight, Color.Black);
+            Interface.FillBox(g, 0, 0, BrightSky2Interface.ScreenWidth, BrightSky2Interface.MenuHeight, DarkCloud2MainMenu.DarkLens);
             DrawBackground(g);
             g.End();
         }
 
         /// <summary>
-        /// The menu's panels: the bag's weapons then its items on the board, the money board, the character's life, weapons and active items
-        /// on its status panel, the shown weapon's form_view1 (or the item's name) and the cursor.
+        /// The menu's panels: the member's weapons then the party's items on the board, the money board, the page of the member or the status of a
+        /// weapon, the description of what the hand is on, and the hand. Badge is the monster form's.
         /// </summary>
-        public void DrawPanels(CustomSpriteBatch g, int Life, int MaximumLife, int Defence, OwnedWeapon MainWeapon,
-            OwnedWeapon SubWeapon, List<OwnedWeapon> ListBag, PartyBag Bag, DarkCloud2ItemTable ItemTable, int CharacterNumber)
+        public void DrawPanels(CustomSpriteBatch g, ActionPartyMember Member, int Life, MonsterBadge Badge, PartyBag Bag, DarkCloud2ItemTable ItemTable,
+            DarkCloud2PartyGoods Goods)
         {
             List<int> ListItemSlot = GetBoardItems(Bag);
-            DrawBoard(g, ListBag, Bag, ListItemSlot, ItemTable);
+            DrawBoard(g, Member.ListBagWeapon, Bag, ListItemSlot, ItemTable);
 
             Interface.BeginMenu(g, false, Rectangle.Empty);
-            DicNumberByPart.Clear();
+            ClearValues();
             DicNumberByPart["num"] = Bag.Money;
             DrawForm(g, Layout.GetForm(MoneyFormName), MoneyFormPosition);
-            SetCharacterValues(Life, MaximumLife, Defence, MainWeapon, SubWeapon);
-            SetFishingValues(MainWeapon, Bag, ItemTable, CharacterNumber);
-            SetActiveItems(Bag.GetActiveItems(CharacterNumber), ItemTable);
-            DrawForm(g, Layout.GetForm(CharacterFormName), CharacterFormPosition);
-            OwnedWeapon ShownWeapon = GetShownWeapon(MainWeapon, SubWeapon, ListBag);
-            if (!IsOnEquipment && ShownWeapon != null)
+            FormOpacity = PanelAlpha / (float)FullAlpha;
+            if (PanelAlpha > 0)
             {
-                if (DarkCloud2FishingRod.IsRod(ShownWeapon))
+                ClearValues();
+                SetMemberValues(Member, Life, Badge, Bag, ItemTable, Goods);
+                DrawForm(g, Layout.GetForm(CharacterFormName), CharacterFormPosition);
+            }
+
+            FormOpacity = 1f;
+            if (DrawnWeapon != null)
+            {
+                ClearValues();
+                if (Panel == Panels.WeaponStatus)
                 {
-                    SetRodValues(ShownWeapon);
+                    DicColorByPart["index" + SideCursor] = BrightSkyInterface.GetColor(LitValue, LitValue, LitValue, FullAlpha);
+                }
+
+                foreach (KeyValuePair<string, Color> ActiveStatus in DicStatusColor)
+                {
+                    Color StatusColor = ActiveStatus.Value;
+                    DicColorByPart[ActiveStatus.Key] = BrightSkyInterface.GetColor(StatusColor.R, StatusColor.G, StatusColor.B, StatusColor.A);
+                }
+
+                if (DarkCloud2FishingRod.IsRod(DrawnWeapon))
+                {
+                    SetRodValues(DrawnWeapon);
                     DrawForm(g, Layout.GetForm(RodFormName), WeaponFormPosition);
                 }
                 else
                 {
-                    SetWeaponValues(ShownWeapon);
+                    SetWeaponValues(DrawnWeapon);
                     DrawForm(g, Layout.GetForm(WeaponFormName), WeaponFormPosition);
+                    DrawSpecials(g, DrawnWeapon.Special);
                 }
             }
 
+            g.End();
+            DrawNames(g, Member);
+            if (RodAbility == NoAbility)
+            {
+                DrawDescription(g, GetDescription(Member, Bag, ListItemSlot, ItemTable, Goods));
+                CursorFrame.Draw(g);
+            }
+        }
+
+        /// <summary>
+        /// The hand with what it carries, over the panels and what else is over them.
+        /// </summary>
+        public void DrawHand(CustomSpriteBatch g)
+        {
+            Interface.BeginMenu(g, false, Rectangle.Empty);
             DrawCursor(g);
             g.End();
+        }
 
-            if (RodAbility != NoAbility)
+        /// <summary>
+        /// DrawWeaponSpecial: the signs of the special powers over the weapon's panel, from the status icons' picture.
+        /// </summary>
+        private void DrawSpecials(CustomSpriteBatch g, int Special)
+        {
+            int X = (int)WeaponFormPosition.X + SpecialX;
+            int Y = (int)WeaponFormPosition.Y + SpecialY;
+            for (int S = 0; S < SpecialCount; ++S)
             {
-                DrawWeaponName(g, RodText);
-                return;
-            }
-
-            if (ShownWeapon != null)
-            {
-                DrawWeaponName(g, ShownWeapon.Name);
-                return;
-            }
-
-            int ItemPlace = Cursor - ListBag.Count;
-            if (ItemPlace >= 0 && ItemPlace < ListItemSlot.Count && !IsOnEquipment)
-            {
-                PartyBagSlot Slot = Bag.ArraySlot[ListItemSlot[ItemPlace]];
-                string Name = ItemTable.GetName(Slot.ItemNumber);
-                string Description = Name;
-                DarkCloud2ItemInfo Info = ItemTable.GetInfo(Slot.ItemNumber);
-                if (Info != null)
+                if ((Special & (1 << S)) == 0)
                 {
-                    string Message = Messages.GetText(Info.MessageNumber + DescriptionMessageBase);
-                    if (Message.Length > 0)
-                    {
-                        Description = ActionCommandWindow.Fill(Message, Name, Slot.Count);
-                    }
+                    continue;
                 }
 
-                DrawWeaponName(g, Description);
+                Rectangle Source = new Rectangle(SpecialStep * (S % SpecialsPerRow), SpecialFirstRow + SpecialStep * (S / SpecialsPerRow), SpecialSize, SpecialSize);
+                g.Draw(Interface.StatusIconSheet, new Rectangle(X, Y, SpecialSize, SpecialSize), Source, Color.White);
+                X += SpecialGap;
             }
+        }
+
+        /// <summary>
+        /// The name of the member or of the weapon read, over its panel.
+        /// </summary>
+        private void DrawNames(CustomSpriteBatch g, ActionPartyMember Member)
+        {
+            Interface.BeginMenu(g, false, Rectangle.Empty);
+            if (PanelAlpha >= FullAlpha)
+            {
+                string Name = GetMemberName(Member);
+                DrawName(g, Layout.GetForm(CharacterFormName), CharacterFormPosition, Name);
+            }
+
+            if (DrawnWeapon != null)
+            {
+                string FormName = WeaponFormName;
+                if (DarkCloud2FishingRod.IsRod(DrawnWeapon))
+                {
+                    FormName = RodFormName;
+                }
+
+                DrawName(g, Layout.GetForm(FormName), WeaponFormPosition, DrawnWeapon.GetNameWithLevel());
+            }
+
+            g.End();
+        }
+
+        private void DrawName(CustomSpriteBatch g, MenuForm NamedForm, Vector2 Position, string Name)
+        {
+            MenuFormPart NamePart = NamedForm.GetPart("name");
+            Interface.Font.DrawText(g, Name, (int)Position.X + NamePart.X, (int)Position.Y + NamePart.Y + NameLineDrop, NameRed, NameGreen, NameBlue, FullAlpha);
+        }
+
+        /// <summary>
+        /// A Synth Sphere carried over something: whether it can go in that weapon and what is left to it (MakeMsg with both).
+        /// </summary>
+        private string GetFusionText(OwnedWeapon Target, PartyBag Bag)
+        {
+            if (Target == null || DarkCloud2FishingRod.IsRod(Target) || Target.Definition.RidepodPart != Weapon.RidepodParts.None)
+            {
+                return Messages.GetText(FusionHelpMessage);
+            }
+
+            int SphereValue = Bag.ArraySlot[CarriedSlot].Attach.SpectrumValue;
+            if (Target.SynthPoints < SphereValue)
+            {
+                return Messages.GetText(PointsLackingMessage);
+            }
+
+            return ActionCommandWindow.FillNumbers(Messages.GetText(FusionPointsMessage), SphereValue, Target.SynthPoints, Target.SynthPoints - SphereValue);
+        }
+
+        /// <summary>
+        /// The weapon under the hand, null for anything else.
+        /// </summary>
+        private OwnedWeapon GetPointedWeapon(ActionPartyMember Member)
+        {
+            if (Panel == Panels.Bag && Cursor < Member.ListBagWeapon.Count)
+            {
+                return Member.ListBagWeapon[Cursor];
+            }
+
+            if (Panel == Panels.Equipment)
+            {
+                return GetHeldWeapon(Member);
+            }
+
+            if (Panel == Panels.Weapon)
+            {
+                return StatusWeapon;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// What the hand is on, told under the board.
+        /// </summary>
+        private string GetDescription(ActionPartyMember Member, PartyBag Bag, List<int> ListItemSlot, DarkCloud2ItemTable ItemTable, DarkCloud2PartyGoods Goods)
+        {
+            if (CarriedSlot >= 0 && CarriedInfo.ItemNumber == DarkCloud2ItemTable.ItemSpectol)
+            {
+                OwnedWeapon Target = GetPointedWeapon(Member);
+                bool IsOnItem = Panel == Panels.Bag && Cursor < Member.ListBagWeapon.Count + ListItemSlot.Count;
+                if (Target != null || IsOnItem)
+                {
+                    return GetFusionText(Target, Bag);
+                }
+            }
+
+            switch (Panel)
+            {
+                case Panels.Bag:
+                    if (Cursor < Member.ListBagWeapon.Count)
+                    {
+                        return GetWeaponText(Member.ListBagWeapon[Cursor], Goods);
+                    }
+
+                    if (Cursor - Member.ListBagWeapon.Count < ListItemSlot.Count)
+                    {
+                        return GetItemText(Bag.ArraySlot[ListItemSlot[Cursor - Member.ListBagWeapon.Count]], ItemTable);
+                    }
+
+                    return string.Empty;
+
+                case Panels.Active:
+                    PartyBagSlot ActiveSlot = Bag.GetActiveItems(CharacterNumber)[SideCursor];
+                    if (ActiveSlot.IsEmpty)
+                    {
+                        return Messages.GetText(ActiveMessage);
+                    }
+
+                    return GetItemText(ActiveSlot, ItemTable);
+
+                case Panels.Equipment:
+                    OwnedWeapon HeldWeapon = GetHeldWeapon(Member);
+                    if (HeldWeapon == null)
+                    {
+                        return Messages.GetText(EquipmentMessage);
+                    }
+
+                    return GetWeaponText(HeldWeapon, Goods);
+
+                case Panels.Bait:
+                    return GetItemText(DarkCloud2FishingRod.GetBait(Member.HeldMainWeapon, Bag), ItemTable);
+
+                case Panels.Weapon:
+                    return GetWeaponText(StatusWeapon, Goods);
+
+                case Panels.WeaponStatus:
+                    if (DarkCloud2FishingRod.IsRod(StatusWeapon))
+                    {
+                        return Messages.GetText(RodStatusMessage + SideCursor);
+                    }
+
+                    return Messages.GetText(StatusMessage + SideCursor);
+            }
+
+            return ActionCommandWindow.Fill(Messages.GetText(CharacterMessage), GetMemberName(Member), 0);
+        }
+
+        /// <summary>
+        /// The menu's name of a member; the ridepod has the one the player gave it.
+        /// </summary>
+        private string GetMemberName(ActionPartyMember Member)
+        {
+            string[] ArrayName = Messages.GetText(NameMessage).Split('\n');
+            if (CharacterNumber >= ArrayName.Length)
+            {
+                return Member.Character.Name;
+            }
+
+            return ArrayName[CharacterNumber];
+        }
+
+        private string GetWeaponText(OwnedWeapon TextWeapon, DarkCloud2PartyGoods Goods)
+        {
+            DarkCloud2ItemInfo Info = Goods.GetWeaponInfo(TextWeapon);
+            string Text = string.Empty;
+            if (Info != null)
+            {
+                Text = ActionCommandWindow.Fill(Messages.GetText(Info.MessageNumber + DescriptionMessageBase), QuoteWeapon(TextWeapon), 1);
+            }
+
+            if (Text.Length == 0)
+            {
+                return TextWeapon.GetNameWithLevel();
+            }
+
+            return Text;
+        }
+
+        public string GetItemText(PartyBagSlot Slot, DarkCloud2ItemTable ItemTable)
+        {
+            string Name = GetSlotName(Slot, ItemTable);
+            DarkCloud2ItemInfo Info = ItemTable.GetInfo(Slot.ItemNumber);
+            if (Info == null)
+            {
+                return Name;
+            }
+
+            if (Slot.ItemNumber == DarkCloud2ItemTable.ItemSpectol)
+            {
+                return ActionCommandWindow.Fill(Messages.GetText(Info.MessageNumber + DescriptionMessageBase), Quote(Slot.Attach.Name), Name, 0,
+                    Slot.Attach.SpectrumValue);
+            }
+
+            string Text = ActionCommandWindow.Fill(Messages.GetText(Info.MessageNumber + DescriptionMessageBase), Quote(Name), Slot.Count);
+            if (Text.Length == 0)
+            {
+                return Name;
+            }
+
+            return Text;
+        }
+
+        /// <summary>
+        /// A name as the description board gives it.
+        /// </summary>
+        public static string Quote(string Name)
+        {
+            return "\"" + Name + "\"";
+        }
+
+        /// <summary>
+        /// The name of a weapon between the brackets of a name the player gave, or as the others.
+        /// </summary>
+        public static string QuoteWeapon(OwnedWeapon NamedWeapon)
+        {
+            if (NamedWeapon.GivenName != string.Empty)
+            {
+                return "\u3010" + NamedWeapon.GetNameWithLevel() + "\u3011";
+            }
+
+            return Quote(NamedWeapon.GetNameWithLevel());
+        }
+
+        /// <summary>
+        /// GetName: a fish by the name it was given, a Synth Sphere by what it was made of.
+        /// </summary>
+        public static string GetSlotName(PartyBagSlot Slot, DarkCloud2ItemTable ItemTable)
+        {
+            if (Slot.Fish.IsNamed)
+            {
+                return Slot.Fish.Name;
+            }
+
+            if (Slot.ItemNumber == DarkCloud2ItemTable.ItemSpectol)
+            {
+                return Slot.Attach.GetNameWithLevel();
+            }
+
+            return ItemTable.GetName(Slot.ItemNumber);
+        }
+
+        private void DrawDescription(CustomSpriteBatch g, string Text)
+        {
+            if (Text.Length == 0)
+            {
+                return;
+            }
+
+            Rectangle Place = DescriptionPlace;
+            Place.Offset(0, (int)DescriptionDrop);
+            Interface.BeginMenu(g, false, Rectangle.Empty);
+            Window.DrawVersatile4(g, Place, 1f, FullAlpha);
+            string[] ArrayLine = Text.Split('\n');
+            for (int L = 0; L < ArrayLine.Length; ++L)
+            {
+                Interface.Font.DrawPlainText(g, ArrayLine[L], Place.X + DescriptionMargin, Place.Y + DescriptionMargin + L * MessageFont.LineHeight, NameRed, NameGreen,
+                    NameBlue, FullAlpha);
+            }
+
+            g.End();
         }
 
         /// <summary>
@@ -767,31 +1537,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The weapon the panel and the lens show: the one under the cursor on the board, or the held one the cursor marks.
+        /// The weapon of the member's hand the cursor is on; the ridepod's energy pack comes before its arm.
         /// </summary>
-        public OwnedWeapon GetShownWeapon(OwnedWeapon MainWeapon, OwnedWeapon SubWeapon, List<OwnedWeapon> ListBag)
+        public OwnedWeapon GetHeldWeapon(ActionPartyMember Member)
         {
-            if (IsOnEquipment)
+            if ((SideCursor == 0) == (CharacterNumber != ActionCharacter.CharacterRidepod))
             {
-                if (EquipmentCursor == EquipmentMainWeapon)
-                {
-                    return MainWeapon;
-                }
-
-                if (EquipmentCursor == EquipmentSubWeapon)
-                {
-                    return SubWeapon;
-                }
-
-                return null;
+                return Member.HeldMainWeapon;
             }
 
-            if (Cursor >= 0 && Cursor < ListBag.Count)
-            {
-                return ListBag[Cursor];
-            }
-
-            return null;
+            return Member.HeldSubWeapon;
         }
 
         /// <summary>
@@ -837,19 +1592,45 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     int Index = R * BoardColumns + C;
                     if (Index < ListBag.Count)
                     {
-                        DrawWeaponIcon(g, ListBag[Index], BoardX + 4 + C * KomaWidth, RowY + 4, 32, 40, White);
+                        Color WeaponColor = White;
+                        if (CarriedInfo != null && CarriedInfo.ItemNumber == DarkCloud2ItemTable.ItemSpectol)
+                        {
+                            WeaponColor = GetPulseColor();
+                        }
+
+                        if (ListBag[Index] == TintedWeapon)
+                        {
+                            WeaponColor = TintColor;
+                        }
+
+                        DrawWeaponIcon(g, ListBag[Index], BoardX + 4 + C * KomaWidth, RowY + 4, WeaponColor);
                     }
                     else if (Index < EntryCount)
                     {
                         int SlotIndex = ListItemSlot[Index - ListBag.Count];
-                        PartyBagSlot Slot = Bag.ArraySlot[SlotIndex];
                         Color IconColor = White;
                         if (SlotIndex == CarriedSlot)
                         {
                             IconColor = BrightSkyInterface.GetAlpha(CarriedSourceAlpha);
                         }
+                        else if (SlotIndex >= PartyBag.BoardSize)
+                        {
+                            IconColor = BrightSkyInterface.GetColor(OverRed + (int)(OverPulse * Math.Sin(OverStep * Counter)), OverOther, OverOther, FullAlpha);
+                        }
+                        else if (ListNeededItem.Contains(SlotIndex))
+                        {
+                            IconColor = GetPulseColor();
+                        }
 
-                        Interface.DrawItemIcon(g, ItemTable.GetInfo(Slot.ItemNumber), BoardX + 4 + C * KomaWidth, RowY + 4, IconColor);
+                        if (SlotIndex == TintedSlot)
+                        {
+                            IconColor = TintColor;
+                        }
+
+                        if (IconColor.A > 0)
+                        {
+                            DrawSlotIcon(g, Bag.ArraySlot[SlotIndex], ItemTable, BoardX + 4 + C * KomaWidth, RowY + 4, IconColor);
+                        }
                     }
                 }
 
@@ -891,7 +1672,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         Texture2D DigitSheet = GetPicture(BoardDigitName, out DigitSource);
                         if (DigitSheet != null)
                         {
-                            DrawDigits(g, DigitSheet, DigitSource, BoardX + C * KomaWidth + BoardCountX, RowY + BoardCountY, ShownCount, DigitSource.Width, 0, CountColor);
+                            DrawDigits(g, DigitSheet, DigitSource, BoardX + C * KomaWidth + BoardCountX, RowY + BoardCountY, ShownCount, 1, DigitSource.Width, 0, CountColor);
                         }
                     }
                 }
@@ -904,6 +1685,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Interface.BeginMenu(g, false, Rectangle.Empty);
             DrawBoardFrame(g, BoardSheet, (int)BoardPosition.X, (int)BoardPosition.Y);
             g.End();
+        }
+
+        /// <summary>
+        /// MENU_ITEM_ICON_HIGHLIGHT: darker, then brighter.
+        /// </summary>
+        private Color GetPulseColor()
+        {
+            int Shade = FullAlpha + PulseDarker;
+            if (Counter % PulsePeriod >= PulsePeriod / 2)
+            {
+                Shade = FullAlpha + PulseBrighter;
+            }
+
+            return BrightSkyInterface.GetColor(Shade, Shade, Shade, FullAlpha);
+        }
+
+        /// <summary>
+        /// DrawOneItem: a pile's icon over its shadow, or the shining one of a Synth Sphere, which has the shape of what it was made of.
+        /// </summary>
+        private void DrawSlotIcon(CustomSpriteBatch g, PartyBagSlot Slot, DarkCloud2ItemTable ItemTable, int X, int Y, Color IconColor)
+        {
+            if (Slot.ItemNumber == DarkCloud2ItemTable.ItemSpectol)
+            {
+                SphereIcon.Draw(g, Interface, ItemTable.GetInfo(Slot.Attach.SourceItem), X, Y, Counter, IconColor.A / 255f);
+                return;
+            }
+
+            DarkCloud2ItemInfo Info = ItemTable.GetInfo(Slot.ItemNumber);
+            Interface.DrawItemIcon(g, Info, X + IconShadow, Y + IconShadow, BrightSkyInterface.GetColor(0, 0, 0, IconShadowAlpha));
+            Interface.DrawItemIcon(g, Info, X, Y, IconColor);
         }
 
         /// <summary>
@@ -972,50 +1783,86 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// SetCursorPosition's place for the panel: the cell (GetPosMenuItemOnItemBrd less 8, 10) or the held weapon's c_w mark of form_view00,
-        /// plus the panel's cur_off of item.cfg. The cursor form moves toward it by halves (MenuPosStep).
+        /// CalcCursorPosition: the place of the panel the hand is on, where the frame goes.
+        /// </summary>
+        private Vector2 GetFrameTarget()
+        {
+            if (Panel == Panels.Bag)
+            {
+                float CellY = GetBoardTop(TopLine) + (Cursor / BoardColumns) * KomaHeight;
+                CellY = MathHelper.Clamp(CellY, BoardPosition.Y + 20f, BoardPosition.Y + 270f);
+                return new Vector2(BoardPosition.X + (Cursor % BoardColumns) * KomaWidth + 16f + 4f - 8f, CellY + 4f - 10f);
+            }
+
+            string FormName = CharacterFormName;
+            Vector2 FormPosition = CharacterFormPosition;
+            string PlaceName = "chr_cur";
+            float Lift = 0f;
+            switch (Panel)
+            {
+                case Panels.Active:
+                    PlaceName = "c_i" + SideCursor;
+                    Lift = ActiveFrameLift;
+                    break;
+
+                case Panels.Equipment:
+                    PlaceName = "c_w" + SideCursor;
+                    break;
+
+                case Panels.Bait:
+                    PlaceName = "esac";
+                    break;
+
+                case Panels.Weapon:
+                case Panels.WeaponStatus:
+                    PlaceName = "chrpos";
+                    if (Panel == Panels.WeaponStatus)
+                    {
+                        PlaceName = "index" + SideCursor;
+                    }
+
+                    FormPosition = WeaponFormPosition;
+                    FormName = WeaponFormName;
+                    if (DarkCloud2FishingRod.IsRod(StatusWeapon))
+                    {
+                        FormName = RodFormName;
+                    }
+                    break;
+            }
+
+            MenuFormPart Place = Layout.GetForm(FormName).GetPart(PlaceName);
+            return FormPosition + new Vector2(Place.X, Place.Y - Lift);
+        }
+
+        /// <summary>
+        /// The place plus the panel's cur_off of item.cfg. The cursor form moves toward it by halves (MenuPosStep).
         /// </summary>
         private Vector2 GetCursorTarget()
         {
-            Point Offset;
-            Vector2 Target;
+            if (IsHandElsewhere)
+            {
+                return HandGoal;
+            }
+
             if (RodAbility != NoAbility)
             {
                 MenuFormPart AbilityPart = Layout.GetForm(RodFormName).GetPart("index" + RodAbility);
                 return WeaponFormPosition + new Vector2(AbilityPart.X + AbilityHandX, AbilityPart.Y + AbilityHandY);
             }
 
-            if (IsOnEquipment)
+            string ShiftName = ArrayHandShiftName[(int)Panel];
+            if (Panel == Panels.Character && CharacterNumber == ActionCharacter.CharacterRidepod)
             {
-                Layout.DicEtcByName.TryGetValue(EquipmentCursorOffsetName, out Offset);
-                MenuForm CharacterForm = Layout.GetForm(CharacterFormName);
-                MenuFormPart Mark = null;
-                if (CharacterForm != null)
-                {
-                    string MarkName = "c_w" + EquipmentCursor;
-                    if (EquipmentCursor >= EquipmentFirstActive)
-                    {
-                        MarkName = "c_i" + (EquipmentCursor - EquipmentFirstActive);
-                    }
-
-                    Mark = CharacterForm.GetPart(MarkName);
-                }
-
-                Target = CharacterFormPosition;
-                if (Mark != null)
-                {
-                    Target += new Vector2(Mark.X, Mark.Y);
-                }
+                ShiftName = MachineHandShiftName;
             }
-            else
+            else if (Panel == Panels.Character && CharacterNumber == ActionCharacter.CharacterMonster)
             {
-                Layout.DicEtcByName.TryGetValue(BagCursorOffsetName, out Offset);
-                float CellY = GetBoardTop(TopLine) + (Cursor / BoardColumns) * KomaHeight;
-                CellY = MathHelper.Clamp(CellY, BoardPosition.Y + 20f, BoardPosition.Y + 270f);
-                Target = new Vector2(BoardPosition.X + (Cursor % BoardColumns) * KomaWidth + 16f + 4f - 8f, CellY + 4f - 10f);
+                ShiftName = MonsterHandShiftName;
             }
 
-            return Target + new Vector2(Offset.X, Offset.Y);
+            Point Shift;
+            Layout.DicEtcByName.TryGetValue(ShiftName, out Shift);
+            return GetFrameTarget() + new Vector2(Shift.X, Shift.Y);
         }
 
         /// <summary>
@@ -1053,28 +1900,122 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            Interface.DrawItemIcon(g, CarriedInfo, (int)X + CarriedIconOffset, (int)Y + CarriedIconOffset, BrightSkyInterface.GetAlpha(0x80));
+            if (CarriedInfo != null && CarriedInfo.ItemNumber == DarkCloud2ItemTable.ItemSpectol)
+            {
+                SphereIcon.Draw(g, Interface, CarriedSource, (int)X + CarriedIconOffset, (int)Y + CarriedIconOffset, Counter, 1f);
+            }
+            else
+            {
+                Interface.DrawItemIcon(g, CarriedInfo, (int)X + CarriedIconOffset, (int)Y + CarriedIconOffset, BrightSkyInterface.GetAlpha(FullAlpha));
+            }
 
             g.Draw(CursorSheet, new Rectangle((int)X + 3, (int)Y + 3, HandSource.Width, HandSource.Height), HandSource, BrightSkyInterface.GetAlpha(0x80));
         }
 
-        /// <summary>
-        /// MenuItemCharaViewCheck and MenuItemCharaActWepInfoDraw: life, defence and the character's two weapons with their WHP and ABS.
-        /// </summary>
-        private void SetCharacterValues(int Life, int MaximumLife, int Defence, OwnedWeapon MainWeapon, OwnedWeapon SubWeapon)
+        private void ClearValues()
         {
             DicNumberByPart.Clear();
             DicWidthByPart.Clear();
             DicIconByPart.Clear();
             DicIconSheetByPart.Clear();
+            DicColorByPart.Clear();
+            DicPlaceByPart.Clear();
             ListHiddenPart.Clear();
+        }
 
+        /// <summary>
+        /// MenuPosFormValueSet for the page of a member.
+        /// </summary>
+        private void SetMemberValues(ActionPartyMember Member, int Life, MonsterBadge Badge, PartyBag Bag, DarkCloud2ItemTable ItemTable,
+            DarkCloud2PartyGoods Goods)
+        {
             DicNumberByPart["hp0"] = Life;
-            DicNumberByPart["hp1"] = MaximumLife;
-            DicWidthByPart["hp_bar"] = (int)(168f * GetRate(Life, MaximumLife));
-            DicNumberByPart["DEF"] = Defence;
-            SetHeldWeapon(MainWeapon, "0", "wep0", "batu0");
-            SetHeldWeapon(SubWeapon, "1", "wep1", "batu1");
+            DicNumberByPart["hp1"] = Member.MaximumHP;
+            DicNumberByPart["DEF"] = Member.Defense;
+            if (CharacterNumber == ActionCharacter.CharacterRidepod)
+            {
+                SetRidepodValues(Member, Life, Bag, Goods);
+                return;
+            }
+
+            DicWidthByPart["hp_bar"] = (int)(168f * GetRate(Life, Member.MaximumHP));
+            if (CharacterNumber == ActionCharacter.CharacterMonster)
+            {
+                SetMonsterValues(Member, Badge);
+                return;
+            }
+
+            SetHeldWeapon(Member.HeldMainWeapon, "0", "wep0", "batu0");
+            SetHeldWeapon(Member.HeldSubWeapon, "1", "wep1", "batu1");
+            SetFishingValues(Member.HeldMainWeapon, Bag, ItemTable, CharacterNumber);
+            SetActiveItems(Bag.GetActiveItems(CharacterNumber), ItemTable);
+        }
+
+        /// <summary>
+        /// form_view2: the fuel with its needle, the capacity the parts take of the core's, the body's defence and that of the Shield Kits out of
+        /// what the core takes, the WHP of the arm and the ABS.
+        /// </summary>
+        private void SetRidepodValues(ActionPartyMember Member, int Life, PartyBag Bag, DarkCloud2PartyGoods Goods)
+        {
+            DicNumberByPart["DEF"] = Member.Character.Defense;
+            DicNumberByPart["capuse"] = DarkCloud2PartyGoods.GetUsedCapacity(Member);
+            DicNumberByPart["capmax"] = Goods.GetCapacity();
+            DicNumberByPart["shkitn"] = Member.DefenseBonus;
+            DicNumberByPart["shkitm"] = DarkCloud2PartyGoods.GetShieldDefense(Goods.GetShieldLimit());
+            int FuelWidth = (int)(140f * GetRate(Life, Member.MaximumHP));
+            DicWidthByPart["hp_bar"] = FuelWidth;
+            MenuFormPart FuelBar = Layout.GetForm(CharacterFormName).GetPart("hp_bar");
+            DicPlaceByPart["needle"] = new Point(FuelBar.X + FuelWidth - 4, FuelBar.Y - 10);
+            if (!Bag.HasVoiceUnit)
+            {
+                ListHiddenPart.Add(VoicePartName);
+            }
+            else if (Bag.IsVoiceOn)
+            {
+                MenuFormPart VoicePart = Layout.GetForm(CharacterFormName).GetPart(VoicePartName);
+                float Sway = VoiceSway * (float)Math.Sin(VoiceTurn * (Counter % VoiceFrames));
+                DicPlaceByPart[VoicePartName] = new Point((int)(VoicePart.X + Sway), (int)(VoicePart.Y - Sway));
+            }
+
+            ListHiddenPart.Add("batu0");
+            if (Member.HeldSubWeapon != null)
+            {
+                DicIconByPart["wep2"] = Member.HeldSubWeapon.Definition.IconIndex;
+            }
+
+            if (Member.HeldMainWeapon != null)
+            {
+                int WHP = (int)Math.Ceiling(Member.HeldMainWeapon.WHP);
+                DicIconByPart["wep0"] = Member.HeldMainWeapon.Definition.IconIndex;
+                DicNumberByPart["whp00"] = WHP;
+                DicNumberByPart["whp01"] = Member.HeldMainWeapon.MaximumWHP;
+                DicWidthByPart["whp_bar"] = (int)(108f * GetRate(WHP, Member.HeldMainWeapon.MaximumWHP));
+                DicNumberByPart["corep"] = (int)Member.HeldMainWeapon.Abs;
+                if (WHP <= 0)
+                {
+                    ListHiddenPart.Remove("batu0");
+                }
+            }
+        }
+
+        /// <summary>
+        /// form_view3: the attack and the defence of the badge at its level, its WHP and its ABS.
+        /// </summary>
+        private void SetMonsterValues(ActionPartyMember Member, MonsterBadge Badge)
+        {
+            int WHP = (int)Math.Ceiling(Badge.HP);
+            int Attack = 0;
+            if (Member.MainWeapon != null)
+            {
+                Attack = Member.MainWeapon.Attack;
+            }
+
+            DicNumberByPart["at"] = Badge.GetAttack(Attack);
+            DicNumberByPart["def"] = Badge.GetDefense(Member.Character.Defense);
+            DicNumberByPart["whp0"] = WHP;
+            DicNumberByPart["whp1"] = (int)Badge.MaximumHP;
+            DicWidthByPart["whp_bar"] = (int)(140f * GetRate(WHP, Badge.MaximumHP));
+            DicWidthByPart["abs"] = (int)(140f * GetRate(Badge.ABS, Badge.MaximumABS));
         }
 
         /// <summary>
@@ -1089,10 +2030,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            PartyBagSlot Bait = Bag.Fishing.ArrayBait[DarkCloud2PartyFishing.RodBait];
+            PartyBagSlot Bait = DarkCloud2FishingRod.GetBait(MainWeapon, Bag);
             if (new DarkCloud2FishingRod(MainWeapon).IsLureRod)
             {
-                Bait = Bag.Fishing.ArrayBait[DarkCloud2PartyFishing.RodLure];
                 ListHiddenPart.Add("エサ");
             }
             else
@@ -1116,9 +2056,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void SetRodValues(OwnedWeapon ShownRod)
         {
-            DicNumberByPart.Clear();
-            DicWidthByPart.Clear();
-            ListHiddenPart.Clear();
             for (int A = 0; A < RodAbilityCount; ++A)
             {
                 DicNumberByPart["fps" + A] = ShownRod.Attributes.GetValue(A);
@@ -1152,10 +2089,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void SetWeaponValues(OwnedWeapon ShownWeapon)
         {
-            DicNumberByPart.Clear();
-            DicWidthByPart.Clear();
-            ListHiddenPart.Clear();
-
             int WHP = (int)Math.Ceiling(ShownWeapon.WHP);
             DicWidthByPart["hp_bar"] = (int)(94f * GetRate(WHP, ShownWeapon.MaximumWHP));
             DicWidthByPart["abs_bar"] = (int)(94f * GetRate(ShownWeapon.Abs, WeaponGrowth.GetAbsMaximum(ShownWeapon)));
@@ -1163,9 +2096,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicNumberByPart["hp1"] = ShownWeapon.MaximumWHP;
             DicNumberByPart[ArrayStatusPart[0]] = ShownWeapon.Attack;
             DicNumberByPart[ArrayStatusPart[1]] = ShownWeapon.Endurance;
-            for (int E = 0; E < ShownWeapon.Definition.ArrayElement.Length && E + 2 < ArrayStatusPart.Length; ++E)
+            for (int E = 0; E < ShownWeapon.ArrayElement.Length && E + 2 < ArrayStatusPart.Length; ++E)
             {
-                DicNumberByPart[ArrayStatusPart[E + 2]] = ShownWeapon.Definition.ArrayElement[E];
+                DicNumberByPart[ArrayStatusPart[E + 2]] = ShownWeapon.ArrayElement[E];
             }
 
             DicNumberByPart["funum"] = ShownWeapon.SynthPoints;
@@ -1201,8 +2134,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
-                int X = FormX + ActivePart.X;
-                int Y = FormY + ActivePart.Y;
+                Point Place;
+                if (!DicPlaceByPart.TryGetValue(ActivePart.Name, out Place))
+                {
+                    Place = new Point(ActivePart.X, ActivePart.Y);
+                }
+
+                int X = FormX + Place.X;
+                int Y = FormY + Place.Y;
                 switch (ActivePart.Kind)
                 {
                     case MenuFormPart.PartKinds.Normal:
@@ -1226,13 +2165,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                             }
 
                             Rectangle Cell = BrightSky2Interface.GetIconCell(Icon);
-                            g.Draw(IconSheet, new Rectangle(X, Y, ActivePart.Width, ActivePart.Height), Cell, BrightSkyInterface.GetAlpha(0x80));
+                            g.Draw(IconSheet, new Rectangle(X, Y, ActivePart.Width, ActivePart.Height), Cell, BrightSkyInterface.GetAlpha(0x80) * FormOpacity);
                         }
                         break;
 
                     case MenuFormPart.PartKinds.FillBox:
                         Color BoxColor = new Color(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B);
-                        Interface.FillBox(g, X, Y, X + ActivePart.Width, Y + ActivePart.Height, BoxColor);
+                        Interface.FillBox(g, X, Y, X + ActivePart.Width, Y + ActivePart.Height, BoxColor * FormOpacity);
                         break;
                 }
             }
@@ -1266,10 +2205,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Color PartColor = BrightSkyInterface.GetColor(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, ActivePart.PartColor.A);
+            Color PartColor;
+            if (!DicColorByPart.TryGetValue(ActivePart.Name, out PartColor))
+            {
+                PartColor = BrightSkyInterface.GetColor(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, ActivePart.PartColor.A) * FormOpacity;
+            }
+
             if (ActivePart.HasShadow)
             {
-                Color Shadow = BrightSkyInterface.GetColor(0, 0, 0, ActivePart.PartColor.A / 3);
+                Color Shadow = BrightSkyInterface.GetColor(0, 0, 0, ActivePart.PartColor.A / 3) * FormOpacity;
                 g.Draw(Sheet, new Rectangle(X + ActivePart.ShadowOffset, Y + ActivePart.ShadowOffset, Width, Height), Source, Shadow);
             }
 
@@ -1297,6 +2241,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (ActivePart.Kind == MenuFormPart.PartKinds.Number2)
             {
                 Padding = ActivePart.Info;
+                DigitCount = Math.Max(DigitCount, Padding);
                 Alignment = 0;
             }
 
@@ -1319,15 +2264,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            Color DigitColor = BrightSkyInterface.GetColor(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, ActivePart.PartColor.A);
-            DrawDigits(g, Sheet, Source, PutX, PutY, Value, Step, ActivePart.Height, DigitColor);
+            Color DigitColor;
+            if (!DicColorByPart.TryGetValue(ActivePart.Name, out DigitColor))
+            {
+                DigitColor = BrightSkyInterface.GetColor(ActivePart.PartColor.R, ActivePart.PartColor.G, ActivePart.PartColor.B, ActivePart.PartColor.A);
+            }
+
+            DrawDigits(g, Sheet, Source, PutX, PutY, Value, Math.Max(1, Padding), Step, ActivePart.Height, DigitColor * FormOpacity);
         }
 
         /// <summary>
-        /// The digits right to left from X, each Step apart and Lift higher than the one before; Source is the 0 of the sheet's row.
+        /// The digits right to left from X, at least LeastCount of them, each Step apart and Lift higher than the one before; Source is the 0 of the
+        /// sheet's row.
         /// </summary>
-        private static void DrawDigits(CustomSpriteBatch g, Texture2D Sheet, Rectangle Source, int X, int Y, int Value, int Step, int Lift, Color DigitColor)
+        private static void DrawDigits(CustomSpriteBatch g, Texture2D Sheet, Rectangle Source, int X, int Y, int Value, int LeastCount, int Step, int Lift,
+            Color DigitColor)
         {
+            int DrawnCount = 0;
             int Remaining = Value;
             do
             {
@@ -1336,11 +2289,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 g.Draw(Sheet, new Rectangle(X, Y, Source.Width, Source.Height), DigitSource, DigitColor);
                 Y -= Lift;
                 Remaining /= 10;
+                ++DrawnCount;
             }
-            while (Remaining > 0);
+            while (Remaining > 0 || DrawnCount < LeastCount);
         }
 
-        private void DrawWeaponIcon(CustomSpriteBatch g, OwnedWeapon ShownWeapon, int X, int Y, int Width, int Height, Color IconColor)
+        private void DrawWeaponIcon(CustomSpriteBatch g, OwnedWeapon ShownWeapon, int X, int Y, Color IconColor)
         {
             if (ShownWeapon.Definition.IconIndex < 0)
             {
@@ -1348,72 +2302,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Rectangle Cell = BrightSky2Interface.GetIconCell(ShownWeapon.Definition.IconIndex);
-            g.Draw(Interface.WeaponIconSheet, new Rectangle(X, Y, Width, Height), Cell, IconColor);
+            g.Draw(Interface.WeaponIconSheet, new Rectangle(X + IconShadow, Y + IconShadow, BrightSky2Interface.ItemIconWidth, BrightSky2Interface.ItemIconHeight), Cell,
+                BrightSkyInterface.GetColor(0, 0, 0, IconShadowAlpha));
+            g.Draw(Interface.WeaponIconSheet, new Rectangle(X, Y, BrightSky2Interface.ItemIconWidth, BrightSky2Interface.ItemIconHeight), Cell, IconColor);
+            if (ListReadyWeapon.Contains(ShownWeapon))
+            {
+                DrawBuildUpMark(g, Interface, X + BuildUpMarkX, Y + BuildUpMarkY, Counter);
+            }
         }
 
         /// <summary>
-        /// The weapon's name in the message font, 4 below the panel's name place (CalcTex: GetPutPosXY("name"), then MenuDCMsg[3] puts
-        /// each name on its line there). The name window has no frame: the default text colour with the thick outline (MENU_SCRIPT_MES_NAME).
+        /// MENU_ITEM_ICON_BUILD_UP: two arrows going up.
         /// </summary>
-        private void DrawWeaponName(CustomSpriteBatch g, string Name)
+        public static void DrawBuildUpMark(CustomSpriteBatch g, BrightSky2Interface Interface, int X, int Y, int Time)
         {
-            MenuForm WeaponForm = Layout.GetForm(WeaponFormName);
-            if (WeaponForm == null || IsOnEquipment)
-            {
-                return;
-            }
-
-            MenuFormPart NamePart = WeaponForm.GetPart("name");
-            if (NamePart == null)
-            {
-                return;
-            }
-
-            int NameX = (int)WeaponFormPosition.X + NamePart.X;
-            int NameY = (int)WeaponFormPosition.Y + NamePart.Y + NameLineDrop;
-            Interface.BeginMenu(g, false, Rectangle.Empty);
-            string[] ArrayLine = Name.Split('\n');
-            for (int L = 0; L < ArrayLine.Length; ++L)
-            {
-                Interface.Font.DrawText(g, ArrayLine[L], NameX, NameY + L * MessageFont.LineHeight, NameRed, NameGreen, NameBlue, NameAlpha);
-            }
-
-            g.End();
+            float Rise = Time * BuildUpMarkStep % BuildUpMarkRise;
+            g.Draw(Interface.ItemIconSheet, new Vector2(X, Y - Rise), BuildUpMark, Color.White);
+            g.Draw(Interface.ItemIconSheet, new Vector2(X, Y - Rise + BuildUpMarkGap), BuildUpMark, Color.White);
         }
 
-        /// <summary>
-        /// WeaponBuildCheck: the weapon at MenuWeaponBasePos, scaled by MenuAdjustPolygonScale so its box's half diagonal is that of a 4.2 cube,
-        /// turning by AddRotationCharaY's step.
-        /// </summary>
-        public Matrix GetLensWorld(BoundingBox WeaponBox)
-        {
-            float BoxDistance = ((WeaponBox.Max - WeaponBox.Min) * 0.5f).Length();
-            float Scale = 1f;
-            if (BoxDistance > 0f)
-            {
-                Scale = new Vector3(LensWeaponRange).Length() / BoxDistance;
-            }
-
-            return Matrix.CreateScale(Scale) * Matrix.CreateRotationY(LensTurn) * Matrix.CreateTranslation(LensWeaponPosition);
-        }
-
-        /// <summary>
-        /// MenuCamInit: the camera at menu_basedgCamPos looking at menu_basedgRef.
-        /// </summary>
-        public Matrix GetLensView()
-        {
-            return Matrix.CreateLookAt(LensCamera, LensReference, Vector3.Up);
-        }
-
-        /// <summary>
-        /// The menu's projection of 800, a screen plane 800 away for the 640 x 448 frame.
-        /// </summary>
-        public Matrix GetLensProjection()
-        {
-            return Matrix.CreatePerspective(LensFrameWidth / LensProjection, LensFrameHeight / LensProjection, 1f, 1000f);
-        }
-
-        private Texture2D GetSheet(string SheetName)
+        public Texture2D GetSheet(string SheetName)
         {
             Texture2D Sheet;
             if (DicSheetByName.TryGetValue(SheetName, out Sheet))

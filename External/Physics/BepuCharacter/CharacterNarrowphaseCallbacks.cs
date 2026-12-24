@@ -21,7 +21,7 @@ namespace Physics
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool AllowContactGeneration(int workerIndex, CollidableReference a, CollidableReference b, ref float speculativeMargin)
         {
-            return a.Mobility == CollidableMobility.Dynamic || b.Mobility == CollidableMobility.Dynamic;
+            return (a.Mobility == CollidableMobility.Dynamic || b.Mobility == CollidableMobility.Dynamic) && !Characters.IgnoredContacts.Contains(a, b);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static void EnterSquare(Skirmish Fight, SpellZone SquaredZone, PlayerCharacter Creature, Point EnteredSquare)
         {
             CastableSpell SourceCastableSpell = SquaredZone.SourceSpell.SourceCastableSpell;
-            if (!SourceCastableSpell.CanAffect(Fight, Creature))
+            if (IgnoredTerrain.IgnoresHazards(Creature) || !SourceCastableSpell.CanAffect(Fight, Creature))
             {
                 return;
             }
@@ -102,7 +102,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void ClearWithInteract(OverworldEncounter Encounter, PlayerCharacter Creature, CharacterCapability Capability, SpellZoneSquareTarget Target, int ActionCost)
         {
             Creature.Combat.SpendEncounterActions(ActionCost);
-            Encounter.Fight.StartSequence(new EncounterClearSquareAction(Encounter, Creature, Capability, Target), Creature);
+            CreatureAction ClearAction = new CreatureAction(Encounter.Fight, Creature, CreatureAction.Kinds.Other, CreatureAction.Scopes.Whole, Capability, null);
+            Encounter.Fight.StartAction(ClearAction, new EncounterClearSquareAction(Encounter, Creature, Capability, Target));
         }
 
         public static void ClearByHand(Skirmish Fight, PlayerCharacter Creature, SpellZoneSquareTarget Target)

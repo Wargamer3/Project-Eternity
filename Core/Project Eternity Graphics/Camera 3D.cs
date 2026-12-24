@@ -44,7 +44,7 @@ namespace ProjectEternity.Core.Graphics
 
         public abstract void Update(GameTime gameTime);
 
-        public void SetAspectRatio(float AspectRatio)
+        public virtual void SetAspectRatio(float AspectRatio)
         {
             Projection = Matrix.CreatePerspectiveFieldOfView(FieldOfView, AspectRatio, NearPlane, FarPlane);
         }

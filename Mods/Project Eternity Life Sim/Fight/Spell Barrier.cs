@@ -277,14 +277,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public int DamageSection(BarrierSection Section, Dictionary<string, int> DicDamageByType)
         {
-            return DamageSection(Section, DicDamageByType, 0);
+            return DamageSection(Section, DicDamageByType, 0, 0);
         }
 
-        // IgnoredHardness: the damage ignores the section's Hardness when it is no more than this. 0 for none.
-        public int DamageSection(BarrierSection Section, Dictionary<string, int> DicDamageByType, int IgnoredHardness)
+        // IgnoredHardness: the damage ignores the section's Hardness when it is no more than this. LoweredHardness: it ignores that much of any Hardness. 0 for none.
+        public int DamageSection(BarrierSection Section, Dictionary<string, int> DicDamageByType, int IgnoredHardness, int LoweredHardness)
         {
             bool LeavesNothing;
-            int Damage = GetDamageTaken(Section, DicDamageByType, IgnoredHardness, out LeavesNothing);
+            int Damage = GetDamageTaken(Section, DicDamageByType, IgnoredHardness, LoweredHardness, out LeavesNothing);
             Section.HitPoints = Math.Max(0, Section.HitPoints - Damage);
             if (Section.HitPoints == 0 && Damage > 0)
             {
@@ -303,7 +303,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// The damage a section takes from the damage by type: none of a type it is immune to, more of the type it is weak to, then less its Hardness once.
         /// LeavesNothing tells whether the damage includes the type that leaves nothing of a destroyed section, as fire on ice.
         /// </summary>
-        public int GetDamageTaken(BarrierSection Section, Dictionary<string, int> DicDamageByType, int IgnoredHardness, out bool LeavesNothing)
+        public int GetDamageTaken(BarrierSection Section, Dictionary<string, int> DicDamageByType, int IgnoredHardness, int LoweredHardness, out bool LeavesNothing)
         {
             int Damage = 0;
             LeavesNothing = false;
@@ -332,7 +332,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Damage;
             }
 
-            return Math.Max(0, Damage - Hardness);
+            return Math.Max(0, Damage - Math.Max(0, Hardness - LoweredHardness));
         }
 
         // The Hardness of the section, less what a spell that weakens it took.

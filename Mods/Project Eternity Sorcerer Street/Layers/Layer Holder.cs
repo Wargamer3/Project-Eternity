@@ -64,6 +64,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Board3DDrawable.PreloadCreatureModels();
         }
 
+        public void PreloadCreatureModel(SorcererStreetUnit CreaturePiece)
+        {
+            if (Board3DDrawable != null)
+            {
+                Board3DDrawable.BindCreatureModel(CreaturePiece);
+            }
+        }
+
         private void Unload3DBoard()
         {
             if (Board3DDrawable != null)

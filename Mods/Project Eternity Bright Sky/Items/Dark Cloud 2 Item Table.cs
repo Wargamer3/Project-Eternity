@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string ItemTableFile = "comdat.cfg";
         public const string ItemNameFile = "comdatmes1.cfg";
         public const string ItemUseFile = "itemdat.cfg";
+        public const string AttachmentFile = "atdat.cfg";
 
         /// <summary>
         /// The items the rules name (ITEM_ID).
@@ -48,12 +49,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int ItemScoopMemo = 0x163;
         public const int ItemPhotoAlbum = 0x165;
         public const int ItemCamera = 0x171;
+        public const int ItemHelpReceiver = 0x167;
         public const int ItemCookingStove = 0x166;
         public const int ItemStarglass = 0x173;
         public const int ItemRidepodFuel = 0x17D;
         public const int ItemMonsterDrop = 0x17F;
         public const int ItemPotatoPie = 0x184;
         public const int ItemWitchParfait = 0x185;
+        public const int ItemNameChangeTicket = 0x180;
+        public const int ItemRoyalSword = 110;
         public const int ItemVoiceUnit = 0x1A6;
         public const int ItemShieldKit = 0x1A7;
         public const int ItemHimarraBadge = 0x1A8;
@@ -85,9 +89,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private readonly Dictionary<int, DarkCloud2ItemInfo> DicInfoByItem;
 
+        /// <summary>
+        /// What each attachment gives (CDataAttach), by the list number of its item.
+        /// </summary>
+        private readonly List<DarkCloud2Attachment> ListAttachment;
+
         public DarkCloud2ItemTable(List<string> ListLoadError)
         {
             DicInfoByItem = new Dictionary<int, DarkCloud2ItemInfo>();
+            ListAttachment = new List<DarkCloud2Attachment>();
 
             string MenuPath = BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder;
             string TablePath = MenuPath + ItemTableFile;
@@ -161,6 +171,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            LoadAttachments(MenuPath + AttachmentFile, ShiftJis, ListLoadError);
             foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(ShiftJis.GetString(File.ReadAllBytes(UsePath))))
             {
                 DarkCloud2ItemInfo UsedInfo;
@@ -186,6 +197,55 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     UsedInfo.ArrayValue[V] = ActiveStatement.GetInteger(4 + V);
                 }
             }
+        }
+
+        /// <summary>
+        /// atdat.cfg: each attachment's AT_ST (attack, durability), AT_ST2 (the 8 elements) and AT_ST_SP (special bits), which ends it.
+        /// </summary>
+        private void LoadAttachments(string AttachmentPath, Encoding ShiftJis, List<string> ListLoadError)
+        {
+            if (!File.Exists(AttachmentPath))
+            {
+                ListLoadError.Add("Missing " + AttachmentPath);
+                return;
+            }
+
+            DarkCloud2Attachment NewAttachment = new DarkCloud2Attachment();
+            foreach (GridMapStatement ActiveStatement in GridMapStatement.Split(ShiftJis.GetString(File.ReadAllBytes(AttachmentPath))))
+            {
+                if (ActiveStatement.Tag == "AT_ST")
+                {
+                    NewAttachment.ArrayStatus[DarkCloud2Attachment.StatusAttack] = ActiveStatement.GetInteger(0);
+                    NewAttachment.ArrayStatus[DarkCloud2Attachment.StatusEndurance] = ActiveStatement.GetInteger(1);
+                }
+                else if (ActiveStatement.Tag == "AT_ST2")
+                {
+                    for (int E = 0; E < ActionHit.ElementCount && E < ActiveStatement.ListArgument.Count; ++E)
+                    {
+                        NewAttachment.ArrayStatus[DarkCloud2Attachment.StatusFirstElement + E] = ActiveStatement.GetInteger(E);
+                    }
+                }
+                else if (ActiveStatement.Tag == "AT_ST_SP")
+                {
+                    NewAttachment.Special = ActiveStatement.GetInteger(0);
+                    ListAttachment.Add(NewAttachment);
+                    NewAttachment = new DarkCloud2Attachment();
+                }
+            }
+        }
+
+        /// <summary>
+        /// What the attachment of a bag cell gives: its own values for the ones made in a menu, else its item's.
+        /// </summary>
+        public DarkCloud2Attachment GetAttachment(PartyBagSlot Slot)
+        {
+            DarkCloud2ItemInfo Info = GetInfo(Slot.ItemNumber);
+            if (Slot.ItemNumber == ItemSpectol || Slot.ItemNumber == ItemMonsterDrop || Info.ListNumber < 0 || Info.ListNumber >= ListAttachment.Count)
+            {
+                return Slot.Attach;
+            }
+
+            return ListAttachment[Info.ListNumber];
         }
 
         /// <summary>

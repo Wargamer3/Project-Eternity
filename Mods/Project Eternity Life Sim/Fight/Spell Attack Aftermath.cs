@@ -3,7 +3,8 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What a spell attack does once its damage is dealt: it splashes around its target, and its target attempts the saves its degree asks for.
+    // What a spell attack, or the Strike of a spell, does once its damage is dealt: it splashes around its target, its target attempts the saves its degree asks for, and it
+    // goes where the spell user chooses.
     public static class SpellAttackAftermath
     {
         // The sequences it starts, as the damage of the splash and the reactions to it, join the list.
@@ -28,6 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListFollowUpSequence.Add(new EncounterSpellSave(Fight, SpellUser, Target, OpeningLine, SpellName, SaveRoll, RandomHelper.Next(20) + 1));
                 }
             }
+
+            Roll.SpellOutcome.AddChosenMovements(SpellUser, Target, Roll, Degree, ListFollowUpSequence);
         }
 
         private static void AddSplash(Skirmish Fight, PlayerCharacter SpellUser, PlayerCharacter Target, string SpellName, SpellSplash ActiveSplash, List<EncounterSequence> ListFollowUpSequence)

@@ -11,6 +11,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter StruckCreature;
         private readonly Weapon GrabbingAttack;
         private EncounterDecision GrabDecision;
+        private CreatureAction GrabAction;
+        // Null until the action is paid.
+        private EncounterActionStart GrabStart;
 
         public EncounterGrabOffer(Skirmish Fight, PlayerCharacter Grabber, PlayerCharacter StruckCreature, Weapon GrabbingAttack)
         {
@@ -46,9 +49,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (GrabDecision.Accepted && CanGrab())
+            if (GrabStart == null)
             {
+                if (!GrabDecision.Accepted || !CanGrab())
+                {
+                    IsComplete = true;
+                    return;
+                }
+
                 Grabber.Combat.SpendEncounterActions(1);
+                GrabAction = CreatureAction.CreateGrab(Fight, Grabber, StruckCreature);
+                GrabStart = new EncounterActionStart(Fight, GrabAction);
+            }
+
+            GrabStart.PlayStages();
+            if (!GrabStart.IsComplete)
+            {
+                return;
+            }
+
+            if (!GrabAction.IsWasted)
+            {
                 StrikeDegree Degree = AthleticsManeuverRules.Grapple(Grabber, StruckCreature, GrabbingAttack, RandomHelper.Next(20) + 1, 0);
                 Fight.Report(new CombatLogLine().AddCombatant(Grabber).AddText(" used ").AddAction("Grab").AddText(" on ").AddCombatant(StruckCreature).AddText(": ").AddDegree(Degree)
                     .AddText("."));

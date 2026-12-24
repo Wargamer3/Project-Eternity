@@ -14,19 +14,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     internal readonly struct RangedCover
     {
+        public const int LesserCoverBonus = 1;
         internal readonly bool Blocked;
         internal readonly int ArmorBonus;
+        // What is left of the bonus for an attack that goes through the creatures in the way.
+        public readonly int FixedArmorBonus;
         // A barrier on the line stops the ammunition of physical ranged attacks, and gives a thrown weapon this circumstance penalty, as a wall of wind.
         internal readonly bool StopsAmmunition;
         internal readonly int ThrownWeaponPenalty;
 
+        // The bonus of a cover some degrees lower: greater cover (4) counts as standard cover (2), which counts as lesser cover (1), which counts for nothing.
+        public static int GetLoweredBonus(int CoverBonus, int Degrees)
+        {
+            for (int D = 0; D < Degrees; D++)
+            {
+                CoverBonus /= 2;
+            }
+
+            return CoverBonus;
+        }
+
         internal RangedCover(bool Blocked, int ArmorBonus)
-            : this(Blocked, ArmorBonus, false, 0)
+            : this(Blocked, ArmorBonus, ArmorBonus, false, 0)
         {
         }
 
-        internal RangedCover(bool Blocked, int ArmorBonus, bool StopsAmmunition, int ThrownWeaponPenalty)
+        public RangedCover(bool Blocked, int ArmorBonus, int FixedArmorBonus, bool StopsAmmunition, int ThrownWeaponPenalty)
         {
+            this.FixedArmorBonus = FixedArmorBonus;
             this.Blocked = Blocked;
             this.ArmorBonus = ArmorBonus;
             this.StopsAmmunition = StopsAmmunition;
@@ -150,14 +165,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             MapInfo TargetFrame = CombatFrame.FrameOf(Target);
-            int ArmorBonus = WorldCover.ArmorBonus;
+            int FixedArmorBonus = WorldCover.FixedArmorBonus;
             bool StopsAmmunition = false;
             int ThrownWeaponPenalty = 0;
             foreach (SpellBarrier StandingBarrier in Attacker.Combat.CombatEncounter.Fight.GetSpellBarriers())
             {
                 if (StandingBarrier.Shelters(Target))
                 {
-                    ArmorBonus = Math.Max(ArmorBonus, StandingBarrier.Form.ShelterCoverBonus);
+                    FixedArmorBonus = Math.Max(FixedArmorBonus, StandingBarrier.Form.ShelterCoverBonus);
                 }
 
                 Vector3 From = StandingBarrier.ToBarrierFrame(OriginPosition, OriginFrame) + SpellBarrier.LineRise;
@@ -172,7 +187,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return new RangedCover(true, 0);
                 }
 
-                ArmorBonus = Math.Max(ArmorBonus, StandingBarrier.Form.CoverBonus);
+                FixedArmorBonus = Math.Max(FixedArmorBonus, StandingBarrier.Form.CoverBonus);
                 StopsAmmunition |= StandingBarrier.Form.StopsAmmunition;
                 ThrownWeaponPenalty = Math.Max(ThrownWeaponPenalty, StandingBarrier.Form.ThrownWeaponPenalty);
             }
@@ -182,11 +197,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 // One that stands in a trench has cover from those outside it, and they from it.
                 if (ActiveZone.Edge != null && ActiveZone.ContainsPoint(OriginPosition, OriginFrame) != ActiveZone.ContainsPoint(Target.Position, TargetFrame))
                 {
-                    ArmorBonus = Math.Max(ArmorBonus, ActiveZone.Edge.CoverBonus);
+                    FixedArmorBonus = Math.Max(FixedArmorBonus, ActiveZone.Edge.CoverBonus);
                 }
             }
 
-            return new RangedCover(false, ArmorBonus, StopsAmmunition, ThrownWeaponPenalty);
+            return new RangedCover(false, Math.Max(WorldCover.ArmorBonus, FixedArmorBonus), FixedArmorBonus, StopsAmmunition, ThrownWeaponPenalty);
         }
 
         // The line between the origin and the target against the solids and the creatures of the world.
@@ -205,7 +220,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MapInfo[] ArrayChunk = GetChunksAlong(OriginFrame, TargetFrame);
             if (!IsObstructed(ArrayChunk, Origin, Center))
             {
-                return new RangedCover(false, GetCreatureCover(ArrayChunk, OriginCreature, Target, Origin, Center, Rule));
+                return new RangedCover(false, GetCreatureCover(ArrayChunk, OriginCreature, Target, Origin, Center, Rule), 0, false, 0);
             }
 
             Vector3 Side = Vector3.Cross(Vector3.Up, Center - Origin);
@@ -268,20 +283,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ChunkSolidQuery.TryRay(ArrayChunk, Path, Reach, int.MaxValue, out _) || ChunkSurfaceQuery.TryRay(ArrayChunk, Path, Reach, out _);
         }
 
-        // The cover the creatures standing between the origin and the target give, in each of the chunks the line crosses. The points are in the world model space.
+        // The creatures that stand between the two and give the target no more than lesser cover. None without ground or without a cover rule.
+        public static List<PlayerCharacter> GetCoveringCreatures(PlayerCharacter Attacker, PlayerCharacter Target)
+        {
+            List<PlayerCharacter> ListCoveringCreature = new List<PlayerCharacter>();
+            MapInfo OriginFrame = CombatFrame.FrameOf(Attacker);
+            MapInfo TargetFrame = CombatFrame.FrameOf(Target);
+            if (OriginFrame == null || TargetFrame == null || RangedCoverRule.Active == null)
+            {
+                return ListCoveringCreature;
+            }
+
+            Vector3 Rise = Vector3.Up * (PhysicsManager.CharacterLength * .5f);
+            Vector3 Origin = ChunkOrigin.ModelWorld(Attacker.Position, ChunkOrigin.Shift(OriginFrame)) + Rise;
+            Vector3 Center = ChunkOrigin.ModelWorld(Target.Position, ChunkOrigin.Shift(TargetFrame)) + Rise;
+            foreach (KeyValuePair<PlayerCharacter, int> CreatureCover in GetCoverByCreature(GetChunksAlong(OriginFrame, TargetFrame), Attacker, Target, Origin, Center, RangedCoverRule.Active))
+            {
+                if (CreatureCover.Value == LesserCoverBonus)
+                {
+                    ListCoveringCreature.Add(CreatureCover.Key);
+                }
+            }
+
+            return ListCoveringCreature;
+        }
+
+        // The cover the creatures standing between the origin and the target give. The points are in the world model space.
         private static int GetCreatureCover(MapInfo[] ArrayChunk, PlayerCharacter OriginCreature, PlayerCharacter Target, Vector3 Origin, Vector3 Center, RangedCoverRule Rule)
         {
+            int Bonus = 0;
+            foreach (int CreatureBonus in GetCoverByCreature(ArrayChunk, OriginCreature, Target, Origin, Center, Rule).Values)
+            {
+                Bonus = Math.Max(Bonus, CreatureBonus);
+            }
+
+            return Bonus;
+        }
+
+        // The cover each creature on the line gives by itself, in each of the chunks the line crosses.
+        private static Dictionary<PlayerCharacter, int> GetCoverByCreature(MapInfo[] ArrayChunk, PlayerCharacter OriginCreature, PlayerCharacter Target, Vector3 Origin, Vector3 Center,
+            RangedCoverRule Rule)
+        {
+            Dictionary<PlayerCharacter, int> DicBonusByCreature = new Dictionary<PlayerCharacter, int>();
             Vector3 Direction = Center - Origin;
             float Length = Direction.Length();
             if (Length <= .1f)
             {
-                return 0;
+                return DicBonusByCreature;
             }
             Ray Path = new Ray(Origin, Direction / Length);
             Vector3 LowerCorner = new Vector3(-PhysicsManager.CharacterRadius, 0f, -PhysicsManager.CharacterRadius);
             Vector3 UpperCorner = new Vector3(PhysicsManager.CharacterRadius, PhysicsManager.CharacterLength, PhysicsManager.CharacterRadius);
             int LargestEndpoint = Math.Max(Convert.ToInt32(OriginCreature.CreatureSize.GetSize()), Convert.ToInt32(Target.CreatureSize.GetSize()));
-            int Bonus = 0;
             foreach (MapInfo Chunk in ArrayChunk)
             {
                 Vector3 Shift = ChunkOrigin.Shift(Chunk);
@@ -296,11 +349,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (Entry.HasValue && Entry.Value > .1f && Entry.Value < Length - .1f)
                     {
                         int SizeDifference = Convert.ToInt32(InterveningCreature.CreatureSize.GetSize()) - LargestEndpoint;
-                        Bonus = Math.Max(Bonus, Rule.GetCreatureArmorBonus(SizeDifference));
+                        DicBonusByCreature[InterveningCreature] = Rule.GetCreatureArmorBonus(SizeDifference);
                     }
                 }
             }
-            return Bonus;
+            return DicBonusByCreature;
         }
     }
 }

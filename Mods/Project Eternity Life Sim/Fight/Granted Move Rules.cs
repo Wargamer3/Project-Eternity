@@ -1,0 +1,103 @@
+using System;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// What a move made without its cost allows, as the Stride that is part of a spell or the Step a reaction gives: the kinds of moves its mover chooses from, how far
+    /// it goes and who decides where, what doesn't slow or stop it, and where it can end.
+    /// </summary>
+    public sealed class GrantedMoveRules
+    {
+        // Travel: a move along the ground that isn't a Stride, as riding a wave. Carry: the mover is lifted over what is in the way and set down, as by a wind, whatever
+        // its Speeds.
+        [Flags]
+        public enum Moves { None = 0, Stride = 1, Step = 2, Leap = 4, Fly = 8, Stand = 16, Travel = 32, Teleport = 64, Carry = 128 }
+
+        // How far a move goes. A Step and a Leap have their own distances. Remaining: what the previous move of its mover for the same spell left of its distance.
+        public enum Distances { Speed, HalfSpeed, TwiceSpeed, Feet, Remaining }
+
+        // Where a move can end. EnemyInReach: a space from which the mover's melee reach takes in an enemy. Safe: where nothing harms the mover, on a way that brings it no
+        // nearer to an enemy (SafeMove). InFollowedDirection: in the direction the creature the move follows went.
+        public enum Endings { Anywhere, NextToEnemy, NextToTarget, EnemyInReach, OnGround, Safe, InFollowedDirection }
+
+        // Who makes a move that is part of a spell: its user, or each creature it affects.
+        public enum Movers { SpellUser, AffectedCreatures }
+
+        // How the destination is decided. Drawn: the mover picks several, one of which is drawn at random. KeptForLater: the ones it picks are kept with the spell, and it
+        // doesn't move yet. KeptSpace: the next of those, then the space it left with the first. The mover doesn't choose the last four (GrantedMoveDestination).
+        public enum Destinations { Chosen, Drawn, KeptForLater, KeptSpace, StraightUp, RandomDirection, EndOfArea }
+
+        // The creatures whose space the mover can pass through, without ending its move there (SpaceCrossing). EnemiesByAthletics: the enemies on the way whose Fortitude
+        // DC its Athletics check meets, up to the first one that stands its ground, before which it stops.
+        public enum Crossings { Nothing, OneEnemy, EveryCreature, EnemiesByAthletics }
+
+        public Movers Mover;
+        // The move that is part of a spell comes before what the spell does, as a Stride through a creature the spell then acts on.
+        public bool ComesBeforeEffects;
+        // The spell is lost, or ends, when the move isn't made or doesn't end where it must.
+        public bool IsNeeded;
+        public Moves AllowedMoves;
+        public Distances Distance;
+        public int DistanceFeet;
+        // How many times the distance goes for one move, as several Strides made as one, and whether the way must be a straight line.
+        public int MoveCount;
+        public bool IsStraight;
+        // The Stride is a Sneak: a Stealth check comes as it ends.
+        public bool IsSneak;
+        // The extra feet per foot moved that difficult terrain doesn't cost the mover: 1 for difficult terrain, 2 for greater difficult terrain too. A flight then climbs
+        // at no extra cost either.
+        public int IgnoredMoveCost;
+        // The squares that harm those who move into them, as spikes, don't act on the mover.
+        public bool IgnoresHazards;
+        public bool IgnoresSpeedPenalties;
+        public bool ProvokesReactions;
+        public Crossings Crossing;
+        // The mover passes through the barriers of spells it can see through.
+        public bool CrossesClearBarriers;
+        // A mover without a flight of its own can fly for this move, until what gave the move is over.
+        public bool GivesFlight;
+        public Endings Ending;
+        public Destinations Destination;
+        // How many destinations its mover picks when one is drawn or when they are kept, and how far apart they are.
+        public int PickedDestinations;
+        public int DestinationSpacingFeet;
+        // The area of the spell is around where the move ends, as a splash, instead of around the spell user.
+        public bool CentersArea;
+        // The creatures that failed their save against the spell are carried along, keeping their places around the mover.
+        public bool CarriesCaughtCreatures;
+        // Null for a move that allows no Step.
+        public EncounterStep Step;
+        // Null for a move that allows no Leap.
+        public EncounterJump Leap;
+
+        public GrantedMoveRules()
+        {
+            ProvokesReactions = true;
+            MoveCount = 1;
+        }
+
+        public bool Allows(Moves Kind)
+        {
+            return (AllowedMoves & Kind) != Moves.None;
+        }
+
+        // How far the mover goes at the Speed, in world units. The distance a previous move left isn't known here (GrantedMove.GetDistanceUnits).
+        public float GetDistanceUnits(int SpeedFeet)
+        {
+            switch (Distance)
+            {
+                case Distances.HalfSpeed:
+                    return PracticeMath.ToUnits(SpeedFeet / 2f);
+
+                case Distances.TwiceSpeed:
+                    return PracticeMath.ToUnits(SpeedFeet * 2f);
+
+                case Distances.Feet:
+                    return PracticeMath.ToUnits(DistanceFeet);
+
+                default:
+                    return PracticeMath.ToUnits(SpeedFeet * MoveCount);
+            }
+        }
+    }
+}

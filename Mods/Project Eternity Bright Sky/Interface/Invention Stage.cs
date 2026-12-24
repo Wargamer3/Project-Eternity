@@ -28,8 +28,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const float CameraDistance = 100f;
         private const float MenuProjection = 800f;
-        private const float MenuFrameWidth = 640f;
-        private const float MenuFrameHeight = 448f;
 
         private static readonly Vector3 StandPosition = new Vector3(20f, -29f, 14f);
         private static readonly Vector3 PhotoPosition = new Vector3(15f, -29f, 14f);
@@ -219,7 +217,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private static Matrix GetProjection()
         {
-            return Matrix.CreatePerspective(MenuFrameWidth / MenuProjection, MenuFrameHeight / MenuProjection, 1f, 1000f);
+            return Matrix.CreatePerspective(BrightSky2Interface.ModelFrameWidth / MenuProjection, BrightSky2Interface.ModelFrameHeight / MenuProjection, 1f, 1000f);
         }
 
         private static void Prepare(GraphicsDevice g)

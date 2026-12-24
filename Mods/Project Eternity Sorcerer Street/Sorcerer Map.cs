@@ -59,6 +59,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const float BoardCameraDistance = 542.125977f;
         private const float BoardCameraPitchAngle = 55f;
         private const float BoardCameraYawAngle = 45f;
+        public const string IsometricCameraType = "Isometric";
+        private const float IsometricCameraPitchAngle = 60f;
+        private const float IsometricCameraViewHeightInSquares = 4.949747f;
 
         #region Ressources
 
@@ -71,8 +74,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Texture2D sprPlayerBlue2;
         public Texture2D sprPlayerRed1;
         public Texture2D sprPlayerRed2;
+        public List<Texture2D> ListTeamIcon;
 
         public DialogBox DialogBox;
+        public MiniMap MiniMap;
         public Dictionary<string, Timeline> DicDialogueTimelineByType;
 
         public Texture2D sprTerritory;
@@ -449,7 +454,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void PreloadTerrainContent()
         {
             List<string> ListAnimationPath = new List<string>();
-            foreach (MapLayer ActiveLayer in LayerManager.ListLayer)
+            PreloadSquares(LayerManager.ListLayer, ListAnimationPath);
+            foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
+            {
+                PreloadSquares(ActivePlatform.PlatformMap.LayerManager.ListLayer, ListAnimationPath);
+            }
+
+            WorldAnimations.Preload(ListAnimationPath);
+        }
+
+        private void PreloadSquares(List<MapLayer> ListLayer, List<string> ListAnimationPath)
+        {
+            foreach (MapLayer ActiveLayer in ListLayer)
             {
                 foreach (TerrainSorcererStreet BoardTerrain in ActiveLayer.ArrayTerrain)
                 {
@@ -458,11 +474,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         BattleBackground.LoadArena(TerrainType);
                     }
-                    BoardTerrain.AddAnimationPaths(this, ListAnimationPath);
+                    BoardTerrain.PreloadContent(this, ListAnimationPath);
                 }
             }
-
-            WorldAnimations.Preload(ListAnimationPath);
         }
 
         public float GetNativeToBoardScale()
@@ -484,16 +498,52 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Territory.WorldPosition + new Vector3(TileSize.X / 2, TileSize.Y / 2, 0);
         }
 
-        private void SetBoardCamera()
+        public void SetBoardCamera()
         {
             float NativeToBoardScale = GetNativeToBoardScale();
+            float FarPlane = BoardCameraFarPlane * NativeToBoardScale;
             Camera3DDistance = BoardCameraDistance * NativeToBoardScale;
             Camera3DPitchAngle = BoardCameraPitchAngle;
             Camera3DYawAngle = BoardCameraYawAngle;
-
-            if (!IsServer)
+            if (CameraType == IsometricCameraType)
             {
-                Camera3D = new DefaultCamera(GraphicsDevice, BoardCameraFieldOfView, BoardCameraNearPlane * NativeToBoardScale, BoardCameraFarPlane * NativeToBoardScale);
+                Camera3DPitchAngle = IsometricCameraPitchAngle;
+            }
+
+            if (IsServer)
+            {
+                return;
+            }
+
+            if (CameraType == IsometricCameraType)
+            {
+                // The scenery comes closer than the camera at the bottom of the screen.
+                Camera3D = new OrthographicCamera(GraphicsDevice, IsometricCameraViewHeightInSquares * TileSize.X, -FarPlane, FarPlane);
+            }
+            else
+            {
+                Camera3D = new DefaultCamera(GraphicsDevice, BoardCameraFieldOfView, BoardCameraNearPlane * NativeToBoardScale, FarPlane);
+            }
+        }
+
+        /// <summary>
+        /// Moving the camera away changes nothing in the isometric view, so its projection is scaled instead.
+        /// </summary>
+        public Matrix GetProjectionAtDistance(Matrix BoardProjection, float DistanceRatio)
+        {
+            if (CameraType != IsometricCameraType)
+            {
+                return BoardProjection;
+            }
+
+            return BoardProjection * Matrix.CreateScale(1 / DistanceRatio, 1 / DistanceRatio, 1);
+        }
+
+        public void AddCheckpoint(Checkpoints NewCheckpoint)
+        {
+            if (!ListCheckpoint.Contains(NewCheckpoint))
+            {
+                ListCheckpoint.Add(NewCheckpoint);
             }
         }
 
@@ -520,12 +570,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 sprSuspend = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Cards/Suspend");
                 sprCheat = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Cards/Cheat");
                 DialogBox = new DialogBox(Content);
+                MiniMap = new MiniMap(Content);
                 DicDialogueTimelineByType = AnimationClass.LoadAllTimelines();
                 sprPlayerBackground = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Background");
                 sprPlayerBlue1 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Blue 1");
                 sprPlayerBlue2 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Blue 2");
                 sprPlayerRed1 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Red 1");
                 sprPlayerRed2 = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Player Red 2");
+                ListTeamIcon = new List<Texture2D>();
+                ListTeamIcon.Add(Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Teams/Red Team"));
+                ListTeamIcon.Add(Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Teams/Blue Team"));
+                ListTeamIcon.Add(Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Teams/Yellow Team"));
+                ListTeamIcon.Add(Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Teams/Green Team"));
                 sprDirectionNorth = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/North Black");
                 sprDirectionWest = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/West Black");
                 sprDirectionEast = Content.Load<Texture2D>("Sorcerer Street/Ressources/Menus/Checkpoints/East Black");
@@ -662,7 +718,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BR.BaseStream.Seek(0, SeekOrigin.Begin);
 
             //Map parameters.
-            MapName = Path.GetFileNameWithoutExtension(BattleMapPath);
+            MapName = Path.GetFileName(BattleMapPath);
 
             LoadProperties(BR);
             if (!IsAPlatform)
@@ -692,7 +748,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CardReward = new BoardCardReward(BR);
 
-            if (!IsEditor)
+            if (IsEditor)
+            {
+                ListMapEvent.Clear();
+            }
+            else
             {
                 AddPlatformSquaresToAreas();
             }
@@ -883,6 +943,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return MagicGoal > 0 && TeamMember.TeamIndex >= 0 && DicTeam[TeamMember.TeamIndex].TotalMagic >= MagicGoal;
         }
 
+        public bool HasAlliedPlayers()
+        {
+            foreach (Team MatchTeam in DicTeam.Values)
+            {
+                if (MatchTeam.ListPlayer.Count > 1)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         public void UpdateTotalMagic()
         {
             foreach (Team ActiveTeam in DicTeam.Values)
@@ -1033,6 +1106,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             LastDestroyedCreaturePath = Creature.Path;
             TotalCreaturesDestroyed++;
             GlobalSorcererStreetBattleContext.TotalCreaturesDestroyed = TotalCreaturesDestroyed;
+            foreach (Player RewardedPlayer in ListPlayer)
+            {
+                RewardedPlayer.Gold += RewardedPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).CreatureDeathReward;
+            }
         }
 
         private void OnCreatureRemoved(CreatureCard Creature)
@@ -1833,7 +1910,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             GameRule.Init();
 
             base.Init();
-            if (OpeningCinematic == null)
+            if (OpeningCinematic == null && !IsEditor)
             {
                 StartOpeningTurn();
             }
@@ -1921,7 +1998,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public bool CanPlayOpeningCinematic()
         {
-            if (IsServer || !IsOfflineOrServer)
+            if (IsServer || !IsOfflineOrServer || GameRule.Name == ArcadeGameInfo.ModeName)
             {
                 return false;
             }
@@ -1944,7 +2021,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public bool CanPlayClosingCinematic()
         {
-            if (IsServer || !IsOfflineOrServer)
+            if (IsServer || !IsOfflineOrServer || GameRule.Name == ArcadeGameInfo.ModeName)
             {
                 return false;
             }
@@ -1968,6 +2045,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             switch (GameRule.Name)
             {
                 case CampaignGameInfo.ModeName:
+                case ArcadeGameInfo.ModeName:
                     CampaignGameRule.OpenMatchOverPhase(this, Winner);
                     break;
 
@@ -2442,6 +2520,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DicGameType.Add(DeathmatchGameInfo.ModeName, new DeathmatchGameInfo(true, null));
             DicGameType.Add(CampaignGameInfo.ModeName, new CampaignGameInfo(true, null));
+            DicGameType.Add(ArcadeGameInfo.ModeName, new ArcadeGameInfo(true, null));
 
             return DicGameType;
         }
@@ -2834,6 +2913,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (ActiveSpellInvasion == null)
             {
                 RecordDefeatedInvader();
+                if (GlobalSorcererStreetBattleContext.AttackerActsAgain)
+                {
+                    GlobalSorcererStreetBattleContext.AttackerActsAgain = false;
+                    ListActionMenuChoice.RemoveAllActionPanels();
+                    GetTerrain(ListPlayer[ActivePlayerIndex].GamePiece.Position).OnReached(this, ActivePlayerIndex, 0);
+                    return;
+                }
+
                 EndPlayerPhase();
                 return;
             }

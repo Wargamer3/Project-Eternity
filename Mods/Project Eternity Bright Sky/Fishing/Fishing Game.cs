@@ -260,13 +260,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
 
                     FishingMessages.DrawPlaced(g, Interface, FishingMessages.Create(ArrayHelpMessage, HelpMessage, BaitName, new int[0]), RightThird, BottomThird,
-                        BrightSkyInterface.FullIntensity);
+                        GaijiFont.TownHelpStyle, BrightSkyInterface.FullIntensity);
                 }
 
                 if (BaitMessageTicks > 0)
                 {
                     FishingMessages.DrawPlaced(g, Interface, FishingMessages.Create(ArrayHelpMessage, FishingMessages.BaitLost, string.Empty, new int[0]), MiddleThird,
-                        BottomThird, BrightSkyInterface.FullIntensity);
+                        BottomThird, GaijiFont.TownHelpStyle, BrightSkyInterface.FullIntensity);
                 }
 
                 CatchWindow.Draw(g, Interface);

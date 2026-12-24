@@ -30,11 +30,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (Map == null)
             {
-                return new CampaignGameRule(null);
+                return new CampaignGameRule(ModeName, null);
             }
             else
             {
-                return new CampaignGameRule((SorcererStreetMap)Map);
+                return new CampaignGameRule(ModeName, (SorcererStreetMap)Map);
             }
         }
 
@@ -51,12 +51,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
     class CampaignGameRule : IGameRule
     {
+        private readonly string ModeName;
         private readonly SorcererStreetMap Owner;
 
-        public string Name => CampaignGameInfo.ModeName;
-
-        public CampaignGameRule(SorcererStreetMap Owner)
+        public string Name
         {
+            get
+            {
+                return ModeName;
+            }
+        }
+
+        public CampaignGameRule(string ModeName, SorcererStreetMap Owner)
+        {
+            this.ModeName = ModeName;
             this.Owner = Owner;
         }
 

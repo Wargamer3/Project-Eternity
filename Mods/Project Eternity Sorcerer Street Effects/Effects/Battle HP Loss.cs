@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     // Bypass battle bonus HP and terrain HP. Uses DealDamageEffect if you don't want to bypass it.
     public sealed class BattleHpLossEffect : SorcererStreetEffect
     {
-        public enum Calculations { Fixed, PercentMaximumHP, ReceivedAttackDamage }
+        public enum Calculations { Fixed, PercentMaximumHP, ReceivedAttackDamage, OpponentST }
 
         public static string Name = "Sorcerer Street Battle HP Loss";
 
@@ -96,6 +96,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case Calculations.PercentMaximumHP:
                     long PercentHPLoss = Convert.ToInt64(Opponent.Creature.MaxHP) * Convert.ToUInt32(_HPLossAmount) / 100;
                     return Math.Clamp(PercentHPLoss, 0, int.MaxValue);
+
+                case Calculations.OpponentST:
+                    return Math.Max(0, Opponent.FinalST);
 
                 default:
                     return Math.Clamp(SelfCreature.AttackDamageReceived, 0, int.MaxValue);

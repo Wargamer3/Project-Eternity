@@ -46,6 +46,8 @@
             this.btnBrowseChangeSound = new System.Windows.Forms.Button();
             this.btnClearChangeSound = new System.Windows.Forms.Button();
             this.gbTileModels = new System.Windows.Forms.GroupBox();
+            this.lblTileset = new System.Windows.Forms.Label();
+            this.cbTileset = new System.Windows.Forms.ComboBox();
             this.lsTileModels = new System.Windows.Forms.ListBox();
             this.btnAddTileModel = new System.Windows.Forms.Button();
             this.btnRemoveTileModel = new System.Windows.Forms.Button();
@@ -172,6 +174,8 @@
             // 
             // gbTileModels
             // 
+            this.gbTileModels.Controls.Add(this.lblTileset);
+            this.gbTileModels.Controls.Add(this.cbTileset);
             this.gbTileModels.Controls.Add(this.lsTileModels);
             this.gbTileModels.Controls.Add(this.btnAddTileModel);
             this.gbTileModels.Controls.Add(this.btnRemoveTileModel);
@@ -183,17 +187,36 @@
             this.gbTileModels.TabStop = false;
             this.gbTileModels.Text = "Tile Models";
             // 
+            // lblTileset
+            // 
+            this.lblTileset.AutoSize = true;
+            this.lblTileset.Location = new System.Drawing.Point(12, 22);
+            this.lblTileset.Name = "lblTileset";
+            this.lblTileset.Size = new System.Drawing.Size(38, 13);
+            this.lblTileset.TabIndex = 3;
+            this.lblTileset.Text = "Tileset";
+            // 
+            // cbTileset
+            // 
+            this.cbTileset.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cbTileset.FormattingEnabled = true;
+            this.cbTileset.Location = new System.Drawing.Point(56, 19);
+            this.cbTileset.Name = "cbTileset";
+            this.cbTileset.Size = new System.Drawing.Size(330, 21);
+            this.cbTileset.TabIndex = 0;
+            this.cbTileset.SelectedIndexChanged += new System.EventHandler(this.cbTileset_SelectedIndexChanged);
+            // 
             // lsTileModels
             // 
             this.lsTileModels.FormattingEnabled = true;
-            this.lsTileModels.Location = new System.Drawing.Point(12, 19);
+            this.lsTileModels.Location = new System.Drawing.Point(12, 48);
             this.lsTileModels.Name = "lsTileModels";
-            this.lsTileModels.Size = new System.Drawing.Size(374, 134);
-            this.lsTileModels.TabIndex = 0;
+            this.lsTileModels.Size = new System.Drawing.Size(374, 108);
+            this.lsTileModels.TabIndex = 4;
             // 
             // btnAddTileModel
             // 
-            this.btnAddTileModel.Location = new System.Drawing.Point(392, 19);
+            this.btnAddTileModel.Location = new System.Drawing.Point(392, 48);
             this.btnAddTileModel.Name = "btnAddTileModel";
             this.btnAddTileModel.Size = new System.Drawing.Size(48, 23);
             this.btnAddTileModel.TabIndex = 1;
@@ -203,7 +226,7 @@
             // 
             // btnRemoveTileModel
             // 
-            this.btnRemoveTileModel.Location = new System.Drawing.Point(392, 48);
+            this.btnRemoveTileModel.Location = new System.Drawing.Point(392, 77);
             this.btnRemoveTileModel.Name = "btnRemoveTileModel";
             this.btnRemoveTileModel.Size = new System.Drawing.Size(48, 23);
             this.btnRemoveTileModel.TabIndex = 2;
@@ -243,6 +266,7 @@
             this.gbTerrainChange.ResumeLayout(false);
             this.gbTerrainChange.PerformLayout();
             this.gbTileModels.ResumeLayout(false);
+            this.gbTileModels.PerformLayout();
             this.gbMoveTypes.ResumeLayout(false);
             this.gbMoveTypes.PerformLayout();
             this.mnuToolBar.ResumeLayout(false);
@@ -263,6 +287,8 @@
         private System.Windows.Forms.Button btnBrowseChangeSound;
         private System.Windows.Forms.Button btnClearChangeSound;
         private System.Windows.Forms.GroupBox gbTileModels;
+        private System.Windows.Forms.Label lblTileset;
+        private System.Windows.Forms.ComboBox cbTileset;
         private System.Windows.Forms.ListBox lsTileModels;
         private System.Windows.Forms.Button btnAddTileModel;
         private System.Windows.Forms.Button btnRemoveTileModel;

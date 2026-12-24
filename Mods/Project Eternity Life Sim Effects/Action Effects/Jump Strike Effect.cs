@@ -1,0 +1,130 @@
+using System;
+using System.ComponentModel;
+using System.IO;
+using Microsoft.Xna.Framework;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// A jump that ends with a melee Strike, even in the air. The jumper takes no falling damage when the fall is no longer than the jump was high.
+    /// </summary>
+    public sealed class JumpStrikeEffect : ActionEffect
+    {
+        private EncounterJumpEffect.Jumps _Jump;
+        private bool _OnlyUnarmed;
+        private bool _JumpsFarther;
+
+        public JumpStrikeEffect()
+            : this(EncounterJumpEffect.Jumps.Leap, true, false)
+        {
+        }
+
+        private JumpStrikeEffect(EncounterJumpEffect.Jumps Jump, bool OnlyUnarmed, bool JumpsFarther)
+            : base("Jump Strike")
+        {
+            _Jump = Jump;
+            _OnlyUnarmed = OnlyUnarmed;
+            _JumpsFarther = JumpsFarther;
+        }
+
+        public override bool CanActivate(CharacterCapability Capability)
+        {
+            PlayerCharacter Jumper = Params.Owner;
+
+            return Jumper.Combat.CombatEncounter != null && OverworldEncounter.CanStartJump(Jumper, Capability) && !Jumper.Combat.Prone;
+        }
+
+        public override void ActivateFromMenu(CharacterCapability Capability)
+        {
+            OverworldEncounter Encounter = Params.Owner.Combat.CombatEncounter;
+            if (Encounter != null)
+            {
+                Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterJumpStrike(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, Params.Owner,
+                    Capability, new JumpRules(_Jump, _JumpsFarther), new JumpStrikeRules(_OnlyUnarmed), new JumpHeightProtection()));
+            }
+        }
+
+        public override void ActivateAutomatedAction()
+        {
+        }
+
+        public override void OnEquip()
+        {
+        }
+
+        public override void DoWrite(BinaryWriter BW)
+        {
+            BW.Write(Convert.ToByte(_Jump));
+            BW.Write(_OnlyUnarmed);
+            BW.Write(_JumpsFarther);
+        }
+
+        public override ActionEffect LoadCopy(BinaryReader BR)
+        {
+            return new JumpStrikeEffect((EncounterJumpEffect.Jumps)BR.ReadByte(), BR.ReadBoolean(), BR.ReadBoolean());
+        }
+
+        /// <summary>
+        /// No falling damage when the fall is no longer than the jump was high.
+        /// </summary>
+        private sealed class JumpHeightProtection : JumpLandingProtection
+        {
+            public override bool ProtectsLanding(float FallFeet, float JumpHeightFeet)
+            {
+                return MathF.Round(FallFeet - JumpHeightFeet, 2) <= 0f;
+            }
+        }
+
+        #region Properties
+
+        [Category("Jump")]
+        [Description("Encounter movement rules the jump of this capability uses.")]
+        [DefaultValue(EncounterJumpEffect.Jumps.Leap)]
+        public EncounterJumpEffect.Jumps Jump
+        {
+            get
+            {
+                return _Jump;
+            }
+
+            set
+            {
+                _Jump = value;
+            }
+        }
+
+        [Category("Strike")]
+        [Description("The Strike is made with an unarmed attack against a foe within 5 feet, as a kick. Otherwise it is made with any melee attack that reaches its target.")]
+        [DefaultValue(true)]
+        public bool OnlyUnarmed
+        {
+            get
+            {
+                return _OnlyUnarmed;
+            }
+
+            set
+            {
+                _OnlyUnarmed = value;
+            }
+        }
+
+        [Category("Jump")]
+        [Description("A High Jump goes as high as a Long Jump goes far, and either one can be as long as twice the Speed of the jumper.")]
+        [DefaultValue(false)]
+        public bool JumpsFarther
+        {
+            get
+            {
+                return _JumpsFarther;
+            }
+
+            set
+            {
+                _JumpsFarther = value;
+            }
+        }
+
+        #endregion
+    }
+}

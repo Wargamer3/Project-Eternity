@@ -40,6 +40,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ShadowOffset = 5;
 
         /// <summary>
+        /// The depths of the black rim and of the balloon, under a text at 0, for a batch that sorts what it draws.
+        /// </summary>
+        private const float RimDepth = 0.2f;
+        private const float PaperDepth = 0.1f;
+
+        /// <summary>
         /// Shape 0's fan: its middle, then its rim, as fractions of the balloon's size.
         /// </summary>
         private static readonly Vector2[] ArrayShapePoint = { new Vector2(0.5f, 0.5f), new Vector2(0.02f, 0.29f), new Vector2(0.22f, 0.03f),
@@ -139,6 +145,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 return Fade >= 1f;
+            }
+        }
+
+        public bool HasContent
+        {
+            get
+            {
+                return BubbleTarget != null;
             }
         }
 
@@ -505,12 +519,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            g.Draw(BubbleTarget, new Vector2(-1f, -1f), Color.Black);
-            g.Draw(BubbleTarget, new Vector2(1f, -1f), Color.Black);
-            g.Draw(BubbleTarget, new Vector2(-1f, 1f), Color.Black);
-            g.Draw(BubbleTarget, new Vector2(1f, 1f), Color.Black);
-            g.Draw(BubbleTarget, new Vector2(ShadowOffset, ShadowOffset), Color.Black);
-            g.Draw(BubbleTarget, Vector2.Zero, Color.White);
+            DrawPicture(g, new Vector2(-1f, -1f), Color.Black, RimDepth);
+            DrawPicture(g, new Vector2(1f, -1f), Color.Black, RimDepth);
+            DrawPicture(g, new Vector2(-1f, 1f), Color.Black, RimDepth);
+            DrawPicture(g, new Vector2(1f, 1f), Color.Black, RimDepth);
+            DrawPicture(g, new Vector2(ShadowOffset, ShadowOffset), Color.Black, RimDepth);
+            DrawPicture(g, Vector2.Zero, Color.White, PaperDepth);
+        }
+
+        private void DrawPicture(CustomSpriteBatch g, Vector2 Position, Color PictureColor, float Depth)
+        {
+            g.Draw(BubbleTarget, Position, null, PictureColor, 0f, Vector2.Zero, 1f, SpriteEffects.None, Depth);
         }
     }
 }

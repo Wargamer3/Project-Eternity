@@ -137,7 +137,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 string GearPathHoldingSpell = SpellHoldingGearPath;
                 SpellHoldingGearPath = string.Empty;
-                return InventoryEditing.AddGear(Selected, GearCatalog.GearKinds.Item, GearPathHoldingSpell, 1, Row.Substring(SpellRowPrefix.Length));
+                string HoldingResult;
+                InventoryEditing.AddGear(Selected, GearCatalog.GearKinds.Item, GearPathHoldingSpell, 1, Row.Substring(SpellRowPrefix.Length), out HoldingResult);
+                return HoldingResult;
             }
 
             GearCatalog.GearKinds Kind;
@@ -153,7 +155,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "Click the spell the item holds. Type to search, such as Fireball.";
             }
 
-            return InventoryEditing.AddGear(Selected, Kind, GearPath, 1, string.Empty);
+            string Result;
+            InventoryEditing.AddGear(Selected, Kind, GearPath, 1, string.Empty, out Result);
+            return Result;
         }
 
         // The inspector's own buttons, for the selected character. Returns what happened, empty when it says nothing.

@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public SorcererStreetScrollAttackHitsRequirement(SorcererStreetBattleParams Params)
-            : base("Sorcerer Street Scroll Attack Hits", Params)
+            : base(ActionPanelBattleAttackDamagePhase.ScrollHitRequirementName, Params)
         {
         }
 

@@ -87,8 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static ItemInfo NewAle()
         {
-            Item Bottle = new Item { Name = Ale, Description = "A bottle of ale from the tavern.", Bulk = "L", ArrayTags = new string[] { "Consumable" } };
-            return new ItemInfo(Bottle, 1);
+            return new ItemInfo(new Item(Ale, null), 1);
         }
 
         ItemInfo FindAle()

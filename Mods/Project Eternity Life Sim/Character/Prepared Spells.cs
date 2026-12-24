@@ -98,7 +98,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The spells the slot can hold: those of its list for a slot kept for a list, otherwise the spells of the tradition of the source or the spells the character knows
+        // The spells the slot can hold: those of its list for a slot kept for a list, otherwise the spells on the spell list of the source or the spells the character knows
         // from it, of the rank of the slot or lower. A cantrip slot holds cantrips. A source that prepares the spells it knows, such as a spellbook, also needs to know
         // the spells of a list, such as the curriculum spells of a wizard's school.
         public List<Spell> GetPreparableSpells(PreparedSpellSlot ActiveSlot)
@@ -125,7 +125,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ListPreparableSpell.Add(CatalogSpell);
                 }
-                else if (SlotSource.Preparation == SpellcastingSource.Preparations.FromTraditionList && CatalogSpell.IsInTradition(SlotSource.Tradition) && !HasExcludedTrait(CatalogSpell, SlotSource))
+                else if (SlotSource.Preparation == SpellcastingSource.Preparations.FromTraditionList && IsPreparedFromSpellList(CatalogSpell, SlotSource))
                 {
                     ListPreparableSpell.Add(CatalogSpell);
                 }
@@ -156,6 +156,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // A spell added to the list of the source is prepared even with an excluded trait, such as an uncommon spell a deity gives its clerics.
+        private bool IsPreparedFromSpellList(Spell CatalogSpell, SpellcastingSource SlotSource)
+        {
+            if (Character.Combat.IsInSpellList(Character.Combat.SlotSpellcastingSourceName, CatalogSpell.RelativePath))
+            {
+                return true;
+            }
+
+            return CatalogSpell.IsInTradition(SlotSource.Tradition) && !HasExcludedTrait(CatalogSpell, SlotSource);
         }
 
         private static bool HasExcludedTrait(Spell CatalogSpell, SpellcastingSource SlotSource)

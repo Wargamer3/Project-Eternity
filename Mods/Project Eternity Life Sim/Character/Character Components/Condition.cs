@@ -29,6 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool _LosesReaction;
         private bool _PreventsActions;
         private string _AllowedCapabilityPaths;
+        private string _AllowedTraitPaths;
         private string _TraitFlatChecks;
         private string _ForcedBehaviorName;
         private bool _HasNoAllies;
@@ -57,6 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _CircumstanceRolls = string.Empty;
             _ActionLossOverlap = string.Empty;
             _AllowedCapabilityPaths = string.Empty;
+            _AllowedTraitPaths = string.Empty;
             _TraitFlatChecks = string.Empty;
             _ActionRecoverySave = string.Empty;
             _ForcedBehaviorName = string.Empty;
@@ -89,6 +91,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _LosesReaction = BR.ReadBoolean();
             _PreventsActions = BR.ReadBoolean();
             _AllowedCapabilityPaths = BR.ReadString();
+            _AllowedTraitPaths = BR.ReadString();
             _TraitFlatChecks = BR.ReadString();
             _ForcedBehaviorName = BR.ReadString();
             _HasNoAllies = BR.ReadBoolean();
@@ -132,6 +135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_LosesReaction);
             BW.Write(_PreventsActions);
             BW.Write(_AllowedCapabilityPaths);
+            BW.Write(_AllowedTraitPaths);
             BW.Write(_TraitFlatChecks);
             BW.Write(_ForcedBehaviorName);
             BW.Write(_HasNoAllies);
@@ -211,34 +215,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return !IsListed(_AllowedCapabilityPaths, Capability.RelativePath) && DisablesTraits(Capability.ListTraitsRelativePath);
         }
 
-        // True when the condition forbids actions with one of the traits, such as the traits a version of a spell adds.
+        // True when the condition forbids actions with one of the traits, such as the traits a version of a spell adds, and none of the traits it lets through.
         public bool DisablesTraits(List<string> ListActionTrait)
         {
+            bool HasDisabledTrait = false;
             foreach (string ActionTrait in ListActionTrait)
             {
-                if (ListTraitToDisable.Contains(ActionTrait))
+                if (IsListed(_AllowedTraitPaths, ActionTrait))
                 {
-                    return true;
+                    return false;
                 }
+
+                HasDisabledTrait = HasDisabledTrait || ListTraitToDisable.Contains(ActionTrait);
             }
 
-            return false;
+            return HasDisabledTrait;
         }
 
-        // The DC of the flat check the creature attempts before using an action with one of the traits. 0 when none applies.
-        public int GetTraitFlatCheck(List<string> ListActionTrait)
+        // The DC of the flat check the creature attempts before the action for one of its traits, or for a spell without one. 0 when none applies.
+        public int GetTraitFlatCheck(CreatureAction CheckedAction)
         {
             int HighestDifficulty = 0;
             foreach (string TraitCheck in _TraitFlatChecks.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
                 int Separator = TraitCheck.LastIndexOf('=');
-                string CheckedTrait = TraitCheck.Substring(0, Separator).Trim();
-                foreach (string ActionTrait in ListActionTrait)
+                if (CheckedAction.FollowsTraitRule(TraitCheck.Substring(0, Separator).Trim()))
                 {
-                    if (string.Equals(ActionTrait, CheckedTrait, StringComparison.OrdinalIgnoreCase))
-                    {
-                        HighestDifficulty = Math.Max(HighestDifficulty, int.Parse(TraitCheck.Substring(Separator + 1).Trim()));
-                    }
+                    HighestDifficulty = Math.Max(HighestDifficulty, int.Parse(TraitCheck.Substring(Separator + 1).Trim()));
                 }
             }
 
@@ -411,7 +414,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Actions")]
-        [Description("Flat checks before the creature's capabilities and spells with a trait, as TraitPath=DC separated by |: auditory at DC 5 for deafened. A failure loses the action.")]
+        [Description("Paths of the traits whose actions the creature can still use, whatever their other traits, separated by |: the rage trait while raging.")]
+        [DefaultValue("")]
+        public string AllowedTraitPaths
+        {
+            get
+            {
+                return _AllowedTraitPaths;
+            }
+            set
+            {
+                _AllowedTraitPaths = value;
+            }
+        }
+
+        [Category("Actions")]
+        [Description("Flat checks before the creature's actions with a trait, as TraitPath=DC separated by |: auditory at DC 5 for deafened. With a minus sign before the trait, before the spells without it: -Subtle=5. A failure loses the action.")]
         [DefaultValue("")]
         public string TraitFlatChecks
         {

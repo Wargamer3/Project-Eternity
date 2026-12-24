@@ -94,23 +94,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             List<ElementalAffinity> ListElement = new List<ElementalAffinity>();
             if (_SymbolSelection == SymbolSelections.TargetMostNumerous)
             {
-                int LargestHolding = 0;
-                ElementalAffinity LargestElement = ElementalAffinity.Neutral;
-                foreach (Area SymbolArea in Map.ListArea)
-                {
-                    foreach (ElementalAffinity SymbolElement in SymbolMarket.Elements)
-                    {
-                        int SymbolCount = SymbolOwner.GetOwnedSymbols(SymbolArea, SymbolElement);
-                        if (SymbolCount > LargestHolding)
-                        {
-                            LargestHolding = SymbolCount;
-                            MarketArea = SymbolArea;
-                            LargestElement = SymbolElement;
-                        }
-                    }
-                }
-
-                if (LargestHolding == 0)
+                if (Map.SymbolEconomy.GetLargestHolding(SymbolOwner, out MarketArea, out ElementalAffinity LargestElement) == 0)
                 {
                     return "No symbols to change";
                 }
@@ -252,24 +236,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             long GoldChange = 0;
             if (_SymbolSelection == SymbolSelections.TargetMostNumerous)
             {
-                int LargestHolding = 0;
-                Area LargestArea = null;
-                ElementalAffinity LargestElement = ElementalAffinity.Neutral;
-                foreach (Area SymbolArea in Map.ListArea)
-                {
-                    foreach (ElementalAffinity SymbolElement in SymbolMarket.Elements)
-                    {
-                        int SymbolCount = SymbolOwner.GetOwnedSymbols(SymbolArea, SymbolElement);
-                        if (SymbolCount > LargestHolding)
-                        {
-                            LargestHolding = SymbolCount;
-                            LargestArea = SymbolArea;
-                            LargestElement = SymbolElement;
-                        }
-                    }
-                }
-
-                if (LargestArea != null)
+                if (Map.SymbolEconomy.GetLargestHolding(SymbolOwner, out Area LargestArea, out ElementalAffinity LargestElement) > 0)
                 {
                     GoldChange = GetHoldingGoldChange(SymbolOwner, LargestArea, LargestElement, SymbolValue);
                 }

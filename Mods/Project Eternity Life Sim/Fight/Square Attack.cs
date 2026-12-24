@@ -6,11 +6,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Armor Class of the squares.
     public static class SquareAttack
     {
-        // True when the attack hits.
-        public static bool Strike(Skirmish Fight, PlayerCharacter Attacker, SpellZoneSquareTarget Target, Weapon Attack, StrikeChoice Choice, float Distance, int Natural)
+        // A Strike whose cost is paid. True when it hits.
+        public static bool StrikeSquare(Skirmish Fight, PlayerCharacter Attacker, SpellZoneSquareTarget Target, Weapon Attack, StrikeChoice Choice, float Distance, int Natural)
         {
             SpellZone AttackedZone = Target.Zone;
-            Attacker.Combat.SpendStealthyEncounterActions(1, Attacker.Combat.CanSpendQuickenedStrike(Attack));
             Fight.Awareness.RevealActing(Fight, Attacker);
             ObjectStrike SquareStrike = new ObjectStrike(Fight, Attacker, Attack, Choice, Distance);
             if (!SquareStrike.RollAttack(AttackedZone.SourceSpell.CastSpell.Name, AttackedZone.Squares.Rules.ArmorClass, Natural))

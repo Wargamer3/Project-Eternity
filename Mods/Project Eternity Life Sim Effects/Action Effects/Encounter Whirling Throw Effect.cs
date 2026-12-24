@@ -79,7 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, null) + Math.Max(SizeModifier, Character.Combat.CircumstancePenalty("Athletics"));
                 int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude", "Whirling Throw"));
                 StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, Penalty, DC);
-                Character.Combat.StrikesThisTurn++;
+                Character.Combat.CountAttack(Target);
                 Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Whirling Throw").AddText(" on ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
                 if (Degree == StrikeDegree.CriticalFailure)
                 {

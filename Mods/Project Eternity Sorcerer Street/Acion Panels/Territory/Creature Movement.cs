@@ -5,7 +5,6 @@ using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Online;
-using ProjectEternity.Core.Units;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -77,7 +76,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 if (AIDestination == null || Camera == null)
                 {
@@ -138,7 +137,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CardAbilities Abilities = SourceTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
             List<TerrainSorcererStreet> ListMovementDestination = new List<TerrainSorcererStreet>();
-            AddAdjacentTerritoryDestinations(Map, SourceTerritory, ListMovementDestination);
+            ListMovementDestination.AddRange(Map.GetTerritoriesWithinCreatureMovementRange(SourceTerritory, 1, Abilities.MoveDistance));
             AddFreeTravelDestinations(Map, SourceTerritory, Abilities, ListMovementDestination);
 
             bool CanInvade = !Map.IsOnlineClient && Map.OnlineServer == null;
@@ -167,7 +166,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             CardAbilities Abilities = SourceTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            if (Abilities.IsDefensive)
+            if (!Abilities.CanMove())
             {
                 return false;
             }
@@ -183,18 +182,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             return true;
-        }
-
-        private static void AddAdjacentTerritoryDestinations(SorcererStreetMap Map, TerrainSorcererStreet SourceTerritory, List<TerrainSorcererStreet> ListDestination)
-        {
-            Dictionary<float, TerrainSorcererStreet> DicNeighbor = ActionPanelMovementPhase.GetNextTerrains(Map, SourceTerritory.WorldPosition, UnitMapComponent.DirectionNone, false);
-            foreach (TerrainSorcererStreet AdjacentTerritory in DicNeighbor.Values)
-            {
-                if (!ListDestination.Contains(AdjacentTerritory))
-                {
-                    ListDestination.Add(AdjacentTerritory);
-                }
-            }
         }
 
         private static void AddFreeTravelDestinations(SorcererStreetMap Map, TerrainSorcererStreet SourceTerritory, CardAbilities Abilities, List<TerrainSorcererStreet> ListDestination)

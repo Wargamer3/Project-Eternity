@@ -109,6 +109,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.StorageChunkZ = StorageChunkZ;
         }
 
+        // Whether the world's save holds the structure, in its lot or with a chunk.
+        public bool IsSaved()
+        {
+            return Lot != null || StorageChunkX.HasValue;
+        }
+
         internal void Stale()
         {
             Revision++;

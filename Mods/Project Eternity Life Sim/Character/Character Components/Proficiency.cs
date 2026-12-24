@@ -286,6 +286,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Value;
         }
 
+        // The modifier of a check with the skill: its value, the bonus of the spells on the character and the worst status penalty of the skill or of its attributes.
+        public int GetCheckModifier(PlayerCharacter Character)
+        {
+            int StatusPenalty = Character.Combat.StatusPenalty(LinkedProficiencyRelativePath);
+            foreach (PlayerCharacter.CharacterStats SkillAttribute in LinkedProficiency.ListStatModifier)
+            {
+                StatusPenalty = Math.Max(StatusPenalty, Character.Combat.StatusPenalty(SkillAttribute.ToString()));
+            }
+
+            return GetValue(Character) + Character.ActiveSpells.GetSkillBonus(LinkedProficiencyRelativePath) - StatusPenalty;
+        }
+
         public int Roll()
         {
             return LinkedProficiency.BaseValue + StatBonus + LinkedProficiency.DiceRoll.Roll();

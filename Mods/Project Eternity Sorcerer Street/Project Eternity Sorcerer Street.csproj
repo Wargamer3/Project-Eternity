@@ -171,6 +171,7 @@
     <Compile Include="Acion Panels\Player\Creature Card Selection Phase.cs" />
     <Compile Include="Acion Panels\Player\Draw Card Phase.cs" />
     <Compile Include="Acion Panels\Territory\Special Terrain Book Draw Choice.cs" />
+    <Compile Include="Acion Panels\Territory\Card Shop.cs" />
     <Compile Include="Acion Panels\Player\Castle Phase.cs" />
     <Compile Include="Rendering\Checkpoint Animation.cs" />
     <Compile Include="Rendering\Board Rumble.cs" />
@@ -196,6 +197,7 @@
     <Compile Include="Acion Panels\Options\Options.cs" />
     <Compile Include="Acion Panels\Territory\Level Up Commands.cs" />
     <Compile Include="Acion Panels\Player\Symbol Shop.cs" />
+    <Compile Include="Acion Panels\Options\Player Sheet.cs" />
     <Compile Include="Acion Panels\Options\View Map.cs" />
     <Compile Include="Acion Panels\Options\End Player Phase.cs" />
     <Compile Include="Animation Screen.cs" />
@@ -203,6 +205,7 @@
     <Compile Include="Rendering\Battle Draw Message.cs" />
     <Compile Include="Rendering\Battle Message Banner.cs" />
     <Compile Include="Rendering\Dialog Box.cs" />
+    <Compile Include="Rendering\Mini Map.cs" />
     <Compile Include="Rendering\System Message.cs" />
     <Compile Include="Rendering\System Message Line.cs" />
     <Compile Include="Rendering\System Message Part.cs" />
@@ -311,6 +314,7 @@
     <Compile Include="Lobby\Unlocks\Unlockable Character Alt.cs" />
     <Compile Include="Lobby\Unlocks\Unlockable Card Skin.cs" />
     <Compile Include="Lobby\Unlocks\Unlockable Character Skin.cs" />
+    <Compile Include="Rules\Arcade Game Info.cs" />
     <Compile Include="Rules\Campaign Game Rule.cs" />
     <Compile Include="Rules\Match Results.cs" />
     <Compile Include="Rules\Match Start Placement.cs" />
@@ -424,6 +428,9 @@
     <Compile Include="Environment\Default Weather.cs" />
     <Compile Include="Environment\Environment Manager.cs" />
     <Compile Include="Terrain\Terrain Holder.cs" />
+    <Compile Include="Terrain\Tileset Models.cs" />
+    <Compile Include="Terrain\Card Shop Stock.cs" />
+    <Compile Include="Terrain\Card Shop Terrain.cs" />
     <Compile Include="Terrain\Linked Transport Terrain.cs" />
     <Compile Include="Terrain\Shrine\Shrine Event Draw.cs" />
     <Compile Include="Terrain\Shrine\Shrine Event.cs" />

@@ -33,6 +33,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // Keeps the change made to the logic since ArrayBefore as one edit of the history, and reads the logic back so its event list is current.
+        internal static void Commit(string Label, WorldLogic Logic, byte[] ArrayBefore, WorldEditHistory History)
+        {
+            byte[] ArrayAfter = Save(Logic);
+            Load(Logic, ArrayAfter);
+            History.Add(new WorldLogicEdit(Label, Logic, ArrayBefore, ArrayAfter));
+            WorldStream.Slot.LogicNeedsSave = true;
+        }
+
         internal static byte[] Save(WorldLogic Logic)
         {
             using (MemoryStream Stream = new MemoryStream())
@@ -71,6 +80,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Logic.Read(BR);
                 }
             }
+
+            // Whoever already stands in an area that was read back has not just entered it.
+            Logic.Pause();
         }
     }
 }

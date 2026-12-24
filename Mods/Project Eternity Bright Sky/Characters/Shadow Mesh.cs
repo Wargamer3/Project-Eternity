@@ -13,8 +13,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     {
         private const int JointsPerVertex = 4;
 
+        /// <summary>
+        /// How far a body's node may rest from the mesh's node of the same name and still carry it.
+        /// </summary>
+        private const float SameRestDistance = 0.01f;
+
         private readonly List<ShadowMeshPart> ListPart;
         private readonly int NodeCount;
+
+        /// <summary>
+        /// Each node's name, its parent's index (-1 for a root) and its matrix in its parent, in the file's order, a parent before its children.
+        /// </summary>
+        private readonly string[] ArrayNodeName;
+        private readonly int[] ArrayNodeParent;
+        private readonly Matrix[] ArrayNodeLocal;
+
+        /// <summary>
+        /// For each body the mesh followed, the body's node that carries each node of the mesh, or NoNode for one that hangs from its parent.
+        /// </summary>
+        private readonly Dictionary<CharacterModel, int[]> DicBodyNode;
+        public const int NoNode = -1;
 
         /// <summary>
         /// A part of the mesh: its corners, its triangles (three indices each), the node it hangs from and, when skinned, four joint slots
@@ -41,6 +59,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             ListPart = new List<ShadowMeshPart>();
             NodeCount = Root.LogicalNodes.Count;
+            ArrayNodeName = new string[NodeCount];
+            ArrayNodeParent = new int[NodeCount];
+            ArrayNodeLocal = new Matrix[NodeCount];
+            DicBodyNode = new Dictionary<CharacterModel, int[]>();
+            for (int N = 0; N < NodeCount; ++N)
+            {
+                Node NamedNode = Root.LogicalNodes[N];
+                ArrayNodeName[N] = NamedNode.Name;
+                ArrayNodeParent[N] = NoNode;
+                ArrayNodeLocal[N] = ToXna(NamedNode.LocalMatrix);
+                if (NamedNode.VisualParent != null)
+                {
+                    ArrayNodeParent[N] = NamedNode.VisualParent.LogicalIndex;
+                }
+            }
+
             foreach (Node ActiveNode in Root.LogicalNodes)
             {
                 if (ActiveNode.Mesh == null)
@@ -148,6 +182,127 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             AddTriangles(ArrayNodeWorld, ListCorner);
+        }
+
+        /// <summary>
+        /// Adds the mesh's triangles, three corners each, carried by the posed body it is the shadow of, placed by World: the motions a scene
+        /// lends a character come without its shadow model, whose joints rest where the body's do. A node the body lacks, or has elsewhere,
+        /// hangs from its parent as the file has it.
+        /// </summary>
+        public void AddTrianglesOnBody(CharacterModel PosedBody, Matrix World, List<Vector3> ListCorner)
+        {
+            int[] ArrayBodyNode;
+            if (!DicBodyNode.TryGetValue(PosedBody, out ArrayBodyNode))
+            {
+                ArrayBodyNode = FindBodyNodes(PosedBody);
+                DicBodyNode.Add(PosedBody, ArrayBodyNode);
+            }
+
+            Matrix[] ArrayBodyMatrix = new Matrix[NodeCount];
+            for (int N = 0; N < NodeCount; ++N)
+            {
+                if (ArrayBodyNode[N] != NoNode)
+                {
+                    ArrayBodyMatrix[N] = PosedBody.GetNodeMatrix(ArrayBodyNode[N]);
+                }
+            }
+
+            AddTrianglesOnBody(ArrayBodyNode, ArrayBodyMatrix, World, ListCorner);
+        }
+
+        /// <summary>
+        /// The same with the nodes FindBodyNodes gave: ArrayBodyMatrix holds, for each node of the mesh a body's node carries, where that one is in the
+        /// posed body's space.
+        /// </summary>
+        public void AddTrianglesOnBody(int[] ArrayBodyNode, Matrix[] ArrayBodyMatrix, Matrix World, List<Vector3> ListCorner)
+        {
+            Matrix[] ArrayNodeWorld = new Matrix[NodeCount];
+            for (int N = 0; N < NodeCount; ++N)
+            {
+                if (ArrayBodyNode[N] != NoNode)
+                {
+                    ArrayNodeWorld[N] = ArrayBodyMatrix[N] * World;
+                }
+                else if (ArrayNodeParent[N] != NoNode)
+                {
+                    ArrayNodeWorld[N] = ArrayNodeLocal[N] * ArrayNodeWorld[ArrayNodeParent[N]];
+                }
+                else
+                {
+                    ArrayNodeWorld[N] = ArrayNodeLocal[N] * World;
+                }
+            }
+
+            AddTriangles(ArrayNodeWorld, ListCorner);
+        }
+
+        /// <summary>
+        /// For each node of the mesh, the node of a body that carries it, the body's nodes given by their names and their matrices at rest in the
+        /// body's space.
+        /// </summary>
+        public int[] FindBodyNodes(List<string> ListBodyNodeName, List<Matrix> ListBodyRest)
+        {
+            int[] ArrayBodyNode = new int[NodeCount];
+            Matrix[] ArrayRest = GetRestMatrices();
+            for (int N = 0; N < NodeCount; ++N)
+            {
+                ArrayBodyNode[N] = NoNode;
+                int BodyNode = NoNode;
+                if (ArrayNodeName[N] != null)
+                {
+                    BodyNode = ListBodyNodeName.IndexOf(ArrayNodeName[N]);
+                }
+
+                if (BodyNode != NoNode && IsSameRest(ArrayRest[N], ListBodyRest[BodyNode]))
+                {
+                    ArrayBodyNode[N] = BodyNode;
+                }
+            }
+
+            return ArrayBodyNode;
+        }
+
+        private Matrix[] GetRestMatrices()
+        {
+            Matrix[] ArrayRest = new Matrix[NodeCount];
+            for (int N = 0; N < NodeCount; ++N)
+            {
+                ArrayRest[N] = ArrayNodeLocal[N];
+                if (ArrayNodeParent[N] != NoNode)
+                {
+                    ArrayRest[N] *= ArrayRest[ArrayNodeParent[N]];
+                }
+            }
+
+            return ArrayRest;
+        }
+
+        private int[] FindBodyNodes(CharacterModel Body)
+        {
+            int[] ArrayBodyNode = new int[NodeCount];
+            Matrix[] ArrayRest = GetRestMatrices();
+            for (int N = 0; N < NodeCount; ++N)
+            {
+                ArrayBodyNode[N] = NoNode;
+                if (ArrayNodeName[N] == null)
+                {
+                    continue;
+                }
+
+                int BodyNode = Body.GetNodeIndex(ArrayNodeName[N]);
+                if (BodyNode != NoNode && IsSameRest(ArrayRest[N], Body.GetRestNodeMatrix(BodyNode)))
+                {
+                    ArrayBodyNode[N] = BodyNode;
+                }
+            }
+
+            return ArrayBodyNode;
+        }
+
+        private static bool IsSameRest(Matrix First, Matrix Second)
+        {
+            return Vector3.Distance(First.Translation, Second.Translation) < SameRestDistance && Vector3.Distance(First.Right, Second.Right) < SameRestDistance
+                && Vector3.Distance(First.Up, Second.Up) < SameRestDistance && Vector3.Distance(First.Backward, Second.Backward) < SameRestDistance;
         }
 
         /// <summary>

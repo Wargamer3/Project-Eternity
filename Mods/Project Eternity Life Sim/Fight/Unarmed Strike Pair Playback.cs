@@ -7,7 +7,7 @@ using ProjectEternity.GameScreens.AnimationScreen;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    internal sealed class UnarmedStrikePairPlayback
+    public sealed class UnarmedStrikePairPlayback
     {
         private readonly PlayerCharacter Attacker;
         private readonly PlayerCharacter FirstTarget;

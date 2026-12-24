@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly int HardnessDivisor;
         // Weapon damage dice added to the Strike when it hits.
         public readonly int ExtraWeaponDice;
+        // The spell that has its user make the Strike. Null for any other Strike.
+        public readonly SpellStrike MadeStrike;
 
         public StrikeAugmentation(int StatusBonus, DamagePacket ExtraDamage)
             : this(StatusBonus, ExtraDamage, null)
@@ -36,6 +38,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public StrikeAugmentation(int ExtraWeaponDice, int ActivityActionCost)
             : this(0, null, null, false, false, ActivityActionCost, false, 1, ExtraWeaponDice)
         {
+        }
+
+        public StrikeAugmentation(SpellStrike MadeStrike)
+            : this(0, null, null, false, false)
+        {
+            this.MadeStrike = MadeStrike;
         }
 
         private StrikeAugmentation(int StatusBonus, DamagePacket ExtraDamage, Trait DamageTrait, bool IgnoresCover, bool IgnoresConcealment,

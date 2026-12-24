@@ -57,7 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal const int MaxPorts = 16;
 
         // The logic nodes map validation reports: an event whose output runs nothing, a condition or an action nothing runs, an area
-        // setting that names no area or a missing one, and a door or a destination left empty.
+        // setting that names no area or a missing one, a scene or an item left empty or whose file is missing, and a door or a destination left empty.
         internal static void AddIssues(WorldLogic Logic, List<MapIssue> ListIssues)
         {
             bool[] ArrayRuns = new bool[Logic.ListMapScript.Count];
@@ -104,6 +104,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListIssues.Add(new MapIssue(MapIssue.Kinds.LogicArea, NodeName + " names the missing area " + AreaName, NodeIndex));
                 }
             }
+            else if (Property.PropertyType == typeof(LogicListedName))
+            {
+                LogicListedName ListedName = GetListedNameSetting(Script, Property);
+                if (ListedName.Name.Length == 0)
+                {
+                    ListIssues.Add(new MapIssue(MapIssue.Kinds.LogicReference, NodeName + " has no " + Property.DisplayName.ToLowerInvariant(), NodeIndex));
+                }
+                else if (ListedName.IsMissing())
+                {
+                    ListIssues.Add(new MapIssue(MapIssue.Kinds.LogicReference, NodeName + " names the missing " + ListedName.Name, NodeIndex));
+                }
+            }
             else if (Property.PropertyType == typeof(WorldDoorReference))
             {
                 WorldDoorReference Door = GetDoorSetting(Script, Property);
@@ -138,11 +150,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The settings come from PropertyDescriptor as objects. These three getters are the only places that give a reference
+        // The settings come from PropertyDescriptor as objects. These four getters are the only places that give a reference
         // setting back its type, for validation and the markers of the selected node.
         internal static WorldDoorReference GetDoorSetting(MapScript Script, PropertyDescriptor Property)
         {
             return (WorldDoorReference)Property.GetValue(Script);
+        }
+
+        internal static LogicListedName GetListedNameSetting(MapScript Script, PropertyDescriptor Property)
+        {
+            return (LogicListedName)Property.GetValue(Script);
         }
 
         internal static WorldPersonReference GetPersonSetting(MapScript Script, PropertyDescriptor Property)
@@ -255,9 +272,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Script.Name + ": " + GetValueText(Script, ArrayProperty[0]);
         }
 
-        internal static PropertyDescriptorCollection GetProperties(MapScript Script)
+        internal static PropertyDescriptorCollection GetProperties(object SettingOwner)
         {
-            PropertyDescriptorCollection ArrayAll = TypeDescriptor.GetProperties(Script);
+            PropertyDescriptorCollection ArrayAll = TypeDescriptor.GetProperties(SettingOwner);
             PropertyDescriptorCollection ArraySetting = new PropertyDescriptorCollection(null);
             foreach (PropertyDescriptor ActiveProperty in ArrayAll)
             {

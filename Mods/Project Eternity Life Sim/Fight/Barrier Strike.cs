@@ -77,15 +77,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetReachError(Fight, Attacker, Target, Attack);
         }
 
-        /// <summary>
-        /// The attacker Strikes the section with the weapon, spending the actions: it rolls the attack against the section's AC and deals the section its damage.
-        /// </summary>
+        /// <summary>The attacker Strikes the section with the weapon, spending the actions.</summary>
         public static void Strike(Skirmish Fight, PlayerCharacter Attacker, BarrierSectionTarget Target, Weapon Attack, int Natural, int ActionCost)
+        {
+            Attacker.Combat.SpendStealthyEncounterActions(ActionCost, false);
+            CreatureAction StrikeAction = CreatureAction.CreateStrike(Fight, Attacker, null, Attack, CreatureAction.Scopes.Whole);
+            Fight.StartAction(StrikeAction, new EncounterBarrierStrike(Fight, Attacker, Target, Attack, Natural));
+        }
+
+        // Rolls the attack against the section's AC and deals the section its damage, once the cost of the Strike is paid.
+        public static void StrikeSection(Skirmish Fight, PlayerCharacter Attacker, BarrierSectionTarget Target, Weapon Attack, int Natural)
         {
             SpellBarrier StruckBarrier = Target.Barrier;
             BarrierSection Section = Target.Section;
             SpellBarrierForm Form = StruckBarrier.Form;
-            Attacker.Combat.SpendStealthyEncounterActions(ActionCost, false);
             Fight.Awareness.RevealActing(Fight, Attacker);
             float Distance = Vector3.Distance(StruckBarrier.ToBarrierFrame(Attacker.Position, CombatFrame.FrameOf(Attacker)), Section.GetCenter());
             StrikeChoice Choice = new StrikeChoice();
@@ -93,7 +98,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool HitsSection = SectionStrike.RollAttack(StruckBarrier.SourceSpell.CastSpell.Name, StruckBarrier.ArmorClass, Natural);
             if (HitsSection)
             {
-                int Damage = StruckBarrier.DamageSection(Section, SectionStrike.RollDamage(Form.ImmuneToCriticalHits, Form.ImmuneToPrecision));
+                Dictionary<string, int> DicDamageByType = SectionStrike.RollDamage(Form.ImmuneToCriticalHits, Form.ImmuneToPrecision);
+                int Damage = StruckBarrier.DamageSection(Section, DicDamageByType, 0, SectionStrike.GetIgnoredHardness());
                 StruckBarrier.ReportSectionDamage(Fight, Section, Damage);
             }
 

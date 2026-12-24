@@ -955,6 +955,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     DeadAlpha = 0;
                     State = StateNone;
+                    Manager.CountKill(Definition.Number);
                     DropGateKey();
                 }
             }

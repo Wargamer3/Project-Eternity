@@ -50,7 +50,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new LandBonusLimitEffect(Params), IconHolder.Icons.sprCreatureAntiElement);
+            CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, false, true);
+            if (Target.CurrentHP <= 0)
+            {
+                return "Cannot inflict Anti-Element";
+            }
+
+            Target.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new LandBonusLimitEffect(Params), IconHolder.Icons.sprCreatureAntiElement);
             return "Anti-Element";
         }
 

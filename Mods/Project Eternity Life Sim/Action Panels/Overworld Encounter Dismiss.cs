@@ -53,7 +53,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public EncounterChoiceCard CreateCard()
         {
-            return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "End " + DismissedSpell.CastSpell.Name + ".");
+            string Warning = ConditionRules.GetFlatCheckWarning(CreatureAction.CreateConcentration(Character, "Dismiss"));
+            return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, Warning + "End " + DismissedSpell.CastSpell.Name + ".");
         }
 
         public override string ToString()

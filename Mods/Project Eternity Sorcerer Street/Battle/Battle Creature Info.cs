@@ -35,6 +35,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool DamageWasCritical;
         public bool DamageWasPenetrating;
         public int ConfusionDamage;
+        public int HPBeforeBattle;
         public int LandHP;
         public int BonusHP;
         public int BonusST;

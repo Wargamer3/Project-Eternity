@@ -11,26 +11,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // A weapon goes in a free hand, or is carried when both are taken. Armor and a shield replace the ones worn.
         // An item made with the spell it holds, such as a scroll, holds the spell at SpellPath, which it must be able to hold. SpellPath is empty for other gear.
-        // Each copy with daily uses, such as a wand, is its own stack.
-        public static string AddGear(PlayerCharacter Who, GearCatalog.GearKinds Kind, string GearPath, int Quantity, string SpellPath)
+        // Each copy with daily uses, such as a wand, is its own stack. False when the character did not get it; Result says why.
+        public static bool AddGear(PlayerCharacter Who, GearCatalog.GearKinds Kind, string GearPath, int Quantity, string SpellPath, out string Result)
         {
             if (!GearCatalog.HasFile(Kind, GearPath))
             {
-                return "No " + Kind.ToString().ToLowerInvariant() + " file " + GearPath + ".";
+                Result = "No " + Kind.ToString().ToLowerInvariant() + " file " + GearPath + ".";
+                return false;
             }
 
-            string Result;
             switch (Kind)
             {
                 case GearCatalog.GearKinds.Weapon:
-                    Result = AddWeapon(Who, new Weapon(GearPath, null));
+                    if (!AddWeapon(Who, new Weapon(GearPath, null), out Result))
+                    {
+                        return false;
+                    }
                     break;
 
                 case GearCatalog.GearKinds.Armor:
                     Armor AddedArmor = new Armor(GearPath, null, null, null, null, null);
                     if (!Who.Combat.EquipArmor(AddedArmor))
                     {
-                        return Who.Name + " cannot wear " + AddedArmor.Name + ": maximum Bulk exceeded.";
+                        Result = Who.Name + " cannot wear " + AddedArmor.Name + ": maximum Bulk exceeded.";
+                        return false;
                     }
                     Result = Who.Name + " wears " + AddedArmor.Name + ".";
                     break;
@@ -39,7 +43,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Shield AddedShield = new Shield(GearPath, null);
                     if (!Who.Combat.EquipShield(AddedShield))
                     {
-                        return Who.Name + " cannot hold " + AddedShield.Name + ": maximum Bulk exceeded.";
+                        Result = Who.Name + " cannot hold " + AddedShield.Name + ": maximum Bulk exceeded.";
+                        return false;
                     }
                     Result = Who.Name + " holds " + AddedShield.Name + ".";
                     break;
@@ -49,7 +54,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     if (AddedItem == null)
                     {
                         Item EmptyItem = new Item(GearPath, null);
-                        return EmptyItem.Name + " holds a spell of rank " + EmptyItem.HeldSpellRank + " or lower, not a cantrip or a focus spell: give its spell.";
+                        Result = EmptyItem.Name + " holds a spell of rank " + EmptyItem.HeldSpellRank + " or lower, not a cantrip or a focus spell: give its spell.";
+                        return false;
                     }
 
                     int Count = Math.Clamp(Quantity, 1, MaximumStack);
@@ -59,7 +65,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         {
                             if (!Who.Inventory.AddItem(new ItemInfo(CreateItem(GearPath, SpellPath), 1)))
                             {
-                                return Who.Name + " cannot carry " + Count + " " + AddedItem.GetDisplayName() + ": maximum Bulk exceeded.";
+                                Result = Who.Name + " cannot carry " + Count + " " + AddedItem.GetDisplayName() + ": maximum Bulk exceeded.";
+                                return false;
                             }
                         }
 
@@ -68,14 +75,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     if (!Who.Inventory.AddItem(new ItemInfo(AddedItem, Convert.ToByte(Count))))
                     {
-                        return Who.Name + " cannot carry " + Count + " " + AddedItem.GetDisplayName() + ": maximum Bulk or stack size exceeded.";
+                        Result = Who.Name + " cannot carry " + Count + " " + AddedItem.GetDisplayName() + ": maximum Bulk or stack size exceeded.";
+                        return false;
                     }
                     Result = Who.Name + " carries " + Math.Clamp(Quantity, 1, MaximumStack) + " more " + AddedItem.GetDisplayName() + ".";
                     break;
             }
 
             KeepResidentInventory(Who);
-            return Result;
+            return true;
         }
 
         // A new copy of the item. An item made with the spell it holds holds the spell at SpellPath: null when it cannot hold it.
@@ -126,23 +134,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListHoldableSpell;
         }
 
-        static string AddWeapon(PlayerCharacter Who, Weapon AddedWeapon)
+        static bool AddWeapon(PlayerCharacter Who, Weapon AddedWeapon, out string Result)
         {
             Who.Combat.Hold(AddedWeapon);
             if (Who.Combat.ListWeapon == null || !Who.Combat.ListWeapon.Contains(AddedWeapon))
             {
-                return Who.Name + " cannot carry " + AddedWeapon.Name + ": maximum Bulk exceeded.";
-            }
-            if (Who.Combat.Weapon == AddedWeapon)
-            {
-                return Who.Name + " wields " + AddedWeapon.Name + ".";
-            }
-            if (Who.Combat.OtherWeapon == AddedWeapon)
-            {
-                return Who.Name + " holds " + AddedWeapon.Name + " in the other hand.";
+                Result = Who.Name + " cannot carry " + AddedWeapon.Name + ": maximum Bulk exceeded.";
+                return false;
             }
 
-            return Who.Name + " carries " + AddedWeapon.Name + ".";
+            if (Who.Combat.Weapon == AddedWeapon)
+            {
+                Result = Who.Name + " wields " + AddedWeapon.Name + ".";
+            }
+            else if (Who.Combat.OtherWeapon == AddedWeapon)
+            {
+                Result = Who.Name + " holds " + AddedWeapon.Name + " in the other hand.";
+            }
+            else
+            {
+                Result = Who.Name + " carries " + AddedWeapon.Name + ".";
+            }
+
+            return true;
         }
 
         public static string MakePrimaryWeapon(PlayerCharacter Who, Weapon CarriedWeapon)

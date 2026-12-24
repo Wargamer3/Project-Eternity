@@ -13,6 +13,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         int GetFloorNumber();
 
+        /// <summary>
+        /// The floor the party goes to next: the first one until it went to a floor of the dungeon.
+        /// </summary>
+        int GetNextFloorNumber();
+
+        /// <summary>
+        /// _SET_CHARA_EQUIP: a weapon of the bag goes into the hands of its character.
+        /// </summary>
+        void EquipEventItem(int CharacterNumber, int ItemNumber);
+
+        /// <summary>
+        /// _LOAD_EQUIP: the pack of the melee weapon (0) or of the second one (1) a member of the party holds, or an empty path.
+        /// </summary>
+        string GetHeldWeaponPackPath(int CharacterNumber, int Part);
+
+        /// <summary>
+        /// _CHECK_EQUEP_CHANGE: Monica changes from her castle weapon to her own.
+        /// </summary>
+        void ResetEventEquipment();
+
+        /// <summary>
+        /// _ADD_WHP: what the weapons a character holds get back.
+        /// </summary>
+        void RepairEventWeapons(int CharacterNumber, int Points);
+
+        /// <summary>
+        /// _LOAD_SOUND of a scene with sounds of its own: the ambience and the base bank that take the place of the map's.
+        /// </summary>
+        void SetSceneSounds(string AmbienceBank, string BaseSoundBank);
+
         ActionCharacter GetPlayer();
 
         /// <summary>
@@ -95,9 +125,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// _SET_TIME, _GET_TIME, _SET_ACTIVE_LIGHT and _SET_BG_COLOR: the light of the map.
         /// </summary>
-        void SetEventHour(int Hour);
+        void SetEventHour(float Hour);
 
-        int GetEventHour();
+        float GetEventHour();
 
         void SetEventLight(int LightSet);
 
@@ -152,6 +182,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         int GetEventItemCount(int ItemNumber);
 
+        int GetMoney();
+
         /// <summary>
         /// GetActiveEsa: the item on the Fishing Rod or on the Lure Rod, 0 without one.
         /// </summary>
@@ -192,6 +224,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         void SetFloorSeals(int Seals);
 
         /// <summary>
+        /// What the scripts of Spheda ask: the weapon in the right hand of a character, the floors won in all
+        /// and the prize of a floor by the times it was won before (null without one).
+        /// </summary>
+        int GetHeldWeaponNumber(int CharacterNumber);
+
+        int GetSphedaStageCount();
+
+        GridFloorPrize GetSphedaPrize(int WinCount);
+
+        /// <summary>
+        /// _ADD_YARIKOMI_MEDAL.
+        /// </summary>
+        void AddEventMedal(int Count);
+
+        /// <summary>
+        /// _GET_NEAR_TBOX_POS: the treasure box a place is too near of, or null.
+        /// </summary>
+        ActionTreasureBox GetNearTreasureBox(Vector3 Position);
+
+        /// <summary>
         /// _MINIMAP_DOOR_ENABLE: the mini map's door at a place opens.
         /// </summary>
         void OpenEventDoor(Vector3 Position);
@@ -202,6 +254,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _CTRLC_STEP), which gives the eye and the point it looks at.
         /// </summary>
         void TurnEventCamera(float Angle);
+
+        /// <summary>
+        /// _CTRLC_SET_ROTATE: the camera goes to that side at once, and where it was before the event (_GET_BEFORE_CAMERA_NEXT_POS and _REF).
+        /// </summary>
+        void SetEventCameraAngle(float Angle);
+
+        Vector3 GetCameraPositionBefore();
+
+        Vector3 GetCameraReferenceBefore();
 
         void SetEventCameraRange(float MinimumDistance, float MaximumDistance);
 
@@ -223,6 +284,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// _GOTO_DNG and _GOTO_EDIT: the event ends on another floor, whose story starts with a program, or in a scene of the town's maps.
         /// </summary>
         void GoToEventFloor(int FloorNumber, int Program);
+
+        /// <summary>
+        /// _DNG_FLOOR_FINISH and _GOTO_DNG with the program of the dungeon's map: the event ends on the map, the party's piece on a floor.
+        /// </summary>
+        void GoToEventFloorMap(GridDungeon Dungeon, int LeftFloorNumber);
+
+        /// <summary>
+        /// _GET_FLOOR_INFO and _SET_FLOOR_INFO: what the party did on a floor of any dungeon.
+        /// </summary>
+        int GetEventFloorInfo(int DungeonNumber, int FloorNumber, ActionFloorRecord.InfoKinds Kind);
+
+        void SetEventFloorInfo(int DungeonNumber, int FloorNumber, ActionFloorRecord.InfoKinds Kind, int Value);
 
         /// <summary>
         /// _DNG_GET_STAGE_ID: the dungeon, the first being 0, and _GET_NEXT_FLOOR: the floor one of the four ways on of a floor leads to.
@@ -322,6 +395,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         bool IsVillageResident(int TownspersonNumber);
 
         /// <summary>
+        /// _GOTO_MENU of the keyword: the player types a word, StoryEventPlayer.EndKeyword giving it.
+        /// </summary>
+        void OpenEventKeyword(string Topic);
+
+        /// <summary>
         /// _HIT_EFFECT: the sparks of a blow.
         /// </summary>
         void AddEventHit(Vector3 Position);
@@ -339,6 +417,52 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         InventionTables GetInventionTables();
 
         DonnyPrizes GetDonnyPrizes();
+
+        /// <summary>
+        /// The fishing of the party with its tanks and its tours, and the day of its clock.
+        /// </summary>
+        DarkCloud2PartyFishing GetPartyFishing();
+
+        int GetDay();
+
+        /// <summary>
+        /// The party leaves the contest or the races: the next ones are held in some days, and every fish is rested.
+        /// </summary>
+        void EndTour();
+
+        /// <summary>
+        /// _GOTO_MENU of the fish to weigh and of the fish that races, whose answers the fishing's scripts read.
+        /// </summary>
+        void OpenEventWeighChoice();
+
+        void OpenEventRaceFishChoice();
+
+        /// <summary>
+        /// _GOTO_MENU of the title's Free Race: its fish and those of the next race.
+        /// </summary>
+        void OpenEventFreeRaceMenu();
+
+        /// <summary>
+        /// _GOTO_SUBGAME of the fish race, whose end starts the room's closing program.
+        /// </summary>
+        void StartFishRace();
+
+        /// <summary>
+        /// _GOTO_SUBGAME of the train's shooting game, whose end starts the tunnel's next event.
+        /// </summary>
+        void StartTrainBattle();
+
+        /// <summary>
+        /// _GOTO_MENU of the nine holes of Spheda: their menu, and the score card.
+        /// </summary>
+        void OpenEventSphedaMenu();
+
+        void OpenEventSphedaCard();
+
+        /// <summary>
+        /// _LOAD_SCRIPT of the next hole.
+        /// </summary>
+        void GoToEventSphedaHole(SphedaHole NewHole);
 
         /// <summary>
         /// _GOTO_MENU of a shop.

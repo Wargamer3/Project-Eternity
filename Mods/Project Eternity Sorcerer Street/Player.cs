@@ -85,6 +85,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public int DiceValue;
             public int DiceValueMin;
             public int DiceValueMax;
+            public int DiceCount;//Number of dice rolled, the player moves their sum.
 
             public float ItemCostMultiplier;
             public float SpellCostMultiplier;
@@ -98,6 +99,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public bool InvasionLimit;//Cannot invade.
             public bool CreatureEnchantProtection;//Target Player's territories with Enchantments cannot be targeted by Enchantment spells or Enchantment territory abilities for 8 rounds.
             public bool NeutralizeNextSpell;//Neutralizes the next spell or territory ability that targets target Player (except those that dispel Enchantments).
+            public bool NeutralizeSpells;//Neutralizes every spell or territory ability that targets target Player (except those that dispel Enchantments).
+            public bool TerritoryTargetProtection;//Target Player's territories cannot be targeted by spells or territory abilities (except those that dispel Enchantments).
 
             public float TollGainShareMultiplier;//User gains X% of tolls collected by other Players until user reaches the castle.
             public bool Imprisoned;
@@ -108,6 +111,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public bool TollLimit;//Target enemy Player cannot claim tolls.
 
             public float CastleValueMultiplier;//% gold gained by castles
+            public bool DrawnCardDiscard;//The card drawn at the start of the turn is discarded.
+            public bool SpecialTerrainLimit;//Cannot use card shops, temples and fortune tellers.
+            public int RewardedRollMinimum;
+            public int RewardedRollMaximum;
+            public int RollReward;//Gold gained when any player rolls between RewardedRollMinimum and RewardedRollMaximum.
+            public int CreatureDeathReward;//Gold gained when any creature is destroyed.
+            public int SymbolPriceIncrease;//Percentage added to every symbol price.
+            public bool AIControlled;//The computer plays for target Player.
             public bool AllowTerrainCommands;//Can use Territory commands on any of his creatures. This is the same effect as landing on a fort or castle.
 
             public PlayerAbilities()
@@ -116,6 +127,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DiceValue = -1;
                 DiceValueMin = -1;
                 DiceValueMax = -1;
+                DiceCount = 1;
 
                 ItemCostMultiplier = 1;
                 SpellCostMultiplier = 1;
@@ -143,6 +155,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DiceValue = Other.DiceValue;
                 DiceValueMin = Other.DiceValueMin;
                 DiceValueMax = Other.DiceValueMax;
+                DiceCount = Other.DiceCount;
 
                 ItemCostMultiplier = Other.ItemCostMultiplier;
                 SpellCostMultiplier = Other.SpellCostMultiplier;
@@ -153,6 +166,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ItemLimit = Other.ItemLimit;
                 SpellLimit = Other.SpellLimit;
                 NeutralizeNextSpell = Other.NeutralizeNextSpell;
+                NeutralizeSpells = Other.NeutralizeSpells;
+                TerritoryTargetProtection = Other.TerritoryTargetProtection;
                 CreatureLimit = Other.CreatureLimit;
                 InvasionLimit = Other.InvasionLimit;
                 CreatureEnchantProtection = Other.CreatureEnchantProtection;
@@ -166,6 +181,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 TollGainShareMultiplier = Other.TollGainShareMultiplier;
 
                 CastleValueMultiplier = Other.CastleValueMultiplier;
+                DrawnCardDiscard = Other.DrawnCardDiscard;
+                SpecialTerrainLimit = Other.SpecialTerrainLimit;
+                RewardedRollMinimum = Other.RewardedRollMinimum;
+                RewardedRollMaximum = Other.RewardedRollMaximum;
+                RollReward = Other.RollReward;
+                CreatureDeathReward = Other.CreatureDeathReward;
+                SymbolPriceIncrease = Other.SymbolPriceIncrease;
+                AIControlled = Other.AIControlled;
                 AllowTerrainCommands = Other.AllowTerrainCommands;
             }
         }
@@ -648,6 +671,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BattleAbilities = null;
         }
 
+        public bool IsAIControlled()
+        {
+            return !IsPlayerControlled || GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AIControlled;
+        }
+
         public int GetLocalControllerIndex()
         {
             if (!IsPlayerControlled || IsOnline)
@@ -748,6 +776,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return null;
         }
 
+        public SpellCard GetSpellInHand(int HandIndex)
+        {
+            if (ListCardInHand[HandIndex] is SpellCard Spell)
+            {
+                return Spell;
+            }
+            return null;
+        }
+
         public CreatureCard GetCreatureInDeck(int DeckIndex)
         {
             if (ListCardInDeck[DeckIndex] is CreatureCard Creature)
@@ -771,15 +808,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return !Item.IsEquipmentRestricted(Creature) && CanUseCard(Item, Map);
         }
 
-        public bool CanEquipBattleItem(CreatureCard Creature, Card Item, SorcererStreetBattleContext Battle)
+        public bool CanEquipBattleItem(CreatureCard Creature, Card Item, CreatureCard Defender, SorcererStreetBattleContext Battle)
         {
-            return CanEquipBattleItem(Creature, Item, Battle, out _);
+            return CanEquipBattleItem(Creature, Item, Defender, Battle, out _);
         }
 
-        public bool CanEquipBattleItem(CreatureCard Creature, Card Item, SorcererStreetBattleContext Battle, out bool InsufficientGold)
+        public bool CanEquipBattleItem(CreatureCard Creature, Card Item, CreatureCard Defender, SorcererStreetBattleContext Battle, out bool InsufficientGold)
         {
             InsufficientGold = false;
-            if (Item.IsEquipmentRestricted(Creature))
+            if (Item.IsEquipmentRestricted(Creature) || Defender.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).BattleItemLimit)
             {
                 return false;
             }

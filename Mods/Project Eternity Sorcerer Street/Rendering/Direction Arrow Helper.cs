@@ -22,8 +22,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private double ElapsedSeconds;
         private bool IsRequested;
         private bool IsVisible;
-        private Texture2D sprNorthSouthArrow;
-        private Texture2D sprEastWestArrow;
+        private Texture2D sprUpLeftArrow;
+        private Texture2D sprDownRightArrow;
         private Tile3D ArrowQuad;
 
         public DirectionArrowHelper(SorcererStreetMap Map)
@@ -72,10 +72,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (sprNorthSouthArrow == null)
+            if (sprUpLeftArrow == null)
             {
-                sprNorthSouthArrow = Map.Content.Load<Texture2D>(ArrowFolder + "/North South");
-                sprEastWestArrow = Map.Content.Load<Texture2D>(ArrowFolder + "/East West");
+                sprUpLeftArrow = Map.Content.Load<Texture2D>(ArrowFolder + "/Up Left");
+                sprDownRightArrow = Map.Content.Load<Texture2D>(ArrowFolder + "/Down Right");
                 ArrowQuad = Terrain3D.CreateTile3D(0, new Vector3(-Map.TileSize.X / 2f, Map.TileSize.Y / 2f, 0), new Vector3(Map.TileSize.X / 2f, Map.TileSize.Y / 2f, 0),
                     new Vector3(-Map.TileSize.X / 2f, -Map.TileSize.Y / 2f, 0), new Vector3(Map.TileSize.X / 2f, -Map.TileSize.Y / 2f, 0), Map.TileSize, Point.Zero, Map.TileSize.X, Map.TileSize.Y, 0);
             }
@@ -86,23 +86,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Device.RasterizerState = RasterizerState.CullNone;
             foreach (KeyValuePair<float, TerrainSorcererStreet> ActiveArrow in DicArrowTerritoryByDirection)
             {
-                PolygonEffect.Texture = sprNorthSouthArrow;
+                PolygonEffect.Texture = sprDownRightArrow;
                 Matrix Orientation = Matrix.Identity;
                 Vector2 Forward = new Vector2(0, 1);
                 if (ActiveArrow.Key == DirectionUp)
                 {
+                    PolygonEffect.Texture = sprUpLeftArrow;
                     Orientation = Matrix.CreateRotationY(MathHelper.Pi);
                     Forward = new Vector2(0, -1);
                 }
                 else if (ActiveArrow.Key == DirectionRight)
                 {
-                    PolygonEffect.Texture = sprEastWestArrow;
                     Orientation = Matrix.CreateScale(-1, 1, 1) * Matrix.CreateRotationY(MathHelper.PiOver2);
                     Forward = new Vector2(1, 0);
                 }
                 else if (ActiveArrow.Key == DirectionLeft)
                 {
-                    PolygonEffect.Texture = sprEastWestArrow;
+                    PolygonEffect.Texture = sprUpLeftArrow;
                     Orientation = Matrix.CreateScale(-1, 1, 1) * Matrix.CreateRotationY(-MathHelper.PiOver2);
                     Forward = new Vector2(-1, 0);
                 }

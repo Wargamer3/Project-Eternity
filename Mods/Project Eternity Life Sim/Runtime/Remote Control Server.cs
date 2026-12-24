@@ -9,6 +9,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Item;
+using ProjectEternity.Core.Scene;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -16,17 +17,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // can look at it: /state lists the clock, the players, their cameras and panels and the world editor's selection, /timings the pass
     // timings that F8 shows, /screenshot the frame as a BMP, /encounter the fight, /inspect a character and /trace its journal. POST requests
     // place characters and creatures for a fight and end it (RemoteEncounterCommands), place catalog furniture (RemotePlaceCommands),
-    // give orders (RemoteOrderCommands) and start a trace (RemoteTraceCommands). A request is taken in the update and answered there, or at the end of the
-    // draw for the picture, so nothing reads the game beside it. It keeps running after the tab or the admin menu closes, and logs each
-    // request for the tab.
+    // give orders (RemoteOrderCommands), start a trace (RemoteTraceCommands), write scenes and show or play them (RemoteSceneCommands), change the
+    // world's logic (RemoteLogicCommands) and show the scene the Scene Workbench edits (RemoteSceneView). A request is taken in the update
+    // and answered there, or at the end of the draw for a picture, so nothing reads the game beside it. It keeps running after the tab or the
+    // admin menu closes, and logs each request for the tab but those of the workbench, which never stop.
     public sealed class RemoteControlServer
     {
-        public const int Port = 8095;
+        // The Scene Workbench looks for the game there.
+        public const int Port = SceneViewRequest.GamePort;
         const int LogLength = 500;
 
         HttpListener Listener;
         Task<HttpListenerContext> PendingRequest;
-        // A /screenshot request waiting for the end of the draw.
+        // A /screenshot or /scene/picture request waiting for the end of the draw.
         HttpListenerContext ScreenshotRequest;
         // Newest last.
         public readonly List<string> ListLog;
@@ -35,6 +38,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly RemoteEncounterCommands EncounterCommands;
         readonly RemotePlaceCommands PlaceCommands;
         readonly RemoteTraceCommands TraceCommands;
+        // Null before the first start.
+        RemoteSceneView SceneView;
 
         public RemoteControlServer()
         {
@@ -67,7 +72,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Listener = new HttpListener();
             Listener.Prefixes.Add("http://localhost:" + Port + "/");
+            // Whoever asked can hang up while a scene gets ready.
+            Listener.IgnoreWriteExceptions = true;
             Listener.Start();
+            SceneView = new RemoteSceneView();
             PendingRequest = Listener.GetContextAsync();
             Log("Started on http://localhost:" + Port + "/");
         }
@@ -85,6 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ScreenshotRequest = null;
             }
 
+            SceneView.Stop();
             // The pending GetContextAsync ends with the listener; nothing reads it after this.
             Listener.Close();
             Listener = null;
@@ -106,26 +115,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 TraceCommands.RecordTrace(gameTime);
             }
 
-            if (Listener == null || ScreenshotRequest != null || !PendingRequest.IsCompleted)
+            if (Listener == null || ScreenshotRequest != null || SceneView.IsWaitingForPicture() || !PendingRequest.IsCompleted)
             {
                 return;
             }
 
             HttpListenerContext Request = PendingRequest.Result;
             PendingRequest = Listener.GetContextAsync();
+            if (Request.Request.HttpMethod == "POST" && Request.Request.Url.AbsolutePath == SceneViewRequest.GamePath)
+            {
+                SceneView.Ask(Manager, Request, gameTime);
+                return;
+            }
+
             AnswerRequest(Request, Manager);
+        }
+
+        // Answers the request with the next frame drawn.
+        public void TakePicture(HttpListenerContext Request)
+        {
+            ScreenshotRequest = Request;
+        }
+
+        public bool IsTakingPicture(HttpListenerContext Request)
+        {
+            return ScreenshotRequest == Request;
         }
 
         // Ends the sprite batch Game.Draw began, so the sprites every screen queued are in the picture, and begins it again the same way.
         public void EndDraw(CustomSpriteBatch g)
         {
-            if (ScreenshotRequest == null)
+            bool ShowsWorkbenchScene = SceneView != null && SceneView.IsWaitingForPicture();
+            if (ScreenshotRequest == null && !ShowsWorkbenchScene)
             {
                 return;
             }
 
             g.End();
-            GraphicsDevice Device = g.GraphicsDevice;
+            if (ScreenshotRequest != null)
+            {
+                AnswerScreenshot(g.GraphicsDevice);
+            }
+
+            if (ShowsWorkbenchScene)
+            {
+                SceneView.AnswerWithPicture(g.GraphicsDevice);
+            }
+
+            g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
+        }
+
+        void AnswerScreenshot(GraphicsDevice Device)
+        {
             int Width = Device.PresentationParameters.BackBufferWidth;
             int Height = Device.PresentationParameters.BackBufferHeight;
             Color[] ArrayPixel = new Color[Width * Height];
@@ -134,7 +175,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RemoteScreenshot Screenshot = new RemoteScreenshot(ScreenshotRequest, ArrayPixel, Width, Height);
             Task.Run(Screenshot.Answer);
             ScreenshotRequest = null;
-            g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
         }
 
         void AnswerRequest(HttpListenerContext Request, NavMapGameManager Manager)
@@ -192,7 +232,51 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
 
                 case "/screenshot":
-                    ScreenshotRequest = Request;
+                    TakePicture(Request);
+                    return;
+
+                case "/buildings":
+                    WriteText(Request, 200, RemoteBuildingCommands.GetBuildingList(Request.Request.QueryString));
+                    return;
+
+                case "/building":
+                    int BuildingStatusCode;
+                    string BuildingReport = RemoteBuildingCommands.GetBuildingReport(Manager, Request.Request.QueryString, out BuildingStatusCode);
+                    WriteText(Request, BuildingStatusCode, BuildingReport);
+                    return;
+
+                case "/scene":
+                    int SceneStatusCode;
+                    string SceneReport = RemoteSceneCommands.GetSceneReport(Request.Request.QueryString, out SceneStatusCode);
+                    WriteText(Request, SceneStatusCode, SceneReport);
+                    return;
+
+                case "/scene/types":
+                    int SceneTypeStatusCode;
+                    string SceneTypeReport = RemoteSceneCommands.GetTypeReport(Request.Request.QueryString, out SceneTypeStatusCode);
+                    WriteText(Request, SceneTypeStatusCode, SceneTypeReport);
+                    return;
+
+                case "/scene/picture":
+                    RemoteSceneCommands.AskPicture(Manager, this, Request);
+                    return;
+
+                case "/clips":
+                    int ClipStatusCode;
+                    string ClipList = RemoteSceneCommands.GetClipList(Manager, Request.Request.QueryString, out ClipStatusCode);
+                    WriteText(Request, ClipStatusCode, ClipList);
+                    return;
+
+                case "/logic":
+                    WriteText(Request, 200, RemoteLogicCommands.GetLogicReport());
+                    return;
+
+                case "/logic/types":
+                    WriteText(Request, 200, RemoteLogicCommands.GetTypeReport(Request.Request.QueryString));
+                    return;
+
+                case "/history":
+                    WriteText(Request, 200, RemoteHistoryCommands.GetHistory(Manager));
                     return;
 
                 default:
@@ -277,6 +361,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     WriteText(Request, TraceStatusCode, TraceResult);
                     return;
 
+                case "/scene/edit":
+                    int SceneEditStatusCode;
+                    string SceneEditResult = RemoteSceneCommands.Edit(Manager, Request.Request, out SceneEditStatusCode);
+                    WriteText(Request, SceneEditStatusCode, SceneEditResult);
+                    return;
+
+                case "/scene/play":
+                    RemoteSceneCommands.Play(Manager, this, Request);
+                    return;
+
+                case "/logic/edit":
+                    int LogicEditStatusCode;
+                    string LogicEditResult = RemoteLogicCommands.Edit(Manager, Request.Request, out LogicEditStatusCode);
+                    WriteText(Request, LogicEditStatusCode, LogicEditResult);
+                    return;
+
+                case "/undo":
+                    WriteText(Request, 200, RemoteHistoryCommands.Step(Manager, false));
+                    return;
+
+                case "/redo":
+                    WriteText(Request, 200, RemoteHistoryCommands.Step(Manager, true));
+                    return;
+
                 default:
                     WriteText(Request, 404, "Unknown command. GET / lists the paths.");
                     return;
@@ -310,6 +418,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PathList.AppendLine("POST /order?name=<character>&action=walk|<capability>&x=<feet>&y=<feet>  walks to the spot x and y feet from the character, or uses the capability "
                 + "the interact menu offers there, such as action=Sit; a capability nothing offers lists what is offered");
             PathList.AppendLine("POST /trace?name=<character>&seconds=<n>  starts a journal of the character for n seconds, 10 by default and at most 60");
+            PathList.AppendLine("GET /buildings?search=<words>  the buildings of the world with their id and their workers");
+            PathList.AppendLine("GET /building?building=<name or id>  its size, door, workers with their shift and post, people and furniture, in the coordinates its scenes use; "
+                + "without a name, the building around the controlled or selected character or the center of the camera");
+            PathList.AppendLine("GET /scene?scene=<name>  every part of a scene of Content/Scenes/Life Sim by its address, with its settings and what is wrong in it; without a name, the list of scenes");
+            PathList.AppendLine("GET /scene/types?type=<kind>  the kinds of parts a scene holds and where they go, or the settings of one kind");
+            PathList.AppendLine("GET /scene/picture?scene=<name>&at=<address>&frame=<n>&building=<name or id>|area=<name>  that frame of the scene where it would play, as a BMP; "
+                + "camera=X,Y,Z&target=X,Y,Z&fov=<degrees> look from another point, and show the building without a scene");
+            PathList.AppendLine("GET /clips?name=<character>&search=<words>  the animations of a character with their length in frames, 60 to a second");
+            PathList.AppendLine("GET /logic  the areas and nodes of the world's logic with their links and what is wrong in them");
+            PathList.AppendLine("GET /logic/types?type=<node>  the kinds of nodes with their inputs, outputs and settings");
+            PathList.AppendLine("GET /history  the edits of the world that can be undone and redone");
+            PathList.AppendLine("POST /scene/edit?scene=<name>&new=0|1  applies the lines of the body as one change to undo, or none of them; new=1 starts from an empty scene:");
+            PathList.AppendLine("    add=<kind>&in=<address>&as=<label>&place=<n>&length=<frames>&<setting>=<value>   set=<address>&<setting>=<value>   remove=<address>");
+            PathList.AppendLine("    Text is UTF-8; in a value write %26 for &, %2B for + and %25 for %");
+            PathList.AppendLine("POST /scene/play?scene=<name>&building=<name or id>|area=<name>  plays the scene for the player; nothing remembers that it played");
+            PathList.AppendLine("POST " + SceneViewRequest.GamePath + "  what the Scene Workbench asks, in its own binary form, to show the scene it edits: its Show in game button");
+            PathList.AppendLine("POST /logic/edit?building=<name or id>  applies the lines of the body as one change to undo, or none of them, with points counted from the building:");
+            PathList.AppendLine("    area=<name>&x=&z=&width=&depth=|radius=&lowest=&highest=&rename=   add=<node>&as=<label>&<setting>=<value>   set=<node>&<setting>=<value>");
+            PathList.AppendLine("    link=<node>&output=<name>&to=<node>&input=<name>   unlink= with the same   remove=<node>   removearea=<name>");
+            PathList.AppendLine("POST /undo and POST /redo  the last edit of the world, made by a command or in the world editor");
             PathList.AppendLine("A POST needs a length, even an empty body: curl -X POST -d \"\" <url>");
             return PathList.ToString();
         }
@@ -380,7 +508,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LogRevision++;
         }
 
-        void WriteText(HttpListenerContext Request, int StatusCode, string Text)
+        public void WriteText(HttpListenerContext Request, int StatusCode, string Text)
         {
             WriteResponse(Request, StatusCode, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(Text));
         }

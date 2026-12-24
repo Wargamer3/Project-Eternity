@@ -25,18 +25,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static void ReturnDisplacedCreatureToHand(SorcererStreetBattleContext Battle, BattleCreatureInfo DisplacedCreature, SorcererStreetBattleParams Params)
         {
             if (DisplacedCreature == null || !DisplacedCreature.DisplacedFromBattle || DisplacedCreature.DisplacementResolved
-                || DisplacedCreature.ExitDestination != SorcererStreetBattleContext.BattleExitDestinations.Hand)
+                || DisplacedCreature.ExitDestination == SorcererStreetBattleContext.BattleExitDestinations.VacantLand)
             {
                 return;
             }
 
             DisplacedCreature.DisplacementResolved = true;
-            if (DisplacedCreature.Owner.ListCardInHand.Count < 6)
+            Player HandOwner = GetExitHandOwner(Battle, DisplacedCreature);
+            if (HandOwner.ListCardInHand.Count < 6)
             {
                 CreatureCard ReturnedCreature = (CreatureCard)DisplacedCreature.Creature.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
                 ReturnedCreature.Enchant = null;
                 ReturnedCreature.ClearAbilities();
-                DisplacedCreature.Owner.ListCardInHand.Add(ReturnedCreature);
+                HandOwner.ListCardInHand.Add(ReturnedCreature);
                 return;
             }
 
@@ -49,6 +50,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Battle.TotalCreaturesDestroyed++;
             }
+        }
+
+        private static Player GetExitHandOwner(SorcererStreetBattleContext Battle, BattleCreatureInfo DisplacedCreature)
+        {
+            if (DisplacedCreature.ExitDestination != SorcererStreetBattleContext.BattleExitDestinations.OpposingHand)
+            {
+                return DisplacedCreature.Owner;
+            }
+
+            if (DisplacedCreature == Battle.InvaderCreature)
+            {
+                return Battle.DefenderCreature.Owner;
+            }
+
+            return Battle.InvaderCreature.Owner;
         }
 
         private static void RelocateDisplacedCreature(SorcererStreetMap Map, SorcererStreetBattleContext Battle, BattleCreatureInfo DisplacedCreature)
@@ -67,7 +83,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            if (DisplacedCreature.ExitDestination == SorcererStreetBattleContext.BattleExitDestinations.Hand)
+            if (DisplacedCreature.ExitDestination != SorcererStreetBattleContext.BattleExitDestinations.VacantLand)
             {
                 ReturnDisplacedCreatureToHand(Battle, DisplacedCreature, Map.SorcererStreetParams);
                 return;

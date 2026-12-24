@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return string.Empty;
             }
-            if (IsOnSolidGround(Character))
+            if (LandingSpace.StandsOnGround(Character, 1f))
             {
                 SetPosition(Character, false);
                 return string.Empty;
@@ -87,7 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             HeldPosition = Character.Position;
             HeldFrame = CombatFrame.FrameOf(Character);
-            Holding = Moving || !IsOnSolidGround(Character);
+            Holding = Moving || !LandingSpace.StandsOnGround(Character, 1f);
             Character.Combat.Fall.Reset(Character, HeldPosition.Z);
             if (Holding)
             {
@@ -141,31 +141,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Release(Character);
         }
-
-        private static bool IsOnSolidGround(PlayerCharacter Character)
-        {
-            return Character.Movement.PhysicsDriven && Character.Movement.Physics.GetJumpGround(Character, Character.Position, out Vector3 Ground)
-                && Math.Abs(Character.Position.Z - Ground.Z) <= 1f;
-        }
     }
 
     // A Fly action toward a point in the frame of the chunk the flyer stood in when it chose it; the flyer may cross into another chunk on the way.
     internal sealed class EncounterFlyStep : AutomatedAction
     {
+        // The pace of a flight whose distance doesn't come from the Speed of the flyer, as the dive of a comet.
+        private const float BurstUnitsPerSecond = 400f;
+
         private readonly MapInfo Frame;
         private readonly Vector3 Destination;
         private readonly EncounterFlight Flight;
+        private readonly Skirmish Fight;
+        private readonly SpaceCrossing Crossing;
+        private float UnitsPerSecond;
 
-        internal EncounterFlyStep(PlayerCharacter Character, MapInfo Frame, Vector3 Destination, EncounterFlight Flight)
+        internal EncounterFlyStep(PlayerCharacter Character, MapInfo Frame, Vector3 Destination, EncounterFlight Flight, Skirmish Fight, SpaceCrossing Crossing)
             : base("Fly", Character)
         {
             this.Frame = Frame;
             this.Destination = Destination;
             this.Flight = Flight;
+            this.Fight = Fight;
+            this.Crossing = Crossing;
         }
 
         public override void OnStarted()
         {
+            Crossing.Open(Fight);
+            UnitsPerSecond = GetUnitsPerSecond();
             Vector3 Direction = CombatFrame.PointForCreature(Owner, Destination, Frame) - Owner.Position;
             if (Direction.X != 0f || Direction.Y != 0f)
             {
@@ -174,7 +178,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Flight.SetPosition(Owner, true);
         }
 
+        private float GetUnitsPerSecond()
+        {
+            GrantedMove Move = GrantedMoveQueue.GetMoveOf(Owner);
+            if (Move != null && !Move.FollowsSpeed())
+            {
+                return BurstUnitsPerSecond;
+            }
+
+            return Owner.Movement.BaseMoveSpeed;
+        }
+
         public override bool Update(GameTime Time)
+        {
+            bool IsGoingOn = FlyOn(Time);
+            if (IsGoingOn)
+            {
+                Crossing.Follow();
+            }
+            else
+            {
+                CloseCrossing();
+            }
+
+            return IsGoingOn;
+        }
+
+        // A flyer the crossing sends back holds its place there.
+        private void CloseCrossing()
+        {
+            if (Crossing.Close(Fight) && Owner.Combat.Flight == Flight)
+            {
+                Flight.SetPosition(Owner, false);
+            }
+        }
+
+        private bool FlyOn(GameTime Time)
         {
             if (Owner.Combat.Flight != Flight || !Owner.Movement.PhysicsDriven || Owner.Combat.Prone || Owner.Combat.Grabbed)
             {
@@ -185,7 +224,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Goal = CombatFrame.PointForCreature(Owner, Destination, Frame);
             Vector3 Start = Owner.Position;
             float Distance = Vector3.Distance(Start, Goal);
-            float MoveDistance = Owner.Movement.BaseMoveSpeed * Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds);
+            float MoveDistance = UnitsPerSecond * Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds);
             Vector3 Point = Goal;
             if (Distance > MoveDistance)
             {
@@ -200,13 +239,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return false;
                 }
             }
-            else if (!Physics.IsTraversalStepClear(Owner, Start, Point))
+            else if (!FlightPath.GetPassage(Owner, Start, Point, out Point))
             {
                 Flight.SetPosition(Owner, false);
                 return false;
             }
             Physics.MoveTraversalBody(Owner, Point);
-            bool Moving = Vector3.DistanceSquared(Point, Goal) > .0001f;
+            bool Moving = Vector3.DistanceSquared(Point, Goal) > .0001f && Vector3.DistanceSquared(Point, Start) > .0001f;
             Flight.SetPosition(Owner, Moving);
             return Moving;
         }
@@ -217,11 +256,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Flight.SetPosition(Owner, false);
             }
+
+            CloseCrossing();
         }
 
         protected override AutomatedAction Copy()
         {
-            return new EncounterFlyStep(Owner, Frame, Destination, Flight);
+            return new EncounterFlyStep(Owner, Frame, Destination, Flight, Fight, Crossing);
         }
 
         public override void DoRead(ByteReader BR)

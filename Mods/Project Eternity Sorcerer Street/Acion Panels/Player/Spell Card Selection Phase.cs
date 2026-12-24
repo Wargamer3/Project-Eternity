@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             base.DoUpdate(gameTime);
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 return;
             }
@@ -94,7 +94,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void OnCardSelected(Card CardSelected)
         {
             Map.PendingAISpellContext = null;
-            if (!ActivePlayer.IsPlayerControlled && AISelectedSpellContext != null && AISelectedSpellContext.HandSpell == CardSelected)
+            if (ActivePlayer.IsAIControlled() && AISelectedSpellContext != null && AISelectedSpellContext.HandSpell == CardSelected)
             {
                 Map.PendingAISpellContext = AISelectedSpellContext;
             }

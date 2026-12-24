@@ -1,0 +1,236 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // The dungeon floors standing in the world now, and the groups in them. The floors are built one beside the other past the map's east
+    // edge, further than anyone sees from the map or from another floor, and taken down once nobody is left in them.
+    public sealed class DungeonPlaces
+    {
+        const float EdgeDistance = 4096f;
+        const float PlaceSpacing = 16384f;
+
+        readonly List<DungeonPlace> ListPlace;
+        readonly List<DungeonGroup> ListGroup;
+
+        public DungeonPlaces()
+        {
+            ListPlace = new List<DungeonPlace>();
+            ListGroup = new List<DungeonGroup>();
+        }
+
+        // Another world opens: its structures start empty.
+        public void Reset()
+        {
+            ListPlace.Clear();
+            ListGroup.Clear();
+        }
+
+        public void AddGroup(DungeonGroup Group)
+        {
+            ListGroup.Add(Group);
+        }
+
+        // The group the character goes through a dungeon with, or null.
+        public DungeonGroup GetGroupOf(PlayerCharacter Body)
+        {
+            foreach (DungeonGroup VisitingGroup in ListGroup)
+            {
+                if (VisitingGroup.Contains(Body))
+                {
+                    return VisitingGroup;
+                }
+            }
+
+            return null;
+        }
+
+        public void Update(double ElapsedSeconds)
+        {
+            for (int G = ListGroup.Count - 1; G >= 0; G--)
+            {
+                if (ListGroup[G].Place != null)
+                {
+                    ListGroup[G].Update(ElapsedSeconds);
+                }
+
+                if (ListGroup[G].Place == null)
+                {
+                    ListGroup.RemoveAt(G);
+                }
+            }
+
+            for (int P = ListPlace.Count - 1; P >= 0; P--)
+            {
+                if (!IsVisited(ListPlace[P]))
+                {
+                    ListPlace[P].Demolish();
+                    ListPlace.RemoveAt(P);
+                }
+            }
+        }
+
+        // The floor as it stands in the world, built if nobody is there yet.
+        public DungeonPlace GetPlaceFor(NavMapGameManager Manager, DungeonFloor Floor)
+        {
+            foreach (DungeonPlace StandingPlace in ListPlace)
+            {
+                if (StandingPlace.Floor == Floor)
+                {
+                    return StandingPlace;
+                }
+            }
+
+            DungeonPlace BuiltPlace = Build(Floor);
+            BuiltPlace.Dwellers.Enter(Manager, BuiltPlace);
+            return BuiltPlace;
+        }
+
+        public DungeonPlace Build(DungeonFloor Floor)
+        {
+            DungeonPlace BuiltPlace = new DungeonPlace(Floor, GetFreeOrigin());
+            // The place comes first: the chunks its rooms load take their ground from it.
+            ListPlace.Add(BuiltPlace);
+            BuiltPlace.Build();
+            return BuiltPlace;
+        }
+
+        // The dungeon at a point of the world, or null.
+        public DungeonPlace GetPlaceAt(Vector2 WorldPoint)
+        {
+            foreach (DungeonPlace BuiltPlace in ListPlace)
+            {
+                if (BuiltPlace.Contains(WorldPoint))
+                {
+                    return BuiltPlace;
+                }
+            }
+
+            return null;
+        }
+
+        // The dungeon the character stands in, or null.
+        public DungeonPlace GetPlaceOf(PlayerCharacter Visitor)
+        {
+            float WorldX;
+            float WorldZ;
+            if (!RideGuide.WorldOf(Visitor, out WorldX, out WorldZ))
+            {
+                return null;
+            }
+
+            return GetPlaceAt(new Vector2(WorldX, WorldZ));
+        }
+
+        // The way of a character of a dungeon to a point of the same floor, in the coordinates of its own chunk. Empty anywhere else.
+        public List<PathSegment> GetWay(PlayerCharacter Walker, MapInfo GoalChunk, Vector3 Goal)
+        {
+            List<PathSegment> ListSegment = new List<PathSegment>();
+            DungeonPlace WalkedPlace = GetPlaceOf(Walker);
+            if (WalkedPlace == null)
+            {
+                return ListSegment;
+            }
+
+            MapInfo Here = Walker.SharedMapContex.CurrentMapInfo;
+            List<Vector3> ListPoint = WalkedPlace.GetWay(ArenaGround.GetWorldPosition(Walker), ArenaGround.GetWorldPosition(GoalChunk, Goal));
+            if (ListPoint.Count == 0)
+            {
+                return ListSegment;
+            }
+
+            PathSegment Way = new PathSegment();
+            foreach (Vector3 WorldPoint in ListPoint)
+            {
+                Way.Polyline.Add(ArenaGround.GetLocalPosition(Walker, WorldPoint));
+            }
+
+            ListSegment.Add(Way);
+            return ListSegment;
+        }
+
+        // Whether a dungeon, or the dark around it, reaches into the chunk.
+        public bool StandsOn(int ChunkX, int ChunkZ, float ChunkSize)
+        {
+            foreach (DungeonPlace BuiltPlace in ListPlace)
+            {
+                if (BuiltPlace.Touches(ChunkX, ChunkZ, ChunkSize))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The weapons left on the floor go with the group that leaves it: each to the one who let go of it, or else to the leader.
+        public void PickUpWeapons(DungeonPlace LeftPlace, PlayerCharacter Leader)
+        {
+            foreach (MapInfo FloorChunk in WorldStream.ByCoord.Values)
+            {
+                if (FloorChunk.ListDroppedWeapon.Count == 0 || !LeftPlace.Touches(FloorChunk.ChunkX, FloorChunk.ChunkZ, WorldStream.Slot.ChunkSize))
+                {
+                    continue;
+                }
+
+                foreach (DroppedWeapon LeftWeapon in new List<DroppedWeapon>(FloorChunk.ListDroppedWeapon))
+                {
+                    PlayerCharacter Bearer = Leader;
+                    if (LeftWeapon.LastHolder != null && GetGroupOf(LeftWeapon.LastHolder) != null)
+                    {
+                        Bearer = LeftWeapon.LastHolder;
+                    }
+
+                    if (Bearer.Inventory.CanCarryAdditionalWeapon(LeftWeapon.Weapon))
+                    {
+                        FloorChunk.RemoveDroppedWeapon(LeftWeapon.Weapon);
+                        Bearer.Combat.Hold(LeftWeapon.Weapon);
+                    }
+                }
+            }
+        }
+
+        // The other rooms of the dungeon the structure is a room of. Light crosses from one to the other, so they are baked together.
+        public List<Structure> GetOtherRooms(Structure Room)
+        {
+            List<Structure> ListOtherRoom = new List<Structure>();
+            foreach (DungeonPlace BuiltPlace in ListPlace)
+            {
+                if (BuiltPlace.ListRoom.Contains(Room))
+                {
+                    ListOtherRoom.AddRange(BuiltPlace.ListRoom);
+                    ListOtherRoom.Remove(Room);
+                }
+            }
+
+            return ListOtherRoom;
+        }
+
+        bool IsVisited(DungeonPlace StandingPlace)
+        {
+            foreach (DungeonGroup VisitingGroup in ListGroup)
+            {
+                if (VisitingGroup.Place == StandingPlace)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        Vector2 GetFreeOrigin()
+        {
+            WorldSlot Slot = WorldStream.Slot;
+            // A whole chunk is left out as well: the map's own edge shares no ground with a dungeon, whatever the size of the chunks.
+            Vector2 FreeOrigin = new Vector2((Slot.ChunkMaxX + 2) * Slot.ChunkSize + EdgeDistance, Slot.ChunkMinZ * Slot.ChunkSize);
+            while (GetPlaceAt(FreeOrigin) != null)
+            {
+                FreeOrigin.X += PlaceSpacing;
+            }
+
+            return FreeOrigin;
+        }
+    }
+}

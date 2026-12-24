@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using FMOD;
 using ProjectEternity.Core;
 using Microsoft.Xna.Framework;
@@ -66,6 +67,10 @@ namespace ProjectEternity.Core.Scene
         private readonly Dictionary<string, LightingGroupSample> DicLightingGroup;
         private readonly Dictionary<SceneAnimation, WorldAnimation> DicPlayingAnimation;
         private readonly Dictionary<string, Timeline> DicDialogueTimelineByType;
+        // What the mods draw on the models of a scene played alone; empty when the scene plays in a game's world.
+        private readonly List<SceneModelPainter> ListModelPainter;
+        // The models of the picture under way whose shadow the painters answer for: they are drawn over the shadows.
+        private readonly HashSet<CinematicStageModel> SetPaintedShadow;
         private SceneDialogue ActiveDialogue;
         private int DialoguePageIndex;
         private int SelectedAnswerIndex;
@@ -183,6 +188,20 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
+        // The page on screen while its dialogue waits for the player; null while none does.
+        public SceneDialoguePage WaitingPage
+        {
+            get
+            {
+                if (!WaitingForConfirm)
+                {
+                    return null;
+                }
+
+                return DialoguePage;
+            }
+        }
+
         // The page whose timeline is playing, and the frame it is on.
         public SceneDialoguePage MovingPage
         {
@@ -254,7 +273,14 @@ namespace ProjectEternity.Core.Scene
                 DicDialogueTimelineByType[OwnedTimeline.Key] = OwnedTimeline.Value;
             }
 
-            ListStage.Add(new CinematicStage(Scene, string.Empty, Device, Content, DicDialogueTimelineByType, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, World, ListLentCharacter, Library));
+            ListModelPainter = new List<SceneModelPainter>();
+            SetPaintedShadow = new HashSet<CinematicStageModel>();
+            if (World == null)
+            {
+                LoadModelPainters();
+            }
+
+            ListStage.Add(new CinematicStage(Scene, string.Empty, Device, Content, DicDialogueTimelineByType, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, World, ListLentCharacter, Library, ListModelPainter));
             ShownScene = ListStage[0].JoinedScene;
             Audio.LoadSounds(Scene);
             for (int S = 0; S < ListStage.Count; S++)
@@ -273,6 +299,14 @@ namespace ProjectEternity.Core.Scene
             PrepareStagePicture();
             SetStage(ListStage[0]);
             Stage.StartFromWorld();
+        }
+
+        private void LoadModelPainters()
+        {
+            foreach (Assembly ActiveAssembly in ReflectionHelper.GetPluginAssemblies("Timelines", SearchOption.AllDirectories))
+            {
+                ListModelPainter.AddRange(ReflectionHelper.GetObjectsFromBaseTypes<SceneModelPainter>(typeof(SceneModelPainter), ActiveAssembly.GetTypes(), this, Device));
+            }
         }
 
         private void PrepareStagePicture()
@@ -306,7 +340,7 @@ namespace ProjectEternity.Core.Scene
         {
             CinematicScene ChainedScene = new CinematicScene(GetContentPath(ScenePath));
             Audio.LoadSounds(ChainedScene);
-            return new CinematicStage(ChainedScene, ScenePath, Device, Content, DicDialogueTimelineByType, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, World, ListLentCharacter, Library);
+            return new CinematicStage(ChainedScene, ScenePath, Device, Content, DicDialogueTimelineByType, StoryPlayerModelPath, StoryPlayerPortraitAnimationPath, World, ListLentCharacter, Library, ListModelPainter);
         }
 
         private CinematicStage GetLoadedStage(string ScenePath)
@@ -1559,6 +1593,12 @@ namespace ProjectEternity.Core.Scene
                 FarPlane = World.FarPlane;
             }
 
+            foreach (SceneModelPainter ModelPainter in ListModelPainter)
+            {
+                NearPlane = ModelPainter.GetNearPlane(NearPlane);
+                FarPlane = ModelPainter.GetFarPlane(FarPlane);
+            }
+
             View = Matrix.CreateLookAt(Eye, LookAt, CameraUp);
             Projection = Matrix.CreatePerspectiveFieldOfView(MathHelper.ToRadians(Math.Clamp(CameraPose.FieldOfView, 10, 120)), Canvas.Width / (float)Canvas.Height, NearPlane, FarPlane);
         }
@@ -1606,7 +1646,8 @@ namespace ProjectEternity.Core.Scene
 
         /// <summary>
         /// The name of the model or animation seen at a point of the canvas; empty when there is none.
-        /// Every object is drawn on that single pixel with a shared depth, so the last one to change it is the one in front.
+        /// Every object is drawn on that single pixel with a shared depth, so the last one to change it is the one in front. A character the world lent is drawn by the
+        /// world and is never found.
         /// </summary>
         public string GetObjectAt(Rectangle Canvas, Vector2 CanvasPoint)
         {
@@ -1636,6 +1677,11 @@ namespace ProjectEternity.Core.Scene
 
             foreach (CinematicStageModel StageObject in Stage.ListStageModel)
             {
+                if (StageObject.WorldCharacter != null)
+                {
+                    continue;
+                }
+
                 DrawModel(StageObject, Frame, View, PixelProjection, false, false);
                 if (TakeDrawnPixel(PixelTarget))
                 {
@@ -2065,6 +2111,11 @@ namespace ProjectEternity.Core.Scene
                 World.Draw(g, View, Projection, ListLentCharacter);
             }
 
+            foreach (SceneModelPainter ModelPainter in ListModelPainter)
+            {
+                ModelPainter.DrawBackground(ModelEffect, View, Projection, GetStoryFrame(SampleFrame));
+            }
+
             bool SceneFogEnabled = Scene.Fog.Enabled && Scene.Fog.HasValidDistances();
             if (SceneFogEnabled)
             {
@@ -2079,7 +2130,8 @@ namespace ProjectEternity.Core.Scene
                 ModelDrawBatch.Begin(View, Projection, ActiveTransparency.TransparencyMode);
             }
 
-            bool HasShadows = Scene.ListShadow.Count > 0;
+            AddPaintedShadows(SampleFrame);
+            bool HasShadows = Scene.ListShadow.Count > 0 || SetPaintedShadow.Count > 0;
             if (HasShadows)
             {
                 AddShadows(SampleFrame);
@@ -2102,6 +2154,7 @@ namespace ProjectEternity.Core.Scene
             if (HasShadows && ActiveTransparency == null)
             {
                 ShadowVolumes.Draw(View, Projection);
+                DrawPaintedShadows(View, Projection, SampleFrame);
                 foreach (CinematicStageModel VisibleModel in Stage.ListStageModel)
                 {
                     if (VisibleModel.WorldCharacter == null && IsDrawnOverShadows(VisibleModel, SampleFrame))
@@ -2119,12 +2172,70 @@ namespace ProjectEternity.Core.Scene
                 {
                     ModelDrawBatch.DrawGround();
                     ShadowVolumes.Draw(View, Projection);
+                    DrawPaintedShadows(View, Projection, SampleFrame);
                 }
 
                 ModelDrawBatch.Draw();
+                foreach (CinematicStageModel VisibleModel in Stage.ListStageModel)
+                {
+                    float Opacity = GetModelOpacity(VisibleModel, SampleFrame, 0);
+                    if (VisibleModel.WorldCharacter == null && Opacity != 0)
+                    {
+                        ModelEffect.FogEnabled = SceneFogEnabled && ModelReceivesFog(VisibleModel.Placement.Name, SampleFrame);
+                        DrawOverModel(VisibleModel, SampleFrame, View, Projection, GetModelWorld(VisibleModel, SampleFrame, 0), Opacity);
+                    }
+                }
+            }
+
+            foreach (SceneModelPainter ModelPainter in ListModelPainter)
+            {
+                ModelPainter.DrawForeground(ModelEffect, View, Projection, GetStoryFrame(SampleFrame));
             }
 
             DrawStageAnimations(View, Projection, SampleFrame, null, ActiveTransparency != null);
+        }
+
+        /// <summary>
+        /// Has the painters ready the shadows they cast.
+        /// </summary>
+        private void AddPaintedShadows(float SampleFrame)
+        {
+            SetPaintedShadow.Clear();
+            if (ListModelPainter.Count == 0)
+            {
+                return;
+            }
+
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.WorldCharacter != null || GetModelOpacity(StageObject, SampleFrame, 0) == 0)
+                {
+                    continue;
+                }
+
+                DrawModelClip(StageObject, SampleFrame);
+                Matrix World = GetModelWorld(StageObject, SampleFrame, 0);
+                foreach (SceneModelPainter ModelPainter in ListModelPainter)
+                {
+                    if (ModelPainter.AddShadow(StageObject.Placement.Name, StageObject.DrawnModel, World, GetStoryFrame(SampleFrame)))
+                    {
+                        SetPaintedShadow.Add(StageObject);
+                    }
+                }
+            }
+        }
+
+        private void DrawPaintedShadows(Matrix View, Matrix Projection, float SampleFrame)
+        {
+            if (SetPaintedShadow.Count == 0)
+            {
+                return;
+            }
+
+            foreach (SceneModelPainter ModelPainter in ListModelPainter)
+            {
+                ModelPainter.DrawShadows(View, Projection, GetStoryFrame(SampleFrame));
+            }
         }
 
         private void PlaceWorldCharacter(CinematicStageModel StageObject, float SampleFrame)
@@ -2136,6 +2247,8 @@ namespace ProjectEternity.Core.Scene
             LentCharacter.Rotation = Stage.Motion.GetObjectRotation(ObjectName, StageObject.StartRotation, StoryFrame);
             LentCharacter.Scale = Stage.Motion.GetObjectScale(ObjectName, StageObject.StartScale, StoryFrame);
             LentCharacter.Opacity = GetModelOpacity(StageObject, SampleFrame, 0);
+            LentCharacter.MouthShape = GetMouthShape(StageObject, SampleFrame);
+            LentCharacter.Expression = GetExpression(StageObject, SampleFrame);
         }
 
         /// <summary>
@@ -2443,7 +2556,7 @@ namespace ProjectEternity.Core.Scene
             CinematicStageModel Holder = StageObject;
             for (int P = 0; P <= Stage.ListStageModel.Count && Holder != null; P++)
             {
-                if (GetShadowCue(Holder.Placement.Name, Frame) != null)
+                if (SetPaintedShadow.Contains(Holder) || GetShadowCue(Holder.Placement.Name, Frame) != null)
                 {
                     return true;
                 }
@@ -2461,8 +2574,8 @@ namespace ProjectEternity.Core.Scene
             {
                 SceneShadow ShadowCue = GetShadowCue(StageObject.Placement.Name, SampleFrame);
                 float Opacity = GetModelOpacity(StageObject, SampleFrame, 0);
-                // The world gives the characters it lent their shadows.
-                if (ShadowCue == null || Opacity == 0 || StageObject.WorldCharacter != null)
+                // The world gives the characters it lent their shadows, and the painters those they cast.
+                if (ShadowCue == null || Opacity == 0 || StageObject.WorldCharacter != null || SetPaintedShadow.Contains(StageObject))
                 {
                     continue;
                 }
@@ -2504,13 +2617,18 @@ namespace ProjectEternity.Core.Scene
             ApplyModelMaterials(StageObject, SampleFrame);
             DrawModelClip(StageObject, SampleFrame);
             StageObject.DrawnModel.SetTextureSeconds(IdleSeconds);
+            Matrix World = GetModelWorld(StageObject, SampleFrame, 0);
             SceneLighting Lighting = GetGroupLighting(Placement.LightingGroup, SampleFrame);
+            foreach (SceneModelPainter ModelPainter in ListModelPainter)
+            {
+                Lighting = ModelPainter.GetLighting(Placement.Name, Lighting, World, GetStoryFrame(SampleFrame));
+            }
+
             if (StageObject.DrawnModel.Lighting != Lighting)
             {
                 StageObject.DrawnModel.Lighting = Lighting;
             }
 
-            Matrix World = GetModelWorld(StageObject, SampleFrame, 0);
             if (UseModelDrawBatch)
             {
                 ModelDrawBatch.Add(StageObject.DrawnModel, ModelEffect, World, Opacity, OverShadows);
@@ -2518,6 +2636,16 @@ namespace ProjectEternity.Core.Scene
             else
             {
                 StageObject.DrawnModel.Draw(Device, new GameTime(), ModelEffect, View, Projection, World, Opacity);
+                DrawOverModel(StageObject, SampleFrame, View, Projection, World, Opacity);
+            }
+        }
+
+        private void DrawOverModel(CinematicStageModel StageObject, float SampleFrame, Matrix View, Matrix Projection, Matrix World, float Opacity)
+        {
+            foreach (SceneModelPainter ModelPainter in ListModelPainter)
+            {
+                ModelPainter.DrawOverModel(StageObject.Placement.Name, StageObject.DrawnModel, StageObject.DicMaterialSample, ModelEffect, View, Projection, World, Opacity,
+                    GetStoryFrame(SampleFrame));
             }
         }
 
@@ -2786,6 +2914,11 @@ namespace ProjectEternity.Core.Scene
         private void ApplyModelMaterials(CinematicStageModel StageObject, float Frame)
         {
             StageObject.DicTextureByMaterial.Clear();
+            foreach (SceneModelPainter ModelPainter in ListModelPainter)
+            {
+                ModelPainter.Paint(StageObject.Placement.Name, StageObject.ListMaterialName, GetStoryFrame(Frame), DialoguePageFrames, StageObject.DicTextureByMaterial);
+            }
+
             bool HasTexture = Stage.ListTexture.Count > 0 || StageObject.ListMouthTexture.Count > 0;
             if (!HasTexture && Scene.ListOpacity.Count == 0 && Scene.ListMaterialUv.Count == 0 && StageObject.DicMaterialSample.Count == 0)
             {
@@ -2793,7 +2926,7 @@ namespace ProjectEternity.Core.Scene
             }
 
             float StoryFrame = GetStoryFrame(Frame);
-            bool MouthOpen = StageObject.ListMouthTexture.Count > 0 && IsMouthOpen(StageObject.Placement.Name, Frame);
+            bool MouthOpen = StageObject.ListMouthTexture.Count > 0 && IsMouthOpen(StageObject, Frame);
             bool MaterialSamplesChanged = false;
             for (int M = 0; M < StageObject.ListMaterialName.Count; M++)
             {
@@ -2843,7 +2976,7 @@ namespace ProjectEternity.Core.Scene
 
                     if (ReplacementTexture != null)
                     {
-                        StageObject.DicTextureByMaterial.Add(M, ReplacementTexture);
+                        StageObject.DicTextureByMaterial[M] = ReplacementTexture;
                     }
                 }
             }
@@ -2857,8 +2990,9 @@ namespace ProjectEternity.Core.Scene
         /// <summary>
         /// Whether the mouth of a model is open: as its keys say where the timeline has some, otherwise with the line it is saying.
         /// </summary>
-        private bool IsMouthOpen(string ModelName, float Frame)
+        private bool IsMouthOpen(CinematicStageModel StageObject, float Frame)
         {
+            string ModelName = StageObject.Placement.Name;
             if (PageMotion != null)
             {
                 SceneMouthKey PageKey = PageMotion.Timeline.GetMouthKey(ModelName, PageMotionFrames);
@@ -2883,7 +3017,91 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            return ActiveDialogue != null && Scene.ModelSaysPage(ModelName, DialoguePage) && IsLineMouthOpen();
+            return SaysLine(StageObject) && IsLineMouthOpen();
+        }
+
+        /// <summary>
+        /// Whether a model says the line on screen.
+        /// </summary>
+        private bool SaysLine(CinematicStageModel StageObject)
+        {
+            return ActiveDialogue != null && SaysPage(StageObject, DialoguePage);
+        }
+
+        /// <summary>
+        /// Whether a model is the speaker of a page. A character of the game world is known by the names the game gives it too.
+        /// </summary>
+        private bool SaysPage(CinematicStageModel StageObject, SceneDialoguePage Page)
+        {
+            CinematicWorldCharacter LentCharacter = StageObject.WorldCharacter;
+            string LineSpeakerName = Page.GetSpeakerName(StoryPlayerName);
+            bool IsNamed = LentCharacter != null && (LentCharacter.Name == LineSpeakerName || LentCharacter.SpeakerName == LineSpeakerName);
+            // A line without a name is told by no one.
+            if (IsNamed && !string.IsNullOrEmpty(LineSpeakerName))
+            {
+                return true;
+            }
+
+            return Scene.ModelSaysPage(StageObject.Placement.Name, Page);
+        }
+
+        /// <summary>
+        /// The face of a model: that of the last page it said, kept until it says another one.
+        /// </summary>
+        private SceneDialoguePage.Expressions GetExpression(CinematicStageModel StageObject, float Frame)
+        {
+            SceneDialoguePage.Expressions LastExpression = SceneDialoguePage.Expressions.Neutral;
+            int LastDialogueFrame = 0;
+            foreach (SceneDialogue SpokenDialogue in Scene.ListDialogue)
+            {
+                if (SpokenDialogue.Frame > Frame || SpokenDialogue.Frame < LastDialogueFrame)
+                {
+                    continue;
+                }
+
+                int ShownPageCount = SpokenDialogue.ListPage.Count;
+                if (SpokenDialogue == ActiveDialogue)
+                {
+                    ShownPageCount = DialoguePageIndex + 1;
+                }
+
+                for (int P = 0; P < ShownPageCount; P++)
+                {
+                    if (SaysPage(StageObject, SpokenDialogue.ListPage[P]))
+                    {
+                        LastExpression = SpokenDialogue.ListPage[P].Expression;
+                        LastDialogueFrame = SpokenDialogue.Frame;
+                    }
+                }
+            }
+
+            return LastExpression;
+        }
+
+        /// <summary>
+        /// The shape of the mouth of a model, for a face that has one for each vowel: a line without a voice shows the vowels of its text.
+        /// </summary>
+        private VoiceMouthMovement.MouthShapes GetMouthShape(CinematicStageModel StageObject, float Frame)
+        {
+            if (!IsMouthOpen(StageObject, Frame))
+            {
+                return VoiceMouthMovement.MouthShapes.AtRest;
+            }
+
+            if (SaysLine(StageObject) && Audio.GetMouthMovement(DialoguePage.VoicePath) == null)
+            {
+                return TextMouthMovement.GetWordShape(DialoguePage.Text, GetSaidCharacterCount());
+            }
+
+            return VoiceMouthMovement.MouthShapes.Open;
+        }
+
+        /// <summary>
+        /// The characters of the line on screen that had appeared when its mouth last opened or closed.
+        /// </summary>
+        private int GetSaidCharacterCount()
+        {
+            return GetVisibleCharacterCount(Math.Floor(DialogueRevealFrames / TextMouthFrames) * TextMouthFrames);
         }
 
         /// <summary>
@@ -2894,7 +3112,7 @@ namespace ProjectEternity.Core.Scene
             VoiceMouthMovement MouthMovement = Audio.GetMouthMovement(DialoguePage.VoicePath);
             if (MouthMovement != null)
             {
-                int VoiceFrame = Convert.ToInt32(Math.Floor(DialoguePageFrames)) - DialoguePage.VoiceDelay;
+                int VoiceFrame = GetVoiceFrame();
                 return VoiceFrame >= 0 && VoiceFrame < MouthMovement.ArrayOpenFrame.Length && MouthMovement.ArrayOpenFrame[VoiceFrame];
             }
 
@@ -2905,8 +3123,32 @@ namespace ProjectEternity.Core.Scene
             }
 
             // The mouth doesn't open on punctuation, so a line of dots stays silent.
-            int VisibleCharacterCount = GetVisibleCharacterCount(MouthMove * TextMouthFrames);
-            return VisibleCharacterCount > 0 && !char.IsPunctuation(DialoguePage.Text[VisibleCharacterCount - 1]);
+            int SaidCharacterCount = GetSaidCharacterCount();
+            return SaidCharacterCount > 0 && !char.IsPunctuation(DialoguePage.Text[SaidCharacterCount - 1]);
+        }
+
+        private int GetVoiceFrame()
+        {
+            return Convert.ToInt32(Math.Floor(DialoguePageFrames)) - DialoguePage.VoiceDelay;
+        }
+
+        /// <summary>
+        /// The shape the voice of the line on screen gives to the mouth of its speaker; at rest when nothing is heard.
+        /// </summary>
+        public VoiceMouthMovement.MouthShapes GetVoiceMouthShape()
+        {
+            if (ActiveDialogue == null)
+            {
+                return VoiceMouthMovement.MouthShapes.AtRest;
+            }
+
+            VoiceMouthMovement MouthMovement = Audio.GetMouthMovement(DialoguePage.VoicePath);
+            if (MouthMovement == null)
+            {
+                return VoiceMouthMovement.MouthShapes.AtRest;
+            }
+
+            return MouthMovement.GetMouthShape(GetVoiceFrame());
         }
 
         /// <summary>
@@ -3253,6 +3495,11 @@ namespace ProjectEternity.Core.Scene
             foreach (CinematicStage LoadedStage in ListStage)
             {
                 LoadedStage.Dispose();
+            }
+
+            foreach (SceneModelPainter ModelPainter in ListModelPainter)
+            {
+                ModelPainter.Dispose();
             }
 
             Audio.ReleaseSounds();

@@ -105,6 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Holds;
         }
 
+        // How much of its Speed a flight in the direction spends. The part of it that climbs costs as much again, as difficult terrain.
         public float GetFlightDistanceCost(Vector3 Direction)
         {
             float Distance = Direction.Length();
@@ -115,7 +116,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Direction.Z > .01f)
             {
-                return Distance * 2f;
+                return Distance + Direction.Z;
             }
 
             if (Direction.Z < -.01f && Math.Abs(Direction.X) < .01f && Math.Abs(Direction.Y) < .01f)

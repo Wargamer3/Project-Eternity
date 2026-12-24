@@ -49,6 +49,55 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return EstimatedEnchantGoldValue;
         }
 
+        public static long GetLandEnchantValueForAI(SorcererStreetMap Map, Player StoppingPlayer, Enchant LandEnchant)
+        {
+            long EnchantValue = 0;
+            foreach (BaseSkillActivation LandActivation in LandEnchant.Skill.CurrentSkillLevel.ListActivation)
+            {
+                foreach (BaseEffect LandEffect in LandActivation.ListEffect)
+                {
+                    EnchantValue += GetStopEffectValueForAI(Map, StoppingPlayer, LandEffect);
+                }
+            }
+
+            return EnchantValue;
+        }
+
+        private static long GetStopEffectValueForAI(SorcererStreetMap Map, Player StoppingPlayer, BaseEffect StopEffect)
+        {
+            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
+            AIEffectPreview OuterPreview = Params.AIEffectPreview;
+            SpellActivationContext OuterSpellContext = Params.GlobalContext.SpellContext;
+            SpellActivationContext StopContext = new SpellActivationContext(StoppingPlayer);
+            AISpellResourcesEstimates StopEstimates = new AISpellResourcesEstimates(Params, StopContext);
+            Params.AIEffectPreview = new AIEffectPreview(StopContext)
+            {
+                ResourceEstimates = StopEstimates,
+            };
+            Params.GlobalContext.SpellContext = StopContext;
+            StopEffect.PreviewForAI();
+            Params.AIEffectPreview = OuterPreview;
+            Params.GlobalContext.SpellContext = OuterSpellContext;
+            return StopEstimates.EstimatedGoldValue;
+        }
+
+        /// <summary>
+        /// Value for the spell user of an effect that waits on a land for the first player who stops there.
+        /// </summary>
+        public static long GetWaitingEffectValueForAI(SorcererStreetMap Map, AIEffectPreview Preview, BaseEffect StopEffect)
+        {
+            decimal ExpectedGoldValue = 0;
+            foreach (Player StoppingPlayer in Map.ListPlayer)
+            {
+                SpellActivationContext StoppingPlayerContext = new SpellActivationContext(Preview.SpellContext);
+                StoppingPlayerContext.Target = StoppingPlayer;
+                long GoldEstimate = GetTargetGoldEstimateForSpellUser(StoppingPlayerContext, GetStopEffectValueForAI(Map, StoppingPlayer, StopEffect));
+                ExpectedGoldValue += GoldEstimate * Preview.GetMovementForecastForAI(Map, StoppingPlayer).GetStopChance(Preview.SpellContext.Terrain);
+            }
+
+            return decimal.ToInt64(decimal.Truncate(ExpectedGoldValue));
+        }
+
         public static long GetNextLapBonus(SorcererStreetMap Map, Player Owner)
         {
             return ActionPanelCastlePhase.GetLapBonus(Map, Owner, Owner.CompletedLaps + 1, out _, out _, out _);

@@ -42,6 +42,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             TerrainSorcererStreet DestinationTerrain = Map.GetTerrain(Map.ListPlayer[PlayerIndex].GamePiece.Position);
+            if (DestinationTerrain.Enchant != null)
+            {
+                EnchantHelper.ActivateLandEnchant(Map, DestinationTerrain, PlayerIndex);
+                return;
+            }
+
             Landed = true;
             RemoveFromPanelList(this);
             DestinationTerrain.OnReached(Map, PlayerIndex, 0);

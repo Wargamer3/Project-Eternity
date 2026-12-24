@@ -268,6 +268,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public DungeonMonsterTextures(GraphicsDevice g, CharacterModel Model, Dictionary<string, MonsterPicture> DicPictureByName,
             List<MonsterTextureGroup> ListGroup)
+            : this(g, Model.ArrayMaterialName, DicPictureByName, ListGroup)
+        {
+        }
+
+        /// <summary>
+        /// The same for any model whose materials have these names, in their order.
+        /// </summary>
+        public DungeonMonsterTextures(GraphicsDevice g, string[] ArrayMaterialName, Dictionary<string, MonsterPicture> DicPictureByName,
+            List<MonsterTextureGroup> ListGroup)
         {
             this.g = g;
             this.DicPictureByName = DicPictureByName;
@@ -286,7 +295,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         continue;
                     }
 
-                    List<int> ListMaterialIndex = Model.GetPictureMaterials(Name);
+                    List<int> ListMaterialIndex = CharacterModel.GetPictureMaterials(ArrayMaterialName, Name);
                     if (ListMaterialIndex.Count > 0)
                     {
                         ListCanvas.Add(new MonsterTextureCanvas(Name, BasePicture, ListMaterialIndex));

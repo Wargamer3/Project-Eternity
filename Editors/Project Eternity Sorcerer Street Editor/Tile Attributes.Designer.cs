@@ -40,29 +40,6 @@
             // 
             this.cboTerrainType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cboTerrainType.FormattingEnabled = true;
-            this.cboTerrainType.Items.AddRange(new object[] {
-            "Not Assigned",
-            "Castle",
-            "Fire",
-            "Water",
-            "Earth",
-            "Air",
-            "Neutral",
-            "Morph",
-            "Multi-Element",
-            "East Tower",
-            "West Tower",
-            "South Tower",
-            "North Tower",
-            "Shrine",
-            "Fortune Teller",
-            "Warp",
-            "Bridge",
-            "Temple",
-            "Fountain",
-            "Forced Warp Circle",
-            "Light Shrine",
-            "Dark Shrine"});
             this.cboTerrainType.Location = new System.Drawing.Point(12, 47);
             this.cboTerrainType.Name = "cboTerrainType";
             this.cboTerrainType.Size = new System.Drawing.Size(121, 21);

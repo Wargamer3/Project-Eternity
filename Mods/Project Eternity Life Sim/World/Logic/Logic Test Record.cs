@@ -4,12 +4,14 @@ using ProjectEternity.GameScreens.BattleMapScreen;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // What a test run of the logic in the world editor changed, kept so that stopping the run puts the world back: the doors the
-    // actions swung, the global weather, the characters they sent, the variables and whether World start had fired.
+    // actions swung, the global weather, the characters they sent, the variables of the world, the stories of the players' characters and
+    // whether World start had fired.
     public sealed class LogicTestRecord
     {
         readonly List<LogicDoorState> ListDoorState;
         readonly List<LogicErrand> ListErrand;
-        readonly Dictionary<string, int> DicKeptValueByVariable;
+        readonly Dictionary<PlayerCharacter, CharacterStory> DicKeptStoryByCharacter;
+        public readonly Dictionary<string, int> DicKeptValueByVariable;
         public readonly bool KeptStarted;
         bool HasWeather;
         TimePeriod KeptOverride;
@@ -18,6 +20,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListDoorState = new List<LogicDoorState>();
             ListErrand = new List<LogicErrand>();
+            DicKeptStoryByCharacter = new Dictionary<PlayerCharacter, CharacterStory>();
             DicKeptValueByVariable = new Dictionary<string, int>(DicValueByVariable);
             KeptStarted = Started;
             HasWeather = false;
@@ -42,6 +45,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 HasWeather = true;
                 KeptOverride = Override;
+            }
+        }
+
+        public void KeepStory(PlayerCharacter StoryCharacter)
+        {
+            if (!DicKeptStoryByCharacter.ContainsKey(StoryCharacter))
+            {
+                DicKeptStoryByCharacter.Add(StoryCharacter, new CharacterStory(StoryCharacter.Story));
             }
         }
 
@@ -84,6 +95,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Logic.Manager.Clock.Weather.Override = KeptOverride;
                 SkyFade.Reset();
+            }
+            foreach (KeyValuePair<PlayerCharacter, CharacterStory> KeptStory in DicKeptStoryByCharacter)
+            {
+                KeptStory.Key.Story.Restore(KeptStory.Value);
             }
             Logic.DicValueByVariable.Clear();
             foreach (KeyValuePair<string, int> KeptVariable in DicKeptValueByVariable)

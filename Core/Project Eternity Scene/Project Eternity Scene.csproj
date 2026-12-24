@@ -38,6 +38,7 @@
     <Compile Include="Scene World Model.cs" />
     <Compile Include="Scene Motion.cs" />
     <Compile Include="Scene Motion Segment.cs" />
+    <Compile Include="Scene Dialogue Expression.cs" />
     <Compile Include="Scene Dialogue Motion.cs" />
     <Compile Include="Scene Moving Key.cs" />
     <Compile Include="Scene Key Easing.cs" />
@@ -47,9 +48,9 @@
     <Compile Include="Scene Mouth Texture.cs" />
     <Compile Include="Scene Mouth Key.cs" />
     <Compile Include="Voice Mouth Movement.cs" />
+    <Compile Include="Text Mouth Movement.cs" />
     <Compile Include="Scene Clip Timing.cs" />
     <Compile Include="Scene Shadow.cs" />
-    <Compile Include="Scene Section.cs" />
     <Compile Include="Scene Camera Roll.cs" />
     <Compile Include="Scene Camera Follow.cs" />
     <Compile Include="Scene Camera Focus.cs" />
@@ -58,6 +59,7 @@
     <Compile Include="Scene Color Filter.cs" />
     <Compile Include="Scene Color Grade.cs" />
     <Compile Include="Scene Gesture.cs" />
+    <Compile Include="Scene Model Painter.cs" />
     <Compile Include="Scene Answer Condition Scene.cs" />
     <Compile Include="Scene Given Answer.cs" />
     <Compile Include="Scene Answer.cs" />
@@ -72,6 +74,13 @@
     <Compile Include="Scene Compute Pass.cs" />
     <Compile Include="Scene Stage Picture.cs" />
     <Compile Include="Scene Camera Pose.cs" />
+    <Compile Include="Scene Snapshot.cs" />
+    <Compile Include="Scene View Request.cs" />
+    <Compile Include="Scene View Answer.cs" />
+    <Compile Include="Scene View Cast.cs" />
+    <Compile Include="Scene View Character.cs" />
+    <Compile Include="Scene View Picture.cs" />
+    <Compile Include="Scene View Reply.cs" />
     <Compile Include="Cinematic Audio.cs" />
     <Compile Include="Cinematic Scene Cues.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

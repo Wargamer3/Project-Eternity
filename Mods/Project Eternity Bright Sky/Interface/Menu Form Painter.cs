@@ -251,7 +251,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int Alignment = ActivePart.Info;
             if (ActivePart.Kind == MenuFormPart.PartKinds.Number2)
             {
+                // SetMenuDrawNumberKeta: zeros up to the part's count of digits.
                 Padding = ActivePart.Info;
+                DigitCount = Math.Max(DigitCount, Padding);
                 Alignment = 0;
             }
 

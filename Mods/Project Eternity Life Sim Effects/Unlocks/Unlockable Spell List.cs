@@ -4,7 +4,8 @@ using System.ComponentModel;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Adds spells to a named list that spell slots can be kept for, such as the curriculum of an arcane school or the heal spell of a healing font.
+    // Adds spells to a named list: one that spell slots can be kept for, such as the curriculum of an arcane school or the heal spell of a healing font,
+    // or the spell list of the source of spells the list is named after.
     public class UnlockableSpellList : UnlcokableItemType
     {
         public const string UnlockableTypeName = "Spell List";
@@ -44,7 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Spell List")]
-        [Description("Name of the list, such as Curriculum. Spell Slots unlockables with this name hold only its spells.")]
+        [Description("Name of the list, such as Curriculum. Spell Slots unlockables with this name hold only its spells. The name of a source, such as Cleric Spellcasting, adds the spells to its spell list.")]
         [DefaultValue("")]
         public string SpellListName
         {

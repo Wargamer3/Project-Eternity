@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const int PersistentTurns = 2;
         // Each point of an attack bonus turns a miss into a hit or a hit into a critical hit once in 10 rolls, about.
         private const double DamagePerAttackBonus = .1;
+        // The Strikes of a turn spent on Strikes alone.
+        private const int StrikesPerTurn = 3;
 
         // The average damage the spell adds to two Strikes that hit in one turn, the first of the round and a later one. 0 when such a spell acts on them already.
         // PreviewSpell: the spell as its cast was just prepared, not cast.
@@ -21,6 +23,85 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             double AddedDamage = GetAIAddedDamage(Fight, PreviewSpell, Striker, Attack, StruckCreature, true) + GetAIAddedDamage(Fight, PreviewSpell, Striker, Attack, StruckCreature, false);
             return Convert.ToInt32(AddedDamage);
+        }
+
+        // The average damage the spell adds to the Strike it has its user make, when it hits.
+        public static int GetAIMadeStrikeAddedDamage(Skirmish Fight, SpellStrike MadeStrike, PlayerCharacter Striker, Weapon Attack, PlayerCharacter StruckCreature)
+        {
+            StrikeRoll UsualRoll = CreateAIRoll(Striker, Attack, true);
+            StrikeRoll SpellRoll = CreateAIRoll(Striker, Attack, true);
+            SpellRoll.MakingSpell = MadeStrike.MakingSpell;
+            if (MadeStrike.Rules.UsesSpellAttack)
+            {
+                SpellRoll.MakeSpellAttack(MadeStrike.SpellAttackBonus, MadeStrike.SpellcastingModifier);
+            }
+
+            PlayAIMoment(Fight, null, StruckCreature, UsualRoll, LifeSimRequirement.BeforeStrikeRollRequirementName);
+            PlayAIMoment(Fight, null, StruckCreature, UsualRoll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
+            PlayAIMoment(Fight, MadeStrike.MakingSpell, StruckCreature, SpellRoll, LifeSimRequirement.BeforeStrikeRollRequirementName);
+            PlayAIMoment(Fight, MadeStrike.MakingSpell, StruckCreature, SpellRoll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
+            return Convert.ToInt32(GetAverageDamage(SpellRoll) - GetAverageDamage(UsualRoll));
+        }
+
+        // The average damage the Strikes of a turn gain against a foe the striker marks with the spell, as a prey: what its features do against such a target counts. 0 when it
+        // is marked already.
+        public static int GetAIMarkTurnDamage(Skirmish Fight, ActiveSpell PreviewSpell, PlayerCharacter Striker, Weapon Attack, PlayerCharacter MarkedFoe)
+        {
+            double AddedDamage = 0;
+            for (int S = 0; S < StrikesPerTurn; S++)
+            {
+                AddedDamage += GetAIMarkedStrikeValue(Fight, PreviewSpell, Striker, Attack, MarkedFoe, S) - GetAIMarkedStrikeValue(Fight, null, Striker, Attack, MarkedFoe, S);
+            }
+
+            return Convert.ToInt32(AddedDamage);
+        }
+
+        // The average damage the Strikes of a turn of the creature gain against a foe when another creature shares one of its lasting casts with it, as its prey. 0 when it
+        // shares it already.
+        public static int GetAISharedTurnDamage(Skirmish Fight, CastShare GivenShare, PlayerCharacter Striker, Weapon Attack, PlayerCharacter MarkedFoe)
+        {
+            foreach (CastShare ActiveShare in Striker.ActiveSpells.GetCastShares())
+            {
+                if (ActiveShare.CastUser == GivenShare.CastUser && ActiveShare.SpellPath == GivenShare.SpellPath)
+                {
+                    return 0;
+                }
+            }
+
+            double UsualDamage = 0;
+            for (int S = 0; S < StrikesPerTurn; S++)
+            {
+                UsualDamage += GetAIMarkedStrikeValue(Fight, null, Striker, Attack, MarkedFoe, S);
+            }
+
+            Striker.ActiveSpells.AddCastShare(GivenShare);
+            double SharedDamage = 0;
+            for (int S = 0; S < StrikesPerTurn; S++)
+            {
+                SharedDamage += GetAIMarkedStrikeValue(Fight, null, Striker, Attack, MarkedFoe, S);
+            }
+
+            Striker.ActiveSpells.RemoveCastShare(GivenShare);
+            return Convert.ToInt32(SharedDamage - UsualDamage);
+        }
+
+        // What a Strike of the turn that hits is worth with its penalties, after the Strikes made and hit before it. MarkingSpell: null for the foe as it is now.
+        private static double GetAIMarkedStrikeValue(Skirmish Fight, ActiveSpell MarkingSpell, PlayerCharacter Striker, Weapon Attack, PlayerCharacter MarkedFoe, int StrikesMade)
+        {
+            float Distance = CombatFrame.Distance(Striker, MarkedFoe);
+            StrikeRoll Roll = PracticeMath.Prepare(Striker, Attack, StrikesMade, StrikesMade, false, Distance);
+            Roll.Attacker = Striker;
+            Roll.AIPreviewedSpell = MarkingSpell;
+            Roll.EarlierHitsOnTarget = StrikesMade;
+            FightRoll.PlayStrikeMoment(Fight, MarkedFoe, Roll, LifeSimRequirement.BeforeStrikeRollRequirementName);
+            FightRoll.PlayStrikeMoment(Fight, MarkedFoe, Roll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
+            int Penalty = Roll.UntypedPenalty + Roll.ActionPenalty;
+            if (Attack.WeaponType == Weapon.WeaponTypes.Range)
+            {
+                Penalty += PracticeMath.RangeCircumstancePenalty(Distance, Attack.FarRange / PracticeMath.FeetToMeters, Striker.Combat.FarShot, Roll.LastUnpenalizedIncrement);
+            }
+
+            return GetAverageDamage(Roll) * Math.Max(0.0, 1.0 - Penalty * DamagePerAttackBonus);
         }
 
         // The average damage two Strikes in one turn gain when the spell gives the creature an attack, or a weapon, stronger than the one it uses, which another cast can
@@ -48,6 +129,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Convert.ToInt32(2.0 * (BestValue - UsualValue));
+        }
+
+        // The average damage two Strikes in one turn gain with the strongest attack of the form the spell gives, the only ones the creature can Strike with then. Negative
+        // when its usual attack is stronger, and 0 for a spell without a form.
+        public static int GetAIFormAttackDamage(Skirmish Fight, ActiveSpell PreviewSpell, PlayerCharacter Striker, Weapon UsualAttack, PlayerCharacter StruckCreature)
+        {
+            if (PreviewSpell.Form == null)
+            {
+                return 0;
+            }
+
+            double BestValue = 0;
+            foreach (Weapon FormAttack in Striker.BattleForm.CreateWeapons(PreviewSpell.Form))
+            {
+                BestValue = Math.Max(BestValue, GetAIStrikeValue(Fight, Striker, FormAttack, StruckCreature));
+            }
+
+            return Convert.ToInt32(2.0 * (BestValue - GetAIStrikeValue(Fight, Striker, UsualAttack, StruckCreature)));
         }
 
         // PreviewSpell: null to count only the spells already on the creature.
@@ -142,6 +241,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static double GetAverageDamage(StrikeRoll Roll)
         {
             double AverageDamage = GetAverageDice(Roll.DiceCount, Roll.DiceFaces) + GetAverageDice(Roll.PrecisionDiceCount, Roll.PrecisionFaces);
+            if (Roll.DealsMaximumDamage)
+            {
+                AverageDamage = Roll.DiceCount * Roll.DiceFaces + Roll.PrecisionDiceCount * Roll.PrecisionFaces;
+            }
+
             AverageDamage += Roll.DamageAbility + Roll.FlatBonus + Roll.ExtraDamage + Roll.StatusDamageBonus + Roll.CircumstanceDamageBonus;
             foreach (DamagePacket AddedDamage in Roll.Packets)
             {

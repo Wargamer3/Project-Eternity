@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Windows.Forms;
+using ProjectEternity.Core;
 using ProjectEternity.GameScreens.SorcererStreetScreen;
 
 namespace ProjectEternity.Editors.SorcererStreetMapEditor
@@ -20,6 +21,14 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
         private void ProjectEternitySorcererStreetTerrainsEditor_Load(object sender, EventArgs e)
         {
             TerrainHolder.LoadData();
+            UpdatingTerrainFields = true;
+            foreach (string TilesetPath in Directory.EnumerateFiles(ContentPaths.GetReadPath("Content/Sorcerer Street/Tilesets presets"), "*.pet"))
+            {
+                cbTileset.Items.Add(Path.GetFileNameWithoutExtension(TilesetPath));
+            }
+            cbTileset.SelectedIndex = 0;
+            UpdatingTerrainFields = false;
+
             foreach (string TerrainType in TerrainHolder.ListTerrainType)
             {
                 lsMoveTypes.Items.Add(TerrainType);
@@ -44,6 +53,14 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
         }
 
         private void lsMoveTypes_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            if (!UpdatingTerrainFields)
+            {
+                ShowSelectedTerrainType();
+            }
+        }
+
+        private void cbTileset_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!UpdatingTerrainFields)
             {
@@ -80,7 +97,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
                     txtChangeSound.Text = Cue.SoundPath;
                 }
 
-                foreach (string TileModelPath in TerrainHolder.GetTileModelPaths(TerrainType))
+                foreach (string TileModelPath in TerrainHolder.GetTileModelPaths(cbTileset.Text, TerrainType))
                 {
                     lsTileModels.Items.Add(TileModelPath);
                 }
@@ -176,7 +193,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             if (TileModelPath != null)
             {
                 string TerrainType = TerrainHolder.ListTerrainType[lsMoveTypes.SelectedIndex];
-                TerrainHolder.GetTileModelPaths(TerrainType).Add(TileModelPath);
+                TerrainHolder.GetTileModelPaths(cbTileset.Text, TerrainType).Add(TileModelPath);
                 lsTileModels.Items.Add(TileModelPath);
             }
         }
@@ -190,7 +207,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
             }
 
             string TerrainType = TerrainHolder.ListTerrainType[lsMoveTypes.SelectedIndex];
-            TerrainHolder.GetTileModelPaths(TerrainType).RemoveAt(TileModelIndex);
+            TerrainHolder.GetTileModelPaths(cbTileset.Text, TerrainType).RemoveAt(TileModelIndex);
             lsTileModels.Items.RemoveAt(TileModelIndex);
         }
 

@@ -17,8 +17,10 @@ namespace ProjectEternity.Editors.SceneEditor
     {
         private const string DefaultPreviewPlayerName = "Story Player";
         private const string FreeViewCaption = "Free view";
+        private const string GameCaption = "Show in game";
         private const string NoSelectionCaption = "Select a timeline entry (Ctrl + click or Shift + drag for several)";
         private const int PreviewReloadDelay = 350;
+        private const int FileCheckDelay = 1000;
         private const int DefaultPageLength = 120;
         // Listing the common settings of more entries takes too long.
         private const int MostEntriesWithSettings = 3000;
@@ -43,6 +45,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly PropertyGrid Inspector;
         private readonly Label SelectionTitle;
         private readonly ToolStripStatusLabel PlaybackStatus;
+        private readonly ToolStripStatusLabel GameStatus;
         private readonly Label LengthCaption;
         private readonly NumericUpDown SceneLength;
         private readonly TextBox NextSceneBox;
@@ -60,6 +63,10 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Timer PreviewTimer;
         private readonly Stopwatch PreviewClock;
         private readonly Stopwatch EditClock;
+        private readonly Stopwatch FileClock;
+        // When the file was written as the workbench last read or saved it, and as it last looked at it.
+        private DateTime ReadFileTime;
+        private DateTime SeenFileTime;
         private string PreviewPlayerModelPath;
         private string PreviewPlayerPortraitPath;
         private SceneWorkbenchTimeline SelectedTimeline;
@@ -84,6 +91,9 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Button RedoButton;
         private readonly Button ChooseNameButton;
         private readonly Button FreeViewButton;
+        private readonly Button GameButton;
+        // The game only shows one scene at a time: that of the workbench that asked for it last.
+        private static SceneWorkbench WorkbenchInGame;
         private readonly ContextMenuStrip NameMenu;
         // What the mouse moves in the preview, from the press of the button to its release: an object, its rotation or the camera.
         private SceneObjectDrag ObjectDrag;
@@ -116,6 +126,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
             PreviewClock = new Stopwatch();
             EditClock = new Stopwatch();
+            FileClock = new Stopwatch();
             PreviewTimer = new Timer();
             PreviewTimer.Interval = 16;
             PreviewTimer.Tick += UpdatePreview;
@@ -150,9 +161,14 @@ namespace ProjectEternity.Editors.SceneEditor
             BoxTab.TracksOpened += OpenSelectedTracks;
             BoxTab.BoxStretched += StretchBox;
             BoxTab.BoxesEdited += ShowEditedBoxes;
+            BoxTab.CuePressed += SelectCue;
+            BoxTab.CueOpened += OpenCue;
+            BoxTab.DeleteRequested += DeleteBoxOrCue;
             BoxTab.CopyRequested += CopyEntry;
             BoxTab.PasteRequested += PasteEntry;
             BoxTab.SceneOpened += OpenAnswerScene;
+            BoxTab.LineRequested += AddLine;
+            BoxTab.StartFixRequested += FixBoxStart;
             BoxTab.AnswerRequested += AddAnswer;
             BoxTab.SceneRequested += ChooseAnswerScene;
             BoxTab.StoryAnswerRequested += ChooseStoryAnswer;
@@ -274,6 +290,7 @@ namespace ProjectEternity.Editors.SceneEditor
             AddButton(Toolbar, "Pause", Pause);
             AddButton(Toolbar, "Continue", Continue);
             FreeViewButton = AddButton(Toolbar, FreeViewCaption, ToggleFreeView);
+            GameButton = AddButton(Toolbar, GameCaption, ToggleGame);
             LengthCaption = CreateBarLabel(string.Empty, 12);
             Toolbar.Controls.Add(LengthCaption);
             SceneLength = new NumericUpDown();
@@ -297,7 +314,11 @@ namespace ProjectEternity.Editors.SceneEditor
             StatusStrip PlaybackStatusStrip = new StatusStrip();
             PlaybackStatusStrip.SizingGrip = false;
             PlaybackStatus = new ToolStripStatusLabel("Frame 0");
+            PlaybackStatus.Spring = true;
+            PlaybackStatus.TextAlign = ContentAlignment.MiddleLeft;
             PlaybackStatusStrip.Items.Add(PlaybackStatus);
+            GameStatus = new ToolStripStatusLabel(string.Empty);
+            PlaybackStatusStrip.Items.Add(GameStatus);
             Controls.Add(PlaybackStatusStrip);
             TimelineTabs.SelectedIndexChanged += ChangeTimelineTab;
         }
@@ -337,6 +358,7 @@ namespace ProjectEternity.Editors.SceneEditor
             LoadPreview(CurrentFrame);
             ShowFrame();
             PreviewClock.Start();
+            FileClock.Start();
             PreviewTimer.Start();
         }
 
@@ -348,6 +370,7 @@ namespace ProjectEternity.Editors.SceneEditor
             History = new SceneHistory(Scene, DicSceneEventByType);
             TypingRecorded = true;
             HasUnsavedEdits = false;
+            ReadFileTime = File.GetLastWriteTimeUtc(FilePath);
             ShowHistoryButtons();
             Preview.ForgetFreeView();
             ShowFreeViewButton();
@@ -1127,6 +1150,52 @@ namespace ProjectEternity.Editors.SceneEditor
             TimelineTabs.SelectedTab = DicTabByClip[Box];
         }
 
+        /// <summary>
+        /// Shows the settings of the sound or the line whose bar was pressed, and the frame it starts on.
+        /// </summary>
+        private void SelectCue(object sender, EventArgs e)
+        {
+            SceneLastingCue Cue = BoxTab.PressedCue;
+            OpenAnswer(ShownPath.GetAnswer(Cue.Box.Timeline));
+            ShowTimelineFrame(Cue.Box.Timeline, Cue.Entry.Frame);
+            MainTimeline.SelectEntry(Cue.Entry);
+            ScrubToEditedFrame();
+        }
+
+        /// <summary>
+        /// Opens the box of the pressed bar on its sound or its line. A sound of a dialogue page opens the page.
+        /// </summary>
+        private void OpenCue(object sender, EventArgs e)
+        {
+            SceneEvent CueEntry = BoxTab.PressedCue.Entry;
+            OpenSelectedBox(sender, e);
+            if (OpenBox != null)
+            {
+                SelectedTimeline.SelectEntry(CueEntry);
+            }
+        }
+
+        /// <summary>
+        /// Whether the main timeline shows the settings of a sound or a line of the selected box instead of those of the box.
+        /// </summary>
+        private bool IsCueSelected()
+        {
+            return TimelineTabs.SelectedTab == BoxTab && BoxTab.SelectedBox != null && MainTimeline.SelectedEntry != null
+                && MainTimeline.SelectedEntry != SceneBoxEdit.GetStop(BoxTab.SelectedBox);
+        }
+
+        private void DeleteBoxOrCue(object sender, EventArgs e)
+        {
+            if (IsCueSelected())
+            {
+                DeleteEntry(sender, e);
+            }
+            else
+            {
+                BoxTab.DeleteSelection();
+            }
+        }
+
         private void ScrubBoxes(object sender, EventArgs e)
         {
             ShowTimelineFrame(BoxTab.SelectedBox.Timeline, BoxTab.Frame);
@@ -1161,9 +1230,50 @@ namespace ProjectEternity.Editors.SceneEditor
         private void SetBoxLength(SceneBox Box, int Length)
         {
             SceneBoxEdit.SetLength(ShownPath.GetHolder(Box.Timeline), Box, Length);
+            // The last box of the scene can be a dialogue: the frames added after it get a box of their own.
+            SceneBoxEdit.SeparateStops(Scene);
             RefreshShownPath();
             ShowBoxes();
             ShowLength();
+        }
+
+        /// <summary>
+        /// Lays a line on the selected animation, from the shown frame on. It goes on during the next boxes until its end or the next dialogue.
+        /// </summary>
+        private void AddLine(object sender, EventArgs e)
+        {
+            CinematicScene BoxTimeline = BoxTab.SelectedBox.Timeline;
+            foreach (SceneDialogue OtherLine in BoxTimeline.ListDialogue)
+            {
+                if (OtherLine.Frame == BoxTab.Frame)
+                {
+                    PlaybackStatus.Text = "Another line already starts on this frame.";
+                    return;
+                }
+            }
+
+            SceneDialogue NewLine = SceneBoxEdit.CreateLine(BoxTab.Frame);
+            BoxTimeline.ListDialogue.Add(NewLine);
+            SceneBoxEdit.TakeBoxAnimation(Scene, NewLine);
+            SelectAddedObjectEntry(NewLine);
+            ScrubToEditedFrame();
+        }
+
+        /// <summary>
+        /// Makes the selected box start the same wherever it is moved.
+        /// </summary>
+        private void FixBoxStart(object sender, EventArgs e)
+        {
+            SortedSet<string> SetFixedName = SceneBoxEdit.FixStart(ShownPath, BoxTab.SelectedBox);
+            if (SetFixedName.Count == 0)
+            {
+                PlaybackStatus.Text = "Everything already has its place at the start of " + BoxTab.GetTitle(BoxTab.SelectedBox) + ".";
+                return;
+            }
+
+            MarkEdited();
+            RefreshTimelineTracks();
+            PlaybackStatus.Text = BoxTab.GetTitle(BoxTab.SelectedBox) + " now starts with its own places for " + string.Join(", ", SetFixedName) + ".";
         }
 
         /// <summary>
@@ -1588,6 +1698,7 @@ namespace ProjectEternity.Editors.SceneEditor
             Timeline.SelectionChanged += ShowTimelineSelection;
             Timeline.CameraMenuRequested += ShowCameraMenu;
             Timeline.FrameChanged += ScrubTimeline;
+            Timeline.EntryAdded += FillAddedDialogue;
             Timeline.TimelineEdited += TimelineEdited;
             Timeline.MouseDoubleClick += OpenSelectedClipTab;
             DicTimelineByTab.Add(TimelineTab, Timeline);
@@ -1787,6 +1898,7 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         private void ShowSelectedBox(object Entry)
         {
+            BoxTab.MarkEntry(Entry as SceneEvent);
             SceneAnswer Answer = BoxTab.SelectedAnswer;
             if (Entry != null)
             {
@@ -1955,6 +2067,12 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
+            if (SelectedTimeline == null && Preview.IsGameCharacter(PressedObjectName))
+            {
+                PlaybackStatus.Text = PressedObjectName + " starts where the game has it. Open the timeline to move it from there.";
+                return;
+            }
+
             DraggedObjectName = PressedObjectName;
             if ((ModifierKeys & Keys.Control) != 0)
             {
@@ -1997,6 +2115,60 @@ namespace ProjectEternity.Editors.SceneEditor
             if (Preview.FreeView)
             {
                 FreeViewButton.Text = "Scene view";
+            }
+        }
+
+        /// <summary>
+        /// Shows the scene in the world of the open game while it is edited, or only here again.
+        /// </summary>
+        private void ToggleGame(object sender, EventArgs e)
+        {
+            FinishPlacement();
+            StopPlaying();
+            ReloadPreview();
+            ScrubPreview();
+            Preview.ToggleGame();
+            if (Preview.AsksGame)
+            {
+                WorkbenchInGame = this;
+                GameButton.Text = "Leave game";
+            }
+            else
+            {
+                GameButton.Text = GameCaption;
+            }
+
+            ShowGameStatus();
+            ShowFrame();
+        }
+
+        private void ShowGameStatus()
+        {
+            GameStatus.Text = string.Empty;
+            if (!Preview.AsksGame)
+            {
+                return;
+            }
+
+            if (Preview.GameAnswer == null)
+            {
+                GameStatus.Text = "No game answers. Load its world and start its Remote Control.";
+                return;
+            }
+
+            switch (Preview.GameAnswer.State)
+            {
+                case SceneViewAnswer.States.Refused:
+                    GameStatus.Text = "The game can't show it: " + Preview.GameAnswer.Message.ReplaceLineEndings(" ");
+                    break;
+
+                case SceneViewAnswer.States.GettingReady:
+                    GameStatus.Text = "The game gets ready: " + Preview.GameAnswer.Message;
+                    break;
+
+                case SceneViewAnswer.States.Shown:
+                    GameStatus.Text = "In the game: " + Preview.GameAnswer.Message;
+                    break;
             }
         }
 
@@ -2764,6 +2936,11 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
+            if (PropertyName == nameof(SceneDialogue.WaitForConfirm))
+            {
+                SceneBoxEdit.JoinLostStops(Scene);
+            }
+
             MarkEdited();
             if (sender == Inspector && ChangedAnswer != null)
             {
@@ -2840,17 +3017,18 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void DeleteEntry(object sender, EventArgs e)
         {
-            bool DeletedGroupedEntry = false;
+            // The tracks of the whole scene show what the open box holds.
+            bool ChangesOtherTracks = OpenBox != null;
             foreach (SceneWorkbenchTrack EntryTrack in SelectedTimeline.Selection.GetTracks())
             {
                 if (EntryTrack.IsCameraChangeTrack || EntryTrack.GroupName != null)
                 {
-                    DeletedGroupedEntry = true;
+                    ChangesOtherTracks = true;
                 }
             }
 
             SelectedTimeline.DeleteSelection();
-            if (DeletedGroupedEntry)
+            if (ChangesOtherTracks)
             {
                 RefreshTimelineTracks();
             }
@@ -2877,6 +3055,15 @@ namespace ProjectEternity.Editors.SceneEditor
                 {
                     CloseClipTab(Clip);
                 }
+            }
+        }
+
+        private void FillAddedDialogue(object sender, EventArgs e)
+        {
+            SceneDialogue AddedDialogue = ((SceneWorkbenchTimeline)sender).SelectedEntry as SceneDialogue;
+            if (AddedDialogue != null)
+            {
+                SceneBoxEdit.TakeBoxAnimation(Scene, AddedDialogue);
             }
         }
 
@@ -3099,7 +3286,7 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             PlayedPath = null;
             Preview.ShowAnswers(ShownPath.GetShownAnswers(), ShownPath.GetStoryAnswers(), ShownPath.OpenAnswer);
-            Preview.LoadScene(Scene, Frame, PreviewPlayerName.Text, PreviewPlayerModelPath, PreviewPlayerPortraitPath);
+            Preview.LoadScene(GetContentRelativePath(FilePath), Scene, Frame, PreviewPlayerName.Text, PreviewPlayerModelPath, PreviewPlayerPortraitPath);
         }
 
         private void ClearNextScene(object sender, EventArgs e)
@@ -3349,7 +3536,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void CopyEntry(object sender, EventArgs e)
         {
-            if (TimelineTabs.SelectedTab == BoxTab)
+            if (TimelineTabs.SelectedTab == BoxTab && !IsCueSelected())
             {
                 CopyBox();
                 return;
@@ -3461,7 +3648,7 @@ namespace ProjectEternity.Editors.SceneEditor
             if (SetCopiedEventType.Contains(SceneBox.EventType))
             {
                 TimelineTabs.SelectedTab = BoxTab;
-                BoxTab.InsertBox(CopiedScene.ListBox[0]);
+                BoxTab.PasteBox(CopiedScene.ListBox[0]);
                 return;
             }
 
@@ -3640,6 +3827,7 @@ namespace ProjectEternity.Editors.SceneEditor
             }
             else if (NamedEntry is SceneWorldModel)
             {
+                AddGameCharacterChoices();
                 AddNameChoices("Idle animation", nameof(SceneWorldModel.IdleClip), GetClipNames(nameof(SceneWorldModel.Name)));
             }
             else if (NamedEntry is SceneTexture)
@@ -3735,6 +3923,29 @@ namespace ProjectEternity.Editors.SceneEditor
             foreach (string ChoiceName in ListName)
             {
                 PropertyMenu.DropDownItems.Add(ChoiceName.Replace("&", "&&")).Name = ChoiceName;
+            }
+
+            NameMenu.Items.Add(PropertyMenu);
+        }
+
+        /// <summary>
+        /// Adds the characters the open game can lend where it shows the scene.
+        /// </summary>
+        private void AddGameCharacterChoices()
+        {
+            SceneViewCast GameCast = Preview.GameCast;
+            if (GameCast == null)
+            {
+                return;
+            }
+
+            ToolStripMenuItem PropertyMenu = new ToolStripMenuItem("Character of the game");
+            PropertyMenu.Name = nameof(SceneWorldModel.WorldName);
+            PropertyMenu.DropDownItemClicked += ChooseName;
+            PropertyMenu.DropDownItems.Add("(none)").Name = string.Empty;
+            for (int N = 0; N < GameCast.ListWorldName.Count; N++)
+            {
+                PropertyMenu.DropDownItems.Add(GameCast.ListWorldNameLabel[N].Replace("&", "&&")).Name = GameCast.ListWorldName[N];
             }
 
             NameMenu.Items.Add(PropertyMenu);
@@ -3870,7 +4081,7 @@ namespace ProjectEternity.Editors.SceneEditor
                     case Keys.Delete:
                         if (BoxTab.BoxesFocused)
                         {
-                            BoxTab.DeleteSelection(this, EventArgs.Empty);
+                            DeleteBoxOrCue(this, EventArgs.Empty);
                         }
                         else if (SelectedTimeline.SelectedEntry != null)
                         {
@@ -4069,6 +4280,17 @@ namespace ProjectEternity.Editors.SceneEditor
                 ReloadPreview();
             }
 
+            if (FileClock.ElapsedMilliseconds >= FileCheckDelay)
+            {
+                FileClock.Restart();
+                ReadChangedFile();
+            }
+
+            if (Preview.AsksGame)
+            {
+                FollowGame();
+            }
+
             if (Playing)
             {
                 Preview.Advance(ElapsedSeconds, false);
@@ -4096,7 +4318,8 @@ namespace ProjectEternity.Editors.SceneEditor
                     StopPlaying();
                 }
 
-                if (CurrentFrame != LastFrame)
+                // The game goes on playing until it is asked for a frame.
+                if (CurrentFrame != LastFrame || (!Playing && Preview.PlaysInGame))
                 {
                     ScrubPreview();
                 }
@@ -4107,6 +4330,41 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 Preview.Invalidate();
             }
+        }
+
+        private void FollowGame()
+        {
+            if (WorkbenchInGame == this)
+            {
+                Preview.FollowGame();
+                ShowGameStatus();
+            }
+            else
+            {
+                ToggleGame(this, EventArgs.Empty);
+            }
+        }
+
+        /// <summary>
+        /// Shows the file again when a game or another workbench wrote it, as an edit that can be undone. Unsaved edits stay: saving them asks first.
+        /// </summary>
+        private void ReadChangedFile()
+        {
+            DateTime FileTime = File.GetLastWriteTimeUtc(FilePath);
+            // It may still be being written.
+            bool JustChanged = FileTime != SeenFileTime;
+            SeenFileTime = FileTime;
+            if (FileTime == ReadFileTime || JustChanged || Playing || HasUnsavedEdits || ObjectDrag != null || ObjectTurn != null || CameraDrag != null || !File.Exists(FilePath))
+            {
+                return;
+            }
+
+            ReadFileTime = FileTime;
+            CinematicScene WrittenScene = SceneBoxSplitter.CreateBoxedScene(new CinematicScene(FilePath));
+            History.Record(WrittenScene);
+            History.MarkSaved();
+            RestoreScene(WrittenScene);
+            PlaybackStatus.Text = Path.GetFileName(FilePath) + " was changed outside of this workbench. It shows the new one; Undo goes back.";
         }
 
         /// <summary>
@@ -4181,8 +4439,18 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
+            if (File.Exists(FilePath) && File.GetLastWriteTimeUtc(FilePath) != ReadFileTime)
+            {
+                string Question = Path.GetFileName(FilePath) + " was changed outside of this workbench since it was read here. Replace it with the scene shown here?";
+                if (MessageBox.Show(this, Question, "Scene Workbench", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                {
+                    return;
+                }
+            }
+
             RecordTyping();
             SaveItem(FilePath, Path.GetFileNameWithoutExtension(FilePath));
+            ReadFileTime = File.GetLastWriteTimeUtc(FilePath);
             History.MarkSaved();
             HasUnsavedEdits = false;
             PlaybackStatus.Text = "Saved " + Path.GetFileName(FilePath);
@@ -4197,6 +4465,11 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             if (Disposing)
             {
+                if (WorkbenchInGame == this)
+                {
+                    WorkbenchInGame = null;
+                }
+
                 CameraMenu.Dispose();
                 NameMenu.Dispose();
                 PreviewTimer.Dispose();

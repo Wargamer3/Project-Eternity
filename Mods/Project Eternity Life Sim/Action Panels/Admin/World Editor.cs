@@ -5528,6 +5528,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Environment.RestoreSelection(Message);
             }
+            if (Page == Pages.Logic)
+            {
+                // The setting being picked may be of a node that is gone.
+                Logic.Cancel();
+            }
             Lots.Reconcile();
             if (Lots.Mode != SceneLots.Modes.Off)
             {

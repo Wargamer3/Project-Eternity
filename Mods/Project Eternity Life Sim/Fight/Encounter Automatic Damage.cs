@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFollowUpSequence = new List<EncounterSequence>();
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Target);
-            DamageEvent WouldTakeDamage = new DamageEvent(SpellUser, ListTarget, DamageKind, DicDamageByType, null, SpellName, Reactions);
+            DamageEvent WouldTakeDamage = new DamageEvent(SpellUser, ListTarget, DamageKind, DicDamageByType, DamageRoll, SpellName, Reactions);
             DamageReactionOffer = new EncounterDamageReactionOffer(Fight, EncounterDamageReactionOffer.DamageMoments.WouldTakeDamage, WouldTakeDamage);
             Stage = Stages.OfferDamageReactions;
         }
@@ -68,7 +68,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     SpellUser.Combat.NoteHurt(Target);
                 }
 
-                ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, new DamageEvent(SpellUser, Target, DamageKind, DicDamageByType, null, SpellName, Reactions,
+                ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, new DamageEvent(SpellUser, Target, DamageKind, DicDamageByType, DamageRoll, SpellName, Reactions,
                     Reactions.GetDamageTakenByType(Target), DamageTaken, new List<string>())));
                 ListFollowUpSequence.AddRange(Reactions.ListFollowUpSequence);
                 Stage = Stages.PlayFollowUps;

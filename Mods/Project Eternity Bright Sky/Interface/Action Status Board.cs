@@ -238,8 +238,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int SubWeaponX = 580 - (int)(300f * Rate);
             int SubWeaponY = 8;
             float LifeRate = GetRate(Life, MaximumLife);
-            float MainRate = GetRate(MainWHP, MainMaximumWHP);
-            float SubRate = GetRate(SubWHP, SubMaximumWHP);
+            float MainRate = GetWeaponRate(MainWHP, MainMaximumWHP);
+            float SubRate = GetWeaponRate(SubWHP, SubMaximumWHP);
             float Flash = (float)Math.Sin(FlashPhase);
             Color White = BrightSkyInterface.GetAlpha(0x80);
 
@@ -315,7 +315,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 true, FrameDigitSpacing, MainColor);
             Interface.DrawNumber(g, Interface.FrameSheet, NumberX - 4, WeaponY + 19, MainMaximumWHP, FrameDigitU, FrameDigitV, FrameDigitSize, FrameDigitSize,
                 LifeDigitCount, false, FrameDigitSpacing, MainColor);
-            DrawWeaponGauges(g, Interface, WeaponX + 36, WeaponY + 5, WeaponX + 38, WeaponY + 10, MainRate, GetRate(MainABS, MainMaximumABS), White);
+            DrawWeaponGauges(g, Interface, WeaponX + 36, WeaponY + 5, WeaponX + 38, WeaponY + 10, GetRate(MainWHP, MainMaximumWHP),
+                GetRate(MainABS, MainMaximumABS), White);
 
             Color SubColor = GetWeaponColor(SubRate, SubWHP, Flash);
             Interface.DrawRect(g, Interface.FrameSheet, SubWeaponX + 58, SubWeaponY + 9, 148, 50, 0xEC, 0x60, SubColor);
@@ -333,7 +334,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             // The sub weapon's gauges keep the colour the panel's sprites set, as the game's do.
-            DrawWeaponGauges(g, Interface, SubWeaponX + 74, SubWeaponY + 47, SubWeaponX + 76, SubWeaponY + 52, SubRate, GetRate(SubABS, SubMaximumABS), SubColor);
+            DrawWeaponGauges(g, Interface, SubWeaponX + 74, SubWeaponY + 47, SubWeaponX + 76, SubWeaponY + 52, GetRate(SubWHP, SubMaximumWHP),
+                GetRate(SubABS, SubMaximumABS), SubColor);
             NumberX = SubWeaponX + 142;
             Interface.DrawNumber(g, Interface.FrameSheet, NumberX - 61, SubWeaponY + 28, SubWHP, FrameDigitU, FrameDigitV, FrameDigitSize, FrameDigitSize, LifeDigitCount,
                 true, FrameDigitSpacing, SubColor);
@@ -521,6 +523,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return Value / (float)Maximum;
+        }
+
+        /// <summary>
+        /// A weapon's share of its WHP. An empty hand is never low: 0 of 0 is the console's greatest number.
+        /// </summary>
+        private static float GetWeaponRate(int WHP, int MaximumWHP)
+        {
+            if (MaximumWHP <= 0)
+            {
+                return 1f;
+            }
+
+            return GetRate(WHP, MaximumWHP);
         }
 
         /// <summary>

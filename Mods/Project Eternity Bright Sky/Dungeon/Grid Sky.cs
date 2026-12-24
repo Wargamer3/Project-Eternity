@@ -85,7 +85,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        public static DayBands GetDayBand(int Hour)
+        public static DayBands GetDayBand(float Hour)
         {
             if (Hour >= MorningHour && Hour < DayHour)
             {
@@ -113,7 +113,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The sky of the hour around the camera, its horizon at the map's height for it. What comes after is drawn over it.
         /// </summary>
-        public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix CameraProjection, Vector3 CameraPosition, int Hour)
+        public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix CameraProjection, Vector3 CameraPosition, float Hour)
         {
             SetRing();
             Matrix SkyProjection = CameraProjection;
@@ -128,7 +128,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DrawRing(g, Place);
             DrawRing(g, MirroredPlace);
             ModelEffect.FogEnabled = false;
-            int ShownHour = Map.GetShownHour(Hour);
+            float ShownHour = Map.GetShownHour(Hour);
             DayBands Band = GetDayBand(ShownHour);
             CharacterModel BackModel = ArrayBackModel[(int)Band];
             if (BackModel != null)
@@ -184,7 +184,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The sun, or at night the moon across from it, facing the camera while it is over the horizon; the sun again under it.
         /// </summary>
-        private void DrawSun(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix SkyProjection, Vector3 Center, int ShownHour,
+        private void DrawSun(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix SkyProjection, Vector3 Center, float ShownHour,
             DayBands Band)
         {
             Vector3 Place = GetSunOffset(Center, ShownHour, Band);
@@ -209,7 +209,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// Where the sun or the moon stands from the camera, its height being the world's.
         /// </summary>
-        private Vector3 GetSunOffset(Vector3 Center, int ShownHour, DayBands Band)
+        private Vector3 GetSunOffset(Vector3 Center, float ShownHour, DayBands Band)
         {
             Matrix HourTurn = Matrix.CreateRotationZ(ShownHour * MathHelper.TwoPi / HoursPerDay) * Matrix.CreateRotationY(Map.SunAngle);
             Vector3 Place = SunDistance * Vector3.Normalize(Vector3.Transform(new Vector3(0f, -SunHeight, SunSide), HourTurn));
@@ -222,7 +222,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return Place;
         }
 
-        public DayBands GetShownBand(int Hour)
+        public DayBands GetShownBand(float Hour)
         {
             return GetDayBand(Map.GetShownHour(Hour));
         }
@@ -230,7 +230,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// Where the sun or the moon of the hour is in the world. False when the sky shows none.
         /// </summary>
-        public bool GetSunPlace(Vector3 CameraPosition, int Hour, out Vector3 Place)
+        public bool GetSunPlace(Vector3 CameraPosition, float Hour, out Vector3 Place)
         {
             DayBands Band = GetShownBand(Hour);
             Vector3 Center = new Vector3(CameraPosition.X, Map.SkyHeight, CameraPosition.Z);

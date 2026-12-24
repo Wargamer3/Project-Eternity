@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SourceDifficulty;
         // The spell's floor on the condition holds only while the creature that imposed it sees the bearer, as an envious gaze.
         public bool FloorNeedsSourceSight;
-        // The skill check against the DC of the effect each Interact action at ending the condition needs, such as Athletics to pull out a spear. Empty for none.
+        // The skill check or the save against the DC of the effect each Interact action at ending the condition needs, such as Athletics to pull out a spear. Empty for none.
         public string InteractionCheck = "";
         // The actions the extra action of a quickened condition can be used for, separated by |: Strike, Stride, or the path of a capability such as
         // Encounter Actions/Step. Empty for a condition that gives no extra action.

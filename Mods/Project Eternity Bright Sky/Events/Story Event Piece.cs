@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Floor = Floor;
             this.RoomPiece = RoomPiece;
+            IsShown = RoomPiece.IsShown;
         }
 
         public override Vector3 GetPosition()
@@ -48,6 +49,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public override void SetShown(bool IsNowShown)
         {
+            IsShown = IsNowShown;
             RoomPiece.IsShown = IsNowShown;
         }
 

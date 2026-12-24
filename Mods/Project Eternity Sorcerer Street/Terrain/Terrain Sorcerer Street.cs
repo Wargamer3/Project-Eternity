@@ -92,13 +92,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string Temple = "Temple";
         public const string FortuneTeller = "Fortune Teller";
         public const string Fountain = "Fountain";
+        public const string CardShop = "Card Shop";
         public const string Warp = "Warp";
         public const string ForcedWarpCircle = "Forced Warp Circle";
         public const string Bridge = "Bridge";
         public const string MapChangeSwitch = "Map Change Switch";
+        public const int DefaultBaseValue = 100;
 
         public CreatureCard DefendingCreature;
         public Player PlayerOwner;
+        public Enchant Enchant;//Its effects run on the first player who stops here, then it ends.
         public int BaseValue;//80,100,120
         public int CurrentToll;
         public int CurrentValue;
@@ -111,6 +114,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             TerrainTypeIndex = Other.TerrainTypeIndex;
             TollMultiplier = 1;
+            BaseValue = DefaultBaseValue;
         }
 
         /// <summary>
@@ -121,7 +125,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             TerrainTypeIndex = 0;
             TollMultiplier = 1;
-            BaseValue = 100;
+            BaseValue = DefaultBaseValue;
             LandLevel = 1;
         }
 
@@ -130,7 +134,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             this.TerrainTypeIndex = TerrainTypeIndex;
             TollMultiplier = 1;
-            BaseValue = 100;
+            BaseValue = DefaultBaseValue;
             LandLevel = 1;
         }
 
@@ -224,12 +228,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return null;
         }
 
-        public virtual void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        public virtual void PreloadContent(SorcererStreetMap Map, List<string> ListAnimationPath)
         {
         }
 
         public virtual void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
         {
+        }
+
+        protected static bool HasSpecialTerrainLimit(Player ActivePlayer)
+        {
+            return ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).SpecialTerrainLimit;
+        }
+
+        protected static void ShowSpecialTerrainLimit(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
+        {
+            ActionPanelSorcererStreet NextPanel = null;
+            if (MovementRemaining <= 0)
+            {
+                NextPanel = new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, false);
+            }
+
+            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, ActivePlayerIndex, "Cannot be used due to\nan enchantment effect", NextPanel));
         }
     }
 }

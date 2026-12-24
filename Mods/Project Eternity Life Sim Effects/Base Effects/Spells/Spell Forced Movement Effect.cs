@@ -90,7 +90,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Forced Movement")]
-        [Description("Which way the creature moves: away from the spell user or toward it, away from the origin of the area or toward it (the spell user without an area), or along a line or cone. A pull stops before it would pass the spell user or the origin.")]
+        [Description("Which way the creature moves: away from or toward the spell user or the origin of the area, or along a line or cone. A pull stops before it passes the spell user or the origin. The spell user can also choose the direction, or a free space the creature teleports to.")]
         [DefaultValue(SpellForcedMovement.Directions.AwayFromSpellUser)]
         public SpellForcedMovement.Directions Direction
         {

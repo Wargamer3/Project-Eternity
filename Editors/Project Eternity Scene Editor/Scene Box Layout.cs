@@ -22,41 +22,145 @@ namespace ProjectEternity.Editors.SceneEditor
         private const int StopWidth = 142;
         private const int ShortestWidth = 124;
         private const int LongestWidth = 260;
+        private const int BarHeight = 14;
+        private const int BarGap = 2;
+        private const int NarrowestBar = 6;
         public static readonly Color AnswerColor = Color.FromArgb(122, 63, 168);
         public static readonly Color AutomaticColor = Color.FromArgb(26, 118, 134);
         private static readonly Color AnimationColor = Color.FromArgb(63, 72, 204);
-        private static readonly Color DialogueColor = Color.FromArgb(34, 140, 66);
+        public static readonly Color DialogueColor = Color.FromArgb(34, 140, 66);
         private static readonly Color SignalColor = Color.FromArgb(178, 98, 24);
         private static readonly Color ExitColor = Color.FromArgb(74, 90, 100);
         private readonly SceneShownPath ShownPath;
+        private readonly SceneBandCues BandCues;
         private readonly int ViewWidth;
         // The box whose end the mouse holds and the length it gives it; null for none.
         private readonly SceneBox StretchedBox;
         private readonly int StretchedLength;
         private readonly Dictionary<SceneBox, string> DicTitleByBox;
         public readonly List<SceneBoxPlace> ListPlace;
+        // What plays above the boxes.
+        public readonly List<SceneCueBar> ListBar;
         private int X;
         private int Y;
         private bool RowEnded;
         private int DialogueCount;
         private int AnimationCount;
 
-        public SceneBoxLayout(SceneShownPath ShownPath, int ViewWidth, SceneBox StretchedBox, int StretchedLength)
+        public SceneBoxLayout(SceneShownPath ShownPath, SceneBandCues BandCues, int ViewWidth, SceneBox StretchedBox, int StretchedLength)
         {
             this.ShownPath = ShownPath;
+            this.BandCues = BandCues;
             this.ViewWidth = ViewWidth;
             this.StretchedBox = StretchedBox;
             this.StretchedLength = StretchedLength;
             DicTitleByBox = new Dictionary<SceneBox, string>();
             ListPlace = new List<SceneBoxPlace>();
+            ListBar = new List<SceneCueBar>();
             X = BoxMargin;
             Y = BoxMargin;
             AddBoxes(ShownPath.Scene, BoxMargin, false);
+            AddBars();
         }
 
         public int GetHeight()
         {
             return Y + BoxHeight + BoxMargin;
+        }
+
+        /// <summary>
+        /// Makes room above each row for the bars of what plays during its boxes. A row without any takes no more height.
+        /// </summary>
+        private void AddBars()
+        {
+            int AddedHeight = 0;
+            int RowIndex = 0;
+            while (RowIndex < ListPlace.Count)
+            {
+                int NextRowIndex = RowIndex;
+                while (NextRowIndex < ListPlace.Count && ListPlace[NextRowIndex].Bounds.Y == ListPlace[RowIndex].Bounds.Y)
+                {
+                    NextRowIndex++;
+                }
+
+                int BandHeight = AddRowBars(RowIndex, NextRowIndex, ListPlace[RowIndex].Bounds.Y + AddedHeight);
+                AddedHeight += BandHeight;
+                for (int P = RowIndex; P < NextRowIndex; P++)
+                {
+                    ListPlace[P].Bounds.Offset(0, AddedHeight);
+                    ListPlace[P].BandHeight = BandHeight;
+                }
+
+                RowIndex = NextRowIndex;
+            }
+
+            Y += AddedHeight;
+        }
+
+        /// <summary>
+        /// Adds the bars of the places of a row, on as many lines as there are at once, and returns the height they take.
+        /// </summary>
+        private int AddRowBars(int FirstPlace, int EndPlace, int BandY)
+        {
+            SceneLastingCues LastingCues = null;
+            for (int P = FirstPlace; P < EndPlace && LastingCues == null; P++)
+            {
+                if (ListPlace[P].Box != null)
+                {
+                    LastingCues = BandCues.GetCues(ListPlace[P].Holder, ListPlace[P].Box);
+                }
+            }
+
+            if (LastingCues == null)
+            {
+                return 0;
+            }
+
+            // Where the last bar of each line ends.
+            List<int> ListLineEnd = new List<int>();
+            foreach (SceneLastingCue Cue in LastingCues.ListCue)
+            {
+                int BarStart = int.MaxValue;
+                int BarEnd = 0;
+                bool HoldsStart = false;
+                for (int P = FirstPlace; P < EndPlace; P++)
+                {
+                    SceneBoxPlace Place = ListPlace[P];
+                    if (Place.Box != null && LastingCues.GoesThrough(Place.Box) && LastingCues.PlaysDuring(Cue, Place.Box))
+                    {
+                        BarStart = Math.Min(BarStart, GetX(Place, LastingCues.GetPlayedPart(Place.Box, Cue.Start)));
+                        BarEnd = GetX(Place, LastingCues.GetPlayedPart(Place.Box, Cue.End));
+                        HoldsStart |= Place.Box == Cue.Box;
+                    }
+                }
+
+                if (BarStart == int.MaxValue)
+                {
+                    continue;
+                }
+
+                int BarLine = 0;
+                while (BarLine < ListLineEnd.Count && ListLineEnd[BarLine] > BarStart)
+                {
+                    BarLine++;
+                }
+
+                if (BarLine == ListLineEnd.Count)
+                {
+                    ListLineEnd.Add(0);
+                }
+
+                Rectangle BarBounds = new Rectangle(BarStart, BandY + BarLine * (BarHeight + BarGap), Math.Max(NarrowestBar, BarEnd - BarStart), BarHeight);
+                ListLineEnd[BarLine] = BarBounds.Right + BarGap;
+                ListBar.Add(new SceneCueBar(Cue, BarBounds, HoldsStart, ListPlace[FirstPlace].LeftOut));
+            }
+
+            return ListLineEnd.Count * (BarHeight + BarGap);
+        }
+
+        private static int GetX(SceneBoxPlace Place, double PlayedPart)
+        {
+            return Place.Bounds.X + Convert.ToInt32(Place.Bounds.Width * PlayedPart);
         }
 
         public string GetTitle(SceneBox Box)
@@ -185,7 +289,7 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Names what starts in a box and ends in a later one. The others show on the stage until something replaces them.
+        /// Names what starts in a box and ends in a later one, without the sounds and the lines, that have bars. The others show on the stage until something replaces them.
         /// </summary>
         private static void AddRunningCues(SceneBoxPlace BoxPlace)
         {
@@ -204,14 +308,6 @@ namespace ProjectEternity.Editors.SceneEditor
                 if (AnimationClip.StopFrame > BoxLength)
                 {
                     BoxPlace.ListRunningCue.Add(AnimationClip.Name);
-                }
-            }
-
-            foreach (SceneAudio Audio in BoxTimeline.ListAudio)
-            {
-                if (Audio.Frame + Audio.Duration > BoxLength)
-                {
-                    BoxPlace.ListRunningCue.Add(Path.GetFileNameWithoutExtension(Audio.SoundPath));
                 }
             }
 

@@ -71,6 +71,13 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             {
                 Unit3D.Unload();
             }
+
+            if (PlatformMap != null)
+            {
+                //The platform's map is not one of the game's screens, so nothing else unloads it.
+                PlatformMap.Content.Unload();
+                PlatformMap.Unload();
+            }
         }
 
         public override void DoLoad(BinaryReader BR)

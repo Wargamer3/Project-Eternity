@@ -221,6 +221,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal bool DefersIdleGoalAI(PlayerCharacter Person)
         {
+            // In a dungeon people follow their group or wait to be found: nobody goes about its day.
+            if (WorldStream.DungeonPlaces.GetPlaceOf(Person) != null)
+            {
+                return true;
+            }
             if (WorldStream.Slot != null && WorldStream.Slot.Logic.HoldsForTest(Person))
             {
                 return true;

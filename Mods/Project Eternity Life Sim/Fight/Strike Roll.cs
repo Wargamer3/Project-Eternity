@@ -135,7 +135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SourceDifficulty;
         // The spell's floor on the condition holds only while the creature that imposed it sees the bearer, as an envious gaze.
         public bool FloorNeedsSourceSight;
-        // The skill check against the DC of the effect each Interact action at ending the condition needs, such as Athletics to pull out a spear. Empty for none.
+        // The skill check or the save against the DC of the effect each Interact action at ending the condition needs, such as Athletics to pull out a spear. Empty for none.
         public string InteractionCheck = "";
         // The actions the extra action of a quickened condition can be used for, separated by |: Strike, Stride, or the path of a capability such as
         // Encounter Actions/Step. Empty for a condition that gives no extra action.
@@ -193,7 +193,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<string> ListIgnoredResistanceType;
         public int StrikesAlreadyMade;
         public int StrikesWithThisWeapon;
-        // The first Strike with any weapon, and the first with this one, since the attacker's last turn started (RoundStrikes).
+        // The first Strike of any kind, the first with any weapon, and the first with this one, since the attacker's last turn started (RoundStrikes).
+        public bool IsFirstStrikeOfRound;
         public bool IsFirstWeaponStrikeOfRound;
         public bool IsFirstStrikeOfRoundWithWeapon;
         public bool AttackedAnotherTargetWithThisWeapon;
@@ -201,6 +202,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool AttackedWithAnotherWeaponOfType;
         public bool MissedWithThisWeapon;
         public int UntypedPenalty;
+        // The untyped penalty the action of the Strike gives it, on top of the multiple attack penalty, as for a shot at a weak spot.
+        public int ActionPenalty;
         public int CircumstanceBonus;
         // The status bonus to the attack roll that only this Strike has, as one made as a reaction. The best status bonus counts.
         public int StatusBonus;
@@ -233,7 +236,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool Critical;
         // The natural d20 the attack kept, once the rerolls are over.
         public int Natural;
+        // What the attack roll added up to.
+        public int AttackTotal;
+        // The attacker has the critical specialization effect of the weapon, and decides whether to use it (UsesCriticalSpecialization).
         public bool CriticalSpecializationAvailable;
+        // That effect has its greater form, as with a grievous weapon.
+        public bool CriticalSpecializationIncreased;
+        // A DC the attacker can use in place of its class DC for this Strike, as the spell DC of a cleric. 0 when it has none.
+        public int ClassDCReplacement;
         public bool Hit;
         public int DamageDealt;
         public float Distance;
@@ -245,6 +255,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The traits the weapon has for this Strike only, as the runes a spell put on it. Their skills act at the later moments of the Strike.
         public readonly List<Trait> ListAddedTrait;
         public int AdditionalCriticalDieFaces;
+        // Damage only a critical hit adds, which it does not double.
+        public int CriticalDamage;
+        // What the weapon's own dice showed once rolled, before a critical hit doubled it.
+        public int WeaponDiceDamage;
         public string RequestedType;
         // The attacker threw the weapon.
         public bool IsThrown;
@@ -259,10 +273,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<string> ListDefenseType;
         // More damage for a thing the Strike damages, as a wall or the shield that blocks it. A critical hit does not double it.
         public int ObjectDamage;
+        // How much of the Hardness of such a thing the Strike ignores.
+        public int IgnoredObjectHardness;
         // Damage of the weapon's type that a hit also deals to the target and to every creature within the radius of it. A critical hit does not double it.
         public int SplashDamage;
         public int SplashRadiusFeet;
         public List<DamagePacket> Packets;
+        // The packets among them that several effects can raise under one name, as the damage of a rage that an instinct makes stronger.
+        private readonly Dictionary<string, NamedDamage> DicNamedDamageByName;
+        // How much of the resistance to each of these types the Strike ignores.
+        private readonly Dictionary<string, int> DicLoweredResistanceByType;
         public List<RollCondition> Conditions;
         public int IgnoreCircumstance;
         public int SaveDifficulty;
@@ -270,6 +290,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string Save = "";
         public string Activity = "";
         public int ActivityActionCost;
+        // The spell that has the attacker make the Strike. Null for any other Strike.
+        public ActiveSpell MakingSpell;
+        // The damage dice it shares with the other Strikes of the same swing. Null for a Strike that rolls its own.
+        public SharedDamageDice SharedDice;
+        // The attack is a spell attack, rolled with this bonus instead of the attacker's with the weapon (MakeSpellAttack).
+        public bool IsSpellAttack;
+        public int SpellAttackBonus;
+        // A lasting spell the AI weighs, which counts as already cast at the target. Null for a real Strike.
+        public ActiveSpell AIPreviewedSpell;
+        // How many Strikes of the attacker already hit the target since its turn started, known as this one hits (RoundStrikes).
+        public int EarlierHitsOnTarget;
+        // The range increment up to which the attack takes no penalty.
+        public int LastUnpenalizedIncrement = 1;
+        // The attacker hadn't attacked the target since its turn started (RoundStrikes).
+        public bool IsFirstAttackOnTarget;
+        // The attack ignores the concealment of its target, and one its attacker sees as concealed when it is invisible.
+        public bool IgnoresConcealment;
+        public bool SeesInvisibleAsConcealed;
+        // The DC of the flat check to hit a concealed or a hidden target, lower for an attacker whose other senses guide it. 0 when it needs none.
+        public int ConcealedDifficulty = EncounterSight.ConcealedDifficulty;
+        public int HiddenDifficulty = EncounterSight.HiddenDifficulty;
+        // How many degrees lower the cover of the target counts, as greater cover that counts as standard cover.
+        public int CoverDegreesRemoved;
+        // Cover that is only lesser, once lowered, doesn't count.
+        public bool IgnoresLesserCover;
+        // A hit deals the most its dice can.
+        public bool DealsMaximumDamage;
+        // What the Strike deals when it fails without a critical failure, each with its type, as the damage of another blade.
+        public readonly List<DamagePacket> ListFailureDamage;
+        // The target is off-guard against this Strike alone.
+        public bool MakesTargetOffGuard;
         public string TargetTrait = "";
         // How the damage was rolled, die by die, for the fight record.
         public readonly List<string> ListDamageDetail;
@@ -288,7 +339,70 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListVersatileType = new List<string>();
             ListAddedTrait = new List<Trait>();
             Packets = new List<DamagePacket>();
+            ListFailureDamage = new List<DamagePacket>();
+            DicNamedDamageByName = new Dictionary<string, NamedDamage>();
+            DicLoweredResistanceByType = new Dictionary<string, int>();
             Conditions = new List<RollCondition>();
+        }
+
+        // Its weapon shoots, or is thrown.
+        public bool IsRanged()
+        {
+            return IsThrown || (Weapon != null && Weapon.WeaponType == Weapon.WeaponTypes.Range);
+        }
+
+        // Adds damage under a name. Damage of the same name doesn't add up: the highest counts, with its type. An empty type is that of the Strike.
+        public void RaiseNamedDamage(string DamageName, int Amount, string Type, string When)
+        {
+            NamedDamage RaisedDamage = GetNamedDamage(DamageName);
+            if (!RaisedDamage.IsDealt)
+            {
+                RaisedDamage.IsDealt = true;
+                RaisedDamage.Packet.When = When;
+                Packets.Add(RaisedDamage.Packet);
+            }
+
+            RaisedDamage.Raise(Amount, Type, DamageType);
+        }
+
+        // The Strike deals the damage of the name once more, if it deals any, whichever comes first.
+        public void RepeatNamedDamage(string DamageName)
+        {
+            GetNamedDamage(DamageName).Repeat();
+        }
+
+        // What the Strike deals under the name so far.
+        public int GetNamedDamageAmount(string DamageName)
+        {
+            NamedDamage FoundDamage;
+            if (!DicNamedDamageByName.TryGetValue(DamageName, out FoundDamage))
+            {
+                return 0;
+            }
+
+            return FoundDamage.Packet.Flat;
+        }
+
+        private NamedDamage GetNamedDamage(string DamageName)
+        {
+            NamedDamage FoundDamage;
+            if (!DicNamedDamageByName.TryGetValue(DamageName, out FoundDamage))
+            {
+                FoundDamage = new NamedDamage(new DamagePacket());
+                DicNamedDamageByName.Add(DamageName, FoundDamage);
+            }
+
+            return FoundDamage;
+        }
+
+        // The Strike ignores that much of the resistance to the type: the most counts.
+        public void LowerResistance(string LoweredType, int Amount)
+        {
+            int LoweredAmount;
+            if (!DicLoweredResistanceByType.TryGetValue(LoweredType, out LoweredAmount) || Amount > LoweredAmount)
+            {
+                DicLoweredResistanceByType[LoweredType] = Amount;
+            }
         }
 
         internal int GetResistanceBypass(string DamageType)
@@ -297,11 +411,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return int.MaxValue;
             }
+
+            int BypassedAmount;
+            if (!DicLoweredResistanceByType.TryGetValue(DamageType, out BypassedAmount))
+            {
+                BypassedAmount = 0;
+            }
+
             if (ResistanceBypass != null)
             {
-                return ResistanceBypass.GetAmount(DamageType);
+                BypassedAmount = Math.Max(BypassedAmount, ResistanceBypass.GetAmount(DamageType));
             }
-            return 0;
+
+            return BypassedAmount;
         }
 
         // The roll follows the outcome rules of its spell, and its damage counts as the spell's materials, such as silver.
@@ -371,6 +493,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FlatBonus = Prepared.FlatBonus;
         }
 
+        // DamageAttribute: what the spell adds to the damage instead of the attribute of the weapon.
+        public void MakeSpellAttack(int SpellAttackBonus, int DamageAttribute)
+        {
+            IsSpellAttack = true;
+            this.SpellAttackBonus = SpellAttackBonus;
+            DamageAbility = DamageAttribute;
+        }
+
         // A potency rune gives its item bonus to the attack. The highest counts. The attacks of a polymorph form have their own numbers, which no item changes.
         public void RaisePotency(int ItemBonus)
         {
@@ -422,6 +552,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CircumstanceDamageBonus = Math.Max(CircumstanceDamageBonus, Amount);
         }
 
+        // True when a critical hit has the critical specialization effect of the weapon, which the attacker can keep from its Strikes.
+        public bool UsesCriticalSpecialization()
+        {
+            return CriticalSpecializationAvailable && Who.Combat.UseCriticalSpecialization;
+        }
+
         // The splash of the Strike: the highest damage counts, with its radius.
         public void RaiseSplash(int Damage, int RadiusFeet)
         {
@@ -435,6 +571,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void RaiseObjectDamage(int Amount)
         {
             ObjectDamage = Math.Max(ObjectDamage, Amount);
+        }
+
+        public void RaiseIgnoredObjectHardness(int Amount)
+        {
+            IgnoredObjectHardness = Math.Max(IgnoredObjectHardness, Amount);
+        }
+
+        public void LowerSightDifficulties(int LowerConcealedDifficulty, int LowerHiddenDifficulty)
+        {
+            ConcealedDifficulty = Math.Min(ConcealedDifficulty, LowerConcealedDifficulty);
+            HiddenDifficulty = Math.Min(HiddenDifficulty, LowerHiddenDifficulty);
+        }
+
+        // The DC of the flat check the attacker needs against a target it doesn't see well, once its other senses guide it.
+        public int GetSightDifficulty(int Difficulty)
+        {
+            if (Difficulty >= EncounterSight.HiddenDifficulty)
+            {
+                return Math.Min(Difficulty, HiddenDifficulty);
+            }
+
+            if (Difficulty >= EncounterSight.ConcealedDifficulty)
+            {
+                return Math.Min(Difficulty, ConcealedDifficulty);
+            }
+
+            return Difficulty;
         }
 
         public void RaiseStatusBonus(int Amount)

@@ -32,14 +32,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void ExecuteSpell()
         {
+            List<SpellActivationContext> ListPlayerSpellContext = new List<SpellActivationContext>();
             foreach (int TargetPlayerIndex in Map.GetOccupiedPlayerIndexes())
             {
                 SpellActivationContext PlayerSpellContext = new SpellActivationContext(TargetSpellContext);
                 PlayerSpellContext.Target = Map.ListPlayer[TargetPlayerIndex];
                 if (MapSpellCast.MeetsSpellRequirements(Map, Spell, PlayerSpellContext))
                 {
-                    EnchantHelper.ActivateOnPlayer(Map, Map.GlobalSorcererStreetBattleContext, Spell, TargetPlayerIndex, null, PlayerSpellContext);
+                    ListPlayerSpellContext.Add(PlayerSpellContext);
                 }
+            }
+
+            foreach (SpellActivationContext PlayerSpellContext in ListPlayerSpellContext)
+            {
+                EnchantHelper.ActivateOnPlayer(Map, Map.GlobalSorcererStreetBattleContext, Spell, Map.ListPlayer.IndexOf(PlayerSpellContext.Target), null, PlayerSpellContext);
             }
         }
     }

@@ -47,16 +47,22 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 {
                     foreach (string ActiveCampaignFolder in Directory.EnumerateDirectories(ActiveMultiplayerFolder, GameMode, SearchOption.AllDirectories))
                     {
+                        List<string> ListMapFile = new List<string>();
                         foreach (string ActiveFile in Directory.EnumerateFiles(ActiveCampaignFolder, "*.pem", SearchOption.AllDirectories))
+                        {
+                            ListMapFile.Add(ActiveFile.Substring(0, ActiveFile.Length - 4));
+                        }
+                        ListMapFile.Sort(StringComparer.OrdinalIgnoreCase);
+
+                        foreach (string ActiveFile in ListMapFile)
                         {
                             string MapFolder = ActiveMultiplayerFolder.Substring(ContentRootDirectory.Length + 1);
                             MapFolder = MapFolder.Substring(0, MapFolder.Length - "Maps/Multiplayer/".Length);
                             string FilePath = ActiveFile.Substring(RootDirectory.Length + "Multiplayer/".Length).Replace('\\', '/');
-                            FilePath = FilePath.Substring(0, FilePath.Length - 4);
                             string FileName = ActiveFile.Substring(ActiveCampaignFolder.Length + 1);
-                            FileName = FileName.Substring(0, FileName.Length - 4);
 
-                            MapInfo NewMapInfo = MapInfo.MapInfoTemplate.Clone(FileName, MapFolder, FilePath);
+                            MapInfo NewMapInfo = MapInfo.MapInfoTemplate.Clone(Path.GetFileName(FileName), MapFolder, FilePath);
+                            NewMapInfo.FolderName = Path.GetDirectoryName(FileName);
 
                             DicMapInfoByPath.Add(FilePath, NewMapInfo);
                         }
@@ -68,6 +74,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private class MapFolderCache
         {
             private Dictionary<string, MapCache> DicMapCacheByFolder;
+            private MapCache CampaignMapsForArcade;//Kept apart from the Campaign maps because each map holds the settings of its game mode
 
             public MapFolderCache()
             {
@@ -111,6 +118,35 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 return FoundMapCache.DicMapInfoByPath;
             }
 
+            /// <summary>
+            /// Arcade missions the player unlocked and Campaign missions the player already completed.
+            /// </summary>
+            public Dictionary<string, MapInfo> GetArcadeMaps(string ContentRootDirectory, string ActiveModName, string ArcadeGameMode, string CampaignGameMode, OnlinePlayerBase LocalPlayer)
+            {
+                Dictionary<string, MapInfo> DicArcadeMapInfoByPath = new Dictionary<string, MapInfo>();
+
+                if (CampaignMapsForArcade == null)
+                {
+                    CampaignMapsForArcade = new MapCache(CampaignGameMode);
+                    CampaignMapsForArcade.PopulateMaps(ContentRootDirectory, ActiveModName);
+                }
+
+                foreach (KeyValuePair<string, MapInfo> CampaignMap in CampaignMapsForArcade.DicMapInfoByPath)
+                {
+                    if (LocalPlayer.Records.DicCampaignLevelInformation.ContainsKey("Multiplayer/" + CampaignMap.Key))
+                    {
+                        DicArcadeMapInfoByPath.Add(CampaignMap.Key, CampaignMap.Value);
+                    }
+                }
+
+                foreach (KeyValuePair<string, MapInfo> ArcadeMap in GetCampaignMaps(ContentRootDirectory, ActiveModName, ArcadeGameMode, LocalPlayer.GetUnlockedMissions()))
+                {
+                    DicArcadeMapInfoByPath.Add(ArcadeMap.Key, ArcadeMap.Value);
+                }
+
+                return DicArcadeMapInfoByPath;
+            }
+
             public Dictionary<string, MapInfo> GetMaps(string ContentRootDirectory, string ActiveModName, string GameMode)
             {
                 MapCache FoundMapCache;
@@ -134,6 +170,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             public readonly string MapName;
             public readonly string MapModName;
             public readonly string MapPath;
+            public string FolderName;//Folder of the map inside its game mode, empty when the map is directly in it
             public uint OrderNumber;
             public Point MapSize;
             public List<Color> ListMapTeam;
@@ -150,6 +187,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 MapName = string.Empty;
                 MapModName = string.Empty;
                 MapPath = string.Empty;
+                FolderName = string.Empty;
                 MapImage = null;
                 MapSize = Point.Zero;
                 ListMapTeam = new List<Color>();
@@ -167,6 +205,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 this.MapName = MapName;
                 this.MapModName = MapModName;
                 this.MapPath = MapPath;
+                FolderName = string.Empty;
                 this.MapImage = null;
                 MapSize = Point.Zero;
                 ListMapTeam = new List<Color>();
@@ -253,6 +292,9 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private const int ListBottomY = 2060;
         private const int ScrollbarX = 1741;
         private const int MapsPerWheelNotch = 3;
+        private const string CampaignGameMode = "Campaign";
+        private const string ArcadeGameMode = "Arcade";
+        private const string RootFolder = "";
 
         private readonly RoomInformations Room;
         private readonly GameOptionsScreen OptionsScreen;
@@ -261,10 +303,14 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private MapFolderCache DicCacheByFolderName;
 
         private Dictionary<string, MapInfo> DicMapInfoByPath;
+        private readonly List<string> ListFolderName;//Folders that can be opened from the active one, listed above its maps
         private readonly List<MapInfo> ListMapInfo;
         private MapInfo ActiveMapInfo;
-        private int FirstVisibleMapIndex;
-        private int VisibleMapCount;
+        private string ActiveFolderName;
+        private int CursorRowIndex;
+        private bool IsPointerUsed;//False while the list is browsed with the direction keys, so the pointer left over a row doesn't take the choice
+        private int FirstVisibleRowIndex;
+        private int VisibleRowCount;
         private Rectangle MapListArea;
 
         int PanelY;
@@ -283,7 +329,10 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             DicCacheByFolderName = new MapFolderCache();
 
             DicMapInfoByPath = new Dictionary<string, MapInfo>();
+            ListFolderName = new List<string>();
             ListMapInfo = new List<MapInfo>();
+            ActiveFolderName = RootFolder;
+            IsPointerUsed = true;
         }
 
         public override void Load()
@@ -315,14 +364,14 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             }
 
             float ListHeight = (ListBottomY - sprFrameTop.Height * 2) * Ratio - PanelY - FirstLineOffsetY;
-            VisibleMapCount = (int)(ListHeight / LineOffsetY);
-            MapListArea = new Rectangle(LeftPanelX, PanelY + FirstLineOffsetY, (int)(ScrollbarX * Ratio) - LeftPanelX, VisibleMapCount * LineOffsetY);
+            VisibleRowCount = (int)(ListHeight / LineOffsetY);
+            MapListArea = new Rectangle(LeftPanelX, PanelY + FirstLineOffsetY, (int)(ScrollbarX * Ratio) - LeftPanelX, VisibleRowCount * LineOffsetY);
             MapScrollbar = new Scrollbar(sprScrollbarBackground, sprScrollbar, new Vector2(ScrollbarX * Ratio, MapListArea.Y), Ratio, MapListArea.Height, 0, OnMapScrollbarChange);
         }
 
         private void OnMapScrollbarChange(float ScrollbarValue)
         {
-            FirstVisibleMapIndex = (int)Math.Round(ScrollbarValue);
+            FirstVisibleRowIndex = (int)Math.Round(ScrollbarValue);
         }
 
         public override void Update(GameTime gameTime)
@@ -330,76 +379,156 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             MapScrollbar.Update(gameTime);
             MapScrollbar.UpdateMouseWheel(MapListArea, MapsPerWheelNotch);
 
-            int HoveredMapIndex = GetMapIndexUnderMouse();
-            if (HoveredMapIndex >= 0 && InputHelper.InputConfirmPressed())
+            if (MouseHelper.MouseStateCurrent.Position != MouseHelper.MouseStateLast.Position)
             {
-                SelectMap(ListMapInfo[HoveredMapIndex]);
+                IsPointerUsed = true;
+            }
+            else if (MouseHelper.InputLeftButtonPressed() && !KeyboardHelper.InputConfirmPressed())
+            {
+                IsPointerUsed = true;
+            }
+
+            int HoveredRowIndex = GetRowIndexUnderMouse();
+            if (HoveredRowIndex >= 0 && InputHelper.InputConfirmPressed())
+            {
+                ConfirmRow(HoveredRowIndex);
+            }
+            else if (KeyboardHelper.InputConfirmPressed() && IsFolderRow(CursorRowIndex))
+            {
+                ConfirmRow(CursorRowIndex);
             }
             else if (InputHelper.InputUpPressed())
             {
-                MoveMapSelection(-1);
+                MoveCursor(-1);
             }
             else if (InputHelper.InputDownPressed())
             {
-                MoveMapSelection(1);
+                MoveCursor(1);
             }
         }
 
-        private int GetMapIndexUnderMouse()
+        private int GetRowCount()
         {
-            if (!MapListArea.Contains(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y))
+            return ListFolderName.Count + ListMapInfo.Count;
+        }
+
+        private bool IsFolderRow(int RowIndex)
+        {
+            return RowIndex >= 0 && RowIndex < ListFolderName.Count;
+        }
+
+        private void ConfirmRow(int RowIndex)
+        {
+            if (IsFolderRow(RowIndex))
+            {
+                OpenFolder(ListFolderName[RowIndex]);
+            }
+            else
+            {
+                SelectMap(ListMapInfo[RowIndex - ListFolderName.Count]);
+            }
+        }
+
+        private void OpenFolder(string FolderName)
+        {
+            string PreviousFolderName = ActiveFolderName;
+            ActiveFolderName = FolderName;
+            ListFolderName.Clear();
+            ListMapInfo.Clear();
+
+            if (ActiveFolderName != RootFolder)
+            {
+                ListFolderName.Add(RootFolder);
+            }
+
+            foreach (MapInfo AvailableMap in DicMapInfoByPath.Values)
+            {
+                if (AvailableMap.FolderName == ActiveFolderName)
+                {
+                    ListMapInfo.Add(AvailableMap);
+                }
+                else if (ActiveFolderName == RootFolder && !ListFolderName.Contains(AvailableMap.FolderName))
+                {
+                    ListFolderName.Add(AvailableMap.FolderName);
+                }
+            }
+
+            CursorRowIndex = ListFolderName.IndexOf(PreviousFolderName);
+            FirstVisibleRowIndex = 0;
+            MapScrollbar.ChangeMaxValue(GetRowCount() - VisibleRowCount);
+            MapScrollbar.SetValue(FirstVisibleRowIndex);
+        }
+
+        private int GetRowIndexUnderMouse()
+        {
+            if (!IsPointerUsed || !MapListArea.Contains(MouseHelper.MouseStateCurrent.X, MouseHelper.MouseStateCurrent.Y))
             {
                 return -1;
             }
 
-            int MapIndex = FirstVisibleMapIndex + (MouseHelper.MouseStateCurrent.Y - MapListArea.Y) / LineOffsetY;
-            if (MapIndex >= ListMapInfo.Count)
+            int RowIndex = FirstVisibleRowIndex + (MouseHelper.MouseStateCurrent.Y - MapListArea.Y) / LineOffsetY;
+            if (RowIndex >= GetRowCount())
             {
                 return -1;
             }
 
-            return MapIndex;
+            return RowIndex;
         }
 
-        private void MoveMapSelection(int Offset)
+        private void MoveCursor(int Offset)
         {
-            if (ListMapInfo.Count == 0)
+            IsPointerUsed = false;
+
+            int RowCount = GetRowCount();
+            if (RowCount == 0)
             {
                 return;
             }
 
-            int NewMapIndex = ListMapInfo.IndexOf(ActiveMapInfo) + Offset;
-            if (NewMapIndex < 0)
+            int NewRowIndex = CursorRowIndex + Offset;
+            if (NewRowIndex < 0)
             {
-                NewMapIndex = ListMapInfo.Count - 1;
+                NewRowIndex = RowCount - 1;
             }
-            else if (NewMapIndex >= ListMapInfo.Count)
+            else if (NewRowIndex >= RowCount)
             {
-                NewMapIndex = 0;
+                NewRowIndex = 0;
             }
 
-            SelectMap(ListMapInfo[NewMapIndex]);
+            if (IsFolderRow(NewRowIndex))
+            {
+                ShowRow(NewRowIndex);
+            }
+            else
+            {
+                SelectMap(ListMapInfo[NewRowIndex - ListFolderName.Count]);
+            }
         }
 
-        private void ShowSelectedMap()
+        private void ShowRow(int RowIndex)
         {
-            int SelectedMapIndex = ListMapInfo.IndexOf(ActiveMapInfo);
-            if (SelectedMapIndex < FirstVisibleMapIndex)
+            CursorRowIndex = RowIndex;
+            if (CursorRowIndex < FirstVisibleRowIndex)
             {
-                FirstVisibleMapIndex = SelectedMapIndex;
-                MapScrollbar.SetValue(FirstVisibleMapIndex);
+                FirstVisibleRowIndex = CursorRowIndex;
+                MapScrollbar.SetValue(FirstVisibleRowIndex);
             }
-            else if (SelectedMapIndex >= FirstVisibleMapIndex + VisibleMapCount)
+            else if (CursorRowIndex >= FirstVisibleRowIndex + VisibleRowCount)
             {
-                FirstVisibleMapIndex = SelectedMapIndex - VisibleMapCount + 1;
-                MapScrollbar.SetValue(FirstVisibleMapIndex);
+                FirstVisibleRowIndex = CursorRowIndex - VisibleRowCount + 1;
+                MapScrollbar.SetValue(FirstVisibleRowIndex);
             }
         }
 
         private void SelectMap(MapInfo MapInfoToSelect)
         {
             ActiveMapInfo = MapInfoToSelect;
-            ShowSelectedMap();
+            if (ActiveMapInfo.FolderName != ActiveFolderName)
+            {
+                OpenFolder(ActiveMapInfo.FolderName);
+            }
+
+            ShowRow(ListFolderName.Count + ListMapInfo.IndexOf(ActiveMapInfo));
             LoadMapInfo(MapInfoToSelect, Room.GameMode);
             Owner.UpdateSelectedMap(ActiveMapInfo);
             OptionsScreen.OnMapUpdate();
@@ -440,20 +569,32 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
         public void UpdateMaps()
         {
-            if (Room.GameMode == "Campaign" || Room.GameMode == "Arcade")
+            OnlinePlayerBase LocalPlayer = PlayerManager.ListLocalPlayer[0];
+            switch (Room.GameMode)
             {
-                DicMapInfoByPath = DicCacheByFolderName.GetCampaignMaps(Content.RootDirectory, Room.MapModName, Room.GameMode, PlayerManager.ListLocalPlayer[0].GetUnlockedMissions());
+                case CampaignGameMode:
+                    DicMapInfoByPath = DicCacheByFolderName.GetCampaignMaps(Content.RootDirectory, Room.MapModName, Room.GameMode, LocalPlayer.GetUnlockedMissions());
+                    break;
+
+                case ArcadeGameMode:
+                    DicMapInfoByPath = DicCacheByFolderName.GetArcadeMaps(Content.RootDirectory, Room.MapModName, Room.GameMode, CampaignGameMode, LocalPlayer);
+                    break;
+
+                default:
+                    DicMapInfoByPath = DicCacheByFolderName.GetMaps(Content.RootDirectory, Room.MapModName, Room.GameMode);
+                    break;
+            }
+
+            ActiveFolderName = RootFolder;
+            if (ActiveMapInfo != null && DicMapInfoByPath.ContainsValue(ActiveMapInfo))
+            {
+                OpenFolder(ActiveMapInfo.FolderName);
+                ShowRow(ListFolderName.Count + ListMapInfo.IndexOf(ActiveMapInfo));
             }
             else
             {
-                DicMapInfoByPath = DicCacheByFolderName.GetMaps(Content.RootDirectory, Room.MapModName, Room.GameMode);
+                OpenFolder(RootFolder);
             }
-
-            ListMapInfo.Clear();
-            ListMapInfo.AddRange(DicMapInfoByPath.Values);
-            FirstVisibleMapIndex = 0;
-            MapScrollbar.ChangeMaxValue(ListMapInfo.Count - VisibleMapCount);
-            MapScrollbar.SetValue(FirstVisibleMapIndex);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -469,8 +610,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             g.Draw(sprFrameDescription, new Vector2(RightPanelX, DrawY + 78 * Ratio), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
 
-            int LastVisibleMapIndex = Math.Min(ListMapInfo.Count, FirstVisibleMapIndex + VisibleMapCount);
-            int BoxHeight = (LastVisibleMapIndex - FirstVisibleMapIndex) * LineOffsetY + FirstLineOffsetY;
+            int LastVisibleRowIndex = Math.Min(GetRowCount(), FirstVisibleRowIndex + VisibleRowCount);
+            int BoxHeight = (LastVisibleRowIndex - FirstVisibleRowIndex) * LineOffsetY + FirstLineOffsetY;
 
             g.Draw(sprFrameTop, new Vector2(364 * Ratio, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
             g.Draw(sprPixel, new Rectangle((int)(364 * Ratio), (int)(DrawY + sprFrameTop.Height * Ratio), (int)(sprFrameTop.Width * Ratio), BoxHeight), null, ColorBox, 0f, Vector2.Zero, SpriteEffects.None, 0.9f);
@@ -478,15 +619,26 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             DrawY += FirstLineOffsetY;
 
-            int HoveredMapIndex = GetMapIndexUnderMouse();
-            for (int M = FirstVisibleMapIndex; M < LastVisibleMapIndex; M++)
+            int HoveredRowIndex = GetRowIndexUnderMouse();
+            for (int R = FirstVisibleRowIndex; R < LastVisibleRowIndex; R++)
             {
-                if (ActiveMapInfo == ListMapInfo[M] || (M == HoveredMapIndex && OptionsScreen.IsOnTop))
+                if (R == CursorRowIndex || (R == HoveredRowIndex && OptionsScreen.IsOnTop))
                 {
                     g.Draw(sprHighlight, new Vector2(400 * Ratio, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.8f);
                 }
 
-                g.DrawString(fntOxanimumRegular, ListMapInfo[M].MapName, new Vector2(LeftPanelX + 5, DrawY), ColorText);
+                if (!IsFolderRow(R))
+                {
+                    g.DrawString(fntOxanimumRegular, ListMapInfo[R - ListFolderName.Count].MapName, new Vector2(LeftPanelX + 5, DrawY), ColorText);
+                }
+                else if (ListFolderName[R] == RootFolder)
+                {
+                    g.DrawString(fntOxanimumRegular, "< Back", new Vector2(LeftPanelX + 5, DrawY), ColorText);
+                }
+                else
+                {
+                    g.DrawString(fntOxanimumRegular, "> " + ListFolderName[R], new Vector2(LeftPanelX + 5, DrawY), ColorText);
+                }
 
                 DrawY += LineOffsetY;
             }
@@ -520,12 +672,14 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                     new Vector2(RightPanelContentX,
                         DrawY ), ColorText);
 
-                DrawY += (int)(70 * Ratio);
-                g.DrawStringCentered(fntOxanimumRegular, ActiveMapInfo.MapName, new Vector2(RightPanelContentX,
-                    DrawY), ColorText);
-
                 int DescriptionBoxNameWidth = (int)(RightPanelContentWidth * 0.9f);
                 DrawY += (int)(70 * Ratio);
+                foreach (string ActiveLine in TextHelper.FitToWidth(fntOxanimumRegular, ActiveMapInfo.MapName, DescriptionBoxNameWidth))
+                {
+                    g.DrawStringCentered(fntOxanimumRegular, ActiveLine, new Vector2(RightPanelContentX, DrawY), ColorText);
+                    DrawY += (int)(70 * Ratio);
+                }
+
                 foreach (string ActiveLine in TextHelper.FitToWidth(fntOxanimumRegular, ActiveMapInfo.MapDescription, DescriptionBoxNameWidth))
                 {
                     g.DrawStringCentered(fntOxanimumRegular, ActiveLine, new Vector2(RightPanelContentX, DrawY), ColorText);

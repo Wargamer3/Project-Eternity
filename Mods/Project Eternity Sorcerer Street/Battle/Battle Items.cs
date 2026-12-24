@@ -48,7 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public bool CanEquipBattleItem(BattleCreatureInfo EquippingCreature, Card Item, out bool InsufficientGold)
         {
-            return EquippingCreature.Owner.CanEquipBattleItem(EquippingCreature.Creature, Item, Context, out InsufficientGold);
+            return EquippingCreature.Owner.CanEquipBattleItem(EquippingCreature.Creature, Item, Context.DefenderCreature.Creature, Context, out InsufficientGold);
         }
 
         public void ConfirmBattleItem(BattleCreatureInfo EquippingCreature, Card Item)

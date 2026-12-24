@@ -5,6 +5,11 @@
     /// </summary>
     public class GridDungeonMapCell
     {
+        /// <summary>
+        /// RI_OP: the way in and the way out of the dungeon, a floor of its own and the one of a boss.
+        /// </summary>
+        public enum FloorKinds { Plain, Start, Exit, Boss, Special }
+
         public const int SideCount = 4;
         public const int NoFloor = -1;
 
@@ -24,9 +29,26 @@
         public int Route;
 
         /// <summary>
+        /// The lines a passage is drawn with, and whether it shows which way on it is.
+        /// </summary>
+        public int Shape;
+        public bool IsMarkShown;
+
+        /// <summary>
+        /// The floor's picture (RI_TEX) and its kind (RI_OP).
+        /// </summary>
+        public int PictureNumber;
+        public FloorKinds FloorKind;
+
+        /// <summary>
         /// RI_LINK: the floor above, under, left and right of this one, NoFloor for none.
         /// </summary>
         public readonly int[] ArrayLinkedFloor;
+
+        /// <summary>
+        /// RI_KEYROOM: the floor each arrow goes to on the dungeon's map.
+        /// </summary>
+        public readonly int[] ArrayKeyFloor;
 
         public GridDungeonMapCell(bool IsFloor, int Column, int Row)
         {
@@ -36,11 +58,30 @@
             FloorNumber = NoFloor;
             Order = 0;
             Route = 0;
+            Shape = 0;
+            IsMarkShown = false;
+            PictureNumber = 0;
+            FloorKind = FloorKinds.Plain;
             ArrayLinkedFloor = new int[SideCount];
+            ArrayKeyFloor = new int[SideCount];
             for (int S = 0; S < SideCount; ++S)
             {
                 ArrayLinkedFloor[S] = NoFloor;
+                ArrayKeyFloor[S] = NoFloor;
             }
+        }
+
+        /// <summary>
+        /// Whether the floor has a name on the map's questions, and its big picture.
+        /// </summary>
+        public bool IsNamed()
+        {
+            return FloorKind != FloorKinds.Plain;
+        }
+
+        public bool HasBigPicture()
+        {
+            return FloorKind == FloorKinds.Boss || FloorKind == FloorKinds.Special;
         }
     }
 }

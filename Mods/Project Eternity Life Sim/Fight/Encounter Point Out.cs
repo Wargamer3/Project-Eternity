@@ -31,20 +31,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             User.Combat.SpendEncounterActions(Cost);
-            if (FightRoll.FailsTraitFlatCheck(Fight, User, Capability.ListTraitsRelativePath))
-            {
-                Fight.Report(new CombatLogLine().AddCombatant(User).AddText(" used ").AddAction(Capability.Name).AddText(": ").AddCondition("flat check failed").AddText("."));
-                return true;
-            }
-
-            Fight.StartSequence(new EncounterPointOutAction(Encounter, User, Capability, Target), User);
+            CreatureAction PointOutAction = new CreatureAction(Fight, User, CreatureAction.Kinds.Other, CreatureAction.Scopes.Whole, Capability, null);
+            Fight.StartAction(PointOutAction, new EncounterPointOutAction(Encounter, User, Capability, Target));
             return true;
         }
 
         // What the action does once nobody stopped it.
-        public static void InformAllies(Skirmish Fight, PlayerCharacter User, CharacterCapability Capability, PlayerCharacter Target)
+        public static void InformAllies(Skirmish Fight, PlayerCharacter User, string ActionName, PlayerCharacter Target)
         {
-            Fight.Report(new CombatLogLine().AddCombatant(User).AddText(" used ").AddAction(Capability.Name).AddText(" on ").AddCombatant(Target).AddText("."));
+            Fight.Report(new CombatLogLine().AddCombatant(User).AddText(" used ").AddAction(ActionName).AddText(" on ").AddCombatant(Target).AddText("."));
             foreach (PlayerCharacter Ally in Fight.Bodies)
             {
                 if (IsInformedAlly(Fight, User, Ally, Target))

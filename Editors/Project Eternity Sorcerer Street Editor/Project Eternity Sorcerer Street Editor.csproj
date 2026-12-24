@@ -81,6 +81,8 @@
     <Compile Include="Tabs\Area Tab.cs" />
     <Compile Include="Tabs\Extra Tabs.cs" />
     <Compile Include="Tabs\Extra Tabs.Designer.cs" DependentUpon="Extra Tabs.cs" />
+    <Compile Include="Tabs\Land Value Tab.cs" />
+    <Compile Include="Tabs\Card Shop Tab.cs" />
     <Compile Include="Tile Attributes.cs" />
     <Compile Include="Tile Attributes.Designer.cs" DependentUpon="Tile Attributes.cs" />
     <Compile Include="Creature Card Editor.cs" />

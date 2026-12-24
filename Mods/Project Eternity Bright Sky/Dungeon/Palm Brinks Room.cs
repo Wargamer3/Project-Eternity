@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
-    /// Palm Brinks once the party can walk in it, from the last chapter on: the town, whose five districts are one map here, and the insides of its houses,
+    /// Palm Brinks once the party can walk in it, from the second chapter on: the town, whose five districts are one map here, and the insides of its houses,
     /// its station and the entrance of the channel.
     /// </summary>
     public class PalmBrinksRoom
@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The districts among the maps (map1.cfg): the shops, the station, the square, the residences and the park.
         /// </summary>
-        private const int LastDistrictMap = 14;
+        public const int ParkMap = 14;
         private static readonly string[] ArrayDistrictName = { "m01", "m02", "m03", "m04", "m05" };
         private static readonly string[] ArrayOtherDistrictFolder = { "map/m/m02", "map/m/m03", "map/m/m04", "map/m/m05" };
         private const int TownCells = 90;
@@ -31,9 +31,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int TrainDoorEvent = 250;
 
         /// <summary>
-        /// Doctor Dell has joined the party (e305): all the people of the town are with it before the last chapter, and the clinic must not ask again.
+        /// The way into the square's tent, while a contest or races are held in it (201).
         /// </summary>
-        public const int DoctorJoinFlag = 305;
+        public const int SquareEvent = 201;
 
         /// <summary>
         /// Where the party stands when it comes out of the station (m01's program 100).
@@ -49,7 +49,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int CedricTalkEvent = 520;
         private const int IdeaEvent = 152;
 
-        private const int LastChapter = 8;
+        /// <summary>
+        /// The train took the party to Sindain for the first time (s02b): from then on it goes back to the town.
+        /// </summary>
+        public const int OpenFlag = 207;
         private const int SeventhChapterEndFlag = 799;
         private const int LastChapterFlag = 800;
         private const int NoonHour = 12;
@@ -73,11 +76,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The party walks in the town in the last chapter only: before it, the story shows some of its places.
+        /// The party walks in the town once the train runs. In the first chapter, the story only shows some of its places.
         /// </summary>
         public static bool IsOpen(StoryEventPlayer StoryEvents)
         {
-            return StoryEvents.GetChapter() >= LastChapter;
+            return StoryEvents.GetFlag(OpenFlag) != 0;
         }
 
         /// <summary>
@@ -95,7 +98,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public static bool IsDistrict(int MapNumber)
         {
-            return MapNumber >= TownMap && MapNumber <= LastDistrictMap;
+            return MapNumber >= TownMap && MapNumber <= ParkMap;
+        }
+
+        public static string GetDistrictName(int MapNumber)
+        {
+            return ArrayDistrictName[MapNumber - TownMap];
         }
 
         public static bool IsDistrict(string MapName)

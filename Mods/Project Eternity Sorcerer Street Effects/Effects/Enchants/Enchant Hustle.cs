@@ -1,13 +1,16 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
-{//In battle, ST & HP+30 to target creature.
+{//In battle, raises ST & HP of target creature.
     public sealed class EnchantHustleEffect : SorcererStreetEffect
     {
         public static string Name = "Sorcerer Street Enchant Hustle";
+
+        private int _Bonus = 30;
 
         public EnchantHustleEffect()
             : base(Name, false)
@@ -21,10 +24,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void Load(BinaryReader BR)
         {
+            _Bonus = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
+            BW.Write(_Bonus);
         }
 
         public override bool CanActivate()
@@ -40,25 +45,31 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, 30, 30));
+            ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, _Bonus, _Bonus));
             return true;
         }
 
         protected override string DoExecuteSorcererStreetEffect()
         {
+            CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, false, true);
+            if (Target.CurrentHP <= 0)
+            {
+                return "Cannot grant Hustle";
+            }
+
             ChangeStatsEffect IncreaseSTEffect = new ChangeStatsEffect(Params);
             IncreaseSTEffect.Target = ChangeStatsEffect.Targets.Self;
             IncreaseSTEffect.Stat = ChangeStatsEffect.Stats.FinalST;
             IncreaseSTEffect.SignOperator = Core.Operators.SignOperators.PlusEqual;
-            IncreaseSTEffect.Value = "30";
+            IncreaseSTEffect.Value = _Bonus.ToString();
 
             ChangeStatsEffect IncreaseHPEffect = new ChangeStatsEffect(Params);
             IncreaseHPEffect.Target = ChangeStatsEffect.Targets.Self;
             IncreaseHPEffect.Stat = ChangeStatsEffect.Stats.FinalHP;
             IncreaseHPEffect.SignOperator = Core.Operators.SignOperators.PlusEqual;
-            IncreaseHPEffect.Value = "30";
+            IncreaseHPEffect.Value = _Bonus.ToString();
 
-            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetCreatureBattleModifierRequirement(Params),
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetCreatureBattleModifierRequirement(Params),
                 new List<BaseEffect>() { IncreaseSTEffect, IncreaseHPEffect }, IconHolder.Icons.sprCreatureHustle);
             return "Hustle";
         }
@@ -66,12 +77,34 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         protected override BaseEffect DoCopy()
         {
             EnchantHustleEffect NewEffect = new EnchantHustleEffect(Params);
+            NewEffect._Bonus = _Bonus;
 
             return NewEffect;
         }
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            EnchantHustleEffect SourceEffect = (EnchantHustleEffect)Copy;
+            _Bonus = SourceEffect._Bonus;
         }
+
+        #region Properties
+
+        [Category("Effects")]
+        [Description("The ST and HP added in battle.")]
+        [DefaultValue(30)]
+        public int Bonus
+        {
+            get
+            {
+                return _Bonus;
+            }
+            set
+            {
+                _Bonus = value;
+            }
+        }
+
+        #endregion
     }
 }

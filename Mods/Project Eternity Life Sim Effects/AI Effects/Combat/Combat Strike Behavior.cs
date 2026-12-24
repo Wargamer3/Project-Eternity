@@ -157,7 +157,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // such as an agile one, or against a target nearly down. Otherwise the last action steps a ranged attacker out of melee or raises a shield.
             if (Owner.Combat.StrikesThisTurn >= 2 && !StrikeValueAI.IsThirdStrikeWorthAI(Owner, StrikeWeapon, AITarget))
             {
-                CombatTurnStep LastStep = PlanAIDefensiveAction(StrikeWeapon);
+                CombatTurnStep LastStep = PlanAIStrikeFollowUp(AITarget);
+                if (LastStep == null)
+                {
+                    LastStep = PlanAIDefensiveAction(StrikeWeapon);
+                }
+
                 if (LastStep == null && !StrikeWeapon.Load.IsReady())
                 {
                     LastStep = PlanAILoading(AITarget, StrikeWeapon);
@@ -183,6 +188,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ListSteps.Add(new CombatStrikeStep(Owner, Encounter, AITarget, StrikeWeapon));
             return ListSteps;
+        }
+
+        // An action that goes on with the Strike the owner just made on the target, as a push behind the blow. Null when it has none.
+        private CombatCapabilityStep PlanAIStrikeFollowUp(PlayerCharacter AITarget)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            foreach (CharacterCapability EncounterCapability in Owner.GetEncounterCapabilities())
+            {
+                if (Owner.Combat.ActionsLeft < Owner.Combat.GetDiscountedActionCost(EncounterCapability))
+                {
+                    continue;
+                }
+
+                EncounterCapability.Init(Params);
+                if (GetAIPreview(EncounterCapability, AITarget).FollowsStrikeOnTarget)
+                {
+                    return new CombatCapabilityStep(Owner, Owner.Combat.CombatEncounter, EncounterCapability, AITarget, null);
+                }
+            }
+
+            return null;
         }
 
         // The action that makes the weapon ready to fire the soonest: its next loaded barrel, or a reload. Null when the owner can't load it.
@@ -565,6 +591,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         /// <summary>
         /// The capability that restores the most Hit Points to a creature that is not hostile and is at half its Hit Points or less, the owner included, or null.
+        /// A creature that fell is one of them, for a capability that reaches it.
         /// </summary>
         private CombatCapabilityStep PlanAIHealingCapability()
         {
@@ -582,7 +609,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 EncounterCapability.Init(Params);
                 foreach (PlayerCharacter WoundedAlly in Encounter.Fight.Bodies)
                 {
-                    if (WoundedAlly.CurrentHP <= 0 || WoundedAlly.CurrentHP * 2 > WoundedAlly.MaxHP || Encounter.Fight.Relations.IsHostile(Owner, WoundedAlly))
+                    if (WoundedAlly.Combat.Dead || WoundedAlly.CurrentHP * 2 > WoundedAlly.MaxHP || Encounter.Fight.Relations.IsEnemy(Owner, WoundedAlly))
                     {
                         continue;
                     }
@@ -652,8 +679,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         /// <summary>
         /// A spell that adds damage to the Strikes of the owner or of an ally, such as one that puts a rune on a weapon, when what it adds, no more than the
-        /// Hit Points the hostiles have left, beats what its actions would do now: the Strikes they are given up for, or the best damage a capability deals.
-        /// Null when it has none or the estimate doesn't favor it. StrikeWeapon is null when no Strike reaches the target this turn.
+        /// Hit Points the hostiles have left, or the target it marks, beats what its actions would do now: the Strikes they are given up for, or the best damage a
+        /// capability deals. Null when it has none or the estimate doesn't favor it. StrikeWeapon is null when no Strike reaches the target this turn.
         /// </summary>
         private CombatCapabilityStep PlanAIStrikeSpell(PlayerCharacter AITarget, Weapon StrikeWeapon)
         {
@@ -674,12 +701,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int DamageGivenUp = GetAIStrikeDamageGivenUp(AITarget, StrikeWeapon, ActionCost);
                 foreach (PlayerCharacter AimTarget in Encounter.Fight.Bodies)
                 {
-                    if (AimTarget.CurrentHP <= 0)
+                    // A mark on another foe than the one the owner strikes would add nothing.
+                    bool MarksFoe = Encounter.Fight.Relations.IsHostile(Owner, AimTarget);
+                    if (AimTarget.CurrentHP <= 0 || (MarksFoe && AimTarget != AITarget))
                     {
                         continue;
                     }
 
-                    int AddedDamage = Math.Min(HostileHitPoints, GetAIPreview(EncounterCapability, AimTarget).ExpectedAddedStrikeDamage);
+                    int StruckHitPoints = HostileHitPoints;
+                    if (MarksFoe)
+                    {
+                        StruckHitPoints = AimTarget.CurrentHP;
+                    }
+
+                    int AddedDamage = Math.Min(StruckHitPoints, GetAIPreview(EncounterCapability, AimTarget).ExpectedAddedStrikeDamage);
                     if (AddedDamage - DamageGivenUp > BestGain)
                     {
                         BestGain = AddedDamage - DamageGivenUp;

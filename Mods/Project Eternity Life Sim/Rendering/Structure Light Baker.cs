@@ -13,10 +13,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // A quality bake instead hands the same volume and lamps to LightVolumeTracer, which adds soft shadows and bounced light.
     // A Max bake then hands the structure's models, its plain boxes, its lamps, and what stands around it to LightmapBaker for lightmaps
     // of the models. Each lamp lights with its own color times intensity; night lamps are never baked, so they can switch on and off.
+    // The rooms of a dungeon are structures open on each other and closed to the sky: each one is baked with the others around it and with
+    // the lamps that shine into it from there, so its light goes on into the next room without a seam.
     // A quality bake times its volume trace and its lightmaps, which HouseLightAtlas uses to estimate the next bakes.
     public sealed class StructureLightBaker : IDisposable
     {
         public const int MaxLamps = 16;
+        // The lamps a bake lights with: the structure's own, and the ones of the rooms around it.
+        public const int MaxLightingLamps = 48;
         const int SkyRayCount = 32;
         const int SkyColumns = 8;
         const int LampColumns = 12;
@@ -50,6 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly Stopwatch BakeTime;
 
         Structure BakingStructure;
+        StructureTraceScene Scene;
         bool Quality;
         int Level;
         int LightmapPaths;
@@ -63,6 +68,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int SizeY;
         int SizeZ;
         int LampCount;
+        // How many sky maps the bake draws: none in a dungeon.
+        int SkyCount;
         int NextTile;
         float SkyBias;
         // How long the last quality bake took to trace its volume, then its lightmaps, in seconds.
@@ -89,18 +96,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public StructureLightBaker(GraphicsDevice Device)
         {
             this.Device = Device;
-            int LampRows = (MaxLamps * 6 + LampColumns - 1) / LampColumns;
+            int LampRows = (MaxLightingLamps * 6 + LampColumns - 1) / LampColumns;
             int TileSize = LightVolumeFill.TileSize;
             SkyMaps = new RenderTarget2D(Device, SkyColumns * TileSize, (SkyRayCount / SkyColumns) * TileSize, false, SurfaceFormat.Single, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
             LampMaps = new RenderTarget2D(Device, LampColumns * TileSize, LampRows * TileSize, false, SurfaceFormat.Single, DepthFormat.Depth24, 0, RenderTargetUsage.PreserveContents);
-            Fill = new LightVolumeFill(Device, SkyRayCount + MaxLamps * 6, MaxLamps);
+            Fill = new LightVolumeFill(Device, SkyRayCount + MaxLightingLamps * 6, MaxLightingLamps);
             Tracer = new LightVolumeTracer(Device, LifeSimRenderResources.Get(Device).Content);
             LightmapBaker = new LightmapBaker(Device);
             Surroundings = new LightmapSurroundings();
             int VoxelCount = StructureLightBake.SlotX * StructureLightBake.SlotY * StructureLightBake.SlotZ;
-            ArrayView = new Matrix[SkyRayCount + MaxLamps * 6];
-            ArrayLamp = new Vector4[MaxLamps];
-            ArrayLampColor = new Vector3[MaxLamps];
+            ArrayView = new Matrix[SkyRayCount + MaxLightingLamps * 6];
+            ArrayLamp = new Vector4[MaxLightingLamps];
+            ArrayLampColor = new Vector3[MaxLightingLamps];
             ArrayResultLight = new Vector4[VoxelCount];
             ArrayResultAim = new Vector4[VoxelCount];
             LampProjection = Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver2, 1f, LampNear, LampFar);
@@ -165,13 +172,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             NextTile = 0;
             FitVolume(House);
+            List<Structure> ListOtherRoom = WorldStream.DungeonPlaces.GetOtherRooms(House);
+            Scene = new StructureTraceScene(House);
+            float SkyShare = 1f;
+            float GroundShare = 0.3f;
+            SkyCount = SkyRayCount;
+            if (ListOtherRoom.Count > 0)
+            {
+                SkyShare = 0f;
+                GroundShare = 0f;
+                SkyCount = 0;
+            }
+
             PlaceSkyMaps();
             PlaceLamps(House);
+            PlaceOtherRooms(House, ListOtherRoom);
             if (Quality)
             {
                 // Cells finer than a voxel keep thin walls solid for the rays.
-                Tracer.Start(new StructureTraceScene(House), Origin, Step, SizeX, SizeY, SizeZ, Step / Settings.CellsPerVoxel, ArrayLamp, ArrayLampColor, LampCount, 1f, 0.3f,
-                    Settings);
+                Tracer.Start(Scene, Origin, Step, SizeX, SizeY, SizeZ, Step / Settings.CellsPerVoxel, ArrayLamp, ArrayLampColor, LampCount, SkyShare, GroundShare, Settings);
                 return;
             }
 
@@ -212,7 +231,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         return null;
                     }
 
-                    BakingStructure = null;
+                    ForgetStructure();
                     return CopyResult(null);
                 }
 
@@ -222,13 +241,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return null;
                 }
 
-                BakingStructure = null;
+                ForgetStructure();
                 Surroundings.Clear();
                 LightmapSeconds = BakeTime.Elapsed.TotalSeconds - VolumeSeconds;
                 return CopyResult(Lightmap);
             }
 
-            int TileCount = SkyRayCount + LampCount * 6;
+            int TileCount = SkyCount + LampCount * 6;
             int LastTile = Math.Min(TileCount, NextTile + TilesPerFrame);
             RenderTargetBinding[] ArrayPrevious = Device.GetRenderTargets();
             Viewport PreviousViewport = Device.Viewport;
@@ -244,8 +263,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StructureLightBake Bake = FillVolume();
-            BakingStructure = null;
+            ForgetStructure();
             return Bake;
+        }
+
+        void ForgetStructure()
+        {
+            BakingStructure = null;
+            Scene = null;
         }
 
         void FitVolume(Structure House)
@@ -299,7 +324,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Center = Origin + Extent * 0.5f;
             float Radius = Extent.Length() * 0.5f;
             Matrix Projection = Matrix.CreateOrthographic(Radius * 2f, Radius * 2f, 1f, Radius * 4f);
-            for (int S = 0; S < SkyRayCount; S++)
+            for (int S = 0; S < SkyCount; S++)
             {
                 Vector3 SkyRay = ArraySkyRay[S];
                 Vector3 Up = Vector3.Up;
@@ -319,16 +344,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void PlaceLamps(Structure House)
         {
             ListBakedLamp = BakedLamps(House);
-            LampCount = ListBakedLamp.Count;
-            for (int L = 0; L < LampCount; L++)
+            LampCount = 0;
+            foreach (BakedLamp OwnLamp in ListBakedLamp)
             {
-                Vector4 Bulb = ListBakedLamp[L].Bulb;
-                Vector3 Position = new Vector3(Bulb.X, Bulb.Y, Bulb.Z);
-                ArrayLamp[L] = new Vector4(Position, Math.Min(Bulb.W, LampFar));
-                ArrayLampColor[L] = ListBakedLamp[L].LightColor;
-                for (int F = 0; F < 6; F++)
+                PlaceLamp(OwnLamp, Vector3.Zero);
+            }
+        }
+
+        // Shift goes from the lamp's own structure to the one being baked.
+        void PlaceLamp(BakedLamp LightingLamp, Vector3 Shift)
+        {
+            Vector3 Position = new Vector3(LightingLamp.Bulb.X, LightingLamp.Bulb.Y, LightingLamp.Bulb.Z) + Shift;
+            ArrayLamp[LampCount] = new Vector4(Position, Math.Min(LightingLamp.Bulb.W, LampFar));
+            ArrayLampColor[LampCount] = LightingLamp.LightColor;
+            for (int F = 0; F < 6; F++)
+            {
+                ArrayView[SkyCount + LampCount * 6 + F] = Matrix.CreateLookAt(Position, Position + ArrayFaceAxis[F], ArrayFaceUp[F]) * LampProjection;
+            }
+
+            LampCount++;
+        }
+
+        // The dungeon rooms around the structure stop the light like its own walls, and their lamps that reach its volume light it too.
+        void PlaceOtherRooms(Structure House, List<Structure> ListOtherRoom)
+        {
+            BoundingBox Volume = new BoundingBox(Origin, Origin + new Vector3(SizeX, SizeY, SizeZ) * Step);
+            foreach (Structure OtherRoom in ListOtherRoom)
+            {
+                Vector3 Shift = new Vector3(Convert.ToSingle(OtherRoom.OriginX - House.OriginX), 0f, Convert.ToSingle(OtherRoom.OriginY - House.OriginY));
+                Scene.AddRoom(OtherRoom, Shift);
+                foreach (BakedLamp OtherLamp in BakedLamps(OtherRoom))
                 {
-                    ArrayView[SkyRayCount + L * 6 + F] = Matrix.CreateLookAt(Position, Position + ArrayFaceAxis[F], ArrayFaceUp[F]) * LampProjection;
+                    BoundingSphere Glow = new BoundingSphere(new Vector3(OtherLamp.Bulb.X, OtherLamp.Bulb.Y, OtherLamp.Bulb.Z) + Shift, OtherLamp.Bulb.W);
+                    if (LampCount < MaxLightingLamps && Volume.Intersects(Glow))
+                    {
+                        PlaceLamp(OtherLamp, Shift);
+                    }
                 }
             }
         }
@@ -386,7 +437,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.RasterizerState = RasterizerState.CullNone;
             for (; NextTile < LastTile; NextTile++)
             {
-                if (NextTile < SkyRayCount)
+                if (NextTile < SkyCount)
                 {
                     Device.SetRenderTarget(SkyMaps);
                     Device.Viewport = TileViewport(NextTile, SkyColumns);
@@ -394,10 +445,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 else
                 {
                     Device.SetRenderTarget(LampMaps);
-                    Device.Viewport = TileViewport(NextTile - SkyRayCount, LampColumns);
+                    Device.Viewport = TileViewport(NextTile - SkyCount, LampColumns);
                 }
 
-                PlacedBoxDraw.StructureDepth(Device, Depth, BakingStructure, ArrayView[NextTile], Matrix.Identity, false);
+                Scene.DrawGeometry(Device, Depth, ArrayView[NextTile], false);
             }
         }
 
@@ -411,7 +462,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             int VoxelCount = SizeX * SizeY * SizeZ;
             float LampBias = Math.Min(Step, BuildFloor.Thickness * 0.5f);
-            Fill.Fill(Origin, Step, SizeX, SizeY, SizeZ, SkyMaps, SkyRayCount, SkyColumns, SkyBias, LampMaps, LampCount, LampColumns, LampBias, ArrayView, ArrayLamp, ArrayLampColor, LampProjection, false);
+            Fill.Fill(Origin, Step, SizeX, SizeY, SizeZ, SkyMaps, SkyCount, SkyColumns, SkyBias, LampMaps, LampCount, LampColumns, LampBias, ArrayView, ArrayLamp, ArrayLampColor, LampProjection, false);
             Fill.Read(VoxelCount, ArrayResultLight, ArrayResultAim);
             return CopyResult(null);
         }
@@ -465,19 +516,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    // The structure's pieces, for the quality bake's voxel slices.
+    // The structure's pieces, for the maps of the fast bake and the voxel slices of the quality bake, with the rooms open on it in a dungeon.
     public class StructureTraceScene : LightTraceScene
     {
         readonly Structure House;
+        readonly List<Structure> ListRoom;
+        // Where each room stands from the structure, in the same order.
+        readonly List<Matrix> ListRoomPlace;
 
         public StructureTraceScene(Structure House)
         {
             this.House = House;
+            ListRoom = new List<Structure>();
+            ListRoomPlace = new List<Matrix>();
+        }
+
+        public void AddRoom(Structure Room, Vector3 Shift)
+        {
+            ListRoom.Add(Room);
+            ListRoomPlace.Add(Matrix.CreateTranslation(Shift));
         }
 
         public override void DrawGeometry(GraphicsDevice Device, Effect Voxel, Matrix ViewProjection, bool FloorsOnly)
         {
             PlacedBoxDraw.StructureDepth(Device, Voxel, House, ViewProjection, Matrix.Identity, FloorsOnly);
+            BoundingFrustum Sight = new BoundingFrustum(ViewProjection);
+            for (int R = 0; R < ListRoom.Count; R++)
+            {
+                if (Sight.Intersects(GetPlacedBounds(ListRoom[R], ListRoomPlace[R].Translation)))
+                {
+                    PlacedBoxDraw.StructureDepth(Device, Voxel, ListRoom[R], ListRoomPlace[R], ViewProjection, FloorsOnly);
+                }
+            }
+        }
+
+        // The room's bounds from the structure, with Y up.
+        static BoundingBox GetPlacedBounds(Structure Room, Vector3 Shift)
+        {
+            BoundingBox Bounds = Room.Bounds;
+            Vector3 Low = new Vector3(Bounds.Min.X - Room.Origin.X, Bounds.Min.Z, Bounds.Min.Y - Room.Origin.Y);
+            Vector3 High = new Vector3(Bounds.Max.X - Room.Origin.X, Bounds.Max.Z, Bounds.Max.Y - Room.Origin.Y);
+            return new BoundingBox(Low + Shift, High + Shift);
         }
     }
 }

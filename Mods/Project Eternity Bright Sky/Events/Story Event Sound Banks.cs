@@ -24,7 +24,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             5825, 5826,
             4523, 4524, 4525, 4526, 4527, 6201, 6203, 6206, 6208, 6209, 6211, 6212, 6213, 6214, 6215, 6216, 6217, 6222, 6234, 6237, 6243, 7200, 7201,
             7202, 7203, 7204, 7206, 7207, 7208, 7209, 7211, 7603, 7800, 7806, 7809, 7810, 7811, 7812, 7813, 7814, 7815, 7816, 7818, 7819, 7823, 7826,
-            7827, 7830, 7831, 7833, 7835, 7836, 7839 };
+            7827, 7830, 7831, 7833, 7835, 7836, 7839, 1220, 1800,
+            800, 802, 1200, 1201, 1202, 1203, 1204, 1205, 1206, 1207, 1208, 1209, 1210, 1211, 1212, 1213, 1214, 1215, 1216, 1217, 1218, 1219 };
         private static readonly string[] ArrayBank = { "EV_100_120", "EV_100_125", "EV_100_130", "EV_100_135", "EV_100_136", "EV_100_137", "EV_100_140",
             "EV_100_145", "EV_000_135", "EV_000_140", "EV_000_145", "EV_000_150", "EV_100_137", "EV_000_155", "EV_000_160", "EV_000_160", "EV_100_110", "EV_100_115",
             "EV_100_155", "EV_110_100", "EV_110_105", "EV_110_110", "EV_110_115", "EV_110_120", "EV_110_125", "EV_010_130", "EV_010_140", "EV_110_130",
@@ -47,11 +48,84 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             "EV_040_110", "EV_040_110", "EV_130_160", "EV_040_100", "EV_040_100", "EV_040_101", "EV_030_105", "EV_030_105", "EV_030_110",
             "EV_030_110", "EV_030_110", "EV_030_115", "EV_030_120", "EV_130_170", "EV_020_163", "EV_130_100", "EV_130_105", "EV_130_110",
             "EV_130_111", "EV_130_112", "EV_130_113", "EV_130_114", "EV_040_111", "EV_130_115", "EV_130_120", "EV_130_120", "EV_130_130",
-            "EV_130_135", "EV_130_135", "EV_130_140", "EV_130_145", "EV_130_146", "EV_130_147", "EV_130_148", "EV_130_150",
+            "EV_130_135", "EV_130_135", "EV_130_140", "EV_130_145", "EV_130_146", "EV_130_147", "EV_130_148", "EV_130_150", "EV_000_125", "EV_100_100",
+            "EV_000_130", "EV_000_130", "EV_000_100", "EV_000_100", "EV_000_100", "EV_000_100", "EV_000_100", "EV_000_100", "EV_000_100", "EV_000_100",
+            "EV_000_105", "EV_000_105", "EV_000_105", "EV_000_105", "EV_000_105", "EV_000_106", "EV_000_110", "EV_000_115", "EV_000_120", "EV_000_120",
+            "EV_000_120", "EV_000_125",
             "sp_040", "EV_200_000", "sp_030", "sp_006", "CH_040", "sp_014", "sp_028",
             "sp_031", "sp_050", "EN_281", "sp_044", "sp_013", "sp_018", "sp_019", "sp_043", "sp_032", "sp_000", "sp_010", "sp_011",
             "EN_283", "EN_900", "sp_033", "sp_034", "sp_041", "EN_284", "EN_360", "EN_285", "sp_012", "sp_026", "sp_027", "sp_035", "sp_036",
             "EN_287", "EN_288", "EN_289", "EN_290", "EN_291", "EV_130_125", "EV_200_010", "SP_052", "sp_037", "sp_038", "sp_049", "sp_051" };
+
+        /// <summary>
+        /// The rows from ArrayAmbienceRow up to the last of the opening, whose scenes change the ambience of their map (SR and its sequence).
+        /// </summary>
+        private const int CastleRow = 800;
+        private const int LastCastleRow = 802;
+        private const int LastOpeningRow = 1220;
+        private static readonly int[] ArrayAmbienceRow = { 1200, 1201, 1204, 1205, 1206, 1207, 1208, 1213, 1215, 1216, 1219 };
+        private static readonly string[] ArrayRowAmbience = { "SR_001", "SR_001", "SR_001", "SR_001", "SR_001", "SR_002", "SR_002", "SR_003", "SR_003", "SR_003", "SR_005" };
+        private static readonly int[] ArrayRowAmbienceEntry = { 0, 1, 3, 2, 3, 0, 1, 0, 1, 0, 0 };
+
+        private static bool IsCastleRow(int SoundRow)
+        {
+            return SoundRow >= CastleRow && SoundRow <= LastCastleRow;
+        }
+
+        /// <summary>
+        /// The ambience a row brings, empty for the rows that keep the one of their map.
+        /// </summary>
+        public static string GetRowAmbience(int SoundRow)
+        {
+            if (IsCastleRow(SoundRow))
+            {
+                return "SR_051";
+            }
+
+            int Ambience = GetAmbienceIndex(SoundRow);
+            if (Ambience < 0)
+            {
+                return string.Empty;
+            }
+
+            return ArrayRowAmbience[Ambience];
+        }
+
+        public static int GetRowAmbienceEntry(int SoundRow)
+        {
+            if (IsCastleRow(SoundRow))
+            {
+                return 0;
+            }
+
+            return ArrayRowAmbienceEntry[GetAmbienceIndex(SoundRow)];
+        }
+
+        public static string GetRowBaseBank(int SoundRow)
+        {
+            if (IsCastleRow(SoundRow))
+            {
+                return BrightSky2Content.CastleBaseSoundBank;
+            }
+
+            return BrightSky2Content.OpeningBaseSoundBank;
+        }
+
+        private static int GetAmbienceIndex(int SoundRow)
+        {
+            if (SoundRow > LastOpeningRow)
+            {
+                return -1;
+            }
+
+            int Ambience = ArrayAmbienceRow.Length - 1;
+            while (Ambience >= 0 && ArrayAmbienceRow[Ambience] > SoundRow)
+            {
+                --Ambience;
+            }
+
+            return Ambience;
+        }
 
         /// <summary>
         /// The number of a row's bank, 0 for a row the mod does not have.

@@ -117,8 +117,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
                 ListTarget.Add(Target);
                 DicCombinedDamageByType = Fight.Strikes.GetCombinedDamageByType(Target, ListRolledStrike);
-                DamageEvent WouldTakeDamage = new DamageEvent(Attacker, ListTarget, LifeSimDamageContext.DamageKinds.Strike, DicCombinedDamageByType, null, Attack.Name,
-                    CombinedDamageReactions);
+                DamageEvent WouldTakeDamage = new DamageEvent(Attacker, ListTarget, LifeSimDamageContext.DamageKinds.Strike, DicCombinedDamageByType, GetFirstHitRoll(),
+                    Attack.Name, CombinedDamageReactions);
                 CombinedDamageOffer = new EncounterDamageReactionOffer(Fight, EncounterDamageReactionOffer.DamageMoments.WouldTakeDamage, WouldTakeDamage);
             }
 
@@ -205,6 +205,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Stage = Stages.PrepareStrike;
         }
 
+        // The roll of the first Strike that hit, whose weapon the reactions to the combined damage read. Null when none hit.
+        private StrikeRoll GetFirstHitRoll()
+        {
+            foreach (StrikeContext RolledStrike in ListRolledStrike)
+            {
+                if (RolledStrike != null && RolledStrike.Roll.Hit)
+                {
+                    return RolledStrike.Roll;
+                }
+            }
+
+            return null;
+        }
+
         private void ApplyCombinedDamage()
         {
             Attacker.Combat.StrikesThisTurn += CountForAttackPenalty;
@@ -223,8 +237,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (CombinedDamage > 0)
             {
-                ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, new DamageEvent(Attacker, Target, LifeSimDamageContext.DamageKinds.Strike, DicCombinedDamageByType, null,
-                    Attack.Name, CombinedDamageReactions, CombinedDamageReactions.GetDamageTakenByType(Target), CombinedDamage, ListInflictedPersistentType)));
+                ListFollowUpSequence.Add(new EncounterAfterDamage(Fight, new DamageEvent(Attacker, Target, LifeSimDamageContext.DamageKinds.Strike, DicCombinedDamageByType,
+                    GetFirstHitRoll(), Attack.Name, CombinedDamageReactions, CombinedDamageReactions.GetDamageTakenByType(Target), CombinedDamage, ListInflictedPersistentType)));
             }
 
             ListFollowUpSequence.AddRange(CombinedDamageReactions.ListFollowUpSequence);

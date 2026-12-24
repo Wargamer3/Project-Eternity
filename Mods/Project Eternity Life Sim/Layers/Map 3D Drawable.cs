@@ -323,6 +323,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         ActiveCharacter.Movement.ShieldMovement.PoseBody(ActiveCharacter, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                         ActiveCharacter.Animation.SecondWeapon.PoseBody(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                         ActiveCharacter.Animation.GrappleHold.PoseGrip(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
+                        ActiveCharacter.Animation.PoseFace(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                         continue;
                     }
 
@@ -345,6 +346,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         ActiveCharacter.Animation.BodySprings.Pose(ActiveCharacter.Animation.BodyModel);
                     }
+
+                    ActiveCharacter.Animation.PoseFace(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 }
 
                 if (ActiveCharacter.Unit3DModel != null)

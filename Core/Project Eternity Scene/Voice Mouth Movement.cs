@@ -7,6 +7,8 @@ namespace ProjectEternity.Core.Scene
     /// </summary>
     public sealed class VoiceMouthMovement
     {
+        public enum MouthShapes { AtRest, Closed, HalfOpen, Open, Round }
+
         // About half the length of a syllable at a normal talking speed, on each side of a frame.
         private const int SyllableFrames = 7;
         // Quieter than this part of the loudest moment of the voice, nothing is said.
@@ -15,6 +17,8 @@ namespace ProjectEternity.Core.Scene
         private const float LargestDipPart = 0.4f;
         // A mouth that opens or closes for fewer frames than this flickers.
         private const int ShortestMove = 4;
+        // Frames a mouth stays half open while it opens or closes.
+        private const int HalfOpenFrames = 3;
         public readonly bool[] ArrayOpenFrame;
 
         public VoiceMouthMovement(float[] ArrayLoudness)
@@ -44,6 +48,30 @@ namespace ProjectEternity.Core.Scene
 
             RemoveShortMoves(false);
             RemoveShortMoves(true);
+        }
+
+        /// <summary>
+        /// The shape of the mouth on a frame of the voice, for a face with a half open mouth; at rest before the voice and after it.
+        /// </summary>
+        public MouthShapes GetMouthShape(int Frame)
+        {
+            if (Frame < 0 || Frame >= ArrayOpenFrame.Length)
+            {
+                return MouthShapes.AtRest;
+            }
+
+            bool WasOpen = Frame >= HalfOpenFrames && ArrayOpenFrame[Frame - HalfOpenFrames];
+            if (ArrayOpenFrame[Frame] && WasOpen)
+            {
+                return MouthShapes.Open;
+            }
+
+            if (ArrayOpenFrame[Frame] || WasOpen)
+            {
+                return MouthShapes.HalfOpen;
+            }
+
+            return MouthShapes.Closed;
         }
 
         private static float[] GetSmoothLoudness(float[] ArrayLoudness)

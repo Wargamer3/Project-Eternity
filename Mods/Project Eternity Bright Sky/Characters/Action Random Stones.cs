@@ -222,15 +222,36 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             foreach (ActionRandomStone ActiveStone in ArrayStone)
             {
-                ActiveStone.Position = new Vector3(0f, -99999f, 0f);
-                ActiveStone.Facing = 0f;
-                ActiveStone.IsBroken = true;
-                ActiveStone.ListCollisionTriangle = null;
+                Remove(ActiveStone);
             }
 
             ResetPot();
             PotPrimitive = null;
             BreakTimer = 0;
+        }
+
+        /// <summary>
+        /// _CLEAR_RND_STONE: none stands on the floor any more.
+        /// </summary>
+        public void Clear()
+        {
+            foreach (ActionRandomStone ActiveStone in ArrayStone)
+            {
+                if (ActiveStone.ListCollisionTriangle != null)
+                {
+                    Collision.RemoveTriangles(ActiveStone.ListCollisionTriangle);
+                }
+
+                Remove(ActiveStone);
+            }
+        }
+
+        private static void Remove(ActionRandomStone OldStone)
+        {
+            OldStone.Position = new Vector3(0f, -99999f, 0f);
+            OldStone.Facing = 0f;
+            OldStone.IsBroken = true;
+            OldStone.ListCollisionTriangle = null;
         }
 
         private CharacterModel LoadModel(GraphicsDevice g, ContentManager Content, string ModelPath)

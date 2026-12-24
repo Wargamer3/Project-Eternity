@@ -21,6 +21,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsDrawn;
 
         /// <summary>
+        /// Left out for now by a scene of the scene editor.
+        /// </summary>
+        public bool IsHiddenByScene;
+
+        /// <summary>
         /// Its number among the map's built surfaces (the cfg's order), which _DRAW_WATER_SURFACE names.
         /// </summary>
         public int SurfaceIndex;
@@ -44,6 +49,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Info = Info;
             IsDrawn = true;
+            IsHiddenByScene = false;
             int CellCount = Info.Rows * Info.Columns;
             ArrayHeightA = new float[CellCount];
             ArrayHeightB = new float[CellCount];
@@ -144,7 +150,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Step(Random GameRandom)
         {
-            if (!IsDrawn || (HasOwner && !IsOwnerShown))
+            if (!IsDrawn || IsHiddenByScene || (HasOwner && !IsOwnerShown))
             {
                 return;
             }
@@ -245,7 +251,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Draw(GraphicsDevice g, Matrix View, Matrix Projection, Vector3 CameraPosition, Vector3 CameraDirection, Texture2D Picture)
         {
-            if (!IsDrawn || WaterEffect == null || ArrayIndex.Length == 0 || Picture == null || (HasOwner && !IsOwnerShown))
+            if (!IsDrawn || IsHiddenByScene || WaterEffect == null || ArrayIndex.Length == 0 || Picture == null || (HasOwner && !IsOwnerShown))
             {
                 return;
             }

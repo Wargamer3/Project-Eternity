@@ -224,7 +224,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             ActiveMap.EndDraw(g);
 
-            if (ActiveMap.CameraType == "3D" && ActiveMap.ShowUnits)
+            if (ActiveMap.CameraType != "2D" && ActiveMap.ShowUnits)
             {
             }
             else

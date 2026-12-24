@@ -18,6 +18,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The rounds of the spell the creature leaves the trail for. 0 for one left only during its first Stride.
         private readonly int TrailRounds;
         private readonly int InitialRounds;
+        // How many turns of the spell user each part of the trail stays. 0 for as long as the spell.
+        private readonly int StretchRounds;
+        // The creature leaves the trail during the moves that are part of the spell only.
+        private readonly bool FollowsSpellMovesOnly;
         // The height of the trail and whether it conceals the creatures on one side of it from those on the other.
         public readonly int HeightFeet;
         public readonly bool ConcealsAcross;
@@ -26,11 +30,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int TrailedMoveAction = -1;
         private bool IsFirstStrideOver;
 
-        public SpellZoneTrail(PlayerCharacter Walker, int TrailRounds, int InitialRounds, int HeightFeet, bool ConcealsAcross)
+        public SpellZoneTrail(PlayerCharacter Walker, int TrailRounds, int InitialRounds, int StretchRounds, bool FollowsSpellMovesOnly, int HeightFeet, bool ConcealsAcross)
         {
             this.Walker = Walker;
             this.TrailRounds = TrailRounds;
             this.InitialRounds = InitialRounds;
+            this.StretchRounds = StretchRounds;
+            this.FollowsSpellMovesOnly = FollowsSpellMovesOnly;
             this.HeightFeet = HeightFeet;
             this.ConcealsAcross = ConcealsAcross;
             ListStretch = new List<SpellTrailStretch>();
@@ -43,10 +49,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Encounter != null && Encounter.IsMoving(Walker) && Walker.Movement.IsGroundedForCombat() && !OverworldEncounter.IsHoldingFlight(Walker);
         }
 
-        // Follows the creature from point to point while it walks. RoundsLeft: what is left of the spell.
-        public void Follow(int RoundsLeft)
+        private bool IsMadeBySpell(string SpellName)
         {
-            bool Walks = IsWalking();
+            GrantedMove Move = GrantedMoveQueue.GetMoveOf(Walker);
+            return Move != null && Move.SourceName == SpellName;
+        }
+
+        // The parts of the trail that stayed long enough are gone.
+        private void FadeStretches(int RoundsLeft)
+        {
+            for (int S = ListStretch.Count - 1; S >= 0; S--)
+            {
+                if (StretchRounds > 0 && ListStretch[S].SpellRoundsLeft - RoundsLeft >= StretchRounds)
+                {
+                    ListStretch.RemoveAt(S);
+                }
+            }
+        }
+
+        // Follows the creature from point to point while it walks. SourceSpell: the spell whose zone the trail is.
+        public void Follow(ActiveSpell SourceSpell)
+        {
+            int RoundsLeft = SourceSpell.RoundsLeft;
+            FadeStretches(RoundsLeft);
+            bool Walks = IsWalking() && (!FollowsSpellMovesOnly || IsMadeBySpell(SourceSpell.CastSpell.Name));
             if (!Walks || IsFirstStrideOver || (TrailRounds > 0 && InitialRounds - RoundsLeft >= TrailRounds))
             {
                 IsFirstStrideOver |= TrailRounds == 0 && TrailedMoveAction >= 0 && !Walks;
@@ -57,7 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ListStretch.Count == 0 || TrailedMoveAction != Walker.Combat.MoveActionsStarted)
             {
                 TrailedMoveAction = Walker.Combat.MoveActionsStarted;
-                ListStretch.Add(new SpellTrailStretch(Frame, Walker.Position));
+                ListStretch.Add(new SpellTrailStretch(Frame, Walker.Position, RoundsLeft));
                 return;
             }
 

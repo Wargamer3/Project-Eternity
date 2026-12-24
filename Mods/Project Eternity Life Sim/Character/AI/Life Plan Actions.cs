@@ -165,7 +165,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 PathSegment Last = Path.Segments[Path.Segments.Count - 1];
                 Vector3 End = Last.Polyline[Last.Polyline.Count - 1];
-                if (!PrivacyContains(Here, End) && GroundController.IsAtGroundDestination(End, ActiveGoal, 2f))
+                if (!PrivacyContains(Here, End) && GroundController.IsPathEndAtDestination(End, ActiveGoal, 2f))
                 {
                     return Path;
                 }

@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Moment = Moment;
             this.Damage = Damage;
             MomentRequirementName = GetMomentRequirementName(Moment);
-            Trigger = new ReactionTrigger(Damage.Source, Damage.ListThreatenedCreature, "", null);
+            Trigger = new ReactionTrigger(Damage.Source, Damage.ListThreatenedCreature, "", Damage.GetStrikeWeapon());
             ListReactor = new List<PlayerCharacter>();
             ListReactorReaction = new List<CharacterReaction>();
             PlayerCharacter Source = Damage.Source;
@@ -177,17 +177,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (OfferedReaction.ActsWithoutReaction)
+            // One that needs no reaction acts at once, unless its user has to choose a creature.
+            List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
+            if (OfferedReaction.ActsWithoutReaction && ListTargetChoice.Count == 0)
             {
-                UseOfferedReaction(null, null);
+                UseOfferedReaction(OfferedReaction.GetCastTarget(Fight, Trigger), null);
                 return;
             }
 
             string TriggerText = GetTriggerText();
-            List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
             if (ListTargetChoice.Count > 0)
             {
-                ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, TriggerText, OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.CastSpell.Defense != Spell.Defenses.None);
+                ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, TriggerText, OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.HarmsReactionTarget(Trigger));
                 return;
             }
 
@@ -229,6 +230,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (!OfferedReaction.ActsWithoutReaction)
                 {
                     NextReactionIndex = ListReactorReaction.Count;
+                }
+
+                // A spell or an action used for free, as after a critical hit, isn't used again with a reaction.
+                while (NextReactionIndex < ListReactorReaction.Count && ListReactorReaction[NextReactionIndex].CastsSameSpellAs(OfferedReaction))
+                {
+                    NextReactionIndex++;
                 }
             }
         }

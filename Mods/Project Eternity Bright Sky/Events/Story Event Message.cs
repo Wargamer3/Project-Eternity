@@ -53,7 +53,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ButtonBlinkTicks = 16;
         private const int ButtonDrop = 8;
 
-        private const float DefaultDrawSpeed = 1.2f;
+        /// <summary>
+        /// The letters a talk writes in a tick; the windows of the game itself show their whole text at once (SetDrawSpeed, Preset).
+        /// </summary>
+        public const float TalkDrawSpeed = 1.2f;
+        public const float WholeTextSpeed = 0f;
+
+        /// <summary>
+        /// The presets that show a balloon, and those that show no window.
+        /// </summary>
+        private const int TalkPreset = 0;
+        private const int WindowPreset = 4;
+        private const int SmallTalkPreset = 5;
+
+        /// <summary>
+        /// The balloon's own mark that asks for the button, four pictures of it in the sheet, and its hand beside a choice.
+        /// </summary>
+        private static readonly Rectangle BalloonButtonSource = new Rectangle(128, 90, 20, 20);
+        private const int BalloonButtonPictures = 4;
+        private const int BalloonButtonTicks = 8;
+        private const int BalloonHandLeft = 47;
+        private const int BalloonHandRise = 2;
+
+        /// <summary>
+        /// The other choices while one is pointed at: half as bright, or faint on a balloon.
+        /// </summary>
+        private const int FaintAlpha = 0x40;
         private const float OpenSpeed = 0.1f;
         private const float PresetOpenSpeed = 0.2f;
 
@@ -96,6 +121,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly Texture2D Sheet;
 
         public int WindowMode;
+        public readonly DarkCloud2TalkBalloon Balloon;
+
+        /// <summary>
+        /// The size of the widest and of the longest of the text's pages, which a balloon is made for.
+        /// </summary>
+        private int PagesWidth;
+        private int PagesHeight;
+        private bool IsButtonBesideText;
 
         /// <summary>
         /// The place of the window from 1, the top left, to 9, the bottom right; 0 lets the game find one.
@@ -115,6 +148,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public float DrawSpeed;
 
         /// <summary>
+        /// The Options' fast messages.
+        /// </summary>
+        public bool IsFast;
+        private const float FastRate = 2f;
+
+        /// <summary>
+        /// The speed each new text starts with (draw_speed_def).
+        /// </summary>
+        public float UsualDrawSpeed;
+
+        /// <summary>
+        /// The part of a letter a half-width one takes, and the height of a line: a talk's, or the smaller one of the game's own windows.
+        /// </summary>
+        public float HalfWidthRate;
+        private int LineHeight;
+        private const int SystemLineHeight = 20;
+
+        /// <summary>
         /// The choice the hand points at, or NoCursor, and the line of the first choice.
         /// </summary>
         public int Cursor;
@@ -131,19 +182,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string SelectButtonName = "[select]";
 
         /// <summary>
-        /// _SET_MES_ITEM and _SET_MES_VALUE: the item the next text names, a second name it has, and how many of the item.
+        /// _SET_MES_ITEM's names, _SET_MES_VALUE's numbers and _SET_MES_STR's words by slot from 0, and how a program's own text calls each of them, before
+        /// the slot's number from 1.
         /// </summary>
-        public string ItemName;
-        public string SecondName;
-        public int ItemCount;
+        private const int SlotCount = 16;
+        private const string NumberMark = "[Number";
+        private const string WideNumberMark = "[数値";
+        private const string WideNameMark = "[アイテム";
+        private const string WideWordMark = "[文字列";
+        private const string MarkEnd = "]";
+        private const char WideZero = '０';
+        private readonly string[] ArrayName;
+        private readonly int[] ArrayNumber;
+        private readonly string[] ArrayWord;
 
         /// <summary>
-        /// _SET_MES_VALUE's numbers by slot from 0, and how a program's own text calls each of them.
+        /// _SET_MES_ETC: the colour of the text on the PS2 scale, W its opacity, and whether letters without a window have an edge.
         /// </summary>
-        private const int NumberCount = 4;
-        private static readonly string[] ArrayNumberMark = { "[Number1]", "[Number2]", "[Number3]", "[Number4]" };
-        private static readonly string[] ArrayWideNumberMark = { "[数値１]", "[数値２]", "[数値３]", "[数値４]" };
-        private readonly int[] ArrayNumber;
+        public Vector4 TextColor;
+        public bool HasOutline;
 
         private bool HasNotice;
         private bool IsTextDark;
@@ -155,8 +212,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int ShownTicks;
         private int CursorTicks;
 
-        public StoryEventMessage(BrightSky2Interface Interface, MessageWindow Window, Texture2D Sheet)
+        public StoryEventMessage(BrightSky2Interface Interface, MessageWindow Window, Texture2D Sheet, float UsualDrawSpeed)
         {
+            this.UsualDrawSpeed = UsualDrawSpeed;
+            IsFast = false;
+            HalfWidthRate = MessageFont.UsualHalfWidthRate;
+            LineHeight = MessageFont.LineHeight;
+            if (UsualDrawSpeed == WholeTextSpeed)
+            {
+                LineHeight = SystemLineHeight;
+            }
+
             this.Interface = Interface;
             this.Window = Window;
             this.Sheet = Sheet;
@@ -164,11 +230,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListNextPage = new List<string>();
             FadeSpeed = OpenSpeed;
             WindowMode = ModeBubble;
+            Balloon = new DarkCloud2TalkBalloon(Interface.PixelTexture.GraphicsDevice);
             IsTextDark = false;
-            ItemName = string.Empty;
-            SecondName = string.Empty;
-            ItemCount = 0;
-            ArrayNumber = new int[NumberCount];
+            ArrayName = new string[SlotCount];
+            ArrayNumber = new int[SlotCount];
+            ArrayWord = new string[SlotCount];
+            for (int S = 0; S < SlotCount; ++S)
+            {
+                ArrayName[S] = string.Empty;
+                ArrayWord[S] = string.Empty;
+            }
+
             Clear();
         }
 
@@ -179,7 +251,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             IsOpen = false;
             Fade = 0f;
-            DrawSpeed = DefaultDrawSpeed;
+            DrawSpeed = UsualDrawSpeed;
+            Balloon.Clear();
         }
 
         public void Clear()
@@ -190,6 +263,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Place = 0;
             OwnWindow = new Rectangle(NoPlace, NoPlace, NoPlace, NoPlace);
             OwnText = new Point(NoPlace, NoPlace);
+            TextColor = new Vector4(TextRed, TextGreen, TextBlue, WindowAlpha);
+            HasOutline = true;
             Cursor = NoCursor;
             QuestionLine = 0;
             HasButton = true;
@@ -201,18 +276,46 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// _SET_MES_PRESET 4: a window that opens twice as fast and does not ask for the button.
+        /// _SET_MES_PRESET: a talk's balloon, words without a window, or a window that opens twice as fast and does not ask for the button. Every
+        /// preset but the talk's shows whole texts.
         /// </summary>
-        public void SetPreset(int WindowMode)
+        public void SetPreset(int Preset)
         {
+            UsualDrawSpeed = WholeTextSpeed;
+            if (Preset == TalkPreset)
+            {
+                UsualDrawSpeed = TalkDrawSpeed;
+            }
+
             Clear();
-            SetWindowMode(WindowMode);
+            if (Preset == TalkPreset || Preset == SmallTalkPreset)
+            {
+                SetWindowMode(ModeBubble);
+            }
+            else if (Preset == WindowPreset)
+            {
+                SetWindowMode(WindowPreset);
+            }
+            else
+            {
+                SetWindowMode(ModeBare);
+            }
+
             FadeSpeed = PresetOpenSpeed;
+            if (Preset == TalkPreset)
+            {
+                FadeSpeed = OpenSpeed;
+            }
         }
 
         public void SetWindowMode(int NewWindowMode)
         {
             WindowMode = NewWindowMode;
+            if (WindowMode == ModeBubble)
+            {
+                LineHeight = MessageFont.LineHeight;
+            }
+
             IsTextDark = NewWindowMode == ModeBareDark;
             if (IsTextDark)
             {
@@ -227,11 +330,59 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetNumber(int Slot, int Number)
         {
-            ItemCount = Number;
-            if (Slot > 0 && Slot <= NumberCount)
+            if (Slot > 0 && Slot <= SlotCount)
             {
                 ArrayNumber[Slot - 1] = Number;
             }
+        }
+
+        /// <summary>
+        /// _SET_MES_ITEM: a name the next text says, by its slot from 1.
+        /// </summary>
+        public void SetName(int Slot, string Name)
+        {
+            if (Slot > 0 && Slot <= SlotCount)
+            {
+                ArrayName[Slot - 1] = Name;
+            }
+        }
+
+        /// <summary>
+        /// _SET_MES_STR: words the next text says, by their slot from 1.
+        /// </summary>
+        public void SetWord(int Slot, string Word)
+        {
+            if (Slot > 0 && Slot <= SlotCount)
+            {
+                ArrayWord[Slot - 1] = Word;
+            }
+        }
+
+        public static string GetWideNumber(int Number)
+        {
+            string Digits = string.Empty;
+            foreach (char ActiveDigit in Number.ToString())
+            {
+                Digits += (char)(WideZero + ActiveDigit - '0');
+            }
+
+            return Digits;
+        }
+
+        private string FillSlots(string Text)
+        {
+            Text = Text.Replace(ActionCommandWindow.NamePlace.ToString(), ArrayName[0]).Replace(ActionCommandWindow.SecondNamePlace.ToString(), ArrayName[1])
+                .Replace(ActionCommandWindow.ThirdNamePlace.ToString(), ArrayName[2]).Replace(ActionCommandWindow.NumberPlace.ToString(), ArrayNumber[0].ToString())
+                .Replace(ActionCommandWindow.SecondNumberPlace.ToString(), ArrayNumber[1].ToString())
+                .Replace(ActionCommandWindow.ThirdNumberPlace.ToString(), ArrayNumber[2].ToString());
+            for (int S = 0; S < SlotCount; ++S)
+            {
+                string WideEnd = GetWideNumber(S + 1) + MarkEnd;
+                Text = Text.Replace(NumberMark + (S + 1) + MarkEnd, ArrayNumber[S].ToString()).Replace(WideNumberMark + WideEnd, ArrayNumber[S].ToString())
+                    .Replace(WideNameMark + WideEnd, ArrayName[S]).Replace(WideWordMark + WideEnd, ArrayWord[S]);
+            }
+
+            return Text;
         }
 
         /// <summary>
@@ -239,12 +390,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void SetText(string Text)
         {
-            Text = ActionCommandWindow.Fill(Text, ItemName, SecondName, ItemCount, ItemCount);
-            for (int N = 0; N < NumberCount; ++N)
-            {
-                Text = Text.Replace(ArrayNumberMark[N], ArrayNumber[N].ToString()).Replace(ArrayWideNumberMark[N], ArrayNumber[N].ToString());
-            }
-
+            Text = ButtonKeys.ReplaceTags(FillSlots(Text));
             HasNotice = Text.StartsWith(NoticeMark);
             if (HasNotice)
             {
@@ -253,8 +399,40 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ListNextPage.Clear();
             ListNextPage.AddRange(Text.Split(new string[] { PageMark }, StringSplitOptions.None));
+            MeasurePages();
             ShowPage();
+            DrawSpeed = UsualDrawSpeed;
+            if (WindowMode == ModeBubble)
+            {
+                Fade = 0f;
+            }
+
             IsOpen = true;
+        }
+
+        private void MeasurePages()
+        {
+            PagesWidth = 0;
+            PagesHeight = 0;
+            int WidestLastLine = 0;
+            foreach (string ActivePage in ListNextPage)
+            {
+                string[] ArrayLine = ActivePage.Split('\n');
+                PagesHeight = Math.Max(PagesHeight, ArrayLine.Length * LineHeight);
+                foreach (string ActiveLine in ArrayLine)
+                {
+                    PagesWidth = Math.Max(PagesWidth, Interface.Font.GetTextWidth(ActiveLine, HalfWidthRate));
+                }
+
+                WidestLastLine = Math.Max(WidestLastLine, Interface.Font.GetTextWidth(ArrayLine[ArrayLine.Length - 1], HalfWidthRate));
+            }
+
+            if (HasNotice)
+            {
+                PagesWidth += NoticeSource.Width;
+            }
+
+            IsButtonBesideText = PagesWidth <= WidestLastLine;
         }
 
         /// <summary>
@@ -355,7 +533,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void Step()
         {
             ++CursorTicks;
-            if (!IsOpen)
+            if (!IsOpen || (WindowMode == ModeBubble && !Balloon.HasSpeaker))
             {
                 return;
             }
@@ -368,7 +546,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (Reveal < LetterCount)
             {
-                Reveal = Math.Min(LetterCount, Reveal + DrawSpeed);
+                float ShownSpeed = DrawSpeed;
+                if (IsFast)
+                {
+                    ShownSpeed *= FastRate;
+                }
+
+                Reveal = Math.Min(LetterCount, Reveal + ShownSpeed);
                 if (DrawSpeed == 0f)
                 {
                     Reveal = LetterCount;
@@ -397,7 +581,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private Rectangle GetWindow(int TextWidth, int TextHeight)
         {
-            if (WindowMode == ModeSubtitle || WindowMode == ModeBare)
+            if (WindowMode == ModeSubtitle || (WindowMode == ModeBare && Place <= 0 && OwnWindow.X == NoPlace))
             {
                 return new Rectangle((BrightSky2Interface.ScreenWidth - TextWidth) / 2, (int)((BrightSky2Interface.ScreenHeight - TextHeight) * SubtitleHeightRatio),
                     TextWidth, TextHeight);
@@ -409,6 +593,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Width = TextWidth + NoticeMargin * 2;
                 Height = TextHeight + NoticeMargin + NoticeMarginBottom;
+            }
+
+            if (WindowMode == ModeBare)
+            {
+                Width = TextWidth;
+                Height = TextHeight;
             }
 
             if (WindowMode == ModeYesNo)
@@ -445,10 +635,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// Draws the window over the scene, in a batch of its own. A subtitle asks for the button once its line is spoken.
         /// </summary>
-        public void Draw(CustomSpriteBatch g, bool IsVoicePlaying)
+        public void Draw(CustomSpriteBatch g, bool IsVoicePlaying, Matrix View, Matrix Projection)
         {
             if (!IsOpen || Fade <= 0f)
             {
+                return;
+            }
+
+            if (WindowMode == ModeBubble)
+            {
+                DrawBalloon(g, IsVoicePlaying, View, Projection);
                 return;
             }
 
@@ -461,7 +657,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int TextWidth = 0;
             for (int L = 0; L < ListLine.Count; ++L)
             {
-                int LineWidth = Interface.Font.GetTextWidth(ListLine[L]);
+                int LineWidth = Interface.Font.GetTextWidth(ListLine[L], HalfWidthRate);
                 if (L == 0)
                 {
                     LineWidth += NoticeWidth;
@@ -470,7 +666,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 TextWidth = Math.Max(TextWidth, LineWidth);
             }
 
-            Rectangle WindowPlace = GetWindow(TextWidth, ListLine.Count * MessageFont.LineHeight);
+            Rectangle WindowPlace = GetWindow(TextWidth, ListLine.Count * LineHeight);
             Interface.Begin(g, false);
             int TextX = WindowPlace.X;
             int TextY = WindowPlace.Y;
@@ -508,6 +704,37 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             g.End();
         }
 
+        private void DrawBalloon(CustomSpriteBatch g, bool IsVoicePlaying, Matrix View, Matrix Projection)
+        {
+            if (!Balloon.HasSpeaker)
+            {
+                return;
+            }
+
+            Balloon.SetArea(View, Projection, Place, PagesWidth, PagesHeight, IsButtonBesideText);
+            Balloon.Draw(Fade);
+            if (Fade < 1f)
+            {
+                return;
+            }
+
+            int NoticeWidth = 0;
+            if (HasNotice)
+            {
+                NoticeWidth = NoticeSource.Width;
+            }
+
+            Point TextPlace = Balloon.GetTextPlace();
+            Interface.Begin(g, false);
+            DrawText(g, TextPlace.X, TextPlace.Y, NoticeWidth, IsVoicePlaying);
+            if (Cursor >= 0)
+            {
+                Window.DrawBalloonCursor(g, TextPlace.X - BalloonHandLeft, TextPlace.Y + (QuestionLine + Cursor) * LineHeight - BalloonHandRise, CursorTicks, WindowAlpha);
+            }
+
+            g.End();
+        }
+
         private void DrawText(CustomSpriteBatch g, int TextX, int TextY, int NoticeWidth, bool IsVoicePlaying)
         {
             if (HasNotice && Sheet != null)
@@ -528,26 +755,43 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 LettersLeft -= Shown.Length;
                 LastX = TextX;
-                LastY = TextY + L * MessageFont.LineHeight;
+                LastY = TextY + L * LineHeight;
                 if (L == 0)
                 {
                     LastX += NoticeWidth;
                 }
 
-                if (IsTextDark)
+                bool IsOtherChoice = Cursor >= 0 && WindowMode != ModeYesNo && L >= QuestionLine && L != QuestionLine + Cursor;
+                if (WindowMode == ModeBubble && IsOtherChoice)
                 {
-                    Interface.Font.DrawPlainText(g, Shown, LastX, LastY, DarkText, DarkText, DarkText, WindowAlpha);
+                    Interface.Font.DrawGlyphs(g, Shown, LastX, LastY, 0, 0, 0, FaintAlpha, false, HalfWidthRate);
                 }
-                else if (WindowMode == ModeSubtitle || WindowMode == ModeBare)
+                else if (IsTextDark || WindowMode == ModeBubble)
                 {
-                    Interface.Font.DrawText(g, Shown, LastX, LastY, TextRed, TextGreen, TextBlue, WindowAlpha);
+                    Interface.Font.DrawGlyphs(g, Shown, LastX, LastY, DarkText, DarkText, DarkText, WindowAlpha, false, HalfWidthRate);
+                }
+                else if (IsOtherChoice)
+                {
+                    Interface.Font.DrawGlyphs(g, Shown, LastX, LastY, (int)TextColor.X / 2, (int)TextColor.Y / 2, (int)TextColor.Z / 2, (int)TextColor.W,
+                        HasOutline && WindowMode == ModeBare, HalfWidthRate);
+                }
+                else if (HasOutline && (WindowMode == ModeSubtitle || WindowMode == ModeBare))
+                {
+                    Interface.Font.DrawGlyphs(g, Shown, LastX, LastY, (int)TextColor.X, (int)TextColor.Y, (int)TextColor.Z, (int)TextColor.W, true, HalfWidthRate);
                 }
                 else
                 {
-                    Interface.Font.DrawPlainText(g, Shown, LastX, LastY, TextRed, TextGreen, TextBlue, WindowAlpha);
+                    Interface.Font.DrawGlyphs(g, Shown, LastX, LastY, (int)TextColor.X, (int)TextColor.Y, (int)TextColor.Z, (int)TextColor.W, false, HalfWidthRate);
                 }
 
-                LastX += Interface.Font.GetTextWidth(Shown);
+                LastX += Interface.Font.GetTextWidth(Shown, HalfWidthRate);
+            }
+
+            if (HasButton && WindowMode == ModeBubble && ShownTicks > 0 && Cursor < 0 && Sheet != null)
+            {
+                Rectangle ButtonPicture = BalloonButtonSource;
+                ButtonPicture.X += (ShownTicks / BalloonButtonTicks) % BalloonButtonPictures * BalloonButtonSource.Width;
+                g.Draw(Sheet, new Rectangle(LastX, LastY, BalloonButtonSource.Width, BalloonButtonSource.Height), ButtonPicture, Color.White);
             }
 
             if (HasButton && !IsVoicePlaying && WindowMode == ModeSubtitle && ShownTicks > 0 && (ShownTicks / ButtonBlinkTicks) % 2 == 0 && Sheet != null)
@@ -570,7 +814,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Window.DrawSelectCursor(g, TextX - TextMargin - HandLeft, TextY + (QuestionLine + Cursor) * MessageFont.LineHeight - HandRise, CursorTicks, WindowAlpha);
+            Window.DrawSelectCursor(g, TextX - TextMargin - HandLeft, TextY + (QuestionLine + Cursor) * LineHeight - HandRise, CursorTicks, WindowAlpha);
         }
     }
 }

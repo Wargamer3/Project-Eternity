@@ -6,8 +6,14 @@
     {
         // SwapWithSpellUser: the creature and the spell user swap places, whatever the distance. TeleportTowardSpellUser: the creature appears up to the distance closer
         // to the spell user, over what lies between, and no closer than beside it. ChosenBySpellUser: the spell user chooses which way each creature moves, once they all
-        // saved (EncounterChosenMovement).
-        public enum Directions : byte { AwayFromSpellUser, TowardSpellUser, AwayFromAreaOrigin, TowardAreaOrigin, AlongArea, SwapWithSpellUser, TeleportTowardSpellUser, ChosenBySpellUser }
+        // saved (EncounterChosenMovement). TeleportChosenBySpellUser: the spell user can teleport the creature to a free space it chooses within the distance
+        // (EncounterChosenTeleport). TossChosenBySpellUser: the spell user throws the creature to a free space it chooses within the distance of itself, where it lands on
+        // its feet (EncounterChosenToss).
+        public enum Directions : byte
+        {
+            AwayFromSpellUser, TowardSpellUser, AwayFromAreaOrigin, TowardAreaOrigin, AlongArea, SwapWithSpellUser, TeleportTowardSpellUser, ChosenBySpellUser,
+            TeleportChosenBySpellUser, TossChosenBySpellUser
+        }
 
         // The When of a condition the spell gives a creature whose movement stopped short, and of one it gives only when a solid stopped it.
         public const string StoppedWhen = "MoveStopped";
@@ -25,6 +31,12 @@
             this.Direction = Direction;
             this.DistanceFeet = DistanceFeet;
             this.DistanceChosen = DistanceChosen;
+        }
+
+        // True when the spell user chooses which way or where the creature goes.
+        public bool IsChosen()
+        {
+            return Direction == Directions.ChosenBySpellUser || Direction == Directions.TeleportChosenBySpellUser || Direction == Directions.TossChosenBySpellUser;
         }
     }
 }

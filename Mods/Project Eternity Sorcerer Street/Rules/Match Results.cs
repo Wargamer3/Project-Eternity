@@ -97,6 +97,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             switch (Owner.GameRule.Name)
             {
                 case CampaignGameInfo.ModeName:
+                case ArcadeGameInfo.ModeName:
                     CampaignGameRule.PlayClosingScenes(Owner, Winner);
                     break;
 

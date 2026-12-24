@@ -4,13 +4,15 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The target of the spell leaves a zone behind it as it moves on the ground of its own will: the spaces it leaves become difficult terrain, or burn. Its skills act on it as
-    // on another zone. Added after the effect that sets the duration of the spell.
+    // The target of the spell, or its user for a spell without a target, leaves a zone behind it as it moves on the ground of its own will: the spaces it leaves become difficult
+    // terrain, or burn. Its skills act on it as on another zone. Added after the effect that sets the duration of the spell.
     public sealed class SpellTrailZoneEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Spell Trail Zone";
 
         private int _TrailRounds = 0;
+        private int _StretchRounds = 0;
+        private bool _FollowsSpellMovesOnly = false;
         private int _HeightFeet = 5;
         private bool _ConcealsAcross = false;
         private int _DifficultTerrain = 0;
@@ -29,6 +31,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _TrailRounds = BR.ReadInt32();
+            _StretchRounds = BR.ReadInt32();
+            _FollowsSpellMovesOnly = BR.ReadBoolean();
             _HeightFeet = BR.ReadInt32();
             _ConcealsAcross = BR.ReadBoolean();
             _DifficultTerrain = BR.ReadInt32();
@@ -38,6 +42,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_TrailRounds);
+            BW.Write(_StretchRounds);
+            BW.Write(_FollowsSpellMovesOnly);
             BW.Write(_HeightFeet);
             BW.Write(_ConcealsAcross);
             BW.Write(_DifficultTerrain);
@@ -52,14 +58,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
+            PlayerCharacter Walker = SpellCastContext.Target;
+            if (SpellCastContext.CastSpell.TargetType == Spell.TargetTypes.None)
+            {
+                Walker = Params.BattleContext.Self;
+            }
+
             // The cast is checked before its target is chosen.
-            if (SpellCastContext.Target == null)
+            if (Walker == null)
             {
                 return "Trail";
             }
 
             ActiveSpell LastingSpell = SpellCastContext.LastingSpell;
-            SpellZoneTrail Trail = new SpellZoneTrail(SpellCastContext.Target, _TrailRounds, LastingSpell.RoundsLeft, _HeightFeet, _ConcealsAcross);
+            SpellZoneTrail Trail = new SpellZoneTrail(Walker, _TrailRounds, LastingSpell.RoundsLeft, _StretchRounds, _FollowsSpellMovesOnly, _HeightFeet, _ConcealsAcross);
             LastingSpell.ListZone.Add(new SpellZone(LastingSpell, Trail, new SpellZoneRules(_DifficultTerrain, false, false, _EntryLimit, false)));
             return "Trail";
         }
@@ -69,6 +81,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellTrailZoneEffect NewEffect = new SpellTrailZoneEffect(Params);
 
             NewEffect._TrailRounds = _TrailRounds;
+            NewEffect._StretchRounds = _StretchRounds;
+            NewEffect._FollowsSpellMovesOnly = _FollowsSpellMovesOnly;
             NewEffect._HeightFeet = _HeightFeet;
             NewEffect._ConcealsAcross = _ConcealsAcross;
             NewEffect._DifficultTerrain = _DifficultTerrain;
@@ -82,6 +96,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellTrailZoneEffect CopyEffect = (SpellTrailZoneEffect)Copy;
 
             _TrailRounds = CopyEffect._TrailRounds;
+            _StretchRounds = CopyEffect._StretchRounds;
+            _FollowsSpellMovesOnly = CopyEffect._FollowsSpellMovesOnly;
             _HeightFeet = CopyEffect._HeightFeet;
             _ConcealsAcross = CopyEffect._ConcealsAcross;
             _DifficultTerrain = CopyEffect._DifficultTerrain;
@@ -91,7 +107,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Trail")]
-        [Description("How many rounds the target leaves the trail for. 0 for the trail of its first Stride only.")]
+        [Description("How many rounds the creature leaves the trail for. 0 for the trail of its first Stride only.")]
         [DefaultValue(0)]
         public int TrailRounds
         {
@@ -102,6 +118,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _TrailRounds = value;
+            }
+        }
+
+        [Category("Trail")]
+        [Description("How many turns of the spell user each part of the trail stays, as 1 for until the start of its next turn. 0 for as long as the spell.")]
+        [DefaultValue(0)]
+        public int StretchRounds
+        {
+            get
+            {
+                return _StretchRounds;
+            }
+            set
+            {
+                _StretchRounds = value;
+            }
+        }
+
+        [Category("Trail")]
+        [Description("True when the creature leaves the trail only during the moves that are part of the spell (Spell Move).")]
+        [DefaultValue(false)]
+        public bool FollowsSpellMovesOnly
+        {
+            get
+            {
+                return _FollowsSpellMovesOnly;
+            }
+            set
+            {
+                _FollowsSpellMovesOnly = value;
             }
         }
 

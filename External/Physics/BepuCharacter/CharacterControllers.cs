@@ -114,6 +114,11 @@ namespace Physics
         QuickList<CharacterController> characters;
 
         /// <summary>
+        /// Gets the bodies that pass through others for now.
+        /// </summary>
+        public readonly IgnoredContacts IgnoredContacts;
+
+        /// <summary>
         /// Gets the number of characters being controlled.
         /// </summary>
         public int CharacterCount { get { return characters.Count; } }
@@ -127,6 +132,7 @@ namespace Physics
         public CharacterControllers(BufferPool pool, int initialCharacterCapacity = 4096, int initialBodyHandleCapacity = 4096)
         {
             this.pool = pool;
+            IgnoredContacts = new IgnoredContacts();
             characters = new QuickList<CharacterController>(initialCharacterCapacity, pool);
             ResizeBodyHandleCapacity(initialBodyHandleCapacity);
             analyzeContactsWorker = AnalyzeContactsWorker;

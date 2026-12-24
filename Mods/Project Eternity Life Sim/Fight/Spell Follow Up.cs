@@ -1,0 +1,13 @@
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// What a spell has creatures do once it took effect, or once its user Sustained it, as an ally that uses a reaction to Escape. The spell goes on once it is over.
+    /// </summary>
+    public abstract class SpellFollowUp
+    {
+        // ListReachedCreature: the creatures the cast reached, or those the spell affects as its user Sustains it.
+        public abstract EncounterSequence Create(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListReachedCreature);
+    }
+}

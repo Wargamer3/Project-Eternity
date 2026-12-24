@@ -40,10 +40,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const float StickRise = 2f;
 
         /// <summary>
-        /// The floor's projection: d01's program 1000 sets 524.9 (_SET_PROJECTION) for the PS2's 448 lines.
+        /// The floor's projection: d01's program 1000 sets 524.9 (_SET_PROJECTION), which shows 52 degrees across the game's screen.
         /// </summary>
         public const float ProjectionScale = 524.9f;
-        private const float HalfFrameHeight = 224f;
+        private const float HalfFrameHeight = BrightSky2Interface.ModelFrameHeight / 2f;
 
         /// <summary>
         /// InitDungeonMain's CameraCtrlParam. The least and greatest distances are the active character's (cam_table_dist): Max's 110 and 140.
@@ -100,13 +100,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// drawing space, whose screen starts 1792 in).
         /// </summary>
         private const float LockScreenWidth = 512f;
-        private const float LockScreenHeight = 448f;
+        private const float LockScreenHeight = 416f;
         private const float LockScreenMargin = 32f;
         private const float LockScreenTurnRange = 128f;
         private const float LockScreenTurn = MathHelper.Pi / 24f;
         private const float LockHiddenTurn = MathHelper.Pi / 32f;
         private const float DrawingSpaceOffsetX = 1792f;
-        private const float DrawingSpaceOffsetY = 1824f;
+        private const float DrawingSpaceOffsetY = 1840f;
         private const float DrawingSpaceSize = 4095f;
 
         /// <summary>
@@ -380,8 +380,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void StepEvent(Vector3 FollowPoint, DungeonCollision CameraCollision)
         {
+            StepEvent(FollowPoint, 0f, CameraCollision);
+        }
+
+        /// <summary>
+        /// The same while the pad may turn the eye by Turn.
+        /// </summary>
+        public void StepEvent(Vector3 FollowPoint, float Turn, DungeonCollision CameraCollision)
+        {
             LastPlayerPosition = FollowPoint;
-            Update(FollowPoint, 0f, 0f, 0f, 0f, false, Vector3.Zero, CameraCollision);
+            Update(FollowPoint, 0f, Turn, 0f, 0f, false, Vector3.Zero, CameraCollision);
+        }
+
+        /// <summary>
+        /// Step(-1): the eye and the point it looks at are at once where they were going.
+        /// </summary>
+        public void Arrive()
+        {
+            if (IsRotatingBack)
+            {
+                SetRotate(RotBackAngle);
+            }
+
+            Restore(NextPosition, NextTarget);
+        }
+
+        /// <summary>
+        /// SetHeight: how high over the point it looks at the eye is.
+        /// </summary>
+        public void SetFollowHeight(float FollowHeight)
+        {
+            NextPosition.Y = NextTarget.Y + FollowHeight;
+            Height = FollowHeight;
         }
 
         /// <summary>
@@ -740,7 +770,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// Puts where the eye is going at Angle about the point it looks at, keeping its distance on the ground and its height.
         /// </summary>
-        private void SetRotate(float Angle)
+        public void SetRotate(float Angle)
         {
             float GroundDistance = new Vector2(NextTarget.X - NextPosition.X, NextTarget.Z - NextPosition.Z).Length();
             float EyeHeight = NextPosition.Y - NextTarget.Y;
@@ -760,7 +790,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// mgAngleInterpolate by steps: From moves toward To by Step at most, the short way round.
         /// </summary>
-        private static float InterpolateAngle(float From, float To, float Step)
+        public static float InterpolateAngle(float From, float To, float Step)
         {
             float Delta = MathHelper.WrapAngle(To - From);
             if (Math.Abs(Delta) < Step)

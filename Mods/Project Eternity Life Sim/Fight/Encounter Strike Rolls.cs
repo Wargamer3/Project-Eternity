@@ -1,19 +1,21 @@
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// The rolls of one prepared Strike, played one stage at a time: the answers of the target to a hostile action, the reactions of those watching an attacker that shoots,
-    /// the reactions to the Strike before it is rolled, the attack roll, the reroll of the target, the reactions to a Strike that would hit, then to one that hits, the damage roll, then the reactions to the Strike once it is
-    /// rolled, as an ally's quick reload. It stops while a creature has a question to answer and goes on once the answer is written.
+    /// The rolls of one prepared Strike, played one stage at a time: its start as an action (EncounterActionStart), the reactions of those watching an attacker that shoots,
+    /// the reactions to the Strike before it is rolled, the attack roll, the attacker's reroll of one that fails, the reroll of the target, the reactions to a Strike that would
+    /// hit, then to one that hits, the damage roll, then the reactions to the Strike once it is rolled, as an ally's quick reload. It stops while a creature has a question
+    /// to answer and goes on once the answer is written.
     /// The damage is left in the context, not applied.
     /// </summary>
     public sealed class EncounterStrikeRolls : EncounterSequence
     {
         public enum Stages
         {
-            WaitForHostileActionAnswers,
+            StartAction,
             OfferWatcherReactions,
             OfferBeforeRollReactions,
             RollAttack,
+            OfferOwnReroll,
             OfferDefensiveRoll,
             OfferWouldHitReactions,
             OfferHitReactions,
@@ -23,8 +25,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public readonly StrikeContext Context;
         private readonly Skirmish Fight;
-        private readonly HostileAction StrikeAction;
-        private readonly EncounterHostileActionOffer HostileActionOffer;
+        private readonly CreatureAction StrikeAction;
+        private readonly EncounterActionStart ActionStart;
         // Null for a melee Strike, and for one made outside an encounter.
         private readonly EncounterWatcherReactions WatcherReactions;
         private readonly EncounterAttackReactionOffer BeforeRollReactionOffer;
@@ -32,9 +34,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private EncounterAttackReactionOffer HitReactionOffer;
         private EncounterAttackReactionOffer AfterRollReactionOffer;
         private Stages Stage;
+        // Null when the attack doesn't fail, or when the attacker has no reaction for it.
+        private DefensiveRollChoice OwnReroll;
         private DefensiveRollChoice DefensiveRoll;
 
-        // Set when the target's answer makes the attacker waste it, when the flat check fails, or when the attacker falls to a reaction to its Strike: the Strike ends there,
+        // Set when its start makes the attacker waste it, when the flat check fails, or when the attacker falls to a reaction to its Strike: the Strike ends there,
         // without a damage roll.
         public bool IsStrikeLost;
 
@@ -44,9 +48,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Context = Context;
             BeforeRollReactionOffer = new EncounterAttackReactionOffer(Fight, Context.Attacker, Context.Target, true, Context.Ranged, Context.Roll, Context.Attack.Name,
                 StrikeDegree.Failure, LifeSimRequirement.BeforeTargetedByAttackRequirementName, Context.Reactions);
-            StrikeAction = new HostileAction(Fight, Context.Attacker, Context.Target, true);
-            HostileActionOffer = new EncounterHostileActionOffer(Fight, StrikeAction);
-            Stage = Stages.WaitForHostileActionAnswers;
+            StrikeAction = CreatureAction.CreateStrike(Fight, Context.Attacker, Context.Target, Context.Attack, Context.ActionScope);
+            ActionStart = new EncounterActionStart(Fight, StrikeAction);
+            Stage = Stages.StartAction;
             OverworldEncounter Encounter = Context.Attacker.Combat.CombatEncounter;
             if (Context.Ranged && Encounter != null)
             {
@@ -56,10 +60,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void PlayStages()
         {
-            if (Stage == Stages.WaitForHostileActionAnswers)
+            if (Stage == Stages.StartAction)
             {
-                HostileActionOffer.PlayStages();
-                if (!HostileActionOffer.IsComplete)
+                ActionStart.PlayStages();
+                if (!ActionStart.IsComplete)
                 {
                     return;
                 }
@@ -117,7 +121,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (Fight.Strikes.RollStrikeAttack(Context))
                 {
-                    Stage = Stages.OfferDefensiveRoll;
+                    if (Context.Degree < StrikeDegree.Success && !Context.FailsCritically)
+                    {
+                        CheckEvent FailedAttack = new CheckEvent(Context.Attacker, CheckEvent.CheckKinds.Attack, "", Context.Degree);
+                        OwnReroll = Fight.AskAttackReroll(FailedAttack, Context.Target, Context.Natural, Context.UsesFortune);
+                    }
+
+                    Stage = Stages.OfferOwnReroll;
                 }
                 else
                 {
@@ -125,6 +135,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     IsComplete = true;
                     return;
                 }
+            }
+
+            if (Stage == Stages.OfferOwnReroll)
+            {
+                if (OwnReroll != null)
+                {
+                    if (!OwnReroll.Completed)
+                    {
+                        return;
+                    }
+
+                    Context.KeepReroll(OwnReroll);
+                }
+
+                Stage = Stages.OfferDefensiveRoll;
             }
 
             if (Stage == Stages.OfferDefensiveRoll)
@@ -193,7 +218,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (Context.Target.Combat.Images <= 0)
                 {
-                    DefensiveRoll = Fight.AskDefensiveRoll(Context.Attacker, Context.Target, DefensiveRollKinds.Attack, Context.Degree, Context.Natural, Context.UsesFortune);
+                    DefensiveRoll = Fight.AskDefensiveRoll(Context.Attacker, Context.Target, Context.Degree, Context.Natural, Context.UsesFortune);
                 }
 
                 if (DefensiveRoll == null)

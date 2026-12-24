@@ -1,4 +1,10 @@
-﻿using System.Globalization;
+﻿using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Web;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -56,18 +62,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
-        // The first local player's session, which a menu order would come from.
-        public static PlaySession GetSession(NavMapGameManager Manager)
+        // The first local player with a session, whose pane shows what a command opens.
+        public static PlayerOverseer GetPlayer(NavMapGameManager Manager)
         {
             foreach (PlayerOverseer ActivePlayer in Manager.ListLocalPlayer)
             {
                 if (ActivePlayer != null && ActivePlayer.Session != null)
                 {
-                    return ActivePlayer.Session;
+                    return ActivePlayer;
                 }
             }
 
             return null;
+        }
+
+        // The first local player's session, which a menu order would come from.
+        public static PlaySession GetSession(NavMapGameManager Manager)
+        {
+            PlayerOverseer FirstPlayer = GetPlayer(Manager);
+            if (FirstPlayer == null)
+            {
+                return null;
+            }
+
+            return FirstPlayer.Session;
         }
 
         // The chunk and position of AnchorCharacter, or else the chunk and chunk-local point of the ground at the center of the first camera.
@@ -155,6 +173,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Spot = Origin + new Vector3(PracticeMath.ToUnits(OffsetXFeet), PracticeMath.ToUnits(OffsetYFeet), 0f);
             Spot.Z = HeightField.View(Here, Spot.X, Spot.Y, Floor);
             return Spot;
+        }
+
+        // The lines of a request's body, without the empty ones.
+        public static List<string> ReadLines(HttpListenerRequest Request)
+        {
+            List<string> ListLine = new List<string>();
+            using StreamReader LineReader = new StreamReader(Request.InputStream, Encoding.UTF8);
+            while (!LineReader.EndOfStream)
+            {
+                string Line = LineReader.ReadLine().Trim();
+                if (Line.Length > 0)
+                {
+                    ListLine.Add(Line);
+                }
+            }
+
+            return ListLine;
+        }
+
+        // The Name=value pairs of a line. False when a part of the line has no name, such as what follows an & written as it is in a text.
+        public static bool ParseLine(string Line, out NameValueCollection LineSettings, out string Refusal)
+        {
+            LineSettings = HttpUtility.ParseQueryString(Line);
+            foreach (string SettingName in LineSettings.AllKeys)
+            {
+                if (SettingName == null)
+                {
+                    Refusal = "A line is made of Name=value parts with & between them. In a text, write %26 for &.";
+                    return false;
+                }
+            }
+
+            Refusal = string.Empty;
+            return true;
+        }
+
+        // Three numbers with commas between them.
+        public static bool ParseVector(string Text, out Vector3 Value)
+        {
+            Value = Vector3.Zero;
+            string[] ArrayPart = Text.Split(',');
+            return ArrayPart.Length == 3 && ParseFloat(ArrayPart[0], 0f, out Value.X) && ParseFloat(ArrayPart[1], 0f, out Value.Y) && ParseFloat(ArrayPart[2], 0f, out Value.Z);
         }
 
         public static bool ParseFloat(string Text, float DefaultValue, out float Value)

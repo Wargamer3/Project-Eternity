@@ -71,9 +71,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly string[] ArrayEventFileName = { PeakName, FoyerName, PalaceStopName };
 
         /// <summary>
-        /// Barga's Valley, between Monica's lesson of Spheda and the shot that ends it: the player has no shot of his own, she takes it when asked.
+        /// Barga's Valley, between Monica's lesson of Spheda and the shot that ends it.
         /// </summary>
         private const string SphedaRoomName = "s17";
+
+        /// <summary>
+        /// The game starts on the two floors past the channel's: Raybrandt Castle, where Monica fights, and the tent of the circus. Their numbers come
+        /// after every floor the party goes down.
+        /// </summary>
+        public const int CastleFloor = 20;
+        private const int CircusFloor = 21;
+        private const int CastleProgram = 500;
+        private const int CircusProgram = 151;
         private const int SphedaLessonFlag = 314;
         private const int SphedaWonFlag = 317;
 
@@ -87,6 +96,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The program of its script the floor starts with.
         /// </summary>
         public readonly int StartProgram;
+
+        /// <summary>
+        /// The name of a room that is no floor of its dungeon, or empty.
+        /// </summary>
+        public readonly string PlaceName;
 
         /// <summary>
         /// Max fights alone in the first dungeon's rooms, before Monica travels with him.
@@ -112,6 +126,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 500, true, 103, 104, 7),
             new BossRoom(1, 7, "map/d/d01/b01", "d01b01", new string[] { "d01b01" }, false, "SR_111", ActionMusic.NoMusic,
                 GridFloor.DrawDistance, 500, true, 10, NoFlag, 111),
+            new BossRoom(1, CastleFloor, "map/s/s51", "s51", new string[] { "s51" }, "SR_051", CastleProgram, "Raybrandt Castle"),
+            new BossRoom(1, CircusFloor, "map/s/s43", "s43", new string[] { "s43", "s43b" }, "SR_003", CircusProgram, "Flotsam's Circus"),
             new BossRoom(2, 12, "map/s/s13", "s13", new string[] { "s13" }, false, "SR_123", ActionMusic.NoMusic, OpenDrawDistance, 100, false, NoFlag, NoFlag,
                 624),
             new BossRoom(2, 15, "map/d/d02/b01", "d02b01", new string[] { "d02b01" }, false, "SR_121", ActionMusic.NoMusic, OpenDrawDistance, 200, false, NoFlag,
@@ -156,6 +172,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.DungeonNumber = DungeonNumber;
             this.FloorNumber = FloorNumber;
             this.StartProgram = StartProgram;
+            PlaceName = string.Empty;
             this.IsMaxAlone = IsMaxAlone;
             this.IntroductionFlag = IntroductionFlag;
             this.RetreatFlag = RetreatFlag;
@@ -180,12 +197,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         private BossRoom(int DungeonNumber, int FloorNumber, string Folder, string Name, string AmbienceBank, int Music, string AddedMapFolder, string AddedMapName)
-            : base(Folder, Name, new string[] { Name }, Array.IndexOf(ArrayEventFileName, Name) >= 0, AmbienceBank, Music, AddedMapFolder, AddedMapName, GridFloor.DefaultHour, WideRoomCellCount,
+            : this(DungeonNumber, FloorNumber, Folder, Name, new string[] { Name }, AmbienceBank, Music, AddedMapFolder, AddedMapName, TownRoom.WalkInEvent)
+        {
+        }
+
+        /// <summary>
+        /// A room before the dungeon's first floor, whose story starts it with a program of its own.
+        /// </summary>
+        private BossRoom(int DungeonNumber, int FloorNumber, string Folder, string Name, string[] ArrayScriptName, string AmbienceBank, int StartProgram,
+            string PlaceName)
+            : this(DungeonNumber, FloorNumber, Folder, Name, ArrayScriptName, AmbienceBank, ActionMusic.NoMusic, string.Empty, string.Empty, StartProgram)
+        {
+            this.PlaceName = PlaceName;
+        }
+
+        private BossRoom(int DungeonNumber, int FloorNumber, string Folder, string Name, string[] ArrayScriptName, string AmbienceBank, int Music,
+            string AddedMapFolder, string AddedMapName, int StartProgram)
+            : base(Folder, Name, ArrayScriptName, Array.IndexOf(ArrayEventFileName, Name) >= 0, AmbienceBank, Music, AddedMapFolder, AddedMapName, GridFloor.DefaultHour, WideRoomCellCount,
                 OpenDrawDistance)
         {
             this.DungeonNumber = DungeonNumber;
             this.FloorNumber = FloorNumber;
-            StartProgram = TownRoom.WalkInEvent;
+            this.StartProgram = StartProgram;
+            PlaceName = string.Empty;
             IsMaxAlone = false;
             IntroductionFlag = NoFlag;
             RetreatFlag = NoFlag;
@@ -207,6 +241,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return null;
+        }
+
+        public bool IsCastle()
+        {
+            return DungeonNumber == GridDungeon.FirstDungeon && FloorNumber == CastleFloor;
+        }
+
+        /// <summary>
+        /// One of the two rooms the game starts in, which are no floors of the way down.
+        /// </summary>
+        public bool IsBeforeStory()
+        {
+            return IsCastle() || DungeonNumber == GridDungeon.FirstDungeon && FloorNumber == CircusFloor;
         }
 
         /// <summary>

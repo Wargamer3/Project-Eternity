@@ -55,7 +55,6 @@ namespace ProjectEternity.Core.Scene
         public readonly List<SceneLightingTransition> ListLightingTransition;
         public readonly List<SceneSignalWait> ListSignalWait;
         public readonly List<SceneDialogue> ListDialogue;
-        public readonly List<SceneSection> ListSection;
         public readonly List<SceneEvent> ListCustomEvent;
         // The boxes the scene is made of, in the order they play; empty for a scene written on a single timeline. With boxes, everything but the stage is in them.
         public readonly List<SceneBox> ListBox;
@@ -101,7 +100,6 @@ namespace ProjectEternity.Core.Scene
             ListLightingTransition = new List<SceneLightingTransition>();
             ListSignalWait = new List<SceneSignalWait>();
             ListDialogue = new List<SceneDialogue>();
-            ListSection = new List<SceneSection>();
             ListAudio = new List<SceneAudio>();
             ListCustomEvent = new List<SceneEvent>();
             ListBox = new List<SceneBox>();
@@ -194,10 +192,9 @@ namespace ProjectEternity.Core.Scene
             ListSceneEvent.AddRange(ListDialogue);
             ListSceneEvent.AddRange(GetKeySettings());
             ListSceneEvent.AddRange(GetClipTimings());
-            AddDialogueMotions(ListSceneEvent);
+            AddPageEvents(ListSceneEvent);
             AddDialogueAnswers(ListSceneEvent);
             ListSceneEvent.AddRange(ListBox);
-            ListSceneEvent.AddRange(ListSection);
             ListSceneEvent.AddRange(ListCustomEvent);
             return ListSceneEvent;
         }
@@ -254,7 +251,7 @@ namespace ProjectEternity.Core.Scene
             return null;
         }
 
-        private void AddDialogueMotions(List<SceneEvent> ListSceneEvent)
+        private void AddPageEvents(List<SceneEvent> ListSceneEvent)
         {
             Dictionary<int, int> DicDialogueCountByFrame = new Dictionary<int, int>();
             foreach (SceneDialogue Dialogue in ListDialogue)
@@ -267,6 +264,11 @@ namespace ProjectEternity.Core.Scene
                     if (Dialogue.ListPage[P].HasMotion())
                     {
                         ListSceneEvent.Add(new SceneDialogueMotion(Dialogue.Frame, DialogueIndex, P, Dialogue.ListPage[P].Motion));
+                    }
+
+                    if (Dialogue.ListPage[P].Expression != SceneDialoguePage.Expressions.Neutral)
+                    {
+                        ListSceneEvent.Add(new SceneDialogueExpression(Dialogue.Frame, DialogueIndex, P, Dialogue.ListPage[P].Expression));
                     }
                 }
             }
@@ -617,6 +619,20 @@ namespace ProjectEternity.Core.Scene
             }
 
             return ListTimeline;
+        }
+
+        /// <summary>
+        /// Every dialogue of the scene, those of its boxes and answers included.
+        /// </summary>
+        public List<SceneDialogue> GetAllDialogues()
+        {
+            List<SceneDialogue> ListAllDialogue = new List<SceneDialogue>();
+            foreach (CinematicScene SceneTimeline in GetAllTimelines())
+            {
+                ListAllDialogue.AddRange(SceneTimeline.ListDialogue);
+            }
+
+            return ListAllDialogue;
         }
 
         /// <summary>
@@ -1055,14 +1071,6 @@ namespace ProjectEternity.Core.Scene
             foreach (SceneAudio AudioCue in ListAudio)
             {
                 if (AudioCue.Frame < 0 || AudioCue.Frame >= FrameCount)
-                {
-                    return false;
-                }
-            }
-
-            foreach (SceneSection Section in ListSection)
-            {
-                if (!CueFitsLength(Section.Frame, -1))
                 {
                     return false;
                 }
@@ -3349,8 +3357,10 @@ namespace ProjectEternity.Core.Scene
     public sealed class SceneDialoguePage
     {
         public enum SpeakerSources { FixedName, StoryPlayer }
+        public enum Expressions { Neutral, Smiling, Happy, Sad, Worried, Angry, Surprised }
 
         private SpeakerSources _SpeakerSource;
+        private Expressions _Expression;
         private string _Text = "";
         private string _VoicePath = "";
         private string _Speaker = "";
@@ -3430,6 +3440,21 @@ namespace ProjectEternity.Core.Scene
                 {
                     _PortraitAnimationPath = value;
                 }
+            }
+        }
+
+        [Category("Scene")]
+        [Description("Face the speaker takes with this page and keeps until its next one. It shows on a character of the game world whose model has a face that moves.")]
+        [DefaultValue(Expressions.Neutral)]
+        public Expressions Expression
+        {
+            get
+            {
+                return _Expression;
+            }
+            set
+            {
+                _Expression = value;
             }
         }
 

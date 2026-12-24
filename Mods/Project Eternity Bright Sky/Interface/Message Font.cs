@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// SetHalfFontWPercent(-1) keeps 0.55 for every language but Japanese.
         /// </summary>
-        private const float HalfWidthRate = 0.55f;
+        public const float UsualHalfWidthRate = 0.55f;
         private const int TableHeaderSize = 8;
         private const byte HalfWidthPadding = 0x20;
         private const int NoGlyph = -1;
@@ -153,7 +153,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// How far the pen moves past a character (MakeMesWinTbl_str). A character the font lacks moves a full width.
         /// </summary>
-        private int GetAdvance(char Character, int Glyph)
+        private int GetAdvance(char Character, int Glyph, float HalfWidthRate)
         {
             if (!IsHalfWidth(Glyph))
             {
@@ -173,10 +173,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public int GetTextWidth(string Text)
         {
+            return GetTextWidth(Text, UsualHalfWidthRate);
+        }
+
+        public int GetTextWidth(string Text, float HalfWidthRate)
+        {
             int Width = 0;
             for (int C = 0; C < Text.Length; ++C)
             {
-                Width += GetAdvance(Text[C], GetGlyph(Text[C]));
+                Width += GetAdvance(Text[C], GetGlyph(Text[C]), HalfWidthRate);
             }
 
             return Width;
@@ -189,7 +194,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void DrawText(CustomSpriteBatch g, string Text, int X, int Y, int Red, int Green, int Blue, int Alpha)
         {
-            DrawGlyphs(g, Text, X, Y, Red, Green, Blue, Alpha, true);
+            DrawGlyphs(g, Text, X, Y, Red, Green, Blue, Alpha, true, UsualHalfWidthRate);
         }
 
         /// <summary>
@@ -197,10 +202,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void DrawPlainText(CustomSpriteBatch g, string Text, int X, int Y, int Red, int Green, int Blue, int Alpha)
         {
-            DrawGlyphs(g, Text, X, Y, Red, Green, Blue, Alpha, false);
+            DrawGlyphs(g, Text, X, Y, Red, Green, Blue, Alpha, false, UsualHalfWidthRate);
         }
 
-        private void DrawGlyphs(CustomSpriteBatch g, string Text, int X, int Y, int Red, int Green, int Blue, int Alpha, bool IsOutlined)
+        /// <summary>
+        /// One line of text whose half-width letters move the pen by their own part of a letter (SetHalfFontWPercent).
+        /// </summary>
+        public void DrawGlyphs(CustomSpriteBatch g, string Text, int X, int Y, int Red, int Green, int Blue, int Alpha, bool IsOutlined, float HalfWidthRate)
         {
             if (Sheet == null)
             {
@@ -230,7 +238,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     g.Draw(Sheet, new Rectangle(PenX, Y, Source.Width, Source.Height), Source, TextColor);
                 }
 
-                PenX += GetAdvance(Text[C], Glyph);
+                PenX += GetAdvance(Text[C], Glyph, HalfWidthRate);
             }
         }
     }

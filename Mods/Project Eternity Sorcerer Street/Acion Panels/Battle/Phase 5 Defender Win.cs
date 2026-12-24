@@ -60,6 +60,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private void ShowTollQuotesOrPay()
         {
+            if (Map.GlobalSorcererStreetBattleContext.AttackerActsAgain)
+            {
+                return;
+            }
+
             TerrainSorcererStreet ActiveTerrain = Map.GlobalSorcererStreetBattleContext.BattleTerritory;
             TollPaid = ActionPanelPayTollPhase.GetToll(ActivePlayer, ActiveTerrain);
             WaitingForTollQuotes = ActionPanelPayTollPhase.ShowTollQuotes(Map, ActivePlayer, ActiveTerrain.PlayerOwner, TollPaid);
@@ -85,7 +90,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
                 if (AITimer >= 1)
@@ -131,16 +136,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MenuHelper.DrawBorderlessBox(g, new Vector2(305, 463) * Ratio, Convert.ToInt32(670 * Ratio), Convert.ToInt32(132 * Ratio));
 
             bool IsSpellInvasion = Map.ActiveSpellInvasion != null;
+            bool PaysToll = !IsSpellInvasion && !Map.GlobalSorcererStreetBattleContext.AttackerActsAgain;
             string ResultTitle = "Toll";
             if (IsSpellInvasion)
             {
                 ResultTitle = "Invasion ended";
             }
+            else if (!PaysToll)
+            {
+                ResultTitle = "The attacker may act again";
+            }
 
             g.DrawStringCentered(Map.fntMenuText, ResultTitle, new Vector2(640, 497) * Ratio, Color.White);
             g.DrawStringCentered(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.InvaderCreature.Owner.Name, new Vector2(474, 532) * Ratio, Color.White);
             g.DrawStringCentered(Map.fntMenuText, Map.GlobalSorcererStreetBattleContext.DefenderCreature.Owner.Name, new Vector2(806, 532) * Ratio, Color.White);
-            if (!IsSpellInvasion)
+            if (PaysToll)
             {
                 g.DrawStringCentered(Map.fntMenuText, "-" + TollPaid, new Vector2(466, 568) * Ratio, Color.White);
                 g.DrawStringCentered(Map.fntMenuText, "+" + TollPaid, new Vector2(814, 568) * Ratio, Color.White);

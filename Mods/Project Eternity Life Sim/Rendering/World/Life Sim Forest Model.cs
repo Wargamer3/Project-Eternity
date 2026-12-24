@@ -765,10 +765,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             // The back faces must receive the same morph displacement and the opposite normal change.
-            Part.MorphBasePosition = CopyMirroredVectors(Part.MorphBasePosition, false);
-            Part.MorphBaseNormal = CopyMirroredVectors(Part.MorphBaseNormal, true);
-            Part.MorphPositionDelta = CopyMirroredDeltas(Part.MorphPositionDelta, false);
-            Part.MorphNormalDelta = CopyMirroredDeltas(Part.MorphNormalDelta, true);
+            if (Part.Morph != null)
+            {
+                Part.Morph = Part.Morph.CopyWithBackFaces();
+            }
+
             Part.Vertices.Dispose();
             if (Part.RigidSource != null)
             {
@@ -818,39 +819,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Part.ShadowIndices = ArrayLeafIndex;
             Part.PrimitiveCount = ArrayLeafIndex.Length / 3;
             Part.WriteTranslucentDepth = true;
-        }
-
-        private static Vector3[] CopyMirroredVectors(Vector3[] ArraySource, bool Invert)
-        {
-            if (ArraySource == null)
-            {
-                return null;
-            }
-            Vector3[] ArrayBoth = new Vector3[ArraySource.Length * 2];
-            Array.Copy(ArraySource, ArrayBoth, ArraySource.Length);
-            for (int V = 0; V < ArraySource.Length; V++)
-            {
-                ArrayBoth[ArraySource.Length + V] = ArraySource[V];
-                if (Invert)
-                {
-                    ArrayBoth[ArraySource.Length + V] = -ArraySource[V];
-                }
-            }
-            return ArrayBoth;
-        }
-
-        private static Vector3[][] CopyMirroredDeltas(Vector3[][] ArraySource, bool Invert)
-        {
-            if (ArraySource == null)
-            {
-                return null;
-            }
-            Vector3[][] ArrayBoth = new Vector3[ArraySource.Length][];
-            for (int M = 0; M < ArraySource.Length; M++)
-            {
-                ArrayBoth[M] = CopyMirroredVectors(ArraySource[M], Invert);
-            }
-            return ArrayBoth;
         }
 
         private static Matrix CopyRigidWorldMatrix(DrawableInstance Drawable)

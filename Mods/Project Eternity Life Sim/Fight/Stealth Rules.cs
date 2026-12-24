@@ -19,8 +19,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A Stealth check against the observer's Perception DC. The cover bonus is the circumstance bonus the creature's cover gives it against the observer.
         public static StrikeDegree RollStealth(PlayerCharacter Creature, int Natural, int CoverBonus, PlayerCharacter Observer)
         {
-            return PracticeMath.Degree(Natural, Creature.Combat.GetStealthModifier() + CoverBonus, Creature.Combat.CircumstancePenalty("Stealth"),
-                Observer.Combat.GetPerceptionDC() + Observer.ActiveSpells.GetExtraStatusBonusAgainst("Perception", Creature));
+            int CircumstanceBonus = Math.Max(CoverBonus, Creature.ActiveSpells.GetExtraBonusAgainst("Circumstance", "Stealth", Observer));
+            return PracticeMath.Degree(Natural, Creature.Combat.GetStealthModifier() + CircumstanceBonus, Creature.Combat.CircumstancePenalty("Stealth"),
+                Observer.Combat.GetPerceptionDC() + Observer.ActiveSpells.GetExtraBonusAgainst("Status", RollNames.Perception, Creature));
         }
 
         // The modifier of the observer's Perception checks, its bonuses less its penalties.
@@ -32,7 +33,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A Perception check against the creature's Stealth DC.
         public static StrikeDegree RollPerception(PlayerCharacter Observer, int Natural, PlayerCharacter Creature)
         {
-            int Modifier = GetPerceptionModifier(Observer) + Observer.ActiveSpells.GetExtraStatusBonusAgainst("Perception", Creature);
+            int Modifier = GetPerceptionModifier(Observer) + Observer.ActiveSpells.GetExtraBonusAgainst("Status", RollNames.Perception, Creature)
+                + Observer.ActiveSpells.GetExtraBonusAgainst("Circumstance", RollNames.Perception, Creature);
             StrikeDegree Degree = PracticeMath.Degree(Natural, Modifier, 0, GetStealthDC(Creature));
             if (Degree == StrikeDegree.Success && Observer.Combat.HasFlag(ConditionRules.SeeksCriticallyFlag))
             {

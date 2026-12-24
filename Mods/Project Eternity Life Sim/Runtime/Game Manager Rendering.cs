@@ -271,7 +271,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DetailedStructures.Clear();
             DetailedStructures.UnionWith(ListDrawnStructure);
             DetailedStructures.UnionWith(GridStructures);
-            bool Sheet = Camera != null && HorizonSheet.Ready;
+            bool Sheet = Camera != null && HorizonSheet.Ready && !UndergroundView.IsInDungeon;
             if (Sheet)
             {
                 g.End();
@@ -332,7 +332,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             DrawHeight(g, Camera, ListTerrain, SelectedRider, SeeingBody, BattleViewer, VisibleFloor, Visibility);
             g.End();
-            if (!Sheet)
+            if (!Sheet && !UndergroundView.IsInDungeon)
             {
                 PassTimings.BeginPass(LifeSimPassTimings.Passes.Sky);
                 Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Horizon);
@@ -415,7 +415,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             PassTimings.BeginPass(LifeSimPassTimings.Passes.Weather);
             Costs.BeginCategory(g.GraphicsDevice, RenderCostFrame.Categories.Weather);
-            WeatherDraw.All(g, Camera, this);
+            if (!UndergroundView.IsInDungeon)
+            {
+                WeatherDraw.All(g, Camera, this);
+            }
+
             g.End();
             Costs.EndCategory(g.GraphicsDevice, RenderCostFrame.Categories.Weather);
             PassTimings.EndPass();
@@ -500,7 +504,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RenderCostFrame Costs = LifeSimRenderResources.Get(Device).Costs;
             PassTimings.BeginPass(LifeSimPassTimings.Passes.Ground);
             Costs.BeginCategory(Device, RenderCostFrame.Categories.Ground);
-            HeightDraw.DrawView(Device, LoadedGround, View, Projection, HorizonSheet.Ready);
+            // The paving covers the ground of a dungeon, which would only show as bright joints between the stones.
+            if (!UndergroundView.IsInDungeon)
+            {
+                HeightDraw.DrawView(Device, LoadedGround, View, Projection, HorizonSheet.Ready);
+            }
+
             PassTimings.BeginCpuPass(LifeSimPassTimings.Passes.RideGuide);
             RideGuide.DrawNear(Device, View, Projection, Terrain, Rider);
             PassTimings.EndCpuPass();

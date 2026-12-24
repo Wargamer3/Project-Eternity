@@ -21,6 +21,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListScenePath = new List<string>();
             ListScene = new List<CinematicScene>();
             AddScene(ScenePath);
+            AddNextScenes();
+        }
+
+        // A first scene that isn't read from its file.
+        public SceneChain(CinematicScene FirstScene, string ContentFolder)
+        {
+            this.ContentFolder = ContentFolder;
+            ListScenePath = new List<string>();
+            ListScene = new List<CinematicScene>();
+            ListScene.Add(FirstScene);
+            AddNextScenes();
+        }
+
+        private void AddNextScenes()
+        {
             for (int S = 0; S < ListScene.Count; S++)
             {
                 AddScene(ListScene[S].NextScene.ScenePath);
@@ -33,6 +48,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
         }
+
 
         private void AddScene(string ScenePath)
         {

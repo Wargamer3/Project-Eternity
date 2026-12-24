@@ -79,15 +79,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter SpellUser = Params.BattleContext.Self;
             CastableSpell ChosenSpell = null;
             int ChosenRank = 0;
-            foreach (KnownSpell OwnedSpell in SpellUser.Spells.GetSpells())
+            foreach (Spell OwnedSpell in SpellUser.GetKnownAndPreparedSpells())
             {
-                Spell LearnedSpell = OwnedSpell.LearnedSpell;
-                if (LearnedSpell.SpellType != Spell.SpellTypes.Spell || !HasCounteringTrait(LearnedSpell, ListCounteringTrait))
+                if (OwnedSpell.SpellType != Spell.SpellTypes.Spell || !HasCounteringTrait(OwnedSpell, ListCounteringTrait))
                 {
                     continue;
                 }
 
-                CastableSpell CounteringSpell = new CastableSpell(SpellUser, LearnedSpell);
+                CastableSpell CounteringSpell = new CastableSpell(SpellUser, OwnedSpell);
                 int Rank = CounteringSpell.GetCastRank(true);
                 if (Rank > 0 && (ChosenSpell == null || IsBetterSlot(Rank, ChosenRank, CounteredSpell.CastRank)))
                 {
@@ -128,11 +127,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListCounteringTrait;
         }
 
-        private static bool HasCounteringTrait(Spell LearnedSpell, List<string> ListCounteringTrait)
+        private static bool HasCounteringTrait(Spell OwnedSpell, List<string> ListCounteringTrait)
         {
             foreach (string CounteringTrait in ListCounteringTrait)
             {
-                if (SaveEffect.HasTraitName(LearnedSpell.ListTraitsRelativePath, CounteringTrait))
+                if (SaveEffect.HasTraitName(OwnedSpell.ListTraitsRelativePath, CounteringTrait))
                 {
                     return true;
                 }

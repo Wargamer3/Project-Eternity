@@ -1,4 +1,6 @@
-﻿namespace ProjectEternity.GameScreens.BrightSkyScreen
+﻿using Microsoft.Xna.Framework;
+
+namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// The buttons pressed since the last tick of a story event, and its stick.
@@ -13,6 +15,17 @@
         private const int DownBit = 16384;
         private const int LeftBit = 32768;
 
+        /// <summary>
+        /// The keys push the stick further each tick they are held, so that a short press aims finely.
+        /// </summary>
+        private const float StickPush = 0.1f;
+
+        /// <summary>
+        /// The left stick (_GET_APAD), 1 to the right and down.
+        /// </summary>
+        public float StickX;
+        public float StickY;
+
         public bool IsConfirmPressed;
         public bool IsCancelPressed;
         public bool IsSquarePressed;
@@ -25,9 +38,14 @@
 
         public StoryEventPad()
         {
+            StickX = 0f;
+            StickY = 0f;
             Clear();
         }
 
+        /// <summary>
+        /// The buttons are read; the stick stays where the keys push it.
+        /// </summary>
         public void Clear()
         {
             IsConfirmPressed = false;
@@ -39,6 +57,30 @@
             IsDownPressed = false;
             IsLeftPressed = false;
             IsRightPressed = false;
+        }
+
+        /// <summary>
+        /// Once a tick, the way the keys held push the stick: -1, 0 or 1 each way.
+        /// </summary>
+        public void PushStick(float WayX, float WayY)
+        {
+            StickX = GetPushed(StickX, WayX);
+            StickY = GetPushed(StickY, WayY);
+        }
+
+        private static float GetPushed(float Stick, float Way)
+        {
+            if (Way == 0f)
+            {
+                return 0f;
+            }
+
+            if (Stick * Way < 0f)
+            {
+                return Way * StickPush;
+            }
+
+            return MathHelper.Clamp(Stick + Way * StickPush, -1f, 1f);
         }
 
         public int GetDirectionBits()

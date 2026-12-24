@@ -113,9 +113,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public float AmbientAlpha;
 
         /// <summary>
-        /// The texture animations an action sequence turned on (TexAnimeOn), by number.
+        /// The texture animations a script or an action sequence turned on (TexAnimeOn), by number.
         /// </summary>
         public readonly List<int> ListTextureAnimation;
+        private DungeonEventTextures Textures;
+
+        /// <summary>
+        /// The texture animations are the player's own, which go on when the character is gone.
+        /// </summary>
+        private bool IsTexturedAsPlayer;
+
+        /// <summary>
+        /// A scene of the scene editor gives its materials their pictures: its own stay out.
+        /// </summary>
+        public bool IsTexturedByScene;
 
         /// <summary>
         /// The point lights a script gave it (point_light); the first in range takes the scene's free fourth light while it is drawn.
@@ -134,6 +145,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Whether its cloths stop at the height it stands at (_NPC_CLOTH_FLOOR), and the model whose cloths stepped last.
         /// </summary>
         public bool HasClothFloor;
+
+        /// <summary>
+        /// A scene of the scene editor poses it: the steps of its pose, in place of its own motion.
+        /// </summary>
+        public bool IsPosedByScene;
+        public readonly List<EditedScenePose> ListScenePose;
+
         private CharacterModel ClothModel;
 
         private int Motion;
@@ -167,11 +185,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListHiddenNode = new List<string>();
             DicNodeTurn = new Dictionary<string, Vector3>();
             ListTextureAnimation = new List<int>();
+            Textures = new DungeonEventTextures(Definition);
+            IsTexturedAsPlayer = false;
+            IsTexturedByScene = false;
             ListPointLight = new List<DungeonPointLight>();
             Scale = Vector3.One;
             BaseWorld = Matrix.Identity;
             Parent = null;
             ParentNode = string.Empty;
+            IsPosedByScene = false;
+            ListScenePose = new List<EditedScenePose>();
             ListSetDefinition = new List<DungeonEventModel>();
             ListSetModel = new List<CharacterModel>();
             ListSetDefinition.Add(Definition);
@@ -215,6 +238,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 return ListSetModel[ActiveSet];
+            }
+        }
+
+        /// <summary>
+        /// The cfg whose SHADOW_MODEL is the character's shadow: the one whose motion plays, or, for a cfg of motions alone, the first of its
+        /// others that has one (ReadInfo leaves the shadow_frame there). Null without any.
+        /// </summary>
+        public DungeonEventModel ShadowDefinition
+        {
+            get
+            {
+                if (ActiveDefinition.ShadowModelName.Length > 0)
+                {
+                    return ActiveDefinition;
+                }
+
+                foreach (DungeonEventModel SetDefinition in ListSetDefinition)
+                {
+                    if (SetDefinition.ShadowModelName.Length > 0)
+                    {
+                        return SetDefinition;
+                    }
+                }
+
+                return null;
             }
         }
 
@@ -342,6 +390,47 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 ListTextureAnimation.Add(Animation);
             }
+
+            Textures.SetEnabled(Animation, IsEnabled);
+        }
+
+        /// <summary>
+        /// Whether a texture animation plays, turned on by a script or by the cfg itself.
+        /// </summary>
+        public bool IsTextureAnimationPlaying(int Animation)
+        {
+            return Textures.IsEnabled(Animation);
+        }
+
+        /// <summary>
+        /// TextureAnime, which the game calls each time it draws the character: a tick of its texture animations, its motion held or not.
+        /// </summary>
+        public void StepTextures()
+        {
+            if (IsDrawn && !IsModelHidden)
+            {
+                Textures.Step();
+            }
+        }
+
+        /// <summary>
+        /// Gives back the pictures its texture animations painted, once nothing draws it any more.
+        /// </summary>
+        public void ReleaseTextures()
+        {
+            if (!IsTexturedAsPlayer)
+            {
+                Textures.Release();
+            }
+        }
+
+        /// <summary>
+        /// The character stands for the player and plays its texture animations, where they are.
+        /// </summary>
+        public void UsePlayerTextures(DungeonEventTextures PlayerTextures)
+        {
+            Textures = PlayerTextures;
+            IsTexturedAsPlayer = true;
         }
 
         /// <summary>
@@ -350,6 +439,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void ClearTextureAnimations()
         {
             ListTextureAnimation.Clear();
+            Textures.DisableAll();
         }
 
         /// <summary>
@@ -358,6 +448,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Step()
         {
+            StepTextures();
             if (IsStopped || Motion < 0 || Motion >= ActiveDefinition.ListMotion.Count)
             {
                 return;
@@ -528,6 +619,47 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ListSetDefinition.Add(NewBaseDefinition);
             ListSetModel.Add(NewBaseModel);
+            Textures.AddEarlierConfig(NewBaseDefinition);
+        }
+
+        /// <summary>
+        /// Reads the pictures of its texture animations, shown or not, once.
+        /// </summary>
+        public void PrepareTextures(GraphicsDevice g)
+        {
+            if (ActiveModel != null)
+            {
+                Textures.Prepare(g, ActiveModel.ArrayMaterialName);
+            }
+        }
+
+        /// <summary>
+        /// Its cfgs of motions, its own first.
+        /// </summary>
+        public int SetCount
+        {
+            get
+            {
+                return ListSetModel.Count;
+            }
+        }
+
+        public CharacterModel GetSetModel(int Set)
+        {
+            return ListSetModel[Set];
+        }
+
+        public int GetFirstMotion(int Set)
+        {
+            return ListSetDefinition[Set].FirstMotion;
+        }
+
+        /// <summary>
+        /// The set whose model shows, chosen by an edited scene.
+        /// </summary>
+        public void ShowMotionSet(int Set)
+        {
+            ActiveSet = Set;
         }
 
         /// <summary>
@@ -547,7 +679,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                 }
 
-                if (!IsReplaced)
+                if (IsReplaced)
+                {
+                    Textures.AddEarlierConfig(PreviousCharacter.ListSetDefinition[S]);
+                }
+                else
                 {
                     SetBaseMotions(PreviousCharacter.ListSetDefinition[S], PreviousCharacter.ListSetModel[S]);
                 }
@@ -596,6 +732,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Pose(CharacterModel PosedModel)
         {
+            if (IsPosedByScene && PosedModel != null)
+            {
+                PosedModel.PoseSequence(ListScenePose);
+                return;
+            }
+
             if (PosedModel == null || Motion < 0 || Motion >= ActiveDefinition.ListMotion.Count)
             {
                 return;
@@ -687,7 +829,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Pose();
             Lighting = GetPointLighting(Lighting);
             DrawnModel.SetLighting(Lighting, Lighting.Ambient + AmbientOffset, CharacterWorld);
+            Dictionary<int, Texture2D> DicTexture = null;
+            if (!IsTexturedByScene)
+            {
+                DicTexture = Textures.GetTextures(g, DrawnModel.ArrayMaterialName);
+            }
+
+            if (DicTexture != null)
+            {
+                DrawnModel.SetMaterialTextures(DicTexture);
+            }
+
             DrawnModel.Draw(g, gameTime, ModelEffect, View, Projection, CharacterWorld, Alpha);
+            if (DicTexture != null)
+            {
+                DrawnModel.SetMaterialTextures(null);
+            }
+
             DrawnModel.SetUnlit();
             DrawnModel.ShowAllNodes();
             foreach (string TurnedNode in DicNodeTurn.Keys)

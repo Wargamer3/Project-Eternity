@@ -10,7 +10,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
     public partial class WeaponEditor : BaseEditor
     {
-        private enum ItemSelectionChoices { Trait, Capability, Skill, Skin,  };
+        private enum ItemSelectionChoices { Trait, Capability, Skill, Skin, BaseWeapon };
 
         private ItemSelectionChoices ItemSelectionChoice;
         private WeaponVisual Visual;
@@ -85,6 +85,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             BW.Write(Range);
             BW.Write((byte)txtReload.Value);
             BW.Write(txtMaterial.Text);
+            BW.Write(txtBaseWeapon.Text);
 
             BW.Write((byte)lsCapabilities.Items.Count);
             foreach (string ActiveCapability in lsCapabilities.Items)
@@ -148,6 +149,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             txtRange.Text = LoadedWeapon.Range;
             txtReload.Value = LoadedWeapon.Reload;
             txtMaterial.Text = LoadedWeapon.Material;
+            txtBaseWeapon.Text = LoadedWeapon.BaseWeaponPath;
 
             for (int A = 0; A < LoadedWeapon.ArrayCapabilityPath.Length; ++A)
             {
@@ -204,6 +206,12 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             DeleteItemFromList(lsCapabilities);
         }
 
+        private void btnSetBaseWeapon_Click(object sender, EventArgs e)
+        {
+            ItemSelectionChoice = ItemSelectionChoices.BaseWeapon;
+            ListMenuItemsSelected(EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimWeapons));
+        }
+
         protected void ListMenuItemsSelected(List<string> Items)
         {
             if (Items == null)
@@ -227,6 +235,10 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                         break;
 
                     case ItemSelectionChoices.Skill:
+                        break;
+
+                    case ItemSelectionChoices.BaseWeapon:
+                        txtBaseWeapon.Text = Items[I].Substring(0, Items[I].Length - 4).Substring(25);
                         break;
                 }
             }

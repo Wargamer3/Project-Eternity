@@ -27,11 +27,13 @@ namespace ProjectEternity.Editors.SceneEditor
         // When an answer is offered, or taken by itself; empty for one always offered.
         public string Condition;
         public int AnswerCount;
-        // What starts in the box and is still playing at its end.
+        // What starts in the box and is still playing at its end, without the sounds and the lines.
         public readonly List<string> ListRunningCue;
         // Whether the shown path goes through another answer.
         public bool LeftOut;
         public Rectangle Bounds;
+        // The height of the bars above its row.
+        public int BandHeight;
 
         public SceneBoxPlace(CinematicScene Holder, int BoxIndex, SceneBox Box, SceneEvent Stop, SceneAnswer Answer)
         {

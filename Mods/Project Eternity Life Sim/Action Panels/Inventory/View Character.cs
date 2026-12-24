@@ -284,7 +284,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int S = 0; S < ListShownSpell.Count; S++)
             {
                 ActiveSpell ShownSpell = ListShownSpell[S];
-                string Line = ShownSpell.CastSpell.Name + " (rank " + ShownSpell.CastRank + ")";
+                string Line = ShownSpell.CastSpell.Name;
+                if (ShownSpell.Choice.Length > 0)
+                {
+                    Line += ": " + ShownSpell.Choice;
+                }
+
+                Line += " (rank " + ShownSpell.CastRank + ")";
                 if (ShownSpell.SpellUser != ActiveCharacter)
                 {
                     Line += " from " + ShownSpell.SpellUser.Name;

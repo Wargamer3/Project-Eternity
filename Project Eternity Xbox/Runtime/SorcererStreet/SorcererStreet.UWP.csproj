@@ -153,6 +153,7 @@
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Creature Card Selection Phase.cs"><Link>Shared\Acion Panels\Player\Creature Card Selection Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Draw Card Phase.cs"><Link>Shared\Acion Panels\Player\Draw Card Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Territory\Special Terrain Book Draw Choice.cs"><Link>Shared\Acion Panels\Territory\Special Terrain Book Draw Choice.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Territory\Card Shop.cs"><Link>Shared\Acion Panels\Territory\Card Shop.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Castle Phase.cs"><Link>Shared\Acion Panels\Player\Castle Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Checkpoint Animation.cs"><Link>Shared\Rendering\Checkpoint Animation.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Board Rumble.cs"><Link>Shared\Rendering\Board Rumble.cs</Link></Compile>
@@ -179,6 +180,7 @@
     <Compile Include="$(RuntimeSource)Acion Panels\Options\Options.cs"><Link>Shared\Acion Panels\Options\Options.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Territory\Level Up Commands.cs"><Link>Shared\Acion Panels\Territory\Level Up Commands.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Symbol Shop.cs"><Link>Shared\Acion Panels\Player\Symbol Shop.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Options\Player Sheet.cs"><Link>Shared\Acion Panels\Options\Player Sheet.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Options\View Map.cs"><Link>Shared\Acion Panels\Options\View Map.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Options\End Player Phase.cs"><Link>Shared\Acion Panels\Options\End Player Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Animation Screen.cs"><Link>Shared\Animation Screen.cs</Link></Compile>
@@ -186,6 +188,7 @@
     <Compile Include="$(RuntimeSource)Rendering\Battle Draw Message.cs"><Link>Shared\Rendering\Battle Draw Message.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Battle Message Banner.cs"><Link>Shared\Rendering\Battle Message Banner.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Dialog Box.cs"><Link>Shared\Rendering\Dialog Box.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Mini Map.cs"><Link>Shared\Rendering\Mini Map.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\System Message.cs"><Link>Shared\Rendering\System Message.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\System Message Line.cs"><Link>Shared\Rendering\System Message Line.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\System Message Part.cs"><Link>Shared\Rendering\System Message Part.cs</Link></Compile>
@@ -287,6 +290,7 @@
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Unlockable Character Alt.cs"><Link>Shared\Lobby\Unlocks\Unlockable Character Alt.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Unlockable Card Skin.cs"><Link>Shared\Lobby\Unlocks\Unlockable Card Skin.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Unlocks\Unlockable Character Skin.cs"><Link>Shared\Lobby\Unlocks\Unlockable Character Skin.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rules\Arcade Game Info.cs"><Link>Shared\Rules\Arcade Game Info.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rules\Campaign Game Rule.cs"><Link>Shared\Rules\Campaign Game Rule.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rules\Match Results.cs"><Link>Shared\Rules\Match Results.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rules\Match Start Placement.cs"><Link>Shared\Rules\Match Start Placement.cs</Link></Compile>
@@ -406,6 +410,9 @@
     <Compile Include="$(RuntimeSource)Environment\Default Weather.cs"><Link>Shared\Environment\Default Weather.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Environment\Environment Manager.cs"><Link>Shared\Environment\Environment Manager.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Terrain Holder.cs"><Link>Shared\Terrain\Terrain Holder.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Tileset Models.cs"><Link>Shared\Terrain\Tileset Models.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Card Shop Stock.cs"><Link>Shared\Terrain\Card Shop Stock.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Card Shop Terrain.cs"><Link>Shared\Terrain\Card Shop Terrain.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Linked Transport Terrain.cs"><Link>Shared\Terrain\Linked Transport Terrain.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Shrine\Shrine Event Draw.cs"><Link>Shared\Terrain\Shrine\Shrine Event Draw.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Shrine\Shrine Event.cs"><Link>Shared\Terrain\Shrine\Shrine Event.cs</Link></Compile>

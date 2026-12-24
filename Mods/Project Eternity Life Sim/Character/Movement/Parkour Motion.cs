@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using BepuPhysics;
 using BepuPhysics.Collidables;
+using Physics;
 using ProjectEternity.Core.Graphics;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -19,6 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool LimitsCollider;
         public CollidableReference RequiredCollider;
         public List<CollidableReference> ListIgnoredCollider;
+        // The bodies that pass through others for now. Null for a sweep they don't change.
+        public IgnoredContacts IgnoredContacts;
         public bool Hit;
         public bool Overlap;
         public float Fraction;
@@ -29,6 +32,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool AllowTest(CollidableReference Collidable)
         {
             if (LimitsCollider && !Collidable.Equals(RequiredCollider) || ListIgnoredCollider != null && ListIgnoredCollider.Contains(Collidable))
+            {
+                return false;
+            }
+            if (IgnoredContacts != null && IgnoredContacts.Contains(new CollidableReference(CollidableMobility.Dynamic, Self), Collidable))
             {
                 return false;
             }

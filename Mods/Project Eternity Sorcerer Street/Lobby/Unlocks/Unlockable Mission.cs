@@ -47,11 +47,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (UnlockQuantity > 0)
             {
-                ListUnlockMessage.Add("You just received " + UnlockQuantity + "x " + MissionName + "!");
+                ListUnlockMessage.Add(UnlockQuantity + "x " + MissionName);
             }
             else
             {
-                ListUnlockMessage.Add("You just received " + MissionName + "!");
+                ListUnlockMessage.Add(MissionName);
             }
 
             if (IsInShop)

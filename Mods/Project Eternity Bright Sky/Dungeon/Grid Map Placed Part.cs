@@ -17,6 +17,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public string TemplateName;
 
         /// <summary>
+        /// The district of the town the part comes with, none for a part of the map itself.
+        /// </summary>
+        public readonly string DistrictName;
+
+        /// <summary>
         /// PARTS_GROUP: the parts a fixed camera hides together, such as the wall it looks through.
         /// </summary>
         public string GroupName;
@@ -29,6 +34,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.IsShown = IsShown;
             this.Name = Name;
             TemplateName = Name;
+            DistrictName = string.Empty;
             GroupName = string.Empty;
             Position = Vector3.Zero;
             Rotation = Vector3.Zero;
@@ -38,8 +44,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The same place under another name, such as a part of a district of the town.
         /// </summary>
-        public GridMapPlacedPart(GridMapPlacedPart Source, string Name, string TemplateName)
+        public GridMapPlacedPart(GridMapPlacedPart Source, string Name, string TemplateName, string DistrictName)
         {
+            this.DistrictName = DistrictName;
             this.Name = Name;
             this.TemplateName = TemplateName;
             IsShown = Source.IsShown;

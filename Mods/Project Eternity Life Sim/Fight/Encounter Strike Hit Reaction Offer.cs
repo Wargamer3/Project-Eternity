@@ -48,7 +48,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (ReactionDecision == null)
             {
-                if (!Fight.HasReaction(Roll.Who, ReactionSkill.Name) || !CanReact())
+                if (!Fight.HasReaction(Roll.Who, ReactionSkill.Description) || !CanReact())
                 {
                     IsComplete = true;
                     return;
@@ -60,7 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     HitText = "critically hit ";
                 }
 
-                ReactionDecision = Fight.AskCombatDecision(Roll.Who, Roll.Who.Name + " " + HitText + StruckCreature.Name + " with the " + Roll.Weapon.Name + ".", "Use " + ReactionSkill.Name,
+                ReactionDecision = Fight.AskCombatDecision(Roll.Who, Roll.Who.Name + " " + HitText + StruckCreature.Name + " with the " + Roll.Weapon.Name + ".", "Use " + ReactionSkill.Description,
                     "Decline");
             }
 
@@ -71,9 +71,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             IsComplete = true;
             // The answer can come later: the reaction must still be possible.
-            if (ReactionDecision.Accepted && CanReact() && Fight.SpendReaction(Roll.Who, ReactionSkill.Name))
+            if (ReactionDecision.Accepted && CanReact() && Fight.SpendReaction(Roll.Who, ReactionSkill.Description))
             {
-                Fight.ReportOutcome(new CombatLogLine().AddCombatant(Roll.Who).AddText(" used ").AddAction(ReactionSkill.Name).AddText(" on ").AddCombatant(StruckCreature).AddText("."));
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(Roll.Who).AddText(" used ").AddAction(ReactionSkill.Description).AddText(" on ").AddCombatant(StruckCreature).AddText("."));
                 ReactionSkill.AddSkillEffectsToTarget(LifeSimRequirement.StrikeHitReactionRequirementName);
             }
         }

@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (_WeaponAction)
             {
                 case WeaponActions.Disarm:
-                    return new DisarmRules(_AthleticsProficiency, _DisarmTraitPath);
+                    return new DisarmManeuver(_AthleticsProficiency, _DisarmTraitPath);
 
                 case WeaponActions.AdjustGrip:
                     return new AdjustGripRules();
@@ -93,104 +93,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override ActionEffect LoadCopy(BinaryReader BR)
         {
             return new EncounterWeaponEffect { _WeaponAction = (WeaponActions)BR.ReadByte(), _AthleticsProficiency = BR.ReadString(), _DisarmTraitPath = BR.ReadString() };
-        }
-
-        private sealed class DisarmRules : EncounterWeaponAction
-        {
-            private readonly string AthleticsProficiency;
-            private readonly string DisarmTraitPath;
-
-            public DisarmRules(string AthleticsProficiency, string DisarmTraitPath)
-                : base(Targets.Held, ManeuverMotion.Disarm)
-            {
-                this.AthleticsProficiency = AthleticsProficiency;
-                this.DisarmTraitPath = DisarmTraitPath;
-            }
-
-            public override bool CanUse(Skirmish Fight, PlayerCharacter Character)
-            {
-                return !Character.Combat.IsRestrained() && Character.DicProficiencyLevelByName.TryGetValue(AthleticsProficiency, out ProficiencyLink Training)
-                    && Training.ProficiencyRank >= Proficiency.ProficiencyRanks.Trained;
-            }
-
-            public override bool CanSelect(Skirmish Fight, PlayerCharacter Character, EncounterWeaponTarget Selection)
-            {
-                PlayerCharacter Target = Selection.Holder;
-                if (!AthleticsManeuverRules.IsWithinSizeLimit(Character, Target))
-                {
-                    return false;
-                }
-                return GetDisarmWeapon(Character, Target) != null || (AthleticsManeuverRules.HasFreeHand(Fight, Character)
-                    && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null));
-            }
-
-            public override void Apply(OverworldEncounter Encounter, PlayerCharacter Character, EncounterWeaponTarget Selection)
-            {
-                PlayerCharacter Target = Selection.Holder;
-                SpellConjuredWeapon.HurtHandler(Encounter.Fight, Character, Selection.Weapon);
-                Weapon DisarmWeapon = GetDisarmWeapon(Character, Target);
-                if (DisarmWeapon == null)
-                {
-                    WeaponGrip.FreeHand(Character);
-                }
-
-                int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, DisarmWeapon) + Target.Combat.GetWeaponGripPenalty(Selection.Weapon);
-                int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, DisarmWeapon);
-                StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", RandomHelper.Next(20) + 1, Bonus, Penalty,
-                    SaveDifficulty.GetManeuverDC(Target, "Reflex", "Disarm"));
-                Character.Combat.StrikesThisTurn++;
-                Encounter.Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Disarm").AddText(" on ").AddCombatant(Target).AddText("'s ").AddAction(Selection.Weapon.Name).AddText(": ").AddDegree(Degree).AddText("."));
-                AthleticsManeuverRules.OfferTouch(Encounter.Fight, Character, Target, DisarmWeapon, Degree);
-                if (Degree == StrikeDegree.CriticalSuccess)
-                {
-                    Target.Animation.Stagger();
-                    if (Encounter.DropHeldWeapon(Target, Selection.Weapon))
-                    {
-                        Encounter.Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" drops ").AddAction(Selection.Weapon.Name).AddText("."));
-                    }
-                    else
-                    {
-                        Encounter.Fight.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" keeps hold of ").AddAction(Selection.Weapon.Name).AddText("."));
-                    }
-                }
-                else if (Degree == StrikeDegree.Success)
-                {
-                    Target.Combat.RaiseWeaponGripPenalty(Selection.Weapon, 2);
-                    Target.Animation.Flinch();
-                }
-                else if (Degree == StrikeDegree.CriticalFailure)
-                {
-                    Character.Combat.TakeCondition(new RollCondition
-                    {
-                        Name = "Off-guard",
-                        Flag = "Off-guard",
-                        Circumstance = "AC",
-                        CircumstanceValue = 2,
-                        Clock = "Source",
-                    }, Character);
-                }
-            }
-
-            private Weapon GetDisarmWeapon(PlayerCharacter Character, PlayerCharacter Target)
-            {
-                Weapon Equipped = Character.Combat.Weapon;
-                if (CanDisarmWith(Character, Target, Equipped))
-                {
-                    return Equipped;
-                }
-                Weapon Offhand = Character.Combat.OtherWeapon;
-                if (CanDisarmWith(Character, Target, Offhand))
-                {
-                    return Offhand;
-                }
-                return null;
-            }
-
-            private bool CanDisarmWith(PlayerCharacter Character, PlayerCharacter Target, Weapon Attack)
-            {
-                return Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Melee && Attack.HasTraitAsset(DisarmTraitPath)
-                    && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, Attack);
-            }
         }
 
         private sealed class AdjustGripRules : EncounterWeaponAction

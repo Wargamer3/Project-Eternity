@@ -119,12 +119,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Creature == SpellUser)
             {
-                if (!SpellToCast.CanTargetSelf())
+                if (!SpellToCast.CanTargetSelf(ActionsSpent))
                 {
                     return false;
                 }
             }
-            else if (!SpellToCast.CanTargetNonHostile() || Creature.Combat.HiddenFromBattle || Creature.Combat.InPractice || !ConditionRules.SeesCreature(SpellUser, Creature))
+            else if (!SpellToCast.CanTargetNonHostile(ActionsSpent) || Creature.Combat.HiddenFromBattle || Creature.Combat.InPractice || !ConditionRules.SeesCreature(SpellUser, Creature))
             {
                 return false;
             }

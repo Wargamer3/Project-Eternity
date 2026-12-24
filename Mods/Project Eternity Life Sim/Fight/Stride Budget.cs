@@ -17,9 +17,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The zones the mover can't move into, and those of them it is in, which it can leave.
         private readonly List<SpellZone> ListBarringZone;
         private readonly List<SpellZone> ListLeavableZone;
+        // The extra feet per foot moved that difficult terrain doesn't cost the mover (IgnoredTerrain).
+        private readonly int IgnoredMoveCost;
         private readonly bool RequiresClearTerrain;
         private readonly Vector3 Start;
         private bool LeftStartingTile;
+        private readonly float Distance;
         private float Remaining;
         private float IgnoredTerrainRemaining;
 
@@ -46,7 +49,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Mover = Mover;
             Frame = Area;
             this.ListZone = ListZone;
+            this.Distance = Distance;
             Remaining = Distance;
+            IgnoredMoveCost = IgnoredTerrain.GetMoveCost(Mover);
             this.RequiresClearTerrain = RequiresClearTerrain;
             this.Start = Start;
             ListEdgedZone = new List<SpellZone>();
@@ -78,6 +83,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Grid = Area.MapMapContainer.ActiveMap;
             }
+        }
+
+        // What the paths measured so far cost, with what the terrain adds.
+        public float GetSpentUnits()
+        {
+            return Distance - Remaining;
         }
 
         internal float Advance(Vector3 From, Vector3 To, bool Ground)
@@ -196,7 +207,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return !RequiresClearTerrain || CanEnter(Point, GetExtraStrideCost(Point));
         }
 
-        // The extra cost of moving on the ground at the point: the difficult terrain of the grid, of the zones of spells and of the mover's own condition, the worst of them.
+        // The extra cost of moving on the ground at the point: the difficult terrain of the grid, of the zones of spells and of the mover's own condition, the worst of
+        // them, less what the mover ignores.
         private int GetExtraStrideCost(Vector3 Point)
         {
             int Surcharge = 0;
@@ -219,7 +231,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            return Surcharge;
+            return Math.Max(0, Surcharge - IgnoredMoveCost);
+        }
+
+        // True when difficult terrain slows the mover on the ground at the point.
+        public bool IsSlowedAt(Vector3 Point)
+        {
+            return GetExtraStrideCost(Point) > 0;
         }
 
         // What evens out the ground at the point.

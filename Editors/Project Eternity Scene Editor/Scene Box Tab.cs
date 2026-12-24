@@ -25,10 +25,14 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly ToolStripMenuItem OpenTracksMenuItem;
         private readonly ToolStripMenuItem CutMenuItem;
         private readonly ToolStripMenuItem JoinMenuItem;
+        private readonly ToolStripMenuItem AddLineMenuItem;
+        private readonly ToolStripMenuItem FixStartMenuItem;
         private readonly ToolStripMenuItem AddAnswerMenuItem;
         private readonly Button OpenButton;
         private readonly Button CutButton;
         private readonly Button JoinButton;
+        private readonly Button AddLineButton;
+        private readonly Button FixStartButton;
         private readonly Button AddAnswerButton;
         private readonly Button CopyButton;
         private readonly Button DeleteButton;
@@ -49,6 +53,8 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Label NextText;
         private readonly Label EndText;
         private readonly Label WarningText;
+        // What the last change of places did to the starts of the boxes.
+        private readonly Label StartWarning;
         private readonly Button MoveUpButton;
         private readonly Button MoveDownButton;
         // The answer the text box writes to; null while it is being filled.
@@ -63,6 +69,11 @@ namespace ProjectEternity.Editors.SceneEditor
         public event EventHandler CopyRequested;
         public event EventHandler PasteRequested;
         public event EventHandler SceneOpened;
+        public event EventHandler CuePressed;
+        public event EventHandler CueOpened;
+        public event EventHandler DeleteRequested;
+        public event EventHandler LineRequested;
+        public event EventHandler StartFixRequested;
         public event EventHandler AnswerRequested;
         public event EventHandler SceneRequested;
         public event EventHandler StoryAnswerRequested;
@@ -84,6 +95,15 @@ namespace ProjectEternity.Editors.SceneEditor
             get
             {
                 return BoxView.SelectedAnswer;
+            }
+        }
+
+        // The sound or the line whose bar was pressed.
+        public SceneLastingCue PressedCue
+        {
+            get
+            {
+                return BoxView.PressedCue;
             }
         }
 
@@ -137,6 +157,8 @@ namespace ProjectEternity.Editors.SceneEditor
             BoxView.FrameChanged += ChangeFrame;
             BoxView.SelectionOpened += OpenSelection;
             BoxView.SceneOpened += OpenScene;
+            BoxView.CuePressed += PressCue;
+            BoxView.CueOpened += OpenCue;
             BoxView.BoxStretched += StretchBox;
             BoxView.BoxMoved += MoveBox;
             BoxView.MenuRequested += ShowMenu;
@@ -148,12 +170,24 @@ namespace ProjectEternity.Editors.SceneEditor
             OpenTracksMenuItem = AddMenuItem("Open its tracks", OpenTracks);
             CutMenuItem = AddMenuItem(string.Empty, CutBox);
             JoinMenuItem = AddMenuItem("Join with next", JoinNextBox);
+            FixStartMenuItem = AddMenuItem("Fix starting places", RequestStartFix);
             AddMenuItem("Copy", RequestCopy);
             AddMenuItem("Paste after", RequestPaste);
             AddMenuItem("Add box after", AddBox);
             AddMenuItem("Add dialogue after", AddDialogue);
+            AddLineMenuItem = AddMenuItem(string.Empty, RequestLine);
             AddAnswerMenuItem = AddMenuItem("Add answer", RequestAnswer);
-            AddMenuItem("Delete", DeleteSelection);
+            AddMenuItem("Delete", RequestDelete);
+
+            StartWarning = new Label();
+            StartWarning.Dock = DockStyle.Bottom;
+            StartWarning.AutoSize = true;
+            StartWarning.UseMnemonic = false;
+            StartWarning.Visible = false;
+            StartWarning.BackColor = Color.Gold;
+            StartWarning.ForeColor = Color.Black;
+            StartWarning.Padding = new Padding(4);
+            Controls.Add(StartWarning);
 
             StoryBar = SceneWorkbench.CreateCommandBar();
             StoryBar.Visible = false;
@@ -165,10 +199,12 @@ namespace ProjectEternity.Editors.SceneEditor
             JoinButton = SceneWorkbench.AddButton(BoxCommands, "Join with next", JoinNextBox);
             SceneWorkbench.AddButton(BoxCommands, "Add box", AddBox);
             SceneWorkbench.AddButton(BoxCommands, "Add dialogue", AddDialogue);
+            AddLineButton = SceneWorkbench.AddButton(BoxCommands, "Add line here", RequestLine);
             AddAnswerButton = SceneWorkbench.AddButton(BoxCommands, "Add answer", RequestAnswer);
+            FixStartButton = SceneWorkbench.AddButton(BoxCommands, "Fix starting places", RequestStartFix);
             CopyButton = SceneWorkbench.AddButton(BoxCommands, "Copy", RequestCopy);
             SceneWorkbench.AddButton(BoxCommands, "Paste", RequestPaste);
-            DeleteButton = SceneWorkbench.AddButton(BoxCommands, "Delete", DeleteSelection);
+            DeleteButton = SceneWorkbench.AddButton(BoxCommands, "Delete", RequestDelete);
             Controls.Add(BoxCommands);
 
             AnswerScroll = new Panel();
@@ -282,6 +318,7 @@ namespace ProjectEternity.Editors.SceneEditor
         public void ShowScene()
         {
             ForgetLostSelection();
+            StartWarning.Visible = false;
             BoxView.PlaceBoxes();
             ShowCommands();
             if (Visible)
@@ -492,7 +529,7 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             SceneBox Box = SelectedBox;
             bool PlaysBox = Box != null && SceneBoxEdit.GetStop(Box) == null;
-            bool CanCut = PlaysBox && BoxView.Frame > 0 && BoxView.Frame < Box.Timeline.FrameCount;
+            bool CanCut = PlaysBox && BoxView.IsSelectedBoxShown && BoxView.Frame > 0;
             bool CanJoin = false;
             if (PlaysBox && ShownPath.Holds(Box))
             {
@@ -505,7 +542,9 @@ namespace ProjectEternity.Editors.SceneEditor
             OpenButton.Enabled = Box != null || SelectedAnswer != null;
             CutButton.Enabled = CanCut;
             JoinButton.Enabled = CanJoin;
+            AddLineButton.Enabled = PlaysBox && BoxView.IsSelectedBoxShown;
             AddAnswerButton.Enabled = CanAnswer;
+            FixStartButton.Enabled = Box != null;
             CopyButton.Enabled = Box != null;
             DeleteButton.Enabled = Box != null || SelectedAnswer != null;
             OpenMenuItem.Visible = Box == null || !(SceneBoxEdit.GetStop(Box) is SceneSignalWait);
@@ -513,6 +552,9 @@ namespace ProjectEternity.Editors.SceneEditor
             CutMenuItem.Visible = CanCut;
             CutMenuItem.Text = "Cut at frame " + BoxView.Frame;
             JoinMenuItem.Visible = CanJoin;
+            AddLineMenuItem.Visible = PlaysBox && BoxView.IsSelectedBoxShown;
+            AddLineMenuItem.Text = "Add line at frame " + BoxView.Frame;
+            FixStartMenuItem.Visible = Box != null;
             AddAnswerMenuItem.Visible = CanAnswer;
         }
 
@@ -548,6 +590,24 @@ namespace ProjectEternity.Editors.SceneEditor
             BoxOpened(this, e);
         }
 
+        private void PressCue(object sender, EventArgs e)
+        {
+            CuePressed(this, e);
+        }
+
+        private void OpenCue(object sender, EventArgs e)
+        {
+            CueOpened(this, e);
+        }
+
+        /// <summary>
+        /// Marks the bar of the entry whose settings are shown; null for none.
+        /// </summary>
+        public void MarkEntry(SceneEvent Entry)
+        {
+            BoxView.MarkEntry(Entry);
+        }
+
         private void OpenTracks(object sender, EventArgs e)
         {
             TracksOpened(this, e);
@@ -565,10 +625,45 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void MoveBox(object sender, EventArgs e)
         {
+            // The path then goes through the answer the box moves to: both states are read on that one.
+            SceneBoxStarts EarlierStarts = new SceneBoxStarts(ShownPath, ShownPath.GetRouteTo(BoxView.DropHolder.ListBox[0]));
             if (SceneBoxEdit.Move(ShownPath.GetHolder(SelectedBox.Timeline), SelectedBox, BoxView.DropHolder, BoxView.DropIndex))
             {
                 ShowEditedBox(SelectedBox, 0);
+                WarnAboutStarts(EarlierStarts);
             }
+        }
+
+        /// <summary>
+        /// Tells which boxes make something jump, or move it from elsewhere, since the boxes changed places.
+        /// </summary>
+        private void WarnAboutStarts(SceneBoxStarts EarlierStarts)
+        {
+            const int DescribedCount = 3;
+            List<SceneBoxChange> ListChange = new SceneBoxStarts(ShownPath, ShownPath.Route).GetChanges(EarlierStarts);
+            List<string> ListLine = new List<string>();
+            bool StartsElsewhere = false;
+            foreach (SceneBoxChange Change in ListChange)
+            {
+                StartsElsewhere |= Change.SetMovedName.Count > 0;
+                if (ListLine.Count < DescribedCount)
+                {
+                    ListLine.Add(Change.Describe(GetTitle(Change.Box)));
+                }
+            }
+
+            if (ListChange.Count > DescribedCount)
+            {
+                ListLine.Add("The same goes for " + (ListChange.Count - DescribedCount) + " more of the boxes.");
+            }
+
+            if (StartsElsewhere)
+            {
+                ListLine.Add("To keep the places a box starts from: undo, select it, press “Fix starting places”, then do this again.");
+            }
+
+            StartWarning.Text = string.Join(Environment.NewLine, ListLine);
+            StartWarning.Visible = ListLine.Count > 0;
         }
 
         private void CutBox(object sender, EventArgs e)
@@ -592,13 +687,29 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void AddDialogue(object sender, EventArgs e)
         {
-            InsertBox(SceneBoxEdit.CreateDialogueBox());
+            SceneBox NewBox = SceneBoxEdit.CreateDialogueBox();
+            PlaceBox(NewBox);
+            SceneBoxEdit.TakeBoxAnimation(ShownPath.Scene, NewBox.Timeline.ListDialogue[0]);
+            ShowEditedBox(NewBox, 0);
+        }
+
+        public void PasteBox(SceneBox PastedBox)
+        {
+            SceneBoxStarts EarlierStarts = new SceneBoxStarts(ShownPath, ShownPath.Route);
+            InsertBox(PastedBox);
+            WarnAboutStarts(EarlierStarts);
+        }
+
+        private void InsertBox(SceneBox NewBox)
+        {
+            PlaceBox(NewBox);
+            ShowEditedBox(NewBox, 0);
         }
 
         /// <summary>
         /// Puts a box after the selected one, before the others of the selected answer, or at the end of the scene.
         /// </summary>
-        public void InsertBox(SceneBox NewBox)
+        private void PlaceBox(SceneBox NewBox)
         {
             CinematicScene Holder = ShownPath.Scene;
             int BoxIndex = Holder.ListBox.Count;
@@ -614,13 +725,12 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             SceneBoxEdit.Insert(Holder, BoxIndex, NewBox);
-            ShowEditedBox(NewBox, 0);
         }
 
         /// <summary>
         /// Deletes the selected box, or the selected answer with its boxes.
         /// </summary>
-        public void DeleteSelection(object sender, EventArgs e)
+        public void DeleteSelection()
         {
             if (SelectedAnswer != null)
             {
@@ -633,10 +743,12 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
+            SceneBoxStarts EarlierStarts = new SceneBoxStarts(ShownPath, ShownPath.Route);
             CinematicScene Holder = ShownPath.GetHolder(SelectedBox.Timeline);
             int BoxIndex = Holder.ListBox.IndexOf(SelectedBox);
             SceneBoxEdit.Remove(Holder, SelectedBox);
             ShowEditedBox(Holder.ListBox[Math.Min(BoxIndex, Holder.ListBox.Count - 1)], 0);
+            WarnAboutStarts(EarlierStarts);
         }
 
         /// <summary>
@@ -655,9 +767,24 @@ namespace ProjectEternity.Editors.SceneEditor
             CopyRequested(this, e);
         }
 
+        private void RequestDelete(object sender, EventArgs e)
+        {
+            DeleteRequested(this, e);
+        }
+
         private void RequestPaste(object sender, EventArgs e)
         {
             PasteRequested(this, e);
+        }
+
+        private void RequestLine(object sender, EventArgs e)
+        {
+            LineRequested(this, e);
+        }
+
+        private void RequestStartFix(object sender, EventArgs e)
+        {
+            StartFixRequested(this, e);
         }
 
         private void RequestAnswer(object sender, EventArgs e)

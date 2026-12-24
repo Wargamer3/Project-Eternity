@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool HoldsForConfirm { get; protected set; }
 
         protected ActionPanelSpellChoice(SorcererStreetMap Map, Player SpellUser, string Prompt, int ChoiceCount, bool CanCancel = true, double AIStepSeconds = 0.5)
-            : base("Spell Choice", Map, CanCancel && SpellUser.IsPlayerControlled)
+            : base("Spell Choice", Map, CanCancel && !SpellUser.IsAIControlled())
         {
             this.SpellUser = SpellUser;
             ArrayPromptLine = Prompt.Split('\n');
@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!SpellUser.IsPlayerControlled)
+            if (SpellUser.IsAIControlled())
             {
                 int PreferredChoice = GetPreferredChoiceIndex();
                 if (PreferredChoice < 0)

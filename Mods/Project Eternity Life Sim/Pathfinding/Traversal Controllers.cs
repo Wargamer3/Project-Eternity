@@ -107,6 +107,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DestinationOffset.X * DestinationOffset.X + DestinationOffset.Y * DestinationOffset.Y <= HorizontalReach * HorizontalReach && Math.Abs(DestinationOffset.Z) <= HeightReach;
         }
 
+        // A path follows the navigation surface, which lies higher above the ground the steeper the ground is. Two walkable floors are always at least the height of a crawl
+        // apart, so a path that ends closer than that in height ends on the floor of the destination.
+        public static bool IsPathEndAtDestination(Vector3 PathEnd, Vector3 Destination, float HorizontalReach)
+        {
+            Vector3 DestinationOffset = Destination - PathEnd;
+            return new Vector2(DestinationOffset.X, DestinationOffset.Y).Length() <= HorizontalReach && Math.Abs(DestinationOffset.Z) < NavMeshLimits.CrawlHeight;
+        }
+
         public override bool Tick(double DeltaTime)
         {
             SkipReachedPoints();

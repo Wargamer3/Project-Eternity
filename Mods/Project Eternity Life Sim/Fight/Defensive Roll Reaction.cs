@@ -2,9 +2,12 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum DefensiveRollKinds { Attack, Save }
+    // Own is a roll a creature makes itself and fails, an attack roll or a check.
+    public enum DefensiveRollKinds { Attack, Save, Own }
 
-    /// <summary>The defender's chance to reroll a roll made against them, with the roll they keep once they have chosen.</summary>
+    /// <summary>
+    /// The defender's chance to reroll a roll made against them, or a creature's chance to reroll its own failed roll, with the roll they keep once they have chosen.
+    /// </summary>
     public sealed class DefensiveRollChoice
     {
         // The reaction that can replace the roll, a skill of a trait or a reaction spell, with the name the reaction is spent and shown under.
@@ -16,12 +19,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly StrikeDegree Degree;
         public readonly int Natural;
         public readonly bool UsesFortune;
+        // The moment the reaction acts at, and what triggered it.
+        public readonly string MomentRequirementName;
+        public readonly ReactionTrigger Trigger;
+        // The saving throw rolled again. Null for an attack or a check.
+        public readonly DefensiveSave Save;
         public bool Completed;
+        // The reaction was used: the roll had its fortune, whichever natural it keeps.
+        public bool IsRerolled;
         public int SelectedNatural;
+        // The circumstance bonus the reaction gives the natural it keeps, 0 when that is the first one.
+        public int CircumstanceBonus;
 
         public DefensiveRollChoice(CharacterReaction Reaction, PlayerCharacter Source, PlayerCharacter Defender, DefensiveRollKinds RollKind,
-            StrikeDegree Degree, int Natural, bool UsesFortune)
+            StrikeDegree Degree, int Natural, bool UsesFortune, string MomentRequirementName, ReactionTrigger Trigger, DefensiveSave Save)
         {
+            this.MomentRequirementName = MomentRequirementName;
+            this.Trigger = Trigger;
+            this.Save = Save;
             this.Reaction = Reaction;
             ReactionName = Reaction.ReactionName;
             this.Source = Source;

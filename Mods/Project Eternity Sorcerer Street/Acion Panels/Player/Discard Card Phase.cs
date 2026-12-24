@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             else
             {
                 SorcererStreetAudio.PlayDiscard(Map);
-                if (!ActivePlayer.IsPlayerControlled)
+                if (ActivePlayer.IsAIControlled())
                 {
                     ChooseCardForAI();
                 }
@@ -371,7 +371,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnCardSelected(Card CardSelected)
         {
-            if (ActivePlayer.IsPlayerControlled)
+            if (!ActivePlayer.IsAIControlled())
             {
                 PendingDiscard = CardSelected;
                 ConfirmCursor = 0;

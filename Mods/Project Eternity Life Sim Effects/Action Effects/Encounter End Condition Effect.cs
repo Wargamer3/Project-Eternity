@@ -6,8 +6,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Interact action is spent.
     public sealed class EncounterEndConditionEffect : ActionEffect
     {
+        public const string Name = "Encounter End Condition";
+
         public EncounterEndConditionEffect()
-            : base("Encounter End Condition")
+            : base(Name)
         {
         }
 

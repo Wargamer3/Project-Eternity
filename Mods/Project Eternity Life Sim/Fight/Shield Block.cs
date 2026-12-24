@@ -169,6 +169,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Fight.ReportOutcome(new CombatLogLine().AddAction(ShieldSpell.CastSpell.Name).AddText(" deals ").AddNumber(Dealt).AddText(" damage to ").AddCombatant(Attacker).AddText("."));
         }
 
+        // The creature can Raise a Shield: one it holds, or one of a spell that affects it, as a shield of fire.
+        public static bool HasShieldToRaise(PlayerCharacter Creature)
+        {
+            return Creature.Combat.HasShield || Creature.ActiveSpells.GetSpellShieldSpell() != null;
+        }
+
+        // Raises the shield of a spell that affects the creature, or else the shield it holds, without an action.
+        public static void Raise(PlayerCharacter Creature)
+        {
+            ActiveSpell ShieldSpell = Creature.ActiveSpells.GetSpellShieldSpell();
+            if (ShieldSpell != null)
+            {
+                RaiseSpellShield(Creature, ShieldSpell);
+                return;
+            }
+
+            Creature.Combat.RaisedShield = true;
+            Creature.Combat.BlockHardness = Creature.Combat.ShieldHardness;
+        }
+
         // Raises the shield of the spell for the creature, without an action, as a shield of force that counts as Raising a Shield when it is cast.
         public static void RaiseSpellShield(PlayerCharacter Creature, ActiveSpell ShieldSpell)
         {

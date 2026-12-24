@@ -192,6 +192,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             List<AutomatedAction> ListSteps = new List<AutomatedAction>();
             MapInfo Here = Owner.SharedMapContex.CurrentMapInfo;
+            List<PathSegment> ListDungeonWay = WorldStream.DungeonPlaces.GetWay(Owner, TargetChunk, TargetPosition);
+            if (ListDungeonWay.Count > 0)
+            {
+                GroundGait.Apply(ListDungeonWay, Running, Owner.Movement.Body);
+                FollowPath DungeonPath = new FollowPath(Owner, ListDungeonWay, Here);
+                DungeonPath.Pace = Pace;
+                ListSteps.Add(DungeonPath);
+                return ListSteps;
+            }
+
             List<ChunkHop> ListHops = new List<ChunkHop>();
             if (TargetChunk != null && Here != null && TargetChunk != Here && TargetChunk.MapMapContainer != null)
             {

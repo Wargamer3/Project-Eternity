@@ -1,33 +1,47 @@
 using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// A spell being cast once its checks passed and its cost was paid (CastableSpell.Cast): the foes it is cast against answer it and can make its user waste it, those
+    /// A spell being cast once its cost was paid (CastableSpell.Cast): it starts as an action, which can make its user waste it (EncounterActionStart), those
     /// watching its user react to its gestures or to its ranged attack and can disrupt it, the creatures of the fight are asked about it (Casts A Spell), its user makes the
-    /// motion of the spell, then it takes effect (CastableSpell.ApplyCast) when it leaves the hands, and it is complete once the sequences it started, as the saves against
-    /// it, are. It keeps its own spell context, which it takes up again each time it goes on, as after a player answered.
+    /// motion of the spell, then it takes effect (CastableSpell.ApplyCast) when it leaves the hands. The moves that are part of it come before that or after, and it is complete
+    /// once they are made and the sequences it started, as the saves against it, are over, with what it has creatures do then (SpellFollowUp). It is lost without a move it
+    /// needs before it takes effect. It keeps its own spell context, which it takes up again each time it goes on, as after a player answered.
     /// </summary>
     public sealed class EncounterSpellCast : EncounterSequence
     {
-        public enum Stages { WaitForHostileActionAnswers, OfferWatcherReactions, OfferReactions, WaitForRelease, ApplyCast, WaitForStartedSequences }
+        public enum Stages
+        {
+            StartAction, OfferWatcherReactions, OfferReactions, WaitForRelease, MoveBeforeEffects, ApplyCast, WaitForStartedSequences, PlayFollowUps, MoveAfterEffects
+        }
 
         private readonly Skirmish Fight;
-        private readonly CastableSpell SpellToCast;
+        // The spell as it is cast. The moves that come before what it does can give its area other points.
+        private CastableSpell SpellToCast;
         private readonly List<PlayerCharacter> ListTarget;
         private readonly int ActionsSpent;
         private readonly int Natural;
         // What triggered the spell when it is a reaction, null for a cast with actions.
         private readonly ReactionTrigger Trigger;
         private readonly LifeSimSpellCastContext SpellCastContext;
-        private readonly HostileAction CastAction;
-        private readonly EncounterHostileActionOffer HostileActionOffer;
+        private readonly CreatureAction CastAction;
+        private readonly EncounterActionStart ActionStart;
         // Null for a cast that gives those who watch it no opening.
         private readonly EncounterWatcherReactions WatcherReactions;
+        // Null for an action, which isn't a spell the creatures of the fight react to.
         private readonly EncounterCastReactionOffer ReactionOffer;
         private readonly List<EncounterSequence> ListStartedSequence;
+        // The creatures it reached as it took effect, those it was found to have no effect on left out: it can heal them, or move them out of its area.
+        private readonly List<PlayerCharacter> ListReachedCreature;
+        // Null until it took effect.
+        private EncounterOrderedSequences FollowUps;
         // The moment the spell leaves its user's hands.
         private StrikeContact Release;
+        // The moves that are part of the spell, those that come before what it does and those that come after. Null until they start.
+        private EncounterGrantedMoves EarlierMoves;
+        private EncounterGrantedMoves LaterMoves;
         private Stages Stage;
 
         public EncounterSpellCast(Skirmish Fight, CastableSpell SpellToCast, List<PlayerCharacter> ListTarget, int ActionsSpent, int Natural, ReactionTrigger Trigger,
@@ -40,12 +54,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Natural = Natural;
             this.Trigger = Trigger;
             this.SpellCastContext = SpellCastContext;
-            ReactionOffer = new EncounterCastReactionOffer(Fight, SpellCastContext.Outcome.CastingSpell);
+            if (!SpellToCast.CastSpell.IsAction())
+            {
+                ReactionOffer = new EncounterCastReactionOffer(Fight, SpellCastContext.Outcome.CastingSpell);
+                SpellToCast.SpellUser.Combat.RememberSpellWitnesses(Fight);
+            }
+
             ListStartedSequence = new List<EncounterSequence>();
-            bool IsAttack = SpellCastContext.Defense == Spell.Defenses.AC && !SpellCastContext.Outcome.MakesMeleeStrike;
-            CastAction = new HostileAction(SpellToCast.SpellUser, SpellToCast.GetThreatenedFoes(Fight, ListTarget, SpellCastContext), IsAttack);
-            HostileActionOffer = new EncounterHostileActionOffer(Fight, CastAction);
-            Stage = Stages.WaitForHostileActionAnswers;
+            ListReachedCreature = new List<PlayerCharacter>();
+            CastAction = SpellToCast.CreateCastAction(Fight, ListTarget, Trigger, SpellCastContext);
+            ActionStart = new EncounterActionStart(Fight, CastAction);
+            Stage = Stages.StartAction;
             // A spell cast as a reaction gives no opening.
             if (Trigger != null)
             {
@@ -72,10 +91,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void PlayCastStages()
         {
-            if (Stage == Stages.WaitForHostileActionAnswers)
+            if (Stage == Stages.StartAction)
             {
-                HostileActionOffer.PlayStages();
-                if (!HostileActionOffer.IsComplete)
+                ActionStart.PlayStages();
+                if (!ActionStart.IsComplete)
                 {
                     return;
                 }
@@ -111,10 +130,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Stage == Stages.OfferReactions)
             {
-                ReactionOffer.PlayStages();
-                if (!ReactionOffer.IsComplete)
+                if (ReactionOffer != null)
                 {
-                    return;
+                    ReactionOffer.PlayStages();
+                    if (!ReactionOffer.IsComplete)
+                    {
+                        return;
+                    }
                 }
 
                 Release = SpellToCast.SpellUser.Combat.CombatEncounter.StartSpellMotion(SpellToCast, ListTarget, SpellCastContext, Trigger != null);
@@ -128,25 +150,121 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
+                EarlierMoves = SpellToCast.CreateCastMoves(ListTarget, GetReachedCreatures(), SpellCastContext, true, null);
+                Stage = Stages.MoveBeforeEffects;
+            }
+
+            if (Stage == Stages.MoveBeforeEffects)
+            {
+                EarlierMoves.PlayStages();
+                if (!EarlierMoves.IsComplete)
+                {
+                    return;
+                }
+
+                if (EarlierMoves.HasMissedMove() || SpellToCast.SpellUser.CurrentHP <= 0)
+                {
+                    Fight.Report(new CombatLogLine().AddCombatant(SpellToCast.SpellUser).AddText("'s ").AddAction(SpellToCast.CastSpell.Name).AddText(" is disrupted by its move."));
+                    LoseSpell("The spell is disrupted.");
+                    return;
+                }
+
+                if (EarlierMoves.CrossesCreature() && !TargetCrossedCreature())
+                {
+                    return;
+                }
+
+                List<Vector3> ListAreaPoint = EarlierMoves.GetAreaPoints(SpellToCast.SpellUser);
+                if (ListAreaPoint.Count > 0)
+                {
+                    SpellToCast = SpellToCast.CreateAimedAt(ListAreaPoint);
+                }
+
                 Stage = Stages.ApplyCast;
             }
 
             if (Stage == Stages.ApplyCast)
             {
+                ListReachedCreature.AddRange(GetReachedCreatures());
                 SpellToCast.ApplyCast(Fight, ListTarget, ActionsSpent, Natural, Trigger, SpellCastContext, ListStartedSequence);
                 OfferTouches();
                 Stage = Stages.WaitForStartedSequences;
             }
 
-            foreach (EncounterSequence StartedSequence in ListStartedSequence)
+            if (Stage == Stages.WaitForStartedSequences)
             {
-                if (!StartedSequence.IsComplete)
+                foreach (EncounterSequence StartedSequence in ListStartedSequence)
+                {
+                    if (!StartedSequence.IsComplete)
+                    {
+                        return;
+                    }
+                }
+
+                foreach (PlayerCharacter UnchangedCreature in SpellCastContext.LastingSpell.ListUnchangedCreature)
+                {
+                    ListReachedCreature.Remove(UnchangedCreature);
+                }
+
+                FollowUps = SpellToCast.CreateCastFollowUps(Fight, ListReachedCreature, SpellCastContext);
+                Stage = Stages.PlayFollowUps;
+            }
+
+            if (Stage == Stages.PlayFollowUps)
+            {
+                FollowUps.PlayStages();
+                if (!FollowUps.IsComplete)
                 {
                     return;
                 }
+
+                LaterMoves = SpellToCast.CreateCastMoves(ListTarget, ListReachedCreature, SpellCastContext, false, EarlierMoves);
+                Stage = Stages.MoveAfterEffects;
             }
 
+            LaterMoves.PlayStages();
+            if (!LaterMoves.IsComplete)
+            {
+                return;
+            }
+
+            LaterMoves.EndSpellWithoutNeededMove(SpellCastContext.LastingSpell);
+            if (SpellCastContext.LastingSpell.EndsAfterMoves)
+            {
+                SpellToCast.SpellUser.ActiveSpells.EndSpell(SpellCastContext.LastingSpell);
+            }
+
+            EarlierMoves.EndFlights();
+            LaterMoves.EndFlights();
+
             IsComplete = true;
+        }
+
+        // The creatures the spell reaches now, which only its moves and what follows it ask for. Empty for a spell without them.
+        private List<PlayerCharacter> GetReachedCreatures()
+        {
+            if (SpellCastContext.ListGrantedMove.Count == 0 && SpellCastContext.ListFollowUp.Count == 0)
+            {
+                return new List<PlayerCharacter>();
+            }
+
+            return SpellToCast.GetReachedCreatures(Fight, ListTarget, SpellCastContext);
+        }
+
+        // The spell acts on the creature its user passed through. False when there is none: the spell does nothing more.
+        private bool TargetCrossedCreature()
+        {
+            PlayerCharacter CrossedCreature = EarlierMoves.GetCrossedCreature();
+            if (CrossedCreature == null)
+            {
+                Fight.Report(new CombatLogLine().AddCombatant(SpellToCast.SpellUser).AddText(" cast ").AddAction(SpellToCast.CastSpell.Name).AddText(" and passed through no creature."));
+                LoseSpell(string.Empty);
+                return false;
+            }
+
+            ListTarget.Clear();
+            ListTarget.Add(CrossedCreature);
+            return true;
         }
 
         // A spell with a range of touch touches its targets. One that attacks touches the target it hits (EncounterSpellAttack).
@@ -169,6 +287,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell does nothing, and what it cost is spent.
         private void LoseSpell(string Result)
         {
+            if (EarlierMoves != null)
+            {
+                EarlierMoves.EndFlights();
+            }
+
             Fight.LastDegree = null;
             Fight.LastDamage = 0;
             Fight.LastResult = Result;

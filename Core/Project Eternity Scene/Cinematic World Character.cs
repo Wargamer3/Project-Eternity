@@ -14,6 +14,12 @@ namespace ProjectEternity.Core.Scene
         public Quaternion Rotation;
         public Vector3 Scale;
         public float Opacity;
+        // The name it says its lines under when the scene uses neither its name in the scene nor the one above.
+        public string SpeakerName;
+        // What the line on screen gives to its mouth; at rest while it says nothing.
+        public VoiceMouthMovement.MouthShapes MouthShape;
+        // The face the last line it said gives it; neutral before its first one.
+        public SceneDialoguePage.Expressions Expression;
 
         public CinematicWorldCharacter(string Name, IPosedModel Model, Vector3 Position, Quaternion Rotation, Vector3 Scale)
         {
@@ -23,6 +29,9 @@ namespace ProjectEternity.Core.Scene
             this.Rotation = Rotation;
             this.Scale = Scale;
             Opacity = 1;
+            SpeakerName = Name;
+            MouthShape = VoiceMouthMovement.MouthShapes.AtRest;
+            Expression = SceneDialoguePage.Expressions.Neutral;
         }
 
         public Matrix GetWorldMatrix()

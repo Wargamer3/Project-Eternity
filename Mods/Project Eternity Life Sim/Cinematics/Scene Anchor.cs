@@ -4,7 +4,8 @@ using Microsoft.Xna.Framework;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// The point of the world a scene counts its positions from, such as the origin of a building. The scene has Y up; the world has its height last.
+    /// The point of the world a scene counts its positions from: the origin of a building, or the middle of an area on the ground. The scene has Y up;
+    /// the world has its height last.
     /// </summary>
     public sealed class SceneAnchor
     {
@@ -17,6 +18,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.WorldX = WorldX;
             this.WorldY = WorldY;
             this.Height = Height;
+        }
+
+        public static SceneAnchor FromLot(BuildingZone Lot)
+        {
+            return new SceneAnchor(Lot.OriginX, Lot.OriginY, Lot.Level);
+        }
+
+        public static SceneAnchor FromArea(WorldArea Area)
+        {
+            Vector2 Center = Area.GetCenter();
+            Vector3 LocalCenter;
+            MapInfo CenterChunk = ArenaGround.GetChunkAt(Center, out LocalCenter);
+            return new SceneAnchor(Center.X, Center.Y, HeightField.Feet(CenterChunk, LocalCenter.X, LocalCenter.Y));
         }
 
         // From the scene to what the pane being drawn shows, which has an origin of its own.

@@ -146,8 +146,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly Vector3 ModelCamera = new Vector3(0f, 0f, 100f);
         private static readonly Vector3 ModelReference = new Vector3(0f, 9f, 0f);
         private const float MenuProjection = 800f;
-        private const float MenuFrameWidth = 640f;
-        private const float MenuFrameHeight = 448f;
         private const float BadgeSideX = 16f;
         private const float StatusSideX = -15f;
         private const float ModelY = 1f;
@@ -205,31 +203,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ShoulderGlyphDrop = -4;
 
         /// <summary>
-        /// MenuWeaponBuildUpDraw for the monster mode: the board's tiles from 20, 80 (rows of 1, 5 and 1, columns repeated 1, 7, 1, 7, 1), its
-        /// title, the current form's board and the choices' boards with the lines between them, outside Japan's places.
+        /// The class change's board: how low it is and its title.
         /// </summary>
-        private static readonly int[] ArrayBoardTileX = { 150, 176, 204, 238, 266 };
-        private static readonly int[] ArrayBoardTileWidth = { 26, 28, 34, 28, 26 };
-        private static readonly int[] ArrayBoardRepeatX = { 1, 7, 1, 7, 1 };
-        private static readonly int[] ArrayBoardTileY = { 150, 178, 206 };
-        private static readonly int[] ArrayBoardRepeatY = { 1, 5, 1 };
-        private const int BoardTileHeight = 28;
-        private const int BoardLeft = 20;
         private const int BoardTop = 80;
         private static readonly Rectangle BoardTitleSource = new Rectangle(0xC8, 0x40, 0x6C, 0x1A);
-        private const int BoardTitleX = 48;
-        private const int BoardTitleDrop = 38;
-        private const int BoardNameX = 0x32;
-        private const int BoardNameWidth = 0xBE;
-        private const int BoardListX = 0x11A;
-        private const int BoardTextX = 0x3A;
-        private const int BoardListTextX = 0x122;
-        private const int BoardTextDrop = 5;
-        private const int BoardHandShift = -0x14;
 
         private readonly BrightSky2Interface Interface;
         private readonly MenuLayout Layout;
         private readonly MenuFormPainter Painter;
+        private readonly BuildUpBoard Board;
         private readonly MenuMessageBank Messages;
         private readonly MenuMessageBank MonsterMessages;
         private readonly MessageWindow Window;
@@ -295,6 +277,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsOpen;
 
         /// <summary>
+        /// Transform is among a badge's commands: not from the item menu, nor in a town.
+        /// </summary>
+        public bool IsTransformOffered;
+
+        /// <summary>
         /// The form chosen by Transform.
         /// </summary>
         public int ChosenForm;
@@ -311,6 +298,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicFormAction = new Dictionary<string, string>();
             ListCommand = new List<DarkCloud2ItemCommand>();
             ListShownForm = new List<int>();
+            IsTransformOffered = false;
             ListClassChoice = new List<int>();
             ScissorState = new RasterizerState();
             ScissorState.CullMode = CullMode.None;
@@ -341,12 +329,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ListLoadError));
             }
 
+            Board = new BuildUpBoard(Interface, Painter.GetSheet(BoardSheetName), BoardTitleSource, BoardTop);
             GaijiSheet = BrightSky2Interface.LoadSheet(Device, BrightSky2Content.GetTexturePath(BrightSky2Content.InterfaceTextureFolder,
                 BrightSky2Content.WindowPicture), ListLoadError);
             Messages = new MenuMessageBank(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.MenuMessageName, Interface.Font,
-                ListLoadError);
+                false, ListLoadError);
             MonsterMessages = new MenuMessageBank(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.MonsterBoxMessageName,
-                Interface.Font, ListLoadError);
+                Interface.Font, false, ListLoadError);
             CommandWindow = new ActionCommandWindow(Interface, Window, ListLoadError);
             InfoWindow = new ActionCommandWindow(Interface, Window, ListLoadError);
             AskWindow = new ActionCommandWindow(Interface, Window, ListLoadError);
@@ -649,9 +638,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void OpenCommands(int StartCursor)
         {
             ListCommand.Clear();
-            DarkCloud2ItemCommand Transform = new DarkCloud2ItemCommand(CommandTransform);
-            Transform.IsGrey = !Owner.CanTransform(SelectedBadge);
-            ListCommand.Add(Transform);
+            if (IsTransformOffered)
+            {
+                DarkCloud2ItemCommand Transform = new DarkCloud2ItemCommand(CommandTransform);
+                Transform.IsGrey = !Owner.CanTransform(SelectedBadge);
+                ListCommand.Add(Transform);
+            }
+
             ListCommand.Add(new DarkCloud2ItemCommand(CommandStatus));
             if (SelectedBadge.CanChangeClass)
             {
@@ -1068,18 +1061,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Drop.Clear();
                     Drop.ItemNumber = DarkCloud2ItemTable.ItemMonsterDrop;
                     Drop.Count = 1;
-                    Drop.SpectrumValue = SelectedBadge.ClassLevel + 1;
+                    Drop.Attach.SpectrumValue = SelectedBadge.ClassLevel + 1;
                     if (SelectedBadge.ClassLevel == MonsterBadge.MaximumClass)
                     {
                         IsLevelMax = true;
                     }
 
-                    for (int A = 0; A < PartyBagSlot.AttachStatusCount; ++A)
+                    for (int A = 0; A < DarkCloud2Attachment.StatusCount; ++A)
                     {
-                        Drop.ArrayAttachStatus[A] = SelectedBadge.ClassLevel + 3;
+                        Drop.Attach.ArrayStatus[A] = SelectedBadge.ClassLevel + 3;
                     }
 
-                    Drop.ArrayAttachStatus[ArrayConvert[Select]] += SelectedBadge.ClassLevel * 2;
+                    Drop.Attach.ArrayStatus[ArrayConvert[Select]] += SelectedBadge.ClassLevel * 2;
                     ShowMessage(Messages.GetText(DropGivenMessage));
                 }
                 else
@@ -1292,36 +1285,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             if (IsBoardShown)
             {
-                int[] ArrayListY = GetBoardListY();
-                return new Vector2(BoardListX - 20 + BoardHandShift, ArrayListY[Math.Min(ClassCursor, ArrayListY.Length - 1)] + BoardTextDrop);
+                return Board.GetHandPlace(Math.Min(ClassCursor, ListClassChoice.Count - 1), ListClassChoice.Count);
             }
 
             Vector2 BadgePlace = GetPartPlace(BoxFormName, "B" + Select);
             return BadgePlace + new Vector2(CursorBadgeX, CursorBadgeY);
-        }
-
-        /// <summary>
-        /// MenuWeaponBuildUpDraw's list_y: the choices spread over the board's height round its middle.
-        /// </summary>
-        private int[] GetBoardListY()
-        {
-            int Count = Math.Max(1, ListClassChoice.Count);
-            int Height = 0;
-            for (int R = 0; R < ArrayBoardRepeatY.Length; ++R)
-            {
-                Height += ArrayBoardRepeatY[R] * BoardTileHeight;
-            }
-
-            int CenterY = BoardTop + ((Height - BoardTileHeight) >> 1);
-            int StepY = (Height - 40) / Count;
-            float Center = 0.5f * (Count - 1f);
-            int[] ArrayListY = new int[Count];
-            for (int I = 0; I < Count; ++I)
-            {
-                ArrayListY[I] = (int)(CenterY - StepY * (Center - I));
-            }
-
-            return ArrayListY;
         }
 
         /// <summary>
@@ -1426,8 +1394,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The poly form: the form shown, posed, in mosclip10's clip, from the box's camera with the menu's projection of 800 over the 640 by
-        /// 448 frame (as the item menu's lens).
+        /// The poly form: the form shown, posed, in mosclip10's clip, from the box's camera with the menu's projection of 800 (as the
+        /// item menu's lens).
         /// </summary>
         private void DrawModel(GraphicsDevice Device, GameTime gameTime, AlphaTestEffect ModelEffect)
         {
@@ -1487,7 +1455,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private static Matrix GetProjection()
         {
-            return Matrix.CreatePerspective(MenuFrameWidth / MenuProjection, MenuFrameHeight / MenuProjection, 1f, 1000f);
+            return Matrix.CreatePerspective(BrightSky2Interface.ModelFrameWidth / MenuProjection, BrightSky2Interface.ModelFrameHeight / MenuProjection, 1f, 1000f);
         }
 
         /// <summary>
@@ -1527,96 +1495,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// MenuWeaponBuildUpDraw in the monster mode: the board, its title, the class's form on the left and the choices on the right with the
-        /// lines and the bar joining them, their names.
+        /// MenuWeaponBuildUpDraw in the monster mode: the class's form and what it can become.
         /// </summary>
         private void DrawBoard(CustomSpriteBatch g)
         {
-            Texture2D Sheet = Painter.GetSheet(BoardSheetName);
-            if (Sheet == null)
+            List<string> ListChoiceName = new List<string>();
+            foreach (int ActiveForm in ListClassChoice)
             {
-                return;
+                ListChoiceName.Add(Owner.GetFormName(ActiveForm));
             }
 
-            Color Neutral = BrightSkyInterface.GetAlpha(0x80);
-            int Y = BoardTop;
-            int Height = 0;
-            for (int R = 0; R < ArrayBoardRepeatY.Length; ++R)
-            {
-                for (int N = 0; N < ArrayBoardRepeatY[R]; ++N)
-                {
-                    int X = BoardLeft;
-                    for (int C = 0; C < ArrayBoardTileX.Length; ++C)
-                    {
-                        Rectangle Tile = new Rectangle(ArrayBoardTileX[C], ArrayBoardTileY[R], ArrayBoardTileWidth[C], BoardTileHeight);
-                        for (int K = 0; K < ArrayBoardRepeatX[C]; ++K)
-                        {
-                            g.Draw(Sheet, new Rectangle(X, Y, Tile.Width, Tile.Height), Tile, Neutral);
-                            X += Tile.Width;
-                        }
-                    }
-
-                    Y += BoardTileHeight;
-                    Height += BoardTileHeight;
-                }
-            }
-
-            int[] ArrayListY = GetBoardListY();
-            int Count = ArrayListY.Length;
-            int NameY = ArrayListY[0] + (ArrayListY[Count - 1] - ArrayListY[0]) / 2;
-            if (Count % 2 == 1)
-            {
-                NameY = ArrayListY[(Count - 1) / 2];
-            }
-
-            g.Draw(Sheet, new Rectangle(BoardTitleX, BoardTop + BoardTitleDrop, BoardTitleSource.Width, BoardTitleSource.Height), BoardTitleSource, Neutral);
-            DrawNameBoard(g, Sheet, BoardNameX, NameY, BoardNameWidth, Neutral);
-            for (int I = 0; I < ListClassChoice.Count; ++I)
-            {
-                DrawNameBoard(g, Sheet, BoardListX, ArrayListY[I], BoardNameWidth, Neutral);
-            }
-
-            Rectangle LineLeft = new Rectangle(0x9A, 0x7C, 4, 6);
-            Rectangle LineMiddle = new Rectangle(0x9E, 0x7C, 4, 6);
-            Rectangle LineRight = new Rectangle(0xA2, 0x7C, 4, 6);
-            for (int I = 0; I < ListClassChoice.Count; ++I)
-            {
-                int LineY = ArrayListY[I] + 12;
-                g.Draw(Sheet, new Rectangle(258, LineY, 4, 6), LineLeft, Neutral);
-                g.Draw(Sheet, new Rectangle(0x106, LineY, BoardListX - 0x104, 6), LineMiddle, Neutral);
-                g.Draw(Sheet, new Rectangle(BoardListX, LineY, 4, 6), LineRight, Neutral);
-            }
-
-            if (ListClassChoice.Count > 0)
-            {
-                int BarY = ArrayListY[0] + 14;
-                int BarHeight = (Height - 40) / Count * (Count - 1);
-                g.Draw(Sheet, new Rectangle(256, BarY, 6, 4), new Rectangle(0xA6, 0x76, 6, 4), Neutral);
-                g.Draw(Sheet, new Rectangle(0x100, BarY + 4, 6, Math.Max(0, BarHeight - 4)), new Rectangle(0xA6, 0x7A, 6, 4), Neutral);
-                g.Draw(Sheet, new Rectangle(256, BarY + BarHeight, 6, 4), new Rectangle(0xA6, 0x7E, 6, 4), Neutral);
-            }
-
-            int NameLineY = NameY + 12;
-            int NameLineX = BoardNameX + BoardNameWidth;
-            g.Draw(Sheet, new Rectangle(NameLineX, NameLineY, 4, 6), LineLeft, Neutral);
-            g.Draw(Sheet, new Rectangle(NameLineX + 4, NameLineY, 0x100 - NameLineX, 6), LineMiddle, Neutral);
-            g.Draw(Sheet, new Rectangle(256, NameLineY, 4, 6), LineRight, Neutral);
-
-            Interface.Font.DrawText(g, Owner.GetFormName(ClassForm), BoardTextX, NameY + BoardTextDrop, 0x80, 0x80, 0x80, 0x80);
-            for (int I = 0; I < ListClassChoice.Count; ++I)
-            {
-                Interface.Font.DrawText(g, Owner.GetFormName(ListClassChoice[I]), BoardListTextX, ArrayListY[I] + BoardTextDrop, 0x80, 0x80, 0x80, 0x80);
-            }
-        }
-
-        /// <summary>
-        /// BuildUpWeaponNameBoardDraw: a name's board, its ends 8 wide and its middle stretched.
-        /// </summary>
-        private static void DrawNameBoard(CustomSpriteBatch g, Texture2D Sheet, int X, int Y, int Width, Color Neutral)
-        {
-            g.Draw(Sheet, new Rectangle(X, Y, 8, 0x20), new Rectangle(0xAC, 0x76, 8, 0x20), Neutral);
-            g.Draw(Sheet, new Rectangle(X + 8, Y, Width - 16, 0x20), new Rectangle(0xB4, 0x76, 4, 0x20), Neutral);
-            g.Draw(Sheet, new Rectangle(X + Width - 8, Y, 8, 0x20), new Rectangle(0xB8, 0x76, 8, 0x20), Neutral);
+            Board.Draw(g, Owner.GetFormName(ClassForm), ListChoiceName);
         }
 
         /// <summary>

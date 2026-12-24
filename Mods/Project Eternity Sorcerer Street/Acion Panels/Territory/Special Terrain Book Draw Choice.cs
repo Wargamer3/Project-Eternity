@@ -114,7 +114,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                     else if (RevealedCard != null)
                     {
-                        if (!ActivePlayer.IsPlayerControlled)
+                        if (ActivePlayer.IsAIControlled())
                         {
                             SorcererStreetAudio.PlayMenuConfirm(Map);
                         }
@@ -126,7 +126,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 if (DrawResultMessage == null)
                 {

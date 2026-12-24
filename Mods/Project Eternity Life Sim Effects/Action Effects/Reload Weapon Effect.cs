@@ -71,16 +71,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override void Apply(OverworldEncounter Encounter, PlayerCharacter Character, EncounterWeaponTarget Selection)
             {
-                int ActionsAfter = Selection.Weapon.Load.GetReloadActionsLeft() - 1;
-                Selection.Weapon.Load.Reload();
-                Character.Animation.PlayReload(Selection.Weapon);
-                CombatLogLine ReloadLine = new CombatLogLine().AddCombatant(Character).AddText(" reloads the ").AddAction(Selection.Weapon.Name);
-                if (ActionsAfter > 0)
-                {
-                    ReloadLine.AddText(": ").AddNumber(ActionsAfter).AddText(" more to go");
-                }
-
-                Encounter.Fight.Report(ReloadLine.AddText("."));
+                SpellWeaponHandling.ReloadHeldWeapon(Encounter.Fight, Character, Selection.Weapon);
             }
         }
     }

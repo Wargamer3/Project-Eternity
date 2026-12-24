@@ -60,6 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void CheckStealth(int Natural)
         {
+            bool WasHidden = EncounterAwareness.IsHiddenFromFoe(Fight, Owner);
             CheckAgainstEachDC StealthCheck = new CheckAgainstEachDC(Owner, CheckEvent.CheckKinds.Skill, "Stealth", Natural);
             foreach (PlayerCharacter Observer in ListUnseenObserver)
             {
@@ -76,6 +77,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 StrikeDegree Degree = StealthRules.RollStealth(Owner, StealthCheck.RollNatural(), CoverBonus, Observer);
+                if (StealthCheck.RerollsFailure(Degree))
+                {
+                    Degree = StealthRules.RollStealth(Owner, StealthCheck.RollNatural(), CoverBonus, Observer);
+                }
+
                 StealthCheck.NoteDegree(Degree);
                 switch (Degree)
                 {
@@ -94,6 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            EncounterAwareness.NoteLeftHiding(Fight, Owner, WasHidden);
             StealthCheck.OfferResult();
         }
 

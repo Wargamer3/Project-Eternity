@@ -201,7 +201,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void LogLine(CombatLogLine Line, int Indent)
         {
-            if (Round != LoggedRound)
+            // What happens outside a fight, such as a spell cast there, has no round.
+            if (HasBegun && Round != LoggedRound)
             {
                 LoggedRound = Round;
                 AddLogLine(CombatLogLine.CreateRoundHeader(Round), 0);
@@ -311,6 +312,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StartFirstTurn(null);
         }
 
+        // The skills of the combatants help the others before initiative is rolled (Before Initiative), as a scout that warns its allies.
+        private void WarnBeforeInitiative()
+        {
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                Combatant.Combat.InitiativeCircumstanceBonus = 0;
+            }
+
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                if (Combatant.CurrentHP <= 0 || Combatant.Combat.Incapacitated || Combatant.Combat.PreventsActions())
+                {
+                    continue;
+                }
+
+                foreach (PlayerCharacter OtherCombatant in Bodies)
+                {
+                    if (OtherCombatant != Combatant)
+                    {
+                        TraitMoment.Play(this, Combatant, OtherCombatant, LifeSimRequirement.BeforeInitiativeRequirementName);
+                    }
+                }
+            }
+        }
+
         internal void RollInitiative(int[] Rolls)
         {
             if (HasBegun)
@@ -322,6 +348,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             IsComplete = false;
             Round = 1;
             Order.Clear();
+            WarnBeforeInitiative();
             for (int B = 0; B < Bodies.Count; B++)
             {
                 PlayerCharacter Body = Bodies[B];
@@ -336,7 +363,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Roll = Rolls[B];
                 }
 
-                Body.Combat.Initiative = Roll + Body.Combat.Perception + Body.ActiveSpells.GetBonus("Status", RollNames.Initiative);
+                Body.Combat.Initiative = Roll + Body.Combat.Perception + Body.ActiveSpells.GetBonus("Status", RollNames.Initiative) + Body.Combat.InitiativeCircumstanceBonus;
                 Body.ActiveSpells.EndSpellsForRoll(RollNames.Initiative);
                 Order.Add(Body);
             }
@@ -511,6 +538,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             Who.Combat.TickEndConditions();
             ConditionRules.EndConditionsWithoutAnchor(Who);
+            Who.ActiveSpells.EndSpellsAboveHitPoints();
             ConditionRules.FollowSpellAnchors(Who, true);
             ApplyZoneMoments(Who, LifeSimRequirement.SpellZoneTurnEndRequirementName);
             EndZoneTurns(Who);
@@ -529,6 +557,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Who.Combat.OffGuardMelee = false;
             Who.Combat.OffGuardMeleeFrom = null;
             Awareness.EndObservationBlocks(Who);
+            Awareness.ForgetTurnStart(Who);
 
             return FlightResult;
         }
@@ -724,13 +753,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // It also has the moves it gives at that moment made, as a teleportation at the end of each turn.
         private void ApplyUserTurnMoment(ActiveSpell OwnSpell, string MomentRequirementName)
         {
+            if (OwnSpell.SpellUser.Combat.CombatEncounter != null)
+            {
+                StartSequence(new EncounterTurnMoves(OwnSpell, OwnSpell.SourceCastableSpell.CreateMomentMoves(OwnSpell, MomentRequirementName)), OwnSpell.SpellUser);
+            }
+
             if (OwnSpell.ListZone.Count > 0)
             {
                 OwnSpell.SourceCastableSpell.ApplyMomentIn(this, OwnSpell, OwnSpell.ListZone[0].GetArea(CombatFrame.FrameOf(OwnSpell.SpellUser)), MomentRequirementName,
                     new List<EncounterSequence>());
             }
+        }
+
+        // True for a creature on ground that slows it: the terrain of the map, that of a spell, or its own condition. A creature in flight is above it.
+        public bool IsInDifficultTerrain(PlayerCharacter Creature)
+        {
+            if (OverworldEncounter.IsHoldingFlight(Creature))
+            {
+                return false;
+            }
+
+            return new StrideBudget(Creature, CombatFrame.FrameOf(Creature), GetSpellZones()).IsSlowedAt(Creature.Position);
         }
 
         // The zones of the spells that last on the field.
@@ -878,7 +924,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (ActiveZone.Trail != null)
                 {
-                    ActiveZone.Trail.Follow(SourceSpell.RoundsLeft);
+                    ActiveZone.Trail.Follow(SourceSpell);
                 }
 
                 ActiveZone.UpdateCreaturesInside(this, ListEntered, ListLeft);
@@ -973,8 +1019,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What a turn clears for its combatant: its Strikes, its reaction, and the bonuses that last until its next turn.
         private void ResetTurnState(PlayerCharacter Who)
         {
+            Awareness.NoteTurnStart(this, Who);
             Who.Combat.StrikesThisTurn = 0;
             Who.Combat.ListHurtThisTurn.Clear();
+            Who.UnarmedAttacks.RecoverLostAttacks();
             Who.Combat.Attacked = false;
             Who.Combat.FlourishUsed = false;
             Who.Combat.CircumstanceArmor = 0;
@@ -1309,25 +1357,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            ActiveSpell ShieldSpell = Who.ActiveSpells.GetSpellShieldSpell();
-            if (ShieldSpell == null && !Who.Combat.HasShield)
+            if (!ShieldBlock.HasShieldToRaise(Who))
             {
                 LastResult = "You must be wielding a shield.";
                 return;
             }
 
             Who.Combat.SpendEncounterActions(1);
-            if (ShieldSpell != null)
-            {
-                ShieldBlock.RaiseSpellShield(Who, ShieldSpell);
-            }
-            else
-            {
-                Who.Combat.RaisedShield = true;
-                Who.Combat.BlockHardness = Who.Combat.ShieldHardness;
-            }
-
-            LastResult = "Shield raised.";
+            StartAction(CreatureAction.CreateShieldRaise(Who), new EncounterShieldRaise(this, Who));
         }
 
 
@@ -1395,13 +1432,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Asks the character which creature its spell acts on now, as the one it casts its reaction spell at, as AskCombatDecision asks a yes or no question.
         public SpellTargetChoice AskSpellTarget(PlayerCharacter Character, string Prompt, CastableSpell TargetingSpell, List<PlayerCharacter> ListTarget, bool HarmsTarget)
         {
-            OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+            return AskTarget(new SpellTargetChoice(Character, Prompt, TargetingSpell, ListTarget, HarmsTarget));
+        }
+
+        // Asks the chooser of the choice which creature its spell or its Strike acts on.
+        public SpellTargetChoice AskTarget(SpellTargetChoice Choice)
+        {
+            OverworldEncounter Encounter = Choice.Chooser.Combat.CombatEncounter;
             if (Encounter != null && Encounter.Fight == this)
             {
-                return Encounter.AskSpellTarget(Character, Prompt, TargetingSpell, ListTarget, HarmsTarget);
+                return Encounter.AskTarget(Choice);
             }
 
-            SpellTargetChoice Choice = new SpellTargetChoice(Character, Prompt, TargetingSpell, ListTarget, HarmsTarget);
             Choice.Answer(Choice.ChooseAITarget(this));
             return Choice;
         }
@@ -1449,35 +1491,80 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
 
         /// <summary>
-        /// The defender's chance to reroll a roll made against them, or null when none of their reactions applies. It comes back completed when nobody has to choose.
+        /// The defender's chance to reroll an attack made against them, or null when none of their reactions applies. It comes back completed when nobody has to choose.
         /// </summary>
-        public DefensiveRollChoice AskDefensiveRoll(PlayerCharacter Source, PlayerCharacter Defender, DefensiveRollKinds RollKind, StrikeDegree Degree, int Natural, bool UsesFortune)
+        public DefensiveRollChoice AskDefensiveRoll(PlayerCharacter Source, PlayerCharacter Defender, StrikeDegree Degree, int Natural, bool UsesFortune)
         {
-            if (Source == null || Source == Defender || Natural < 1 || Natural > 20)
+            if (Source == Defender || Natural < 1 || Natural > 20)
             {
                 return null;
             }
 
-            CharacterReaction OfferedReaction = null;
-            ReactionTrigger Trigger = new ReactionTrigger(Source, Defender, "", null);
-            foreach (CharacterReaction DefenseReaction in Defender.GetReactions())
+            return AskReroll(FindReroll(LifeSimRequirement.DefensiveRollRequirementName, new ReactionTrigger(Source, Defender, "", null), Source, Defender, DefensiveRollKinds.Attack, Degree,
+                Natural, UsesFortune, null));
+        }
+
+        // The defender's chance to reroll its saving throw against another creature.
+        public DefensiveRollChoice AskSaveReroll(DefensiveSave Save, StrikeDegree Degree, int Natural)
+        {
+            PlayerCharacter Source = Save.Effect.Source;
+            if (Source == null || Source == Save.Defender || Natural < 1 || Natural > 20)
             {
-                WriteDefensiveRollContext(Source, Defender, RollKind, Degree, Natural, UsesFortune);
-                if (DefenseReaction.IsAvailable(this) && DefenseReaction.CanUse(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger)
-                    && (OverworldEncounter.GetManualUser(Defender) != null || DefenseReaction.IsWorthAI(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger)))
+                return null;
+            }
+
+            return AskReroll(FindReroll(LifeSimRequirement.DefensiveRollRequirementName, new ReactionTrigger(Source, Save.Defender, "", null), Source, Save.Defender, DefensiveRollKinds.Save,
+                Degree, Natural, Save.UsesFortune(), Save));
+        }
+
+        // The attacker's chance to reroll its failed attack roll (Own Roll Fails).
+        public DefensiveRollChoice AskAttackReroll(CheckEvent FailedAttack, PlayerCharacter Target, int Natural, bool UsesFortune)
+        {
+            return AskReroll(FindReroll(LifeSimRequirement.OwnRollFailsRequirementName, new ReactionTrigger(FailedAttack.Creature, null, null, null, null, FailedAttack, null), Target,
+                FailedAttack.Creature, DefensiveRollKinds.Own, FailedAttack.Degree, Natural, UsesFortune, null));
+        }
+
+        // The reroll of a creature's failed check. The rules read a check at once: the creature uses its reaction without being asked. Null when it has none for it.
+        public DefensiveRollChoice RerollCheck(CheckEvent FailedCheck, int Natural)
+        {
+            DefensiveRollChoice Choice = FindReroll(LifeSimRequirement.OwnRollFailsRequirementName, new ReactionTrigger(FailedCheck.Creature, null, null, null, null, FailedCheck, null), null,
+                FailedCheck.Creature, DefensiveRollKinds.Own, FailedCheck.Degree, Natural, false, null);
+            if (Choice != null)
+            {
+                CompleteDefensiveRoll(Choice, true);
+                ReportOutcome(new CombatLogLine().AddCombatant(FailedCheck.Creature).AddText(" uses ").AddAction(Choice.ReactionName).AddText(" and rerolls ").AddNumber(Natural)
+                    .AddText(" into ").AddNumber(Choice.SelectedNatural).AddText("."));
+            }
+
+            return Choice;
+        }
+
+        // The first reaction that lets the creature reroll at the moment. Null for none.
+        private DefensiveRollChoice FindReroll(string MomentRequirementName, ReactionTrigger Trigger, PlayerCharacter Source, PlayerCharacter Defender, DefensiveRollKinds RollKind,
+            StrikeDegree Degree, int Natural, bool UsesFortune, DefensiveSave Save)
+        {
+            foreach (CharacterReaction OwnedReaction in Defender.GetReactions())
+            {
+                DefensiveRollChoice Choice = new DefensiveRollChoice(OwnedReaction, Source, Defender, RollKind, Degree, Natural, UsesFortune, MomentRequirementName, Trigger, Save);
+                WriteDefensiveRollContext(Choice);
+                if (OwnedReaction.IsAvailable(this) && OwnedReaction.CanUse(this, MomentRequirementName, Trigger)
+                    && (OverworldEncounter.GetManualUser(Defender) != null || OwnedReaction.IsWorthAI(this, MomentRequirementName, Trigger)))
                 {
-                    OfferedReaction = DefenseReaction;
-                    break;
+                    return Choice;
                 }
             }
 
-            if (OfferedReaction == null)
+            return null;
+        }
+
+        private DefensiveRollChoice AskReroll(DefensiveRollChoice Choice)
+        {
+            if (Choice == null)
             {
                 return null;
             }
 
-            DefensiveRollChoice Choice = new DefensiveRollChoice(OfferedReaction, Source, Defender, RollKind, Degree, Natural, UsesFortune);
-            OverworldEncounter Encounter = Defender.Combat.CombatEncounter;
+            OverworldEncounter Encounter = Choice.Defender.Combat.CombatEncounter;
             if (Encounter != null && Encounter.Fight == this)
             {
                 if (Encounter.HasEnded)
@@ -1496,17 +1583,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal void CompleteDefensiveRoll(DefensiveRollChoice Choice, bool UseReaction)
         {
-            PlayerCharacter Defender = Choice.Defender;
             int Natural = Choice.Natural;
             // The answer can come later: the defender must still have the reaction and be able to use it.
             if (UseReaction && Choice.Reaction.IsKept())
             {
-                WriteDefensiveRollContext(Choice.Source, Defender, Choice.RollKind, Choice.Degree, Natural, Choice.UsesFortune);
-                ReactionTrigger Trigger = new ReactionTrigger(Choice.Source, Defender, "", null);
-                if (Choice.Reaction.CanUse(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger) && Choice.Reaction.Spend(this))
+                WriteDefensiveRollContext(Choice);
+                if (Choice.Reaction.CanUse(this, Choice.MomentRequirementName, Choice.Trigger) && Choice.Reaction.Spend(this))
                 {
-                    Choice.Reaction.Activate(this, LifeSimRequirement.DefensiveRollRequirementName, Trigger, Choice.Reaction.GetCastTarget(this, Trigger));
-                    Natural = LifeSimCharacterParams.GlobalParams.DefensiveRollContext.SelectedNatural;
+                    Choice.Reaction.Activate(this, Choice.MomentRequirementName, Choice.Trigger, Choice.Reaction.GetCastTarget(this, Choice.Trigger));
+                    LifeSimDefensiveRollContext RollContext = LifeSimCharacterParams.GlobalParams.DefensiveRollContext;
+                    Natural = RollContext.SelectedNatural;
+                    Choice.CircumstanceBonus = RollContext.CircumstanceBonus;
+                    Choice.IsRerolled = true;
                 }
             }
 
@@ -1514,18 +1602,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Choice.SelectedNatural = Natural;
         }
 
-        private void WriteDefensiveRollContext(PlayerCharacter Source, PlayerCharacter Defender, DefensiveRollKinds RollKind, StrikeDegree Degree, int Natural, bool UsesFortune)
+        private void WriteDefensiveRollContext(DefensiveRollChoice Choice)
         {
-            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
-            BattleContext.Self = Defender;
-            BattleContext.Opponent = Source;
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            BattleContext.Self = Choice.Defender;
+            BattleContext.Opponent = Choice.Source;
             BattleContext.Roll = null;
             BattleContext.Fight = this;
-            LifeSimDefensiveRollContext RollContext = LifeSimCharacterParams.GlobalParams.DefensiveRollContext;
-            RollContext.RollKind = RollKind;
-            RollContext.Degree = Degree;
-            RollContext.UsesFortune = UsesFortune;
-            RollContext.SelectedNatural = Natural;
+            LifeSimDefensiveRollContext RollContext = Params.DefensiveRollContext;
+            RollContext.RollKind = Choice.RollKind;
+            RollContext.Degree = Choice.Degree;
+            RollContext.UsesFortune = Choice.UsesFortune;
+            RollContext.SelectedNatural = Choice.Natural;
+            RollContext.CircumstanceBonus = 0;
+            if (Choice.Save != null)
+            {
+                Params.SaveContext.Save = Choice.Save;
+            }
         }
 
         /// <summary>
@@ -1538,6 +1632,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Participant.Combat.CombatEncounter.AddActiveSequence(StartedSequence);
             }
+        }
+
+        /// <summary>
+        /// Starts an action whose cost is paid: its start (EncounterActionStart), then the sequence of what it does unless its start made its user waste it.
+        /// Every action of a creature begins here, or with an EncounterActionStart of its own when more than what it does follows its start.
+        /// </summary>
+        public EncounterSequence StartAction(CreatureAction StartedAction, EncounterSequence ActionSequence)
+        {
+            EncounterStartedAction StartedSequence = new EncounterStartedAction(this, StartedAction, ActionSequence);
+            StartSequence(StartedSequence, StartedAction.ActingCreature);
+            return StartedSequence;
         }
 
         /// <summary>
@@ -1581,10 +1686,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StartSequence(new EncounterCreatureReactionOffer(this, Check), Check.Creature);
         }
 
-        // The other creatures are asked about the condition the creature just gained (Gains Condition), as one that feeds on its fear.
+        // The other creatures, then the creature itself, are asked about the condition it just gained (Gains Condition), as one that feeds on its fear.
         public void OfferGainedCondition(PlayerCharacter Creature, ActiveCondition GainedCondition)
         {
             StartSequence(new EncounterCreatureReactionOffer(this, Creature, GainedCondition), Creature);
+        }
+
+        // The creature a polymorph effect just made bigger can answer it (Grows), as one that shakes its foes with the sight.
+        public void OfferGrowth(PlayerCharacter GrownCreature)
+        {
+            StartSequence(new EncounterCreatureReactionOffer(this, EncounterCreatureReactionOffer.CreatureMoments.Grows, GrownCreature), GrownCreature);
+        }
+
+        // The seeker whose check missed creatures it can't detect can answer it (Seek Fails), as one that feels them all the same.
+        public void OfferFailedSeek(PlayerCharacter Seeker, List<PlayerCharacter> ListMissedCreature)
+        {
+            StartSequence(new EncounterCreatureReactionOffer(this, Seeker, ListMissedCreature), Seeker);
         }
 
         // The creatures are asked about one that wakes after it was dying (Regains Consciousness), itself first.
@@ -1626,7 +1743,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return StartedSave;
         }
 
-        internal bool HasReaction(PlayerCharacter Who, string Use)
+        public bool HasReaction(PlayerCharacter Who, string Use)
         {
             return Who != null && Who.CurrentHP > 0 && !Who.Combat.LosesReaction()
                 && (Who.Combat.ReactionLeft > 0 || Who.Combat.ExtraReactions.HasLeft(Use));
@@ -1666,6 +1783,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return !GetRangedCover(Source, Target).Blocked;
         }
 
+        // True when a creature between the two gives the target lesser cover.
+        public bool HasCoveringCreature(PlayerCharacter Attacker, PlayerCharacter Target)
+        {
+            return RangedCover.GetCoveringCreatures(Attacker, Target).Count > 0;
+        }
+
         internal RangedCover GetRangedCover(PlayerCharacter Attacker, PlayerCharacter Target)
         {
             return GetRangedCover(Attacker, Target, null);
@@ -1681,7 +1804,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new RangedCover();
         }
 
-        internal int ArmorOf(PlayerCharacter Target, int Ignore, int DefenseBonus)
+        public int ArmorOf(PlayerCharacter Target, int Ignore, int DefenseBonus)
         {
             return ArmorOfStrike(Target, Ignore, DefenseBonus, false);
         }
@@ -1712,7 +1835,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Penalty = 2;
             }
 
-            return Base + Circumstance + Target.ActiveSpells.GetBonus("Status", "AC") - Penalty - Target.Combat.StatusPenalty("AC");
+            return Base + Circumstance + Target.ActiveSpells.GetBonus("Status", "AC") - Penalty - Target.Combat.StatusPenalty("AC") - Target.ActiveSpells.GetPenalty("Untyped", "AC");
         }
 
 

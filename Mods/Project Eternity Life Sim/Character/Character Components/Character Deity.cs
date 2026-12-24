@@ -104,7 +104,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string DivineSkillRelativePath;
         public CharacterSkill DivineSkill;
 
-        public string FavoriteWeapon;
+        // The weapons its devotees favor: the path of each one relative to Life Sim/Weapons, or for an attack of the body its name, as Jaws.
+        public List<string> ListFavoriteWeapon;
 
         public List<Domain> ListDomain;
         public List<string> ListDomainRelativePath;
@@ -112,8 +113,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<Domain> ListAlternateDomain;
         public List<string> ListAlternateDomainRelativePath;
 
-        public List<CharacterCapability> ListSpell;
-        public List<string> ListSpellRelativePath;
+        public List<DevoteeSpell> ListSpell;
 
         // The rules a devotee gets, such as the sanctification and divine font choices, read with the class unlockables.
         public List<Unlockable> ListUnlockable;
@@ -122,7 +122,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DivineAttributeRelativePath = string.Empty;
             DivineSkillRelativePath = string.Empty;
-            FavoriteWeapon = string.Empty;
+
+            ListFavoriteWeapon = new List<string>(0);
 
             ListDomain = new List<Domain>(0);
             ListDomainRelativePath = new List<string>(0);
@@ -130,8 +131,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAlternateDomain = new List<Domain>(0);
             ListAlternateDomainRelativePath = new List<string>(0);
 
-            ListSpell = new List<CharacterCapability>(0);
-            ListSpellRelativePath = new List<string>(0);
+            ListSpell = new List<DevoteeSpell>(0);
 
             ListUnlockable = new List<Unlockable>(0);
         }
@@ -140,7 +140,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DivineAttributeRelativePath = BR.ReadString();
             DivineSkillRelativePath = BR.ReadString();
-            FavoriteWeapon = BR.ReadString();
+
+            byte ListFavoriteWeaponCount = BR.ReadByte();
+            ListFavoriteWeapon = new List<string>(ListFavoriteWeaponCount);
+            for (int W = 0; W < ListFavoriteWeaponCount; ++W)
+            {
+                ListFavoriteWeapon.Add(BR.ReadString());
+            }
 
             byte ListDomainCount = BR.ReadByte();
             ListDomain = new List<Domain>(ListDomainCount);
@@ -159,12 +165,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             byte ListSpellCount = BR.ReadByte();
-            ListSpell = new List<CharacterCapability>(ListSpellCount);
-            ListSpellRelativePath = new List<string>(ListSpellCount);
-            for (int M = 0; M < ListSpellCount; ++M)
+            ListSpell = new List<DevoteeSpell>(ListSpellCount);
+            for (int S = 0; S < ListSpellCount; ++S)
             {
-                ListSpellRelativePath.Add(BR.ReadString());
-                byte LockedLevel = BR.ReadByte();
+                ListSpell.Add(new DevoteeSpell(BR));
             }
 
             byte ListUnlockableCount = BR.ReadByte();
@@ -173,6 +177,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ListUnlockable.Add(new Unlockable(BR));
             }
+        }
+
+        // A magic weapon counts as the ordinary one it is made from, and a weapon with a shifting rune as the shape it has now.
+        public bool IsFavoriteWeapon(Weapon HeldWeapon)
+        {
+            foreach (string FavoriteWeapon in ListFavoriteWeapon)
+            {
+                if (string.Equals(FavoriteWeapon, HeldWeapon.GetBaseWeaponPath(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                // Jaws are those of any creature, whatever made them grow.
+                bool IsBodyAttackName = !FavoriteWeapon.Contains('/');
+                if (IsBodyAttackName && HeldWeapon.WeaponCategory == Weapon.WeaponCategories.Unarmed && HeldWeapon.Name.Contains(FavoriteWeapon, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    // A spell the deity adds to the spell list of its clerics.
+    public class DevoteeSpell
+    {
+        // The path of the spell relative to Life Sim/Spells.
+        public readonly string RelativePath;
+        public readonly byte Rank;
+
+        public DevoteeSpell(BinaryReader BR)
+        {
+            RelativePath = BR.ReadString();
+            Rank = BR.ReadByte();
+        }
+
+        public void Write(BinaryWriter BW)
+        {
+            BW.Write(RelativePath);
+            BW.Write(Rank);
+        }
+
+        public override string ToString()
+        {
+            return RelativePath + " (rank " + Rank + ")";
         }
     }
 

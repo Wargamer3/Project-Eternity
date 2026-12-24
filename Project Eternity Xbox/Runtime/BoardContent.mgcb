@@ -1080,6 +1080,8 @@
 /build:Sorcerer Street/Models/Dialogue/Portraits/102_07.png;Sorcerer Street/Models/Dialogue/Portraits/102_07
 /build:Sorcerer Street/Models/Dialogue/Portraits/102_08.png;Sorcerer Street/Models/Dialogue/Portraits/102_08
 /build:Sorcerer Street/Models/Dialogue/Portraits/102_09.png;Sorcerer Street/Models/Dialogue/Portraits/102_09
+/build:Sorcerer Street/Models/Dialogue/Portraits/103_03.png;Sorcerer Street/Models/Dialogue/Portraits/103_03
+/build:Sorcerer Street/Models/Dialogue/Portraits/105_02.png;Sorcerer Street/Models/Dialogue/Portraits/105_02
 /build:Sorcerer Street/Models/Dialogue/Portraits/106_02.png;Sorcerer Street/Models/Dialogue/Portraits/106_02
 /build:Sorcerer Street/Models/Dialogue/Portraits/106_04.png;Sorcerer Street/Models/Dialogue/Portraits/106_04
 /build:Sorcerer Street/Models/Dialogue/Portraits/106_05.png;Sorcerer Street/Models/Dialogue/Portraits/106_05
@@ -1089,6 +1091,7 @@
 /build:Sorcerer Street/Models/Dialogue/Portraits/108_02.png;Sorcerer Street/Models/Dialogue/Portraits/108_02
 /build:Sorcerer Street/Models/Dialogue/Portraits/108_03.png;Sorcerer Street/Models/Dialogue/Portraits/108_03
 /build:Sorcerer Street/Models/Dialogue/Portraits/109_03.png;Sorcerer Street/Models/Dialogue/Portraits/109_03
+/build:Sorcerer Street/Models/Dialogue/Portraits/109_04.png;Sorcerer Street/Models/Dialogue/Portraits/109_04
 /build:Sorcerer Street/Models/Dialogue/Portraits/109_05.png;Sorcerer Street/Models/Dialogue/Portraits/109_05
 /build:Sorcerer Street/Models/Dialogue/Portraits/109_06.png;Sorcerer Street/Models/Dialogue/Portraits/109_06
 /build:Sorcerer Street/Models/Dialogue/Portraits/110_03.png;Sorcerer Street/Models/Dialogue/Portraits/110_03
@@ -1096,7 +1099,9 @@
 /build:Sorcerer Street/Models/Dialogue/Portraits/111_04.png;Sorcerer Street/Models/Dialogue/Portraits/111_04
 /build:Sorcerer Street/Models/Dialogue/Portraits/111_05.png;Sorcerer Street/Models/Dialogue/Portraits/111_05
 /build:Sorcerer Street/Models/Dialogue/Portraits/111_06.png;Sorcerer Street/Models/Dialogue/Portraits/111_06
+/build:Sorcerer Street/Models/Dialogue/Portraits/112_02.png;Sorcerer Street/Models/Dialogue/Portraits/112_02
 /build:Sorcerer Street/Models/Dialogue/Portraits/112_03.png;Sorcerer Street/Models/Dialogue/Portraits/112_03
+/build:Sorcerer Street/Models/Dialogue/Portraits/112_04.png;Sorcerer Street/Models/Dialogue/Portraits/112_04
 /build:Sorcerer Street/Models/Dialogue/Portraits/112_05.png;Sorcerer Street/Models/Dialogue/Portraits/112_05
 /build:Sorcerer Street/Models/Dialogue/Portraits/112_06.png;Sorcerer Street/Models/Dialogue/Portraits/112_06
 /build:Sorcerer Street/Models/Dialogue/Portraits/112_07.png;Sorcerer Street/Models/Dialogue/Portraits/112_07
@@ -1133,8 +1138,14 @@
 /build:Sorcerer Street/Models/Dialogue/Portraits/129_04.png;Sorcerer Street/Models/Dialogue/Portraits/129_04
 /build:Sorcerer Street/Models/Dialogue/Portraits/129_05.png;Sorcerer Street/Models/Dialogue/Portraits/129_05
 /build:Sorcerer Street/Models/Dialogue/Portraits/129_08.png;Sorcerer Street/Models/Dialogue/Portraits/129_08
+/build:Sorcerer Street/Models/Dialogue/Portraits/130_02.png;Sorcerer Street/Models/Dialogue/Portraits/130_02
 /build:Sorcerer Street/Models/Dialogue/Portraits/130_04.png;Sorcerer Street/Models/Dialogue/Portraits/130_04
 /build:Sorcerer Street/Models/Dialogue/Portraits/130_05.png;Sorcerer Street/Models/Dialogue/Portraits/130_05
+/build:Sorcerer Street/Models/Dialogue/Portraits/132_02.png;Sorcerer Street/Models/Dialogue/Portraits/132_02
+/build:Sorcerer Street/Models/Dialogue/Portraits/132_03.png;Sorcerer Street/Models/Dialogue/Portraits/132_03
+/build:Sorcerer Street/Models/Dialogue/Portraits/132_04.png;Sorcerer Street/Models/Dialogue/Portraits/132_04
+/build:Sorcerer Street/Models/Dialogue/Portraits/132_05.png;Sorcerer Street/Models/Dialogue/Portraits/132_05
+/build:Sorcerer Street/Models/Dialogue/Portraits/133_02.png;Sorcerer Street/Models/Dialogue/Portraits/133_02
 /build:Sorcerer Street/Models/Dialogue/Portraits/99_02.png;Sorcerer Street/Models/Dialogue/Portraits/99_02
 /build:Sorcerer Street/Models/Dialogue/Portraits/99_03.png;Sorcerer Street/Models/Dialogue/Portraits/99_03
 /build:Sorcerer Street/Models/Dialogue/Portraits/99_04.png;Sorcerer Street/Models/Dialogue/Portraits/99_04
@@ -1825,6 +1836,7 @@
 /build:Sorcerer Street/Ressources/Menus/Info/Command.png;Sorcerer Street/Ressources/Menus/Info/Command
 /build:Sorcerer Street/Ressources/Menus/Info/Creature Card.png;Sorcerer Street/Ressources/Menus/Info/Creature Card
 /build:Sorcerer Street/Ressources/Menus/Info/Info Band.png;Sorcerer Street/Ressources/Menus/Info/Info Band
+/build:Sorcerer Street/Ressources/Menus/Info/Game Information.png;Sorcerer Street/Ressources/Menus/Info/Game Information
 /build:Sorcerer Street/Ressources/Menus/Info/Information.png;Sorcerer Street/Ressources/Menus/Info/Information
 /build:Sorcerer Street/Ressources/Menus/Info/Item Card.png;Sorcerer Street/Ressources/Menus/Info/Item Card
 /build:Sorcerer Street/Ressources/Menus/Info/Land Information.png;Sorcerer Street/Ressources/Menus/Info/Land Information
@@ -1855,6 +1867,10 @@
 /build:Sorcerer Street/Ressources/Menus/Inventory/New Card.png;Sorcerer Street/Ressources/Menus/Inventory/New Card
 /build:Sorcerer Street/Ressources/Menus/Inventory/Spell Card.png;Sorcerer Street/Ressources/Menus/Inventory/Spell Card
 /build:Sorcerer Street/Ressources/Menus/Inventory/Water Creature Card.png;Sorcerer Street/Ressources/Menus/Inventory/Water Creature Card
+/build:Sorcerer Street/Ressources/Menus/Teams/Blue Team.png;Sorcerer Street/Ressources/Menus/Teams/Blue Team
+/build:Sorcerer Street/Ressources/Menus/Teams/Green Team.png;Sorcerer Street/Ressources/Menus/Teams/Green Team
+/build:Sorcerer Street/Ressources/Menus/Teams/Red Team.png;Sorcerer Street/Ressources/Menus/Teams/Red Team
+/build:Sorcerer Street/Ressources/Menus/Teams/Yellow Team.png;Sorcerer Street/Ressources/Menus/Teams/Yellow Team
 /build:Sorcerer Street/Ressources/Menus/Player Background.png;Sorcerer Street/Ressources/Menus/Player Background
 /build:Sorcerer Street/Ressources/Menus/Player Blue 1.png;Sorcerer Street/Ressources/Menus/Player Blue 1
 /build:Sorcerer Street/Ressources/Menus/Player Blue 2.png;Sorcerer Street/Ressources/Menus/Player Blue 2
@@ -1863,17 +1879,24 @@
 /build:Sorcerer Street/Ressources/Menus/R.png;Sorcerer Street/Ressources/Menus/R
 /build:Sorcerer Street/Ressources/Menus/RB.png;Sorcerer Street/Ressources/Menus/RB
 /build:Sorcerer Street/Ressources/Mini Map/Air Tile.png;Sorcerer Street/Ressources/Mini Map/Air Tile
+/build:Sorcerer Street/Ressources/Mini Map/Air Tile Occupied.png;Sorcerer Street/Ressources/Mini Map/Air Tile Occupied
 /build:Sorcerer Street/Ressources/Mini Map/Castle Tile.png;Sorcerer Street/Ressources/Mini Map/Castle Tile
 /build:Sorcerer Street/Ressources/Mini Map/Earth Tile.png;Sorcerer Street/Ressources/Mini Map/Earth Tile
+/build:Sorcerer Street/Ressources/Mini Map/Earth Tile Occupied.png;Sorcerer Street/Ressources/Mini Map/Earth Tile Occupied
 /build:Sorcerer Street/Ressources/Mini Map/East Tile.png;Sorcerer Street/Ressources/Mini Map/East Tile
 /build:Sorcerer Street/Ressources/Mini Map/Fire Tile.png;Sorcerer Street/Ressources/Mini Map/Fire Tile
+/build:Sorcerer Street/Ressources/Mini Map/Fire Tile Occupied.png;Sorcerer Street/Ressources/Mini Map/Fire Tile Occupied
+/build:Sorcerer Street/Ressources/Mini Map/Morph Tile.png;Sorcerer Street/Ressources/Mini Map/Morph Tile
 /build:Sorcerer Street/Ressources/Mini Map/Multi.png;Sorcerer Street/Ressources/Mini Map/Multi
+/build:Sorcerer Street/Ressources/Mini Map/Multi Occupied.png;Sorcerer Street/Ressources/Mini Map/Multi Occupied
 /build:Sorcerer Street/Ressources/Mini Map/Neutral Tile.png;Sorcerer Street/Ressources/Mini Map/Neutral Tile
+/build:Sorcerer Street/Ressources/Mini Map/Neutral Tile Occupied.png;Sorcerer Street/Ressources/Mini Map/Neutral Tile Occupied
 /build:Sorcerer Street/Ressources/Mini Map/North.png;Sorcerer Street/Ressources/Mini Map/North
 /build:Sorcerer Street/Ressources/Mini Map/Shrine Tile.png;Sorcerer Street/Ressources/Mini Map/Shrine Tile
 /build:Sorcerer Street/Ressources/Mini Map/South.png;Sorcerer Street/Ressources/Mini Map/South
 /build:Sorcerer Street/Ressources/Mini Map/Warp.png;Sorcerer Street/Ressources/Mini Map/Warp
 /build:Sorcerer Street/Ressources/Mini Map/Water Tile.png;Sorcerer Street/Ressources/Mini Map/Water Tile
+/build:Sorcerer Street/Ressources/Mini Map/Water Tile Occupied.png;Sorcerer Street/Ressources/Mini Map/Water Tile Occupied
 /build:Sorcerer Street/Ressources/Mini Map/West.png;Sorcerer Street/Ressources/Mini Map/West
 /build:Sorcerer Street/Ressources/Player Effects Icons/Player Anti-Magic.png;Sorcerer Street/Ressources/Player Effects Icons/Player Anti-Magic
 /build:Sorcerer Street/Ressources/Player Effects Icons/Player Brave Song.png;Sorcerer Street/Ressources/Player Effects Icons/Player Brave Song

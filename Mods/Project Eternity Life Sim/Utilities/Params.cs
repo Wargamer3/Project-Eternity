@@ -23,8 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CharacterCapability UsedCapability;
         // At the moments of a reaction to an attack or to damage: the creature the attack targets or the effect would damage, the character or another one.
         public PlayerCharacter ThreatenedCreature;
-        // At the Targeted By Hostile Action moment: the action the opponent is about to take against the character.
-        public HostileAction TriggeringAction;
+        // At the Uses An Action moment: the action the character starts. At the Targeted By Hostile Action moment: the one the opponent starts against it.
+        public CreatureAction TriggeringAction;
     }
 
     // The two Strikes of a pair activity, once both are made. The first target is the opponent of the battle context.
@@ -43,6 +43,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool UsesFortune;
         // The natural roll the defender keeps. An effect of the reaction replaces it.
         public int SelectedNatural;
+        // The circumstance bonus of the natural it keeps, when an effect of the reaction gives it one.
+        public int CircumstanceBonus;
     }
 
     // The attack the character reacts to, made against it or against another creature of the fight, and the reaction it uses.
@@ -98,6 +100,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterReactionStrike StartedStrike;
         // Set by an effect once the reaction Strike is made, when it stops the move or the action.
         public bool InterruptsCreature;
+    }
+
+    // The moment the character rolls initiative, and the actions its skills let it use for free then.
+    public class LifeSimInitiativeContext
+    {
+        // Filled by the effects of the moment: paths of actions under Life Sim/Spells.
+        public readonly List<string> ListFreeActionPath;
+
+        public LifeSimInitiativeContext()
+        {
+            ListFreeActionPath = new List<string>();
+        }
+    }
+
+    // The Seek of an ally of the character for the opponent, which that ally failed.
+    public class LifeSimSeekContext
+    {
+        // Set by an effect of the moment: the ally finds the creature all the same.
+        public bool IsGuided;
     }
 
     // The end of the turn of the character, and the conditions its skills let it end then.
@@ -194,6 +215,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int AnchorLineFeet;
         // The emanation of the cast surrounds the target of the spell instead of its user, as a swarm of insects.
         public bool AreaAroundTarget;
+        // The cone or the line of the cast starts at the target of the spell and goes on away from its user, as a blow that carries on behind the creature it strikes.
+        public bool AreaFromTarget;
+        // The line of the cast ends at the point or the creature it is aimed at when that is closer than its length.
+        public bool AreaEndsAtPoint;
+        // How high the spell user stood as it started the cast, before the moves that are part of the spell.
+        public float StartHeight;
         // Set by an effect at the Spell Cast Check moment. A spell with skills for that moment is cast only once one of them allows it.
         public bool CastAllowed;
         // Set by an effect at the Spell Target Check moment, run for each creature the spell could affect. A spell with skills for that moment affects a creature only once one of them allows it.
@@ -206,10 +233,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool DealsNonlethalDamage;
         // A reaction a lasting spell gives acts on the creature that reacts instead of the one that triggered it, as a rush of confidence after a critical success.
         public bool ActsOnReactor;
+        // The moment acts on the creature that deals the hurt that triggered it, as a guardian that strikes back at whoever would fell its ward.
+        public bool ActsOnHurtSource;
         // What the spell deals, gives and restores, added by the effects of the Spell Cast moment.
         public readonly List<DamagePacket> ListDamage;
         public readonly List<RollCondition> ListCondition;
         public readonly List<DamageExpression> ListHealing;
+        // The moves that are part of the spell or of its Sustain, in the order they are made.
+        public readonly List<GrantedMoveRules> ListGrantedMove;
+        // The Strikes the spell user makes as part of the spell or of its Sustain, in the order they are made, before what the spell does besides (EncounterSpellStrikes).
+        public readonly List<SpellStrikeRules> ListStrike;
+        // How those Strikes go together, as one swing at two creatures.
+        public readonly SpellStrikeGroupRules StrikeGroup;
+        // Their damage is combined against the defenses of a creature several of them hit.
+        public bool CombinesStrikeDamage;
+        // The creatures those Strikes hit save against what the spell does, instead of taking it by the degree of the Strike.
+        public bool SavesAfterStrike;
+        // The enemies it also catches around its target.
+        public readonly SpellSpreadRules Spread;
+        // What it leaves its user with once it is over.
+        public readonly SpellUserAftermath Aftermath;
+        // The maneuvers the spell user makes against the targets of the spell, or against the creatures its Strikes hit, as a Shove. None raises the multiple attack
+        // penalty of the others.
+        public readonly List<EncounterManeuver> ListManeuver;
+        // What the spell has creatures do once it took effect or was Sustained, as to Escape.
+        public readonly List<SpellFollowUp> ListFollowUp;
+        // The shield the spell user raises as part of the spell, before its Strikes.
+        public readonly SpellShieldRaise ShieldRaise;
+        // What the spell user does with its weapons as part of the spell, as to draw one.
+        public readonly SpellWeaponHandling WeaponHandling;
+        // How close the point or the creature the spell is aimed at can be, as for a volley that needs room to fall. 0 for any distance.
+        public int MinimumRangeFeet;
         // The temporary Hit Points the moment gives each creature it acts on. The lasting spell gives those of the cast (ActiveSpell.TemporaryHitPoints).
         public int TemporaryHitPoints;
         // What a spell delivered by a Strike adds to each Strike: a status bonus to the attack and extra dice of one of the damage types, chosen for each Strike.
@@ -228,6 +282,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The option chosen for the cast, and the options an effect of the Spell Cast moment offers. An effect without its own damage type uses the chosen one.
         public string Choice;
         public readonly List<string> ListCastChoice;
+        // The options one of which is drawn at random as the cast takes effect, as the fish a spell catches. Empty for a spell that draws none.
+        public readonly List<string> ListDrawnChoice;
         // The option the spell user Sustains the spell with, at its Spell Sustain moment, and the last one it used at the others.
         public string SustainChoice;
         // The cast spends a Focus Point for the spell's amp. PsiCantrip is true when the spell user knows the spell as a psi cantrip.
@@ -284,12 +340,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListDamage = new List<DamagePacket>();
             ListCondition = new List<RollCondition>();
             ListHealing = new List<DamageExpression>();
+            ListGrantedMove = new List<GrantedMoveRules>();
+            ListStrike = new List<SpellStrikeRules>();
+            StrikeGroup = new SpellStrikeGroupRules();
+            Spread = new SpellSpreadRules();
+            Aftermath = new SpellUserAftermath();
+            ListManeuver = new List<EncounterManeuver>();
+            ListFollowUp = new List<SpellFollowUp>();
+            ShieldRaise = new SpellShieldRaise();
+            WeaponHandling = new SpellWeaponHandling();
             ListStrikeDamageType = new List<string>();
             ListActionTraitPath = new List<string>();
             ListEffectTraitPath = new List<string>();
             Choice = string.Empty;
             SustainChoice = string.Empty;
             ListCastChoice = new List<string>();
+            ListDrawnChoice = new List<string>();
+        }
+
+        // True for a spell that is itself an attack against its target, not one whose user makes Strikes.
+        public bool IsSpellAttack()
+        {
+            return Defense == Spell.Defenses.AC && ListStrike.Count == 0;
+        }
+
+        // True when a move that is part of the spell carries along the creatures that failed their save against it.
+        public bool CarriesCaughtCreatures()
+        {
+            foreach (GrantedMoveRules SpellMoveRules in ListGrantedMove)
+            {
+                if (SpellMoveRules.CarriesCaughtCreatures)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when the spell user strikes or raises its shield as part of the spell, before what the spell does besides (EncounterSpellStrikes).
+        public bool HasUserActions()
+        {
+            return ListStrike.Count > 0 || ShieldRaise.IsRequested();
         }
     }
 
@@ -399,6 +491,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ExpectedArmorBonus;
         // The capability has its user stand up from prone.
         public bool StandsUp;
+        // The capability goes on with the last Strike of its user on the target and rolls no attack, as a push behind the blow.
+        public bool FollowsStrikeOnTarget;
+        // How far the moves that are part of a spell bring its user, in world units, when the spell does nothing more.
+        public float ExpectedMoveUnits;
     }
 
     public class LifeSimCharacterParams
@@ -410,6 +506,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly LifeSimDefensiveRollContext DefensiveRollContext;
         public readonly LifeSimTargetedAttackContext TargetedAttackContext;
         public readonly LifeSimWatcherReactionContext WatcherReactionContext;
+        public readonly LifeSimInitiativeContext InitiativeContext;
+        public readonly LifeSimSeekContext SeekContext;
         public readonly LifeSimTurnEndContext TurnEndContext;
         public readonly LifeSimArenaContext ArenaContext;
         public readonly LifeSimAreaDamageContext AreaDamageContext;
@@ -539,6 +637,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DefensiveRollContext = new LifeSimDefensiveRollContext();
             TargetedAttackContext = new LifeSimTargetedAttackContext();
             WatcherReactionContext = new LifeSimWatcherReactionContext();
+            InitiativeContext = new LifeSimInitiativeContext();
+            SeekContext = new LifeSimSeekContext();
             TurnEndContext = new LifeSimTurnEndContext();
             ArenaContext = new LifeSimArenaContext();
             AreaDamageContext = new LifeSimAreaDamageContext();
@@ -562,6 +662,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DefensiveRollContext = Clone.DefensiveRollContext;
             TargetedAttackContext = Clone.TargetedAttackContext;
             WatcherReactionContext = Clone.WatcherReactionContext;
+            InitiativeContext = Clone.InitiativeContext;
+            SeekContext = Clone.SeekContext;
             TurnEndContext = Clone.TurnEndContext;
             ArenaContext = Clone.ArenaContext;
             AreaDamageContext = Clone.AreaDamageContext;

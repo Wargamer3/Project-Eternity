@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool IsStride;
         private readonly bool IsLeap;
         // The path of a Stride on the ground, the first movement step. Null for another move.
-        private readonly FollowPath StridePath;
+        private readonly EncounterGroundMovement StridePath;
         private Stages Stage;
         private EncounterWatcherReactions OpeningReactions;
         // The zones of spells the mover begins the move in, as a web that can hold it there.
@@ -38,27 +38,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A Stride on the ground, whose path a spell cast as it starts can change.
-        public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, FollowPath StridePath)
+        public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, EncounterGroundMovement StridePath, bool ProvokesReactions)
         {
             this.Encounter = Encounter;
             this.Mover = Mover;
             ListMovementStep = new List<AutomatedAction>();
             ListMovementStep.Add(StridePath);
             this.StridePath = StridePath;
-            ProvokesReactions = true;
+            this.ProvokesReactions = ProvokesReactions;
             IsStride = true;
             ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Mover);
             Stage = Stages.OfferReactions;
         }
 
         // A Leap, which a spell cast as it starts can propel.
-        public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, EncounterJumpStep Leap)
+        public EncounterMovementStepStart(OverworldEncounter Encounter, PlayerCharacter Mover, EncounterJumpStep Leap, bool ProvokesReactions)
         {
             this.Encounter = Encounter;
             this.Mover = Mover;
             ListMovementStep = new List<AutomatedAction>();
             ListMovementStep.Add(Leap);
-            ProvokesReactions = true;
+            this.ProvokesReactions = ProvokesReactions;
             IsLeap = true;
             ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Mover);
             Stage = Stages.OfferReactions;
@@ -124,7 +124,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                FollowPath HinderedPath = Encounter.GetHinderedStridePath(Mover, StridePath);
+                EncounterGroundMovement HinderedPath = Encounter.GetHinderedStridePath(Mover, StridePath);
                 ListMovementStep[0] = HinderedPath;
                 Encounter.AddPropelledMovement(Mover, ListMovementStep, HinderedPath);
             }

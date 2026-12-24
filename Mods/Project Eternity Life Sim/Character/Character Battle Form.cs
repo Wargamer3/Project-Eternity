@@ -35,19 +35,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             FormSpell = AffectingSpell;
             BattleForm Form = AffectingSpell.Form;
-            int AttackModifier = Form.AttackModifier;
-            if (Character.Combat.UnarmedAttack != null)
-            {
-                AttackModifier = Math.Max(AttackModifier, PracticeMath.AttackBonus(Character, Character.Combat.UnarmedAttack, Character.GetAttributeModifier(Form.AttackAttribute)));
-            }
-
             ListFormWeapon.Clear();
             DicAttackByWeapon.Clear();
-            foreach (SpellUnarmedAttack FormAttack in Form.ListAttack)
+            ListFormWeapon.AddRange(CreateWeapons(Form));
+            for (int A = 0; A < Form.ListAttack.Count; A++)
             {
-                Weapon FormWeapon = CreateWeapon(Form, FormAttack, AttackModifier);
-                ListFormWeapon.Add(FormWeapon);
-                DicAttackByWeapon.Add(FormWeapon, FormAttack);
+                DicAttackByWeapon.Add(ListFormWeapon[A], Form.ListAttack[A]);
             }
 
             Character.Combat.RefreshSpeed();
@@ -64,6 +57,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFormWeapon.Clear();
             DicAttackByWeapon.Clear();
             Character.Combat.RefreshSpeed();
+        }
+
+        // The attacks of a form as the creature would make them in it, in the order of the form.
+        public List<Weapon> CreateWeapons(BattleForm Form)
+        {
+            int AttackModifier = Form.AttackModifier;
+            if (Character.Combat.UnarmedAttack != null)
+            {
+                AttackModifier = Math.Max(AttackModifier, PracticeMath.AttackBonus(Character, Character.Combat.UnarmedAttack, Character.GetAttributeModifier(Form.AttackAttribute)));
+            }
+
+            List<Weapon> ListWeapon = new List<Weapon>();
+            foreach (SpellUnarmedAttack FormAttack in Form.ListAttack)
+            {
+                ListWeapon.Add(CreateWeapon(Form, FormAttack, AttackModifier));
+            }
+
+            return ListWeapon;
         }
 
         private static Weapon CreateWeapon(BattleForm Form, SpellUnarmedAttack FormAttack, int AttackModifier)

@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private const string DirectoryPath = "User data/Saves/Life Sim";
         private const string Signature = "Life Sim Character";
-        private const int Format = 17;
+        private const int Format = 19;
 
         public readonly Guid Id;
         public readonly string World;
@@ -245,6 +245,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Character.Afflictions.Write(BW);
                     Character.Combat.WriteWorldTimers(BW);
                     Character.ActiveSpells.Write(BW, Character.SharedMapContex.RootMapContainer.Home.Party);
+                    Character.Story.Write(BW);
                     BW.Flush();
                     Stream.Flush(true);
                 }
@@ -322,6 +323,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Character.SimHour = Manager.Clock.HoursPassed;
                 Character.Combat.ReadWorldTimers(BR);
                 Character.ActiveSpells.Read(BR);
+                Character.Story.Read(BR);
                 ConditionRules.RestoreDrainedHitPoints(Character);
                 // The prepared spells give their capabilities.
                 Character.UpdateStats();
@@ -676,7 +678,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.ListWeapon = new List<Weapon>(WeaponCount);
             for (int W = 0; W < WeaponCount; W++)
             {
-                Combat.ListWeapon.Add(ReadWeapon(BR, Content));
+                Combat.ListWeapon.Add(ReadWeapon(BR, Content, true));
             }
             int Primary = BR.ReadInt32();
             int Secondary = BR.ReadInt32();
@@ -752,6 +754,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(Weapon.ConfiguredDamageType);
             if (!string.IsNullOrEmpty(Weapon.RelativePath))
             {
+                BW.Write(Weapon.ShapePath);
                 return;
             }
 
@@ -773,13 +776,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WritePaths(BW, Weapon.ArrayCapabilityPath);
         }
 
-        internal static Weapon ReadWeapon(BinaryReader BR, ContentManager Content)
+        // HasShape: the save says which shape the weapon has.
+        internal static Weapon ReadWeapon(BinaryReader BR, ContentManager Content, bool HasShape)
         {
             string Path = BR.ReadString();
             string ConfiguredDamageType = BR.ReadString();
             if (!string.IsNullOrEmpty(Path))
             {
-                return new Weapon(Path, Content) { ConfiguredDamageType = ConfiguredDamageType };
+                string ShapePath = string.Empty;
+                if (HasShape)
+                {
+                    ShapePath = BR.ReadString();
+                }
+
+                return new Weapon(Path, ShapePath, Content) { ConfiguredDamageType = ConfiguredDamageType };
             }
             Weapon Weapon = new Weapon
             {

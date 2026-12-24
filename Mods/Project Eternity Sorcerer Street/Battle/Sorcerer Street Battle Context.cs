@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public enum EffectActivationPhases { None, Enchant, Battle }
 
-        public enum BattleExitDestinations { VacantLand, Hand }
+        public enum BattleExitDestinations { VacantLand, Hand, OpposingHand }
 
         public enum ItemRecyclingDestinations { Hand, Book }
 
@@ -23,6 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int BattleNumber;
 
         public bool InvaderDeathRecorded;
+        public bool AttackerActsAgain;//Once the battle is over, its attacker gets another command on the land where its turn stopped.
         public List<CreatureCard> ListDeferredSpellDeathCreature;
         public TerrainSorcererStreet BattleTerritory;
 
@@ -31,6 +32,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public List<TerrainSorcererStreet> ListBoostCreatureTerritory;
         public SorcererStreetTerrainHolder TerrainHolder;
         public TerrainSorcererStreet ActiveTerrain;
+        public TerrainSorcererStreet BoostTerritory;
         public MovementAlgorithmTile[] ArrayAttackPosition;
         public int TotalCreaturesDestroyed;
         public int CurrentTurn;
@@ -203,6 +205,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             InvaderCreature.ResetBattleResults();
             DefenderCreature.ResetBattleResults();
             InvaderDeathRecorded = false;
+            AttackerActsAgain = false;
             Items.Reset();
             FirstAttacker = null;
             AbilityPlayback.ClearAnimations();
@@ -223,6 +226,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             OpponentCreature = DefenderCreature;
             SelfCreature.AttackDamageReceived = 0;
             OpponentCreature.AttackDamageReceived = 0;
+            SelfCreature.HPBeforeBattle = SelfCreature.Creature.CurrentHP;
+            OpponentCreature.HPBeforeBattle = OpponentCreature.Creature.CurrentHP;
 
             SelfCreature.Creature.InitBattleBonuses();
             OpponentCreature.Creature.InitBattleBonuses();

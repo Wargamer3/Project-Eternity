@@ -77,18 +77,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Matrix.CreateRotationY(MathHelper.ToRadians(0f)) * Matrix.CreateScale(ScaleVersusXnb) * Place;
         }
 
+        /// <summary>
+        /// Shows a model from the front at a position counted from the top left of the screen. PortraitProjection goes with it.
+        /// </summary>
         public static Matrix Portrait(float XnbScale, float X, float Y)
         {
-            return Matrix.CreateRotationZ(MathHelper.ToRadians(180f)) * Matrix.CreateRotationY(MathHelper.ToRadians(180f)) * Matrix.CreateScale(XnbScale * ScaleVersusXnb) * Matrix.CreateTranslation(X,
-                Y, 0f);
+            return Matrix.CreateScale(XnbScale * ScaleVersusXnb) * Matrix.CreateTranslation(X, -Y, 0f);
         }
 
         public static Matrix PortraitProjection(float Near, float Far)
         {
-            Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, Constants.Height, 0, Near, Far);
+            Matrix Projection = Matrix.CreateOrthographicOffCenter(0, Constants.Width, -Constants.Height, 0, Near, Far);
             if (GameScreen.GraphicsDevice != null && GameScreen.GraphicsDevice.UseHalfPixelOffset)
             {
-                Projection = Matrix.CreateTranslation(-0.5f, -0.5f, 0) * Projection;
+                Projection = Matrix.CreateTranslation(-0.5f, 0.5f, 0) * Projection;
             }
 
             return Projection;

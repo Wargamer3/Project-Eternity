@@ -57,6 +57,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int PartFoundFlag = 13;
         public const int RidepodReadyFlag = 20;
 
+        /// <summary>
+        /// The square by night where the opening ends.
+        /// </summary>
+        private const int OpeningMap = 20;
+
+        /// <summary>
+        /// The story before that night: the square and the circus tent's front, the street in the rain where a scene starts, and Cedric's workshop, whose
+        /// scenes follow the fight of Raybrandt Castle.
+        /// </summary>
+        private const int CircusSquareMap = 17;
+        private const int RainMap = 19;
+        private const int RepairShopMap = 86;
+
         private const int NoonHour = 12;
 
         /// <summary>
@@ -230,6 +243,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// room as he was a child.
         /// </summary>
         private const int SquareSceneMap = 121;
+
+        /// <summary>
+        /// The tents of the square: the races' stand, their pool and the contest's stand.
+        /// </summary>
+        public const int RaceStandMap = 95;
+        public const int RacePoolMap = 96;
+        public const int ContestMap = 99;
+        private const int TentMusic = 193;
         private const int CarpenterionMap = 74;
         private const int VillageSceneMap = 115;
         private const int ChildhoodMap = 122;
@@ -288,14 +309,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly int[] ArrayBalanceTalker = { BorneoAtBalance };
         private static readonly int[] ArrayPauTalker = { 8, 9, 10 };
         private static readonly int[] ArrayShiguraTalker = { 8, 9, 10, 11, 12, 13, 14, 15 };
+        private static readonly int[] ArrayContestTalker = { 8, 10, 11, 12, 14, 15, 16 };
+        private static readonly int[] ArrayRaceTalker = { 24, 25, 26, 27, 28, 29, 30 };
         private static readonly int[] ArrayNoTalker = { };
+
+        /// <summary>
+        /// Donny, at the way in of the channel until the first floor.
+        /// </summary>
+        private static readonly int[] ArrayEntranceTalker = { 8 };
+        private static readonly int[] ArrayCircusTalker = { 8, 10, 11, 13, 14, 15, 16, 17, 18 };
 
         /// <summary>
         /// The rooms with event boxes in a .cfg beside their .map.
         /// </summary>
         private static readonly int[] ArrayEventFileMap = { ShopMap, ReservoirMap, SwampMap, SindainMap, VillageMap, BalanceStationMap, BalanceMap, LinHouseMap, MoonPalaceMap,
-            VeniccioMap, HeimRadaStationMap, HeimRadaMap, WorkshopMap, PaznosBridgeMap, PastPalaceStopMap, FoyerMap, PalaceMap,
-            TownMap, PalmBrinksRoom.StationMap, 28, 30, 31, 32, 36, 37, 38, 44, 48, 49, 50, 51 };
+            CircusSquareMap, VeniccioMap, HeimRadaStationMap, HeimRadaMap, WorkshopMap, PaznosBridgeMap, PastPalaceStopMap, FoyerMap, PalaceMap,
+            TownMap, PalmBrinksRoom.StationMap, RaceStandMap, RacePoolMap, 28, 30, 31, 32, 36, 37, 38, 44, 48, 49, 50, 51 };
 
         public readonly int MapNumber;
 
@@ -342,8 +371,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             new TownRoom(VillageSceneMap, "map/s/s47", "s47", new string[] { "s47" }, SindainAmbience, 1, string.Empty, string.Empty, NoonHour, NoEvent, "Sindain"),
             new TownRoom(ChildhoodMap, "map/s/s46", "s46", new string[] { "s46" }, string.Empty, ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
                 NoEvent, PalmBrinksName),
-            new TownRoom(SquareSceneMap, "map/s/s45", "s45", new string[] { "s45" }, string.Empty, ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
-                NoEvent, PalmBrinksName),
+            new TownRoom(SquareSceneMap, "map/s/s45", "s45", new string[] { "s45" }, "SR_000", 0, string.Empty, string.Empty, NoonHour, EveryEvent, PalmBrinksName),
+            new TownRoom(RaceStandMap, "map/i/i03/h04", "i03h04", new string[] { "i03h04" }, "SR_010", TentMusic, string.Empty, string.Empty, NoonHour, EveryEvent,
+                "Finny Frenzy Races"),
+            new TownRoom(RacePoolMap, "map/i/i03/h05", "i03h05", new string[] { "i03h05" }, "SR_010", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour, NoEvent,
+                "Finny Frenzy Races"),
+            new TownRoom(ContestMap, "map/i/i03/h03", "i03h03", new string[] { "i03h03" }, "SR_011", TentMusic, string.Empty, string.Empty, NoonHour, EveryEvent,
+                "Fishing Contest Grounds"),
             new TownRoom(BalanceStationMap, "map/s/s04", "s04", new string[] { "s04" }, "SR_231", 108, TrainFolder, TrainName, NoonHour, BalanceTrainEvent,
                 "Balance Valley Station"),
             new TownRoom(BalanceMap, "map/g/g02", "g02", new string[] { "g02" }, BalanceAmbience, 2, VillageCommonFolder, VillageCommonName, NoonHour, EveryEvent,
@@ -460,6 +494,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             new PalmBrinksRoom(89, "map/i/i04/h05", "i04h05", PalmBrinksRoom.HouseMusic, "Morton's House"),
             new TownRoom(PalmBrinksRoom.EntranceMap, "map/d/d01/e01", "d01e01", new string[] { "d01e01" }, "SR_110", 15, string.Empty, string.Empty, NoonHour,
                 NoEvent, "Channel Entrance"),
+            new TownRoom(OpeningMap, "map/m/m08", "m08", new string[] { "m08" }, "SR_005", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour, NoEvent,
+                PalmBrinksName),
+            new TownRoom(CircusSquareMap, "map/m/m06", "m06", new string[] { "m06", "m06b" }, "SR_002", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                EveryEvent, PalmBrinksName),
+            new TownRoom(RainMap, "map/m/m07", "m07", new string[] { "m07" }, "SR_001", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour, NoEvent,
+                PalmBrinksName),
+            new TownRoom(RepairShopMap, "map/s/s42", "s42", new string[] { "s42" }, "SR_001", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour,
+                EveryEvent, "Repair Shop"),
             new TownRoom(172, "map/s/s60", "s60", new string[] { "s60" }, "SR_050", ActionMusic.NoMusic, string.Empty, string.Empty, NoonHour, NoEvent,
                 PalmBrinksName),
             new VillageHouseRoom(VillageHouseRoom.FirstStrawHouseMap, StrawHouseFolder, "a01ia"),
@@ -508,6 +550,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public bool HasOpenBox(GridMapEvent Box, StoryEventPlayer StoryEvents)
         {
+            if (MapNumber == TownMap && Box.EventNumber == PalmBrinksRoom.SquareEvent && !StoryEvents.IsTourRunning())
+            {
+                return false;
+            }
+
             if (PalmBrinksRoom.IsOpen(StoryEvents) && PalmBrinksRoom.IsOpenBox(MapNumber, Box))
             {
                 return true;
@@ -529,6 +576,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (MapNumber == TrainMap)
             {
                 return ArrayTrainTalker;
+            }
+
+            if (MapNumber == PalmBrinksRoom.EntranceMap)
+            {
+                return ArrayEntranceTalker;
+            }
+
+            if (MapNumber == CircusSquareMap)
+            {
+                return ArrayCircusTalker;
             }
 
             if (MapNumber == SindainMap)
@@ -561,7 +618,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return ArrayShiguraTalker;
             }
 
+            if (MapNumber == ContestMap)
+            {
+                return ArrayContestTalker;
+            }
+
+            if (MapNumber == RaceStandMap)
+            {
+                return ArrayRaceTalker;
+            }
+
             return ArrayNoTalker;
+        }
+
+        public bool HasPool()
+        {
+            return MapNumber == RaceStandMap || MapNumber == RacePoolMap;
+        }
+
+        /// <summary>
+        /// The scenes of the square start in silence; it has the town's music only for those who walk in it.
+        /// </summary>
+        public bool IsQuiet(int Program)
+        {
+            return MapNumber == SquareSceneMap && Program != WalkInEvent;
         }
 
         public bool IsStation()
@@ -638,6 +718,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LadderEvent.Position = new Vector3(-29.016f, 36.076f, -118f);
             LadderEvent.Scale = new Vector3(LadderBoxSize);
             return new GridPlacedEvent(LadderEvent, LadderEvent.Local, string.Empty, 0, 0);
+        }
+
+        /// <summary>
+        /// Whether a map is in the future of its village.
+        /// </summary>
+        public static bool IsFutureMap(int MapNumber)
+        {
+            int MapType = GetMapType(MapNumber);
+            return MapType == FutureMapType || MapType == FutureInteriorMapType;
         }
 
         /// <summary>
@@ -798,7 +887,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The room a _GOTO_EDIT goes to. Before the last chapter, the town's own programs only show it for a frame before they enter the shop.
+        /// The room a _GOTO_EDIT goes to. Before the train runs, the town's own programs only show it for a frame before they enter the shop.
         /// </summary>
         public static TownRoom GetEventRoom(int MapNumber, StoryEventPlayer StoryEvents)
         {

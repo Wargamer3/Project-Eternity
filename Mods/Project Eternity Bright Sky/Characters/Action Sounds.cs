@@ -34,6 +34,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             public int Count;
             public bool IsPositional;
             public Vector3 Position;
+            public float Near;
+            public float Far;
         }
 
         public readonly List<ActionSoundRequest> ListRequest;
@@ -89,7 +91,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            AddRequest(new ActionSoundRequest(ActionSoundRequest.RequestKinds.Play, Bank, SoundNumber, 0, Position));
+            AddRequest(new ActionSoundRequest(ActionSoundRequest.RequestKinds.Play, Bank, SoundNumber, 0, Position, Near, Far));
         }
 
         /// <summary>
@@ -110,15 +112,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void KeepLoop(string Bank, int SoundNumber, int KeepTicks, int Voice)
         {
-            KeepLoop(Bank, SoundNumber, KeepTicks, Voice, false, Vector3.Zero);
+            KeepLoop(Bank, SoundNumber, KeepTicks, Voice, false, Vector3.Zero, 0f, 0f);
         }
 
         public void KeepLoop(string Bank, int SoundNumber, int KeepTicks, int Voice, Vector3 Position)
         {
-            KeepLoop(Bank, SoundNumber, KeepTicks, Voice, true, Position);
+            KeepLoop(Bank, SoundNumber, KeepTicks, Voice, true, Position, Near, Far);
         }
 
-        private void KeepLoop(string Bank, int SoundNumber, int KeepTicks, int Voice, bool IsPositional, Vector3 Position)
+        /// <summary>
+        /// The same with how near it is loudest and how far it is heard.
+        /// </summary>
+        public void KeepLoop(string Bank, int SoundNumber, int KeepTicks, int Voice, Vector3 Position, float NearDistance, float FarDistance)
+        {
+            KeepLoop(Bank, SoundNumber, KeepTicks, Voice, true, Position, NearDistance, FarDistance);
+        }
+
+        private void KeepLoop(string Bank, int SoundNumber, int KeepTicks, int Voice, bool IsPositional, Vector3 Position, float NearDistance, float FarDistance)
         {
             if (Bank == string.Empty || SoundNumber < 0)
             {
@@ -149,6 +159,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ActiveLoop.KeepTicks = KeepTicks;
             ActiveLoop.IsPositional = IsPositional;
             ActiveLoop.Position = Position;
+            ActiveLoop.Near = NearDistance;
+            ActiveLoop.Far = FarDistance;
             if (IsFound)
             {
                 ActiveLoop.Count = 1;
@@ -172,7 +184,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (ActiveLoop.IsPositional)
                     {
                         AddRequest(new ActionSoundRequest(ActionSoundRequest.RequestKinds.Play, ActiveLoop.Bank, ActiveLoop.SoundNumber, ActiveLoop.Voice,
-                            ActiveLoop.Position));
+                            ActiveLoop.Position, ActiveLoop.Near, ActiveLoop.Far));
                     }
                     else
                     {
@@ -182,7 +194,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 else if (ActiveLoop.IsPositional)
                 {
                     AddRequest(new ActionSoundRequest(ActionSoundRequest.RequestKinds.Place, ActiveLoop.Bank, ActiveLoop.SoundNumber, ActiveLoop.Voice,
-                        ActiveLoop.Position));
+                        ActiveLoop.Position, ActiveLoop.Near, ActiveLoop.Far));
                 }
 
                 if (ActiveLoop.Count >= ActiveLoop.KeepTicks)

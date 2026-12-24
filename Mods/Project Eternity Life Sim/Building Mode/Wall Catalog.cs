@@ -486,6 +486,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WindmillBounds = new BoundingBox(new Vector3(-2.45635f, 0f, -2.78486f), new Vector3(3.64083f, 11.4653f, 2.84673f));
             DicFittedModels.Add(WindmillModel, Windmill());
             StoneGatehouseLayout.RegisterSurfaces(DicFittedModels);
+            DungeonKit.RegisterSurfaces(DicFittedModels);
             DicFittedModels.Add(VillageDock.Deck, new SurfaceItem
             {
                 ModelSize = VillageDock.DeckBounds.Max - VillageDock.DeckBounds.Min,

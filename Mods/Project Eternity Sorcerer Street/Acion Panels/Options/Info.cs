@@ -17,12 +17,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private static readonly string[] ArrayMenuLabel = new string[] { "Hand Info", "Player Info", "Symbol Info", "Land Info", "Return" };
 
         public ActionPanelInfo(SorcererStreetMap Map)
-            : base("Info", Map, false)
+            : base("Info", Map, true)
         {
         }
 
         public ActionPanelInfo(SorcererStreetMap Map, int ActivePlayerIndex)
-            : base("Info", Map, false)
+            : base("Info", Map, true)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
@@ -37,7 +37,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (InputHelper.InputConfirmPressed())
             {
                 SorcererStreetAudio.PlayMenuConfirm(Map);
-                if (CursorIndex == 4)
+                if (CursorIndex == 1)
+                {
+                    AddToPanelListAndSelect(new ActionPanelPlayerSheet(Map));
+                }
+                else if (CursorIndex == 4)
                 {
                     RemoveFromPanelList(this);
                 }
@@ -62,13 +66,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        protected override void OnCancelPanel()
-        {
-        }
-
         public override void DoRead(ByteReader BR)
         {
             ActivePlayerIndex = BR.ReadInt32();
+            ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
         }
 
         public override void DoWrite(ByteWriter BW)
@@ -104,31 +105,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case 1:
                     DrawPlayerInfo(g);
                     break;
+
+                case 2:
+                    DrawSymbolInfo(g);
+                    break;
+
+                default:
+                    Map.MiniMap.Draw(g, Map);
+                    break;
             }
 
-            DrawMatchInfo(g);
+            DrawMatchInfo(g, Map, 434 * Ratio);
+            DrawRemainingRounds(g);
             MenuHelper.DrawFingerIcon(g, new Vector2(MenuX - 26 * Ratio, MenuY + (60 + 36 * CursorIndex) * Ratio), Ratio);
         }
 
-        private void DrawMatchInfo(CustomSpriteBatch g)
+        public static void DrawMatchInfo(CustomSpriteBatch g, SorcererStreetMap Map, float WindowX)
         {
             float Ratio = Constants.Height / 720f;
-            float WindowX = 434 * Ratio;
             float WindowY = 582 * Ratio;
             float TextY = WindowY + 24 * Ratio;
-            MenuHelper.DrawNamedBox(g, "Information", new Vector2(WindowX, WindowY), Convert.ToInt32(740 * Ratio), Convert.ToInt32(77 * Ratio));
+            MenuHelper.DrawNamedBox(g, "Game Information", new Vector2(WindowX, WindowY), Convert.ToInt32(740 * Ratio), Convert.ToInt32(77 * Ratio));
 
             g.DrawString(Map.fntMenuText, "Round: " + Map.GameTurn, new Vector2(WindowX + 40 * Ratio, TextY), SorcererStreetMap.TextColor);
             g.DrawString(Map.fntMenuText, "Objective", new Vector2(WindowX + 205 * Ratio, TextY), SorcererStreetMap.TextColor);
             MenuHelper.DrawIcon(g, Map.Symbols.sprMenuTG, new Vector2(WindowX + 340 * Ratio, TextY - Ratio));
             g.DrawStringRightAligned(Map.fntMenuText, Map.MagicGoal.ToString(), new Vector2(WindowX + 450 * Ratio, TextY), SorcererStreetMap.TextColor);
+        }
 
+        private void DrawRemainingRounds(CustomSpriteBatch g)
+        {
             string RoundsLabel = "Unlimited Rounds";
             if (Map.RoundLimit > 0)
             {
                 RoundsLabel = Math.Max(0, Map.RoundLimit - Map.GameTurn + 1) + " Rounds Remaining";
             }
-            g.DrawString(Map.fntMenuText, RoundsLabel, new Vector2(WindowX + 470 * Ratio, TextY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, RoundsLabel, new Vector2(904, 606) * Constants.Height / 720f, SorcererStreetMap.TextColor);
         }
 
         private void DrawHandInfo(CustomSpriteBatch g)
@@ -136,7 +148,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float Ratio = Constants.Height / 720f;
             float X = 474 * Ratio;
             g.DrawString(Map.fntMenuText, "Hand " + ActivePlayer.ListCardInHand.Count + " Cards", new Vector2(X, 76 * Ratio), SorcererStreetMap.TextColor);
-            DrawSeparator(g, X, 112 * Ratio);
+            MenuHelper.DrawSeparator(g, new Vector2(X, 112 * Ratio), Convert.ToInt32(630 * Ratio));
 
             float RowY = 121 * Ratio;
             foreach (Card HandCard in ActivePlayer.ListCardInHand)
@@ -158,9 +170,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void DrawPlayerInfo(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 720f;
-            int RankSize = Convert.ToInt32(32 * Ratio);
             float X = 474 * Ratio;
             float Y = 76 * Ratio;
+            bool IsAllianceMatch = Map.HasAlliedPlayers();
 
             foreach (Player SeatedPlayer in Map.ListPlayer)
             {
@@ -171,12 +183,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (Y > 76 * Ratio)
                 {
-                    DrawSeparator(g, X, Y - 9 * Ratio);
+                    MenuHelper.DrawSeparator(g, new Vector2(X, Y - 9 * Ratio), Convert.ToInt32(630 * Ratio));
                 }
 
-                Rectangle RankRectangle = new Rectangle(Convert.ToInt32(X), Convert.ToInt32(Y), RankSize, RankSize);
-                g.Draw(Map.sprPlayerBackground, RankRectangle, SeatedPlayer.Color);
-                g.DrawStringCentered(Map.fntMenuText, Map.DicTeam[SeatedPlayer.TeamIndex].Rank.ToString(), new Vector2(X + 15 * Ratio, Y + 18 * Ratio), SorcererStreetMap.TextColor);
+                ActionPanelPlayerDefault.DrawPlayerRank(g, Map, SeatedPlayer, X, Y);
                 g.DrawString(Map.fntMenuText, SeatedPlayer.Name, new Vector2(X + 38 * Ratio, Y), SorcererStreetMap.TextColor);
 
                 float MagicY = Y + 36 * Ratio;
@@ -185,56 +195,56 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 MenuHelper.DrawIcon(g, Map.Symbols.sprMenuTG, new Vector2(X + 140 * Ratio, MagicY - Ratio));
                 g.DrawString(Map.fntMenuText, Map.DicTeam[SeatedPlayer.TeamIndex].TotalMagic.ToString(), new Vector2(X + 161 * Ratio, MagicY), SorcererStreetMap.TextColor);
 
-                for (int C = 0; C < Map.ListCheckpoint.Count; C++)
+                ActionPanelPlayerDefault.DrawPassedCheckpoints(g, Map, SeatedPlayer, X + 280 * Ratio, MagicY - Ratio);
+
+                float StatusY = Y + 72 * Ratio;
+                if (IsAllianceMatch)
                 {
-                    SorcererStreetMap.Checkpoints ActiveCheckpoint = Map.ListCheckpoint[C];
-                    Texture2D sprCheckpoint = GetCheckpointIcon(ActiveCheckpoint, SeatedPlayer.ListPassedCheckpoint.Contains(ActiveCheckpoint));
-                    MenuHelper.DrawIcon(g, sprCheckpoint, new Vector2(X + (280 + 35 * C) * Ratio, MagicY - Ratio));
+                    MenuHelper.DrawIcon(g, Map.ListTeamIcon[SeatedPlayer.TeamIndex], new Vector2(X, StatusY - Ratio));
+                }
+
+                if (SeatedPlayer.Enchant != null)
+                {
+                    DrawPlayerEnchant(g, SeatedPlayer.Enchant, X, StatusY);
                 }
 
                 Y += 123 * Ratio;
             }
         }
 
-        private Texture2D GetCheckpointIcon(SorcererStreetMap.Checkpoints ActiveCheckpoint, bool IsPassed)
-        {
-            switch (ActiveCheckpoint)
-            {
-                case SorcererStreetMap.Checkpoints.North:
-                    if (IsPassed)
-                    {
-                        return Map.sprDirectionNorthFilled;
-                    }
-                    return Map.sprDirectionNorth;
-
-                case SorcererStreetMap.Checkpoints.South:
-                    if (IsPassed)
-                    {
-                        return Map.sprDirectionSouthFilled;
-                    }
-                    return Map.sprDirectionSouth;
-
-                case SorcererStreetMap.Checkpoints.East:
-                    if (IsPassed)
-                    {
-                        return Map.sprDirectionEastFilled;
-                    }
-                    return Map.sprDirectionEast;
-
-                default:
-                    if (IsPassed)
-                    {
-                        return Map.sprDirectionWestFilled;
-                    }
-                    return Map.sprDirectionWest;
-            }
-        }
-
-        private void DrawSeparator(CustomSpriteBatch g, float X, float Y)
+        private void DrawPlayerEnchant(CustomSpriteBatch g, Enchant ActiveEnchant, float X, float Y)
         {
             float Ratio = Constants.Height / 720f;
-            Rectangle SeparatorRectangle = new Rectangle(Convert.ToInt32(X), Convert.ToInt32(Y), Convert.ToInt32(630 * Ratio), Convert.ToInt32(3 * Ratio));
-            g.Draw(GameScreen.sprPixel, SeparatorRectangle, Color.FromNonPremultiplied(170, 170, 170, 255));
+            if (ActiveEnchant.sprIcon != null)
+            {
+                MenuHelper.DrawIcon(g, ActiveEnchant.sprIcon, new Vector2(X + 59 * Ratio, Y));
+            }
+
+            g.DrawString(Map.fntMenuText, "Effect of " + ActiveEnchant.SourceName, new Vector2(X + 90 * Ratio, Y), SorcererStreetMap.TextColor);
+        }
+
+        private void DrawSymbolInfo(CustomSpriteBatch g)
+        {
+            float Ratio = Constants.Height / 720f;
+            float X = 474 * Ratio;
+            g.DrawString(Map.fntMenuText, "Symbol Value", new Vector2(X, 76 * Ratio), SorcererStreetMap.TextColor);
+            MenuHelper.DrawSeparator(g, new Vector2(X, 112 * Ratio), Convert.ToInt32(630 * Ratio));
+
+            float RowY = 121 * Ratio;
+            foreach (Area MarketArea in Map.ListArea)
+            {
+                SymbolMarket Market = Map.SymbolEconomy.GetMarket(MarketArea);
+                g.DrawString(Map.fntMenuText, MarketArea.Name, new Vector2(X, RowY), SorcererStreetMap.TextColor);
+
+                for (int E = 0; E < SymbolMarket.Elements.Count; E++)
+                {
+                    float ColumnX = X + (240 + 90 * E) * Ratio;
+                    MenuHelper.DrawIcon(g, CreatureCard.GetElementIcon(Map.Symbols, SymbolMarket.Elements[E]), new Vector2(ColumnX, RowY - Ratio));
+                    g.DrawString(Map.fntMenuText, Market.GetPrice(SymbolMarket.Elements[E]).ToString(), new Vector2(ColumnX + 40 * Ratio, RowY), SorcererStreetMap.TextColor);
+                }
+
+                RowY += 36 * Ratio;
+            }
         }
 
         public override string ToString()

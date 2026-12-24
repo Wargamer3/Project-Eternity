@@ -129,6 +129,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Restored;
         }
 
+        // Puts up a structure that no save holds, since it stands in neither a lot nor a chunk's storage.
+        public Structure AddUnsaved(double OriginX, double OriginY, IList<BuildingItem> Buildings, IList<FurnitureItem> Furniture, string Name)
+        {
+            Structure Added = Restore(NextId, null, OriginX, OriginY, Buildings, Furniture, false, null, null);
+            Added.Name = Name;
+            return Added;
+        }
+
         internal Structure RestoreProxy(int Id, BuildingZone Lot, double OriginX, double OriginY, BoundingBox Bounds)
         {
             if (DicId.ContainsKey(Id))

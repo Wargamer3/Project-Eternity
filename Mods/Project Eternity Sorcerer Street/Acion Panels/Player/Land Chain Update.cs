@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
 using ProjectEternity.Core.Graphics;
@@ -80,7 +79,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             SystemMessage ChainMessage = new SystemMessage();
             ChainMessage.AddLine(AnnouncedPlayer.Name + "'s");
-            ChainMessage.AddLine(GetElementIcon(Element), ChainArea.Name);
+            ChainMessage.AddLine(GetElementIcon(Map.Symbols, Element), ChainArea.Name);
             ChainMessage.AddLine(ChainResult);
             ListAnnouncement.Add(ChainMessage);
         }
@@ -109,27 +108,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Market.SetAnnouncedPrice(Element, SymbolPrice);
             SystemMessage SymbolValueMessage = new SystemMessage();
             SymbolValueMessage.AddLine("Symbol value change:");
-            SymbolValueMessage.AddLine(GetElementIcon(Element), MarketArea.Name);
+            SymbolValueMessage.AddLine(GetElementIcon(Map.Symbols, Element), MarketArea.Name);
             SymbolValueMessage.AddLine(AnnouncedSymbolPrice + " -> " + SymbolPrice);
             ListAnnouncement.Add(SymbolValueMessage);
-        }
-
-        private Texture2D GetElementIcon(ElementalAffinity Element)
-        {
-            switch (Element)
-            {
-                case ElementalAffinity.Fire:
-                    return Map.Symbols.sprElementFire;
-
-                case ElementalAffinity.Water:
-                    return Map.Symbols.sprElementWater;
-
-                case ElementalAffinity.Earth:
-                    return Map.Symbols.sprElementEarth;
-
-                default:
-                    return Map.Symbols.sprElementAir;
-            }
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -138,7 +119,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 MessageSeconds += gameTime.ElapsedGameTime.TotalSeconds;
                 bool MessageAccepted = MessageSeconds >= AIMessageSeconds;
-                if (Map.ListPlayer[Map.ActivePlayerIndex].IsPlayerControlled)
+                if (!Map.ListPlayer[Map.ActivePlayerIndex].IsAIControlled())
                 {
                     MessageAccepted = InputHelper.InputConfirmPressed();
                     if (MessageAccepted)

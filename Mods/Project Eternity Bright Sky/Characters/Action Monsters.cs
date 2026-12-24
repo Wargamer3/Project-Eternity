@@ -247,6 +247,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public ActionFloorTask FloorTask;
 
         /// <summary>
+        /// The monsters the party defeated, for its Monster Notes.
+        /// </summary>
+        public readonly MonsterKillCounts KillCounts;
+
+        /// <summary>
+        /// A defeated monster has faded away: the Monster Notes and the floor count it.
+        /// </summary>
+        public void CountKill(int MonsterNumber)
+        {
+            KillCounts.Add(MonsterNumber);
+            ++FloorTask.Record.KillCount;
+        }
+
+        /// <summary>
         /// GetMonsterNum(-1): the monsters on the floor, the ones still fading away among them.
         /// </summary>
         public int ActiveCount
@@ -294,6 +308,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Primitives = new ActionCollisionPrimitives();
             RandomStones = new ActionRandomStones();
             PullItems = new ActionPullItems();
+            KillCounts = new MonsterKillCounts();
             ListUnknownFunction = new List<int>();
             ListSpherePosition = new List<Vector3>();
             ListSphereSize = new List<float>();

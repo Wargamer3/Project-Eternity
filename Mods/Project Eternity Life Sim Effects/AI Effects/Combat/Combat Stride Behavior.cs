@@ -6,7 +6,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// <summary>
     /// Walks to where the owner's strike reaches the hostile its posture picks. It stays put while the owner retreats or plays defensively,
     /// and stays within its leash while it holds a position. While the hostile doesn't observe the owner, as when the owner is invisible or hidden,
-    /// it Sneaks there at half Speed to stay unseen.
+    /// it Sneaks there at half Speed to stay unseen. A spell that only moves its user takes the place of the Stride when it gets there and as many Strides as the actions it
+    /// takes wouldn't.
     /// </summary>
     public sealed class CombatStrideBehavior : CombatTurnBehavior
     {
@@ -44,17 +45,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
-            float StrikeNear;
-            float StrikeFar;
-            GetStrikeBand(out StrikeNear, out StrikeFar);
-            Vector3 Destination = FightStand.Choose(Owner, AITarget, StrikeNear, StrikeFar);
-            if (Posture == CombatTactics.Postures.HoldPosition)
-            {
-                Destination = KeepWithinLeash(Destination);
-            }
-
             // Already standing where it would go, the owner doesn't spend an action on a Stride that goes nowhere.
-            if (Vector3.Distance(Destination, Owner.Position) <= 2f * NavMeshLimits.AgentRadius)
+            Vector3 Destination = ApproachAI.GetDestination(Owner, AITarget);
+            if (ApproachAI.IsAt(Owner, Destination))
             {
                 return ListSteps;
             }
@@ -66,24 +59,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
+            CharacterCapability MoveSpell = ChooseAIMoveSpell(AITarget, Vector3.Distance(Owner.Position, Destination));
+            if (MoveSpell != null)
+            {
+                ListSteps.Add(new CombatCapabilityStep(Owner, Encounter, MoveSpell, AITarget, null));
+                return ListSteps;
+            }
+
             ListSteps.Add(new CombatStrideStep(Owner, Encounter, Destination));
             return ListSteps;
         }
 
-        // The point of the leash around the held place nearest to Destination.
-        private Vector3 KeepWithinLeash(Vector3 Destination)
+        // The spell that brings the owner that far with the fewest actions, when as many Strides wouldn't. Null when it has none.
+        private CharacterCapability ChooseAIMoveSpell(PlayerCharacter AITarget, float NeededUnits)
         {
-            CombatTactics Tactics = Params.Owner.Combat.Tactics;
-            Vector3 HeldPlace = Tactics.GetHeldPlace(Params.Owner.SharedMapContex.CurrentMapInfo);
-            Vector3 Offset = Destination - HeldPlace;
-            float LeashRadius = Tactics.GetLeashRadius();
-            if (Offset.Length() <= LeashRadius)
+            PlayerCharacter Owner = Params.Owner;
+            float StrideUnits = PracticeMath.StrideUnits(Owner);
+            CharacterCapability BestSpell = null;
+            int FewestActions = int.MaxValue;
+            if (NeededUnits <= StrideUnits)
             {
-                return Destination;
+                return null;
             }
 
-            Offset.Normalize();
-            return HeldPlace + Offset * LeashRadius;
+            foreach (CharacterCapability EncounterCapability in Owner.GetEncounterCapabilities())
+            {
+                int ActionCost = Owner.Combat.GetDiscountedActionCost(EncounterCapability);
+                if (Owner.Combat.ActionsLeft < ActionCost || NeededUnits <= ActionCost * StrideUnits || ActionCost >= FewestActions)
+                {
+                    continue;
+                }
+
+                EncounterCapability.Init(Params);
+                if (GetAIPreview(EncounterCapability, AITarget).ExpectedMoveUnits >= NeededUnits)
+                {
+                    BestSpell = EncounterCapability;
+                    FewestActions = ActionCost;
+                }
+            }
+
+            return BestSpell;
         }
     }
 

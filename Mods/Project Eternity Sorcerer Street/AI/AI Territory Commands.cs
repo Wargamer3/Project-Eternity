@@ -63,9 +63,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Array.IndexOf(ArraySingleElement, TerrainType) >= 0;
         }
 
-        public static bool IsVulnerableAI(CreatureCard Creature)
+        public static bool IsVulnerableAI(TerrainSorcererStreet Territory)
         {
-            return Creature.CurrentHP <= VulnerableHP && !MapSpellCast.IsProtectedFromSingleTargetSpells(Creature);
+            return Territory.DefendingCreature.CurrentHP <= VulnerableHP && !MapSpellCast.IsProtectedFromSingleTargetSpells(Territory.DefendingCreature, Territory.PlayerOwner);
         }
 
         public static bool HasLandElementAI(CardAbilities Abilities, string TerrainType)

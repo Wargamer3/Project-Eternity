@@ -56,6 +56,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string FileExtension = ".bsw";
         public const int SlotCount = 6;
 
+        /// <summary>
+        /// The monsters to beat before a weapon of Dark Cloud 2 can be built up into this one.
+        /// </summary>
+        public const int BuildUpMonsterCount = 3;
+        public const int NoBuildUpMonster = -1;
+
         public readonly string RelativePath;
 
         private string _Name;
@@ -93,6 +99,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int _SynthPointsPerLevel;
         private int _BuyPrice;
         private int _SellPrice;
+        private int _EnduranceMaximum;
+        private int[] _ArrayElementMaximum;
+        private int[] _ArrayBuildUpMonster;
+        private int _CapacityUse;
 
         public Weapon()
         {
@@ -110,17 +120,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _ShotType = 0;
             _TrailPalette = 0;
             _ArrayElement = new int[ActionHit.ElementCount];
+            _ArrayElementMaximum = new int[ActionHit.ElementCount];
+            _ArrayBuildUpMonster = new int[BuildUpMonsterCount];
+            for (int M = 0; M < BuildUpMonsterCount; ++M)
+            {
+                _ArrayBuildUpMonster[M] = NoBuildUpMonster;
+            }
+
             _LaserLook = LaserLooks.Green;
             _RidepodPart = RidepodParts.None;
             _PartOffset = 0;
             _PartType = 0;
             _Defense = 0;
             _Energy = 0;
+            _CapacityUse = 0;
             _Special = 0;
             _SynthPoints = 0;
             _SynthPointsPerLevel = 0;
             _BuyPrice = 0;
             _SellPrice = 0;
+            _EnduranceMaximum = 0;
         }
 
         /// <summary>
@@ -145,6 +164,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArraySlot = new SlotKinds[SlotCount];
             _ListBuildUpWeaponPath = new List<string>();
             _ArrayElement = new int[ActionHit.ElementCount];
+            _ArrayElementMaximum = new int[ActionHit.ElementCount];
+            _ArrayBuildUpMonster = new int[BuildUpMonsterCount];
             Load(BR);
 
             BR.Close();
@@ -157,6 +178,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArraySlot = new SlotKinds[SlotCount];
             _ListBuildUpWeaponPath = new List<string>();
             _ArrayElement = new int[ActionHit.ElementCount];
+            _ArrayElementMaximum = new int[ActionHit.ElementCount];
+            _ArrayBuildUpMonster = new int[BuildUpMonsterCount];
             Load(BR);
         }
 
@@ -214,6 +237,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _SynthPointsPerLevel = BR.ReadInt32();
             _BuyPrice = BR.ReadInt32();
             _SellPrice = BR.ReadInt32();
+            _EnduranceMaximum = BR.ReadInt32();
+            for (int E = 0; E < ActionHit.ElementCount; ++E)
+            {
+                _ArrayElementMaximum[E] = BR.ReadInt32();
+            }
+
+            for (int M = 0; M < BuildUpMonsterCount; ++M)
+            {
+                _ArrayBuildUpMonster[M] = BR.ReadInt32();
+            }
+
+            _CapacityUse = BR.ReadInt32();
         }
 
         public void Save(BinaryWriter BW)
@@ -270,6 +305,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(_SynthPointsPerLevel);
             BW.Write(_BuyPrice);
             BW.Write(_SellPrice);
+            BW.Write(_EnduranceMaximum);
+            foreach (int ActiveMaximum in _ArrayElementMaximum)
+            {
+                BW.Write(ActiveMaximum);
+            }
+
+            foreach (int ActiveMonster in _ArrayBuildUpMonster)
+            {
+                BW.Write(ActiveMonster);
+            }
+
+            BW.Write(_CapacityUse);
         }
 
         public int GetAbsForNextLevel(int CurrentLevel)
@@ -508,6 +555,49 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             set
             {
                 _AttackMaximum = value;
+            }
+        }
+
+        [Category("Stats"),
+        Description("Highest durability a Dark Cloud 2 weapon can reach (WEP_ST_L); 0 for no limit."),
+        DefaultValue(0)]
+        public int EnduranceMaximum
+        {
+            get
+            {
+                return _EnduranceMaximum;
+            }
+            set
+            {
+                _EnduranceMaximum = value;
+            }
+        }
+
+        [Category("Stats"),
+        Description("Highest values of Dark Cloud 2's 8 elements the weapon can reach (WEP_ST2_L).")]
+        public int[] ArrayElementMaximum
+        {
+            get
+            {
+                return _ArrayElementMaximum;
+            }
+            set
+            {
+                _ArrayElementMaximum = value;
+            }
+        }
+
+        [Category("Build Up"),
+        Description("The numbers of the monsters to beat before another weapon can be built up into this one (WEP_BUILD of Dark Cloud 2), -1 for none.")]
+        public int[] ArrayBuildUpMonster
+        {
+            get
+            {
+                return _ArrayBuildUpMonster;
+            }
+            set
+            {
+                _ArrayBuildUpMonster = value;
             }
         }
 
@@ -1060,6 +1150,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             set
             {
                 _Energy = value;
+            }
+        }
+
+        [Category("Ridepod"),
+        Description("Capacity of the ridepod's core a fitted part takes (RB_PARTS capacity). 0 for the others."),
+        DefaultValue(0)]
+        public int CapacityUse
+        {
+            get
+            {
+                return _CapacityUse;
+            }
+            set
+            {
+                _CapacityUse = value;
             }
         }
 

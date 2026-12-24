@@ -18,6 +18,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private Card DrawnCard;
+        private bool IsDrawnCardDiscarded;
         private int RemainingDraws;
         private AnimationPhases AnimationPhase;
         private float RotationTimer;
@@ -52,6 +53,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             DrawnCard = ActivePlayer.DrawCard(Map.SorcererStreetParams);
+            IsDrawnCardDiscarded = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).DrawnCardDiscard;
+            if (IsDrawnCardDiscarded)
+            {
+                ActivePlayer.ListCardInHand.Remove(DrawnCard);
+            }
+
             SorcererStreetAudio.PlayDraw(Map, DeckNeedsRefill, DrawnCard != null);
         }
 
@@ -83,7 +90,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else if (AnimationPhase == AnimationPhases.CardSummary)
             {
-                if (!ActivePlayer.IsPlayerControlled)
+                if (ActivePlayer.IsAIControlled())
                 {
                     RotationTimer += 0.1f;
                 }
@@ -164,7 +171,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             string DrawnCardType = BR.ReadString();
             string DrawnCardPath = BR.ReadString();
-
+            IsDrawnCardDiscarded = BR.ReadBoolean();
 
             ActivePlayer.ListCardInHand.Clear();
 
@@ -202,6 +209,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             BW.AppendString(DrawnCard.CardType);
             BW.AppendString(DrawnCard.Path);
+            BW.AppendBoolean(IsDrawnCardDiscarded);
 
             BW.AppendByte((byte)ActivePlayer.ListCardInHand.Count);
             foreach (Card HandCard in ActivePlayer.ListCardInHand)
@@ -270,7 +278,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DrawnCard.DrawCard(g);
                 DrawnCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
 
-                SystemMessage DrawMessage = new SystemMessage("Drew 1 card", Map.Symbols);
+                string DrawText = "Drew 1 card";
+                if (IsDrawnCardDiscarded)
+                {
+                    DrawText = "Drew 1 card\nIt was discarded";
+                }
+
+                SystemMessage DrawMessage = new SystemMessage(DrawText, Map.Symbols);
                 DrawMessage.Draw(g, Map.fntMenuText);
             }
         }

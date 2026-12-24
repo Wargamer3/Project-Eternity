@@ -393,6 +393,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// Turns the sky as far as it is after that many frames, for a picture of any moment of a scene.
+        /// </summary>
+        public void SetFrames(float NewFrames)
+        {
+            Frames = NewFrames;
+        }
+
+        /// <summary>
         /// Where the sky stands: the camera's place on the SKY_FOLLOW axes, 0 on the others.
         /// </summary>
         public Vector3 GetPlace(Vector3 CameraPosition)

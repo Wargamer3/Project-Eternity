@@ -28,15 +28,22 @@
   <ItemGroup>
     <Compile Include="Cinematic Preview.cs" />
     <Compile Include="Scene History.cs" />
+    <Compile Include="Scene Band Cues.cs" />
+    <Compile Include="Scene Box Change.cs" />
     <Compile Include="Scene Box Edit.cs" />
     <Compile Include="Scene Box Layout.cs" />
     <Compile Include="Scene Box Place.cs" />
+    <Compile Include="Scene Box Starts.cs" />
     <Compile Include="Scene Box Tab.cs" />
     <Compile Include="Scene Box View.cs" />
     <Compile Include="Scene Movement.cs" />
     <Compile Include="Scene Camera Drag.cs" />
     <Compile Include="Scene Camera Outline.cs" />
     <Compile Include="Scene Line View.cs" />
+    <Compile Include="Scene Game Body.cs" />
+    <Compile Include="Scene Game Link.cs" />
+    <Compile Include="Scene Game View.cs" />
+    <Compile Include="Scene Game World.cs" />
     <Compile Include="Scene Timeline Selection.cs" />
     <Compile Include="Scene Answer Names.cs" />
     <Compile Include="Scene Answer Picker.cs" />
@@ -44,7 +51,12 @@
     <Compile Include="Scene Route Track.cs" />
     <Compile Include="Scene Route Entries.cs" />
     <Compile Include="Scene Track Places.cs" />
+    <Compile Include="Scene Cue Bar.cs" />
     <Compile Include="Scene Last Keys.cs" />
+    <Compile Include="Scene Lasting Cue.cs" />
+    <Compile Include="Scene Lasting Cues.cs" />
+    <Compile Include="Scene Sound Lengths.cs" />
+    <Compile Include="Scene Track Start.cs" />
     <Compile Include="Scene Choice Box.cs" />
     <Compile Include="Scene Choice Tree.cs" />
     <Compile Include="Scene Choice View.cs" />

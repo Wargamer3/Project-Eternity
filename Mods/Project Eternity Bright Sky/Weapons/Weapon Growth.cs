@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.IO;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -39,6 +40,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly int[] ArrayWHPGain = { 1, 1, 1, 1, 1, 2, 2, 2, 3, 3 };
 
         /// <summary>
+        /// The allies who help Max's wrenches, Monica's swords, Max's guns and Monica's armlets at each level.
+        /// </summary>
+        private static readonly int[] ArrayFavouringAlly = { 0x1, 0xF, 0x10, 0x1A };
+        private static readonly string[] ArrayFavouredFileStart = { "wm", "ws", "wg", "wr" };
+        private const int ElementDrawRange = 0x11;
+        private const int ElementDrawCount = 0x80;
+
+        /// <summary>
         /// abs.max: levelup_exp for a weapon that never rose, then levelup_exp + levelup_exp / 2 x the level it rose from.
         /// </summary>
         public static float GetAbsMaximum(OwnedWeapon Weapon)
@@ -66,7 +75,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// CBattleCharaInfo::AddAbs: the ridepod's arm adds Amount to its gauge, with no limit and no level. A weapon of Max or Monica adds it
         /// up to its maximum and rises a level once full. Returns true when it rose.
         /// </summary>
-        public static bool AddAbs(OwnedWeapon Weapon, float Amount, bool IsRidepod, Random LevelRandom)
+        public static bool AddAbs(OwnedWeapon Weapon, float Amount, bool IsRidepod, int AllyNumber, Random LevelRandom)
         {
             if (Weapon == null || Weapon.IsBroken)
             {
@@ -86,14 +95,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return false;
             }
 
-            return LevelUpWeapon(Weapon, LevelRandom);
+            return LevelUpWeapon(Weapon, AllyNumber, LevelRandom);
         }
 
         /// <summary>
         /// CBattleCharaInfo::AddAbsRate: Rate of the maximum added to the gauge (a weapon running out of WHP loses a tenth), under 1 emptied,
         /// kept under the maximum, then the level checked. Not for the ridepod.
         /// </summary>
-        public static bool AddAbsRate(OwnedWeapon Weapon, float Rate, Random LevelRandom)
+        public static bool AddAbsRate(OwnedWeapon Weapon, float Rate, int AllyNumber, Random LevelRandom)
         {
             if (Weapon == null || Weapon.IsBroken)
             {
@@ -112,7 +121,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Weapon.Abs = Maximum;
             }
 
-            return LevelUpWeapon(Weapon, LevelRandom);
+            return LevelUpWeapon(Weapon, AllyNumber, LevelRandom);
         }
 
         /// <summary>
@@ -126,23 +135,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// LevelUpWeapon: a weapon whose ABS is full levels up.
         /// </summary>
-        private static bool LevelUpWeapon(OwnedWeapon Weapon, Random LevelRandom)
+        private static bool LevelUpWeapon(OwnedWeapon Weapon, int AllyNumber, Random LevelRandom)
         {
             if (!IsLevelUp(Weapon))
             {
                 return false;
             }
 
-            LevelUp(Weapon, LevelRandom);
+            LevelUp(Weapon, AllyNumber, LevelRandom);
             return true;
         }
 
         /// <summary>
         /// CGameDataUsed::LevelUp: the maximum WHP gains 1 to 3 (to 255) and the WHP keeps its rate if that is more, the attack gains 2 or 3
-        /// under level 5 and 1 after (to the weapon's highest), the durability 1, the ABS empties and the level rises. The favoured
-        /// attribute of an ally is not in the mod; each level adds the weapon's fusion_point to its synth points (to 999).
+        /// under level 5 and 1 after, the durability 1 (each to the weapon's highest), the ABS empties and the level rises. Each level adds the
+        /// weapon's fusion_point to its synth points (to 999), and the ally who favours the weapon one more and 1 to a random element.
         /// </summary>
-        public static void LevelUp(OwnedWeapon Weapon, Random LevelRandom)
+        public static void LevelUp(OwnedWeapon Weapon, int AllyNumber, Random LevelRandom)
         {
             float Rate = 0f;
             if (Weapon.MaximumWHP > 0)
@@ -174,9 +183,64 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Weapon.Endurance += 1;
-            Weapon.SynthPoints = Math.Min(Math.Max(Weapon.SynthPoints + Weapon.Definition.SynthPointsPerLevel, 0), SynthPointLimit);
+            if (Weapon.Definition.EnduranceMaximum > 0)
+            {
+                Weapon.Endurance = Math.Min(Weapon.Endurance, Weapon.Definition.EnduranceMaximum);
+            }
+
+            int SynthPointGain = Weapon.Definition.SynthPointsPerLevel;
+            if (IsFavoured(Weapon, AllyNumber))
+            {
+                ++SynthPointGain;
+                RaiseRandomElement(Weapon, LevelRandom);
+            }
+
+            Weapon.SynthPoints = Math.Min(Math.Max(Weapon.SynthPoints + SynthPointGain, 0), SynthPointLimit);
             Weapon.Abs = 0f;
             Weapon.Level = Math.Min(Weapon.Level + 1, MaximumLevel);
+        }
+
+        /// <summary>
+        /// LevelUp's allies: one for each kind of weapon, told by the start of its file's name.
+        /// </summary>
+        private static bool IsFavoured(OwnedWeapon Weapon, int AllyNumber)
+        {
+            string FileName = Path.GetFileName(Weapon.Definition.RelativePath);
+            for (int A = 0; A < ArrayFavouringAlly.Length; ++A)
+            {
+                if (ArrayFavouringAlly[A] == AllyNumber)
+                {
+                    return FileName.StartsWith(ArrayFavouredFileStart[A], StringComparison.Ordinal);
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// One of the elements still under its highest value gains 1, drawn as the game draws it.
+        /// </summary>
+        private static void RaiseRandomElement(OwnedWeapon Weapon, Random LevelRandom)
+        {
+            int[] ArrayMaximum = Weapon.Definition.ArrayElementMaximum;
+            for (int D = 0; D < ElementDrawCount; ++D)
+            {
+                int Element = LevelRandom.Next(ElementDrawRange) % Weapon.ArrayElement.Length;
+                if (Weapon.ArrayElement[Element] < ArrayMaximum[Element])
+                {
+                    ++Weapon.ArrayElement[Element];
+                    return;
+                }
+            }
+
+            for (int E = 0; E < Weapon.ArrayElement.Length; ++E)
+            {
+                if (Weapon.ArrayElement[E] < ArrayMaximum[E])
+                {
+                    ++Weapon.ArrayElement[E];
+                    return;
+                }
+            }
         }
     }
 }

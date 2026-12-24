@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -28,6 +28,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// ConvertItemAttrToCharaAttr: the item's use bits that bring a condition and those that cure it, in the order of st_bittable.
         /// </summary>
         private static readonly int[] ArrayAddFlag = { 0x10000, 0x100000, 0x40000, 0x4000, 0x400000, 0x02000000, 0x08000000 };
+        private const float NeededShare = 0.2f;
         private static readonly int[] ArrayCureFlag = { 0x20000, 0x200000, 0x80000, 0x8000, 0, 0x04000000, 0x10000000 };
         private static readonly int[] ArrayStatusBit =
         {
@@ -56,11 +57,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// Uses (or, with Apply false, tries) the item of Slot on Target: Member for a character or the ridepod, TargetWeapon (held by Member) for a
-        /// weapon. Max and Monica are both given for the Double Pudding. Returns how many effects the item had; Sound is the system sound of
+        /// weapon. Max and Monica are both given for the Double Pudding, AllyNumber for the weapon that rises. Returns how many effects the item had; Sound is the system sound of
         /// the use, -1 for none. A character healed counts against FloorTask, which also knows the floor's seal.
         /// </summary>
         public static int Use(PartyBagSlot Slot, DarkCloud2ItemTable ItemTable, Targets Target, ActionPartyMember Member, OwnedWeapon TargetWeapon,
-            ActionPartyMember Max, ActionPartyMember Monica, bool Apply, Random LevelRandom, ActionFloorTask FloorTask, out int Sound)
+            ActionPartyMember Max, ActionPartyMember Monica, bool Apply, int AllyNumber, Random LevelRandom, ActionFloorTask FloorTask, out int Sound)
         {
             Sound = -1;
             if (Slot == null || Slot.IsEmpty)
@@ -83,7 +84,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case Targets.Weapon:
-                    UseOnWeapon(Info, Member, TargetWeapon, Apply, LevelRandom, ref Count, ref Used, ref Sound);
+                    UseOnWeapon(Info, Member, TargetWeapon, Apply, AllyNumber, LevelRandom, ref Count, ref Used, ref Sound);
                     break;
 
                 case Targets.Ridepod:
@@ -308,7 +309,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// ITEM_USE_TARGET_ITEM: the Level Up Powder, the ridepod fuel on the energy pack, a repair powder on the weapons it fits, the ABS filled.
         /// </summary>
-        private static void UseOnWeapon(DarkCloud2ItemInfo Info, ActionPartyMember Member, OwnedWeapon TargetWeapon, bool Apply, Random LevelRandom,
+        private static void UseOnWeapon(DarkCloud2ItemInfo Info, ActionPartyMember Member, OwnedWeapon TargetWeapon, bool Apply, int AllyNumber, Random LevelRandom,
             ref int Count, ref int Used, ref int Sound)
         {
             if (TargetWeapon == null || (Info.TargetFlags & DarkCloud2ItemInfo.TargetWeapon) == 0)
@@ -324,7 +325,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     if (Apply)
                     {
                         ++Used;
-                        WeaponGrowth.LevelUp(TargetWeapon, LevelRandom);
+                        WeaponGrowth.LevelUp(TargetWeapon, AllyNumber, LevelRandom);
                         Sound = SoundParameterUp;
                     }
                 }
@@ -446,6 +447,56 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return DarkCloud2ItemTable.ItemGunRepair;
+        }
+
+        /// <summary>
+        /// NowUseNeedItemCheck: an item the member needs now, with under a fifth of its life or of a weapon's WHP left, or an ailment the item cures. The
+        /// Fruit of Eden and the Potato Pie are always wanted, and the Witch Parfait once Monica is there.
+        /// </summary>
+        public static bool IsNeeded(DarkCloud2ItemInfo Info, ActionPartyMember Member, int Life, bool HasMonica)
+        {
+            if (Info.ItemNumber == DarkCloud2ItemTable.ItemFruitOfEden || Info.ItemNumber == DarkCloud2ItemTable.ItemPotatoPie)
+            {
+                return true;
+            }
+
+            if (Info.ItemNumber == DarkCloud2ItemTable.ItemWitchParfait)
+            {
+                return HasMonica;
+            }
+
+            if (Member.Character.Number == ActionCharacter.CharacterRidepod)
+            {
+                return IsRepairNeeded(Info, Member, Member.HeldMainWeapon);
+            }
+
+            if ((Info.UseFlags & DarkCloud2ItemInfo.UseRestoreHP) != 0 && Life < Member.MaximumHP * NeededShare)
+            {
+                return true;
+            }
+
+            for (int S = 0; S < ArrayCureFlag.Length; ++S)
+            {
+                if ((Info.UseFlags & ArrayCureFlag[S]) != 0 && Member.Status.Has(ArrayStatusBit[S]))
+                {
+                    return true;
+                }
+            }
+
+            return IsRepairNeeded(Info, Member, Member.HeldMainWeapon) || IsRepairNeeded(Info, Member, Member.HeldSubWeapon);
+        }
+
+        /// <summary>
+        /// The same for the ridepod's fuel, whoever's page is open.
+        /// </summary>
+        public static bool IsFuelNeeded(ActionPartyMember Ridepod, int Life)
+        {
+            return Life < Ridepod.MaximumHP * NeededShare;
+        }
+
+        private static bool IsRepairNeeded(DarkCloud2ItemInfo Info, ActionPartyMember Member, OwnedWeapon HeldWeapon)
+        {
+            return HeldWeapon != null && HeldWeapon.WHP < HeldWeapon.MaximumWHP * NeededShare && GetRepairItem(Member, HeldWeapon) == Info.ItemNumber;
         }
     }
 }

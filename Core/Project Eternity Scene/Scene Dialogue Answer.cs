@@ -77,7 +77,6 @@ namespace ProjectEternity.Core.Scene
                 case "WorldModel":
                 case "MouthTexture":
                 case "NextScene":
-                case "Section":
                     return false;
 
                 default:

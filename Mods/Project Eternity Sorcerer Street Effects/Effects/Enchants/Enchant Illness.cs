@@ -48,6 +48,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
+            CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, false, true);
+            if (Target.CurrentHP <= 0)
+            {
+                return "Cannot inflict Illness";
+            }
+
             ChangeStatsEffect DecreaseSTEffect = new ChangeStatsEffect(Params);
             DecreaseSTEffect.Target = ChangeStatsEffect.Targets.Self;
             DecreaseSTEffect.Stat = ChangeStatsEffect.Stats.FinalST;
@@ -60,8 +66,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DecreaseHPEffect.SignOperator = Core.Operators.SignOperators.MinusEqual;
             DecreaseHPEffect.Value = "20";
 
-            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetCreatureBattleModifierRequirement(Params),
-                new List<BaseEffect>() { DecreaseSTEffect, DecreaseHPEffect }, IconHolder.Icons.sprCreatureHustle);
+            Target.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetCreatureBattleModifierRequirement(Params),
+                new List<BaseEffect>() { DecreaseSTEffect, DecreaseHPEffect }, IconHolder.Icons.sprCreatureIllness);
             return "Illness";
         }
 

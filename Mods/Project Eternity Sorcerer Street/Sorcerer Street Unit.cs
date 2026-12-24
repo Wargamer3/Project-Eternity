@@ -83,11 +83,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public void DrawBoardModel(Matrix View, Matrix Projection, Matrix World)
+        public void DrawBoardModel(Matrix View, Matrix Projection, Matrix World, bool IsMirrored)
         {
             if (BoardAnimation != null)
             {
                 BoardAnimation.ApplyPose();
+                UnitGltfModel.AreBillboardsMirrored = IsMirrored;
             }
 
             SorcererStreetGltf.Draw(UnitGltfModel, View, Projection, World);

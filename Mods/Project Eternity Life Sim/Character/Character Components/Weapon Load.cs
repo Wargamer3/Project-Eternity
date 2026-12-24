@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The last shot left nothing ready to fire.
         private bool NeedsNextShot;
         private int ReloadActionsDone;
+        // Its holder spent an action to reload it since its turn started.
+        public bool ReloadedThisTurn;
 
         public WeaponLoad(Weapon LoadedWeapon)
         {
@@ -111,6 +113,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void Reload()
         {
             ReloadActionsDone++;
+            ReloadedThisTurn = true;
             if (GetReloadActionsLeft() <= 0)
             {
                 FinishReload();
@@ -140,6 +143,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpentShots = 0;
             NeedsNextShot = false;
             ReloadActionsDone = 0;
+            ReloadedThisTurn = false;
         }
 
         // How many times it can be fired with that many actions, those spent to load it included.

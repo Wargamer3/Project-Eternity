@@ -1035,6 +1035,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Offset = new Vector3(0f, Body.Length * 0.5f + Clearance, 0f);
             }
+            else if (Card != null && Card.Approach == ApproachSide.Back)
+            {
+                Offset = new Vector3(0f, -Body.Length * 0.5f - Clearance, 0f);
+            }
             else
             {
                 Offset = new Vector3(-Body.Width * 0.5f - Clearance, 0f, 0f);

@@ -136,7 +136,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
             if (ListTargetChoice.Count > 0)
             {
-                ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, TriggerText, OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.CastSpell.Defense != Spell.Defenses.None);
+                ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, TriggerText, OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.HarmsReactionTarget(Trigger));
                 return;
             }
 

@@ -165,6 +165,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly UncommandedActions Uncommanded;
         public readonly KnownSpells Spells;
         public readonly StudiedSpells StudiedSpells;
+        public readonly CharacterStory Story;
         public readonly CharacterBattleForm BattleForm;
         public readonly CharacterUnarmedAttacks UnarmedAttacks;
         public readonly CharacterActiveSpells ActiveSpells;
@@ -204,6 +205,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Uncommanded = new UncommandedActions();
             Spells = new KnownSpells();
             StudiedSpells = new StudiedSpells();
+            Story = new CharacterStory();
             BattleForm = new CharacterBattleForm(this);
             ActiveSpells = new CharacterActiveSpells(this);
             UnarmedAttacks = new CharacterUnarmedAttacks(this);
@@ -301,6 +303,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Uncommanded = new UncommandedActions();
             Spells = new KnownSpells();
             StudiedSpells = new StudiedSpells();
+            Story = new CharacterStory();
             BattleForm = new CharacterBattleForm(this);
             ActiveSpells = new CharacterActiveSpells(this);
             UnarmedAttacks = new CharacterUnarmedAttacks(this);
@@ -556,7 +559,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActiveCapability.Init(SharedMapContex);
             }
 
-            Combat.PrintedArmor = false;
+            // The bestiary writes the armor class of its creatures. The one of a built character comes from its gear.
+            Combat.PrintedArmor = Combat.Creature != null;
             UpdateStats();
             if (!Combat.StartingStateApplied)
             {
@@ -1517,15 +1521,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Movement.ResetPassiveMovement();
             Combat.Hardness = 0;
             Combat.ClearSaveStatusBonuses();
+            Combat.ClearConditionReliefs();
             Combat.ClearQuickenedActions();
+            Combat.ClearFreeFirstActions();
             Combat.Focus.FullRefocusRecovery = false;
             Combat.Focus.GrantedPoints = 0;
             Combat.Focus.AmpRefocusPoints = 0;
             Combat.UnarmedAttack = null;
             Combat.LeapHorizontalBonusFeet = 0;
             Combat.LeapsTwiceAsFar = false;
+            Combat.FarShot = false;
+            Combat.SightTraining.Clear();
+            Combat.IgnoredMoveCost = 0;
+            Combat.IgnoresHazardousTerrain = false;
             Combat.LeapVerticalBonusFeet = 0;
             Combat.JumpDistanceBonusFeet = 0;
+            Combat.JumpDifficultyReduction = 0;
+            Combat.LongJumpBonusFeet = 0;
             Combat.FallWallAdjacencyFeet = 0;
             Combat.TemporaryStrideSupport = false;
             Combat.InitiativeStanceChoice = false;
@@ -1534,6 +1546,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.FirstStrikeFortuneFloor = 0;
             Combat.MovementReactionArmor = 0;
             Combat.ExtraReactions.BeginRefresh();
+            Combat.GrantedReactions.BeginRefresh();
+            Combat.ListCompanionCastShare.Clear();
+            Combat.RangedReactionFeet = 0;
             Combat.ClearWeaponTrainings();
             Combat.ClearMeleeStrikeSubstitutions();
             Combat.ClearStanceDexterityCaps();
@@ -1542,7 +1557,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EquipCapabilities();
 
             HashSet<Trait> AppliedTraits = new HashSet<Trait>();
-            HashSet<string> AppliedTraitPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<SpellTraitSwap> ListTraitSwap = ActiveSpells.GetTraitSwaps(null);
+            HashSet<string> AppliedTraitPaths = GetReplacedTraitPaths(ListTraitSwap);
             if (Ancestry != null)
             {
                 ApplyPassiveTraits(Ancestry.ListTraits, AppliedTraits, AppliedTraitPaths);
@@ -1567,6 +1583,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Trait> ListWornTrait = new List<Trait>();
             Inventory.CopyWornTraits(ListWornTrait);
             ApplyPassiveTraits(ListWornTrait, AppliedTraits, AppliedTraitPaths);
+            foreach (SpellTraitSwap ActiveSwap in ListTraitSwap)
+            {
+                ApplyPassiveSkills(ActiveSwap.GainedTrait.ListActiveSkill);
+            }
+
             foreach (Feat OwnedFeat in ListFeat)
             {
                 ApplyPassiveSkills(OwnedFeat.ListActiveSkill);
@@ -1618,12 +1639,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The paths of the traits that no longer act for the character, which spells replace with others.
+        private static HashSet<string> GetReplacedTraitPaths(List<SpellTraitSwap> ListTraitSwap)
+        {
+            HashSet<string> SetReplacedTraitPath = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (SpellTraitSwap ActiveSwap in ListTraitSwap)
+            {
+                SetReplacedTraitPath.UnionWith(ActiveSwap.ListReplacedTraitPath);
+            }
+
+            return SetReplacedTraitPath;
+        }
+
+        // The traits of its class and those it was granted that act for the character, with those spells give it instead of others. The ones other creatures share with it
+        // aren't among them (CharacterActiveSpells.GetSharedTraits).
+        public List<Trait> GetActingTraits()
+        {
+            return GetActingTraits(null);
+        }
+
+        // ActingSpell: a spell being cast or weighed whose trait counts already. Null for none.
+        public List<Trait> GetActingTraits(ActiveSpell ActingSpell)
+        {
+            List<SpellTraitSwap> ListTraitSwap = ActiveSpells.GetTraitSwaps(ActingSpell);
+            HashSet<string> SetReplacedTraitPath = GetReplacedTraitPaths(ListTraitSwap);
+            List<Trait> ListActingTrait = new List<Trait>();
+            AddActingTraits(Combat.ListCombatTrait, SetReplacedTraitPath, ListActingTrait);
+            AddActingTraits(Class.ListTraits, SetReplacedTraitPath, ListActingTrait);
+            foreach (SpellTraitSwap ActiveSwap in ListTraitSwap)
+            {
+                ListActingTrait.Add(ActiveSwap.GainedTrait);
+            }
+
+            return ListActingTrait;
+        }
+
+        private static void AddActingTraits(List<Trait> ListSourceTrait, HashSet<string> SetReplacedTraitPath, List<Trait> ListActingTrait)
+        {
+            foreach (Trait SourceTrait in ListSourceTrait)
+            {
+                if (SourceTrait != null && !SetReplacedTraitPath.Contains(SourceTrait.AssetPath))
+                {
+                    ListActingTrait.Add(SourceTrait);
+                }
+            }
+        }
+
         // Every automatic skill the traits and feats of the character give it, with the feats spells grant it. A trait the character has from two sources counts once.
         public List<BaseAutomaticSkill> GetTraitSkills()
         {
+            return GetTraitSkills(null);
+        }
+
+        // ActingSpell: a spell being cast whose trait counts already. Null for none.
+        public List<BaseAutomaticSkill> GetTraitSkills(ActiveSpell ActingSpell)
+        {
             List<BaseAutomaticSkill> ListTraitSkill = new List<BaseAutomaticSkill>();
             HashSet<Trait> AddedTraits = new HashSet<Trait>();
-            HashSet<string> AddedTraitPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<SpellTraitSwap> ListTraitSwap = ActiveSpells.GetTraitSwaps(ActingSpell);
+            HashSet<string> AddedTraitPaths = GetReplacedTraitPaths(ListTraitSwap);
             if (Ancestry != null)
             {
                 AddTraitSkills(Ancestry.ListTraits, AddedTraits, AddedTraitPaths, ListTraitSkill);
@@ -1653,6 +1727,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Trait> ListWornTrait = new List<Trait>();
             Inventory.CopyWornTraits(ListWornTrait);
             AddTraitSkills(ListWornTrait, AddedTraits, AddedTraitPaths, ListTraitSkill);
+            foreach (SpellTraitSwap ActiveSwap in ListTraitSwap)
+            {
+                ListTraitSkill.AddRange(ActiveSwap.GainedTrait.ListActiveSkill);
+            }
+
+            AddTraitSkills(ActiveSpells.GetSharedTraits(), AddedTraits, AddedTraitPaths, ListTraitSkill);
             foreach (Feat OwnedFeat in ListFeat)
             {
                 ListTraitSkill.AddRange(OwnedFeat.ListActiveSkill);
@@ -1666,7 +1746,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListTraitSkill;
         }
 
-        // The reactions the character can use: the skills its traits give it, those the lasting spells on it give it, and those of the reaction spells it knows.
+        // The spells the character has from its sources: those it knows, then those it prepared from a spell list without knowing them, as a cleric does.
+        public List<Spell> GetKnownAndPreparedSpells()
+        {
+            List<Spell> ListOwnedSpell = new List<Spell>();
+            foreach (KnownSpell OwnedSpell in Spells.GetSpells())
+            {
+                ListOwnedSpell.Add(OwnedSpell.LearnedSpell);
+            }
+
+            foreach (Spell PreparedSpell in Combat.PreparedSlots.GetPreparedSpells())
+            {
+                if (!Spells.Knows(PreparedSpell.RelativePath))
+                {
+                    ListOwnedSpell.Add(PreparedSpell);
+                }
+            }
+
+            return ListOwnedSpell;
+        }
+
+        // The spells it casts as reactions, and the class actions its feats let it use as reactions.
+        public List<Spell> GetReactionSpells()
+        {
+            List<Spell> ListReactionSpell = new List<Spell>(Combat.GrantedReactions.ListReaction);
+            foreach (Spell OwnedSpell in GetKnownAndPreparedSpells())
+            {
+                if (OwnedSpell.CastingTime == Spell.CastingTimes.Reaction)
+                {
+                    ListReactionSpell.Add(OwnedSpell);
+                }
+            }
+
+            return ListReactionSpell;
+        }
+
+        // The reactions the character can use: the skills its traits give it, those the lasting spells on it give it, and those of its reaction spells and actions.
         // An offer keeps the ones that act at its moment.
         public List<CharacterReaction> GetReactions()
         {
@@ -1678,31 +1793,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ActiveSpells.AddReactions(ListReaction);
 
-            foreach (KnownSpell OwnedSpell in Spells.GetSpells())
+            foreach (Spell OfferedSpell in GetReactionSpells())
             {
-                if (OwnedSpell.LearnedSpell.CastingTime == Spell.CastingTimes.Reaction)
+                CastableSpell ReactionSpell = new CastableSpell(this, OfferedSpell);
+                // A psi cantrip its user can amp is offered amped first, as the AI amps one while it has a Focus Point. A spell with options is offered once
+                // per option, as a prediction of success or of failure.
+                bool CanAmp = ReactionSpell.CanAmpAsReaction();
+                List<string> ListCastChoice = ReactionSpell.GetReactionCastChoices();
+                foreach (BaseAutomaticSkill SpellSkill in OfferedSpell.ListActiveSkill)
                 {
-                    CastableSpell ReactionSpell = new CastableSpell(this, OwnedSpell.LearnedSpell);
-                    // A psi cantrip its user can amp is offered amped first, as the AI amps one while it has a Focus Point. A spell with options is offered once
-                    // per option, as a prediction of success or of failure.
-                    bool CanAmp = ReactionSpell.CanAmpAsReaction();
-                    List<string> ListCastChoice = ReactionSpell.GetReactionCastChoices();
-                    foreach (BaseAutomaticSkill SpellSkill in OwnedSpell.LearnedSpell.ListActiveSkill)
+                    if (CanAmp)
                     {
-                        if (CanAmp)
-                        {
-                            ListReaction.Add(new CharacterReaction(this, SpellSkill, OwnedSpell.LearnedSpell.Name + " (amped)", ReactionSpell.CreateAmped()));
-                        }
+                        ListReaction.Add(new CharacterReaction(this, SpellSkill, OfferedSpell.Name + " (amped)", ReactionSpell.CreateAmped()));
+                    }
 
-                        foreach (string CastChoice in ListCastChoice)
-                        {
-                            ListReaction.Add(new CharacterReaction(this, SpellSkill, OwnedSpell.LearnedSpell.Name + " (" + CastChoice + ")", ReactionSpell.CreateWithChoice(CastChoice)));
-                        }
+                    foreach (string CastChoice in ListCastChoice)
+                    {
+                        ListReaction.Add(new CharacterReaction(this, SpellSkill, OfferedSpell.Name + " (" + CastChoice + ")", ReactionSpell.CreateWithChoice(CastChoice)));
+                    }
 
-                        if (ListCastChoice.Count == 0)
-                        {
-                            ListReaction.Add(new CharacterReaction(this, SpellSkill, OwnedSpell.LearnedSpell.Name, ReactionSpell));
-                        }
+                    if (ListCastChoice.Count == 0)
+                    {
+                        ListReaction.Add(new CharacterReaction(this, SpellSkill, OfferedSpell.Name, ReactionSpell));
                     }
                 }
             }
@@ -1816,6 +1928,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Afflictions.AdvanceWorldTime(HealthRecovery.RecoveryHours(gameTime.ElapsedGameTime.TotalSeconds));
                 WorldRounds.AdvanceWorldTime(HealthRecovery.RecoveryHours(gameTime.ElapsedGameTime.TotalSeconds));
                 ConditionRules.EndConditionsWithoutAnchor(this);
+                ActiveSpells.EndSpellsAboveHitPoints();
                 ConditionRules.FollowSpellAnchors(this, false);
                 ConditionRules.RefreshDrainedHitPoints(this);
             }
@@ -1859,7 +1972,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Movement.HandingItem)
             {
-                AI.AdvanceNeeds(gameTime);
+                AI.AdvanceNeeds(gameTime, WorldStream.DungeonPlaces.GetPlaceOf(this) != null);
                 return;
             }
 
@@ -1870,7 +1983,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Orders.WatchCommittedPlan(gameTime);
             DoorYield.Consider(this);
-            AI.AdvanceNeeds(gameTime);
+            AI.AdvanceNeeds(gameTime, WorldStream.DungeonPlaces.GetPlaceOf(this) != null);
 
             Orders.UpdateOrders(gameTime);
         }
@@ -1980,6 +2093,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Body.DicLevelUpSelection.Add(ActiveSelection.Key, ActiveSelection.Value);
             }
             Body.Combat.CopySaveModifiers(Combat);
+            Body.Combat.CopyConditionReliefs(Combat);
             Body.Combat.Weapon = FightRoll.CopyWeapon(Combat.Weapon);
             Body.Combat.OtherWeapon = FightRoll.CopyWeapon(Combat.OtherWeapon);
             Body.Combat.ListCombatTrait = new List<Trait>(Combat.ListCombatTrait);

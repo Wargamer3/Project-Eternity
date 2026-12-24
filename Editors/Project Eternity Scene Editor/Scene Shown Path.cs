@@ -82,6 +82,25 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// The same path through the scene as it is now, to follow another one from there.
+        /// </summary>
+        private SceneShownPath(SceneShownPath SamePath)
+        {
+            SetShownAnswer = new HashSet<SceneAnswer>(SamePath.SetShownAnswer);
+            DicQuestionByAnswer = SamePath.DicQuestionByAnswer;
+            DicTimelineByQuestion = SamePath.DicTimelineByQuestion;
+            DicAnswerByTimeline = SamePath.DicAnswerByTimeline;
+            DicHolderByTimeline = SamePath.DicHolderByTimeline;
+            DicStartByTimeline = SamePath.DicStartByTimeline;
+            ListGivenAnswer = new List<SceneGivenAnswer>();
+            ListStoryAnswer = new List<string>(SamePath.ListStoryAnswer);
+            SetDecidedAnswer = new HashSet<string>();
+            SceneName = SamePath.SceneName;
+            _Scene = SamePath._Scene;
+            _JoinedScene = SamePath._JoinedScene;
+        }
+
+        /// <summary>
         /// Reads the scene again after an edit. The answers it no longer has leave the path.
         /// </summary>
         public void Read(CinematicScene ReadScene)
@@ -721,6 +740,22 @@ namespace ProjectEternity.Editors.SceneEditor
             AnswerPath.ListStoryAnswer.AddRange(ListStoryAnswer);
             AnswerPath.ShowAnswer(Answer);
             return AnswerPath.Route;
+        }
+
+        /// <summary>
+        /// The shown route when it goes through a box, or the one it becomes once that box is selected, without selecting it.
+        /// </summary>
+        public CinematicScene GetRouteTo(SceneBox Box)
+        {
+            if (_Route.GetRouteFrame(Box.Timeline, 0) >= 0)
+            {
+                return _Route;
+            }
+
+            SceneShownPath BoxPath = new SceneShownPath(this);
+            BoxPath.Open(GetAnswer(Box.Timeline));
+            BoxPath.ShowFrame(Box.Timeline, 0);
+            return BoxPath.Route;
         }
 
         /// <summary>

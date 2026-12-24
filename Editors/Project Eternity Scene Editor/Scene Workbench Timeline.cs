@@ -353,6 +353,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Panel ScrollPanel;
         private readonly ContextMenuStrip TrackMenu;
         private readonly ToolStripMenuItem AddEntryMenuItem;
+        private readonly ToolStripMenuItem AddLineMenuItem;
         private readonly ToolStripMenuItem SmoothMenuItem;
         private SceneWorkbenchTrack MenuTrack;
         private int MenuFrame;
@@ -384,6 +385,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
         public event EventHandler SelectionChanged;
         public event EventHandler FrameChanged;
+        public event EventHandler EntryAdded;
         public event EventHandler TimelineEdited;
         public event MouseEventHandler CameraMenuRequested;
 
@@ -425,6 +427,7 @@ namespace ProjectEternity.Editors.SceneEditor
             TrackMenu = new ContextMenuStrip();
             TrackMenu.ItemClicked += SelectTrackMenuItem;
             AddEntryMenuItem = new ToolStripMenuItem();
+            AddLineMenuItem = new ToolStripMenuItem();
             SmoothMenuItem = new ToolStripMenuItem();
             Dock = DockStyle.Top;
             DoubleBuffered = true;
@@ -1066,6 +1069,11 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 AddEntryMenuItem.Text = "Add " + ClickedTrack.GetDisplayName() + " at " + GetFrameName(FrameAtMouse);
                 TrackMenu.Items.Add(AddEntryMenuItem);
+                if (ClickedTrack.UsesNumberedMarkers)
+                {
+                    AddLineMenuItem.Text = "Add line without a pause at " + GetFrameName(FrameAtMouse);
+                    TrackMenu.Items.Add(AddLineMenuItem);
+                }
             }
 
             if (ClickedTrack.HoldsMovingKeys() && ClickedTrack.ListEntry.Count > 1)
@@ -1102,10 +1110,20 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void SelectTrackMenuItem(object sender, ToolStripItemClickedEventArgs e)
         {
-            if (e.ClickedItem == AddEntryMenuItem)
+            if (e.ClickedItem == AddEntryMenuItem || e.ClickedItem == AddLineMenuItem)
             {
                 object AddedEntry = MenuTrack.AddEntry(MenuFrame);
+                if (e.ClickedItem == AddLineMenuItem)
+                {
+                    SceneBoxEdit.MakeLine((SceneDialogue)AddedEntry);
+                }
+
                 SelectEntry(MenuTrack, AddedEntry);
+                if (EntryAdded != null)
+                {
+                    EntryAdded(this, EventArgs.Empty);
+                }
+
                 NotifyEdit();
                 Scrub(MenuFrame);
             }
@@ -1315,6 +1333,7 @@ namespace ProjectEternity.Editors.SceneEditor
             if (Disposing)
             {
                 AddEntryMenuItem.Dispose();
+                AddLineMenuItem.Dispose();
                 SmoothMenuItem.Dispose();
                 TrackMenu.Dispose();
                 FrameScroll.Dispose();

@@ -123,7 +123,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool IsEnchantEndedMessageAcknowledged()
         {
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 return StepSeconds >= AIAcknowledgeSeconds;
             }

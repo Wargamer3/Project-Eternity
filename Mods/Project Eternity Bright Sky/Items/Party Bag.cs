@@ -93,13 +93,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool HasVoiceUnit;
 
         /// <summary>
+        /// robo_data: the Shield Kits put on the core, whether the voice is on (voice_flag) and the ridepod's name.
+        /// </summary>
+        public int ShieldKitsFitted;
+        public bool IsVoiceOn;
+        public string RidepodName;
+        public const string DefaultRidepodName = "Ridepod";
+
+        /// <summary>
         /// The Map and the Magic Crystal are not kept: picking them up shows the floor's rooms or symbols (battle_area.minimap_reveal).
         /// </summary>
         public bool IsMapRevealed;
         public bool IsSymbolRevealed;
 
+        private readonly Random FishRandom;
+
         public PartyBag()
         {
+            FishRandom = new Random();
             ArraySlot = new PartyBagSlot[BoardSize + OverflowSize];
             for (int S = 0; S < ArraySlot.Length; ++S)
             {
@@ -131,6 +142,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             WeaponCount = 0;
             ShieldKitsBought = 0;
             HasVoiceUnit = false;
+            ShieldKitsFitted = 0;
+            IsVoiceOn = false;
+            RidepodName = DefaultRidepodName;
             IsMapRevealed = false;
             IsSymbolRevealed = false;
         }
@@ -144,6 +158,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(MonsterFormNumber);
             BW.Write(ShieldKitsBought);
             BW.Write(HasVoiceUnit);
+            BW.Write(ShieldKitsFitted);
+            BW.Write(IsVoiceOn);
+            BW.Write(RidepodName);
             foreach (PartyBagSlot ActiveSlot in ArraySlot)
             {
                 ActiveSlot.Save(BW);
@@ -174,6 +191,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MonsterFormNumber = BR.ReadInt32();
             ShieldKitsBought = BR.ReadInt32();
             HasVoiceUnit = BR.ReadBoolean();
+            ShieldKitsFitted = BR.ReadInt32();
+            IsVoiceOn = BR.ReadBoolean();
+            RidepodName = BR.ReadString();
             foreach (PartyBagSlot ActiveSlot in ArraySlot)
             {
                 ActiveSlot.Load(BR);
@@ -490,6 +510,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         Target = ArraySlot[Empty];
                         Target.ItemNumber = ItemNumber;
                         Target.Count = 0;
+                        CreateFish(Target, Info);
                     }
                 }
 
@@ -517,6 +538,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// CopyDataFish: a fish got as an item is one of its kind.
+        /// </summary>
+        private void CreateFish(PartyBagSlot Slot, DarkCloud2ItemInfo Info)
+        {
+            if (Info.Type == DarkCloud2ItemInfo.TypeFish)
+            {
+                Slot.Fish.Create(DarkCloud2FishTable.GetKindOfItem(Slot.ItemNumber), FishRandom);
+            }
+        }
+
+        /// <summary>
         /// CUserDataManager::GetOverItem: one at a time onto a pile of the item with room among the cells over, else into the first empty one.
         /// </summary>
         private void GetOverItem(int ItemNumber, int Count, DarkCloud2ItemInfo Info)
@@ -536,6 +568,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         Target = ArraySlot[S];
                         Target.ItemNumber = ItemNumber;
                         Target.Count = 0;
+                        CreateFish(Target, Info);
                     }
                 }
 

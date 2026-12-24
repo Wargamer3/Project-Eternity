@@ -18,6 +18,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly bool IsPositional;
         public readonly Vector3 Position;
 
+        /// <summary>
+        /// A sound of a place is at its full volume nearer than Near, and silent farther than Far.
+        /// </summary>
+        public readonly float Near;
+        public readonly float Far;
+
         public ActionSoundRequest(RequestKinds Kind, string Bank, int SoundNumber, int Voice)
         {
             this.Kind = Kind;
@@ -26,9 +32,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Voice = Voice;
             IsPositional = false;
             Position = Vector3.Zero;
+            Near = 0f;
+            Far = 0f;
         }
 
-        public ActionSoundRequest(RequestKinds Kind, string Bank, int SoundNumber, int Voice, Vector3 Position)
+        public ActionSoundRequest(RequestKinds Kind, string Bank, int SoundNumber, int Voice, Vector3 Position, float Near, float Far)
         {
             this.Kind = Kind;
             this.Bank = Bank;
@@ -36,6 +44,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Voice = Voice;
             IsPositional = true;
             this.Position = Position;
+            this.Near = Near;
+            this.Far = Far;
         }
 
         /// <summary>

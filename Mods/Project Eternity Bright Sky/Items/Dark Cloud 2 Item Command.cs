@@ -10,6 +10,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsGrey;
 
         /// <summary>
+        /// The arrows beside a weapon's Build Up once it can become another.
+        /// </summary>
+        public bool IsMarked;
+
+        /// <summary>
         /// A line written out in place of the command's message (the monster box's badges and forms), empty for the message.
         /// </summary>
         public readonly string Text;
@@ -18,6 +23,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Number = Number;
             IsGrey = false;
+            IsMarked = false;
             Text = string.Empty;
         }
 
@@ -25,6 +31,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Number = Number;
             IsGrey = false;
+            IsMarked = false;
             this.Text = Text;
         }
     }

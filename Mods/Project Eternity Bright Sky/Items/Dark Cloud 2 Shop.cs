@@ -173,6 +173,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Price += GetSellPrice(GiftItem);
             }
 
+            if (Slot.ItemNumber == DarkCloud2ItemTable.ItemBoiledFish)
+            {
+                Price += Slot.Fish.GetRoastedValue();
+            }
+
             return Price;
         }
 

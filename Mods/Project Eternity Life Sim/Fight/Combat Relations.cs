@@ -215,8 +215,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool IsAllied(PlayerCharacter First, PlayerCharacter Second)
         {
-            if (First == null || Second == null || First == Second || First.CurrentHP <= 0 || Second.CurrentHP <= 0 || ConditionRules.TreatsNoneAsAlly(First)
-                || ConditionRules.DistrustsAsSharer(First, Second))
+            if (First == null || Second == null || First.CurrentHP <= 0 || Second.CurrentHP <= 0)
+            {
+                return false;
+            }
+
+            return IsAlly(First, Second);
+        }
+
+        // True when the creatures are on the same side, whatever their Hit Points, as an ally that just fell.
+        public bool IsAlly(PlayerCharacter First, PlayerCharacter Second)
+        {
+            if (First == null || Second == null || First == Second || ConditionRules.TreatsNoneAsAlly(First) || ConditionRules.DistrustsAsSharer(First, Second))
             {
                 return false;
             }

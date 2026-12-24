@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnSelect()
         {
-            if (ActivePlayer.IsPlayerControlled)
+            if (!ActivePlayer.IsAIControlled())
             {
                 return;
             }
@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Map.DirectionArrows.ShowArrows(DicNextTerrain, ActivePlayer.GamePiece.Direction);
 
-            if (!ActivePlayer.IsPlayerControlled)
+            if (ActivePlayer.IsAIControlled())
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
                 if (AITimer >= 0.6)

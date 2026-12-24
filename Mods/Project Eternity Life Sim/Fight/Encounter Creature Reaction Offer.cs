@@ -3,16 +3,21 @@ using System.Collections.Generic;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
-    /// Asks creatures about their reactions to what happens to one creature: the creature itself when a hurt would bring it to 0 Hit Points; the other creatures in the
-    /// fight's order once it did, when it would die, once it died and once it gained a condition; every creature, the falling one first, when it lands from a fall, the
-    /// waking one first when it regains consciousness after dying, and the one that rolled last about a check; and the creature another one touches or grabs.
+    /// Asks creatures about their reactions to what happens to one creature: every creature, the hurt one first, when a hurt would bring it to 0 Hit Points; the other
+    /// creatures in the fight's order once it did, when it would die, once it died and once it gained a condition; every creature, the falling one first, when it lands
+    /// from a fall, the waking one first when it regains consciousness after dying, and the one that rolled last about a check; the creature another one touches or grabs;
+    /// and the others once it finished a move. A creature a polymorph effect makes bigger, or whose Seek failed to find some it can't detect, is alone asked about it.
     /// Each creature is asked about its reactions in turn until it uses one or declines them all, and a reaction used is over before the next creature is asked
     /// (EncounterReactionFollowUp). What the reactions do is kept on the hurt (HurtEvent), the death (CreatureDeath) or the landing (FallLanding), and the asking stops
     /// once a reaction kept the creature from 0 Hit Points, from dying or from the fall's damage.
     /// </summary>
     public sealed class EncounterCreatureReactionOffer : EncounterSequence
     {
-        public enum CreatureMoments { WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult, RegainsConsciousness, Touches, Grabs }
+        public enum CreatureMoments
+        {
+            WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult, RegainsConsciousness, Touches, Grabs, FinishesMove,
+            Grows, SeekFails
+        }
 
         private readonly Skirmish Fight;
         private readonly CreatureMoments Moment;
@@ -28,6 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly ActiveCondition GainedCondition;
         // The check the creature rolled. Null at the other moments.
         private readonly CheckEvent Check;
+        // The trigger also keeps the move the creature finished, at that moment.
         private readonly ReactionTrigger Trigger;
         private readonly List<PlayerCharacter> ListReactor;
         private readonly List<CharacterReaction> ListReactorReaction;
@@ -40,46 +46,68 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private EncounterReactionFollowUp ReactionFollowUp;
 
         public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, HurtEvent Hurt)
-            : this(Fight, Moment, Hurt.Target, Hurt, null, null, null, null)
+            : this(Fight, Moment, Hurt.Target, Hurt, null, null, null, null, null)
         {
         }
 
         public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, CreatureDeath Death)
-            : this(Fight, Moment, Death.Creature, null, Death, null, null, null)
+            : this(Fight, Moment, Death.Creature, null, Death, null, null, null, null)
         {
         }
 
         public EncounterCreatureReactionOffer(Skirmish Fight, FallLanding Landing)
-            : this(Fight, CreatureMoments.LandsFromFall, Landing.Creature, null, null, Landing, null, null)
+            : this(Fight, CreatureMoments.LandsFromFall, Landing.Creature, null, null, Landing, null, null, null)
         {
         }
 
         public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter Creature, ActiveCondition GainedCondition)
-            : this(Fight, CreatureMoments.GainsCondition, Creature, null, null, null, GainedCondition, null)
+            : this(Fight, CreatureMoments.GainsCondition, Creature, null, null, null, GainedCondition, null, null)
         {
         }
 
         public EncounterCreatureReactionOffer(Skirmish Fight, CheckEvent Check)
-            : this(Fight, CreatureMoments.CheckResult, Check.Creature, null, null, null, null, Check)
+            : this(Fight, CreatureMoments.CheckResult, Check.Creature, null, null, null, null, Check, null)
+        {
+        }
+
+        public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMove Move)
+            : this(Fight, CreatureMoments.FinishesMove, Move.Mover, null, null, null, null, null, Move)
         {
         }
 
         // The creature regains consciousness after it was dying.
         public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter WakingCreature)
-            : this(Fight, CreatureMoments.RegainsConsciousness, WakingCreature, null, null, null, null, null)
+            : this(Fight, CreatureMoments.RegainsConsciousness, WakingCreature, null, null, null, null, null, null)
         {
+        }
+
+        // Moment: Grows, which only the creature itself answers.
+        public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, PlayerCharacter AnsweringCreature)
+            : this(Fight, Moment, AnsweringCreature, null, null, null, null, null, null)
+        {
+            ListReactor.Clear();
+            ListReactor.Add(AnsweringCreature);
+        }
+
+        // The seeker answers its failed Seek, whose trigger holds the creatures it missed.
+        public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter Seeker, List<PlayerCharacter> ListMissedCreature)
+            : this(Fight, CreatureMoments.SeekFails, Seeker, null, null, null, null, null, null)
+        {
+            Trigger = new ReactionTrigger(Seeker, ListMissedCreature, "", null);
+            ListReactor.Clear();
+            ListReactor.Add(Seeker);
         }
 
         // Moment: Touches or Grabs, which only the creature touched or grabbed answers.
         public EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, PlayerCharacter TouchingCreature, PlayerCharacter TouchedCreature)
-            : this(Fight, Moment, TouchingCreature, null, null, null, null, null)
+            : this(Fight, Moment, TouchingCreature, null, null, null, null, null, null)
         {
             ListReactor.Clear();
             ListReactor.Add(TouchedCreature);
         }
 
         private EncounterCreatureReactionOffer(Skirmish Fight, CreatureMoments Moment, PlayerCharacter Creature, HurtEvent Hurt, CreatureDeath Death, FallLanding Landing,
-            ActiveCondition GainedCondition, CheckEvent Check)
+            ActiveCondition GainedCondition, CheckEvent Check, CreatureMove Move)
         {
             this.Fight = Fight;
             this.Moment = Moment;
@@ -90,19 +118,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.GainedCondition = GainedCondition;
             this.Check = Check;
             MomentRequirementName = GetMomentRequirementName(Moment);
-            Trigger = new ReactionTrigger(Creature, Hurt, Death, Landing, GainedCondition, Check);
+            Trigger = new ReactionTrigger(Creature, Hurt, Death, Landing, GainedCondition, Check, Move);
             ListReactor = new List<PlayerCharacter>();
             ListReactorReaction = new List<CharacterReaction>();
-            // The creature is asked first about a hurt that would bring it to 0 Hit Points, and only it, and first about its landing and its waking; the others about the
-            // rest, then the creature about its own check.
+            // The creature is asked first about a hurt that would bring it to 0 Hit Points, its landing and its waking; the others about the rest, then the creature about
+            // its own check.
             if (Moment == CreatureMoments.WouldBeReducedToZeroHitPoints || Moment == CreatureMoments.LandsFromFall || Moment == CreatureMoments.RegainsConsciousness)
             {
                 ListReactor.Add(Creature);
-            }
-
-            if (Moment == CreatureMoments.WouldBeReducedToZeroHitPoints)
-            {
-                return;
             }
 
             foreach (PlayerCharacter Body in Fight.Bodies)
@@ -113,7 +136,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (Moment == CreatureMoments.CheckResult)
+            if (Moment == CreatureMoments.CheckResult || Moment == CreatureMoments.GainsCondition)
             {
                 ListReactor.Add(Creature);
             }
@@ -149,6 +172,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case CreatureMoments.Grabs:
                     return LifeSimRequirement.GrabbedRequirementName;
+
+                case CreatureMoments.Grows:
+                    return LifeSimRequirement.GrowsRequirementName;
+
+                case CreatureMoments.SeekFails:
+                    return LifeSimRequirement.SeekFailsRequirementName;
+
+                case CreatureMoments.FinishesMove:
+                    return LifeSimRequirement.OpponentMovedRequirementName;
 
                 default:
                     return LifeSimRequirement.CheckResultRequirementName;
@@ -275,6 +307,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case CreatureMoments.Grabs:
                     return Creature.Name + " grabs " + ListReactor[0].Name + ".";
 
+                case CreatureMoments.Grows:
+                    return Creature.Name + " grows bigger.";
+
+                case CreatureMoments.SeekFails:
+                    return Creature.Name + " missed something.";
+
+                case CreatureMoments.FinishesMove:
+                    return Creature.Name + " moved.";
+
                 default:
                     return Creature.Name + "'s " + CheckEvent.GetRollName(Check.Kind, Check.SkillName) + " roll: " + Check.Degree + ".";
             }
@@ -299,7 +340,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
             if (ListTargetChoice.Count > 0)
             {
-                ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, GetTriggerText(), OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.CastSpell.Defense != Spell.Defenses.None);
+                ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, GetTriggerText(), OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.HarmsReactionTarget(Trigger));
                 return;
             }
 

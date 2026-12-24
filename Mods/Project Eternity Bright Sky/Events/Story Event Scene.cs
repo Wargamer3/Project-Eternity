@@ -17,7 +17,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const int HandleCount = 32;
         private const int SequenceCount = 32;
-        private const int SpriteCount = 16;
+        /// <summary>
+        /// _SPRITE_SET_ALPHAB's way of adding a picture to what is behind it.
+        /// </summary>
+        private const int AdditiveBlend = 2;
+
+        private const int SpriteCount = 48;
         /// <summary>
         /// The heights a script gives a sprite that covers the whole screen, which the game makes higher.
         /// </summary>
@@ -60,7 +65,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly StoryEventCamera Camera;
         public readonly StoryEventFade Fade;
-        private readonly StoryEventSpheda Spheda;
+        public readonly StoryEventSpheda Spheda;
+        public readonly StoryEventRain Rain;
+        private const string HatNode = "hat";
+        private StoryEventSpriteMesh SpriteMesh;
 
         /// <summary>
         /// _SET_PROJECTION: the scale of the event's camera. SetRenderInfo keeps the last one when a script asks for none.
@@ -121,7 +129,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Origin = new StoryEventOrigin();
             Camera = new StoryEventCamera();
             Fade = new StoryEventFade();
-            Spheda = new StoryEventSpheda();
+            Spheda = new StoryEventSpheda(Stage);
+            Rain = new StoryEventRain();
             DicObjectByCharacter = new Dictionary<int, StoryEventObject>();
             DicCharacterByNumber = new Dictionary<int, StoryEventCharacter>();
             DicPackPathByCharacter = new Dictionary<int, string>();
@@ -209,6 +218,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicObjectByCharacter.Clear();
             DicPackPathByCharacter.Clear();
             Spheda.Clear();
+            Rain.SetFalling(false, Vector3.Zero, Vector3.Zero);
             ClearCostumes();
             CurrentFolder = string.Empty;
             for (int H = 0; H < HandleCount; ++H)
@@ -498,7 +508,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// _LOAD_MOTION: the motions of a pack after the ones the costume has; its model is made once the event uses it.
         /// </summary>
-        private void AddMotionPack(int CharacterNumber, string PackPath)
+        public void AddMotionPack(int CharacterNumber, string PackPath)
         {
             if (CharacterNumber == PartyCharacter && !DicMemberByCharacter.ContainsKey(PartyCharacter))
             {
@@ -532,6 +542,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             while (ListWaitingCostume.Count > 0)
             {
                 BuildCostume(ListWaitingCostume[0]);
+            }
+        }
+
+        /// <summary>
+        /// The melee weapon a party member holds (part 0) or the second one, as a character of the event in another's hand.
+        /// </summary>
+        private void LoadHeldWeapon(int MemberNumber, int Part, int HolderNumber, int WeaponNumber)
+        {
+            string WeaponPackPath = Stage.GetHeldWeaponPackPath(MemberNumber, Part);
+            StoryEventObject Holder = GetCharacter(HolderNumber);
+            if (WeaponPackPath == string.Empty || Holder == null)
+            {
+                return;
+            }
+
+            LoadPack(WeaponNumber, WeaponPackPath);
+            StoryEventObject HeldWeapon = GetCharacter(WeaponNumber);
+            if (HeldWeapon != null)
+            {
+                HeldWeapon.SetParent(Holder, BrightSky2Content.GetWeaponNode(MemberNumber, Part));
             }
         }
 
@@ -590,6 +620,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Spheda.Step();
             Camera.Step(Fade);
+            StepRain();
             for (int H = 0; H < HandleCount; ++H)
             {
                 if (ArrayHandle[H] != null && !DicObjectByCharacter.ContainsValue(ArrayHandle[H]))
@@ -610,18 +641,131 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             foreach (StoryEventCharacter ActiveCharacter in DicCharacterByNumber.Values)
             {
+                if (ActiveCharacter.IsOutOfView)
+                {
+                    continue;
+                }
+
                 Stage.GetFloor().Map.SetPointLighting(Lighting, ActiveCharacter.GetDrawnWorld().Translation);
                 ActiveCharacter.Draw(g, gameTime, ModelEffect, View, Projection, Lighting);
             }
 
             Spheda.Draw(g, View, Projection);
+            Rain.Draw(g, View, Projection);
+            DrawWorldSprites(g, View, Projection);
+        }
+
+        private void StepRain()
+        {
+            StoryEventObject RainedCharacter = GetCharacter(Rain.GetCharacter());
+            Vector3 HatPosition = Vector3.Zero;
+            if (RainedCharacter != null)
+            {
+                HatPosition = RainedCharacter.GetNodeWorld(HatNode).Translation;
+            }
+
+            Rain.Step(GetCameraPosition(), GetCameraReference(), RainedCharacter != null, HatPosition);
+        }
+
+        /// <summary>
+        /// The pictures that stand in the map.
+        /// </summary>
+        private void DrawWorldSprites(GraphicsDevice g, Matrix View, Matrix Projection)
+        {
+            bool HasWorldSprite = false;
+            foreach (StoryEventSprite ActiveSprite in ArraySprite)
+            {
+                HasWorldSprite |= ActiveSprite.IsShown && ActiveSprite.IsInWorld;
+            }
+
+            if (!HasWorldSprite)
+            {
+                return;
+            }
+
+            BeginWorldSprites(g, View, Projection);
+            foreach (StoryEventSprite ActiveSprite in ArraySprite)
+            {
+                ActiveSprite.DrawInWorld(SpriteMesh);
+            }
+
+            SpriteMesh.End();
+        }
+
+        private void BeginWorldSprites(GraphicsDevice g, Matrix View, Matrix Projection)
+        {
+            if (SpriteMesh == null)
+            {
+                SpriteMesh = new StoryEventSpriteMesh(g);
+            }
+
+            SpriteMesh.Begin(View, Projection);
+        }
+
+        /// <summary>
+        /// The shots left over the ball of Spheda while the party walks.
+        /// </summary>
+        public void DrawSphedaCounter(GraphicsDevice g, Matrix View, Matrix Projection)
+        {
+            Texture2D Picture = GetSphedaPicture();
+            if (Picture == null)
+            {
+                return;
+            }
+
+            BeginWorldSprites(g, View, Projection);
+            Spheda.DrawCounter(SpriteMesh, Picture);
+            SpriteMesh.End();
+        }
+
+        public Texture2D GetSphedaPicture()
+        {
+            return Stage.LoadEventPicture(BrightSky2Content.SphedaPicture);
+        }
+
+        /// <summary>
+        /// func_12034: the ball of both colours, only one of them being there, and the distortion with its light.
+        /// </summary>
+        public void PlaceSpheda()
+        {
+            string PinName = "bgool";
+            if (Spheda.PinColor == StoryEventSpheda.Red)
+            {
+                PinName = "rgool";
+            }
+
+            LoadSphedaCharacter(StoryEventSpheda.BlueBallCharacter, "bball", Spheda.BallPosition, Spheda.BallColor == StoryEventSpheda.Blue);
+            LoadSphedaCharacter(StoryEventSpheda.RedBallCharacter, "rball", Spheda.BallPosition, Spheda.BallColor == StoryEventSpheda.Red);
+            LoadSphedaCharacter(StoryEventSpheda.PinCharacter, PinName, Spheda.PinPosition, true);
+            LoadSphedaCharacter(StoryEventSpheda.PinLightCharacter, PinName + "2", Spheda.PinPosition, true);
+        }
+
+        private void LoadSphedaCharacter(int CharacterNumber, string PackName, Vector3 Position, bool IsActive)
+        {
+            LoadPack(CharacterNumber, BrightSky2Content.SphedaFolder + PackName + ".chr");
+            StoryEventObject LoadedCharacter = GetCharacter(CharacterNumber);
+            if (LoadedCharacter != null)
+            {
+                LoadedCharacter.SetPosition(Position);
+                LoadedCharacter.IsActive = IsActive;
+                LoadedCharacter.IsShown = true;
+            }
+        }
+
+        public void SetOutOfView(int CharacterNumber, bool IsOutOfView)
+        {
+            StoryEventCharacter SeenCharacter;
+            if (DicCharacterByNumber.TryGetValue(CharacterNumber, out SeenCharacter))
+            {
+                SeenCharacter.IsOutOfView = IsOutOfView;
+            }
         }
 
         public void AddShadows(DungeonShadows Shadows, Vector3 Direction)
         {
             foreach (StoryEventCharacter ActiveCharacter in DicCharacterByNumber.Values)
             {
-                if (ActiveCharacter.IsCastingShadow)
+                if (ActiveCharacter.IsCastingShadow && !ActiveCharacter.IsOutOfView)
                 {
                     ActiveCharacter.PoseShadow();
                     Shadows.AddCaster(ActiveCharacter.Shadow, ActiveCharacter.GetDrawnWorld().Translation.Y - StoryEventCharacter.ShadowDrop, Direction);
@@ -681,7 +825,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             return CallCharacterFunction(Machine, Function, A, ArgumentCount) || CallHandleFunction(Machine, Function, A, ArgumentCount)
                 || CallCameraFunction(Machine, Function, A, ArgumentCount) || CallSequenceFunction(Machine, Function, A, ArgumentCount)
-                || CallSpriteFunction(Machine, Function, A) || CallPictureFunction(Machine, Function, A)
+                || CallSpriteFunction(Machine, Function, A, ArgumentCount) || CallPictureFunction(Machine, Function, A)
                 || Spheda.CallFunction(Machine, Function, A, ArgumentCount);
         }
 
@@ -696,7 +840,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     {
                         AddCostume(Machine.GetInteger(A + 3), ActionCharacter.CharacterMax);
                     }
-                    else if (LoadedPath == BrightSky2Content.MonicaEventPath)
+                    else if (LoadedPath == BrightSky2Content.MonicaEventPath || LoadedPath == BrightSky2Content.MonicaCastlePath)
                     {
                         AddCostume(Machine.GetInteger(A + 3), ActionCharacter.CharacterMonica);
                     }
@@ -726,7 +870,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     return true;
 
-                case 511: // _LOAD_EQUIP(stack, member, part, info, character): the event's models have their clothes on
+                case 511: // _LOAD_EQUIP(stack, member, part, info, character[, number]): the event's models have their clothes on, a weapon goes in the hand
+                    if (ArgumentCount > 5)
+                    {
+                        LoadHeldWeapon(Machine.GetInteger(A + 1), Machine.GetInteger(A + 2), Machine.GetInteger(A + 4), Machine.GetInteger(A + 5));
+                    }
+
+                    return true;
+
+                case 21: // _SET_RAIN(on)
+                    Rain.SetFalling(Machine.GetInteger(A) != 0, GetCameraPosition(), GetCameraReference());
+                    return true;
+
+                case 98: // _SET_RAIN_CHARA_NO(character)
+                    Rain.SetCharacter(Machine.GetInteger(A));
                     return true;
 
                 case 30: // _LOAD_ITEM(stack, item, member, character)
@@ -1007,6 +1164,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (!Stage.GetFloor().Collision.GetSegmentHit(From, GetVector(Machine, A + 4), Machine.GetInteger(A), out HitPoint, out HitTriangle))
             {
                 Machine.SetInteger(A + HitArgument - 1, NoHit);
+                if (ArgumentCount > HitArgument)
+                {
+                    Machine.SetInteger(A + HitArgument, 0);
+                }
+
                 return;
             }
 
@@ -2016,7 +2178,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return new Rectangle(Machine.GetInteger(Index), Machine.GetInteger(Index + 1), Machine.GetInteger(Index + 2), Machine.GetInteger(Index + 3));
         }
 
-        private bool CallSpriteFunction(MonsterScriptMachine Machine, int Function, int A)
+        private bool CallSpriteFunction(MonsterScriptMachine Machine, int Function, int A, int ArgumentCount)
         {
             if (Function < 350 || Function > 359)
             {
@@ -2035,13 +2197,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ActiveSprite.IsShown = Machine.GetInteger(A + 1) != 0;
                     break;
 
+                case 352: // _SPRITE_SET_TYPE(sprite, in the map)
+                    ActiveSprite.IsInWorld = Machine.GetInteger(A + 1) != 0;
+                    break;
+
+                case 359: // _SPRITE_SET_ALPHAB(sprite, blending)
+                    ActiveSprite.IsAdditive = Machine.GetInteger(A + 1) == AdditiveBlend;
+                    break;
+
                 case 353: // _SPRITE_SET_TEXTURE(sprite, picture, block)
                     ActiveSprite.Picture = Stage.LoadEventPicture(Machine.GetString(A + 1));
                     ActiveSprite.HasPicture = true;
                     break;
 
-                case 354: // _SPRITE_SET_POS(sprite, x, y)
-                    ActiveSprite.SetPosition(new Vector3(Machine.GetFloat(A + 1), Machine.GetFloat(A + 2), 0f));
+                case 354: // _SPRITE_SET_POS(sprite, x, y), or its place in the map
+                    float SpriteDepth = 0f;
+                    if (ArgumentCount > 3)
+                    {
+                        SpriteDepth = Machine.GetFloat(A + 3);
+                    }
+
+                    ActiveSprite.SetPosition(new Vector3(Machine.GetFloat(A + 1), Machine.GetFloat(A + 2), SpriteDepth));
                     break;
 
                 case 355: // _SPRITE_SET_PUTSIZE(sprite, width, height)

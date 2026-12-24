@@ -105,6 +105,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<DungeonTownFire> ListLamp;
 
         /// <summary>
+        /// What the part darkens of a town's map, null for a part without any.
+        /// </summary>
+        public PlacedPartShadow Shadow;
+
+        /// <summary>
         /// The light the part is drawn in, null until SetLighting.
         /// </summary>
         private SceneLighting DrawnLighting;
@@ -196,6 +201,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicMaterialSample = null;
             TownLight = TownModelLight.Get(Model);
             ListLamp = new List<DungeonTownFire>();
+            Shadow = null;
             DrawnLighting = null;
             ExcessLighting = null;
             HasExcess = false;
@@ -359,6 +365,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ListNodeIndex.Add(NodeIndex);
             DicSwitchNodeLocal[NodeIndex] = LocalMatrix;
+        }
+
+        public bool HasSwitchNode(string ObjectName)
+        {
+            return DicSwitchNodeIndex.ContainsKey(ObjectName);
         }
 
         /// <summary>
@@ -629,6 +640,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Pose.ApplyTurns(Model, DicNodeTurn);
             ObjectWorld = Model.GetNodeModelTransform(ListNodeIndex[0]) * World;
+            return true;
+        }
+
+        /// <summary>
+        /// What a switchable object hangs from: the place of its holder in the world, and its own place in that holder before any script moved it;
+        /// false for an object the model does not hold.
+        /// </summary>
+        public bool GetObjectHolder(string ObjectName, out Matrix HolderWorld, out Vector3 OwnPlace)
+        {
+            HolderWorld = World;
+            OwnPlace = Vector3.Zero;
+            List<int> ListNodeIndex;
+            if (!DicSwitchNodeIndex.TryGetValue(GetSwitchName(ObjectName), out ListNodeIndex) || ListNodeIndex.Count == 0)
+            {
+                return false;
+            }
+
+            System.Numerics.Vector3 OwnTranslation = DicSwitchNodeLocal[ListNodeIndex[0]].Translation;
+            OwnPlace = new Vector3(OwnTranslation.X, OwnTranslation.Y, OwnTranslation.Z);
+            Pose.ApplyTurns(Model, DicNodeTurn);
+            int HoldingNode = Model.GetHoldingNode(ListNodeIndex[0]);
+            if (HoldingNode >= 0)
+            {
+                HolderWorld = Model.GetNodeModelTransform(HoldingNode) * World;
+            }
+
             return true;
         }
 

@@ -4,8 +4,8 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // How a reaction changes the degree of the save for the creatures it reaches (SaveReaction): one degree better, or an extreme outcome where a success becomes
-    // a critical success and a failure a critical failure nothing improves. The reactor can take the same outcome as the creature, as one that shoulders
+    // How a reaction changes the degree of the save for the creatures it reaches (SaveReaction): one degree better, a success that becomes a critical success, or an
+    // extreme outcome where a success becomes a critical success and a failure a critical failure nothing improves. The reactor can take the same outcome as the creature, as one that shoulders
     // an ally's burden, for an effect that can be applied to it. Added at the Before Save or the Save Result moment.
     public sealed class SaveReactionDegreeEffect : LifeSimEffect
     {
@@ -83,7 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Save")]
-        [Description("OneDegreeBetter: the outcome is one degree better. Extreme: a success becomes a critical success, and a failure a critical failure that can't be improved.")]
+        [Description("OneDegreeBetter: the outcome is one degree better. Extreme: a success becomes a critical success, and a failure a critical failure that can't be improved. BetterSuccess: a success becomes a critical success.")]
         [DefaultValue(SaveReaction.DegreeChanges.OneDegreeBetter)]
         public SaveReaction.DegreeChanges Change
         {

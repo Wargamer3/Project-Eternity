@@ -203,7 +203,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Window = new MessageWindow(Interface, WindowSheet);
             Commands = new ActionCommandWindow(Interface, Window, ListLoadError);
             Messages = new MenuMessageBank(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.MenuMessageName, Interface.Font,
-                ListLoadError);
+                false, ListLoadError);
 
             ArrayList = new VillageMenuList[PageCount];
             ArrayList[(int)Pages.Make] = CreateList(0, new Rectangle(96, 692, 76, 18), 86, 22, false);

@@ -47,13 +47,18 @@ namespace ProjectEternity.Core.Scene
         private readonly ModelLibrary Library;
         // The game world the scene plays in; null when the scene plays alone.
         private readonly ICinematicWorld World;
+        // Those that can make the preview models of the game's world; none when the scene plays in it.
+        private readonly List<SceneModelPainter> ListModelPainter;
+        // The preview models a painter gave, which stay its own.
+        private readonly Dictionary<SceneWorldModel, Animated3DModel> DicPainterModel;
 
         public CinematicStage(CinematicScene Scene, string ScenePath, GraphicsDevice Device, ContentManager Content, Dictionary<string, Timeline> DicDialogueTimelineByType, string StoryPlayerModelPath, string StoryPlayerPortraitAnimationPath,
-            ICinematicWorld World, List<CinematicWorldCharacter> ListLentCharacter, ModelLibrary Library)
+            ICinematicWorld World, List<CinematicWorldCharacter> ListLentCharacter, ModelLibrary Library, List<SceneModelPainter> ListModelPainter)
         {
             WrittenScene = Scene;
             this.Library = Library;
             this.World = World;
+            this.ListModelPainter = ListModelPainter;
             this.ScenePath = ScenePath;
             JoinedScene = SceneRoute.CreateJoinedScene(Scene);
             SetScene(JoinedScene);
@@ -61,6 +66,7 @@ namespace ProjectEternity.Core.Scene
             this.Content = Content;
             this.DicDialogueTimelineByType = DicDialogueTimelineByType;
             ListStageModel = new List<CinematicStageModel>();
+            DicPainterModel = new Dictionary<SceneWorldModel, Animated3DModel>();
             DicDialogueAnimationByPath = new Dictionary<string, QuotePlayback>(StringComparer.OrdinalIgnoreCase);
             DicTextureByPath = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
             DicEffectAnimationByCue = new Dictionary<SceneAnimation, WorldAnimation>();
@@ -218,7 +224,7 @@ namespace ProjectEternity.Core.Scene
                 foreach (SceneWorldModel WorldModel in Scene.ListWorldModel)
                 {
                     string PreviewModelPath = GetContentPath(WorldModel.PreviewModelPath);
-                    if (File.Exists(PreviewModelPath))
+                    if (File.Exists(PreviewModelPath) && !ReadPainterModel(WorldModel, PreviewModelPath))
                     {
                         Library.Read(PreviewModelPath);
                     }
@@ -314,7 +320,7 @@ namespace ProjectEternity.Core.Scene
                     string PreviewModelPath = GetContentPath(WorldModel.PreviewModelPath);
                     if (File.Exists(PreviewModelPath))
                     {
-                        ListStageModel.Add(new CinematicStageModel(WorldModel.CreatePreviewPlacement(), new Animated3DModel(Device, Content, Library.Read(PreviewModelPath)), Scene, ListOrderedClip, ListOrderedGesture, false));
+                        ListStageModel.Add(new CinematicStageModel(WorldModel.CreatePreviewPlacement(), GetPreviewModel(WorldModel, PreviewModelPath), Scene, ListOrderedClip, ListOrderedGesture, false));
                     }
                 }
                 else if (WorldModel.WorldName.Length > 0)
@@ -322,6 +328,34 @@ namespace ProjectEternity.Core.Scene
                     ListStageModel.Add(new CinematicStageModel(WorldModel, GetLentCharacter(WorldModel.WorldName, ListLentCharacter), Scene, ListOrderedClip, ListOrderedGesture));
                 }
             }
+        }
+
+        /// <summary>
+        /// Takes the preview model from the first painter that has one for it. False when the scene has to load the file itself.
+        /// </summary>
+        private bool ReadPainterModel(SceneWorldModel WorldModel, string PreviewModelPath)
+        {
+            foreach (SceneModelPainter ModelPainter in ListModelPainter)
+            {
+                Animated3DModel PainterModel = ModelPainter.GetWorldModel(Content, PreviewModelPath);
+                if (PainterModel != null)
+                {
+                    DicPainterModel.Add(WorldModel, PainterModel);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private Animated3DModel GetPreviewModel(SceneWorldModel WorldModel, string PreviewModelPath)
+        {
+            if (DicPainterModel.TryGetValue(WorldModel, out Animated3DModel PainterModel))
+            {
+                return PainterModel;
+            }
+
+            return new Animated3DModel(Device, Content, Library.Read(PreviewModelPath));
         }
 
         private void LoadShadowModels(CinematicStageModel StageObject, List<SceneModelClip> ListOrderedClip, List<SceneGesture> ListOrderedGesture)
@@ -457,7 +491,7 @@ namespace ProjectEternity.Core.Scene
         {
             foreach (CinematicStageModel OwnedModel in ListStageModel)
             {
-                if (OwnedModel.WorldCharacter == null)
+                if (OwnedModel.WorldCharacter == null && !DicPainterModel.ContainsValue(OwnedModel.DrawnModel))
                 {
                     OwnedModel.DrawnModel.Dispose();
                 }

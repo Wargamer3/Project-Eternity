@@ -34,6 +34,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Natural;
         }
 
+        // True when a reaction of the creature rolls the check again after this comparison failed: it is compared again, and the next DCs to the new roll.
+        public bool RerollsFailure(StrikeDegree Degree)
+        {
+            DefensiveRollChoice OwnReroll = FightRoll.RerollFailedCheck(new CheckEvent(Creature, Kind, SkillName, Degree), Natural);
+            if (OwnReroll == null)
+            {
+                return false;
+            }
+
+            Natural = OwnReroll.SelectedNatural;
+            return true;
+        }
+
         public void NoteDegree(StrikeDegree Degree)
         {
             if (Degree < WorstDegree)

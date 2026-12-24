@@ -160,7 +160,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The idea of the map in the middle of the picture, or the one of its sun or moon.
         /// </summary>
-        private int GetMapIdea(GridFloor Floor, GridSky Sky, int Hour, float ShownDistance)
+        private int GetMapIdea(GridFloor Floor, GridSky Sky, float Hour, float ShownDistance)
         {
             GridMapSubject Subject = Floor.GetSubject(Camera.Position, Vector3.Normalize(Camera.Target - Camera.Position), ShownDistance);
             if (Subject != null)
@@ -181,7 +181,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The subject of a photo taken in a town.
         /// </summary>
-        public PhotoSubject GetTownSubject(GridFloor Floor, GridSky Sky, int Hour, int MapNumber, MapPeople People, StoryEventScene Scene, float ShownDistance)
+        public PhotoSubject GetTownSubject(GridFloor Floor, GridSky Sky, float Hour, int MapNumber, MapPeople People, StoryEventScene Scene, float ShownDistance)
         {
             float PersonDistance;
             bool IsAimedAt;
@@ -215,7 +215,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The subject of a photo taken on a floor.
         /// </summary>
-        public PhotoSubject GetFloorSubject(GridFloor Floor, GridSky Sky, int Hour, ActionMonsters Monsters, float ShownDistance)
+        public PhotoSubject GetFloorSubject(GridFloor Floor, GridSky Sky, float Hour, ActionMonsters Monsters, float ShownDistance)
         {
             int IdeaNumber = GetMapIdea(Floor, Sky, Hour, ShownDistance);
             int PersonNumber = Photo.NoSubject;

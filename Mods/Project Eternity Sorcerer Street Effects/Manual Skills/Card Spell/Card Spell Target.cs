@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public enum CardChoices { None, Card, Type }
 
-        public enum CardFilters { All, Item, NonCreature, Spell, Creature }
+        public enum CardFilters { All, Item, NonCreature, Spell, Creature, OtherSpell }
 
         public static string Name = "Sorcerer Street Card Spell";
 
@@ -253,6 +253,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 if (_Filter == CardFilters.Spell && !(SearchedCard is SpellCard))
+                {
+                    continue;
+                }
+
+                if (_Filter == CardFilters.OtherSpell && (!(SearchedCard is SpellCard) || SearchedCard.Path == TargetSpellContext.CastingCard.Path))
                 {
                     continue;
                 }

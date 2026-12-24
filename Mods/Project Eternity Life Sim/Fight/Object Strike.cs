@@ -18,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly string AttackSource;
         private int StatusPenalty;
         private StrikeDegree Degree;
+        // A fortune or a misfortune applied to the attack: no other fortune does.
+        private bool RolledWithFate;
 
         // Distance: from the attacker to the thing, in world units.
         public ObjectStrike(Skirmish Fight, PlayerCharacter Attacker, Weapon Attack, StrikeChoice Choice, float Distance)
@@ -93,7 +95,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Ranged && RangeFeet > 0f)
             {
-                Roll.RaiseCircumstancePenalty(PracticeMath.RangeCircumstancePenalty(Distance, RangeFeet, Attacker.Combat.FarShot));
+                Roll.RaiseCircumstancePenalty(PracticeMath.RangeCircumstancePenalty(Distance, RangeFeet, Attacker.Combat.FarShot, Roll.LastUnpenalizedIncrement));
             }
 
             Roll.RaiseCircumstancePenalty(Attacker.Combat.CircumstancePenalty("Attack"));
@@ -112,6 +114,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int AttackBonus = Bonus + Roll.CircumstanceBonus;
             int AttackPenalty = Roll.UntypedPenalty + StatusPenalty + Roll.CircumstancePenalty;
             Degree = Roll.GetDegree(KeptNatural, AttackBonus, AttackPenalty, ArmorClass);
+            if (!RolledWithFate && Degree < StrikeDegree.Success)
+            {
+                SpellReroll Reroll = Attacker.ActiveSpells.RerollNumber(RollNames.Attack, KeptNatural);
+                if (Reroll != null)
+                {
+                    KeptNatural = Reroll.Natural;
+                    Degree = Roll.GetDegree(KeptNatural, AttackBonus, AttackPenalty, ArmorClass);
+                    if (Reroll.IsCriticalFailure)
+                    {
+                        Degree = StrikeDegree.CriticalFailure;
+                    }
+                }
+            }
+
             ConditionRules.EndConditionsAfterAttackRoll(Attacker);
             Attacker.ActiveSpells.EndSpellsForAttack(AttackSource);
             Attacker.ActiveSpells.EndSpellsForRoll(RollNames.Attack);
@@ -152,7 +168,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 KeptNatural = FightRoll.RollWithFortune(Attacker, KeptNatural);
             }
 
+            RolledWithFate = HasMisfortune || UsesFortune || HasSpellFortune;
             return KeptNatural;
+        }
+
+        // How much of the thing's Hardness the damage ignores, known once it is rolled.
+        public int GetIgnoredHardness()
+        {
+            return Roll.IgnoredObjectHardness;
         }
 
         // The damage of the attack that hit, by type. A critical hit deals no more to a thing immune to it, and precision damage none to one immune to it.

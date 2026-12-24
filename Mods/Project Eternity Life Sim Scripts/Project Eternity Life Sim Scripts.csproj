@@ -27,12 +27,16 @@
   <ItemGroup>
     <Compile Include="Cutscene Scripts\Say.cs" />
     <Compile Include="Cutscene Scripts\World Cutscene Script Holder.cs" />
+    <Compile Include="Map Conditions\Answer Given.cs" />
     <Compile Include="Map Conditions\Gate.cs" />
     <Compile Include="Map Conditions\Hour Between.cs" />
+    <Compile Include="Map Conditions\Scene Played.cs" />
     <Compile Include="Map Conditions\Who Entered.cs" />
     <Compile Include="Map Triggers\Counter.cs" />
+    <Compile Include="Map Triggers\Give Item.cs" />
     <Compile Include="Map Triggers\Lock Door.cs" />
     <Compile Include="Map Triggers\Play Cutscene.cs" />
+    <Compile Include="Map Triggers\Play Scene.cs" />
     <Compile Include="Map Triggers\Say.cs" />
     <Compile Include="Map Triggers\Send Person.cs" />
     <Compile Include="Map Triggers\Set Door.cs" />

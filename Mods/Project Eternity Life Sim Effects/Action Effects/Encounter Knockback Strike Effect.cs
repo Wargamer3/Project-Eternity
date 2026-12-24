@@ -59,12 +59,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private sealed class KnockbackStrikeRules : EncounterManeuver
         {
-            private readonly EncounterDisplacementEffect.DisplacementRules Shove;
+            private readonly DisplacementManeuver Shove;
 
             public KnockbackStrikeRules(string ShoveWeaponTraitPath)
                 : base(true)
             {
-                Shove = new EncounterDisplacementEffect.DisplacementRules(true, ShoveWeaponTraitPath);
+                Shove = new DisplacementManeuver(true, ShoveWeaponTraitPath);
             }
 
             public override bool CanUse(PlayerCharacter Character)
@@ -93,9 +93,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             private readonly Skirmish Fight;
             private readonly EncounterStrike KnockbackStrike;
-            private readonly EncounterDisplacementEffect.DisplacementRules Shove;
+            private readonly DisplacementManeuver Shove;
 
-            public KnockbackStrikeShove(Skirmish Fight, EncounterStrike KnockbackStrike, EncounterDisplacementEffect.DisplacementRules Shove)
+            public KnockbackStrikeShove(Skirmish Fight, EncounterStrike KnockbackStrike, DisplacementManeuver Shove)
             {
                 this.Fight = Fight;
                 this.KnockbackStrike = KnockbackStrike;

@@ -3,7 +3,8 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The character can choose to use the critical specialization of its weapon on this Strike.
+    // The character has the critical specialization effect of its weapon on this Strike, and can choose not to use it. The effect itself is that of the traits the Strike gets
+    // with it (Strike Added Traits). Runs at the Before Strike Roll moment.
     public sealed class StrikeCriticalSpecializationAvailableEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Strike Critical Specialization Available";

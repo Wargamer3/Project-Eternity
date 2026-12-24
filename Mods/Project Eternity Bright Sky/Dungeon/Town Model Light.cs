@@ -34,6 +34,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly List<int> ListBoostMaterial;
 
         /// <summary>
+        /// The materials that blend and still write their depth (see BrightSkyModelMetadata.IsBlendedWithDepth): a crate whose picture also
+        /// holds cut-out parts hides what is behind it.
+        /// </summary>
+        private readonly List<int> ListDepthMaterial;
+
+        /// <summary>
         /// The look of the materials, changed in place: a new one given to the model would have it pose its nodes again.
         /// </summary>
         private readonly Dictionary<int, ModelMaterialSample> DicSample;
@@ -48,9 +54,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListLitMaterial = new List<int>();
             ListUnlitMaterial = new List<int>();
             ListBoostMaterial = new List<int>();
+            ListDepthMaterial = new List<int>();
             DicSample = new Dictionary<int, ModelMaterialSample>();
             foreach (Material ActiveMaterial in Root.LogicalMaterials)
             {
+                if (BrightSkyModelMetadata.IsBlendedWithDepth(ActiveMaterial))
+                {
+                    ListDepthMaterial.Add(ActiveMaterial.LogicalIndex);
+                }
+
                 if (IsBoosted(ActiveMaterial))
                 {
                     ListBoostMaterial.Add(ActiveMaterial.LogicalIndex);
@@ -151,9 +163,30 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
+            AddDepth(DicSample);
             foreach (int MaterialIndex in ListBoostMaterial)
             {
                 DicSample[MaterialIndex] = new ModelMaterialSample(BoostColor);
+            }
+        }
+
+        /// <summary>
+        /// Has the materials that blend and write their depth do so, whatever look they were given.
+        /// </summary>
+        public void AddDepth(Dictionary<int, ModelMaterialSample> DicShownSample)
+        {
+            foreach (int MaterialIndex in ListDepthMaterial)
+            {
+                ModelMaterialSample ShownSample;
+                if (!DicShownSample.TryGetValue(MaterialIndex, out ShownSample))
+                {
+                    DicShownSample.Add(MaterialIndex, new ModelMaterialSample(null, Vector2.Zero, 1f, false, true));
+                }
+                else if (!ShownSample.Additive && !ShownSample.ReplaceOpacity)
+                {
+                    DicShownSample[MaterialIndex] = new ModelMaterialSample(ShownSample.Texture, ShownSample.TextureOffset, ShownSample.Opacity, false, true)
+                        .MultiplyColor(ShownSample.Color);
+                }
             }
         }
 
@@ -216,6 +249,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 return ListLitMaterial.Count > 0;
+            }
+        }
+
+        /// <summary>
+        /// Whether one of the model's materials blends and writes its depth.
+        /// </summary>
+        public bool HasDepthMaterial
+        {
+            get
+            {
+                return ListDepthMaterial.Count > 0;
             }
         }
 

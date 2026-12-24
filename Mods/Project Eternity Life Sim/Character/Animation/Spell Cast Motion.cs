@@ -22,6 +22,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static readonly SpellCastMotion ProneOneHanded = new SpellCastMotion("Prone Strike One Handed", .42f, 1.15f);
         private static readonly SpellCastMotion ProneTwoHanded = new SpellCastMotion("Prone Strike Two Handed", .42f, 1.15f);
 
+        // The roar of a rage, with the chest out: both fists low, or the weapon raised.
+        private static readonly SpellCastMotion BattleCryUnarmed = new SpellCastMotion("Battle Cry Unarmed", .66f, 1.95f);
+        private static readonly SpellCastMotion BattleCryOneHanded = new SpellCastMotion("Battle Cry One Handed", .66f, 1.95f);
+        private static readonly SpellCastMotion BattleCryTwoHanded = new SpellCastMotion("Battle Cry Two Handed", .66f, 1.95f);
+
+        // The motions of the spells, whatever the hands hold.
         public static readonly SpellCastMotion[] ArrayMotion = new SpellCastMotion[] { Throw, Seize, Push, GroundSlam, RaisedHand, RaisedHands };
 
         public readonly string ClipName;
@@ -57,12 +63,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The motion of an action on its user that isn't a spell, as a rage. HandsName: Unarmed, One Handed or Two Handed.
+        public static SpellCastMotion GetBattleCry(string HandsName)
+        {
+            switch (HandsName)
+            {
+                case "One Handed":
+                    return BattleCryOneHanded;
+
+                case "Two Handed":
+                    return BattleCryTwoHanded;
+
+                default:
+                    return BattleCryUnarmed;
+            }
+        }
+
         // A spell a creature defends against is sent at it, and one with an area around its user strikes the ground. The others are raised, with both hands when they
-        // place something instead of reaching a creature.
-        public static SpellCastMotion GetMotion(LifeSimSpellCastContext SpellCastContext)
+        // place something instead of reaching a creature. An action that isn't a spell points a creature out, as a prey, or fires its user up. HandsName: Unarmed,
+        // One Handed or Two Handed, for such an action.
+        public static SpellCastMotion GetMotion(LifeSimSpellCastContext SpellCastContext, string HandsName)
         {
             bool AimsAtCreature = SpellCastContext.CastSpell.TargetType != Spell.TargetTypes.None;
-            if (SpellCastContext.Defense == Spell.Defenses.None)
+            if (SpellCastContext.CastSpell.IsAction() && !AimsAtCreature)
+            {
+                return GetBattleCry(HandsName);
+            }
+
+            // A spell whose user makes Strikes is raised first: its attack swings, shoots or hurls the weapon.
+            if (SpellCastContext.Defense == Spell.Defenses.None || (SpellCastContext.Defense == Spell.Defenses.AC && !SpellCastContext.IsSpellAttack()))
             {
                 if (SpellCastContext.Area == Spell.Areas.None && (AimsAtCreature || SpellCastContext.ActionsSpent < 3))
                 {

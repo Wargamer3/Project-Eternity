@@ -131,7 +131,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Fight.Report(CastLine);
-            int Damage = TargetedBarrier.DamageSection(Target.Section, DicDamageByType, SpellCastContext.Outcome.IgnoredHardness);
+            int Damage = TargetedBarrier.DamageSection(Target.Section, DicDamageByType, SpellCastContext.Outcome.IgnoredHardness, 0);
             TargetedBarrier.ReportSectionDamage(Fight, Target.Section, Damage);
         }
     }

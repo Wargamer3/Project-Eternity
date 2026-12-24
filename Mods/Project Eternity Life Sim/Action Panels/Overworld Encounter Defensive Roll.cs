@@ -50,7 +50,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Draw(CustomSpriteBatch Batch)
         {
             string Trigger = Choice.Source.Name + " hits " + Character.Name + ".";
-            if (Choice.RollKind == DefensiveRollKinds.Save)
+            if (Choice.RollKind == DefensiveRollKinds.Own)
+            {
+                Trigger = Character.Name + "'s attack misses " + Choice.Source.Name + ".";
+            }
+            else if (Choice.RollKind == DefensiveRollKinds.Save)
             {
                 Trigger = Character.Name + " fails a save against " + Choice.Source.Name + ".";
             }

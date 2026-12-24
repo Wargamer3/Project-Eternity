@@ -19,6 +19,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int MapEventNumberArgument = 2;
         private const int EventDoorSoundArgument = 4;
         private const int EventBookItemArgument = 4;
+        private const int EventDoorProgramArgument = 5;
         private const string BookKind = "book";
         private const int EventTargetArgument = 6;
         private const int EventConfirmArgument = 7;
@@ -86,6 +87,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<GridMapPointLight> ListPointLight;
 
         /// <summary>
+        /// The walls and the zones of the map's .cfg that leave out the parts no one sees.
+        /// </summary>
+        public readonly List<GridMapOcclusion> ListOcclusion;
+        public readonly List<GridMapHiddenZone> ListHiddenZone;
+
+        /// <summary>
         /// The cameras that stay in their place (CAMERA_INFO), as in a house of the town.
         /// </summary>
         public readonly List<GridFixedCamera> ListFixedCamera;
@@ -115,6 +122,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool HasSun;
 
         /// <summary>
+        /// TIME_CFADE: the picture dissolves into the next one when the light set of the hour changes.
+        /// </summary>
+        public bool IsHourCrossfaded;
+
+        /// <summary>
         /// TIME_FLAG's last part: the only hour of a map without a clock, or NoFixedHour.
         /// </summary>
         private int FixedHour;
@@ -132,6 +144,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LightSetCount = 0;
             HasClock = false;
             HasSun = false;
+            IsHourCrossfaded = false;
             HasSky = false;
             FixedHour = NoFixedHour;
             SkyHeight = 0f;
@@ -148,6 +161,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListMapSound = new List<GridMapSound>();
             ListPoint = new List<GridMapPoint>();
             ListPointLight = new List<GridMapPointLight>();
+            ListOcclusion = new List<GridMapOcclusion>();
+            ListHiddenZone = new List<GridMapHiddenZone>();
             ListFixedCamera = new List<GridFixedCamera>();
         }
 
@@ -192,6 +207,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ReadEvent.Target = EventStatement.GetText(EventTargetArgument);
             ReadEvent.DoorSound = EventStatement.GetInteger(EventDoorSoundArgument);
+            if (Kind == DoorKind)
+            {
+                ReadEvent.DoorProgram = EventStatement.GetInteger(EventDoorProgramArgument);
+            }
+
             ReadEvent.IsConfirmStarted = Array.IndexOf(ArrayConfirmKind, Kind) >= 0 || EventStatement.GetInteger(EventConfirmArgument) != 0;
             ReadEvent.IsItemStarted = EventStatement.GetInteger(EventItemArgument) != 0;
         }
@@ -258,6 +278,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                         break;
 
+                    case "TIME_CFADE":
+                        NewScript.IsHourCrossfaded = ActiveStatement.GetInteger(0) != 0;
+                        break;
+
                     case "SKY_INFO":
                         NewScript.HasSky = ActiveStatement.GetInteger(0) != 0;
                         NewScript.SkyHeight = ActiveStatement.GetNumber(1);
@@ -291,6 +315,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                     case "DEF_FOOT":
                         NewScript.DefaultFootSound = ActiveStatement.GetInteger(0);
+                        break;
+
+                    case "OCCLUSION_PLANE":
+                        NewScript.ListOcclusion.Add(new GridMapOcclusion(new Vector3[]
+                        {
+                            ReadVector(ActiveStatement), ReadVector(ActiveStatement, 3), ReadVector(ActiveStatement, 6), ReadVector(ActiveStatement, 9),
+                        }));
+                        break;
+
+                    case "DRAW_OFF_RECT":
+                        NewScript.ListHiddenZone.Add(new GridMapHiddenZone(new BoundingBox(ReadVector(ActiveStatement), ReadVector(ActiveStatement, 3)),
+                            new BoundingBox(ReadVector(ActiveStatement, 6), ReadVector(ActiveStatement, 9))));
                         break;
 
                     case "CHARA_POS":
@@ -654,7 +690,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// GetNowTime: the hour the map shows at that of the clock, its own when it does not follow it.
         /// </summary>
-        public int GetShownHour(int Hour)
+        public float GetShownHour(float Hour)
         {
             if (HasClock)
             {
@@ -673,7 +709,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// GetLightInfo: a map that follows the clock or has an hour of its own takes the light set of the hour, unless its active one is out of the hours'
         /// sets; any other keeps its active one.
         /// </summary>
-        public void SetHour(int Hour)
+        public void SetHour(float Hour)
         {
             int LightSet = ActiveLightSet;
             bool IsSetOfHour = (HasClock || FixedHour != NoFixedHour) && ActiveLightSet < LightSetCount;
@@ -691,27 +727,71 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Light = HourLight;
             if (HasSun && IsSetOfHour)
             {
+                float NextShare = GetNextSetShare(GetShownHour(Hour));
+                GridMapLight NextLight;
+                if (NextShare > 0f && DicLightBySet.TryGetValue((LightSet + 1) % LightSetCount, out NextLight))
+                {
+                    Light = HourLight.CreateBlend(NextLight, NextShare);
+                }
+
                 Light.SetSun(GetShownHour(Hour));
+            }
+        }
+
+        /// <summary>
+        /// GetTimeLightingRatio: the last hour of a set turns it into the next one.
+        /// </summary>
+        private float GetNextSetShare(float Hour)
+        {
+            float SetHours = (float)HoursPerDay / LightSetCount;
+            float HoursLeft = SetHours - (Hour - DayHour + HoursPerDay) % SetHours;
+            if (LightSetCount == DayBandCount)
+            {
+                HoursLeft = GetBandEnd(Hour) - Hour;
+                if (HoursLeft < 0f)
+                {
+                    HoursLeft += HoursPerDay;
+                }
+            }
+
+            return Math.Max(0f, 1f - HoursLeft);
+        }
+
+        private int GetBandEnd(float Hour)
+        {
+            switch (GetHourSet(Hour))
+            {
+                case 0:
+                    return EveningHour;
+
+                case 1:
+                    return NightHour;
+
+                case 2:
+                    return MorningHour;
+
+                default:
+                    return DayHour;
             }
         }
 
         /// <summary>
         /// _SET_ACTIVE_LIGHT.
         /// </summary>
-        public void SetActiveLightSet(int NewLightSet, int Hour)
+        public void SetActiveLightSet(int NewLightSet, float Hour)
         {
             ActiveLightSet = NewLightSet;
             SetHour(Hour);
         }
 
         /// <summary>
-        /// Four sets are the day, the evening, the night and the morning; any other number of them shares out the day evenly.
+        /// GetNowTimeLightBand: four sets are the day, the evening, the night and the morning; any other number of them shares out the day evenly.
         /// </summary>
-        private int GetHourSet(int Hour)
+        public int GetHourSet(float Hour)
         {
             if (LightSetCount != DayBandCount)
             {
-                return (Hour - DayHour + HoursPerDay) % HoursPerDay * LightSetCount / HoursPerDay;
+                return (int)((Hour - DayHour + HoursPerDay) % HoursPerDay * LightSetCount / HoursPerDay);
             }
 
             if (Hour >= DayHour && Hour < EveningHour)
@@ -778,7 +858,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 DicPartName[DistrictPart.Name] = PartName;
-                ListPlacedPart.Add(new GridMapPlacedPart(DistrictPart, PartName, TemplateName));
+                ListPlacedPart.Add(new GridMapPlacedPart(DistrictPart, PartName, TemplateName, DistrictName));
             }
 
             foreach (GridMapAnimation DistrictAnimation in District.ListAnimation)

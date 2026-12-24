@@ -31,6 +31,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 BW.Write(Map.ListPlayer.IndexOf(OccupiedTerritory.PlayerOwner));
                 SaveCreature(BW, Map, OccupiedTerritory.DefendingCreature);
             }
+
+            List<TerrainSorcererStreet> ListEnchantedLand = GetEnchantedLands(Map);
+            BW.Write(ListEnchantedLand.Count);
+            foreach (TerrainSorcererStreet EnchantedLand in ListEnchantedLand)
+            {
+                Vector3 LandCenter = Map.GetTerritoryCenter(EnchantedLand);
+                BW.Write(LandCenter.X);
+                BW.Write(LandCenter.Y);
+                BW.Write(LandCenter.Z);
+                EnchantedLand.Enchant.Save(BW, Map);
+            }
         }
 
         public static void Load(BinaryReader BR, SorcererStreetMap Map)
@@ -52,6 +63,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Player CreatureOwner = Map.ListPlayer[BR.ReadInt32()];
                 Map.StationCreature(OccupiedTerritory, CreatureOwner, LoadCreature(BR, Map));
             }
+
+            int EnchantedLandCount = BR.ReadInt32();
+            for (int L = 0; L < EnchantedLandCount; ++L)
+            {
+                TerrainSorcererStreet EnchantedLand = Map.GetTerrain(new Vector3(BR.ReadSingle(), BR.ReadSingle(), BR.ReadSingle()));
+                EnchantedLand.Enchant = new Enchant(BR, Map);
+            }
+        }
+
+        private static List<TerrainSorcererStreet> GetEnchantedLands(SorcererStreetMap Map)
+        {
+            List<TerrainSorcererStreet> ListEnchantedLand = new List<TerrainSorcererStreet>();
+            foreach (MapLayer LandLayer in Map.LayerManager.ListLayer)
+            {
+                foreach (TerrainSorcererStreet Land in LandLayer.ArrayTerrain)
+                {
+                    if (Land.Enchant != null)
+                    {
+                        ListEnchantedLand.Add(Land);
+                    }
+                }
+            }
+
+            return ListEnchantedLand;
         }
 
         private static List<TerrainSorcererStreet> GetTerritories(SorcererStreetMap Map)

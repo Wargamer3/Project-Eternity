@@ -62,13 +62,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             MessageSeconds += gameTime.ElapsedGameTime.TotalSeconds;
             Player ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
-            if (ActivePlayer.IsPlayerControlled && InputHelper.InputConfirmPressed())
+            if (!ActivePlayer.IsAIControlled() && InputHelper.InputConfirmPressed())
             {
                 SorcererStreetAudio.PlayMenuConfirm(Map);
             }
 
             bool MessageAccepted = MessageSeconds >= 1.5;
-            if (ActivePlayer.IsPlayerControlled)
+            if (!ActivePlayer.IsAIControlled())
             {
                 MessageAccepted = InputHelper.InputConfirmPressed();
             }

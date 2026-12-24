@@ -230,7 +230,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Damage")]
-        [Description("Spell attack: Hit, Failure or Critical. Save: Hit deals it on a failed save; Always, Success, FailureOnly, Failure or CriticalFailure deal it in full on that degree. Persistent: persistent damage. MoveStopped(BySolid): the forced movement stops short.")]
+        [Description("Spell attack: Hit (doubled on a critical hit), Success, Failure or Critical. Save: Hit deals it on a failed save; Always, Success, FailureOnly, Failure or CriticalFailure deal it in full on that degree. Persistent. MoveStopped(BySolid): the forced movement stops short.")]
         [DefaultValue("Hit")]
         public string When
         {

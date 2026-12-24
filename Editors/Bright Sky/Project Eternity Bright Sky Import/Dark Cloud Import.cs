@@ -1075,6 +1075,13 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     ListMissingSource), new string[] { "e226_" + Still }, ListWrittenName);
             }
 
+            // Muska Racka's story pictures in i04h02 (e321img.pak), which programs 150 and 300 draw behind the characters (_DRAW_BG_SPRITE).
+            for (int Still = 1; Still <= 3; ++Still)
+            {
+                ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "e04", "chara", "e321img.pak"), "e321_" + Still + ".img",
+                    ListMissingSource), new string[] { "e321_" + Still }, ListWrittenName);
+            }
+
             // Brownboo's sky as the moon ship's light falls (_DRAW_BG_SPRITE).
             ExportInterfaceTextures(ReadPackMember(Path.Combine(UnpackedFolder, "gedit", "s04", "chara", "e211img.pak"), "e211_1.img", ListMissingSource),
                 new string[] { "e211_1" }, ListWrittenName);
@@ -3002,7 +3009,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 string FishingPackPath = Path.Combine(UnpackedFolder, FishingPack);
                 if (File.Exists(FishingPackPath))
                 {
-                    AddPackEventModels(File.ReadAllBytes(FishingPackPath), FishingPack, ListEventModel);
+                    AddAnimatedEventModels(File.ReadAllBytes(FishingPackPath), FishingPack, ListEventModel);
                 }
                 else
                 {
@@ -3043,7 +3050,14 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 return;
             }
 
-            byte[] ArrayPack = File.ReadAllBytes(SourcePath);
+            AddAnimatedEventModels(File.ReadAllBytes(SourcePath), PackPath, ListEventModel);
+        }
+
+        /// <summary>
+        /// The characters of a pack with the texture animations of their cfgs, their pictures written beside each cfg's model.
+        /// </summary>
+        private void AddAnimatedEventModels(byte[] ArrayPack, string PackPath, List<DungeonEventModel> ListEventModel)
+        {
             int FirstModel = ListEventModel.Count;
             AddPackEventModels(ArrayPack, PackPath, ListEventModel);
             for (int M = FirstModel; M < ListEventModel.Count; ++M)
@@ -3052,16 +3066,16 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
         }
 
-        private static void ReadEventModels(string SourceFolder, string PackFolder, List<DungeonEventModel> ListEventModel)
+        private void ReadEventModels(string SourceFolder, string PackFolder, List<DungeonEventModel> ListEventModel)
         {
             ReadEventModels(SourceFolder, PackFolder, ListEventModel, "*.chr");
         }
 
-        private static void ReadEventModels(string SourceFolder, string PackFolder, List<DungeonEventModel> ListEventModel, string SearchPattern)
+        private void ReadEventModels(string SourceFolder, string PackFolder, List<DungeonEventModel> ListEventModel, string SearchPattern)
         {
             foreach (string PackPath in Directory.GetFiles(SourceFolder, SearchPattern))
             {
-                AddPackEventModels(File.ReadAllBytes(PackPath), PackFolder + "/" + Path.GetFileName(PackPath), ListEventModel);
+                AddAnimatedEventModels(File.ReadAllBytes(PackPath), PackFolder + "/" + Path.GetFileName(PackPath), ListEventModel);
             }
         }
 
@@ -3133,15 +3147,17 @@ namespace ProjectEternity.Editors.BrightSkyImport
                             continue;
                         }
 
-                        AddPackEventModels(ArrayCharacterPack, MapPackPath + "/" + ActivePart.CharacterFile, ListEventModel);
+                        AddAnimatedEventModels(ArrayCharacterPack, MapPackPath + "/" + ActivePart.CharacterFile, ListEventModel);
                     }
                 }
             }
         }
 
         /// <summary>
-        /// A map character's TEX_ANIME groups (SetNPC loads them in BtNPCTexAnimeData), with every picture of its pack's texture banks they name
-        /// written beside its model. A record naming a picture the pack lacks is left out, as LoadCFGFile drops it.
+        /// A map or event character's TEX_ANIME groups (SetNPC loads them in BtNPCTexAnimeData), with every picture of its pack's texture banks they
+        /// name written beside its model. A cfg of motions draws on the pictures of the character it is loaded onto: the main character, or one of
+        /// the packs beside its own, such as the Dark Genie's c17a.chr for e503c17a.cfg.
+        /// A record naming a picture neither holds is left out, as LoadCFGFile drops it.
         /// </summary>
         private void ImportMapNpcTextureAnimations(byte[] ArrayCharacterPack, string MapPackPath, string CharacterFile, DungeonEventModel Model)
         {
@@ -3158,9 +3174,98 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
 
             Dictionary<string, DarkCloudPicture> DicPictureByName = new Dictionary<string, DarkCloudPicture>();
-            foreach (string MemberName in DarkCloudPack.GetMemberNames(ArrayCharacterPack))
+            AddPackPictures(ArrayCharacterPack, DicPictureByName);
+            if (Model.ModelName == Model.ConfigName)
             {
-                byte[] ArrayBank = DarkCloudPack.GetMember(ArrayCharacterPack, MemberName);
+                AddPackPictures(File.ReadAllBytes(Path.Combine(UnpackedFolder, DungeonSceneMap.MainCharacterPackPath)), DicPictureByName);
+                AddCarrierPictures(Model.PackPath, ListGroup, DicPictureByName);
+            }
+
+            HashSet<string> SetSavedPicture = new HashSet<string>();
+            HashSet<string> SetMissingPicture = new HashSet<string>();
+            foreach (MonsterTextureGroup ActiveGroup in ListGroup)
+            {
+                for (int F = ActiveGroup.ListFrame.Count - 1; F >= 0; --F)
+                {
+                    MonsterTextureFrame ActiveFrame = ActiveGroup.ListFrame[F];
+                    if (!DicPictureByName.ContainsKey(ActiveFrame.SourceName) || !DicPictureByName.ContainsKey(ActiveFrame.DestinationName))
+                    {
+                        string MissingName = ActiveFrame.SourceName;
+                        if (DicPictureByName.ContainsKey(MissingName))
+                        {
+                            MissingName = ActiveFrame.DestinationName;
+                        }
+
+                        if (SetMissingPicture.Add(MissingName))
+                        {
+                            ListReport.Add("The texture animations of " + CharacterFile + " in " + MapPackPath + " name " + MissingName
+                                + ", which its pack does not hold; its records are left out.");
+                        }
+
+                        ActiveGroup.ListFrame.RemoveAt(F);
+                        continue;
+                    }
+
+                    SaveMapNpcPicture(DicPictureByName[ActiveFrame.SourceName], MapPackPath, CharacterFile, SetSavedPicture);
+                    SaveMapNpcPicture(DicPictureByName[ActiveFrame.DestinationName], MapPackPath, CharacterFile, SetSavedPicture);
+                }
+
+                Model.ListTextureGroup.Add(ActiveGroup);
+            }
+        }
+
+        /// <summary>
+        /// The pictures of the first pack beside a cfg's own that holds one its records draw on, when none known does.
+        /// </summary>
+        private void AddCarrierPictures(string PackPath, List<MonsterTextureGroup> ListGroup, Dictionary<string, DarkCloudPicture> DicPictureByName)
+        {
+            string MissingName = string.Empty;
+            foreach (MonsterTextureGroup ActiveGroup in ListGroup)
+            {
+                foreach (MonsterTextureFrame ActiveFrame in ActiveGroup.ListFrame)
+                {
+                    if (!DicPictureByName.ContainsKey(ActiveFrame.DestinationName))
+                    {
+                        MissingName = ActiveFrame.DestinationName;
+                    }
+                }
+            }
+
+            string PackFolder = Path.GetDirectoryName(Path.Combine(UnpackedFolder, PackPath));
+            if (MissingName.Length == 0 || !Directory.Exists(PackFolder))
+            {
+                return;
+            }
+
+            foreach (string CarrierPath in Directory.GetFiles(PackFolder, "*.chr"))
+            {
+                Dictionary<string, DarkCloudPicture> DicCarrierPicture = new Dictionary<string, DarkCloudPicture>();
+                AddPackPictures(File.ReadAllBytes(CarrierPath), DicCarrierPicture);
+                if (!DicCarrierPicture.ContainsKey(MissingName))
+                {
+                    continue;
+                }
+
+                foreach (KeyValuePair<string, DarkCloudPicture> ActivePicture in DicCarrierPicture)
+                {
+                    if (!DicPictureByName.ContainsKey(ActivePicture.Key))
+                    {
+                        DicPictureByName.Add(ActivePicture.Key, ActivePicture.Value);
+                    }
+                }
+
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Every picture of a pack's texture banks not known yet, by name.
+        /// </summary>
+        private static void AddPackPictures(byte[] ArrayPack, Dictionary<string, DarkCloudPicture> DicPictureByName)
+        {
+            foreach (string MemberName in DarkCloudPack.GetMemberNames(ArrayPack))
+            {
+                byte[] ArrayBank = DarkCloudPack.GetMember(ArrayPack, MemberName);
                 if (!MemberName.EndsWith(".img") || ArrayBank == null || !DarkCloudTextureBank.IsBank(ArrayBank))
                 {
                     continue;
@@ -3173,27 +3278,6 @@ namespace ProjectEternity.Editors.BrightSkyImport
                         DicPictureByName.Add(ActivePicture.Name, ActivePicture);
                     }
                 }
-            }
-
-            HashSet<string> SetSavedPicture = new HashSet<string>();
-            foreach (MonsterTextureGroup ActiveGroup in ListGroup)
-            {
-                for (int F = ActiveGroup.ListFrame.Count - 1; F >= 0; --F)
-                {
-                    MonsterTextureFrame ActiveFrame = ActiveGroup.ListFrame[F];
-                    if (!DicPictureByName.ContainsKey(ActiveFrame.SourceName) || !DicPictureByName.ContainsKey(ActiveFrame.DestinationName))
-                    {
-                        ListReport.Add("The texture animations of " + CharacterFile + " in " + MapPackPath + " name a picture its pack does not hold; "
-                            + "that record is left out.");
-                        ActiveGroup.ListFrame.RemoveAt(F);
-                        continue;
-                    }
-
-                    SaveMapNpcPicture(DicPictureByName[ActiveFrame.SourceName], MapPackPath, CharacterFile, SetSavedPicture);
-                    SaveMapNpcPicture(DicPictureByName[ActiveFrame.DestinationName], MapPackPath, CharacterFile, SetSavedPicture);
-                }
-
-                Model.ListTextureGroup.Add(ActiveGroup);
             }
         }
 

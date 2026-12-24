@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -63,10 +64,68 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // True when the character wields two melee weapons, one in each hand.
+        public static bool HoldsMeleePair(PlayerCharacter Holder)
+        {
+            return GetMeleePair(Holder).Count == 2;
+        }
+
+        // The two melee weapons the character wields, one in each hand: the one it strikes with first, then the other, which is the agile one of the two. In a stance that
+        // strikes with both ends of a long weapon, its haft is the other one. Empty for a character without two.
+        public static List<Weapon> GetMeleePair(PlayerCharacter Holder)
+        {
+            List<Weapon> ListPairedWeapon = new List<Weapon>();
+            Weapon StanceWeapon = GetSecondWeaponFromStance(Holder);
+            foreach (Weapon HeldWeapon in Holder.Combat.GetHeldWeapons())
+            {
+                if (HeldWeapon.WeaponType == Weapon.WeaponTypes.Melee && (StanceWeapon != null || HeldWeapon.HandType == Weapon.HandTypes.OneHand))
+                {
+                    ListPairedWeapon.Add(HeldWeapon);
+                }
+            }
+
+            if (StanceWeapon != null)
+            {
+                ListPairedWeapon.Add(StanceWeapon);
+            }
+
+            if (ListPairedWeapon.Count != 2)
+            {
+                ListPairedWeapon.Clear();
+                return ListPairedWeapon;
+            }
+
+            if (IsAgile(ListPairedWeapon[0]) && !IsAgile(ListPairedWeapon[1]))
+            {
+                ListPairedWeapon.Reverse();
+            }
+
+            return ListPairedWeapon;
+        }
+
+        // The part of the weapon it holds that the stance of the character makes a second weapon: the first no longer counts as held in both hands. Null without one.
+        public static Weapon GetSecondWeaponFromStance(PlayerCharacter Holder)
+        {
+            CombatStance Stance = Holder.Combat.GetActiveStance();
+            if (Stance == null)
+            {
+                return null;
+            }
+
+            return Stance.GetSecondWeapon(Holder);
+        }
+
+        private static bool IsAgile(Weapon HeldWeapon)
+        {
+            HeldWeapon.EnsureTraits();
+            return HeldWeapon.HasTraitNamed("Agile");
+        }
+
         public static void ChangeGrip(PlayerCharacter Holder, Weapon HeldWeapon, Weapon.HandTypes Grip)
         {
             SetGrip(Holder, HeldWeapon, Grip);
             SettleWornWeapons(Holder);
+            Holder.ActiveSpells.EndSpellsWithoutMeleePair();
         }
 
         // The hands of the character as it goes into a fight or enters the world.
@@ -120,6 +179,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             SettleWornWeapons(Holder);
+            Holder.ActiveSpells.EndSpellsWithoutMeleePair();
         }
 
         private static void SetGrip(PlayerCharacter Holder, Weapon HeldWeapon, Weapon.HandTypes Grip)

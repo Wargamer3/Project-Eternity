@@ -20,6 +20,7 @@
     <Compile Include="Dark Cloud 2 Import.cs" />
     <Compile Include="Dark Cloud 2 Import Editor.cs" />
     <Compile Include="Dark Cloud 2 Import Editor.Designer.cs" DependentUpon="Dark Cloud 2 Import Editor.cs" />
+    <Compile Include="Dark Cloud 2 Movie.cs" />
     <Compile Include="Dark Cloud 2 Party Member.cs" />
     <Compile Include="Dark Cloud 2 Sound Bank.cs" />
     <Compile Include="Dark Cloud Asset Copy.cs" />

@@ -629,7 +629,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private void ShowRiver(int Column, int Row)
         {
             string CellName = RiverNameStart + Column + "," + Row;
-            Floor.SetEditWalls(CellName, null);
+            Floor.SetEditWalls(CellName, null, Matrix.Identity);
             for (int C = 0; C < VillageRiver.CornerCount; ++C)
             {
                 Floor.RemoveEditPart(CellName + "," + C);
@@ -647,7 +647,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     VillagePlacedPart.GetAngle(ListPiece[C].PartTurn));
             }
 
-            Floor.SetEditWalls(CellName, River.GetWallMesh(Column, Row, RiverWallMargin));
+            Floor.SetEditWalls(CellName, River.GetWallMesh(Column, Row, RiverWallMargin), Matrix.Identity);
         }
 
         /// <summary>

@@ -1,0 +1,43 @@
+using System.Collections.Generic;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    /// <summary>
+    /// A Strike a spell has its user make, with the rules it follows. The skills of the spell tell it from the other Strikes of its user by the spell that makes it.
+    /// </summary>
+    public sealed class SpellStrike
+    {
+        public readonly ActiveSpell MakingSpell;
+        public readonly SpellStrikeRules Rules;
+        // The Strikes it is made together with. Null for one that counts on its own.
+        public readonly SpellStrikeGroup Group;
+        // The hits of the earlier Strikes of the spell, whose damage is combined with that of this one against the defenses of a creature they struck. Null for a Strike whose
+        // damage counts on its own.
+        public readonly List<StrikeContext> ListCombinedHit;
+        // The spell attack modifier of the cast, and the spellcasting attribute of its source, for a Strike rolled as a spell attack.
+        public readonly int SpellAttackBonus;
+        public readonly int SpellcastingModifier;
+        // The spell is a reaction to what triggered it.
+        public readonly bool IsReaction;
+
+        public SpellStrike(LifeSimSpellCastContext SpellCastContext, SpellStrikeRules Rules, SpellStrikeGroup Group)
+            : this(SpellCastContext, Rules, Group, null)
+        {
+        }
+
+        public SpellStrike(LifeSimSpellCastContext SpellCastContext, SpellStrikeRules Rules, SpellStrikeGroup Group, List<StrikeContext> ListCombinedHit)
+        {
+            this.Rules = Rules;
+            this.Group = Group;
+            this.ListCombinedHit = ListCombinedHit;
+            MakingSpell = SpellCastContext.LastingSpell;
+            IsReaction = SpellCastContext.Trigger != null;
+            if (Rules.UsesSpellAttack)
+            {
+                PlayerCharacter SpellUser = MakingSpell.SpellUser;
+                SpellAttackBonus = SpellCastContext.AttackBonus;
+                SpellcastingModifier = SpellUser.GetAttributeModifier(SpellUser.Combat.GetSpellcastingSource(SpellCastContext.SourceName).Attribute);
+            }
+        }
+    }
+}

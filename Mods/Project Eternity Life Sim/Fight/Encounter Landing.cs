@@ -37,13 +37,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Stage == Stages.TakeDamage)
             {
-                if (Landing.IsDamagePrevented)
+                int Damage = Landing.GetDamage();
+                if (Landing.IsDamagePrevented || Damage <= 0)
                 {
                     IsComplete = true;
                     return;
                 }
 
-                FallHurt = new EncounterHurt(Fight, new HurtEvent(Landing.Creature, null, Landing.Damage, false, 1, 1, true, false));
+                FallHurt = new EncounterHurt(Fight, new HurtEvent(Landing.Creature, null, Damage, false, 1, 1, true, false));
                 Stage = Stages.WaitForHurt;
             }
 
@@ -54,7 +55,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int DamageDealt = FallHurt.Hurt.DamageDealt;
-            if (DamageDealt > 0)
+            if (DamageDealt > 0 && Landing.LandsOnFeet)
+            {
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(Landing.Creature).AddText(" takes ").AddNumber(DamageDealt).AddText(" bludgeoning damage from the fall and lands on its feet."));
+            }
+            else if (DamageDealt > 0)
             {
                 Landing.Creature.Combat.Prone = true;
                 Fight.ReportOutcome(new CombatLogLine().AddCombatant(Landing.Creature).AddText(" takes ").AddNumber(DamageDealt).AddText(" bludgeoning damage from the fall and lands ")

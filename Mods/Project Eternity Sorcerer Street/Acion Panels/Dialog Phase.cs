@@ -215,7 +215,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 QuoteRevealed = RevealFrames >= ShownText.Length * RevealFramesPerCharacter;
             }
 
-            bool ComputerTurn = !Map.ListPlayer[Map.ActivePlayerIndex].IsPlayerControlled;
+            bool ComputerTurn = Map.ListPlayer[Map.ActivePlayerIndex].IsAIControlled();
             if (ClosesOnComputerTurn && ComputerTurn)
             {
                 if (ElapsedSeconds >= AIRevealTime)
@@ -353,7 +353,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Matrix SpeakerView = SorcererStreetGltf.Portrait(7f * Scale.Y, 150f * Scale.Y, 1540f * Scale.Y);
                 Matrix SpeakerProjection = SorcererStreetGltf.PortraitProjection(-1000f * Scale.Y, 1000f * Scale.Y);
-                SorcererStreetGltf.Draw(ActiveGltf, SpeakerView, SpeakerProjection, Matrix.CreateScale(1f, 1f, -1f));
+                SorcererStreetGltf.Draw(ActiveGltf, SpeakerView, SpeakerProjection, Matrix.Identity);
             }
             g.End();
             g.Begin();

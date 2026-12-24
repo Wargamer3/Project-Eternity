@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
@@ -50,10 +51,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ListEffect = _ListEffect
             };
             AISpellForecast OptionForecast = new AISpellForecast(Params.Map, SpellContext.SpellUser, 0);
-            long OptionGoldValue = OptionForecast.GetSkillValueForAI(OptionSkill, OptionSpellContext);
+            long OptionGoldValue = OptionForecast.GetSkillValueForAI(OptionSkill, OptionSpellContext, out _);
             if (_Turns > 0)
             {
                 return OptionGoldValue * _Turns;
+            }
+
+            if (_Scope == OpenEffectChoiceMenu.Scopes.OwnedCreaturesInRandomArea)
+            {
+                return OptionGoldValue / Math.Max(1, Params.Map.ListArea.Count);
             }
 
             return OptionGoldValue;
@@ -69,7 +75,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SorcererStreetAllCreaturesTargetType CreatureTarget = new SorcererStreetAllCreaturesTargetType(Params);
-            if (_Scope == OpenEffectChoiceMenu.Scopes.OwnedCreatures)
+            if (_Scope == OpenEffectChoiceMenu.Scopes.OwnedCreatures || _Scope == OpenEffectChoiceMenu.Scopes.OwnedCreaturesInRandomArea)
             {
                 CreatureTarget.CreatureType = SorcererStreetAllCreaturesTargetType.CreatureTypes.Own;
             }

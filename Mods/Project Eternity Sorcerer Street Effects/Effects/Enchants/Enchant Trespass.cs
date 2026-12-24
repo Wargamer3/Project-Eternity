@@ -61,7 +61,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewGainGoldEffect.Lifetime[0].LifetimeTypeValue = 2;
             NewGainGoldEffect.Value = "lapbonus";
 
-            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetOtherPlayerLapBonusRequirement(Params), NewGainGoldEffect, IconHolder.Icons.sprPlayerFairyLight);
+            Params.GlobalPlayerContext.ActivePlayer.Enchant = EnchantHelper.CreateEnchant(Name, new SorcererStreetOtherPlayerLapBonusRequirement(Params), NewGainGoldEffect, IconHolder.Icons.sprPlayerDreamTerrain);
             return "Trespass";
         }
 

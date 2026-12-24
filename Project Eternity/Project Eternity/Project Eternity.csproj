@@ -36,6 +36,7 @@
     <ProjectReference Include="..\..\External\FMOD\FMOD.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Bright Sky\Project Eternity Bright Sky.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Conquest Map\Project Eternity Conquest Map.csproj" />
+    <ProjectReference Include="..\..\Mods\Project Eternity Initial Reality XIII\Project Eternity Initial Reality XIII.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Life Sim\Project Eternity Life Sim.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Racing\Project Eternity Racing.csproj" />
     <ProjectReference Include="..\..\Mods\Project Eternity Sorcerer Street\Project Eternity Sorcerer Street.csproj" />

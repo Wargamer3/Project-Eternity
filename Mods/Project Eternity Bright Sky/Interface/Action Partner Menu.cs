@@ -44,7 +44,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// CalcTex: the board 512 left of the main frame, which MenuMainFrameModeSet(MENU_MAIN_FRAME_LEAVE_RIGHT) has stepped to its end (its
         /// lens at 860, its left 350 before it).
         /// </summary>
-        private const float FormX = 860f - 350f - 512f;
+        private const float FormX = 860f - LensShift;
+        private const float LensShift = 350f + 512f;
 
         /// <summary>
         /// MenuCharaChangeInit: FadeOutMenu(0x1E) before INI0 lets the keys in; the cancel's FadeOutMenu(40) before the menu closes, and the
@@ -191,6 +192,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int ChosenNumber;
 
         /// <summary>
+        /// Opened from the main menu, which it goes back to at once when nothing was chosen.
+        /// </summary>
+        public bool IsFromMenu;
+
+        /// <summary>
         /// The townsperson with the party, shown on the townsperson's face in place of the game's "???": its name and ability points, empty
         /// for none.
         /// </summary>
@@ -242,7 +248,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 BrightSky2Content.WindowPicture), ListLoadError);
             Window = new MessageWindow(Interface, WindowSheet);
             Messages = new MenuMessageBank(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.MenuMessageName, Interface.Font,
-                ListLoadError);
+                false, ListLoadError);
             IsOpen = false;
             ChosenNumber = -1;
             FadeInLeft = 0;
@@ -309,6 +315,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// the party hidden behind their backs, their gauges taken off (the OFFLIFE scripts) and the description window out of sight until the
         /// screen behind has faded (INI0).
         /// </summary>
+        /// <summary>
+        /// The page follows the main frame's lens, while it leaves to the right and while it comes back.
+        /// </summary>
+        public void SetLens(float LensX)
+        {
+            FormPosition.X = LensX - LensShift;
+        }
+
         public void Open(int ActiveNumber)
         {
             this.ActiveNumber = ActiveNumber;
@@ -580,6 +594,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (IsCancelPressed)
             {
+                if (IsFromMenu)
+                {
+                    IsOpen = false;
+                    return MenuResults.Closed;
+                }
+
                 if (ArrayLife[ActiveNumber] >= 1)
                 {
                     Step = MenuSteps.Closing;
@@ -878,9 +898,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Interface.BeginMenu(g, false, Rectangle.Empty);
             Interface.FillBox(g, 0, 0, BrightSky2Interface.ScreenWidth, BrightSky2Interface.MenuHeight, Color.Black);
+            g.End();
+            DrawPage(g);
+            DrawFront(g);
+        }
+
+        /// <summary>
+        /// The faces on their back alone.
+        /// </summary>
+        public void DrawPage(CustomSpriteBatch g)
+        {
+            Interface.BeginMenu(g, false, Rectangle.Empty);
             Painter.DrawForm(g, Layout.GetForm(FormName), FormPosition);
             g.End();
+        }
 
+        /// <summary>
+        /// The ring, the description and the questions over the faces.
+        /// </summary>
+        public void DrawFront(CustomSpriteBatch g)
+        {
             DrawRing(g);
 
             Interface.BeginMenu(g, false, Rectangle.Empty);

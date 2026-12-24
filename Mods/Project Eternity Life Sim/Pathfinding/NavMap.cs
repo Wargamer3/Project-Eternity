@@ -226,6 +226,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WorldStream.UpdateDroppedWeapons(this);
         }
 
+        // Null when the weapon doesn't lie in this chunk.
+        public DroppedWeapon GetDroppedWeapon(Weapon Weapon)
+        {
+            foreach (DroppedWeapon ActiveDrop in ListDroppedWeapon)
+            {
+                if (ActiveDrop.Weapon == Weapon)
+                {
+                    return ActiveDrop;
+                }
+            }
+
+            return null;
+        }
+
         // Takes the weapon off the ground when it lies in this chunk, as one of a spell that ends.
         public void RemoveDroppedWeapon(Weapon Weapon)
         {

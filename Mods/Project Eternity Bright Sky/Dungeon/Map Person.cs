@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public readonly int Number;
         private readonly string PackPath;
-        private readonly MapPersonPlace Place;
+        public readonly MapPersonPlace Place;
 
         /// <summary>
         /// NPC_INFO's shown and hidden frames: the people of one pack wear their helmet or not, and carry their own tool.

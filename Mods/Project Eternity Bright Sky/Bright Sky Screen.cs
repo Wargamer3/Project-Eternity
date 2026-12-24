@@ -8,6 +8,7 @@ using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Rendering;
 using ProjectEternity.Core.ControlHelper;
+using ProjectEternity.Core.Scene;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -16,7 +17,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// fills the weapon's ABS to level it up, and needs the key one monster carries to open the gate to the next floor.
     /// Past the last random floor waits the boss on its fixed map; defeating it clears the dungeon.
     /// </summary>
-    public class BrightSkyScreen : GameScreen, IDungeonEventHost
+    public class BrightSkyScreen : GameScreen, IDungeonEventHost, IEditedSceneWorld
     {
         private const float TickSeconds = 1f / DungeonPlayer.TicksPerSecond;
         private const int MaximumTicksPerUpdate = 4;
@@ -489,6 +490,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private string HeldWeaponModelName;
         private CharacterModel HeldWeaponModel;
         private readonly Dictionary<string, DungeonMapNpcTextures> DicMapNpcTexturesByPath;
+        private readonly List<DungeonEventCharacter> ListMotionPartCharacter;
+
+        /// <summary>
+        /// The texture animations of the towns' main character (CharaTexAnimeData): Toan blinks as he walks. Null when the import has no such cfg.
+        /// </summary>
+        private DungeonEventTextures PlayerTextures;
         private readonly Dictionary<string, ShadowMesh> DicShadowMeshByPath;
 
         /// <summary>
@@ -578,6 +585,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool IsLensFlareShown;
         private Vector2 LensFlarePlace;
         private DungeonShadows Shadows;
+
+        /// <summary>
+        /// Farther than any part of a town stands from the camera.
+        /// </summary>
+        private const float MapShadowReach = 100000f;
         private DungeonSoundPlayer SoundPlayer;
         private DungeonMusic Music;
         private DungeonMusicPlayer MusicPlayer;
@@ -935,6 +947,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private AllyNaming AllyNaming;
 
         /// <summary>
+        /// The scene of the scene editor shown in place of the running program's own, which waits until it is over.
+        /// </summary>
+        private EditedScene EditedScene;
+
+        /// <summary>
         /// Whether a game was started or loaded here: a new game then needs a screen of its own, with nothing of this one.
         /// </summary>
         private bool IsGameStarted;
@@ -1002,6 +1019,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HeldWeaponModelName = string.Empty;
             HeldWeaponModel = null;
             DicMapNpcTexturesByPath = new Dictionary<string, DungeonMapNpcTextures>();
+            ListMotionPartCharacter = new List<DungeonEventCharacter>();
+            PlayerTextures = null;
             DicShadowMeshByPath = new Dictionary<string, ShadowMesh>();
             DicMonsterPicturesByPath = new Dictionary<string, Dictionary<string, MonsterPicture>>();
             DicFloorModelByPath = new Dictionary<string, Animated3DModel>();
@@ -1268,6 +1287,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             ExitWindow = new DungeonExitWindow(Interface, ArrayTownSheet);
             AllyNaming = new AllyNaming();
+            EditedScene = new EditedScene(this);
             LoadBoard = new SaveBoardMenu(Interface);
             LoadBoard.LoadSheets(GraphicsDevice, ListLoadError);
             Options.Load();
@@ -2874,14 +2894,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void DrawShadows()
         {
-            // _DRAW_SHADOW(0): the program's scene has no map shadows.
-            if (EventScript != null && EventScript.IsRunning && EventScript.AreShadowsHidden)
+            // _DRAW_SHADOW(0): the program's scene has no shadows in a dungeon; a town's still has its characters' (EdDrawOffMapShadow).
+            bool IsTown = SceneMap != null;
+            if (!IsTown && EventScript != null && EventScript.IsRunning && EventScript.AreShadowsHidden)
+            {
+                return;
+            }
+
+            // shadow_on: no character casts one while the party talks in a town or a message shows (EdSystemMesCheck), but for a program's
+            // scene; an interior always has them.
+            if (IsTown && (Talk.IsOpen || MessageTicksLeft > 0) && !EventScript.IsRunning && !IsInInterior())
             {
                 return;
             }
 
             Shadows.Begin();
             Vector3 Direction = DungeonShadows.GetShadowDirection(Floor.PartSet.Lighting.ArrayLightDirection[0]);
+            if (IsTown)
+            {
+                Direction = DungeonShadows.GetTownDirection(GetDrawnLighting().ArrayLightDirection[0]);
+            }
+
             if (PlayerShadowModel != null && !Player.IsFirstPerson && !BoxScene.IsPlaying && !AtlaScene.IsPlaying && !IsPlayerStoodFor())
             {
                 Player.PoseShadowModel(PlayerShadowModel);
@@ -2903,21 +2936,91 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            // Draw_MainUnit's shadows: while a script runs, the six characters it loaded that have a SHADOW_MODEL, drawn with their shadows on.
-            if (EventScript != null && EventScript.IsRunning)
+            // Draw_MainUnit's shadows: while a script runs, the six characters it loaded that have a SHADOW_MODEL, drawn with their shadows on. An
+            // edited scene shows those lent to it in their place.
+            if (EditedScene.IsPlaying)
+            {
+                foreach (EditedSceneCharacter LentCharacter in EditedScene.LentCharacters)
+                {
+                    AddEventShadow(LentCharacter.Character, Direction);
+                }
+            }
+            else if (EventScript != null && EventScript.IsRunning)
             {
                 for (int C = 0; C < DungeonEventScript.CharacterCount; ++C)
                 {
-                    AddEventShadow(EventScript.GetLoadedCharacter(C), Direction);
+                    if (!EventScript.IsDrawnBeforeShadows(C))
+                    {
+                        AddEventShadow(EventScript.GetLoadedCharacter(C), Direction);
+                    }
+                }
+
+                // The town's main character casts its shadow by player_shadow_draw alone, hidden by _NPC_DRAW or not.
+                if (IsTown)
+                {
+                    AddCharacterShadow(EventScript.MainCharacter, Direction);
                 }
             }
-
-            if (Fishing.IsActive)
+            else if (Fishing.IsActive)
             {
                 AddEventShadow(Fishing.Angler.Character, Direction);
             }
 
-            Shadows.Draw(Camera.View, Camera.Projection);
+            if (Villagers != null)
+            {
+                foreach (GeoramaVillager ActiveSlot in Villagers.ArraySlot)
+                {
+                    if (ActiveSlot.IsNearCamera)
+                    {
+                        AddEventShadow(ActiveSlot.Character, Direction);
+                    }
+                }
+            }
+
+            if (IsTown)
+            {
+                Shadows.DrawTown(Camera.View, Camera.Projection);
+            }
+            else
+            {
+                Shadows.Draw(Camera.View, Camera.Projection);
+            }
+        }
+
+        /// <summary>
+        /// A town map's own shadows, its houses' and trees', drawn once the characters are, so that they fall on them too (EditLoop's
+        /// CEditGround::DrawShadow): the near parts', then the far ones', fainter; all of them faint and at once in the building mode.
+        /// </summary>
+        private void DrawMapShadows()
+        {
+            if (SceneMap == null || (EventScript.IsRunning && EventScript.AreShadowsHidden))
+            {
+                return;
+            }
+
+            Vector3 Direction = DungeonShadows.GetTownDirection(GetDrawnLighting().ArrayLightDirection[0]);
+            if (Floor.IsEditView)
+            {
+                DrawMapShadows(Direction, -MapShadowReach, MapShadowReach, DungeonPartSet.DefaultShadowFarShade);
+                return;
+            }
+
+            if (Floor.PartSet.ShadowLevel > 0)
+            {
+                DrawMapShadows(Direction, -MapShadowReach, Floor.PartSet.ShadowNear, Floor.PartSet.ShadowNearShade);
+            }
+
+            if (Floor.PartSet.ShadowLevel > 1)
+            {
+                DrawMapShadows(Direction, Floor.PartSet.ShadowNear, Floor.PartSet.ShadowFar, Floor.PartSet.ShadowFarShade);
+            }
+        }
+
+        private void DrawMapShadows(Vector3 Direction, float Near, float Far, int TakenShade)
+        {
+            Shadows.Begin();
+            Floor.AddPartShadows(Shadows, Camera.View, Direction, Near, Far);
+            Shadows.DrawMap(Camera.View, Camera.Projection, DungeonShadows.GetKeptColor(TakenShade));
         }
 
         /// <summary>
@@ -2933,16 +3036,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         private void AddEventShadow(DungeonEventCharacter ShadowCharacter, Vector3 Direction)
         {
-            if (ShadowCharacter == null || !ShadowCharacter.IsDrawn || !ShadowCharacter.IsShadowDrawn || ShadowCharacter.ActiveModel == null
-                || ShadowCharacter.ActiveDefinition.ShadowModelName.Length == 0)
+            if (ShadowCharacter != null && ShadowCharacter.IsDrawn)
+            {
+                AddCharacterShadow(ShadowCharacter, Direction);
+            }
+        }
+
+        private void AddCharacterShadow(DungeonEventCharacter ShadowCharacter, Vector3 Direction)
+        {
+            if (ShadowCharacter == null || !ShadowCharacter.IsShadowDrawn || ShadowCharacter.ActiveModel == null || ShadowCharacter.ShadowDefinition == null)
             {
                 return;
             }
 
             ShadowMesh EventShadowMesh;
-            CharacterModel EventShadowModel = GetEventShadowModel(ShadowCharacter.ActiveDefinition, out EventShadowMesh);
+            CharacterModel EventShadowModel = GetEventShadowModel(ShadowCharacter.ShadowDefinition, out EventShadowMesh);
             if (EventShadowModel == null)
             {
+                return;
+            }
+
+            if (ShadowCharacter.ShadowDefinition != ShadowCharacter.ActiveDefinition)
+            {
+                ShadowCharacter.Pose();
+                Shadows.AddBodyCaster(EventShadowMesh, ShadowCharacter.ActiveModel, ShadowCharacter.ShadowWorld,
+                    ShadowCharacter.Position.Y - DungeonEventCharacter.ShadowDrop, Direction);
                 return;
             }
 
@@ -3017,6 +3135,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             CloseTitle();
+            ReleasePlayerTextures();
+            if (EditedScene != null)
+            {
+                EditedScene.End();
+            }
+
             foreach (CharacterModel LoadedModel in DicModelByPath.Values)
             {
                 if (LoadedModel != null)
@@ -3203,8 +3327,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 EventScript.SetTalkMessages(File.ReadAllBytes(BrightSkyContent.DataPath + NewSceneMap.TalkMessagePath));
             }
 
-            EventScript.SetMainCharacterBase(DungeonSceneMap.MainCharacterPackPath, DungeonSceneMap.MainCharacterConfigName);
-            if (Dungeon.GetEventModel(DungeonSceneMap.MainCharacterPackPath, DungeonSceneMap.MainCharacterConfigName) == null)
+            LoadPlayerTextures();
+            EventScript.SetMainCharacterBase(DungeonSceneMap.MainCharacterPackPath, DungeonSceneMap.MainCharacterConfigName, PlayerTextures);
+            if (PlayerTextures == null)
             {
                 AddScriptWarning("No main character " + DungeonSceneMap.MainCharacterPackPath + " " + DungeonSceneMap.MainCharacterConfigName);
             }
@@ -4087,6 +4212,202 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     FollowMapJump();
                 }
             }
+            else
+            {
+                StartEditedScene(Program);
+            }
+        }
+
+        /// <summary>
+        /// Shows the scene editor's scene of the program just started, when there is one: the program holds until it is over.
+        /// </summary>
+        private void StartEditedScene(int Program)
+        {
+            string ScenePath = EditedScene.FindScene(GetEventScriptPath(), Program);
+            if (ScenePath.Length == 0)
+            {
+                return;
+            }
+
+            Dictionary<string, string> DicGivenName = new Dictionary<string, string>();
+            foreach (DungeonPartyMember ActiveMember in ArrayMember)
+            {
+                DicGivenName.Add(ActiveMember.Character.Name, ActiveMember.Name);
+            }
+
+            string SceneWarning = EditedScene.Start(ScenePath, GraphicsDevice, Content, DicGivenName);
+            if (SceneWarning.Length > 0)
+            {
+                AddScriptWarning(SceneWarning);
+                return;
+            }
+
+            Player.Sounds.ClearRequests();
+        }
+
+        /// <summary>
+        /// One tick of the scene editor's scene. Once it is over, the program does what it does to the game and goes on after its own scene.
+        /// </summary>
+        private void UpdateEditedScene()
+        {
+            int AnswerStep = 0;
+            if ((EventPadDownBits & DungeonEventScript.PadUp) != 0)
+            {
+                AnswerStep = -1;
+            }
+            else if ((EventPadDownBits & DungeonEventScript.PadDown) != 0)
+            {
+                AnswerStep = 1;
+            }
+
+            EditedScene.Update(TickSeconds, (EventPadDownBits & DungeonEventScript.PadConfirm) != 0, AnswerStep);
+            EventPadDownBits = 0;
+            if (EditedScene.IsFinished)
+            {
+                EditedScene.End();
+                EventScript.PassScene();
+                if (!EventScript.IsRunning)
+                {
+                    EndBoxEvent();
+                    if (EventScript.MapJump != DungeonEventScript.MapJumps.None)
+                    {
+                        FollowMapJump();
+                        return;
+                    }
+
+                    AfterTownProgram();
+                }
+            }
+
+            StepEventWorld();
+        }
+
+        /// <summary>
+        /// The game's own camera, for a scene that shows none.
+        /// </summary>
+        Matrix ICinematicWorld.View
+        {
+            get
+            {
+                return Camera.View;
+            }
+        }
+
+        Matrix ICinematicWorld.Projection
+        {
+            get
+            {
+                return Camera.Projection;
+            }
+        }
+
+        float ICinematicWorld.NearPlane
+        {
+            get
+            {
+                return Camera.ActiveNearPlane;
+            }
+        }
+
+        float ICinematicWorld.FarPlane
+        {
+            get
+            {
+                return DungeonCamera.FarPlane;
+            }
+        }
+
+        CinematicWorldCharacter ICinematicWorld.GetCharacter(string CharacterName)
+        {
+            return EditedScene.LendCharacter(CharacterName);
+        }
+
+        /// <summary>
+        /// The event character an edited scene names by its pack and cfg, with the motions of the cfgs named after them, as _LOAD_CHARA makes it.
+        /// </summary>
+        EditedSceneCharacter IEditedSceneWorld.CreateSceneCharacter(string WorldName)
+        {
+            DungeonEventCharacter NewCharacter = null;
+            int CopyIndex = WorldName.IndexOf(EditedSceneCharacter.CopySeparator);
+            if (CopyIndex >= 0)
+            {
+                WorldName = WorldName.Substring(0, CopyIndex);
+            }
+
+            Vector3 AddedLight = EditedSceneCharacter.TakeLight(ref WorldName);
+            if (WorldName.IndexOf(EditedSceneCharacter.ConfigSeparator) < 0)
+            {
+                CharacterModel ObjectModel = GetOptionalModel(EditedScene.ContentFolder + WorldName);
+                if (ObjectModel == null)
+                {
+                    return null;
+                }
+
+                NewCharacter = new DungeonEventCharacter(new DungeonEventModel(WorldName, string.Empty, WorldName), ObjectModel);
+                NewCharacter.AmbientOffset = AddedLight;
+                return new EditedSceneCharacter(NewCharacter);
+            }
+
+            foreach (string SetName in WorldName.Split(new string[] { EditedSceneCharacter.SetSeparator }, StringSplitOptions.None))
+            {
+                string[] ArrayPart = SetName.Split(EditedSceneCharacter.ConfigSeparator);
+                if (ArrayPart.Length != 2)
+                {
+                    return null;
+                }
+
+                DungeonEventModel Definition = Dungeon.GetEventModel(ArrayPart[0], ArrayPart[1]);
+                if (Definition == null)
+                {
+                    return null;
+                }
+
+                CharacterModel SetModel = GetEventModel(Definition.PackPath, Definition.ModelName);
+                if (SetModel == null)
+                {
+                    return null;
+                }
+
+                if (NewCharacter == null)
+                {
+                    NewCharacter = new DungeonEventCharacter(Definition, SetModel);
+                }
+                else
+                {
+                    NewCharacter.SetBaseMotions(Definition, SetModel);
+                }
+            }
+
+            NewCharacter.AmbientOffset = AddedLight;
+            return new EditedSceneCharacter(NewCharacter);
+        }
+
+        EditedScenePart IEditedSceneWorld.CreateScenePart(string WorldName)
+        {
+            int PartIndex;
+            List<string> ListObjectName = new List<string>();
+            if (!EditedScenePart.ReadName(WorldName, out PartIndex, ListObjectName))
+            {
+                return null;
+            }
+
+            DungeonMapPart ActivePart = Floor.GetMapPart(PartIndex);
+            if (ActivePart == null)
+            {
+                return null;
+            }
+
+            return new EditedScenePart(Floor, ActivePart, ListObjectName);
+        }
+
+        /// <summary>
+        /// The map under an edited scene, seen by the scene's camera.
+        /// </summary>
+        void ICinematicWorld.Draw(CustomSpriteBatch g, Matrix View, Matrix Projection, List<CinematicWorldCharacter> ListLentCharacter)
+        {
+            Camera.ShowScene(View, Projection);
+            EditedScene.PlaceCharacters(ListLentCharacter);
+            DrawWorld(g);
         }
 
         /// <summary>
@@ -4568,6 +4889,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void UpdateBoxEvent()
         {
+            if (EditedScene.IsPlaying)
+            {
+                UpdateEditedScene();
+                return;
+            }
+
             if (EventScript.IsAskingItem)
             {
                 UpdateEventItemWindow();
@@ -4651,6 +4978,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 AfterTownProgram();
             }
 
+            StepEventWorld();
+        }
+
+        /// <summary>
+        /// What goes on around an event script each tick: the villagers, the HUD, the ambience, the music and the sounds.
+        /// </summary>
+        private void StepEventWorld()
+        {
             if (Villagers != null)
             {
                 StepVillagerCharacters();
@@ -4876,16 +5211,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The path of the event script that runs: the scene map's, or the dungeon's.
+        /// </summary>
+        private string GetEventScriptPath()
+        {
+            if (SceneMap != null)
+            {
+                return SceneMap.EventScriptPath;
+            }
+
+            return Dungeon.EventScriptPath;
+        }
+
+        /// <summary>
         /// The external functions the script called that Bright Sky does not know, and its runtime error.
         /// </summary>
         private void ReportScriptWarnings()
         {
-            string ScriptPath = Dungeon.EventScriptPath;
-            if (SceneMap != null)
-            {
-                ScriptPath = SceneMap.EventScriptPath;
-            }
-
+            string ScriptPath = GetEventScriptPath();
             foreach (int UnknownFunction in EventScript.ListUnknownFunction)
             {
                 AddScriptWarning(ScriptPath + " calls external function " + UnknownFunction);
@@ -5308,11 +5651,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// EdLoadMainChara: the towns' main character is read again with each town, and blinks again if a scene had stopped it.
+        /// </summary>
+        private void LoadPlayerTextures()
+        {
+            ReleasePlayerTextures();
+            DungeonEventModel Definition = Dungeon.GetEventModel(DungeonSceneMap.MainCharacterPackPath, DungeonSceneMap.MainCharacterConfigName);
+            if (Definition != null)
+            {
+                PlayerTextures = new DungeonEventTextures(Definition);
+            }
+        }
+
+        private void ReleasePlayerTextures()
+        {
+            if (PlayerTextures != null)
+            {
+                PlayerTextures.Release();
+                PlayerTextures = null;
+            }
+        }
+
+        /// <summary>
+        /// EdDrawChara's TextureAnime on the player, while it stands for itself in a town. In a dungeon the game never calls it.
+        /// </summary>
+        private void StepPlayerTextures()
+        {
+            if (SceneMap != null && PlayerTextures != null && !Player.IsFirstPerson && !IsPlayerStoodFor())
+            {
+                PlayerTextures.Step();
+            }
+        }
+
+        /// <summary>
         /// Whether the event's main character or the angler is drawn in the player's place, or nobody.
         /// </summary>
         private bool IsPlayerStoodFor()
         {
-            return (EventScript != null && EventScript.IsRunning && EventScript.MainCharacter != null) || IsSceneOnlyMap() || Fishing.IsActive;
+            return (EventScript != null && EventScript.IsRunning && EventScript.MainCharacter != null) || IsSceneOnlyMap() || Fishing.IsActive || EditedScene.IsPlaying;
         }
 
         public void SetClock(float Hour)
@@ -5742,6 +6118,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Player.PoseScene(0, EventPlayerSeconds);
             EventPadDownBits = 0;
             ShownPlayerMotionSerial = 0;
+            StartEditedScene(Program);
         }
 
         /// <summary>
@@ -6043,10 +6420,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// The lights the map and the characters take: the running script's (_SET_LIGHT, _SET_AMBIENT) once it set them, the map's otherwise.
-        /// A dungeon's floors only know their own: DngMainDraw has no lighting_override.
+        /// A dungeon's floors only know their own: DngMainDraw has no lighting_override. An edited scene sets its own in place of the script's.
         /// </summary>
         private DungeonLighting GetDrawnLighting()
         {
+            if (EditedScene.IsPlaying)
+            {
+                return EditedScene.GetLighting(Floor.PartSet.Lighting);
+            }
+
             if (SceneMap != null && EventScript.IsRunning && EventScript.HasLighting)
             {
                 return EventScript.Lighting;
@@ -6549,6 +6931,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void LoadMotionParts()
         {
+            foreach (DungeonEventCharacter LeftCharacter in ListMotionPartCharacter)
+            {
+                LeftCharacter.ReleaseTextures();
+            }
+
+            ListMotionPartCharacter.Clear();
             foreach (DungeonMotionPart ActivePart in Floor.PartSet.ListMotionPart)
             {
                 string PackPath = ActivePart.CharacterFile;
@@ -6577,6 +6965,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 NewCharacter.Scale = ActivePart.Scale;
                 NewCharacter.IsShadowDrawn = false;
                 ActivePart.Character = NewCharacter;
+                ListMotionPartCharacter.Add(NewCharacter);
             }
         }
 
@@ -6690,9 +7079,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return Difference.X * Difference.X + Difference.Z * Difference.Z <= DungeonFloor.DrawDistance * DungeonFloor.DrawDistance;
         }
 
+        /// <summary>
+        /// Whether the scene under way leaves the map out: the edited scene in place of the script's.
+        /// </summary>
+        private bool IsSceneMapHidden()
+        {
+            if (EditedScene.IsPlaying)
+            {
+                return EditedScene.IsMapHidden;
+            }
+
+            return EventScript.IsRunning && EventScript.IsBackgroundHidden;
+        }
+
         private void DrawMapNpcs()
         {
-            if (!EventScript.IsRunning || !EventScript.IsBackgroundHidden)
+            if (!IsSceneMapHidden())
             {
                 foreach (DungeonMotionPart ActivePart in Floor.PartSet.ListMotionPart)
                 {
@@ -7289,7 +7691,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DungeonEventCharacter NewCharacter = new DungeonEventCharacter(Definition, GetEventModel(Definition.PackPath, Definition.ModelName));
-            NewCharacter.IsShadowDrawn = false;
             NewCharacter.SetMotion(GeoramaVillager.StandMotion, false, false);
             return NewCharacter;
         }
@@ -7299,8 +7700,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void StepVillagerCharacters()
         {
-            foreach (GeoramaVillager ActiveSlot in Villagers.ArraySlot)
+            for (int S = 0; S < Villagers.ArraySlot.Length; ++S)
             {
+                GeoramaVillager ActiveSlot = Villagers.ArraySlot[S];
                 DungeonEventCharacter ActiveCharacter = ActiveSlot.Character;
                 if (ActiveCharacter == null)
                 {
@@ -7311,7 +7713,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ActiveCharacter.Rotation = new Vector3(0f, ActiveSlot.Turn, 0f);
                 ActiveCharacter.SetMotion(ActiveSlot.Motion, false, false);
                 ActiveCharacter.AmbientAlpha = ActiveSlot.Alpha;
-                ActiveCharacter.IsDrawn = ActiveSlot.IsDrawEnabled && ActiveSlot.IsDrawn;
+                ActiveCharacter.IsDrawn = ActiveSlot.IsDrawEnabled && ActiveSlot.IsDrawn && !EditedScene.IsVillagerHidden(S);
                 ActiveCharacter.Step();
                 ActiveCharacter.StepCloths(null);
             }
@@ -7808,7 +8210,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 EventScript.SetTalkMessages(File.ReadAllBytes(BrightSkyContent.DataPath + InteriorMap.TalkMessagePath));
             }
 
-            EventScript.SetMainCharacterBase(DungeonSceneMap.MainCharacterPackPath, DungeonSceneMap.MainCharacterConfigName);
+            EventScript.SetMainCharacterBase(DungeonSceneMap.MainCharacterPackPath, DungeonSceneMap.MainCharacterConfigName, PlayerTextures);
             Floor = new DungeonFloor(GraphicsDevice, Content, InteriorMap, DicFloorModelByPath, MapTextures);
             foreach (string MissingModelPath in Floor.ListMissingModelPath)
             {
@@ -9694,6 +10096,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StepTownWind();
             StepGame(IsAttackPressed);
             StepPlayerCloths();
+            StepPlayerTextures();
         }
 
         private void StepGame(bool IsAttackPressed)
@@ -9706,7 +10109,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             SpinTime += TickSeconds;
             EventMarkerPhase += EventMarkerPhaseStep;
-            if (EventScript != null)
+            if (EventScript != null && !EditedScene.IsPlaying)
             {
                 EventScript.UpdateFade();
             }
@@ -11816,12 +12219,52 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ActiveShop.RenderBubble(GraphicsDevice);
             }
 
+            Camera.SetNearPlane(GetNearPlane());
             FireEffect.CreateFlame(GraphicsDevice);
             HeatShimmer.BeginScene(GraphicsDevice);
+            if (EditedScene.IsPlaying)
+            {
+                // The scene draws the world with its camera, then its own characters over the depth the world left.
+                g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                EditedScene.Draw(g);
+                g.End();
+            }
+            else
+            {
+                DrawWorld(g);
+            }
+
+            HeatShimmer.EndScene(GraphicsDevice);
+            DrawInterface(g);
+        }
+
+        /// <summary>
+        /// The depth nearer than which nothing is drawn, which the game sets on the floors, in the towns and from the character's eyes there.
+        /// </summary>
+        private float GetNearPlane()
+        {
+            if (SceneMap == null)
+            {
+                return DungeonCamera.NearPlane;
+            }
+
+            if (Player.IsFirstPerson && !EventScript.IsRunning && !EditedScene.IsPlaying)
+            {
+                return DungeonCamera.TownEyeNearPlane;
+            }
+
+            return DungeonCamera.TownNearPlane;
+        }
+
+        /// <summary>
+        /// The map and what stands on it, seen by the camera, into the target the device draws into.
+        /// </summary>
+        private void DrawWorld(CustomSpriteBatch g)
+        {
             // _DRAW_BACK: a scene can leave the map out and clear the screen with a colour of its own, as the white before the Ice Queen.
-            bool IsMapHidden = EventScript.IsRunning && EventScript.IsBackgroundHidden;
+            bool IsMapHidden = IsSceneMapHidden();
             Color BackgroundColor = Floor.PartSet.BackgroundColor;
-            if (IsMapHidden && EventScript.HasBackgroundColor)
+            if (IsMapHidden && EventScript.HasBackgroundColor && !EditedScene.IsPlaying)
             {
                 BackgroundColor = EventScript.BackgroundColor;
             }
@@ -11861,7 +12304,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Floor.PartSet.ApplyFog(ModelEffect, true);
             // DrawMapCalc around what the camera looks at: a script's camera, such as the tram's in its tunnel, takes the parts with it.
             Vector3 MapViewCenter = Camera.Target;
-            if (EventScript.IsRunning && EventScript.HasCamera)
+            if (EditedScene.IsPlaying)
+            {
+                MapViewCenter = EditedScene.CameraLookAt;
+            }
+            else if (EventScript.IsRunning && EventScript.HasCamera)
             {
                 MapViewCenter = EventScript.CameraLookAt;
             }
@@ -11905,6 +12352,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 // DrawWaterSurface: a town's water over its map and under its characters, showing the picture drawn so far.
                 if (Floor.ListWaterSurface.Count > 0)
                 {
+                    foreach (DungeonWaterSurface ActiveWater in Floor.ListWaterSurface)
+                    {
+                        ActiveWater.IsHiddenByScene = EditedScene.IsWaterHidden(ActiveWater.SurfaceIndex);
+                    }
+
                     Matrix Eye = Matrix.Invert(Camera.View);
                     Floor.DrawWater(GraphicsDevice, Camera.View, Camera.Projection, Eye.Translation, Eye.Forward, HeatShimmer.CopyScene(GraphicsDevice));
                 }
@@ -11937,12 +12389,33 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             TrapCircles.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.Position);
 
-            EventScript.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+            // The shadows fall on the map alone: the characters are drawn over them, but those a town's program puts before.
+            if (!EditedScene.IsPlaying)
+            {
+                EventScript.DrawBeforeShadows(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+            }
+
+            DrawShadows();
+            if (EditedScene.IsPlaying)
+            {
+                foreach (EditedSceneCharacter LentCharacter in EditedScene.LentCharacters)
+                {
+                    LentCharacter.Character.PrepareTextures(GraphicsDevice);
+                    LentCharacter.Character.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+                }
+            }
+            else
+            {
+                EventScript.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, GetDrawnLighting());
+            }
+
             DrawAngler();
             DrawMapNpcs();
             DrawVillagers();
-            DrawStandInWeapon();
-            DrawShadows();
+            if (!EditedScene.IsPlaying)
+            {
+                DrawStandInWeapon();
+            }
 
             bool IsSceneHiding = IsSceneHidingMonsters;
             foreach (DungeonMonster ActiveMonster in ViewLevel.ListAwakeMonster)
@@ -12009,7 +12482,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             PlayerModel.SetLighting(FloorLighting, PlayerAmbient, Player.World);
             if (!Player.IsFirstPerson && !IsPlayerStoodFor())
             {
+                if (SceneMap != null && PlayerTextures != null)
+                {
+                    PlayerModel.SetMaterialTextures(PlayerTextures.GetTextures(GraphicsDevice, PlayerModel.ArrayMaterialName));
+                }
+
                 PlayerModel.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, Player.World, PlayerOpacity);
+                PlayerModel.SetMaterialTextures(null);
             }
 
             KeyScene.Draw(GraphicsDevice, LastGameTime, ModelEffect, Camera.View, Camera.Projection, FloorLighting, PlayerModel, Player.World);
@@ -12025,6 +12504,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             DrawHand(FloorLighting, PlayerAmbient, PlayerOpacity);
+            if (!IsMapHidden)
+            {
+                DrawMapShadows();
+            }
+
             Floor.PartSet.ApplyFog(ModelEffect, false);
 
             if (!IsSceneHiding)
@@ -12074,8 +12558,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             DrawHitPointMarks();
             MeasureLensFlare(IsMapHidden);
-            HeatShimmer.EndScene(GraphicsDevice);
+        }
 
+        /// <summary>
+        /// The menus, the HUD and the windows over the world. The batch is begun here.
+        /// </summary>
+        private void DrawInterface(CustomSpriteBatch g)
+        {
             g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
             if (MenuBar.IsOpen)
             {
@@ -12124,6 +12613,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Menu.DrawEffectFront(g);
                 }
 
+                return;
+            }
+
+            if (EditedScene.IsPlaying)
+            {
+                DrawHudText(g);
                 return;
             }
 
@@ -12403,7 +12898,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void DrawBackSprites(CustomSpriteBatch g)
         {
-            if (!EventScript.IsRunning || EventScript.ListBackSprite.Count == 0)
+            if (!EventScript.IsRunning || EventScript.ListBackSprite.Count == 0 || EditedScene.IsPlaying)
             {
                 return;
             }

@@ -251,12 +251,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool Lead = Who != null && Who == Party.Lead();
             if (Cell.Role == DungeonRole.StairUp && Floor.Index == 0 && Floor.EntryLeaves)
             {
-                LeaveDungeon(Id);
-                if (Lead)
-                {
-                    BringFollowers(Id, FloorIndex, -1, 0, 0);
-                }
-
+                LeaveWithParty(Id);
                 return true;
             }
 
@@ -728,6 +723,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Who.Animation.BodySprings.Pose(Who.Animation.BodyModel);
                 }
+
+                Who.Animation.PoseFace(Convert.ToSingle(Time.ElapsedGameTime.TotalSeconds));
             }
         }
 
@@ -944,6 +941,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return null;
+        }
+
+        // Takes a member out of the dungeon, with the followers on its floor when it leads the party.
+        public void LeaveWithParty(string Id)
+        {
+            int FloorIndex = FloorOf[Id];
+            LeaveDungeon(Id);
+            PartyMember LeavingMember = Party.Find(Id);
+            if (LeavingMember != null && LeavingMember == Party.Lead())
+            {
+                BringFollowers(Id, FloorIndex, -1, 0, 0);
+            }
         }
 
         void BringFollowers(string LeadId, int FromFloor, int ToFloor, int X, int Y)

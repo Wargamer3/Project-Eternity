@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string ResistancesRoll = "Resistances";
         // The AC against ranged attacks that deal physical damage, as a cloak of wind that turns arrows aside.
         public const string PhysicalRangedArmorRoll = "Physical Ranged AC";
+        public const string RangedCoverRoll = "Ranged Cover";
         public const string HardnessRoll = "Hardness";
 
         private readonly PlayerCharacter Character;
@@ -28,6 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The bonuses, penalties and temporary Hit Points spells give the character for a time.
         private readonly List<TimedModifier> ListTimedModifier;
         private readonly List<TimedHitPoints> ListTimedHitPoints;
+        // The casts of other creatures it shares for a time. Those of its master come on top (GetCastShares).
+        private readonly List<CastShare> ListCastShare;
         // The spells whose effects the character gets, cast by itself or by another creature.
         private readonly List<ActiveSpell> ListAffectingSpell;
         // The spell that summoned the character, which ends when it is reduced to 0 Hit Points. Null for a creature that was not summoned.
@@ -41,6 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListTimedResistance = new List<TimedResistance>();
             ListTimedModifier = new List<TimedModifier>();
             ListTimedHitPoints = new List<TimedHitPoints>();
+            ListCastShare = new List<CastShare>();
             ListAffectingSpell = new List<ActiveSpell>();
         }
 
@@ -65,12 +69,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            List<PlayerCharacter> ListTransformedCreature = new List<PlayerCharacter>();
+            List<CharacterAncestry.CharacterSizes> ListPreviousSize = new List<CharacterAncestry.CharacterSizes>();
+            if (AddedSpell.IsPolymorph())
+            {
+                foreach (PlayerCharacter AffectedCreature in AddedSpell.ListAffected)
+                {
+                    ListTransformedCreature.Add(AffectedCreature);
+                    ListPreviousSize.Add(AffectedCreature.CreatureSize.GetSize());
+                }
+            }
+
             ListCastSpell.Add(AddedSpell);
             foreach (PlayerCharacter AffectedCreature in AddedSpell.ListAffected)
             {
                 StartAffecting(AddedSpell, AffectedCreature);
             }
 
+            SpellGrowth.OfferGrowth(ListTransformedCreature, ListPreviousSize);
+
+            RefreshSpellUser(AddedSpell);
             // A spell that grants an action gives its user the capability that casts it while it lasts (PlayerCharacter.GetEncounterCapabilities).
             if (AddedSpell.GrantedCapabilityPath.Length > 0)
             {
@@ -136,11 +154,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RefreshAffectedCreature(OwnSpell, SparedCreature);
         }
 
-        // The skills of the spell act on the creature as the spell ends for it, in an encounter.
+        // The skills of the spell act on the creature as the spell ends for it, in an encounter. They still act on the user of the spell once it falls, as the rest a rage
+        // asks for.
         private static void ApplyEndMoment(ActiveSpell EndedSpell, PlayerCharacter AffectedCreature)
         {
             OverworldEncounter Encounter = AffectedCreature.Combat.CombatEncounter;
-            if (EndedSpell.ActsOnEnd && Encounter != null && AffectedCreature.CurrentHP > 0)
+            if (EndedSpell.ActsOnEnd && Encounter != null && (AffectedCreature.CurrentHP > 0 || AffectedCreature == EndedSpell.SpellUser))
             {
                 EndedSpell.SourceCastableSpell.ApplyMoment(Encounter.Fight, EndedSpell, AffectedCreature, LifeSimRequirement.SpellEndRequirementName, true);
             }
@@ -195,6 +214,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 AffectedCreature.BattleForm.Start(AffectingSpell);
             }
+            if (AffectingSpell.AttackTraitPath.Length > 0)
+            {
+                AffectedCreature.UnarmedAttacks.AddTraitToSpellAttacks(AffectingSpell.AttackTraitSpellPath, AffectingSpell.AttackTraitPath);
+            }
+
+            if (AffectingSpell.AddsTemporaryHitPoints)
+            {
+                AffectingSpell.KeptTemporaryHitPoints = AffectedCreature.Combat.TempHP;
+                AffectingSpell.TemporaryHitPoints += AffectedCreature.Combat.TempHP;
+            }
+
             if (AffectingSpell.TemporaryHitPoints > AffectedCreature.Combat.TempHP)
             {
                 AffectedCreature.Combat.SetTemporaryHitPoints(AffectingSpell.TemporaryHitPoints, false);
@@ -278,6 +308,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ActiveHitPoints.Clock.CountOnTurnsOf(Character);
             }
+
+            foreach (CastShare ActiveShare in ListCastShare)
+            {
+                ActiveShare.Clock.CountOnTurnsOf(Character);
+            }
         }
 
         // The character prepares for the day: the spells it cast that last until then end.
@@ -300,9 +335,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Ends a spell the character cast for every creature it affects.
+        // Ends a spell the character cast for every creature it affects. Those tied to it end first, so what they added goes before what they added it to.
         private void End(ActiveSpell EndedSpell)
         {
+            EndSpellsTiedTo(EndedSpell);
             foreach (PlayerCharacter AffectedCreature in new List<PlayerCharacter>(EndedSpell.ListAffected))
             {
                 ApplyEndMoment(EndedSpell, AffectedCreature);
@@ -324,6 +360,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StopAffecting(EndedSpell, AffectedCreature);
             }
 
+            RefreshSpellUser(EndedSpell);
             foreach (PlayerCharacter ConditionBearer in EndedSpell.ListConditionBearer)
             {
                 ReleaseSpellConditions(ConditionBearer, EndedSpell);
@@ -340,6 +377,70 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             EndedSpell.ListSummoned.Clear();
             ReleaseHeldBack(EndedSpell);
+        }
+
+        // Ends the spells and actions of the character that last only as long as the ended one, as those of its rage.
+        private void EndSpellsTiedTo(ActiveSpell EndedSpell)
+        {
+            foreach (ActiveSpell TiedSpell in new List<ActiveSpell>(ListCastSpell))
+            {
+                bool IsTied = string.Equals(TiedSpell.EndsWithSpellPath, EndedSpell.CastSpell.RelativePath, StringComparison.OrdinalIgnoreCase);
+                if (IsTied && ListCastSpell.Contains(TiedSpell))
+                {
+                    End(TiedSpell);
+                }
+            }
+        }
+
+        // The spells that help the character only while it is badly hurt end for it once it has more Hit Points than that.
+        public void EndSpellsAboveHitPoints()
+        {
+            foreach (ActiveSpell AffectingSpell in new List<ActiveSpell>(ListAffectingSpell))
+            {
+                bool IsAbove = AffectingSpell.MaximumHitPointsPercent > 0 && Character.CurrentHP * 100 > Character.MaxHP * AffectingSpell.MaximumHitPointsPercent;
+                if (IsAbove && ListAffectingSpell.Contains(AffectingSpell))
+                {
+                    AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
+                }
+            }
+        }
+
+        // What the character does with a weapon in each hand, as a parry, ends once it no longer holds both.
+        public void EndSpellsWithoutMeleePair()
+        {
+            foreach (ActiveSpell OwnSpell in new List<ActiveSpell>(ListCastSpell))
+            {
+                if (OwnSpell.NeedsMeleePair && !WeaponGrip.HoldsMeleePair(Character) && ListCastSpell.Contains(OwnSpell))
+                {
+                    End(OwnSpell);
+                }
+            }
+        }
+
+        // True when a spell keeps the condition from forbidding any action to the character.
+        public bool LiftsRestrictionsOf(string ConditionName)
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (string.Equals(AffectingSpell.LiftedConditionName, ConditionName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // How far the spells on the character make each of its melee attacks reach at least. 0 without one.
+        public int GetMinimumReachFeet()
+        {
+            int MinimumReachFeet = 0;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                MinimumReachFeet = Math.Max(MinimumReachFeet, AffectingSpell.MinimumReachFeet);
+            }
+
+            return MinimumReachFeet;
         }
 
         // What the spell held back until it ended comes now: the consequence of a delayed attack plays, and a weapon kept aside falls at the spell user's feet.
@@ -393,6 +494,141 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Combat.SetTemporaryHitPoints(AddedHitPoints.Amount, false);
         }
 
+        // A share of the same casts replaces the one the character has.
+        public void AddCastShare(CastShare AddedShare)
+        {
+            for (int S = ListCastShare.Count - 1; S >= 0; S--)
+            {
+                if (ListCastShare[S].CastUser == AddedShare.CastUser && ListCastShare[S].SpellPath == AddedShare.SpellPath)
+                {
+                    ListCastShare.RemoveAt(S);
+                }
+            }
+
+            ListCastShare.Add(AddedShare);
+        }
+
+        public void RemoveCastShare(CastShare RemovedShare)
+        {
+            ListCastShare.Remove(RemovedShare);
+        }
+
+        // The casts of other creatures that count as its own: those shared with it for a time, then those its master shares with its companion.
+        public List<CastShare> GetCastShares()
+        {
+            List<CastShare> ListActiveShare = new List<CastShare>(ListCastShare);
+            PlayerCharacter Master = Character.Combat.Owner;
+            if (Master != null)
+            {
+                foreach (CompanionCastShare MasterShare in Master.Combat.ListCompanionCastShare)
+                {
+                    if (MasterShare.IsFor(Character))
+                    {
+                        ListActiveShare.Add(new CastShare(Master, MasterShare.SpellPath, MasterShare.TraitPaths, null, null));
+                    }
+                }
+            }
+
+            return ListActiveShare;
+        }
+
+        // True when a lasting spell of another creature counts as one of the character's own.
+        public bool SharesCast(ActiveSpell LastingSpell)
+        {
+            foreach (CastShare ActiveShare in GetCastShares())
+            {
+                if (ActiveShare.Includes(LastingSpell))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The traits other creatures share with the character while the casts they come with last, each once.
+        public List<Trait> GetSharedTraits()
+        {
+            List<Trait> ListSharedTrait = new List<Trait>();
+            foreach (CastShare ActiveShare in GetCastShares())
+            {
+                if (ActiveShare.CastUser.ActiveSpells.GetLastingCasts(ActiveShare.SpellPath).Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (Trait SharedTrait in ActiveShare.GetTraits())
+                {
+                    if (!ListSharedTrait.Contains(SharedTrait))
+                    {
+                        ListSharedTrait.Add(SharedTrait);
+                    }
+                }
+            }
+
+            return ListSharedTrait;
+        }
+
+        public bool HasSharedTrait(string TraitPath)
+        {
+            foreach (Trait SharedTrait in GetSharedTraits())
+            {
+                if (string.Equals(SharedTrait.AssetPath, TraitPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The lasting casts of the spell or action at the path the character made, or shares.
+        public List<ActiveSpell> GetLastingCasts(string SpellPath)
+        {
+            List<ActiveSpell> ListLastingCast = new List<ActiveSpell>();
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (string.Equals(OwnSpell.CastSpell.RelativePath, SpellPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    ListLastingCast.Add(OwnSpell);
+                }
+            }
+
+            foreach (CastShare ActiveShare in GetCastShares())
+            {
+                foreach (ActiveSpell SharedSpell in ActiveShare.CastUser.ActiveSpells.GetCastSpells())
+                {
+                    if (string.Equals(ActiveShare.SpellPath, SpellPath, StringComparison.OrdinalIgnoreCase) && ActiveShare.Includes(SharedSpell))
+                    {
+                        ListLastingCast.Add(SharedSpell);
+                    }
+                }
+            }
+
+            return ListLastingCast;
+        }
+
+        // The traits lasting spells of the character give it instead of others. ActingSpell: one being cast, or weighed, which takes the place of the casts of the same spell.
+        // Null for none.
+        public List<SpellTraitSwap> GetTraitSwaps(ActiveSpell ActingSpell)
+        {
+            List<SpellTraitSwap> ListTraitSwap = new List<SpellTraitSwap>();
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.TraitSwap != null && (ActingSpell == null || OwnSpell.CastSpell.RelativePath != ActingSpell.CastSpell.RelativePath))
+                {
+                    ListTraitSwap.Add(OwnSpell.TraitSwap);
+                }
+            }
+
+            if (ActingSpell != null && ActingSpell.SpellUser == Character && ActingSpell.TraitSwap != null)
+            {
+                ListTraitSwap.Add(ActingSpell.TraitSwap);
+            }
+
+            return ListTraitSwap;
+        }
+
         // At the start or the end of a creature's turn, what spells gave the character until then ends, as do the marks of the spells it cast.
         public void EndTimedEffects(PlayerCharacter TurnCreature, bool AtTurnStart)
         {
@@ -420,6 +656,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            for (int S = ListCastShare.Count - 1; S >= 0; S--)
+            {
+                if (ListCastShare[S].Clock.AdvanceTurn(TurnCreature, AtTurnStart))
+                {
+                    ListCastShare.RemoveAt(S);
+                }
+            }
+
             foreach (ActiveSpell OwnSpell in ListCastSpell)
             {
                 OwnSpell.EndTimedMarks(TurnCreature, AtTurnStart);
@@ -429,7 +673,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True while something spells gave the character counts turns, which the rounds of the world stand for outside a fight.
         public bool HasTimedEffects()
         {
-            if (ListTimedResistance.Count > 0 || ListTimedModifier.Count > 0 || ListTimedHitPoints.Count > 0)
+            if (ListTimedResistance.Count > 0 || ListTimedModifier.Count > 0 || ListTimedHitPoints.Count > 0 || ListCastShare.Count > 0)
             {
                 return true;
             }
@@ -445,7 +689,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // The timed bonuses, penalties and temporary Hit Points that end with the spell go away.
+        // The timed bonuses, penalties, temporary Hit Points and shares that end with the spell go away.
         private void EndTimedEffectsOf(ActiveSpell EndedSpell)
         {
             for (int M = ListTimedModifier.Count - 1; M >= 0; M--)
@@ -461,6 +705,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ListTimedHitPoints[H].EndingSpell == EndedSpell)
                 {
                     LoseTimedHitPoints(H);
+                }
+            }
+
+            for (int S = ListCastShare.Count - 1; S >= 0; S--)
+            {
+                if (ListCastShare[S].EndingSpell == EndedSpell)
+                {
+                    ListCastShare.RemoveAt(S);
                 }
             }
         }
@@ -572,9 +824,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The spells that affect the character act on its Strike at one of the moments of the Strike, as its feats do.
+        // The spells that affect the character act on its Strike at one of the moments of the Strike, as its feats do, and so does the spell that has it make the Strike,
+        // even one that doesn't last.
         public void PlayStrikeMoment(Skirmish Fight, PlayerCharacter Target, StrikeRoll Roll, string MomentRequirementName)
         {
+            ActiveSpell MakingSpell = Roll.MakingSpell;
+            if (MakingSpell != null && MakingSpell.ActsOnTargetStrikes && !ListAffectingSpell.Contains(MakingSpell))
+            {
+                MakingSpell.SourceCastableSpell.PlayStrikeMoment(Fight, MakingSpell, Target, Roll, MomentRequirementName);
+            }
+
             foreach (ActiveSpell AffectingSpell in new List<ActiveSpell>(ListAffectingSpell))
             {
                 // One of the spells can end another, or itself once it did what it does.
@@ -583,6 +842,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     AffectingSpell.SourceCastableSpell.PlayStrikeMoment(Fight, AffectingSpell, Target, Roll, MomentRequirementName);
                 }
             }
+        }
+
+        // True when a spell lays bare what conceals the character: attacks against it ignore its concealment, as while a trail of light follows it.
+        public bool NegatesConcealment()
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.NegatesConcealment)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // How many degrees lower the spells on the character have its cover count against attacks.
+        public int GetCoverDegreesRemoved()
+        {
+            int DegreesRemoved = 0;
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                DegreesRemoved = Math.Max(DegreesRemoved, AffectingSpell.CoverDegreesRemoved);
+            }
+
+            return DegreesRemoved;
         }
 
         // True when a spell of the same name already acts on the character's Strikes with the weapon.
@@ -826,7 +1111,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
-        // The spells that affect the character add their passive bonuses to those of its traits and feats.
+        // The spells that affect the character add their passive bonuses to those of its traits and feats, and those it cast what they give their user.
         public void ApplyPassiveBonuses()
         {
             Character.UnarmedAttacks.ReplaceFist();
@@ -836,6 +1121,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     AffectingSpell.SourceCastableSpell.ApplyPassiveBonuses(AffectingSpell, Character);
                 }
+            }
+
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.ChangesUserPassiveBonuses)
+                {
+                    OwnSpell.SourceCastableSpell.ApplyUserPassiveBonuses(OwnSpell);
+                }
+            }
+        }
+
+        // The traits the spells that affect the character give a spell it casts.
+        public void AddCastTraits(List<string> ListSpellTraitPath)
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                foreach (ActiveSpellCastTrait CastTrait in AffectingSpell.ListCastTrait)
+                {
+                    CastTrait.AddTo(ListSpellTraitPath);
+                }
+            }
+        }
+
+        // Once a spell the character cast starts or ends, the bonuses of the character are worked out again if the spell gives it some.
+        private void RefreshSpellUser(ActiveSpell ChangedSpell)
+        {
+            if (ChangedSpell.ChangesUserPassiveBonuses)
+            {
+                Character.RefreshPassiveBonuses();
             }
         }
 
@@ -851,6 +1165,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ChangedSpell.GivesSize)
             {
                 AffectedCreature.Animation.RefreshBodySize();
+            }
+        }
+
+        // The spells the character cast that still last know what it casts next, spells and actions alike.
+        public void NoteUserCast(Spell CastSpell)
+        {
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                OwnSpell.ListUserCastPath.Add(CastSpell.RelativePath);
             }
         }
 
@@ -915,6 +1238,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Ends every lasting spell of that path the character cast, as a rage it spends.
+        public void EndOwnSpells(string SpellPath)
+        {
+            foreach (ActiveSpell OwnSpell in new List<ActiveSpell>(GetCastSpells()))
+            {
+                if (string.Equals(OwnSpell.CastSpell.RelativePath, SpellPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    EndSpell(OwnSpell);
+                }
+            }
+        }
+
         // A new cast of a spell that grants an action ends the earlier one of the same spell, as a second bottled storm lets the first charge dissipate.
         public void EndEarlierCast(ActiveSpell NewSpell)
         {
@@ -941,7 +1276,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AffectedCreature.BattleForm.End(AffectingSpell);
             if (AffectingSpell.HoldsTemporaryHitPointsOf(AffectedCreature))
             {
-                AffectedCreature.Combat.SetTemporaryHitPoints(0, false);
+                AffectedCreature.Combat.SetTemporaryHitPoints(Math.Min(AffectedCreature.Combat.TempHP, AffectingSpell.KeptTemporaryHitPoints), false);
             }
 
             if (AffectingSpell.HoldsConditions)
@@ -1054,7 +1389,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The character starts its turn: a round of each spell it cast passes, and of each spell on it whose user takes no turns. A spell without rounds left ends.
-        internal void AdvanceRound()
+        public void AdvanceRound()
         {
             for (int S = ListCastSpell.Count - 1; S >= 0; S--)
             {
@@ -1291,11 +1626,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (ActiveSpell MarkingSpell in Opponent.ActiveSpells.ListAffectingSpell)
             {
+                // An ally that shares the mark isn't marked.
+                if (Opponent.ActiveSpells.SharesCast(MarkingSpell))
+                {
+                    continue;
+                }
+
                 foreach (ActiveSpellMarkModifier MarkModifier in MarkingSpell.ListMarkModifier)
                 {
                     ActiveSpellModifier SpellModifier = MarkModifier.Modifier;
                     if (SpellModifier.Kind == Kind && SpellModifier.Value > Best && BattleCondition.Listed(SpellModifier.Rolls, Roll)
-                        && ActiveSpellMarkModifier.Helps(MarkModifier.Beneficiary, MarkingSpell.SpellUser, Character))
+                        && MarkModifier.Helps(MarkingSpell, Character))
                     {
                         Best = SpellModifier.Value;
                     }
@@ -1425,18 +1766,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // How much higher the character's status bonus to a check with the skill is against the opponent than against any other creature.
+        // How much higher the character's status and circumstance bonuses to a check with the skill are against the opponent than against any other creature.
         public int GetExtraSkillBonusAgainst(string SkillName, PlayerCharacter Opponent)
         {
-            int UsualBonus = Math.Max(GetBonus("Status", "Skill"), GetBonus("Status", SkillName));
-            int BonusAgainst = Math.Max(GetBonusAgainst("Status", "Skill", Opponent), GetBonusAgainst("Status", SkillName, Opponent));
+            return GetExtraSkillBonusAgainst("Status", SkillName, Opponent) + GetExtraSkillBonusAgainst("Circumstance", SkillName, Opponent);
+        }
+
+        private int GetExtraSkillBonusAgainst(string Kind, string SkillName, PlayerCharacter Opponent)
+        {
+            int UsualBonus = Math.Max(GetBonus(Kind, "Skill"), GetBonus(Kind, SkillName));
+            int BonusAgainst = Math.Max(GetBonusAgainst(Kind, "Skill", Opponent), GetBonusAgainst(Kind, SkillName, Opponent));
             return Math.Max(0, BonusAgainst - UsualBonus);
         }
 
-        // How much higher the character's status bonus to a roll, or to its Armor Class, is against the opponent than against any other creature.
-        public int GetExtraStatusBonusAgainst(string Roll, PlayerCharacter Opponent)
+        // How much higher the character's bonus of the kind to a roll, or to its Armor Class, is against the opponent than against any other creature.
+        public int GetExtraBonusAgainst(string Kind, string Roll, PlayerCharacter Opponent)
         {
-            return Math.Max(0, GetBonusAgainst("Status", Roll, Opponent) - GetBonus("Status", Roll));
+            return Math.Max(0, GetBonusAgainst(Kind, Roll, Opponent) - GetBonus(Kind, Roll));
+        }
+
+        // True when a spell of the character at the path, or one it shares, lasts that was cast at the target, as the prey it hunts.
+        public bool HasCastAt(string SpellPath, PlayerCharacter Target)
+        {
+            foreach (ActiveSpell LastingSpell in GetLastingCasts(SpellPath))
+            {
+                if (LastingSpell.IsCastAt(SpellPath, Target))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The DC of the flat check that ends a persistent damage of the type: the lowest the spells affecting the character give, never above the usual one.
@@ -1502,6 +1862,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         .AddText(" to the failed roll of ").AddCombatant(Character).AddText("."));
                     AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
                     return;
+                }
+            }
+        }
+
+        // The character failed a roll whose d20 shows the number of a spell on it: it rolls again with its reaction, a fortune that ends the spell. Outside a fight,
+        // it always has that reaction. Null when no spell has it roll again.
+        public SpellReroll RerollNumber(string RollName, int Natural)
+        {
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.RerolledNumber != Natural || !RollNames.Includes(AffectingSpell.RerolledRolls, RollName))
+                {
+                    continue;
+                }
+
+                OverworldEncounter Encounter = Character.Combat.CombatEncounter;
+                if (Encounter != null && !Encounter.Fight.SpendReaction(Character, AffectingSpell.CastSpell.Name))
+                {
+                    continue;
+                }
+
+                int SecondNatural = RandomHelper.Next(20) + 1;
+                FightRoll.ReportFortune(Character, new CombatLogLine().AddCombatant(Character).AddText(" rolls again with ").AddAction(AffectingSpell.CastSpell.Name).AddText(": ")
+                    .AddNumber(Natural).AddText(" becomes ").AddNumber(SecondNatural).AddText("."));
+                bool IsCriticalFailure = AffectingSpell.RerollRepeatFails && SecondNatural == Natural;
+                AffectingSpell.SpellUser.ActiveSpells.EndForCreature(AffectingSpell, Character);
+                return new SpellReroll(SecondNatural, IsCriticalFailure);
+            }
+
+            return null;
+        }
+
+        // The spell links its user and the creatures it affects: the same spell ends for each of them, whoever cast it.
+        public static void EndLinksWith(ActiveSpell NewSpell)
+        {
+            List<PlayerCharacter> ListLinkedCreature = new List<PlayerCharacter>(NewSpell.ListAffected);
+            ListLinkedCreature.Add(NewSpell.SpellUser);
+            foreach (PlayerCharacter LinkedCreature in ListLinkedCreature)
+            {
+                List<ActiveSpell> ListLinkingSpell = new List<ActiveSpell>(LinkedCreature.ActiveSpells.ListCastSpell);
+                ListLinkingSpell.AddRange(LinkedCreature.ActiveSpells.ListAffectingSpell);
+                foreach (ActiveSpell LinkingSpell in ListLinkingSpell)
+                {
+                    if (LinkingSpell.CastSpell.RelativePath == NewSpell.CastSpell.RelativePath && LinkingSpell.SpellUser.ActiveSpells.IsLasting(LinkingSpell))
+                    {
+                        LinkingSpell.SpellUser.ActiveSpells.EndSpell(LinkingSpell);
+                    }
                 }
             }
         }
@@ -1682,6 +2089,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Math.Max(GetBonus("Status", "Skill"), GetBonus("Status", SkillName)) + Math.Max(GetBonus("Circumstance", "Skill"), GetBonus("Circumstance", SkillName));
         }
 
+        // What the bonuses to some checks of the skill alone, as the Athletics checks of attacks, add to those the character has for every check of it (GetSkillBonus).
+        public int GetExtraSkillBonus(string SkillName, List<string> ListCheckName)
+        {
+            return GetExtraSkillBonus("Status", SkillName, ListCheckName) + GetExtraSkillBonus("Circumstance", SkillName, ListCheckName);
+        }
+
+        private int GetExtraSkillBonus(string Kind, string SkillName, List<string> ListCheckName)
+        {
+            int SkillBonus = Math.Max(GetBonus(Kind, "Skill"), GetBonus(Kind, SkillName));
+            int CheckBonus = SkillBonus;
+            foreach (string CheckName in ListCheckName)
+            {
+                CheckBonus = Math.Max(CheckBonus, GetBonus(Kind, CheckName));
+            }
+
+            return CheckBonus - SkillBonus;
+        }
+
         // The best status bonus and the best circumstance bonus the spells affecting the character give to Perception.
         public int GetPerceptionBonus()
         {
@@ -1692,6 +2117,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int GetStatusSpeedBonusFeet()
         {
             return Math.Max(Character.Combat.StatusSpeedBonusFeet, GetBonus("Status", "Speed"));
+        }
+
+        // The extra feet per foot moved that difficult terrain doesn't cost the character: the most one of its spells gives.
+        public int GetIgnoredMoveCost()
+        {
+            int MoveCost = 0;
+            foreach (ActiveSpell AffectingSpell in GetAffectingSpells())
+            {
+                MoveCost = Math.Max(MoveCost, AffectingSpell.IgnoredMoveCost);
+            }
+
+            return MoveCost;
+        }
+
+        // How far a spell lets the character Leap. 0 when none does.
+        public int GetLeapFeet()
+        {
+            int LeapFeet = 0;
+            foreach (ActiveSpell AffectingSpell in GetAffectingSpells())
+            {
+                LeapFeet = Math.Max(LeapFeet, AffectingSpell.LeapFeet);
+            }
+
+            return LeapFeet;
+        }
+
+        // The spell that lets the character pass through the space of an enemy, when it hasn't yet this round. Null when there is none.
+        public ActiveSpell GetCrossingSpell(int Round)
+        {
+            foreach (ActiveSpell AffectingSpell in GetAffectingSpells())
+            {
+                if (AffectingSpell.CrossesSpaces && AffectingSpell.CrossedRound != Round)
+                {
+                    return AffectingSpell;
+                }
+            }
+
+            return null;
         }
 
         // The spells the character cast that it can Sustain now.
@@ -1738,13 +2201,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (ActiveSpellSaveModifier SaveModifier in AffectingSpell.ListSaveModifier)
                 {
-                    foreach (string EffectTrait in ListEffectTrait)
+                    if (SaveEffect.HasTraitName(ListEffectTrait, SaveModifier.TraitPath))
                     {
-                        if (string.Equals(EffectTrait, SaveModifier.TraitPath, StringComparison.OrdinalIgnoreCase))
-                        {
-                            Bonus = Math.Max(Bonus, SaveModifier.Modifier);
-                            Penalty = Math.Min(Penalty, SaveModifier.Modifier);
-                        }
+                        Bonus = Math.Max(Bonus, SaveModifier.Modifier);
+                        Penalty = Math.Min(Penalty, SaveModifier.Modifier);
                     }
                 }
             }
@@ -1923,7 +2383,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Ends the spells on the character whose creature completed a hostile action, for every creature they affect.
         // True when the character cast this turn a spell on itself that ends once it uses a hostile action, as invisibility.
         public bool HasOwnSpellCastThisTurnEndingOnHostileAction()
         {
@@ -1938,6 +2397,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // Ends the spells on the character whose creature completed a hostile action, for every creature they affect.
         public void EndSpellsAfterHostileAction()
         {
             foreach (ActiveSpell AffectingSpell in new List<ActiveSpell>(ListAffectingSpell))

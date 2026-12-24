@@ -4,6 +4,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public abstract class LifeSimRequirement : BaseSkillRequirement
     {
+        public const string RollsInitiativeRequirementName = "Life Sim Rolls Initiative";
+        public const string BeforeInitiativeRequirementName = "Life Sim Before Initiative";
+        public const string LeavesHidingRequirementName = "Life Sim Leaves Hiding";
+        public const string AllySeeksRequirementName = "Life Sim Ally Seeks";
         public const string BeforeStrikeRollRequirementName = "Life Sim Before Strike Roll";
         public const string BeforeStrikeDamageRequirementName = "Life Sim Before Strike Damage";
         public const string RefreshPassiveBonusesRequirementName = "Life Sim Refresh Passive Bonuses";
@@ -13,6 +17,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string AfterStanceUseRequirementName = "Life Sim After Stance Use";
         public const string AfterStrikePairRequirementName = "Life Sim After Strike Pair";
         public const string DefensiveRollRequirementName = "Life Sim Defensive Roll";
+        public const string UsesAnActionRequirementName = "Life Sim Uses An Action";
         public const string TargetedByHostileActionRequirementName = "Life Sim Targeted By Hostile Action";
         public const string BeforeTargetedByAttackRequirementName = "Life Sim Before Targeted By Attack";
         public const string TargetedAttackWouldHitRequirementName = "Life Sim Targeted Attack Would Hit";
@@ -32,6 +37,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string DiesRequirementName = "Life Sim Dies";
         public const string LandsFromFallRequirementName = "Life Sim Lands From A Fall";
         public const string GainsConditionRequirementName = "Life Sim Gains Condition";
+        public const string OwnRollFailsRequirementName = "Life Sim Own Roll Fails";
+        public const string GrowsRequirementName = "Life Sim Grows";
+        public const string SeekFailsRequirementName = "Life Sim Seek Fails";
         public const string CheckResultRequirementName = "Life Sim Check Result";
         public const string RegainsConsciousnessRequirementName = "Life Sim Regains Consciousness";
         public const string TouchedRequirementName = "Life Sim Touched";
@@ -40,12 +48,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string BarrierSectionDestroyedRequirementName = "Life Sim Barrier Section Destroyed";
         public const string BarrierUserTurnStartRequirementName = "Life Sim Barrier User Turn Start";
         public const string OpponentMovementRequirementName = "Life Sim Opponent Movement";
+        public const string OpponentMovedRequirementName = "Life Sim Opponent Moved";
         public const string OpponentOpeningRequirementName = "Life Sim Opponent Opening";
         public const string AfterMovementReactionStrikeRequirementName = "Life Sim After Movement Reaction Strike";
         public const string TurnEndRequirementName = "Life Sim Turn End";
         public const string BeforeAreaDamageRequirementName = "Life Sim Before Area Damage";
         public const string BeforeShovePushRequirementName = "Life Sim Before Shove Push";
         public const string AfterShovePushRequirementName = "Life Sim After Shove Push";
+        public const string AfterManeuverSuccessRequirementName = "Life Sim After Maneuver Success";
         public const string OpponentMovesAwayRequirementName = "Life Sim Opponent Moves Away";
         public const string OpponentEntersSpaceRequirementName = "Life Sim Opponent Enters Space";
         public const string ApplyWeaponPropertiesRequirementName = "Life Sim Apply Weapon Properties";
@@ -58,6 +68,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string SpellZoneEnterRequirementName = "Life Sim Spell Zone Enter";
         public const string SpellZoneLeaveRequirementName = "Life Sim Spell Zone Leave";
         public const string SpellZoneSquareEnterRequirementName = "Life Sim Spell Zone Square Enter";
+        public const string SpellSpaceCrossedRequirementName = "Life Sim Spell Space Crossed";
         public const string SpellZoneMoveStartRequirementName = "Life Sim Spell Zone Move Start";
         public const string SpellZoneMovedRequirementName = "Life Sim Spell Zone Moved";
         public const string SpellUserTurnEndRequirementName = "Life Sim Spell User Turn End";

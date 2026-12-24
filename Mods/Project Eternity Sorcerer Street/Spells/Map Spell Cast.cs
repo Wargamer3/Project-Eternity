@@ -111,7 +111,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CreatureCard TargetCreature = TargetTerritory.DefendingCreature;
             CardAbilities TargetAbilities = TargetCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            if (IsSingleTarget && IsProtectedFromSingleTargetSpells(TargetCreature))
+            if (IsSingleTarget && IsProtectedFromSingleTargetSpells(TargetCreature, TargetTerritory.PlayerOwner))
             {
                 return false;
             }
@@ -128,8 +128,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return !TargetAbilities.TargetEnchantProtection && !HasOwnerProtection;
         }
 
-        public static bool IsProtectedFromSingleTargetSpells(CreatureCard TargetCreature)
+        public static bool IsProtectedFromSingleTargetSpells(CreatureCard TargetCreature, Player CreatureOwner)
         {
+            if (CreatureOwner != null && CreatureOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TerritoryTargetProtection)
+            {
+                return true;
+            }
+
             return TargetCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TargetProtection
                 && !TargetCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
         }

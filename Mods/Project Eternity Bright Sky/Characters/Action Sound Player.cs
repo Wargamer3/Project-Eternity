@@ -152,7 +152,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             float Pan = 0f;
             if (ActiveRequest.IsPositional)
             {
-                Sounds.GetVolumePan(ActiveRequest.Position, ActionSounds.Near, ActionSounds.Far, out Volume, out Pan);
+                Sounds.GetVolumePan(ActiveRequest.Position, ActiveRequest.Near, ActiveRequest.Far, out Volume, out Pan);
             }
 
             ActiveChannel.setVolume(MathHelper.Clamp(Volume, 0f, 1f));

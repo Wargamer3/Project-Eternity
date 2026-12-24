@@ -95,7 +95,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (AIMenuIndex >= 0 && !ActivePlayer.IsPlayerControlled)
+            if (AIMenuIndex >= 0 && ActivePlayer.IsAIControlled())
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
                 if (AITimer < 0.6)
@@ -123,7 +123,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            if (AICommandSent && !ActivePlayer.IsPlayerControlled)
+            if (AICommandSent && ActivePlayer.IsAIControlled())
             {
                 RemoveFromPanelList(this);
                 return;
@@ -282,7 +282,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(Map.fntMenuText, "Terrain Change", new Vector2(RowX, WindowY + 96 * Ratio), TerrainChangeColor);
 
             g.DrawString(Map.fntMenuText, "Creature Movement", new Vector2(RowX, WindowY + 132 * Ratio), SorcererStreetMap.TextColor);
-            if (ActiveTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).IsDefensive)
+            if (!ActiveTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).CanMove())
             {
                 g.DrawString(Map.fntMenuText, "X", new Vector2(LimitIconX + 8 * Ratio, WindowY + 132 * Ratio), SorcererStreetMap.TextColor);
             }

@@ -217,6 +217,73 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// All a script sets on the whole part (no FrameName) or on a frame, as it is now.
+        /// </summary>
+        public DungeonMapPartFrame GetState(string FrameName)
+        {
+            DungeonMapPartFrame State = new DungeonMapPartFrame();
+            State.Offset = GetPosition(FrameName);
+            State.Rotation = GetRotation(FrameName);
+            if (FrameName.Length == 0)
+            {
+                State.Scale = Scale;
+                State.IsShown = IsShown;
+                return State;
+            }
+
+            DungeonMapPartFrame ActiveFrame = GetFrame(FrameName, false);
+            if (ActiveFrame != null)
+            {
+                State.Scale = ActiveFrame.Scale;
+                State.IsShown = ActiveFrame.IsShown;
+            }
+
+            return State;
+        }
+
+        /// <summary>
+        /// Sets all of it at once.
+        /// </summary>
+        public void SetState(string FrameName, DungeonMapPartFrame State, DungeonCollision Collision, DungeonCollision CameraCollision)
+        {
+            if (FrameName.Length == 0)
+            {
+                Position = State.Offset;
+                Rotation = State.Rotation;
+                Scale = State.Scale;
+                IsShown = State.IsShown;
+            }
+            else
+            {
+                DungeonMapPartFrame ActiveFrame = GetFrame(FrameName, true);
+                ActiveFrame.Offset = State.Offset;
+                ActiveFrame.Rotation = State.Rotation;
+                ActiveFrame.Scale = State.Scale;
+                ActiveFrame.IsShown = State.IsShown;
+            }
+
+            Update(FrameName, Collision, CameraCollision);
+        }
+
+        /// <summary>
+        /// What a frame hangs from in the world, and its own place there; false for a frame the part's models do not hold.
+        /// </summary>
+        public bool GetHolder(string FrameName, out Matrix HolderWorld, out Vector3 OwnPlace)
+        {
+            HolderWorld = Matrix.Identity;
+            OwnPlace = Vector3.Zero;
+            foreach (PlacedPartModel ActiveModel in ListModel)
+            {
+                if (ActiveModel.UseNode(FrameName) && ActiveModel.GetObjectHolder(FrameName, out HolderWorld, out OwnPlace))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// The models and the collision take what the scripts last set on the whole part (no FrameName) or on a frame.
         /// </summary>
         private void Update(string FrameName, DungeonCollision Collision, DungeonCollision CameraCollision)

@@ -1342,10 +1342,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            OwnedWeapon HeldWeapon = GetOwnedWeapon(DamageWeapon);
+
             // GetSpecialStatus: the special bits of Max's and Monica's weapons go with their hits, poison one hit in ten, stop one in twenty.
             if (Character.Number == CharacterMax || Character.Number == CharacterMonica)
             {
                 int Special = DamageWeapon.Special;
+                if (HeldWeapon != null)
+                {
+                    Special = HeldWeapon.Special;
+                }
+
                 if ((Special & SpecialPoison) != 0 && ShotRandom.Next(PoisonChance) != 1)
                 {
                     Special &= ~SpecialPoison;
@@ -1365,16 +1372,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 AttackRate = PowerAttackRate;
             }
+
             float DamageWHP = DamageWeapon.WHP;
-            if (WornWeapon != null && WornWeapon.Definition == DamageWeapon)
+            int[] ArrayElement = DamageWeapon.ArrayElement;
+            if (HeldWeapon != null)
             {
-                DamageWHP = WornWeapon.WHP;
-                Primitive.Damage = WornWeapon.Attack;
-            }
-            else if (WornSubWeapon != null && WornSubWeapon.Definition == DamageWeapon)
-            {
-                DamageWHP = WornSubWeapon.WHP;
-                Primitive.Damage = WornSubWeapon.Attack;
+                DamageWHP = HeldWeapon.WHP;
+                Primitive.Damage = HeldWeapon.Attack;
+                ArrayElement = HeldWeapon.ArrayElement;
             }
 
             Primitive.Damage = (int)(Primitive.Damage * AttackRate);
@@ -1385,8 +1390,40 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             for (int E = 0; E < ActionHit.ElementCount; ++E)
             {
-                Primitive.ArrayElement[E] = DamageWeapon.ArrayElement[E];
+                Primitive.ArrayElement[E] = ArrayElement[E];
             }
+        }
+
+        /// <summary>
+        /// The owned weapon in hand whose file is HitWeapon, or null for a weapon the character does not own.
+        /// </summary>
+        private OwnedWeapon GetOwnedWeapon(Weapon HitWeapon)
+        {
+            if (WornWeapon != null && WornWeapon.Definition == HitWeapon)
+            {
+                return WornWeapon;
+            }
+
+            if (WornSubWeapon != null && WornSubWeapon.Definition == HitWeapon)
+            {
+                return WornSubWeapon;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The elements of the second hand's weapon, as the player owns it or as defined.
+        /// </summary>
+        private int[] GetSubWeaponElements()
+        {
+            OwnedWeapon HeldWeapon = GetOwnedWeapon(SubWeapon);
+            if (HeldWeapon != null)
+            {
+                return HeldWeapon.ArrayElement;
+            }
+
+            return SubWeapon.ArrayElement;
         }
 
         /// <summary>
@@ -3414,7 +3451,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             float Wear = 1f - ShotWearDurabilityRate * ShootingWeapon.Endurance;
             if (Character.Number != CharacterRidepod)
             {
-                Wear = GetSpecialWear(Wear, ShootingWeapon.Definition.Special);
+                Wear = GetSpecialWear(Wear, ShootingWeapon.Special);
             }
 
             Wear /= Math.Max(1, Primitive.Hit.HitCount);
@@ -3434,7 +3471,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            WeaponGrowth.AddAbsRate(WornOne, BrokenAbsRate, ShotRandom);
+            WeaponGrowth.AddAbsRate(WornOne, BrokenAbsRate, GetAllyNumber(), ShotRandom);
         }
 
         /// <summary>
@@ -3465,7 +3502,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (IsRidepod)
                 {
-                    WeaponGrowth.AddAbs(WornWeapon, Amount, true, ShotRandom);
+                    WeaponGrowth.AddAbs(WornWeapon, Amount, true, GetAllyNumber(), ShotRandom);
                 }
                 else
                 {
@@ -3479,7 +3516,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 case ActionHit.SourceMainWeapon:
                 case ActionHit.SourceGeneric:
-                    if (WeaponGrowth.AddAbs(WornWeapon, Amount, IsRidepod, ShotRandom))
+                    if (WeaponGrowth.AddAbs(WornWeapon, Amount, IsRidepod, GetAllyNumber(), ShotRandom))
                     {
                         Slot = 0;
                     }
@@ -3487,7 +3524,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case ActionHit.SourceSubWeapon:
-                    if (WeaponGrowth.AddAbs(WornSubWeapon, Amount, IsRidepod, ShotRandom))
+                    if (WeaponGrowth.AddAbs(WornSubWeapon, Amount, IsRidepod, GetAllyNumber(), ShotRandom))
                     {
                         Slot = 1;
                     }
@@ -3499,11 +3536,24 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case ActionHit.SourceRidepod:
-                    WeaponGrowth.AddAbs(WornWeapon, Amount, IsRidepod, ShotRandom);
+                    WeaponGrowth.AddAbs(WornWeapon, Amount, IsRidepod, GetAllyNumber(), ShotRandom);
                     break;
             }
 
             return Slot;
+        }
+
+        /// <summary>
+        /// The ally chosen, who may favour a weapon that rises, or 0 without a party.
+        /// </summary>
+        private int GetAllyNumber()
+        {
+            if (Monsters.Bag == null)
+            {
+                return 0;
+            }
+
+            return Monsters.Bag.AllyNumber;
         }
 
         /// <summary>
@@ -3513,12 +3563,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             int Slot = -1;
             float Half = Amount / 2f;
-            if (WeaponGrowth.AddAbs(WornWeapon, Half, IsRidepod, ShotRandom))
+            if (WeaponGrowth.AddAbs(WornWeapon, Half, IsRidepod, GetAllyNumber(), ShotRandom))
             {
                 Slot = 0;
             }
 
-            if (WeaponGrowth.AddAbs(WornSubWeapon, Half, IsRidepod, ShotRandom))
+            if (WeaponGrowth.AddAbs(WornSubWeapon, Half, IsRidepod, GetAllyNumber(), ShotRandom))
             {
                 Slot = 1;
             }
@@ -3908,7 +3958,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Magic != null)
             {
                 Magic.WorkVector2 = FrontVector;
-                Magic.SetValue(0, BitConverter.SingleToInt32Bits(SubWeapon.ArrayElement[Element] / 255f * MagicTintRate));
+                Magic.SetValue(0, BitConverter.SingleToInt32Bits(GetSubWeaponElements()[Element] / 255f * MagicTintRate));
                 Magic.TargetId = TargetNumber;
                 Magic.Primitive = Primitive;
             }
@@ -3930,10 +3980,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return 0;
             }
 
+            int[] ArrayElement = GetSubWeaponElements();
             int Best = 0;
             for (int E = 1; E < MagicElementCount; ++E)
             {
-                if (SubWeapon.ArrayElement[Best] < SubWeapon.ArrayElement[E])
+                if (ArrayElement[Best] < ArrayElement[E])
                 {
                     Best = E;
                 }

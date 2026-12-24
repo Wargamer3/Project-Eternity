@@ -201,7 +201,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (State == BoardStates.Refused)
             {
-                FishingMessages.DrawPlaced(g, Interface, FishingMessages.Create(ArrayMessage, RefusalMessage, string.Empty, new int[0]), 1, 1, Alpha);
+                FishingMessages.DrawPlaced(g, Interface, FishingMessages.Create(ArrayMessage, RefusalMessage, string.Empty, new int[0]), 1, 1,
+                    GaijiFont.MenuStyle, Alpha);
                 return;
             }
 
@@ -211,7 +212,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Interface.DrawSprite(g, Sheet, AnswerX, AnswerY + AnswerHeight, AnswerU, AnswerHeight, AnswerWidth, AnswerHeight - 1, SheetColor);
                 int Prize = GetPrize(Cursor);
                 FishingMessages.DrawPlaced(g, Interface, FishingMessages.Create(ArrayMessage, FishingMessages.ExchangeQuestion, GetPrizeName(Prize),
-                    new int[] { ArrayPrizePrice[Prize] }), 1, 1, Alpha);
+                    new int[] { ArrayPrizePrice[Prize] }), 1, 1, GaijiFont.MenuStyle, Alpha);
             }
 
             DrawHand(g);

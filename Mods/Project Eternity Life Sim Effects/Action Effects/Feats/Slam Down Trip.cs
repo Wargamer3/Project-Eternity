@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            SlamUser.Combat.StrikesThisTurn++;
+            SlamUser.Combat.CountAttack(Target);
             StrikeDegree Degree = StrikeDegree.CriticalSuccess;
             if (!AutomaticCriticalTrip)
             {

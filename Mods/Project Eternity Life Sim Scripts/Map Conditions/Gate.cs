@@ -4,12 +4,14 @@ using ProjectEternity.Core.Scripts;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Compares a variable with a value and continues through Open when the comparison holds, Closed otherwise.
+    // Compares a variable with a value and continues through Open when the comparison holds, Closed otherwise. Closed too when the variable belongs to a
+    // player and none set off the event.
     public class GateCondition : WorldCondition
     {
         public enum Comparisons { Equal, NotEqual, Less, LessOrEqual, Greater, GreaterOrEqual }
 
         private string _Variable;
+        private WorldLogic.VariableOwners _VariableOwner;
         private Comparisons _Comparison;
         private int _Value;
 
@@ -17,6 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : base(Logic, "Gate", new string[] { "Check" }, new string[] { "Open", "Closed" })
         {
             _Variable = string.Empty;
+            _VariableOwner = WorldLogic.VariableOwners.World;
             _Comparison = Comparisons.Equal;
             _Value = 0;
         }
@@ -24,6 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Save(BinaryWriter BW)
         {
             BW.Write(_Variable);
+            BW.Write(System.Convert.ToByte(_VariableOwner));
             BW.Write(System.Convert.ToByte(_Comparison));
             BW.Write(_Value);
         }
@@ -31,13 +35,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Load(BinaryReader BR)
         {
             _Variable = BR.ReadString();
+            _VariableOwner = System.Enum.GetValues<WorldLogic.VariableOwners>()[BR.ReadByte()];
             _Comparison = System.Enum.GetValues<Comparisons>()[BR.ReadByte()];
             _Value = BR.ReadInt32();
         }
 
         public override void Update(int Index)
         {
-            if (IsOpen(Logic.GetVariable(_Variable)))
+            if (Logic.HasVariables(_VariableOwner) && IsOpen(Logic.GetVariable(_VariableOwner, _Variable)))
             {
                 Logic.ExecuteFollowingScripts(this, 0);
             }
@@ -75,6 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             GateCondition NewCondition = new GateCondition(Logic);
             NewCondition._Variable = _Variable;
+            NewCondition._VariableOwner = _VariableOwner;
             NewCondition._Comparison = _Comparison;
             NewCondition._Value = _Value;
             return NewCondition;
@@ -94,6 +100,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _Variable = value;
+            }
+        }
+
+        [CategoryAttribute("Variable"),
+        DescriptionAttribute("Whether the variable belongs to the world, or to the player's character who set off the event."),
+        DefaultValueAttribute(WorldLogic.VariableOwners.World)]
+        public WorldLogic.VariableOwners VariableOwner
+        {
+            get
+            {
+                return _VariableOwner;
+            }
+            set
+            {
+                _VariableOwner = value;
             }
         }
 

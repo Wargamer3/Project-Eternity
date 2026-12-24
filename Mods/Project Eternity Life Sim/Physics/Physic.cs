@@ -56,6 +56,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal const float CharacterMargin = 1f;
         private const float CharacterCenter = CharacterLength * 0.5f;
         internal const float CharacterStepHeight = 10f;
+        // How far inside the ground the body of a standing creature can be, in world units.
+        private const float RestingDepth = 1f;
         private static readonly Vector3[] ArrayWallDirection;
 
         private BufferPool Pool;
@@ -578,10 +580,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Steered.Remove(Who);
             Who.Movement.BodyPhysics = null;
             Who.Movement.WallRun.Reset();
+            StopPassing(Handle);
             TypedIndex Shape = PhysicSimulation.Bodies[Handle].Collidable.Shape;
             PhysicSimulation.Shapes.Remove(Shape);
             PhysicSimulation.Bodies.Remove(Handle);
             Characters.RemoveCharacterByBodyHandle(Handle);
+        }
+
+        /// <summary>The body of the creature passes through the other creature's, until it stops passing.</summary>
+        public void PassThrough(PlayerCharacter Who, PlayerCharacter PassedCreature)
+        {
+            if (DicBodyByCharacter.ContainsKey(Who) && DicBodyByCharacter.ContainsKey(PassedCreature))
+            {
+                Characters.IgnoredContacts.Add(GetBody(DicBodyByCharacter[Who]), GetBody(DicBodyByCharacter[PassedCreature]));
+            }
+        }
+
+        /// <summary>The body of the creature passes through the solids of the barrier, until it stops passing.</summary>
+        public void PassThrough(PlayerCharacter Who, SpellBarrier PassedBarrier)
+        {
+            if (!DicBodyByCharacter.ContainsKey(Who) || !DicSolidsByBarrier.ContainsKey(PassedBarrier))
+            {
+                return;
+            }
+
+            foreach (StaticHandle BarrierSolid in DicSolidsByBarrier[PassedBarrier].ListHandle)
+            {
+                Characters.IgnoredContacts.Add(GetBody(DicBodyByCharacter[Who]), new CollidableReference(BarrierSolid));
+            }
+        }
+
+        /// <summary>The body of the creature meets the others and the solids again.</summary>
+        public void StopPassing(PlayerCharacter Who)
+        {
+            if (DicBodyByCharacter.ContainsKey(Who))
+            {
+                StopPassing(DicBodyByCharacter[Who]);
+            }
+        }
+
+        private void StopPassing(BodyHandle Handle)
+        {
+            Characters.IgnoredContacts.Clear(GetBody(Handle));
+        }
+
+        private static CollidableReference GetBody(BodyHandle Handle)
+        {
+            return new CollidableReference(CollidableMobility.Dynamic, Handle);
         }
 
         public void Steer(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 MapDirection, float Speed)
@@ -807,6 +852,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ParkourHit Hit = new ParkourHit();
             Hit.Self = DicBodyByCharacter[Who];
+            Hit.IgnoredContacts = Characters.IgnoredContacts;
             if (PassThrough != null && DicBodyByCharacter.TryGetValue(PassThrough, out BodyHandle PassThroughBody))
             {
                 Hit.AllowsPassThrough = true;
@@ -854,6 +900,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool IsTraversalStepClear(PlayerCharacter Who, Microsoft.Xna.Framework.Vector3 From, Microsoft.Xna.Framework.Vector3 To, PlayerCharacter PassThrough = null)
         {
             ParkourHit Hit = GetTraversalHit(Who, From, To, PassThrough);
+            if (Hit.Hit && Hit.Overlap)
+            {
+                // The body of a creature that stands on a steep slope is a little inside the ground.
+                Hit = GetTraversalHit(Who, From + Microsoft.Xna.Framework.Vector3.UnitZ * RestingDepth, To, PassThrough);
+            }
+
             return !Hit.Hit || Hit.Fraction >= .999f;
         }
 

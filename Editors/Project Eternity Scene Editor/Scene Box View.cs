@@ -6,7 +6,7 @@ using ProjectEternity.Core.Scene;
 namespace ProjectEternity.Editors.SceneEditor
 {
     /// <summary>
-    /// The boxes of a scene and of its answers. The mouse selects them, moves them, makes them longer or shorter, and shows their frames.
+    /// The boxes of a scene and of its answers, with the sounds and the lines that go on above them. The mouse selects them, moves them, makes them longer or shorter, and shows their frames.
     /// </summary>
     public sealed class SceneBoxView : Control
     {
@@ -16,18 +16,27 @@ namespace ProjectEternity.Editors.SceneEditor
         // The bottom of an animation box shows its frames under the mouse; the rest takes hold of the box.
         private const int StripHeight = 9;
         private const int ConditionHeight = 17;
+        private const float BarFontSize = 7.5f;
         private const int ScrollStep = 24;
         private const int ScrollDelay = 40;
         private static readonly Color ConditionColor = Color.FromArgb(235, 190, 70);
         private readonly SceneShownPath ShownPath;
         private readonly Panel ScrollPanel;
+        private readonly SceneSoundLengths SoundLengths;
         private readonly Font TitleFont;
+        private readonly Font BarFont;
         private readonly ToolTip PlaceTip;
         // Scrolls while a box is held above or below what is shown.
         private readonly Timer ScrollTimer;
+        private SceneBandCues BandCues;
         private SceneBoxLayout BoxLayout;
         private SceneBox _SelectedBox;
         private SceneAnswer _SelectedAnswer;
+        // What the mouse pressed last: a place, or the bar of a sound or a line.
+        private SceneBoxPlace PressedPlace;
+        private SceneLastingCue _PressedCue;
+        // The one the settings are shown for.
+        private SceneEvent MarkedEntry;
         // The box the playhead is on, and its frame.
         private SceneBox ShownBox;
         private int _Frame;
@@ -43,6 +52,8 @@ namespace ProjectEternity.Editors.SceneEditor
         public event EventHandler FrameChanged;
         public event EventHandler SelectionOpened;
         public event EventHandler SceneOpened;
+        public event EventHandler CuePressed;
+        public event EventHandler CueOpened;
         public event EventHandler BoxStretched;
         public event EventHandler BoxMoved;
         public event MouseEventHandler MenuRequested;
@@ -65,12 +76,29 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
+        public SceneLastingCue PressedCue
+        {
+            get
+            {
+                return _PressedCue;
+            }
+        }
+
         // The frame of the shown box.
         public int Frame
         {
             get
             {
                 return _Frame;
+            }
+        }
+
+        // Whether the playhead is on the selected box: playing the scene takes it to others.
+        public bool IsSelectedBoxShown
+        {
+            get
+            {
+                return _SelectedBox != null && _SelectedBox == ShownBox;
             }
         }
 
@@ -118,7 +146,10 @@ namespace ProjectEternity.Editors.SceneEditor
             this.ShownPath = ShownPath;
             this.ScrollPanel = ScrollPanel;
             _OpenedScenePath = string.Empty;
+            SoundLengths = new SceneSoundLengths();
+            SoundLengths.LengthsRead += ShowLengths;
             TitleFont = new Font(Font, FontStyle.Bold);
+            BarFont = new Font(Font.FontFamily, BarFontSize);
             PlaceTip = new ToolTip();
             ScrollTimer = new Timer();
             ScrollTimer.Interval = ScrollDelay;
@@ -136,10 +167,21 @@ namespace ProjectEternity.Editors.SceneEditor
             PlaceBoxes();
         }
 
+        private void ShowLengths(object sender, EventArgs e)
+        {
+            PlaceBoxes();
+        }
+
         /// <summary>
         /// Puts the boxes of the scene at their places again.
         /// </summary>
         public void PlaceBoxes()
+        {
+            BandCues = new SceneBandCues(ShownPath, SoundLengths);
+            LayBoxes();
+        }
+
+        private void LayBoxes()
         {
             SceneBox StretchedBox = null;
             if (PressedAction == PressedActions.Stretch)
@@ -147,7 +189,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 StretchedBox = _SelectedBox;
             }
 
-            BoxLayout = new SceneBoxLayout(ShownPath, ScrollPanel.ClientSize.Width, StretchedBox, _StretchedLength);
+            BoxLayout = new SceneBoxLayout(ShownPath, BandCues, ScrollPanel.ClientSize.Width, StretchedBox, _StretchedLength);
             Height = BoxLayout.GetHeight();
             ScrollPanel.AutoScrollMinSize = new Size(0, Height);
             Invalidate();
@@ -176,6 +218,15 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// Marks the bar of the entry whose settings are shown; null for none.
+        /// </summary>
+        public void MarkEntry(SceneEvent Entry)
+        {
+            MarkedEntry = Entry;
+            Invalidate();
+        }
+
+        /// <summary>
         /// Scrolls until the selected box or answer is shown.
         /// </summary>
         public void ScrollToSelection()
@@ -186,7 +237,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 {
                     int ShownY = -ScrollPanel.AutoScrollPosition.Y;
                     int ScrollY = Math.Max(ShownY, Place.Bounds.Bottom + SceneBoxLayout.RowGap - ScrollPanel.ClientSize.Height);
-                    ScrollPanel.AutoScrollPosition = new Point(0, Math.Min(ScrollY, Place.Bounds.Y - SceneBoxLayout.RowGap));
+                    ScrollPanel.AutoScrollPosition = new Point(0, Math.Min(ScrollY, Place.Bounds.Y - Place.BandHeight - SceneBoxLayout.RowGap));
                 }
             }
         }
@@ -200,6 +251,14 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             base.OnPaint(e);
             DrawLinks(e.Graphics);
+            foreach (SceneCueBar Bar in BoxLayout.ListBar)
+            {
+                if (Bar.Bounds.IntersectsWith(e.ClipRectangle))
+                {
+                    DrawBar(e.Graphics, Bar);
+                }
+            }
+
             foreach (SceneBoxPlace Place in BoxLayout.ListPlace)
             {
                 if (Place.Bounds.IntersectsWith(e.ClipRectangle))
@@ -251,19 +310,36 @@ namespace ProjectEternity.Editors.SceneEditor
             LinkPen.Dispose();
         }
 
+        private void DrawBar(Graphics Canvas, SceneCueBar Bar)
+        {
+            const TextFormatFlags TextFormat = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
+            const int StartWidth = 3;
+            FillRectangle(Canvas, GetShownColor(Bar.LeftOut, Bar.Cue.Color), Bar.Bounds);
+            if (Bar.HoldsStart)
+            {
+                FillRectangle(Canvas, GetShownColor(Bar.LeftOut, Color.Gainsboro), new Rectangle(Bar.Bounds.X, Bar.Bounds.Y, StartWidth, Bar.Bounds.Height));
+            }
+
+            TextRenderer.DrawText(Canvas, Bar.Cue.Name, BarFont, new Rectangle(Bar.Bounds.X + StartWidth, Bar.Bounds.Y, Bar.Bounds.Width - StartWidth, Bar.Bounds.Height), GetShownColor(Bar.LeftOut, ForeColor), TextFormat);
+            if (Bar.Cue.Entry == MarkedEntry)
+            {
+                DrawOutline(Canvas, Color.White, Bar.Bounds);
+            }
+        }
+
         private void DrawPlace(Graphics Canvas, SceneBoxPlace Place)
         {
             const TextFormatFlags TextFormat = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
             Rectangle Bounds = Place.Bounds;
-            Color PlaceColor = GetShownColor(Place, Place.Color);
-            Color TextColor = GetShownColor(Place, ForeColor);
-            Color NoteColor = GetShownColor(Place, Color.Gold);
+            Color PlaceColor = GetShownColor(Place.LeftOut, Place.Color);
+            Color TextColor = GetShownColor(Place.LeftOut, ForeColor);
+            Color NoteColor = GetShownColor(Place.LeftOut, Color.Gold);
             FillRectangle(Canvas, PlaceColor, Bounds);
             int TextWidth = Bounds.Width - 16;
             int TextY = Bounds.Y + 8;
             if (Place.Condition.Length > 0)
             {
-                FillRectangle(Canvas, GetShownColor(Place, ConditionColor), new Rectangle(Bounds.X, Bounds.Y, Bounds.Width, ConditionHeight));
+                FillRectangle(Canvas, GetShownColor(Place.LeftOut, ConditionColor), new Rectangle(Bounds.X, Bounds.Y, Bounds.Width, ConditionHeight));
                 TextRenderer.DrawText(Canvas, Place.Condition, Font, new Rectangle(Bounds.X + 8, Bounds.Y + 1, TextWidth, ConditionHeight), Color.Black, TextFormat);
                 TextY = Bounds.Y + ConditionHeight + 4;
             }
@@ -289,7 +365,7 @@ namespace ProjectEternity.Editors.SceneEditor
             TextRenderer.DrawText(Canvas, Note, Font, LastLine, NoteColor, TextFormat | TextFormatFlags.Right);
             if (Place.Box != null && Place.Stop == null)
             {
-                FillRectangle(Canvas, GetShownColor(Place, Color.FromArgb(38, 44, 124)), GetStrip(Place));
+                FillRectangle(Canvas, GetShownColor(Place.LeftOut, Color.FromArgb(38, 44, 124)), GetStrip(Place));
             }
 
             if (Place.Box != null && Place.Box == ShownBox)
@@ -300,7 +376,8 @@ namespace ProjectEternity.Editors.SceneEditor
                     PlayheadX += _Frame * Bounds.Width / Place.Box.Timeline.FrameCount;
                 }
 
-                Canvas.FillRectangle(Brushes.White, PlayheadX, Bounds.Y - 5, 2, Bounds.Height + 10);
+                // It goes through the bars, to show what plays on its frame.
+                Canvas.FillRectangle(Brushes.White, PlayheadX, Bounds.Y - Place.BandHeight - 5, 2, Bounds.Height + Place.BandHeight + 10);
             }
 
             if (Place.Answer != null && _SelectedAnswer != null && SceneShownPath.AreLinked(Place.Answer, _SelectedAnswer))
@@ -336,9 +413,9 @@ namespace ProjectEternity.Editors.SceneEditor
         /// <summary>
         /// A colour of a place, darker when the shown path goes through another answer.
         /// </summary>
-        private Color GetShownColor(SceneBoxPlace Place, Color PlaceColor)
+        private Color GetShownColor(bool LeftOut, Color PlaceColor)
         {
-            if (!Place.LeftOut)
+            if (!LeftOut)
             {
                 return PlaceColor;
             }
@@ -359,6 +436,19 @@ namespace ProjectEternity.Editors.SceneEditor
             return null;
         }
 
+        private SceneCueBar GetBarAt(Point Location)
+        {
+            foreach (SceneCueBar Bar in BoxLayout.ListBar)
+            {
+                if (Bar.Bounds.Contains(Location))
+                {
+                    return Bar;
+                }
+            }
+
+            return null;
+        }
+
         private static bool IsOnEnd(SceneBoxPlace Place, int X)
         {
             return Place.Box != null && Place.Stop == null && X >= Place.Bounds.Right - EdgeWidth;
@@ -368,7 +458,24 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             base.OnMouseDown(e);
             Focus();
-            SceneBoxPlace PressedPlace = GetPlaceAt(e.Location);
+            SceneBoxPlace NextPlace = GetPlaceAt(e.Location);
+            bool HoldsSamePlace = NextPlace != null && PressedPlace != null && NextPlace.Box == PressedPlace.Box && NextPlace.Answer == PressedPlace.Answer;
+            if (e.Clicks > 1 && !HoldsSamePlace)
+            {
+                // The first press scrolled the boxes, or showed the settings of an answer beside them.
+                return;
+            }
+
+            SceneCueBar PressedBar = GetBarAt(e.Location);
+            PressedPlace = NextPlace;
+            _PressedCue = null;
+            if (PressedBar != null)
+            {
+                _PressedCue = PressedBar.Cue;
+                CuePressed(this, EventArgs.Empty);
+                return;
+            }
+
             if (PressedPlace == null || (PressedPlace.Box == null && PressedPlace.Answer == null))
             {
                 return;
@@ -436,7 +543,7 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 case PressedActions.Stretch:
                     _StretchedLength = Math.Max(1, _SelectedBox.Timeline.FrameCount + e.X - PressLocation.X);
-                    PlaceBoxes();
+                    LayBoxes();
                     break;
 
                 case PressedActions.Scrub:
@@ -456,16 +563,20 @@ namespace ProjectEternity.Editors.SceneEditor
                     break;
 
                 case PressedActions.None:
-                    ShowTip(GetPlaceAt(e.Location), e.X);
+                    ShowTip(GetBarAt(e.Location), GetPlaceAt(e.Location), e.X);
                     break;
             }
         }
 
-        private void ShowTip(SceneBoxPlace Place, int X)
+        private void ShowTip(SceneCueBar Bar, SceneBoxPlace Place, int X)
         {
             Cursor = Cursors.Default;
             string Tip = string.Empty;
-            if (Place != null)
+            if (Bar != null)
+            {
+                Tip = Bar.Cue.Name + "\nFrom " + GetTitle(Bar.Cue.Box) + " to " + GetTitle(Bar.Cue.LastBox);
+            }
+            else if (Place != null)
             {
                 if (IsOnEnd(Place, X))
                 {
@@ -587,7 +698,12 @@ namespace ProjectEternity.Editors.SceneEditor
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             base.OnMouseDoubleClick(e);
-            SceneBoxPlace PressedPlace = GetPlaceAt(e.Location);
+            if (e.Button == MouseButtons.Left && _PressedCue != null)
+            {
+                CueOpened(this, EventArgs.Empty);
+                return;
+            }
+
             if (e.Button != MouseButtons.Left || PressedPlace == null)
             {
                 return;
@@ -609,7 +725,9 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             if (Disposing)
             {
+                SoundLengths.Dispose();
                 TitleFont.Dispose();
+                BarFont.Dispose();
                 PlaceTip.Dispose();
                 ScrollTimer.Dispose();
             }

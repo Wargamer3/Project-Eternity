@@ -97,7 +97,10 @@ namespace ProjectEternity.Editors.SceneEditor
             return KnownKey.Frame;
         }
 
-        private static Dictionary<string, SceneMovingKey> GetKeysByName(Dictionary<string, Dictionary<string, SceneMovingKey>> DicKey, string KeyType)
+        /// <summary>
+        /// The keys of one kind, by the name of what they move. The first key of a kind adds it.
+        /// </summary>
+        public static Dictionary<string, SceneMovingKey> GetKeysByName(Dictionary<string, Dictionary<string, SceneMovingKey>> DicKey, string KeyType)
         {
             Dictionary<string, SceneMovingKey> DicKeyByName;
             if (!DicKey.TryGetValue(KeyType, out DicKeyByName))

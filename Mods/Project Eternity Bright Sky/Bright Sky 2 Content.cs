@@ -96,6 +96,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string MenuDataFolder = "menu/";
         public const string ItemMenuScriptName = "item.cfg";
         public const string CommonMenuScriptName = "menu0.cfg";
+        public const string OptionMenuScriptName = "option.cfg";
+        public const string WorldMapScriptName = "wldmap.cfg";
 
         /// <summary>
         /// The partner menu (CMenuChrCngMenu) of the English chrchg0.pac: its layout script in Data/menu and the pictures of its chr_bg.img
@@ -116,6 +118,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string ClassChangeEffectModelPath = "menu/eff/mos_chn.chr__mons_chaenge.mds";
         public const string ClassChangeSoundBank = "sp_045";
         public const string RandomCircleSoundBank = "sp_011";
+
+        /// <summary>
+        /// The improvement of weapons: the light of a build-up (menu/eff/buildup.chr), and the sounds of a Synth Sphere made and of one fused.
+        /// </summary>
+        public const string BuildUpEffectScriptName = "buildup.cfg";
+        public const string BuildUpEffectModelPath = "menu/eff/buildup.chr__buildup.mds";
+        public const string SpectrumizeSoundBank = "sp_002";
+        public const string FusionSoundBank = "sp_005";
 
         /// <summary>
         /// The village's building menu (CEditMenu): the forms of men0.pac's geo.cfg in Data/menu and the pictures of georama0.pac's g.img in
@@ -146,12 +156,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string InventionRecipeName = "inv6.lst";
         public const string InventionIdeaName = "neta2.lst";
         public const string ScoopNoteName = "scoop.cfg";
+        public const string QuestNoteName = "quest1.cfg";
         public const string InventionPictureName = "inv0";
         public const string InventionSecondPictureName = "inv1";
         public const string InventionBackPictureName = "inv_bg";
         public const string InventionCloudPictureName = "fuki0";
         public const string InventionLightCloudPictureName = "fuki1";
         public const string ScoopMemoPictureName = "memonpc";
+        public const string QuestMemoPictureName = "memoquest";
         public const string CameraViewPicture = "camera";
         public const string MenuCharacterFolder = "menu/chara4/";
         public const string InventionThinkPackPath = "menu/chara4/c01b_think.chr";
@@ -159,9 +171,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string InventionRegretPackPath = "menu/chara4/c01_regret.chr";
         public const string InventionFailurePackPath = "menu/chara4/c01_failure.chr";
         public const string PhotoMenuPackPath = "menu/chara4/c01b_menu.chr";
+        public const string MonicaMenuPackPath = "menu/chara4/c02a_menu.chr";
+        public const string MonicaMenuCostumeModelEnd = "__c02fuku1.chr__bo001.chr__ac000.chr";
         public const string PhotoMotionPackPath = "menu/chara4/c01_camera.chr";
         public static readonly string[] ArrayInventionPackPath = { InventionThinkPackPath, InventionSuccessPackPath, InventionRegretPackPath,
-            InventionFailurePackPath, PhotoMenuPackPath, PhotoMotionPackPath };
+            InventionFailurePackPath, PhotoMenuPackPath, PhotoMotionPackPath, MonicaMenuPackPath };
         public const string MenuCostumeModelEnd = "__c01fuku3.chr__sh001.chr__ha001.chr";
         public const string PhotoCameraModelPath = "menu/chara4/camera.pac__camera.chr/camera.mds";
         public const string InventionEffectPackPath = "menu/inventsub.pac";
@@ -257,6 +271,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string FloorTitleFileStart = "flrtitle";
 
         /// <summary>
+        /// The screen of a dungeon's map (menu/1/dmap<n>.pac): its messages in Data/menu and its pictures in Textures/dmap<n>, n counted from 0.
+        /// </summary>
+        public const string FloorMapMessageName = "systree.mes";
+        public const string FloorMapPictureFolder = "dmap";
+
+        /// <summary>
+        /// The pictures of the Monster Notes (menu/1/memomos.pac).
+        /// </summary>
+        public const string MonsterBookTextureFolder = "memomos";
+
+        /// <summary>
         /// A floor cleared (func_1c8c0): its English words (senmetu of dungeon/image/senmetsu/usa/finish.img) in Textures/event, and its jingle.
         /// </summary>
         public const string FloorClearBankPath = "dungeon/image/senmetsu/usa/finish.img";
@@ -318,7 +343,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const string StoryScriptEnd = "_1.stb";
         public const string RoomEventExtension = ".cfg";
-        public static readonly string[] ArrayStoryEventFolder = { "event/e100/e103", "event/e100/e104", "event/e100/e107", "event/e100/e108",
+        public static readonly string[] ArrayStoryEventFolder = { "event/opening/p1", "event/opening/p2", "event/opening/p3", "event/opening/p4",
+            "event/opening/p5", "event/opening/p6", "event/e00/e50",
+            "event/e00/e70", "event/e00/e75", "event/e100/e103", "event/e100/e104", "event/e100/e107", "event/e100/e108",
             "event/e100/e110", "event/e100/e111", "event/helpreceiver", "event/e100/e101", "event/e100/e102", "event/e100/e105", "event/e100/e106",
             "event/e100/e109", "event/e200/e201", "event/e200/e202", "event/train/steam", "event/itemget_ev", "event/basic_evmot", "event/e200/e215",
             "event/e200/e220", "event/e200/e230", "event/e200/e235", "event/e200/e240", "event/e200/e245", "event/e200/e247", "event/e200/e253",
@@ -354,11 +381,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             "dungeon/monster/b02a1.chr", "dungeon/monster/b02a2.chr", "dungeon/monster/b02a3.chr", "dungeon/monster/b02a4.chr", "dungeon/monster/b02a5.chr",
             "dungeon/monster/b02a6.chr", "dungeon/monster/b02a7.chr", "chara/b04a.chr", "event/nanahige/p02_07a.chr", "item/f_rod.chr", "chara/p00_31a.chr",
             "chara/p01_06a.chr", "chara/p01_07a.chr", ActionGeoStone.PackPath, "dungeon/chara/c01_gio.chr", "dungeon/chara/c02_gio.chr",
-            "mainchr/wg001.chr", "mainchr/wg010.chr", "mainchr/wm001.chr", "mainchr/wm004.chr", "mainchr/ws001.chr", "mainchr/ws012.chr", "mainchr/ws042.chr",
+            "mainchr/wg001.chr", "mainchr/wg010.chr", "mainchr/wm001.chr", "mainchr/wm004.chr", "mainchr/ws001.chr", "mainchr/ws012.chr", "mainchr/ws042.chr", "mainchr/ws050.chr",
             "dungeon/robo/arm10.chr", SavePointPackPath, SaveBookPackPath, RedGatePackPath, RedGateLightPackPath, BlueGatePackPath, BlueGateLightPackPath,
             "dungeon/monster/e220a.chr", "dungeon/monster/e253e.chr", "dungeon/sphida/bball.chr",
             "dungeon/sphida/rball.chr", "dungeon/sphida/bgool.chr", "dungeon/sphida/bgool2.chr", "dungeon/sphida/rgool.chr", "dungeon/sphida/rgool2.chr",
-            "dungeon/sphida/gool_end.chr", "event/dng_inout/c01d03gkey.chr", "event/dng_inout/c02d03gkey.chr", "dungeon/monster/b07a.chr",
+            "dungeon/sphida/gool_end.chr", SphedaMotionPackPath, "event/dng_inout/c01d03gkey.chr", "event/dng_inout/c02d03gkey.chr", "dungeon/monster/b07a.chr",
             "dungeon/monster/e54e.chr", "dungeon/monster/e117e.chr", "dungeon/monster/e117f.chr", "dungeon/monster/e117g.chr", "dungeon/monster/e214e.chr",
             "dungeon/monster/e219e.chr", "dungeon/monster/e220e.chr", "dungeon/monster/e40e.chr", "event/dng_inout/magumarock.chr",
             "event/dng_inout/whitewind.chr", "event/dng_inout/c01d04gkey.chr", "event/dng_inout/c02d04gkey.chr", "event/dng_inout/c01d05gkey.chr",
@@ -394,7 +421,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             "chara/p03_24a.chr", "chara/p03_38a.chr", "chara/p03_39a.chr", "chara/p03_11a.chr", "chara/p03_34a.chr", "chara/p03_35a.chr", "chara/p03_36a.chr",
             "chara/p00_32a.chr", "chara/p00_05a.chr", "chara/p00_29a.chr", "chara/p03_05a.chr", "chara/p03_06a.chr", "chara/p01_19a.chr", "chara/p01_21a.chr",
             "chara/p01_22a.chr", "chara/p01_23a.chr", "chara/p01_24a.chr", "chara/p01_26a.chr", "chara/p03_26a.chr", "chara/p03_27a.chr", "chara/p03_28a.chr",
-            "chara/p03_30a.chr", "chara/p03_32a.chr", "chara/p03_33a.chr", "chara/p03_40a.chr", "chara/p03_42a.chr" };
+            "chara/p03_30a.chr", "chara/p03_32a.chr", "chara/p03_33a.chr", "chara/p03_40a.chr", "chara/p03_42a.chr", "chara/p01_28a.chr" };
 
         /// <summary>
         /// The skies of the day, the evening, the night and the morning, and their suns and moon.
@@ -411,9 +438,29 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The last chapter, the only one the party walks in Palm Brinks in.
         /// </summary>
-        public const int TalkTextChapter = 8;
+        public const int FirstTalkTextChapter = 2;
+        public const int LastTalkTextChapter = 8;
         public const string DefeatTextPath = "event/boss_btl_lose_1.txt";
         public const string DefeatPicturePath = "dungeon/image/gameover.img";
+
+        /// <summary>
+        /// The Spheda: its gauges' picture, the walls of the distortion the ball goes into and Max's swings.
+        /// </summary>
+        public const string SphedaFolder = "dungeon/sphida/";
+        public const string SphedaPicturePath = "dungeon/sphida/eng_sphida_bar.img";
+        public const string SphedaPicture = "sphida_bar";
+        public const string SphedaCollisionPath = "dungeon/sphida/gool_a.mds";
+        public const string SphedaMotionPackPath = "dungeon/sphida/c01_golf.chr";
+
+        /// <summary>
+        /// The nine holes of the title's extras: the pictures of their menu and the end of each dungeon's own script.
+        /// </summary>
+        public const string SphedaTourPicturePath = "menu/1/omake.img";
+        public const string SphedaTourTextureFolder = "omake";
+        public const string SphedaTourSheet = "omaketx";
+        public const string SphedaTourTile = "mnbg";
+        public const string SphedaTourHoleSheet = "omake_sfida";
+        public const string SphedaTourScriptEnd = "_sfida";
 
         public const string TownspersonPackFolder = "chara/";
 
@@ -444,11 +491,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string DungeonTitleStart = "logo_d";
         public const string TextureAnimationEnd = "_texanime.cfg";
 
+        private const string CostumePieceFolder = "costume/";
+        private const string CostumePackFolder = "mainchr/";
+
         /// <summary>
-        /// The starting clothes Max and Monica wear in the events' own exports, whose picture banks hold their usual face animations.
+        /// The Max inside the ridepod and the cap he wears, by the number of his clothes or of his hat.
         /// </summary>
-        public const string EventCostumePath = "mainchr/c01fuku3.chr";
-        public const string MonicaCostumePath = "mainchr/c02fuku1.chr";
+        public const string RidepodDriverPartName = "mints";
+        public const string RidepodCapPartName = "cap";
+
+        /// <summary>
+        /// Monica's clothes at the castle, before she leaves it: the ones of a princess. The first scene there has a Monica of its own.
+        /// </summary>
+        public const string PrincessClothesName = "c02fuku4";
+        public const string PrincessModelPath = "mainchr/c02_base0.chr" + PrincessCostumeModelEnd;
+        public const string MonicaCastlePath = "event/e00/e50/c02_base_e50.chr";
+        private const string PrincessCostumeModelEnd = "__c02a.mds__c02fuku4.chr__bo005.chr__ac005.chr";
+
+        /// <summary>
+        /// The Wrench Max takes to the circus: the model of the Battle Wrench, with a file of its own for its numbers.
+        /// </summary>
+        public const int CircusWrenchItem = 387;
+        public const string CircusWrenchFileName = "wm001_circus";
         /// <summary>
         /// The packs whose export is used for a costume a scene gives no motions of its own.
         /// </summary>
@@ -487,6 +551,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public const string BaseSoundBankStart = "BS_";
         public const string PalmBrinksBaseSoundBank = "BS_000";
+        public const string CastleBaseSoundBank = "BS_051";
+        public const string OpeningBaseSoundBank = "BS_001";
         private const string TrainBaseSoundBank = "BS_300";
         private const string GundorBaseSoundBank = "BS_150";
         private const string MoonPalaceBaseSoundBank = "BS_170";
@@ -538,6 +604,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 case "SR_050":
                     return PalmBrinksBaseSoundBank;
 
+                case "SR_001":
+                case "SR_002":
+                case "SR_003":
+                case "SR_005":
+                    return OpeningBaseSoundBank;
+
                 case "SR_051":
                     return MoonPalaceBaseSoundBank;
 
@@ -564,20 +636,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The clothes of a party member's event model, the end of that model's name after its pack and the number of motions of its own pack.
+        /// A head item, a pair of shoes or clothes of the party, with the skeleton it is worn on.
         /// </summary>
-        public static string GetEventCostumePath(int CharacterNumber)
+        public static string GetCostumePiecePath(string FileName)
         {
-            if (CharacterNumber == ActionCharacter.CharacterMonica)
-            {
-                return MonicaCostumePath;
-            }
-
-            return EventCostumePath;
+            return ModelsPath + CostumePieceFolder + FileName + ModelExtension;
         }
 
-        public static string GetEventCostumeModelEnd(int CharacterNumber)
+        /// <summary>
+        /// Clothes of the party as the game names their pack, whose picture banks hold the faces that go with them.
+        /// </summary>
+        public static string GetClothesPath(string FileName)
         {
+            return CostumePackFolder + FileName;
+        }
+
+        /// <summary>
+        /// The end of a party member's event model name after its pack.
+        /// </summary>
+        public static string GetEventCostumeModelEnd(int CharacterNumber, bool IsPrincess)
+        {
+            if (IsPrincess)
+            {
+                return PrincessCostumeModelEnd;
+            }
+
             if (CharacterNumber == ActionCharacter.CharacterMonica)
             {
                 return MonicaCostumeModelEnd;
@@ -586,14 +669,55 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return EventCostumeModelEnd;
         }
 
-        public static string GetPlainCostumeModelPath(int CharacterNumber)
+        public static string GetPlainCostumeModelPath(int CharacterNumber, bool IsPrincess)
         {
+            if (IsPrincess)
+            {
+                return PrincessModelPath;
+            }
+
             if (CharacterNumber == ActionCharacter.CharacterMonica)
             {
                 return MonicaPlainCostumePath + MonicaCostumeModelEnd;
             }
 
             return MaxPlainCostumePath + EventCostumeModelEnd;
+        }
+
+        /// <summary>
+        /// _LOAD_EQUIP: the part of the model that holds the melee weapon (0) or the second one (1).
+        /// </summary>
+        public static string GetWeaponNode(int CharacterNumber, int Part)
+        {
+            if (CharacterNumber == ActionCharacter.CharacterMonica)
+            {
+                if (Part == 0)
+                {
+                    return "sword_hand";
+                }
+
+                return "wr";
+            }
+
+            if (Part == 0)
+            {
+                return "ef00";
+            }
+
+            return "gun_hand";
+        }
+
+        /// <summary>
+        /// The file of a weapon's item, named after its model.
+        /// </summary>
+        public static string GetWeaponFileName(DarkCloud2ItemInfo Info)
+        {
+            if (Info.ItemNumber == CircusWrenchItem)
+            {
+                return CircusWrenchFileName;
+            }
+
+            return Info.FileName;
         }
 
         public static int GetEventMotionCount(int CharacterNumber)
@@ -715,6 +839,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static string GetFloorTitlePath(int Dungeon)
         {
             return DataPath + MenuDataFolder + FloorTitleFileStart + (Dungeon - 1) + ".txt";
+        }
+
+        /// <summary>
+        /// The folder of the pictures of a dungeon's map, its number counted from 0.
+        /// </summary>
+        public static string GetFloorMapTextureFolder(int DungeonIndex)
+        {
+            return FloorMapPictureFolder + DungeonIndex;
         }
 
         /// <summary>

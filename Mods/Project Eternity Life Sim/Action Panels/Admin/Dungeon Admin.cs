@@ -182,6 +182,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Message = "";
                     break;
 
+                case EditorControls.DungeonVisit:
+                    DungeonVisit.Start(Manager, Owner.Session, Run, Floor);
+                    break;
+
                 case EditorControls.Bake:
                     PictureOptions.BakedLight = true;
                     PictureOptions.Lamps = true;

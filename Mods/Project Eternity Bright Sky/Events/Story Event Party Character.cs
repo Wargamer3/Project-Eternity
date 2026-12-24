@@ -32,6 +32,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Player.Velocity = Vector3.Zero;
         }
 
+        public override float GetBodyHeight()
+        {
+            return Player.BodyHeight;
+        }
+
         public override Vector3 GetRotation()
         {
             return new Vector3(0f, Player.Facing, 0f);

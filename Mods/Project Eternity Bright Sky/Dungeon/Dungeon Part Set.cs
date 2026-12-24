@@ -254,6 +254,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly List<DungeonMotionPart> ListMotionPart;
 
         /// <summary>
+        /// SHADOW_LEVEL: how many times a town map's parts are gone through for their shadows (0 to 2), up to which depth of the view for each,
+        /// and how much of the picture each takes away, in 128ths; what a map without the line has is set first.
+        /// </summary>
+        public int ShadowLevel;
+        public float ShadowNear;
+        public float ShadowFar;
+        public int ShadowNearShade;
+        public int ShadowFarShade;
+        public const int DefaultShadowLevel = 2;
+        public const float DefaultShadowNear = 320f;
+        public const float DefaultShadowFar = 740f;
+        public const int DefaultShadowNearShade = 0x34;
+        public const int DefaultShadowFarShade = 0x20;
+
+        /// <summary>
         /// SOUND_SET, the sound set a town map loads (sound/set/sndN.snd), -1 keeping the one loaded; BGM_NO, its music (sound/bgm/bgmN.snd),
         /// -1 for none.
         /// </summary>
@@ -284,6 +299,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public DungeonPartSet(string ConfigPath, bool IsBackFloor)
         {
+            ShadowLevel = DefaultShadowLevel;
+            ShadowNear = DefaultShadowNear;
+            ShadowFar = DefaultShadowFar;
+            ShadowNearShade = DefaultShadowNearShade;
+            ShadowFarShade = DefaultShadowFarShade;
             ListPart = new List<List<DungeonPartModel>>();
             ListPartCollisionName = new List<string>();
             ListPartCollisionTurn = new List<int>();
@@ -577,6 +597,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 else if (Command == "SOUND_SET" && ListArgument.Count >= 1)
                 {
                     SoundSetNumber = ParseInt(ListArgument[0]);
+                }
+                else if (Command == "SHADOW_LEVEL" && ListArgument.Count >= 5)
+                {
+                    ShadowLevel = ParseInt(ListArgument[0]);
+                    ShadowNear = ParseFloat(ListArgument[1]);
+                    ShadowFar = ParseFloat(ListArgument[2]);
+                    ShadowNearShade = ParseInt(ListArgument[3]);
+                    ShadowFarShade = ParseInt(ListArgument[4]);
                 }
                 else if (Command == "BGM_NO" && ListArgument.Count >= 1)
                 {

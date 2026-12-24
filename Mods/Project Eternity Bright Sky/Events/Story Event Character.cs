@@ -56,6 +56,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float FadeSpeed;
 
         private bool IsLit;
+
+        /// <summary>
+        /// One of the people of the map the picture does not show.
+        /// </summary>
+        public bool IsOutOfView;
         private Vector3 LightColor;
 
         /// <summary>
@@ -88,6 +93,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Opacity = 1f;
             FadeSpeed = 0f;
             IsLit = true;
+            IsOutOfView = false;
             LightColor = new Vector3(CharacterModel.FullIntensity);
             Model.ShowAllNodes();
         }

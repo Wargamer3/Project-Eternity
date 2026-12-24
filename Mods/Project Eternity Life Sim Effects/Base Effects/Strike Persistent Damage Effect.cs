@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The Strike also deals persistent damage.
+    // The Strike also deals persistent damage. Runs at the After Strike Hit moment.
     public sealed class StrikePersistentDamageEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Strike Persistent Damage";
@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private string _DamageType = "";
         private int _DiceCount = 1;
         private int _DiceFaces = 4;
+        private bool _AddsWeaponItemBonus = false;
+        private int _SpeedPenaltyFeet = 0;
 
         public StrikePersistentDamageEffect()
             : base(Name, false)
@@ -28,6 +30,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _DamageType = BR.ReadString();
             _DiceCount = BR.ReadInt32();
             _DiceFaces = BR.ReadInt32();
+            _AddsWeaponItemBonus = BR.ReadBoolean();
+            _SpeedPenaltyFeet = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
@@ -35,6 +39,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_DamageType);
             BW.Write(_DiceCount);
             BW.Write(_DiceFaces);
+            BW.Write(_AddsWeaponItemBonus);
+            BW.Write(_SpeedPenaltyFeet);
         }
 
         public override bool CanActivate()
@@ -49,6 +55,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PersistentPacket.Faces = _DiceFaces;
             PersistentPacket.Type = _DamageType;
             PersistentPacket.When = "Persistent";
+            if (_AddsWeaponItemBonus)
+            {
+                PersistentPacket.Flat = Params.BattleContext.Roll.Potency;
+            }
+
+            if (_SpeedPenaltyFeet > 0)
+            {
+                PersistentPacket.LinkedCondition = new RollCondition { Name = "Reduced Speed", Speed = _SpeedPenaltyFeet, Clock = "Persistent" };
+            }
+
             Params.BattleContext.Roll.Packets.Add(PersistentPacket);
 
             return "Persistent " + _DamageType + " damage";
@@ -61,6 +77,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             NewEffect._DamageType = _DamageType;
             NewEffect._DiceCount = _DiceCount;
             NewEffect._DiceFaces = _DiceFaces;
+            NewEffect._AddsWeaponItemBonus = _AddsWeaponItemBonus;
+            NewEffect._SpeedPenaltyFeet = _SpeedPenaltyFeet;
 
             return NewEffect;
         }
@@ -72,6 +90,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _DamageType = CopyEffect._DamageType;
             _DiceCount = CopyEffect._DiceCount;
             _DiceFaces = CopyEffect._DiceFaces;
+            _AddsWeaponItemBonus = CopyEffect._AddsWeaponItemBonus;
+            _SpeedPenaltyFeet = CopyEffect._SpeedPenaltyFeet;
         }
 
         #region Properties
@@ -118,6 +138,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _DiceFaces = value;
+            }
+        }
+
+        [Category("Rules")]
+        [Description("The damage also has the weapon's item bonus to attack rolls.")]
+        [DefaultValue(false)]
+        public bool AddsWeaponItemBonus
+        {
+            get
+            {
+                return _AddsWeaponItemBonus;
+            }
+            set
+            {
+                _AddsWeaponItemBonus = value;
+            }
+        }
+
+        [Category("Rules")]
+        [Description("Status penalty to the Speed of the target while it takes the damage, in feet.")]
+        [DefaultValue(0)]
+        public int SpeedPenaltyFeet
+        {
+            get
+            {
+                return _SpeedPenaltyFeet;
+            }
+            set
+            {
+                _SpeedPenaltyFeet = value;
             }
         }
 

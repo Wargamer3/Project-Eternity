@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// </summary>
     public class BrightSky2SaveMenu
     {
-        public enum Modes { Closed, Save, Load }
+        public enum Modes { Closed, Save, Load, LoadFish }
 
         public enum MenuResults { None, Closed, Write, Read }
 
@@ -35,6 +35,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int MessageUnusedFile = 3111;
         private const int MessageContinue = 3130;
         private const int MessageSaveAdventure = 3131;
+        private const int MessageFishAsk = 5033;
+        private const int MessageNoFish = 5034;
         private const int ChoiceNo = 1;
 
         /// <summary>
@@ -118,6 +120,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public readonly List<int> ListSound;
 
+        /// <summary>
+        /// The fish of the file asked for, when it is opened for them.
+        /// </summary>
+        public readonly List<PartyBagSlot> ListFish;
+        private DarkCloud2ItemTable ItemTable;
+
         public BrightSky2SaveMenu(GraphicsDevice Device, BrightSky2Interface Interface, MessageWindow Window, ActionCommandWindow Commands, MenuMessageBank Messages,
             List<string> ListLoadError)
         {
@@ -128,6 +136,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Sheet = BrightSky2Interface.LoadSheet(Device, BrightSky2Content.GetTexturePath(BrightSky2Content.MenuTextureFolder, BrightSky2Content.SaveMenuPictureName),
                 ListLoadError);
             ListSound = new List<int>();
+            ListFish = new List<PartyBagSlot>();
+            ItemTable = null;
             ArrayFile = null;
             Mode = Modes.Closed;
             Step = Steps.FileSelect;
@@ -173,6 +183,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BarPosition = GetBarGoal();
             CursorTime = 0;
             ListSound.Clear();
+        }
+
+        /// <summary>
+        /// SAVE_MENU_MODE_GYORACE_LOAD: a file is only read for its fish.
+        /// </summary>
+        public void OpenFish(DarkCloud2ItemTable ItemTable)
+        {
+            this.ItemTable = ItemTable;
+            Open(Modes.LoadFish);
         }
 
         public void Close()
@@ -252,9 +271,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return MenuResults.None;
             }
 
-            if (Mode == Modes.Load && !ArrayFile[Cursor].IsPresent)
+            if (Mode != Modes.Save && !ArrayFile[Cursor].IsPresent)
             {
                 ListSound.Add(SoundCancel);
+                return MenuResults.None;
+            }
+
+            ListSound.Add(SoundDecide);
+            if (Mode == Modes.LoadFish)
+            {
+                AskFish();
                 return MenuResults.None;
             }
 
@@ -268,10 +294,28 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            ListSound.Add(SoundDecide);
             Step = Steps.Ask;
             Commands.OpenAsk(ActionCommandWindow.Fill(Messages.GetText(AskMessage), string.Empty, Cursor + 1), ChoiceNo);
             return MenuResults.None;
+        }
+
+        /// <summary>
+        /// Tells how many fish the file has before it is loaded.
+        /// </summary>
+        private void AskFish()
+        {
+            ListFish.Clear();
+            ListFish.AddRange(new BrightSky2SavedParty(BrightSky2SaveFile.ReadGameData(Cursor)).GetFish(ItemTable));
+            if (ListFish.Count == 0)
+            {
+                IsDone = false;
+                Step = Steps.Notice;
+                Commands.OpenNotice(ActionCommandWindow.Fill(Messages.GetText(MessageNoFish), string.Empty, Cursor + 1));
+                return;
+            }
+
+            Step = Steps.Ask;
+            Commands.OpenAsk(ActionCommandWindow.Fill(Messages.GetText(MessageFishAsk), string.Empty, string.Empty, Cursor + 1, ListFish.Count), ChoiceNo);
         }
 
         private ActionCommandWindow.WindowResults UpdateWindow(VillageMenuPad Pad)

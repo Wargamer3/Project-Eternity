@@ -1,0 +1,49 @@
+namespace ProjectEternity.GameScreens.LifeSimScreen
+{
+    // The weight of a blow drives the creature it struck back as a Shove that succeeds would. One that can flatten it rolls Athletics against its Fortitude: on a success
+    // the creature is Shoved, then Tripped, and on a failure it is only pushed.
+    public sealed class StruckPushManeuver : EncounterManeuver
+    {
+        // The Strike that hit the creature: the one its user made as part of the action, or else the one the action follows.
+        private readonly StrikeContext FollowedStrike;
+        private readonly bool FlattensTarget;
+
+        public StruckPushManeuver(StrikeContext FollowedStrike, bool FlattensTarget)
+            : base(true, false, false, false, ManeuverMotion.Shove)
+        {
+            this.FollowedStrike = FollowedStrike;
+            this.FlattensTarget = FlattensTarget;
+        }
+
+        public override bool CanUse(PlayerCharacter Character)
+        {
+            return !Character.Combat.IsRestrained();
+        }
+
+        public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            StrikeContext MadeStrike = Character.Combat.GetStrikeFollowed(FollowedStrike);
+            return MadeStrike != null && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, MadeStrike.Attack);
+        }
+
+        public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
+        {
+            CombatLogLine PushLine = new CombatLogLine().AddCombatant(Character).AddText(" knocks ").AddCombatant(Target).AddText(" back");
+            StrikeDegree Degree = StrikeDegree.Failure;
+            if (FlattensTarget)
+            {
+                int Bonus = Character.Combat.GetAthleticsModifier() - Character.Combat.CircumstancePenalty("Athletics");
+                int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetDC(Target, "Fortitude"));
+                Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, 0, DC);
+                PushLine.AddText(": ").AddDegree(Degree);
+            }
+
+            Fight.Report(PushLine.AddText("."));
+            DisplacementManeuver.PushAsShove(Fight, Character, Target, Degree == StrikeDegree.CriticalSuccess);
+            if (Degree >= StrikeDegree.Success && Target.CurrentHP > 0)
+            {
+                TripManeuver.KnockDown(Target, Degree == StrikeDegree.CriticalSuccess);
+            }
+        }
+    }
+}

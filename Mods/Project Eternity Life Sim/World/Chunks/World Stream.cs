@@ -11,6 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static WorldSlot Slot;
         public static StructureWorld Structures;
         public static LotWorld Lots;
+        public static readonly DungeonPlaces DungeonPlaces;
         public static Dictionary<long, MapInfo> ByCoord;
         internal const float DetailPreviewReach = NavMapGameManager.DrawChunkRadius + 640f;
 
@@ -56,6 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static WorldStream()
         {
+            DungeonPlaces = new DungeonPlaces();
             ByCoord = new Dictionary<long, MapInfo>();
             ConsideredLandmarks = new HashSet<MapInfo>();
             OpenLandmarkChunks = new List<MapInfo>();
@@ -141,6 +143,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Structures.Reset();
             Lots = Manager.Lots;
             Lots.Reset();
+            DungeonPlaces.Reset();
             if (Manager.AllChunks == null)
             {
                 Manager.AllChunks = new List<MapInfo>();
@@ -306,7 +309,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 WeldGround(Info);
             }
 
-            if (Body && Info.Kind == GroundKind.None && Info.Heights == null)
+            if (Body && Info.Kind == GroundKind.None && DungeonPlaces.StandsOn(Info.ChunkX, Info.ChunkZ, Slot.ChunkSize))
+            {
+                // The ground under a dungeon is land: people cross from one chunk to the next on it. It has no file to read.
+                Info.Kind = GroundKind.Heightmap;
+                Info.Heights = HeightField.Create(Slot.ChunkSize, Slot.Spacing, DungeonPlace.GroundLevel);
+                Info.BodyReady = true;
+            }
+            else if (Body && Info.Kind == GroundKind.None && Info.Heights == null)
             {
                 Info.Heights = HeightField.Create(Slot.ChunkSize, Slot.Spacing, 0f);
             }

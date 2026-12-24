@@ -16,6 +16,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int ScreenWidth = 512;
         public const int ScreenHeight = 480;
         public const int MenuHeight = 416;
+
+        /// <summary>
+        /// What a projection of 1 shows of the world a unit away: the game draws its models on 512 by 416 pixels, 7 / 6 as high as they are wide.
+        /// </summary>
+        public const float ModelFrameWidth = 512f;
+        public const float ModelFrameHeight = 416f * 6f / 7f;
         public const int IconSize = 32;
         public const int IconsPerRow = 8;
         public const int ItemIconWidth = 32;

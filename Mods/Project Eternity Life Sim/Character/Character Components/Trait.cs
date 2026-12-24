@@ -8,6 +8,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class Trait
     {
+        // The group of the traits that describe the shape of a weapon, as Agile or Reach.
+        public const string WeaponGroup = "Weapon";
+
         public readonly string AssetPath = string.Empty;
         public string Name;
         public string Description;

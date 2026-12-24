@@ -10,6 +10,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Save = "Save";
         public const string Skill = "Skill";
         public const string Initiative = "Initiative";
+        // The Athletics checks of attacks, as a Trip, and those to Escape: a bonus to them alone adds to the ones for every Athletics check.
+        public const string AthleticsAttack = "Athletics Attack";
+        public const string Escape = "Escape";
 
         // True when the list, separated by commas, has the roll or the group it belongs to.
         public static bool Includes(string Rolls, string RollName)

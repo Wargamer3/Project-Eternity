@@ -27,9 +27,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly ActiveCondition GainedCondition;
         // The check the triggering creature rolled, as one a reaction mocks. Null for a trigger other than a check.
         public readonly CheckEvent Check;
+        // The move the triggering creature finished, as one a reaction follows. Null for a trigger other than a finished move.
+        public readonly CreatureMove Move;
 
         public ReactionTrigger(PlayerCharacter TriggeringCreature, List<PlayerCharacter> ListThreatenedCreature, string AttackSource, Weapon StrikeWeapon, TriggeringSpell Spell,
-            HurtEvent Hurt, CreatureDeath Death, FallLanding Landing, ActiveCondition GainedCondition, CheckEvent Check)
+            HurtEvent Hurt, CreatureDeath Death, FallLanding Landing, ActiveCondition GainedCondition, CheckEvent Check, CreatureMove Move)
         {
             this.TriggeringCreature = TriggeringCreature;
             this.ListThreatenedCreature = ListThreatenedCreature;
@@ -41,6 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Landing = Landing;
             this.GainedCondition = GainedCondition;
             this.Check = Check;
+            this.Move = Move;
             if (ListThreatenedCreature.Count > 0)
             {
                 ThreatenedCreature = ListThreatenedCreature[0];
@@ -48,14 +51,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public ReactionTrigger(PlayerCharacter TriggeringCreature, List<PlayerCharacter> ListThreatenedCreature, string AttackSource, Weapon StrikeWeapon, TriggeringSpell Spell)
-            : this(TriggeringCreature, ListThreatenedCreature, AttackSource, StrikeWeapon, Spell, null, null, null, null, null)
+            : this(TriggeringCreature, ListThreatenedCreature, AttackSource, StrikeWeapon, Spell, null, null, null, null, null, null)
         {
         }
 
-        // What happens to a creature, which triggers the reaction and is the creature it threatens: its hurt, its death, its landing, a condition it gained or a check it
-        // rolled. The others are null.
-        public ReactionTrigger(PlayerCharacter Creature, HurtEvent Hurt, CreatureDeath Death, FallLanding Landing, ActiveCondition GainedCondition, CheckEvent Check)
-            : this(Creature, CreateList(Creature), "", null, null, Hurt, Death, Landing, GainedCondition, Check)
+        // What happens to a creature, which triggers the reaction and is the creature it threatens: its hurt, its death, its landing, a condition it gained, a check it
+        // rolled or a move it finished. The others are null.
+        public ReactionTrigger(PlayerCharacter Creature, HurtEvent Hurt, CreatureDeath Death, FallLanding Landing, ActiveCondition GainedCondition, CheckEvent Check, CreatureMove Move)
+            : this(Creature, CreateList(Creature), "", null, null, Hurt, Death, Landing, GainedCondition, Check, Move)
         {
         }
 
@@ -70,8 +73,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        // A hostile action, which threatens every foe it is taken against.
-        public ReactionTrigger(HostileAction TriggeringAction)
+        // An action that starts, which threatens every foe it is taken against.
+        public ReactionTrigger(CreatureAction TriggeringAction)
             : this(TriggeringAction.ActingCreature, TriggeringAction.ListFoe, "", null)
         {
         }

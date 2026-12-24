@@ -58,6 +58,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly int ExitFloorNumber;
 
         /// <summary>
+        /// The map outside it, where the party goes when it leaves by the way in.
+        /// </summary>
+        public readonly int EntranceMapNumber;
+
+        /// <summary>
         /// The program of its story script a made floor starts with, NoProgram when the floor starts without one, and whether its gates, its locked
         /// doors and its way in are the ones of that script too.
         /// </summary>
@@ -73,19 +78,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             new GridDungeon(1, "Underground Channel", new GridFloorGroup[]
                 {
                     new GridFloorGroup(1, LastFloorOfAll, "map/d/d01/f01", "d01f01", "d01f01", string.Empty, 1300f, "SR_110", 0),
-                }, 0, 15, 6, 37, 8, NoProgram),
+                }, 0, 15, 6, 37, 8, PalmBrinksRoom.EntranceMap, NoProgram),
             new GridDungeon(2, "Rainbow Butterfly Wood", new GridFloorGroup[]
                 {
                     new GridFloorGroup(9, 11, "map/d/d02/f01", "d02f01", "d02f01s", string.Empty, 2000f, "SR_120", GridFloorGenerator.FlagDummyTree),
                     new GridFloorGroup(1, LastFloorOfAll, "map/d/d02/f01", "d02f01", "d02f01", "d02f01r", 2000f, "SR_120", GridFloorGenerator.FlagDummyTree),
-                }, 8, 16, 14, 37, NoFloor, 1010),
+                }, 8, 16, 14, 37, NoFloor, TownRoom.SindainMap, 1010),
             new GridDungeon(StarlightCanyon, "Starlight Canyon", new GridFloorGroup[]
                 {
                     new GridFloorGroup(1, 8, "map/d/d03/f01", "d03f01", "d03f01", "d03f01r", 3000f, "SR_130", CanyonFlags),
                     new GridFloorGroup(12, 14, "map/d/d03/f02", "d03f02", "d03f02s", string.Empty, OpenDrawDistance, "SR_130", CanyonFlags),
                     new GridFloorGroup(9, 18, "map/d/d03/f02", "d03f02", "d03f02", "d03f02r", OpenDrawDistance, "SR_130", CanyonFlags),
                     new GridFloorGroup(19, LastFloorOfAll, "map/d/d03/f03", "d03f03", "d03f03", "d03f03r", OpenDrawDistance, "SR_138", CanyonFlags),
-                }, 8, 17, 22, 37, NoFloor, 1010),
+                }, 8, 17, 22, 37, NoFloor, TownRoom.BalanceMap, 1010),
             new GridDungeon(OceanCave, "Ocean's Roar Cave", new GridFloorGroup[]
                 {
                     new GridFloorGroup(1, 1, "map/d/d04/f00", "d04f00", "d04f00", string.Empty, 1500f, "SR_140", BeachFlags),
@@ -93,27 +98,27 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     new GridFloorGroup(11, 13, "map/d/d04/f01", "d01f01", "d04f01s", string.Empty, 1500f, "SR_140", 0),
                     new GridFloorGroup(6, 16, "map/d/d04/f01", "d01f01", "d04f01", string.Empty, 1500f, "SR_140", 0),
                     new GridFloorGroup(17, LastFloorOfAll, "map/d/d04/f02", "d04f02", "d04f02", "d04f02r", 1500f, "SR_140", ShoreFlags),
-                }, 8, 18, 19, 37, NoFloor, 1010),
+                }, 8, 18, 19, 37, NoFloor, TownRoom.VeniccioMap, 1010),
             new GridDungeon(MountGundor, "Mount Gundor", new GridFloorGroup[]
                 {
                     new GridFloorGroup(5, 7, "map/d/d05/f01", "d05f01", "d05f01s", string.Empty, 2300f, "SR_150", 0),
                     new GridFloorGroup(1, 16, "map/d/d05/f01", "d05f01", "d05f01", "d05f01r", 2300f, "SR_150", 0),
                     new GridFloorGroup(17, LastFloorOfAll, "map/d/d05/f02", "d05f01", "d05f02", string.Empty, 1800f, "SR_151", 0),
-                }, 8, 19, 21, 37, NoFloor, 1010),
+                }, 8, 19, 21, 37, NoFloor, TownRoom.HeimRadaMap, 1010),
             new GridDungeon(MoonFlowerPalace, "Moon Flower Palace", new GridFloorGroup[]
                 {
                     new GridFloorGroup(5, 10, "map/d/d06/f02", "d06f02", "d06f02", string.Empty, 2100f, "SR_170", 0),
                     new GridFloorGroup(1, 20, "map/d/d06/f01", "d06f01", "d06f01", string.Empty, 2100f, "SR_170", 0),
                     new GridFloorGroup(21, LastFloorOfAll, "map/d/d06/f03", "d06f03", "d06f03", string.Empty, 2100f, "SR_170", 0),
-                }, 0, 21, 26, 37, NoFloor, 1010),
+                }, 0, 21, 26, 37, NoFloor, TownRoom.FoyerMap, 1010),
             new GridDungeon(ZelmiteMine, "Zelmite Mine", new GridFloorGroup[]
                 {
                     new GridFloorGroup(1, LastFloorOfAll, "map/d/d07/f01", "d07f01", "d07f01", string.Empty, 2000f, "SR_180", 0),
-                }, 0, 22, 37, 37, NoFloor, 1010),
+                }, 0, 22, 37, 37, NoFloor, PalmBrinksRoom.ParkMap, 1010),
         };
 
         public GridDungeon(int Number, string Title, GridFloorGroup[] ArrayFloorGroup, int RainPeriod, int Music, int CalmFloorNumber, int CalmFloorMusic,
-            int ExitFloorNumber, int EntryProgram)
+            int ExitFloorNumber, int EntranceMapNumber, int EntryProgram)
         {
             this.Number = Number;
             this.Title = Title;
@@ -123,6 +128,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.CalmFloorNumber = CalmFloorNumber;
             this.CalmFloorMusic = CalmFloorMusic;
             this.ExitFloorNumber = ExitFloorNumber;
+            this.EntranceMapNumber = EntranceMapNumber;
             this.EntryProgram = EntryProgram;
             Map = null;
         }
@@ -145,7 +151,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public void ReadMap(List<string> ListLoadError)
         {
-            Map = new GridDungeonMap(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + MapFileStart + (Number - FirstDungeon)
+            Map = new GridDungeonMap(Number, BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + MapFileStart + (Number - FirstDungeon)
                 + BrightSky2Content.RoomScriptExtension, ListLoadError);
         }
 
@@ -165,6 +171,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 return "map/d/" + StoryScriptName + "/" + StoryScriptName + BrightSky2Content.StoryScriptEnd;
+            }
+        }
+
+        /// <summary>
+        /// The script of the dungeon's holes in the title's extras, such as d01_sfida, and its file.
+        /// </summary>
+        public string TourScriptName
+        {
+            get
+            {
+                return StoryScriptName + BrightSky2Content.SphedaTourScriptEnd;
+            }
+        }
+
+        public string TourScriptPath
+        {
+            get
+            {
+                return "map/d/" + StoryScriptName + "/" + TourScriptName + BrightSky2Content.StoryScriptEnd;
             }
         }
 

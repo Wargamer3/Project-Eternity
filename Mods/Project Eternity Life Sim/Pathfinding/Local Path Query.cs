@@ -1028,16 +1028,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            // The tail starts where the detailed path ends, so that the way between them counts in the length of the walk.
             PathSegment Tail = new PathSegment();
+            Tail.Polyline.Add(After);
             for (int R = Near + 1; R < Route.Count; R++)
             {
                 Tail.Polyline.Add(Route[R]);
             }
 
-            if (Tail.Polyline.Count > 0)
-            {
-                Path.Add(Tail);
-            }
+            Path.Add(Tail);
         }
 
         static List<Vector3> CoarseRoute(MapInfo Home, IList<MapInfo> Chunks, NavSourceGeometry Ground, Vector3 Start, Vector3 Goal, List<RoadTravel.RoadPatch> Roads, float? Preference)
@@ -2295,9 +2294,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int I = 0; I <= Steps; I++)
                 {
                     Vector3 Point = Vector3.Lerp(From, To, I / (float)Steps);
-                    if (ArrayStraight[S].refs != 0 && Query.GetPolyHeight(ArrayStraight[S].refs, ToRecast(Point), out float Height).Succeeded())
+                    // A point where the path crosses from one polygon to the next can lie a hair outside the polygon: it takes the height of the nearest point of its edge.
+                    if (ArrayStraight[S].refs != 0 && Query.ClosestPointOnPoly(ArrayStraight[S].refs, ToRecast(Point), out RcVec3f SurfacePoint, out bool _).Succeeded())
                     {
-                        Point.Z = Height;
+                        Point.Z = SurfacePoint.Y;
                     }
                     Describe(AreaAt(ToRecast(Point), Filter), out Traversal Kind, out NavArea Surface);
                     AddSample(ListSegments, ref ListCurrent, ref CurrentKind, ref CurrentSurface, ref CurrentPose, Point, Kind, Surface, TraversalPoses.For(Kind));

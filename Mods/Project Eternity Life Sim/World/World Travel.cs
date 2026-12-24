@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // Moving a character across the world at once, such as a teleportation to a town: the chunk at the destination is loaded and woken, the character stops what it was doing
-    // and stands on its ground, and its companions in the world come beside it.
+    // and stands there, and its companions in the world come beside it.
     public static class WorldTravel
     {
         private const float BesideFeet = 5f;
@@ -37,19 +37,45 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Vector3 Feet;
             MapInfo DestinationChunk = ArenaGround.GetChunkAt(new Vector2(DestinationTown.X, DestinationTown.Z), out Feet);
+            TravelTo(Manager, Traveler, DestinationChunk, Feet);
+            Traveler.Logs.AddLog("Teleported to " + DestinationTown.Name + ".");
+        }
+
+        // WorldPoint is where the character arrives, its height last.
+        public static void TravelTo(NavMapGameManager Manager, PlayerCharacter Traveler, Vector3 WorldPoint)
+        {
+            Vector3 Feet;
+            MapInfo DestinationChunk = GetChunkAt(WorldPoint, out Feet);
+            TravelTo(Manager, Traveler, DestinationChunk, Feet);
+        }
+
+        // Places the character at the point of the world, its height last, without its companions.
+        public static void StandAt(NavMapGameManager Manager, PlayerCharacter Traveler, Vector3 WorldPoint)
+        {
+            Vector3 Feet;
+            MapInfo DestinationChunk = GetChunkAt(WorldPoint, out Feet);
+            Manager.AwakeMap(DestinationChunk);
+            PlaceTraveler(DestinationChunk, Traveler, Feet);
+        }
+
+        // Feet is where the character arrives, in the coordinates of the destination chunk.
+        public static void TravelTo(NavMapGameManager Manager, PlayerCharacter Traveler, MapInfo DestinationChunk, Vector3 Feet)
+        {
             Manager.AwakeMap(DestinationChunk);
             PlaceTraveler(DestinationChunk, Traveler, Feet);
             float Offset = PracticeMath.ToUnits(BesideFeet);
-            foreach (CharacterCompanion OwnCompanion in Traveler.Companions.ListCompanion)
+            foreach (PlayerCharacter OwnCreature in Traveler.Companions.GetCreaturesInWorld())
             {
-                if (OwnCompanion.Creature != null && OwnCompanion.IsInWorld())
-                {
-                    PlaceTraveler(DestinationChunk, OwnCompanion.Creature, Feet + new Vector3(Offset, 0f, 0f));
-                    Offset += PracticeMath.ToUnits(BesideFeet);
-                }
+                PlaceTraveler(DestinationChunk, OwnCreature, Feet + new Vector3(Offset, 0f, 0f));
+                Offset += PracticeMath.ToUnits(BesideFeet);
             }
+        }
 
-            Traveler.Logs.AddLog("Teleported to " + DestinationTown.Name + ".");
+        private static MapInfo GetChunkAt(Vector3 WorldPoint, out Vector3 Feet)
+        {
+            MapInfo DestinationChunk = ArenaGround.GetChunkAt(new Vector2(WorldPoint.X, WorldPoint.Y), out Feet);
+            Feet.Z = WorldPoint.Z;
+            return DestinationChunk;
         }
 
         private static void PlaceTraveler(MapInfo DestinationChunk, PlayerCharacter Traveler, Vector3 Feet)

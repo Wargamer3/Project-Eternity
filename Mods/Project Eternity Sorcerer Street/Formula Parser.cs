@@ -82,6 +82,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         ReturnExpression = CreatureValueFromVariable(ListPlayer, ArrayExpressionPart);
                         break;
 
+                    case "creatures":
+                        if (ArrayExpressionPart[1] == "subtype")
+                        {
+                            return CreatureSubtypeCount(ArrayExpressionPart[2]).ToString();
+                        }
+
+                        break;
+
                     case "self":
                         switch (ArrayExpressionPart[1])
                         {
@@ -654,6 +662,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     CreatureCount++;
                 }
             }
+            return CreatureCount;
+        }
+
+        protected virtual int CreatureSubtypeCount(string Subtype)
+        {
+            return CountStationedSubtype(Params.Map.ListSummonedCreature, Subtype);
+        }
+
+        protected static int CountStationedSubtype(List<TerrainSorcererStreet> ListSummonedCreature, string Subtype)
+        {
+            int CreatureCount = 0;
+            foreach (TerrainSorcererStreet Territory in ListSummonedCreature)
+            {
+                if (Territory.DefendingCreature != null && string.Equals(Territory.DefendingCreature.Subtype, Subtype, StringComparison.OrdinalIgnoreCase))
+                {
+                    CreatureCount++;
+                }
+            }
+
             return CreatureCount;
         }
 

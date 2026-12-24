@@ -137,16 +137,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
         
-            Home.Funds += Closest.Gold;
-            if (!string.IsNullOrEmpty(Closest.Item) && Closest.Amount > 0)
-            {
-                Home.Pouch.TryGetValue(Closest.Item, out int Held);
-                Home.Pouch[Closest.Item] = Held + Closest.Amount;
-            }
-        
-            Closest.Opened = true;
-            Note = "Opened chest: " + Closest.Gold + " gold, " + Closest.Amount + " " + Closest.Item + ".";
+            Note = TakeLoot(Closest, Home);
             return true;
+        }
+
+        // Opens the chest and gives the household what it holds. Returns what to tell the player.
+        public static string TakeLoot(DungeonObject Chest, HouseholdState Home)
+        {
+            Home.Funds += Chest.Gold;
+            if (!string.IsNullOrEmpty(Chest.Item) && Chest.Amount > 0)
+            {
+                Home.Pouch.TryGetValue(Chest.Item, out int Held);
+                Home.Pouch[Chest.Item] = Held + Chest.Amount;
+            }
+
+            Chest.Opened = true;
+            return "Opened chest: " + Chest.Gold + " gold, " + Chest.Amount + " " + Chest.Item + ".";
         }
     }
 }

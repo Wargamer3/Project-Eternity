@@ -109,6 +109,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Player EnchantedPlayer = Map.ListPlayer[P];
                 if (EnchantedPlayer.Enchant != null && EnchantedPlayer.Enchant != ListPreviousEnchant[P])
                 {
+                    EnchantedPlayer.Enchant.SourceName = ActiveEvent.Name;
+                    EnchantedPlayer.Enchant.SourceDescription = ActiveEvent.Description;
                     EnchantHelper.StartEnchantLifetimes(EnchantedPlayer.Enchant, P);
                     EnchantHelper.ReapplyPlayerEnchant(Map, EnchantedPlayer);
                 }

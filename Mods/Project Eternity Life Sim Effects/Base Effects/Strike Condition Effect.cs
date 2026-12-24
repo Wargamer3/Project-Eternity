@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -103,6 +104,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Condition.CastCheck = _CastCheck;
             Condition.Clock = _Clock;
             Condition.Rounds = _Rounds;
+            // The rounds of a duration until the end of a turn of the attacker count the turn the Strike is made in: a Strike made outside of it has one fewer to wait for.
+            // An estimate of the damage has no fight.
+            if (_Clock == "SourceEnd" && Params.BattleContext.Fight != null && Params.BattleContext.Fight.Acting != Params.BattleContext.Self)
+            {
+                Condition.Rounds = Math.Max(1, _Rounds - 1);
+            }
+
             Condition.Flag = _Flag;
             Condition.Speed = _Speed;
             Condition.LosesReaction = _LosesReaction;
@@ -346,7 +354,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Duration")]
-        [Description("Rounds the condition lasts. Zero leaves the duration to its clock.")]
+        [Description("Rounds the condition lasts. Zero leaves the duration to its clock. SourceEnd counts the end of the turn the Strike is made in.")]
         [DefaultValue(0)]
         public int Rounds
         {

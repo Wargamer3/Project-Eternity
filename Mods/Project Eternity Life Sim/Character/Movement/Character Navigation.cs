@@ -32,6 +32,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PlanPathWithGait(Chunk, Goal, Hurried || PrefersRunning());
         }
 
+        // Plans the path of a move that can pass through what the crossing holds, as the space of an enemy, instead of going around it.
+        public FollowPath PlanPath(MapInfo Chunk, Vector3 Goal, SpaceCrossing Crossing)
+        {
+            return PlanPathWithGait(Chunk, Goal, PrefersRunning(), Crossing);
+        }
+
         // True when the objective the character pursues is urgent or one of its personalities prefers running.
         public bool PrefersRunning()
         {
@@ -54,6 +60,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // Plans a local path at the gait the caller chose.
         public FollowPath PlanPathWithGait(MapInfo Chunk, Vector3 Goal, bool Running)
+        {
+            if (Character.Combat.CombatEncounter == null)
+            {
+                List<PathSegment> ListDungeonWay = WorldStream.DungeonPlaces.GetWay(Character, Chunk, Goal);
+                if (ListDungeonWay.Count > 0)
+                {
+                    GroundGait.Apply(ListDungeonWay, Running, Character.Movement.Body);
+                    return new FollowPath(Character, ListDungeonWay, Character.SharedMapContex.CurrentMapInfo);
+                }
+            }
+
+            return PlanPathWithGait(Chunk, Goal, Running, new SpaceCrossing(Character));
+        }
+
+        private FollowPath PlanPathWithGait(MapInfo Chunk, Vector3 Goal, bool Running, SpaceCrossing Crossing)
         {
             RouteStyle Style = RouteStyle.Direct;
             bool PreferLinks = false;
@@ -78,8 +99,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 List<NavOffMeshLink> ListLinks = new List<NavOffMeshLink>();
                 List<NavTriangle> ListSurfaces = new List<NavTriangle>();
                 GatherLocalChanges(ListCuts, ListLinks);
-                CutOutOtherCombatants(Chunk, ListCuts);
-                CutOutSpellBarriers(Chunk, ListCuts);
+                CutOutOtherCombatants(Chunk, ListCuts, Crossing);
+                CutOutSpellBarriers(Chunk, ListCuts, Crossing);
                 AddLaidSpellBarriers(Chunk, ListCuts, ListSurfaces);
                 int OpenCutCount = ListCuts.Count;
                 CutOutBarringZones(Chunk, ListCuts);
@@ -263,7 +284,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // In an encounter the other standing combatants hold their spaces, so a path goes around them instead of through them, whichever chunk they stand in.
-        void CutOutOtherCombatants(MapInfo Chunk, List<NavCut> ListCuts)
+        // One the move can pass through leaves the way open.
+        void CutOutOtherCombatants(MapInfo Chunk, List<NavCut> ListCuts, SpaceCrossing Crossing)
         {
             OverworldEncounter Encounter = Character.Combat.CombatEncounter;
             if (Encounter == null)
@@ -273,7 +295,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter OtherCombatant in Encounter.Fight.Bodies)
             {
-                if (OtherCombatant == Character || OtherCombatant.CurrentHP <= 0)
+                if (OtherCombatant == Character || OtherCombatant.CurrentHP <= 0 || Crossing.PassesThrough(OtherCombatant))
                 {
                     continue;
                 }
@@ -287,7 +309,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The standing upright sections of the barriers that stop creatures in the character's fight, as a wall of stone: the path goes around them.
         // A flat section, as a bridge, is walked on instead.
-        void CutOutSpellBarriers(MapInfo Chunk, List<NavCut> ListCuts)
+        void CutOutSpellBarriers(MapInfo Chunk, List<NavCut> ListCuts, SpaceCrossing Crossing)
         {
             OverworldEncounter Encounter = Character.Combat.CombatEncounter;
             if (Encounter == null)
@@ -297,7 +319,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (SpellBarrier StandingBarrier in Encounter.Fight.GetSpellBarriers())
             {
-                if (!StandingBarrier.Form.BlocksMovement)
+                if (!StandingBarrier.Form.BlocksMovement || Crossing.PassesThrough(StandingBarrier))
                 {
                     continue;
                 }

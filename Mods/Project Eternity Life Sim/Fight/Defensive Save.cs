@@ -34,8 +34,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool IsSpared;
         // The status bonus a spell that nudges fate gives the failed save, 0 for none.
         private int NudgeBonus;
+        // The circumstance bonus the defender's reroll gives the save, 0 for none.
+        private int RerollBonus;
         // A spell gave the defender a fortune on this save.
         private bool UsesSpellFortune;
+        // The save critically fails whatever its roll, as a lucky number that came up twice (SpellReroll).
+        private bool FailsCritically;
 
         public DefensiveSave(Skirmish Fight, SaveEffect Effect, PlayerCharacter Defender, string Save, int Natural, int Bonus, int Penalty, int DC, int EffectStatusBonus)
         {
@@ -91,13 +95,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 RollWithFortune();
+                RerollNumber();
                 PlayerCharacter Lender = Effect.Reactions.GetModifierLender(Defender, Save, Bonus);
                 if (Lender != null)
                 {
                     Fight.ReportOutcome(new CombatLogLine().AddCombatant(Defender).AddText(" uses ").AddCombatant(Lender).AddText("'s ").AddAction(Save).AddText(" modifier."));
                 }
 
-                RerollChoice = Fight.AskDefensiveRoll(Effect.Source, Defender, DefensiveRollKinds.Save, GetResult(Natural).Degree, Natural, UsesFortune());
+                RerollChoice = Fight.AskSaveReroll(this, GetResult(Natural).Degree, Natural);
                 Stage = Stages.WaitForReroll;
             }
 
@@ -111,6 +116,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
 
                     Natural = RerollChoice.SelectedNatural;
+                    RerollBonus = RerollChoice.CircumstanceBonus;
                     RerollChoice = null;
                 }
 
@@ -177,6 +183,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Natural = Math.Max(Natural, SecondNatural);
         }
 
+        // A failed save without a fortune whose d20 shows the number of a spell on the defender is rolled again.
+        private void RerollNumber()
+        {
+            if (UsesFortune() || GetResult(Natural).Degree >= StrikeDegree.Success)
+            {
+                return;
+            }
+
+            SpellReroll Reroll = Defender.ActiveSpells.RerollNumber(Save, Natural);
+            if (Reroll != null)
+            {
+                Natural = Reroll.Natural;
+                FailsCritically = Reroll.IsCriticalFailure;
+                UsesSpellFortune = true;
+            }
+        }
+
         public bool UsesFortune()
         {
             return UsesSpellFortune || Effect.Reactions.HasFortune(Defender);
@@ -208,6 +231,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private SavingThrowResult GetResult(int RolledNatural)
         {
             SavingThrowResult RolledResult = GetRolledResult(RolledNatural);
+            if (FailsCritically)
+            {
+                return new SavingThrowResult(StrikeDegree.CriticalFailure, RolledResult.DamageDivisor);
+            }
+
             SaveReactions Reactions = Effect.Reactions;
             StrikeDegree Degree = Reactions.GetBetterCheckDegree(Defender, RolledResult.Degree, DC);
             Degree = Effect.AdjustDegree(Defender, Degree, Reactions.GetIncapacitationLevels(Defender));
@@ -236,6 +264,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int StatusBonus = Math.Max(Math.Max(EffectStatusBonus, NudgeBonus), Reactions.GetStatusBonus(Defender));
             StatusBonus = Math.Max(StatusBonus, Defender.ActiveSpells.GetBonusAgainst("Status", Save, Effect.Source));
             int CircumstanceBonus = Math.Max(Reactions.GetCircumstanceBonus(Defender), Defender.ActiveSpells.GetCircumstanceDefense(Effect.ListTraitPath));
+            CircumstanceBonus = Math.Max(CircumstanceBonus, RerollBonus);
             return Defender.Combat.GetSaveResult(Save, RolledNatural, SaveModifier, Penalty + ExtraStatusPenalty, DC, StatusBonus, CircumstanceBonus);
         }
 

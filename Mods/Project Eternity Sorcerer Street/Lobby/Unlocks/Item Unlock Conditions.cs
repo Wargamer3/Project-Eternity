@@ -81,6 +81,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
                 }
 
+                List<string> ListMissionMessage = new List<string>();
                 for (int M = ConditionsOwner.UnlockInventory.ListLockedMission.Count - 1; M >= 0; M--)
                 {
                     UnlockableMission ActiveMission = ConditionsOwner.UnlockInventory.ListLockedMission[M];
@@ -88,14 +89,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         NewUnlocks = true;
 
-                        foreach (string UnlockMessage in ActiveMission.Unlock(ConditionsOwner))
+                        List<string> ListUnlockMessage = ActiveMission.Unlock(ConditionsOwner);
+                        if (ActiveMission.UnlockConditions.ListUnlockConditions.Count > 0)
                         {
-                            if (ActiveMission.UnlockConditions.ListUnlockConditions.Count > 0)
-                            {
-                                ListPendingUnlocks.Add(new PendingUnlockScreen(UnlockMessage));
-                            }
+                            ListMissionMessage.InsertRange(0, ListUnlockMessage);
                         }
                     }
+                }
+
+                // One chapter can open many missions, so they share a window.
+                if (ListMissionMessage.Count > 0)
+                {
+                    ListPendingUnlocks.Add(new PendingUnlockScreen("You just received:\n" + string.Join("\n", ListMissionMessage)));
                 }
             }
 

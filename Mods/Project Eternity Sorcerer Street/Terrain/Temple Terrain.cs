@@ -9,7 +9,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnReached(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
         {
-            if (Map.ListArea.Count > 0 && !Map.IsOnlineClient && Map.OnlineServer == null)
+            if (HasSpecialTerrainLimit(Map.ListPlayer[ActivePlayerIndex]))
+            {
+                SorcererStreetAudio.PlayLandStop(Map, Map.ListPlayer[ActivePlayerIndex], this, MovementRemaining, false);
+                ShowSpecialTerrainLimit(Map, ActivePlayerIndex, MovementRemaining);
+            }
+            else if (Map.ListArea.Count > 0 && !Map.IsOnlineClient && Map.OnlineServer == null)
             {
                 SorcererStreetAudio.PlayLandStop(Map, Map.ListPlayer[ActivePlayerIndex], this, MovementRemaining, true);
                 Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSymbolShop(Map, ActivePlayerIndex, MovementRemaining));

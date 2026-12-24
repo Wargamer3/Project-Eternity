@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private int _ItemBonus = 1;
         private int _DexterityCap = 5;
+        private bool _AddsToWornArmor = false;
 
         public SpellArmorEffect()
             : base(Name, false)
@@ -27,12 +28,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             _ItemBonus = BR.ReadInt32();
             _DexterityCap = BR.ReadInt32();
+            _AddsToWornArmor = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_ItemBonus);
             BW.Write(_DexterityCap);
+            BW.Write(_AddsToWornArmor);
         }
 
         public override bool CanActivate()
@@ -42,7 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.LastingSpell.Armor = new SpellArmor(_ItemBonus, _DexterityCap);
+            Params.SpellCastContext.LastingSpell.Armor = new SpellArmor(_ItemBonus, _DexterityCap, _AddsToWornArmor);
 
             return "Armor made by the spell";
         }
@@ -53,6 +56,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             NewEffect._ItemBonus = _ItemBonus;
             NewEffect._DexterityCap = _DexterityCap;
+            NewEffect._AddsToWornArmor = _AddsToWornArmor;
 
             return NewEffect;
         }
@@ -63,6 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             _ItemBonus = CopyEffect._ItemBonus;
             _DexterityCap = CopyEffect._DexterityCap;
+            _AddsToWornArmor = CopyEffect._AddsToWornArmor;
         }
 
         #region Properties
@@ -94,6 +99,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _DexterityCap = value;
+            }
+        }
+
+        [Category("Armor")]
+        [Description("True when its bonus adds up with the item bonus of the clothing worn, as a thick hide under a jacket with runes.")]
+        [DefaultValue(false)]
+        public bool AddsToWornArmor
+        {
+            get
+            {
+                return _AddsToWornArmor;
+            }
+            set
+            {
+                _AddsToWornArmor = value;
             }
         }
 

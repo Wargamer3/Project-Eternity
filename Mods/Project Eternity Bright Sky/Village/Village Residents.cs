@@ -65,6 +65,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool IsDoctorFree;
         private bool IsTrainCrewFree;
 
+        /// <summary>
+        /// The townspeople who joined the party.
+        /// </summary>
+        private TownspeopleRecord Recruits;
+
         public VillageResidents(VillagePlace Village, List<VillagePlace> ListVillage, DarkCloud2Townspeople Townspeople)
         {
             this.Village = Village;
@@ -72,6 +77,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Townspeople = Townspeople;
             IsDoctorFree = false;
             IsTrainCrewFree = false;
+            Recruits = null;
         }
 
         /// <summary>
@@ -81,6 +87,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             IsDoctorFree = StoryEvents.GetFlag(DoctorFreeFlag) != 0;
             IsTrainCrewFree = StoryEvents.GetChapter() >= TrainCrewChapter;
+            Recruits = StoryEvents.Recruits;
         }
 
         /// <summary>
@@ -107,8 +114,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             List<DarkCloud2Townsperson> ListWaiting = new List<DarkCloud2Townsperson>();
             foreach (DarkCloud2Townsperson ActiveTownsperson in Townspeople.ListTownsperson)
             {
+                bool HasJoined = Recruits != null && Recruits.HasJoined(ActiveTownsperson.Number);
                 bool IsOnTrain = !IsTrainCrewFree && (ActiveTownsperson.Number == Borneo || ActiveTownsperson.Number == Erik);
-                if (!IsOnTrain && ActiveTownsperson.Number < ArrayHouseType.Length && !IsHoused(ListVillage, ActiveTownsperson.Number))
+                if (HasJoined && !IsOnTrain && ActiveTownsperson.Number < ArrayHouseType.Length && !IsHoused(ListVillage, ActiveTownsperson.Number))
                 {
                     ListWaiting.Add(ActiveTownsperson);
                 }

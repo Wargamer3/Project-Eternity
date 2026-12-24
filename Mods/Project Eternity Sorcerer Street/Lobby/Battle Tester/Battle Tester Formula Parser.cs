@@ -35,6 +35,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return Params.GlobalContext.CountCreaturesByName(CreatureName);
         }
 
+        protected override int CreatureSubtypeCount(string Subtype)
+        {
+            return CountStationedSubtype(Params.GlobalContext.ListSummonedCreature, Subtype);
+        }
+
         protected override int BattleFireCreatureCount()
         {
             List<TerrainSorcererStreet> ListSummonedCreature = Params.GlobalContext.ListSummonedCreature;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -50,8 +51,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PlayerCharacter Stepper = Params.BattleContext.Self;
             LifeSimTargetedAttackContext TargetedAttackContext = Params.TargetedAttackContext;
-            ReactionStepChoice Choice = new ReactionStepChoice(Stepper, Params.BattleContext.Opponent, TargetedAttackContext.UsedReaction.Name, new StepDistance(_MinimumSpeedFeet, _DistanceFeet));
-            TargetedAttackContext.ReactionSequence = new EncounterReactionStep(Stepper.Combat.CombatEncounter, Choice);
+            GrantedMoveRules StepRules = new GrantedMoveRules();
+            StepRules.AllowedMoves = GrantedMoveRules.Moves.Step;
+            StepRules.Step = new StepDistance(_MinimumSpeedFeet, _DistanceFeet);
+            List<GrantedMove> ListMove = new List<GrantedMove>();
+            ListMove.Add(new GrantedMove(Stepper, Params.BattleContext.Opponent, TargetedAttackContext.UsedReaction.Name, StepRules));
+            TargetedAttackContext.ReactionSequence = new EncounterGrantedMoves(Stepper.Combat.CombatEncounter, ListMove);
             return "Step offered";
         }
 

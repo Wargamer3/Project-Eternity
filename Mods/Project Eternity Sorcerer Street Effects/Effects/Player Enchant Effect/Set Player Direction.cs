@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class SetPlayerDirectionEffect : SorcererStreetEffect
     {
-        public enum PlayerDirections { None, Left, Right, Up, Down}
+        public enum PlayerDirections { None, Left, Right, Up, Down, Reversed }
 
         public static string Name = "Sorcerer Street Set Player Direction";
 
@@ -45,15 +45,47 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        protected override string DoExecuteSorcererStreetEffect()
+        public override bool PreviewForAI()
+        {
+            AIEffectPreview Preview = Params.AIEffectPreview;
+            if (Preview.SpellContext == null)
+            {
+                return false;
+            }
+
+            Player TargetPlayer = Preview.SpellContext.Target;
+            AIMovementForecast TargetForecast = Preview.GetMovementForecastForAI(Params.Map, TargetPlayer);
+            Player.PlayerAbilities TargetAbilities = TargetPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
+            decimal NewRollValue = TargetForecast.GetExpectedRollValue(TargetAbilities, TargetPlayer.GamePiece.Position, GetNewDirection(TargetPlayer));
+            long RollValueChange = decimal.ToInt64(decimal.Truncate(NewRollValue - TargetForecast.GetExpectedRollValue(TargetAbilities)));
+            Preview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(Preview.SpellContext, RollValueChange));
+            return true;
+        }
+
+        private float GetNewDirection(Player TargetPlayer)
         {
             switch (_PlayerDirection)
             {
                 case PlayerDirections.None:
-                    Params.GlobalPlayerContext.ActivePlayer.GamePiece.Direction = UnitMapComponent.DirectionNone;
-                    break;
-            }
+                    return UnitMapComponent.DirectionNone;
 
+                case PlayerDirections.Reversed:
+                    if (TargetPlayer.GamePiece.Direction == UnitMapComponent.DirectionNone)
+                    {
+                        return UnitMapComponent.DirectionNone;
+                    }
+
+                    return (TargetPlayer.GamePiece.Direction + 180) % 360;
+
+                default:
+                    return TargetPlayer.GamePiece.Direction;
+            }
+        }
+
+        protected override string DoExecuteSorcererStreetEffect()
+        {
+            Player TargetPlayer = Params.GlobalPlayerContext.ActivePlayer;
+            TargetPlayer.GamePiece.Direction = GetNewDirection(TargetPlayer);
             return "Set Player Direction";
         }
 
@@ -66,6 +98,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
+            SetPlayerDirectionEffect CopyEffect = (SetPlayerDirectionEffect)Copy;
+
+            _PlayerDirection = CopyEffect._PlayerDirection;
         }
 
         #region Properties

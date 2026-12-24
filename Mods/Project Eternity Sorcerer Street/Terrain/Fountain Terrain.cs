@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        public override void AddAnimationPaths(SorcererStreetMap Map, List<string> ListAnimationPath)
+        public override void PreloadContent(SorcererStreetMap Map, List<string> ListAnimationPath)
         {
             ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(DiscardAnimationName));
             ListAnimationPath.Add(Map.WorldAnimations.GetAnimationPath(BookExhaustedAnimationName));

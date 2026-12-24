@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core.Scene;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -9,12 +10,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class SceneHold
     {
         private readonly PlayerCharacter Character;
+        // Where its feet stood in its own life, in world coordinates with the height last, and where it looked.
+        private readonly double OwnWorldX;
+        private readonly double OwnWorldY;
+        private readonly float OwnHeight;
+        private readonly Matrix OwnRotation;
         private readonly float OwnBodyScale;
         // How far over its feet the character stood in its own life.
         private readonly float OwnClearance;
         public readonly SceneBody Body;
         // 1 draws the whole body, 0 hides it with its shadow.
         public float Opacity;
+        // What the line on screen gives to the mouth of the character.
+        public VoiceMouthMovement.MouthShapes MouthShape;
+        // The face the scene gives the character.
+        public SceneDialoguePage.Expressions Expression;
 
         public SceneHold(PlayerCharacter Character)
         {
@@ -27,10 +37,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Feet = Character.Rendering.GetBodyWorld(Vector3.Zero).Translation;
             OwnClearance = Character.Position.Z - Feet.Y;
             Character.Position = new Vector3(Feet.X, Feet.Z, Feet.Y);
+            MapContainer Corner = Character.SharedMapContex.CurrentMapInfo.MapMapContainer;
+            OwnWorldX = Corner.OffsetX + Character.Position.X;
+            OwnWorldY = Corner.OffsetY + Character.Position.Y;
+            OwnHeight = Character.Position.Z;
+            OwnRotation = Character.RotationMatrix;
             Character.Movement.SuspendTownBody();
             OwnBodyScale = Character.Animation.BodyScale;
             Body = new SceneBody(Character.Animation.BodyModel, CharacterAnimation.FindClip(Character.Animation.BodyModel, "Idle"));
             Opacity = 1f;
+            MouthShape = VoiceMouthMovement.MouthShapes.AtRest;
+            Expression = SceneDialoguePage.Expressions.Neutral;
             Character.SceneHold = this;
         }
 
@@ -51,6 +68,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Springs.Seconds = Seconds;
             Springs.GatherFurniture(Character);
             Springs.Pose(Character.Animation.BodyModel);
+            Character.Animation.PoseFace(Seconds);
+        }
+
+        // Puts the character back where the scene took it.
+        public void PlaceBack()
+        {
+            Place(OwnWorldX, OwnWorldY, OwnHeight, OwnRotation, OwnBodyScale);
         }
 
         // Gives the character back to its own life where the scene left it.

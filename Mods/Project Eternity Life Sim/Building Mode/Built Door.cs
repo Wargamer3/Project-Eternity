@@ -500,7 +500,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
             PathSegment Last = ListPath[ListPath.Count - 1];
-            return Last.Polyline.Count > 0 && GroundController.IsAtGroundDestination(Last.Polyline[Last.Polyline.Count - 1], Goal, 4f);
+            return Last.Polyline.Count > 0 && GroundController.IsPathEndAtDestination(Last.Polyline[Last.Polyline.Count - 1], Goal, 4f);
         }
 
         static Vector3 Rotate(Vector3 Offset, float Angle)

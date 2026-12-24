@@ -40,6 +40,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string CannotCastFlag = "CannotCast";
         // The creature's frightened value doesn't go down while one of its allies is within 10 feet.
         public const string FearsAlliesFlag = "FearsAllies";
+        // An Interact action at ending the condition can be used only once per round.
+        public const string InteractionOncePerRoundFlag = "InteractionOncePerRound";
+        // The creature can't be undetected, only hidden, as one that can't stop humming.
+        public const string NeverUndetectedFlag = "NeverUndetected";
         private const string FrightenedName = "Frightened";
         private const float FearedAllyFeet = 10f;
         // The creature can't be flanked, is off-guard to the source of the condition, or gets nothing from flanking it.
@@ -54,6 +58,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string EscapesFreelyFlag = "EscapesFreely";
         // The source of the condition sees the creature through its invisibility, as one whose mark only it can see.
         public const string SeenBySourceFlag = "SeenBySource";
+        // The creature is concealed in a way that shows where it is: it can't Hide or Sneak with that.
+        public const string ObviousLocationFlag = "ObviousLocation";
         // The Strikes of the creature are nonlethal and make nothing bleed.
         public const string HarmlessStrikesFlag = "HarmlessStrikes";
         // The creature doesn't treat the other creatures under the same condition from the same spell as allies.
@@ -66,7 +72,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
             {
-                if (HeldCondition.Asset != null && HeldCondition.Asset.DisablesCapability(Capability))
+                if (HeldCondition.Asset != null && HeldCondition.Asset.DisablesCapability(Capability) && !Creature.ActiveSpells.LiftsRestrictionsOf(HeldCondition.Name))
                 {
                     return true;
                 }
@@ -80,7 +86,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
             {
-                if (HeldCondition.Asset != null && HeldCondition.Asset.DisablesTraits(ListActionTrait))
+                if (HeldCondition.Asset != null && HeldCondition.Asset.DisablesTraits(ListActionTrait) && !Creature.ActiveSpells.LiftsRestrictionsOf(HeldCondition.Name))
                 {
                     return true;
                 }
@@ -89,15 +95,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // The DC of the flat check the creature attempts before an action with one of the traits, such as an auditory action while deafened. 0 when none applies.
-        public static int GetTraitFlatCheck(PlayerCharacter Creature, List<string> ListActionTrait)
+        // What the menu says of an action that asks its user a flat check. Empty when it asks none.
+        public static string GetFlatCheckWarning(CreatureAction CheckedAction)
         {
-            int HighestDifficulty = 0;
-            foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
+            ActiveCondition AskingCondition;
+            int Difficulty = GetActionFlatCheck(CheckedAction, out AskingCondition);
+            if (Difficulty <= 0)
             {
+                return string.Empty;
+            }
+
+            return "Flat check DC " + Difficulty + " or the action is lost (" + AskingCondition.Name + "). ";
+        }
+
+        // The DC of the flat check a creature attempts before the action, such as an auditory action while deafened or a spell while stupefied, and the condition that asks it.
+        // 0 and null when none does.
+        public static int GetActionFlatCheck(CreatureAction CheckedAction, out ActiveCondition AskingCondition)
+        {
+            AskingCondition = null;
+            int HighestDifficulty = 0;
+            foreach (ActiveCondition HeldCondition in CheckedAction.ActingCreature.Combat.Conditions)
+            {
+                int Difficulty = 0;
+                if (CheckedAction.Kind == CreatureAction.Kinds.Spell)
+                {
+                    Difficulty = HeldCondition.CastCheck;
+                }
+
                 if (HeldCondition.Asset != null)
                 {
-                    HighestDifficulty = Math.Max(HighestDifficulty, HeldCondition.Asset.GetTraitFlatCheck(ListActionTrait));
+                    Difficulty = Math.Max(Difficulty, HeldCondition.Asset.GetTraitFlatCheck(CheckedAction));
+                }
+
+                if (Difficulty > HighestDifficulty)
+                {
+                    HighestDifficulty = Difficulty;
+                    AskingCondition = HeldCondition;
                 }
             }
 
@@ -273,15 +306,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The modifier of the creature to the check an Interact action at ending a condition needs.
-        public static int GetInteractionCheckModifier(PlayerCharacter Creature, string Skill)
+        // The degree of what an Interact action at ending the condition rolls against the DC of its effect: a save, Athletics or Acrobatics.
+        public static StrikeDegree GetInteractionDegree(PlayerCharacter Creature, ActiveCondition HeldCondition, int Natural)
         {
-            if (Skill == "Acrobatics")
+            string Check = HeldCondition.InteractionCheck;
+            if (IsSave(Check))
             {
-                return Creature.Combat.GetAcrobaticsModifier();
+                return Creature.Combat.GetSaveResult(Check, Natural, Creature.Combat.GetSaveModifier(Check, 0), 0, HeldCondition.SourceDifficulty).Degree;
             }
 
-            return Creature.Combat.GetAthleticsModifier();
+            int Modifier = Creature.Combat.GetAthleticsModifier();
+            if (Check == "Acrobatics")
+            {
+                Modifier = Creature.Combat.GetAcrobaticsModifier();
+            }
+
+            return FightRoll.RollCheck(Creature, CheckEvent.CheckKinds.Skill, Check, Natural, Modifier, 0, HeldCondition.SourceDifficulty);
+        }
+
+        public static bool IsSave(string Check)
+        {
+            return Check == "Fortitude" || Check == "Reflex" || Check == "Will";
+        }
+
+        // The creature used the Interact action of its round at ending the condition.
+        public static void NoteInteraction(PlayerCharacter Creature, ActiveCondition HeldCondition)
+        {
+            Creature.Combat.StartEncounterCooldown(GetInteractionKey(HeldCondition), 1);
+        }
+
+        private static string GetInteractionKey(ActiveCondition HeldCondition)
+        {
+            return "Interact:" + HeldCondition.Name;
         }
 
         // True when the creature holds a quickened condition that gives it an extra action at the start of its turn, such as haste's.
@@ -379,7 +435,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (ActiveCondition HeldCondition in Creature.Combat.Conditions)
             {
-                if (HeldCondition.InteractionsToEnd > 0)
+                bool WaitsForNextRound = BattleCondition.Listed(HeldCondition.Flag, InteractionOncePerRoundFlag) && Creature.Combat.HasEncounterCooldown(GetInteractionKey(HeldCondition));
+                if (HeldCondition.InteractionsToEnd > 0 && !WaitsForNextRound)
                 {
                     return HeldCondition;
                 }
@@ -739,7 +796,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             OverworldEncounter Encounter = Observer.Combat.CombatEncounter;
-            return Encounter == null || EncounterSight.GetFlatCheckDifficulty(Encounter.Fight, Observer, Creature, false) < EncounterSight.HiddenDifficulty;
+            return Encounter == null || EncounterSight.GetSightDifficulty(Encounter.Fight, Observer, Creature, false) < EncounterSight.HiddenDifficulty;
         }
 
         // The first condition of the creature it can spend an action on to recover from, as retching from sickened: one whose content gives a save for it,
@@ -758,9 +815,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
-        // The creature attempts the save of the condition against the DC of its effect: a success lowers the condition by 1 and a critical success by 2, never below its
-        // floor, and the condition ends at 0.
+        // The creature spends an action to attempt the save of the condition: a success lowers the condition by 1 and a critical success by 2.
         public static void AttemptActionRecoverySave(PlayerCharacter Creature, ActiveCondition HeldCondition, Skirmish Fight, int Natural)
+        {
+            AttemptActionRecoverySave(Creature, HeldCondition, Fight, Natural, 2, 1, 0);
+        }
+
+        // The creature attempts the save of the condition against the DC of its effect. Each degree lowers the condition by its amount, a critical failure by none, never
+        // below its floor, and the condition ends at 0.
+        public static void AttemptActionRecoverySave(PlayerCharacter Creature, ActiveCondition HeldCondition, Skirmish Fight, int Natural, int CriticalSuccessAmount,
+            int SuccessAmount, int FailureAmount)
         {
             string Save = HeldCondition.Asset.ActionRecoverySave;
             int Modifier = Creature.Combat.GetSaveModifier(Save, 0);
@@ -774,11 +838,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Lowered = 0;
             if (Degree == StrikeDegree.CriticalSuccess)
             {
-                Lowered = 2;
+                Lowered = CriticalSuccessAmount;
             }
             else if (Degree == StrikeDegree.Success)
             {
-                Lowered = 1;
+                Lowered = SuccessAmount;
+            }
+            else if (Degree == StrikeDegree.Failure)
+            {
+                Lowered = FailureAmount;
             }
 
             int Value = Math.Max(GetFloor(Creature, HeldCondition), HeldCondition.Value - Lowered);

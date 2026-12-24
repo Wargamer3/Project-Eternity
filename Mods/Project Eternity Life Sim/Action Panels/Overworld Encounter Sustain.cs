@@ -77,9 +77,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public EncounterChoiceCard CreateCard()
         {
+            string Warning = ConditionRules.GetFlatCheckWarning(CreatureAction.CreateConcentration(Character, "Sustain"));
             if (SustainedSpell.SustainRules.ChangesOption)
             {
-                return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, "Change " + SustainedSpell.CastSpell.Name + " to " + SustainChoice + ".");
+                return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, Warning + "Change " + SustainedSpell.CastSpell.Name + " to " + SustainChoice + ".");
             }
 
             string Text = "Keep " + SustainedSpell.CastSpell.Name + " until the end of your next turn.";
@@ -115,7 +116,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Text += " Move up to " + SustainedSpell.SustainRules.MovedBlockCount + " blocks " + SustainedSpell.SustainRules.BlockMoveFeet + " feet.";
             }
 
-            return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, Text);
+            return EncounterChoiceCard.CreatePlain(EncounterChoiceCard.Costs.Actions, 1, Warning + Text);
         }
 
         // What the option asks for, and whether the spell goes on with it or ends.

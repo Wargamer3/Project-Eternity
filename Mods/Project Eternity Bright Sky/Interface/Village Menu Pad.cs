@@ -12,6 +12,7 @@
         public bool IsConfirmPressed;
         public bool IsCancelPressed;
         public bool IsSquarePressed;
+        public bool IsTrianglePressed;
         public bool IsPageUpPressed;
         public bool IsPageDownPressed;
 

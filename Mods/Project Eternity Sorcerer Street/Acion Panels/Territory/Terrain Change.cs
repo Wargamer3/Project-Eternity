@@ -154,7 +154,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
             {
-                if (IsTerrainChangeAffordableAI(Decision, OwnedTerritory) && !AITerritoryCommands.IsVulnerableAI(OwnedTerritory.DefendingCreature) && IsLandElementChangedForAI(Decision, OwnedTerritory))
+                if (IsTerrainChangeAffordableAI(Decision, OwnedTerritory) && !AITerritoryCommands.IsVulnerableAI(OwnedTerritory) && IsLandElementChangedForAI(Decision, OwnedTerritory))
                 {
                     return true;
                 }
@@ -342,7 +342,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!Owner.IsPlayerControlled)
+            if (Owner.IsAIControlled())
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
                 if (AITimer < 0.6)

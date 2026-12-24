@@ -619,7 +619,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Duration")]
-        [Description("The skill check against the spell DC that each Interact action at ending the condition needs, Athletics or Acrobatics, as pulling out a lodged spear. Empty for none.")]
+        [Description("The check against the spell DC that each Interact action at ending the condition needs, Athletics or Acrobatics, or a save, as Fortitude. Empty for none. The flag InteractionOncePerRound allows one such action per round.")]
         [DefaultValue("")]
         public string InteractionCheck
         {

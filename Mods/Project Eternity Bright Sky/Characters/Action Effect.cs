@@ -63,6 +63,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public bool IsModelUnlit;
 
         /// <summary>
+        /// CEffectScriptMan::Pause(1): its model and sprites go on without its script.
+        /// </summary>
+        public bool IsScriptPaused;
+
+        /// <summary>
         /// The frames of its model the script hides (_CHR_SET_FRAME_SHOW).
         /// </summary>
         public readonly List<string> ListHiddenNode;
@@ -149,6 +154,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ModelColor = new Vector3(CharacterModel.FullIntensity);
             ModelColorAlpha = CharacterModel.FullIntensity;
             IsModelUnlit = false;
+            IsScriptPaused = false;
             ListHiddenNode = new List<string>();
             Origin = Vector3.Zero;
             IsAutoOffset = false;
@@ -201,7 +207,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ProgramNumber = ProgramRunning;
                 }
             }
-            else
+            else if (!IsScriptPaused)
             {
                 Machine.Resume(this, null);
             }

@@ -236,9 +236,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MoveCursorToPointedChoice();
         }
 
-        // Enter, the confirm button, or a click on the choice under the cursor.
+        // Enter, the confirm button, or a click on the choice under the cursor. A grayed out choice can't be confirmed.
         public bool IsChoiceConfirmed()
         {
+            if (!ListChoice[Menu.ActionMenuCursor].IsEnabled)
+            {
+                return false;
+            }
+
             if (Owner.KeyPressed(Keys.Enter))
             {
                 return true;

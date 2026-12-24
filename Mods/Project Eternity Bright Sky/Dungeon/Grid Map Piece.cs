@@ -48,7 +48,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ListMaterial = new List<GridPieceMaterial>();
         }
 
-        public bool IsShownAt(int Hour)
+        public bool IsShownAt(float Hour)
         {
             if (StartHour == EndHour)
             {

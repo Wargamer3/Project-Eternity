@@ -12,8 +12,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public class ActionPanelBankruptPhase : ActionPanelSorcererStreet
     {
         private const string PanelName = "BankruptPhase";
-        private const string DepartureAnimation = "Warp Departure";
-        private const string ArrivalAnimation = "Warp Arrival";
+        private const string DepartureAnimation = "Sorcerer Street/Warp Departure";
+        private const string ArrivalAnimation = "Sorcerer Street/Warp Arrival";
         private const double MessageSeconds = 3;
 
         private int ActivePlayerIndex;
@@ -56,7 +56,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void StartCastleReturn()
         {
             CastleReturnStarted = true;
-            TerrainSorcererStreet Castle = CastleTerrain.FindCastle(Map);
+            TerrainSorcererStreet Castle = CastleTerrain.FindStartingCastle(Map);
             Vector3 CastlePosition = Map.GetFinalPosition(Castle.WorldPosition + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0));
             if (Map.Content != null && !Map.IsServer && !Map.IsOnlineClient && Map.OnlineServer == null)
             {

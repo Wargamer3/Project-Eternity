@@ -3,7 +3,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A reaction a creature can use: a skill one of its traits or a lasting spell gives it, or a reaction spell it knows, whose skills carry the trigger.
+    // A reaction a creature can use: a skill one of its traits or a lasting spell gives it, or a reaction spell it knows or prepared, whose skills carry the trigger.
     // The offer of a moment keeps the reactions whose skills act at that moment.
     public sealed class CharacterReaction
     {
@@ -19,6 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The moments the fight offers reactions at.
         private static readonly List<string> ListOfferedMoment = new List<string>()
         {
+            LifeSimRequirement.UsesAnActionRequirementName,
             LifeSimRequirement.TargetedByHostileActionRequirementName,
             LifeSimRequirement.BeforeTargetedByAttackRequirementName,
             LifeSimRequirement.TargetedAttackWouldHitRequirementName,
@@ -44,8 +45,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimRequirement.TouchedRequirementName,
             LifeSimRequirement.GrabbedRequirementName,
             LifeSimRequirement.OpponentMovementRequirementName,
+            LifeSimRequirement.OpponentMovedRequirementName,
             LifeSimRequirement.OpponentEntersSpaceRequirementName,
-            LifeSimRequirement.OpponentOpeningRequirementName
+            LifeSimRequirement.OpponentOpeningRequirementName,
+            LifeSimRequirement.OwnRollFailsRequirementName,
+            LifeSimRequirement.GrowsRequirementName,
+            LifeSimRequirement.SeekFailsRequirementName
         };
 
         public CharacterReaction(PlayerCharacter Reactor, BaseAutomaticSkill ReactionSkill, string ReactionName, CastableSpell ReactionSpell)
@@ -67,12 +72,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the spell gives a reaction, or an answer without one, while it lasts. What triggers a spell cast as a reaction doesn't act again.
         public static bool IsGivenBy(Spell LastingSpell)
         {
-            if (LastingSpell.CastingTime == Spell.CastingTimes.Reaction)
-            {
-                return false;
-            }
+            return LastingSpell.CastingTime != Spell.CastingTimes.Reaction && HasTrigger(LastingSpell);
+        }
 
-            foreach (BaseAutomaticSkill SpellSkill in LastingSpell.ListActiveSkill)
+        // True for a spell that costs a reaction and that nothing triggers: its user casts it when it wants to, as a pipe that points out a foe.
+        public static bool IsWithoutTrigger(Spell ReactionSpell)
+        {
+            return ReactionSpell.CastingTime == Spell.CastingTimes.Reaction && ReactionSpell.ListActiveSkill.Count > 0 && !HasTrigger(ReactionSpell);
+        }
+
+        // True when a skill of the spell acts at a moment the fight offers reactions at.
+        private static bool HasTrigger(Spell OfferedSpell)
+        {
+            foreach (BaseAutomaticSkill SpellSkill in OfferedSpell.ListActiveSkill)
             {
                 foreach (string OfferedMoment in ListOfferedMoment)
                 {
@@ -86,16 +98,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // True when both cast the same spell or action, whatever brings it and the option chosen.
+        public bool CastsSameSpellAs(CharacterReaction OtherReaction)
+        {
+            return ReactionSpell != null && OtherReaction.ReactionSpell != null && ReactionSpell.CastSpell.RelativePath == OtherReaction.ReactionSpell.CastSpell.RelativePath;
+        }
+
         // True when the creature has a reaction left for it, or needs none.
         public bool IsAvailable(Skirmish Fight)
         {
-            return ActsWithoutReaction || Fight.HasReaction(Reactor, ReactionName);
+            return ActsWithoutReaction || Fight.HasReaction(Reactor, GetUseName());
+        }
+
+        // An extra reaction for a spell or an action counts for each of its options.
+        private string GetUseName()
+        {
+            if (ReactionSpell != null)
+            {
+                return ReactionSpell.CastSpell.Name;
+            }
+
+            return ReactionName;
         }
 
         // Spends the creature's reaction. True when it had one, or needs none.
         public bool Spend(Skirmish Fight)
         {
-            return ActsWithoutReaction || Fight.SpendReaction(Reactor, ReactionName);
+            return ActsWithoutReaction || Fight.SpendReaction(Reactor, GetUseName());
         }
 
         // True when the reaction acts at the moment the context describes. A spell must also be castable now, and the creature it would reach not immune to it.
@@ -108,14 +137,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ReactionSpell == null)
             {
-                return ReactionSkill.CanAddSkillEffectsToTarget(MomentRequirementName);
+                return CanUseTraitSkill(MomentRequirementName, Trigger);
             }
 
             return ReactionSpell.CanCastAsReaction(Fight, ReactionSkill, MomentRequirementName, Trigger);
         }
 
+        // The skill of a trait or a feat reads what triggered it where those of the spells do, whatever spell is being cast.
+        private bool CanUseTraitSkill(string MomentRequirementName, ReactionTrigger Trigger)
+        {
+            LifeSimSpellCastContext SpellCastContext = LifeSimCharacterParams.GlobalParams.SpellCastContext;
+            ReactionTrigger CastTrigger = SpellCastContext.Trigger;
+            SpellCastContext.Trigger = Trigger;
+            bool CanAct = ReactionSkill.CanAddSkillEffectsToTarget(MomentRequirementName);
+            SpellCastContext.Trigger = CastTrigger;
+            return CanAct;
+        }
+
+        private void ActivateTraitSkill(string MomentRequirementName, ReactionTrigger Trigger)
+        {
+            LifeSimSpellCastContext SpellCastContext = LifeSimCharacterParams.GlobalParams.SpellCastContext;
+            ReactionTrigger CastTrigger = SpellCastContext.Trigger;
+            SpellCastContext.Trigger = Trigger;
+            ReactionSkill.AddSkillEffectsToTarget(MomentRequirementName);
+            SpellCastContext.Trigger = CastTrigger;
+        }
+
         // True while the creature still has the reaction, as when the answer to its offer comes later: a trait or a lasting spell still gives it the skill,
-        // or it still knows the spell.
+        // or it still has the spell, known or prepared, or the action.
         public bool IsKept()
         {
             if (GivingSpell != null)
@@ -128,7 +177,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Reactor.GetTraitSkills().Contains(ReactionSkill);
             }
 
-            return Reactor.Spells.Knows(ReactionSpell.CastSpell.RelativePath);
+            foreach (Spell OwnedSpell in Reactor.GetReactionSpells())
+            {
+                if (OwnedSpell.RelativePath == ReactionSpell.CastSpell.RelativePath)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The creatures the reactor chooses from for its reaction spell, as the creature a transposition swaps in. Empty when there is no choice:
@@ -167,13 +224,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ReactionSpell.GetReactionTargets(Fight, Trigger)[0];
         }
 
-        // True when the AI uses the reaction: always for a trait's reaction. For a spell, the effects of its moment must say it is worth it (PreviewForAI),
-        // as a flight away only for a creature that fights at range, and the creature it is cast at must fit: a hostile one for a spell with a defense,
+        // True when the AI uses the reaction: always for a trait's reaction. One that follows a creature that moved must bring it nearer to its target.
+        // For a spell, the effects of its moment must say it is worth it (PreviewForAI), as a flight away only for a creature that fights at range, and the creature it is
+        // cast at must fit: a hostile one for a spell with a defense,
         // as a foe that saves, and one that isn't hostile for a spell without one, as an ally it protects. A spell without a defense cast at the triggering
         // creature, as a reload for an ally or a Disarm of an attacker, goes where its requirements say. At a save, the effects judge the creature that saves:
-        // a predicted failure is cast at a foe.
+        // a predicted failure is cast at a foe. One whose user strikes or wrestles its target harms it as a spell with a defense does.
         public bool IsWorthAI(Skirmish Fight, string MomentRequirementName, ReactionTrigger Trigger)
         {
+            if (Trigger.Move != null)
+            {
+                return GrantedMoveAI.IsWorthFollowing(Reactor, Trigger.Move);
+            }
+
             if (ReactionSpell == null)
             {
                 return true;
@@ -182,11 +245,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (ReactionSpell.CastSpell.TargetType == Spell.TargetTypes.None || GetTargetChoices(Fight, Trigger).Count == 0)
             {
                 PlayerCharacter CastTarget = GetCastTarget(Fight, Trigger);
-                bool HasDefense = ReactionSpell.CastSpell.Defense != Spell.Defenses.None;
+                bool HarmsTarget = ReactionSpell.HarmsReactionTarget(Trigger);
                 bool IsSaveMoment = MomentRequirementName == LifeSimRequirement.BeforeSaveRequirementName || MomentRequirementName == LifeSimRequirement.SaveResultRequirementName;
                 bool GoesWhereEffectsSay = CastTarget == Trigger.TriggeringCreature || (IsSaveMoment && CastTarget == Trigger.ThreatenedCreature);
                 // A spell centered on its user, as an emanation, doesn't defend against its user.
-                if (CastTarget != null && CastTarget != Reactor && (HasDefense || !GoesWhereEffectsSay) && Fight.Relations.IsEnemy(Reactor, CastTarget) != HasDefense)
+                if (CastTarget != null && CastTarget != Reactor && (HarmsTarget || !GoesWhereEffectsSay) && Fight.Relations.IsEnemy(Reactor, CastTarget) != HarmsTarget)
                 {
                     return false;
                 }
@@ -213,7 +276,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ReactionSpell == null)
             {
-                ReactionSkill.AddSkillEffectsToTarget(MomentRequirementName);
+                ActivateTraitSkill(MomentRequirementName, Trigger);
                 return null;
             }
 

@@ -86,7 +86,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, "Athletics", Natural, Modifier, Penalty, Difficulty);
                 int Rank = PracticeMath.CantripRank(Character.Level);
                 string FormName = FormSpell.CastSpell.Name;
-                Character.Combat.StrikesThisTurn++;
+                Character.Combat.CountAttack(Target);
                 Target.Combat.SetTemporaryImmunity(ImmunityKey, ImmunityHours);
                 Fight.LastDegree = Degree;
 

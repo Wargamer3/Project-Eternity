@@ -65,7 +65,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             LightCarrier.Combat.SpendEncounterActions(LightCarrier.Combat.GetDiscountedActionCost(Capability));
-            Encounter.Fight.StartSequence(new ToggleItemLightAction(Encounter, LightCarrier, Capability), LightCarrier);
+            CreatureAction ToggleAction = new CreatureAction(Encounter.Fight, LightCarrier, CreatureAction.Kinds.Other, CreatureAction.Scopes.Whole, Capability, null);
+            Encounter.Fight.StartAction(ToggleAction, new ToggleItemLightAction(Encounter, LightCarrier, Capability));
         }
 
         // What happened to the item, between the name of its carrier and its own in a log line.

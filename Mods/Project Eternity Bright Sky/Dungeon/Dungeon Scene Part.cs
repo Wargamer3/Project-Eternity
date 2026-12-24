@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ArchiveModelOffset = 0x48;
         private const int ArchiveModelSizeOffset = 0x58;
         private const int ArchiveCollisionOffset = 0x78;
+        private const int ArchiveShadowOffset = 0x90;
+        private const int ArchiveShadeOffset = 0xA8;
         private const int ArchiveCameraOffset = 0xC0;
         private const int ArchiveExtraOffset = 0xD8;
         public const long NoExtra = 0;
@@ -51,6 +53,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public long ExtraOffset;
 
         /// <summary>
+        /// Where the archive's shadow and shade chunks start in scene.scn (shadow_frame, dropped away from the light, and shade_frame, always
+        /// dark), the offsets the imported models' names end with; NoExtra for none.
+        /// </summary>
+        public long ShadowOffset;
+        public long ShadeOffset;
+
+        /// <summary>
         /// Where each of the archive's levels of detail starts in scene.scn, NoExtra for one it lacks: the first is ModelOffset, the next two are
         /// for the distance, and the last is what the building mode shows from above, with no walls inside.
         /// </summary>
@@ -60,6 +69,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public DungeonScenePart(string Name, long ModelOffset, int Kind, GeoramaShape Shape, byte[] ArrayCollisionMesh, byte[] ArrayCameraMesh)
         {
             ExtraOffset = NoExtra;
+            ShadowOffset = NoExtra;
+            ShadeOffset = NoExtra;
             ArrayDetailOffset = new long[] { ModelOffset, NoExtra, NoExtra, NoExtra };
             this.Name = Name;
             this.ModelOffset = ModelOffset;
@@ -141,6 +152,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     NewPart.ExtraOffset = ArchiveOffset + BitConverter.ToInt32(ArrayScene, ArchiveOffset + ArchiveExtraOffset);
                 }
 
+                NewPart.ShadowOffset = GetChunkStart(ArrayScene, ArchiveOffset, ArchiveShadowOffset);
+                NewPart.ShadeOffset = GetChunkStart(ArrayScene, ArchiveOffset, ArchiveShadeOffset);
                 for (int L = 1; L < DetailCount; ++L)
                 {
                     if (BitConverter.ToInt32(ArrayScene, ArchiveOffset + ArchiveModelSizeOffset + L * 4) > 0)
@@ -169,6 +182,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Where an archive chunk starts in the pack, NoExtra when its length is 0.
+        /// </summary>
+        private static long GetChunkStart(byte[] ArrayScene, int ArchiveOffset, int ChunkOffset)
+        {
+            if (BitConverter.ToInt32(ArrayScene, ArchiveOffset + ChunkOffset + 4) <= 0)
+            {
+                return NoExtra;
+            }
+
+            return ArchiveOffset + BitConverter.ToInt32(ArrayScene, ArchiveOffset + ChunkOffset);
         }
 
         /// <summary>

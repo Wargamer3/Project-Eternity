@@ -39,6 +39,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The sphere of the model placed at World.
+        /// </summary>
+        public BoundingSphere GetPlaced(Matrix World)
+        {
+            return Bounds.Transform(World);
+        }
+
+        /// <summary>
         /// Whether the model placed at World can show in the picture.
         /// </summary>
         public bool IsInView(Matrix World, Matrix View, Matrix Projection)

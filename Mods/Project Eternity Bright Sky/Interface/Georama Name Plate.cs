@@ -95,7 +95,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public static void Draw(CustomSpriteBatch g, BrightSkyInterface Interface, Texture2D PlateSheet, string Name)
         {
-            GaijiTextStyle Style = GaijiFont.MenuNameStyle;
+            GaijiTextStyle Style = GaijiFont.PartNameStyle;
             int NameLength = Interface.Font.MeasureWidth(Name, Style) / Style.CharWidth;
             if (NameLength <= 0)
             {

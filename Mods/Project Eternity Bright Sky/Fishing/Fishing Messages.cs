@@ -114,14 +114,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The same, placed by GetPos_AbsPosSet: Column and Row 0, 1 or 2 for the left, the middle and the right, the top, the middle and the
         /// bottom.
         /// </summary>
-        public static void DrawPlaced(CustomSpriteBatch g, BrightSkyInterface Interface, DungeonEventMessage Message, int Column, int Row, int Alpha)
+        public static void DrawPlaced(CustomSpriteBatch g, BrightSkyInterface Interface, DungeonEventMessage Message, int Column, int Row, GaijiTextStyle Style,
+            int Alpha)
         {
             if (Message == null)
             {
                 return;
             }
 
-            GaijiTextStyle Style = GaijiFont.MenuStyle;
             List<DungeonEventLine> ListLine = Message.ListPage[0];
             int X = GetPlace(AreaX, AreaWidth, GetFrameWidth(Interface, ListLine, Style), Column);
             int Y = GetPlace(AreaY, AreaHeight, GetFrameHeight(ListLine, Style), Row);

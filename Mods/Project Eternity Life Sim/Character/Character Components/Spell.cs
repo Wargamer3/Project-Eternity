@@ -11,7 +11,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class Spell
     {
         // A spell is cast from a slot, a cantrip costs nothing, and a focus spell costs a Focus Point and adds one to the pool.
-        public enum SpellTypes : byte { Spell, Cantrip, Focus }
+        // An action isn't a spell, as a rage: it is used instead of cast, whoever its user is, costs nothing but its actions, and nothing that acts on spells acts on it.
+        public enum SpellTypes : byte { Spell, Cantrip, Focus, Action }
 
         public enum CastingTimes : byte { Actions, Reaction, FreeAction, Minutes }
 
@@ -214,6 +215,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             BR.Close();
             FS.Close();
+        }
+
+        public bool IsAction()
+        {
+            return SpellType == SpellTypes.Action;
         }
 
         public void Write(BinaryWriter BW)

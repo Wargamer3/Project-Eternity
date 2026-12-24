@@ -1,6 +1,8 @@
+using System.Collections.Generic;
+
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Gives a creature a condition once its save against it is known, unless it succeeded.
+    // Gives a creature conditions once its save against them is known, unless it succeeded.
     public sealed class EncounterSaveCondition : EncounterSequence
     {
         private readonly Skirmish Fight;
@@ -8,19 +10,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Target;
         private readonly string SaveType;
         private readonly DefensiveSave ConditionSave;
-        private readonly RollCondition GivenCondition;
-        // How many rounds the condition lasts on a critical failure when it has a duration of its own.
+        private readonly List<RollCondition> ListGivenCondition;
+        // How many rounds the first condition lasts on a critical failure when it has a duration of its own.
         private readonly int CriticalFailureRounds;
 
-        public EncounterSaveCondition(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, string SaveType, DefensiveSave ConditionSave, RollCondition GivenCondition,
-            int CriticalFailureRounds)
+        public EncounterSaveCondition(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, string SaveType, DefensiveSave ConditionSave,
+            List<RollCondition> ListGivenCondition, int CriticalFailureRounds)
         {
             this.Fight = Fight;
             this.Attacker = Attacker;
             this.Target = Target;
             this.SaveType = SaveType;
             this.ConditionSave = ConditionSave;
-            this.GivenCondition = GivenCondition;
+            this.ListGivenCondition = ListGivenCondition;
             this.CriticalFailureRounds = CriticalFailureRounds;
         }
 
@@ -40,13 +42,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (SaveDegree == StrikeDegree.CriticalFailure && GivenCondition.Clock.Length == 0)
+            RollCondition MainCondition = ListGivenCondition[0];
+            if (SaveDegree == StrikeDegree.CriticalFailure && MainCondition.Clock.Length == 0)
             {
-                GivenCondition.Rounds = CriticalFailureRounds;
+                MainCondition.Rounds = CriticalFailureRounds;
             }
 
-            Target.Combat.TakeCondition(GivenCondition, Attacker);
-            Fight.ReportOutcome(SaveLine.AddText(", and is ").AddCondition(GivenCondition.Name.ToLowerInvariant()).AddText("."));
+            foreach (RollCondition GivenCondition in ListGivenCondition)
+            {
+                Target.Combat.TakeCondition(GivenCondition, Attacker);
+            }
+
+            Fight.ReportOutcome(SaveLine.AddText(", and is ").AddCondition(MainCondition.Name.ToLowerInvariant()).AddText("."));
         }
     }
 }

@@ -3,6 +3,7 @@ using ProjectEternity.Core;
 using System.Text;
 using Microsoft.Xna.Framework.Content;
 using ProjectEternity.Core.Item;
+using ProjectEternity.Core.Scene;
 using ProjectEternity.Core.Skill;
 using ProjectEternity.Core.Units;
 using static ProjectEternity.Core.Characters.Character;
@@ -89,6 +90,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
         public BodySprings BodySprings;
+        // The face of the worn body; null when its model has no shapes for one.
+        private CharacterFace Face;
         public float BodyScale = 1f;
         internal DrinkAleAction Drinking;
 
@@ -300,6 +303,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             BodySprings = new BodySprings();
             BodySprings.SourcePath = ModelPath;
+            Face = null;
+            NamedMorphMesh FaceMesh = CharacterFace.GetFaceMesh(BodyModel);
+            if (FaceMesh != null)
+            {
+                Face = new CharacterFace(BodyModel, FaceMesh);
+            }
         }
 
         public void PoseBody(GameTime gameTime)
@@ -353,6 +362,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     GrappleHold.PoseGrip(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     EaseCombatTransition(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     PoseSprings();
+                    PoseFace(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                     return;
                 }
 
@@ -395,6 +405,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DoorMotion.PoseGrip();
                 }
                 PoseSprings();
+                PoseFace(Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
                 GroundBodyContacts.Update(Character, Convert.ToSingle(gameTime.ElapsedGameTime.TotalSeconds));
             }
 
@@ -417,6 +428,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BodySprings.GatherFurniture(Character);
                 BodySprings.Pose(BodyModel);
             }
+        }
+
+        // The eyes and the mouth move over the pose the body just took: the eyes of someone asleep or knocked out stay closed.
+        public void PoseFace(float Seconds)
+        {
+            if (Face == null)
+            {
+                return;
+            }
+
+            VoiceMouthMovement.MouthShapes MouthShape = VoiceMouthMovement.MouthShapes.AtRest;
+            SceneDialoguePage.Expressions Expression = SceneDialoguePage.Expressions.Neutral;
+            if (Character.SceneHold != null)
+            {
+                MouthShape = Character.SceneHold.MouthShape;
+                Expression = Character.SceneHold.Expression;
+            }
+            else if (Character.Speech != null)
+            {
+                MouthShape = Character.Speech.GetMouthShape();
+            }
+
+            BedMotion BedRest = Character.Movement.BedRest;
+            bool Asleep = BedRest.Active && !BedRest.Waking && BedRest.Progress >= 1f;
+            Face.Pose(Seconds, MouthShape, Expression, Asleep || Character.Combat.Incapacitated);
         }
 
         // The body leaves the pose it shows, and the side it faces in it, for another motion.
@@ -811,7 +847,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Starts reading, in the background, the carried weapon's walking and traversal clips, as soon as the body holds it.
+        // Starts reading, in the background, the carried weapon's walking and traversal clips, as soon as the body holds it, and the roar of a rage, which can come as a fight
+        // starts.
         internal void PrepareWeaponClips()
         {
             if (BodyModel == null)
@@ -823,6 +860,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Movement.ShieldMovement.PrepareClips(Character);
             Character.Movement.TwoHandedMovement.PrepareClips(Character);
             Character.Movement.TraversalEquipment.PrepareClips(Character);
+            if (Character.Combat.HasClassActions)
+            {
+                BodyModel.PrepareAnimation(FindClip(BodyModel, SpellCastMotion.GetBattleCry(GetHandsName()).ClipName));
+            }
         }
 
         // Holds the body's reaction to the next hit, its flinch or its fall, until the swing reaches it. 0 lets it react at once.

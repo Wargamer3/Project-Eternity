@@ -64,8 +64,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 foreach (TerrainSorcererStreet EnemyLand in OpposingPlayer.ListSummonedCreature)
                 {
-                    if (SpellBoardValue.GetDistance(EnemyLand,
-                        Territory) == 1 && !EnemyLand.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).IsDefensive)
+                    if (SpellBoardValue.GetDistance(EnemyLand, Territory) == 1 && EnemyLand.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).CanMove())
                     {
                         EnemiesInReach++;
                         break;

@@ -55,6 +55,19 @@ namespace ProjectEternity.Editors.SceneEditor
             Warning = (GetConditionWarning() + " " + GetWarning(DicEndByObject)).Trim();
         }
 
+        /// <summary>
+        /// The change of a key's pose under which what it moves stays where it is.
+        /// </summary>
+        public static float GetSmallestMove(SceneMovingKey MovingKey)
+        {
+            if (MovingKey is SceneRotation)
+            {
+                return SameAngle;
+            }
+
+            return SamePlaceDistance;
+        }
+
         private string GetConditionWarning()
         {
             bool HasCondition = Answer.Condition != SceneAnswer.Conditions.Always;
@@ -129,7 +142,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
                 foreach (SceneEvent BoxEvent in BoxTimeline.GetHeldEvents())
                 {
-                    if (!(BoxEvent is SceneDialogueMotion) && !(BoxEvent is SceneDialogueAnswer) && !(BoxEvent is SceneAnswerConditionScene))
+                    if (!(BoxEvent is SceneDialogueMotion) && !(BoxEvent is SceneDialogueExpression) && !(BoxEvent is SceneDialogueAnswer) && !(BoxEvent is SceneAnswerConditionScene))
                     {
                         EntryCount++;
                     }

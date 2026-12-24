@@ -11,6 +11,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     {
         public readonly string Name;
         public readonly string TemplateName;
+        public readonly string DistrictName;
         public readonly List<GridRoomPiece> ListPiece;
         public Vector3 Position;
         public Vector3 Rotation;
@@ -27,6 +28,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             Name = PlacedPart.Name;
             TemplateName = PlacedPart.TemplateName;
+            DistrictName = PlacedPart.DistrictName;
             ListPiece = new List<GridRoomPiece>();
             Position = PlacedPart.Position;
             Rotation = PlacedPart.Rotation;

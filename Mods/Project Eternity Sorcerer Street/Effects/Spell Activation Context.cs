@@ -36,6 +36,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Location = CardLocations.Hand;
         }
 
+        public SpellActivationContext(Player AffectedPlayer)
+        {
+            SpellUser = AffectedPlayer;
+            Target = AffectedPlayer;
+            Location = CardLocations.Hand;
+        }
+
         public SpellActivationContext(TerritoryAbilitySource TerritoryAbility)
         {
             this.TerritoryAbility = TerritoryAbility;

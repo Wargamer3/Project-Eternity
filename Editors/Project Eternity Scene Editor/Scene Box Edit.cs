@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using Microsoft.Xna.Framework;
 using ProjectEternity.Core.Scene;
 
 namespace ProjectEternity.Editors.SceneEditor
@@ -33,7 +34,128 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// The dialogue or the signal that has a box for itself; null for a box that plays.
+        /// A line said while the scene goes on, on a frame of an animation.
+        /// </summary>
+        public static SceneDialogue CreateLine(int Frame)
+        {
+            SceneDialogue NewLine = new SceneDialogue();
+            NewLine.Frame = Frame;
+            MakeLine(NewLine);
+            return NewLine;
+        }
+
+        /// <summary>
+        /// Makes a new dialogue a line, ready to be given its text.
+        /// </summary>
+        public static void MakeLine(SceneDialogue NewDialogue)
+        {
+            NewDialogue.WaitForConfirm = false;
+            NewDialogue.ListPage.Add(new SceneDialoguePage());
+        }
+
+        /// <summary>
+        /// Draws a dialogue just added to the scene with the animation of the one before it, or of the next one when none comes before.
+        /// </summary>
+        public static void TakeBoxAnimation(CinematicScene Scene, SceneDialogue NewDialogue)
+        {
+            TakeEarlierBoxAnimation(Scene, NewDialogue, string.Empty);
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
+            {
+                foreach (SceneDialogue NextDialogue in SceneShownPath.GetDialogues(SceneTimeline))
+                {
+                    if (NewDialogue.BoxAnimationPath.Length == 0)
+                    {
+                        NewDialogue.BoxAnimationPath = NextDialogue.BoxAnimationPath;
+                    }
+                }
+            }
+        }
+
+        // The first dialogue of an answer comes after the question. False when the new one is not in the scene or the answer.
+        private static bool TakeEarlierBoxAnimation(CinematicScene Holder, SceneDialogue NewDialogue, string EarlierPath)
+        {
+            string BoxAnimationPath = EarlierPath;
+            foreach (SceneDialogue Dialogue in SceneShownPath.GetDialogues(Holder))
+            {
+                if (Dialogue == NewDialogue)
+                {
+                    NewDialogue.BoxAnimationPath = BoxAnimationPath;
+                    return true;
+                }
+
+                if (Dialogue.BoxAnimationPath.Length > 0)
+                {
+                    BoxAnimationPath = Dialogue.BoxAnimationPath;
+                }
+
+                foreach (SceneAnswer DialogueAnswer in Dialogue.ListAnswer)
+                {
+                    if (TakeEarlierBoxAnimation(DialogueAnswer.Timeline, NewDialogue, BoxAnimationPath))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        // A question keeps its box even when it doesn't wait: its answers stand under it.
+        private static bool IsLine(SceneDialogue Dialogue)
+        {
+            return !Dialogue.WaitForConfirm && Dialogue.ListAnswer.Count == 0;
+        }
+
+        /// <summary>
+        /// Gives the objects and cameras the scene moves a place of their own on the first frame of a box, the one they have there now, and keeps its camera.
+        /// Wherever the box goes, it then starts the same. Returns the names of what had no such place yet.
+        /// </summary>
+        public static SortedSet<string> FixStart(SceneShownPath ShownPath, SceneBox Box)
+        {
+            SceneMotion Motion = new SceneMotion(ShownPath.Route);
+            int RouteStart = ShownPath.Route.GetRouteFrame(Box.Timeline, 0);
+            int StoryStart = RouteStart + Motion.GetStoryOffset(RouteStart);
+            Dictionary<string, Dictionary<string, SceneMovingKey>> DicSceneKey = new Dictionary<string, Dictionary<string, SceneMovingKey>>();
+            foreach (CinematicScene SceneTimeline in ShownPath.Scene.GetAllTimelines())
+            {
+                SceneBoxStarts.AddFirstKeys(DicSceneKey, SceneTimeline);
+            }
+
+            Dictionary<string, Dictionary<string, SceneMovingKey>> DicBoxKey = new Dictionary<string, Dictionary<string, SceneMovingKey>>();
+            SceneBoxStarts.AddFirstKeys(DicBoxKey, Box.Timeline);
+            SortedSet<string> SetFixedName = new SortedSet<string>();
+            foreach (KeyValuePair<string, Dictionary<string, SceneMovingKey>> TypeKeys in DicSceneKey)
+            {
+                foreach (SceneMovingKey SceneKey in TypeKeys.Value.Values)
+                {
+                    SceneMovingKey BoxKey;
+                    bool HoldsKey = SceneLastKeys.GetKeysByName(DicBoxKey, TypeKeys.Key).TryGetValue(SceneKey.GetMovedName(), out BoxKey);
+                    Vector4 StartPose = SceneKey.SamplePose(Motion, StoryStart);
+                    // Nothing says where a character placed by the game is.
+                    if ((!HoldsKey || BoxKey.Frame > 0) && !float.IsNaN(StartPose.X))
+                    {
+                        SceneMovingKey StartKey = SceneKey.CreateKeyTo(StartPose);
+                        StartKey.Cut = true;
+                        StartKey.AddToScene(Box.Timeline);
+                        SetFixedName.Add(StartKey.GetMovedName());
+                    }
+                }
+            }
+
+            SceneCameraCut ShownCut = Motion.GetCameraCut(StoryStart);
+            if (ShownCut != null && Box.Timeline.GetCameraCut(0) == null)
+            {
+                SceneCameraCut StartCut = new SceneCameraCut();
+                StartCut.CameraName = ShownCut.CameraName;
+                StartCut.AddToScene(Box.Timeline);
+                SetFixedName.Add(StartCut.CameraName);
+            }
+
+            return SetFixedName;
+        }
+
+        /// <summary>
+        /// The dialogue or the signal that has a box for itself; null for a box that plays, even one that only holds a line.
         /// </summary>
         public static SceneEvent GetStop(SceneBox Box)
         {
@@ -44,12 +166,18 @@ namespace ProjectEternity.Editors.SceneEditor
 
             foreach (SceneDialogue Dialogue in Box.Timeline.GetShownDialogues())
             {
-                return Dialogue;
+                if (!IsLine(Dialogue))
+                {
+                    return Dialogue;
+                }
             }
 
             foreach (SceneDialogue Dialogue in Box.Timeline.ListDialogue)
             {
-                return Dialogue;
+                if (!IsLine(Dialogue))
+                {
+                    return Dialogue;
+                }
             }
 
             foreach (SceneSignalWait SignalWait in Box.Timeline.ListSignalWait)
@@ -262,7 +390,7 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Joins what is left of the boxes whose dialogue or signal was deleted or moved elsewhere with the box before or after. Everything else stays on its frame.
+        /// Joins what is left of the boxes whose dialogue or signal was deleted, moved elsewhere or made a line with the box before or after. Everything else stays on its frame.
         /// </summary>
         public static void JoinLostStops(CinematicScene Scene)
         {
@@ -287,6 +415,11 @@ namespace ProjectEternity.Editors.SceneEditor
                     {
                         Remove(Holder, Box);
                         continue;
+                    }
+                    else if (Lost && Box.Timeline.ListDialogue.Count > 0)
+                    {
+                        // No animation stands beside it to say the line over.
+                        SetLength(Holder, Box, Box.Timeline.ListDialogue[0].Duration);
                     }
 
                     BoxIndex++;

@@ -53,6 +53,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// GetActiveEsa: the bait or the lure of a rod.
+        /// </summary>
+        public static PartyBagSlot GetBait(OwnedWeapon HeldRod, PartyBag Bag)
+        {
+            if (IsLureRodWeapon(HeldRod))
+            {
+                return Bag.Fishing.ArrayBait[DarkCloud2PartyFishing.RodLure];
+            }
+
+            return Bag.Fishing.ArrayBait[DarkCloud2PartyFishing.RodBait];
+        }
+
+        /// <summary>
         /// CGameDataUsed::IsFishingRod.
         /// </summary>
         public static bool IsRod(OwnedWeapon HeldWeapon)

@@ -452,6 +452,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly IDungeonEventHost Host;
         private readonly Random GameRandom;
         private readonly DungeonEventCharacter[] ArrayCharacter;
+
+        /// <summary>
+        /// npc_draw_before: the characters a town's program wants drawn before the shadows, which then fall on them; they cast none.
+        /// </summary>
+        private readonly bool[] ArrayDrawnBeforeShadows;
+
+        private bool IsTownScript;
         private readonly DungeonActionSequence[] ArraySequence;
         private readonly int[] ArrayHandleCharacter;
         private readonly string[] ArrayHandleNode;
@@ -495,8 +502,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private string MainCharacterBasePackPath;
         private string MainCharacterBaseConfigName;
+
+        /// <summary>
+        /// The texture animations of a town's main character, walking or in a program: Toan's eyes that blink. Null in a dungeon.
+        /// </summary>
+        private DungeonEventTextures PlayerTextures;
         private DungeonSounds Sounds;
         private bool IsStarted;
+
+        /// <summary>
+        /// The program cleared its scene (_FINISH): what follows is the game again.
+        /// </summary>
+        private bool IsSceneOver;
         private int ActionMode;
         private bool IsCharacterHelp;
         private int FadeDirection;
@@ -576,6 +593,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int ItemAnswerSlot;
 
         /// <summary>
+        /// The ticks a passed scene can take, far past the longest one's.
+        /// </summary>
+        private const int PassedSceneTicks = 60000;
+
+        /// <summary>
         /// Each message window's look and place (EdEventInfo.messages, 8), the window _MES_MAKE last opened and its message.
         /// </summary>
         private DungeonMessageWindowSetting[] ArrayWindowSetting;
@@ -640,6 +662,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SecondBubbleCharacter = 0;
             ListUnknownFunction = new List<int>();
             ArrayCharacter = new DungeonEventCharacter[CharacterCount];
+            ArrayDrawnBeforeShadows = new bool[CharacterCount];
+            IsTownScript = false;
             ArraySequence = new DungeonActionSequence[SequenceCount];
             for (int S = 0; S < SequenceCount; ++S)
             {
@@ -730,6 +754,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The program holds while the player answers a window of the game: an item, the way out, a name or a fishing board.
+        /// </summary>
+        private bool IsAsking
+        {
+            get
+            {
+                return IsAskingItem || IsAskingExit || IsAskingName || AskedFishingBoard != FishingBoards.None;
+            }
+        }
+
+        /// <summary>
         /// The character _LOAD_CHARA loaded in that slot (NPCUnit, 0 to 5), or null.
         /// </summary>
         public DungeonEventCharacter GetLoadedCharacter(int Index)
@@ -748,6 +783,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public void SetTownWindows(DungeonMessageWindowSetting[] ArrayTownWindowSetting)
         {
             ArrayWindowSetting = ArrayTownWindowSetting;
+            IsTownScript = true;
+        }
+
+        /// <summary>
+        /// Whether a town's program draws this character before the shadows (EdDrawCharacter); a dungeon draws them all after (MainDraw).
+        /// </summary>
+        public bool IsDrawnBeforeShadows(int Index)
+        {
+            return IsTownScript && ArrayDrawnBeforeShadows[Index];
         }
 
         /// <summary>
@@ -761,10 +805,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// A town map's main character (EdLoadMainChara), whose own motions a cfg loaded onto it keeps under its KEY_START.
         /// </summary>
-        public void SetMainCharacterBase(string PackPath, string ConfigName)
+        public void SetMainCharacterBase(string PackPath, string ConfigName, DungeonEventTextures PlayerTextures)
         {
             MainCharacterBasePackPath = PackPath;
             MainCharacterBaseConfigName = ConfigName;
+            this.PlayerTextures = PlayerTextures;
         }
 
         public bool HasProgram(int Program)
@@ -924,11 +969,35 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// Runs the program up to the end of what it shows (its _FINISH, its own end, or a question it asks) as a player pressing OK at once would (an
+        /// item held up waits for the button held), for a scene the scene editor's file showed in its place: what the program does to the game is done, what it sounds is dropped.
+        /// </summary>
+        public void PassScene()
+        {
+            IsSceneOver = false;
+            for (int T = 0; T < PassedSceneTicks && IsRunning && !IsSceneOver && !IsAsking; ++T)
+            {
+                int PassPadBits = 0;
+                if (T % 2 == 0)
+                {
+                    PassPadBits = PadConfirm;
+                }
+
+                UpdateFade();
+                Update(PassPadBits, PassPadBits, 0f);
+                if (!IsSceneOver)
+                {
+                    Sounds.ClearRequests();
+                }
+            }
+        }
+
+        /// <summary>
         /// GAME_TASK_SCRIPT_RUN, once a tick, with the buttons pressed this tick, the buttons held and the left stick's height (up negative).
         /// </summary>
         public void Update(int NewPadDownBits, int NewPadHeldBits, float NewStickY)
         {
-            if (!IsRunning || IsAskingItem || IsAskingExit || IsAskingName || AskedFishingBoard != FishingBoards.None)
+            if (!IsRunning || IsAsking)
             {
                 return;
             }
@@ -1237,7 +1306,26 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// The script's characters and the item it shows.
+        /// The characters a town's program wants drawn before the shadows.
+        /// </summary>
+        public void DrawBeforeShadows(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, DungeonLighting Lighting)
+        {
+            if (!IsRunning)
+            {
+                return;
+            }
+
+            for (int C = 0; C < CharacterCount; ++C)
+            {
+                if (ArrayCharacter[C] != null && IsDrawnBeforeShadows(C))
+                {
+                    ArrayCharacter[C].Draw(g, gameTime, ModelEffect, View, Projection, Lighting);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The script's characters, but those drawn before the shadows, and the item it shows.
         /// </summary>
         public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, DungeonLighting Lighting)
         {
@@ -1246,16 +1334,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            foreach (DungeonEventCharacter ActiveCharacter in ArrayCharacter)
+            for (int C = 0; C < CharacterCount; ++C)
             {
-                if (ActiveCharacter != null)
+                if (ArrayCharacter[C] != null)
                 {
-                    ActiveCharacter.Draw(g, gameTime, ModelEffect, View, Projection, Lighting);
+                    ArrayCharacter[C].PrepareTextures(g);
+                }
+
+                if (ArrayCharacter[C] != null && !IsDrawnBeforeShadows(C))
+                {
+                    ArrayCharacter[C].Draw(g, gameTime, ModelEffect, View, Projection, Lighting);
                 }
             }
 
             if (MainCharacter != null)
             {
+                MainCharacter.PrepareTextures(g);
                 MainCharacter.Draw(g, gameTime, ModelEffect, View, Projection, Lighting);
             }
 
@@ -1588,7 +1682,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     break;
 
                 case 142: // _NPC_COL: the event characters do not block the player here.
-                case 151: // _NPC_DRAW_BEFORE: the characters are drawn in one pass.
                 case 822: // _LOAD_VOICE_SET: every voice is at hand.
                 case 826: // _SOUND_OFF_COUNT: the placed sounds are not held.
                     break;
@@ -1879,6 +1972,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                             LoadedCharacter.KeepMotionSets(PreviousCharacter);
                         }
 
+                        RemoveCharacter(Index);
                         ArrayCharacter[Index] = LoadedCharacter;
 
                         // A georama's event characters are its villagers' own (EdEventInfo.npcs is EdVillager): the scene's character takes the
@@ -2028,14 +2122,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     }
                     break;
 
-                case 144: // _NPC_DRAW_SHADOW: the first argument shows (1) or hides (0) the shadows of the characters after it. The player's hides
-                          // while a model stands for it.
+                case 144: // _NPC_DRAW_SHADOW: the first argument shows (1) or hides (0) the shadows of the characters after it, a negative number
+                          // the town's main character's (player_shadow_draw).
                     for (int C = 1; C < ArgumentCount; ++C)
                     {
                         int ShadowCharacter = CallingMachine.GetInteger(A + C);
                         if (ShadowCharacter >= 0 && ShadowCharacter < CharacterCount && ArrayCharacter[ShadowCharacter] != null)
                         {
                             ArrayCharacter[ShadowCharacter].IsShadowDrawn = CallingMachine.GetInteger(A) != 0;
+                        }
+                        else if (ShadowCharacter < 0 && MainCharacter != null)
+                        {
+                            MainCharacter.IsShadowDrawn = CallingMachine.GetInteger(A) != 0;
                         }
                     }
                     break;
@@ -2058,6 +2156,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         else
                         {
                             ActiveCharacter.IsStopped = IsSet;
+                        }
+                    }
+                    break;
+
+                case 151: // _NPC_DRAW_BEFORE: the characters after the first argument are drawn before the shadows (1) or after them (0).
+                    for (int C = 1; C < ArgumentCount; ++C)
+                    {
+                        Index = CallingMachine.GetInteger(A + C);
+                        if (Index >= 0 && Index < CharacterCount)
+                        {
+                            ArrayDrawnBeforeShadows[Index] = CallingMachine.GetInteger(A) != 0;
                         }
                     }
                     break;
@@ -2162,7 +2271,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Index = CallingMachine.GetInteger(A);
                     if (Index >= 0 && Index < CharacterCount)
                     {
-                        ArrayCharacter[Index] = null;
+                        RemoveCharacter(Index);
                     }
                     break;
 
@@ -2172,7 +2281,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         Index = CallingMachine.GetInteger(A + C);
                         if (Index >= 0 && Index < CharacterCount)
                         {
-                            ArrayCharacter[Index] = null;
+                            RemoveCharacter(Index);
                         }
                     }
                     break;
@@ -2270,6 +2379,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 14: // _FINISH (EdEventAllClear)
                     Initialize();
+                    StopPlayerTextures();
+                    IsSceneOver = true;
                     break;
 
                 case 12: // _SKIP: the scenes are not skipped.
@@ -3625,7 +3736,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             for (int C = 0; C < CharacterCount; ++C)
             {
-                ArrayCharacter[C] = null;
+                RemoveCharacter(C);
+                ArrayDrawnBeforeShadows[C] = false;
             }
 
             for (int S = 0; S < SequenceCount; ++S)
@@ -3693,6 +3805,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 MainCharacter = FishingCharacter;
                 MainCharacter.IsDrawn = true;
+                MainCharacter.IsShadowDrawn = true;
                 MainCharacter.Position = Host.GetPlayerPosition();
                 MainCharacter.Rotation = new Vector3(0f, Host.GetPlayerFacing(), 0f);
                 return;
@@ -3705,8 +3818,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             MainCharacter = new DungeonEventCharacter(BaseDefinition, Host.GetEventModel(BaseDefinition.PackPath, BaseDefinition.ModelName));
+            if (PlayerTextures != null)
+            {
+                MainCharacter.UsePlayerTextures(PlayerTextures);
+            }
+
             MainCharacter.Position = Host.GetPlayerPosition();
             MainCharacter.Rotation = new Vector3(0f, Host.GetPlayerFacing(), 0f);
+        }
+
+        /// <summary>
+        /// The player's texture animations stop until its file loads again: EdEventAllClear wipes them as a scene ends, and a cfg loaded onto it
+        /// leaves on its own alone.
+        /// </summary>
+        private void StopPlayerTextures()
+        {
+            if (PlayerTextures != null)
+            {
+                PlayerTextures.DisableAll();
+            }
         }
 
         /// <summary>
@@ -3724,11 +3854,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             DungeonEventCharacter PreviousCharacter = MainCharacter;
             MainCharacter = new DungeonEventCharacter(Definition, Host.GetEventModel(Definition.PackPath, Definition.ModelName));
+            if (PlayerTextures != null && PackPath == MainCharacterBasePackPath && ConfigName == MainCharacterBaseConfigName)
+            {
+                PlayerTextures.Restart();
+                MainCharacter.UsePlayerTextures(PlayerTextures);
+            }
+
             MainCharacter.Position = Host.GetPlayerPosition();
             MainCharacter.Rotation = new Vector3(0f, Host.GetPlayerFacing(), 0f);
             if (PreviousCharacter != null)
             {
+                PreviousCharacter.ReleaseTextures();
                 MainCharacter.IsDrawn = PreviousCharacter.IsDrawn;
+                MainCharacter.IsShadowDrawn = PreviousCharacter.IsShadowDrawn;
                 MainCharacter.Position = PreviousCharacter.Position;
                 MainCharacter.Rotation = PreviousCharacter.Rotation;
             }
@@ -3838,6 +3976,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Host.PlacePlayer(MainCharacter.Position);
                 Host.TurnPlayer(MainCharacter.Rotation.Y);
+                MainCharacter.ReleaseTextures();
                 MainCharacter = null;
             }
         }
@@ -4211,11 +4350,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            StopPlayerTextures();
             DungeonEventCharacter PreviousCharacter = MainCharacter;
             MainCharacter = new DungeonEventCharacter(Definition, Host.GetEventModel(Definition.PackPath, Definition.ModelName));
             if (PreviousCharacter != null)
             {
                 MainCharacter.KeepMotionSets(PreviousCharacter);
+                PreviousCharacter.ReleaseTextures();
+                MainCharacter.IsShadowDrawn = PreviousCharacter.IsShadowDrawn;
             }
             else if (MainCharacterBasePackPath.Length > 0)
             {
@@ -4366,6 +4508,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             FadeColor = NewFadeColor;
+        }
+
+        private void RemoveCharacter(int Index)
+        {
+            if (ArrayCharacter[Index] != null)
+            {
+                ArrayCharacter[Index].ReleaseTextures();
+                ArrayCharacter[Index] = null;
+            }
         }
 
         /// <summary>

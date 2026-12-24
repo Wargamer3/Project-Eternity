@@ -84,8 +84,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         break;
 
                     case "PLACE":
+                        ActiveProgress.GetPlaces(false).Add(ActiveStatement.GetInteger(0));
+                        ActiveProgress.GetPlaces(true).Add(ActiveStatement.GetInteger(0));
+                        break;
+
                     case "NOON_PLACE":
-                        ActiveProgress.ListPlaceNumber.Add(ActiveStatement.GetInteger(0));
+                        ActiveProgress.GetPlaces(false).Add(ActiveStatement.GetInteger(0));
+                        break;
+
+                    case "NIGHT_PLACE":
+                        ActiveProgress.GetPlaces(true).Add(ActiveStatement.GetInteger(0));
                         break;
                 }
             }
@@ -125,9 +133,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Who lives in a map at a point of the story. The townspeople the party can take along are not in it, but some of them have someone in their place.
+        /// Who lives in a map at a point of the story, the districts of Palm Brinks being one map. The townspeople who joined the party are not in it,
+        /// but some of them have someone in their place.
         /// </summary>
-        public List<MapPerson> CreatePeople(int MapNumber, int Progress, DarkCloud2Townspeople Townspeople)
+        public List<MapPerson> CreatePeople(int MapNumber, int Progress, bool IsNight, TownspeopleRecord Recruits)
         {
             List<MapPerson> ListPerson = new List<MapPerson>();
             foreach (KeyValuePair<int, MapPersonInfo> ActivePerson in DicPersonByNumber)
@@ -138,15 +147,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
 
                 MapPersonInfo ShownPerson = ActivePerson.Value;
-                if (Townspeople.GetTownsperson(ActivePerson.Key) != null && !DicPersonByNumber.TryGetValue(ActivePerson.Key + StandInNumber, out ShownPerson))
+                if (Recruits.HasJoined(ActivePerson.Key) && !DicPersonByNumber.TryGetValue(ActivePerson.Key + StandInNumber, out ShownPerson))
                 {
                     continue;
                 }
 
-                foreach (int PlaceNumber in ActivePerson.Value.GetPlaces(Progress))
+                foreach (int PlaceNumber in ActivePerson.Value.GetPlaces(Progress, IsNight))
                 {
                     MapPersonPlace ActivePlace = DicPlaceByNumber[PlaceNumber];
-                    if (ActivePlace.MapNumber == MapNumber)
+                    if (ActivePlace.MapNumber == MapNumber || (MapNumber == TownRoom.TownMap && PalmBrinksRoom.IsDistrict(ActivePlace.MapNumber)))
                     {
                         ListPerson.Add(new MapPerson(ShownPerson.Number, ShownPerson.PackName, ShownPerson.ShownNodes, ShownPerson.HiddenNodes, ActivePlace));
                     }

@@ -45,7 +45,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override string DoExecuteSorcererStreetEffect()
         {
-            LocalContext.SelfCreature.Creature.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new TargetProtectionEffect(Params), IconHolder.Icons.sprCreatureLandProtection);
+            CreatureCard Target = EnchantHelper.GetCreatureEnchantTarget(LocalContext, false, true);
+            if (Target.CurrentHP <= 0)
+            {
+                return "Cannot grant Land Protection";
+            }
+
+            Target.Enchant = EnchantHelper.CreatePassiveEnchant(Name, new TargetProtectionEffect(Params), IconHolder.Icons.sprCreatureLandProtection);
             return "Land Protection";
         }
 

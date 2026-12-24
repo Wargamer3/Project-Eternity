@@ -190,6 +190,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // True when the character wears an item with the trait, as a magic one.
+        public bool WearsItemWithTrait(string TraitPath)
+        {
+            foreach (Item WornItem in DicWornItem.Values)
+            {
+                if (WornItem.ListTraitsRelativePath.Contains(TraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         internal void CopyWornTraits(List<Trait> ListTrait)
         {
             foreach (Item WornItem in DicWornItem.Values)
@@ -417,7 +431,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 foreach (string SourceName in Character.Combat.GetSpellcastingSourceNames())
                 {
-                    if (CarriedStaff.ArrayCapability.Length > 0 && GetStaffCapabilitySpell(CarriedStaff, ListedSpell).IsInTradition(Character.Combat.GetSpellcastingSource(SourceName).Tradition))
+                    if (CarriedStaff.ArrayCapability.Length > 0 && Character.Combat.IsOnSourceSpellList(SourceName, GetStaffCapabilitySpell(CarriedStaff, ListedSpell)))
                     {
                         return true;
                     }

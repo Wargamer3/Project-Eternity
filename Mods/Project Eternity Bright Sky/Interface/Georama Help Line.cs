@@ -114,7 +114,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public static void DrawWalkHelp(CustomSpriteBatch g, BrightSkyInterface Interface, byte[] ArrayMessage)
         {
             FishingMessages.DrawFramed(g, Interface, FishingMessages.Create(ArrayMessage, WalkHelp, string.Empty, new int[0]), WalkTextX, TextY,
-                GaijiFont.MenuStyle, BrightSkyInterface.FullIntensity);
+                GaijiFont.TownHelpStyle, BrightSkyInterface.FullIntensity);
         }
 
         public static void Draw(CustomSpriteBatch g, BrightSkyInterface Interface, byte[] ArrayMessage, GeoramaEditor.EditModes Mode, bool CanWalk, string PartName,
@@ -129,17 +129,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (MessageNumber == MoveHelp)
             {
-                FishingMessages.DrawFramed(g, Interface, Message, MoveTextX, TextY, GaijiFont.MenuStyle, BrightSkyInterface.FullIntensity);
+                FishingMessages.DrawFramed(g, Interface, Message, MoveTextX, TextY, GaijiFont.TownHelpStyle, BrightSkyInterface.FullIntensity);
                 return;
             }
 
             if (MessageNumber != BuildHelp)
             {
-                FishingMessages.DrawFramed(g, Interface, Message, MainTextX, TextY, GaijiFont.MenuStyle, BrightSkyInterface.FullIntensity);
+                FishingMessages.DrawFramed(g, Interface, Message, MainTextX, TextY, GaijiFont.TownHelpStyle, BrightSkyInterface.FullIntensity);
                 return;
             }
 
-            GaijiTextStyle Style = GaijiFont.MenuStyle;
+            GaijiTextStyle Style = GaijiFont.TownHelpStyle;
             List<DungeonEventLine> ListLine = Message.ListPage[0];
             Interface.DrawWindow(g, BuildWindowX, BuildWindowY, BuildWindowWidth, BuildWindowHeight, BuildWindowAlpha);
             int ColumnCount = Interface.Font.MeasureWidth(ListLine[0].Text, Style) / Style.CharWidth;

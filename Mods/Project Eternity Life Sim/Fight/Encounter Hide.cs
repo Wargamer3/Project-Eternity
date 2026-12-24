@@ -29,13 +29,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Creature.Combat.SpendStealthyEncounterActions(Cost);
-            if (FightRoll.FailsTraitFlatCheck(Fight, Creature, Capability.ListTraitsRelativePath))
-            {
-                Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" used ").AddAction(Capability.Name).AddText(": ").AddCondition("flat check failed").AddText("."));
-                return true;
-            }
+            CreatureAction HideAction = new CreatureAction(Fight, Creature, CreatureAction.Kinds.Other, CreatureAction.Scopes.Whole, Capability, null);
+            Fight.StartAction(HideAction, new EncounterHideAction(Fight, Creature, Capability.Name, Natural));
+            return true;
+        }
 
-            Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" used ").AddAction(Capability.Name).AddText("."));
+        // What the action does once its start is over.
+        public static void RollAgainstObservers(Skirmish Fight, PlayerCharacter Creature, string ActionName, int Natural)
+        {
+            Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" used ").AddAction(ActionName).AddText("."));
             CheckAgainstEachDC StealthCheck = new CheckAgainstEachDC(Creature, CheckEvent.CheckKinds.Skill, "Stealth", Natural);
             foreach (PlayerCharacter Observer in Fight.Bodies)
             {
@@ -46,6 +48,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 int CoverBonus = StealthRules.GetCoverBonus(Fight, Observer, Creature);
                 StrikeDegree Degree = StealthRules.RollStealth(Creature, StealthCheck.RollNatural(), CoverBonus, Observer);
+                if (StealthCheck.RerollsFailure(Degree))
+                {
+                    Degree = StealthRules.RollStealth(Creature, StealthCheck.RollNatural(), CoverBonus, Observer);
+                }
+
                 StealthCheck.NoteDegree(Degree);
                 if (Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess)
                 {
@@ -54,7 +61,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StealthCheck.OfferResult();
-            return true;
         }
 
         // Another living combatant that observes the creature, which has cover against it or is concealed from it.

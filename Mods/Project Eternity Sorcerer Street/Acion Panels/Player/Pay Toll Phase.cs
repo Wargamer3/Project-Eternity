@@ -45,7 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void DoUpdate(GameTime gameTime)
         {
             base.DoUpdate(gameTime);
-            if (!ActivePlayer.IsPlayerControlled || AnimationPhase != AnimationPhases.CardSelection)
+            if (ActivePlayer.IsAIControlled() || AnimationPhase != AnimationPhases.CardSelection)
             {
                 return;
             }

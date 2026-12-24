@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public class PlaySession
     {
+        public const string DefeatNote = "PARTY DEFEATED - Rescued to the surface at 1 HP. Rest or switch characters.";
+
         public readonly List<PlayerCharacter> Assigned;
         public bool AdminOpen;
         // The world editor the admin menu opened last, for RemoteControlServer, which checks it is still among the player's panels.
@@ -99,7 +101,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Hop = false;
             if (Run.TakeRescueNotice(PartyId))
             {
-                PracticeNote = "PARTY DEFEATED - Rescued to the surface at 1 HP. Rest or switch characters.";
+                PracticeNote = DefeatNote;
+            }
+            else if (WorldStream.DungeonPlaces.GetPlaceOf(Controlled) != null)
+            {
+                PracticeNote = "";
             }
             else
             {

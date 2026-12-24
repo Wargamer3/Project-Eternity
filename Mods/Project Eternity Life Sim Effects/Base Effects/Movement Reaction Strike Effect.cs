@@ -32,7 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             PlayerCharacter Reactor = Params.BattleContext.Self;
 
-            return GetReactionWeapon(Reactor, Params.BattleContext.Opponent) != null;
+            return MeleeReach.GetReactionWeapon(Reactor, Params.BattleContext.Opponent) != null;
         }
 
         protected override string DoExecuteEffect()
@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimWatcherReactionContext ReactionContext = Params.WatcherReactionContext;
             string ReactionName = ReactionContext.ReactionName;
             // The Strike can play other skills before it comes back: nothing is read from the contexts after it.
-            EncounterReactionStrike StartedStrike = Fight.Strikes.StartReactionStrike(Reactor, Mover, GetReactionWeapon(Reactor, Mover), RandomHelper.Next(20) + 1, ReactionName, 0, true);
+            EncounterReactionStrike StartedStrike = Fight.Strikes.StartReactionStrike(Reactor, Mover, MeleeReach.GetReactionWeapon(Reactor, Mover), RandomHelper.Next(20) + 1, ReactionName, 0, true);
             if (StartedStrike != null)
             {
                 StartedStrike.ListActiveSkill.AddRange(ListFollowingSkill);
@@ -63,27 +63,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override void DoCopyMembers(BaseEffect Copy)
         {
-        }
-
-        // The melee attack of a basic Strike when it reaches the mover, otherwise the first of its unarmed attacks that does. Null for none.
-        private static Weapon GetReactionWeapon(PlayerCharacter Reactor, PlayerCharacter Mover)
-        {
-            OverworldEncounter Encounter = Reactor.Combat.CombatEncounter;
-            Weapon Attack = OverworldEncounter.GetEncounterStrikeWeapon(Reactor);
-            if (Attack != null && Attack.WeaponType == Weapon.WeaponTypes.Melee && Encounter.IsStrikeTarget(Reactor, Mover, Attack))
-            {
-                return Attack;
-            }
-
-            foreach (Weapon UnarmedAttack in Reactor.UnarmedAttacks.GetWeapons())
-            {
-                if (Encounter.IsStrikeTarget(Reactor, Mover, UnarmedAttack))
-                {
-                    return UnarmedAttack;
-                }
-            }
-
-            return null;
         }
     }
 }

@@ -86,6 +86,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicPreviousEye = DicCurrentEye;
             DicCurrentEye = DicOld;
             LifeSimPassTimings.BeginUpdatePass(LifeSimPassTimings.Passes.Streaming);
+            WorldStream.DungeonPlaces.Update(Seconds);
             WorldStream.Gather(Physics, Keep, ListEyes, ListEyeVelocity);
             WorldStream.StreamStructures(ListEyes);
             for (int A = 0; A < ListAnchors.Count; A++)

@@ -21,6 +21,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         const float TileModelSize = 39.3701f;
         const float CreatureOffsetInNativeUnits = 8;
         const float CreatureVisibleRadiusInTiles = 3;
+        const float SameColumnWidth = 1;
 
         private SorcererStreetMap Map;
 
@@ -166,7 +167,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             Opacity = 0.5f;
                         }
 
-                        foreach (string TileModelPath in Map.TerrainHolder.GetTileModelPaths(Map.TerrainHolder.ListTerrainType[ActiveTerrain.TerrainTypeIndex]))
+                        string TilesetName = Map.ListTilesetPreset[ActiveLayer.ArrayTile[X, Y].TilesetIndex].RelativePath;
+                        foreach (string TileModelPath in Map.TerrainHolder.GetTileModelPaths(TilesetName, Map.TerrainHolder.ListTerrainType[ActiveTerrain.TerrainTypeIndex]))
                         {
                             ListPlacedTileModel.Add(new PlacedTileModel(GetTileModel(Map, TileModelPath), World, Opacity, L));
                         }
@@ -220,7 +222,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private void BindCreatureModel(SorcererStreetUnit CreaturePiece)
+        public void BindCreatureModel(SorcererStreetUnit CreaturePiece)
         {
             Animated3DModel CreatureModel;
             if (!DicCreatureModelByPath.TryGetValue(CreaturePiece.GltfPath, out CreatureModel))
@@ -404,27 +406,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (!Map.IsAPlatform && !Map.IsServer)
             {
-                Vector3 ActivePlayerPosition = Map.CursorPosition;
-                if (Map.ActivePlatform != null)
-                {
-                    ActivePlayerPosition = ((SorcererStreetMap)Map.ActivePlatform.Map).ListPlayer[Map.ActivePlayerIndex].GamePiece.Position;
-                }
-                else if (Map.ListPlayer.Count > 0)
-                {
-                    if (Map.ActiveTransportAnimation != null && Map.ActiveTransportAnimation.ActivePlayer == Map.ListPlayer[Map.ActivePlayerIndex])
-                    {
-                        ActivePlayerPosition = Map.ActiveTransportAnimation.DisplayPosition;
-                    }
-                    else if (Map.MovementAnimation.Contains(Map.ListPlayer[Map.ActivePlayerIndex].GamePiece))
-                    {
-                        ActivePlayerPosition = Map.MovementAnimation.GetPosition(Map.ListPlayer[Map.ActivePlayerIndex].GamePiece);
-                    }
-                    else
-                    {
-                        ActivePlayerPosition = Map.ListPlayer[Map.ActivePlayerIndex].GamePiece.Position;
-                    }
-                }
-
+                Vector3 ActivePlayerPosition = GetActivePlayerPosition();
                 SetTarget(new Vector3(ActivePlayerPosition.X, ActivePlayerPosition.Z, ActivePlayerPosition.Y));
                 Camera.Update(gameTime);
             }
@@ -464,6 +446,41 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     DefendingCreature.GamePiece.BoardAnimation.Update(gameTime);
                 }
             }
+        }
+
+        private Vector3 GetActivePlayerPosition()
+        {
+            if (Map.ActivePlatform != null)
+            {
+                return ((SorcererStreetMap)Map.ActivePlatform.Map).ListPlayer[Map.ActivePlayerIndex].GamePiece.Position;
+            }
+
+            if (Map.ListPlayer.Count == 0)
+            {
+                return Map.CursorPosition;
+            }
+
+            Player ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
+            if (Map.ActiveTransportAnimation != null && Map.ActiveTransportAnimation.ActivePlayer == ActivePlayer)
+            {
+                return Map.ActiveTransportAnimation.DisplayPosition;
+            }
+
+            if (Map.MovementAnimation.Contains(ActivePlayer.GamePiece))
+            {
+                return Map.MovementAnimation.GetPosition(ActivePlayer.GamePiece);
+            }
+
+            return ActivePlayer.GamePiece.Position;
+        }
+
+        /// <summary>
+        /// Flat figures are drawn looking right, so one on the right of the active player turns back towards that player.
+        /// </summary>
+        private bool IsRightOfActivePlayer(SorcererStreetUnit Piece, Matrix View)
+        {
+            Vector3 Distance = Piece.Position - GetActivePlayerPosition();
+            return Vector3.TransformNormal(new Vector3(Distance.X, Distance.Z, Distance.Y), View).X > SameColumnWidth;
         }
 
         public void SetTarget(Vector3 Target)
@@ -1261,14 +1278,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 SorcererStreetUnit Piece = DefendingTerrain.DefendingCreature.GamePiece;
-                Matrix World = Matrix.CreateScale(Map.CreatureActions.GetScale(DefendingTerrain.DefendingCreature) * SpellScale) * GetCreatureWorld(Map, DefendingTerrain.DefendingCreature, GetBoardModelScale(Map, DefendingTerrain.DefendingCreature.BoardScale));
+                Vector3 VisibleScale = Map.CreatureActions.GetScale(DefendingTerrain.DefendingCreature) * SpellScale;
+                Matrix World = Matrix.CreateScale(VisibleScale) * GetCreatureWorld(Map, DefendingTerrain.DefendingCreature, GetBoardModelScale(Map, DefendingTerrain.DefendingCreature.BoardScale));
                 BindCreatureModel(Piece);
+                if (VisibleScale.X == 0 || VisibleScale.Y == 0 || VisibleScale.Z == 0)
+                {
+                    continue;
+                }
+
                 if (!CameraFrustum.Intersects(new BoundingSphere(World.Translation, CreatureVisibleRadiusInTiles * Map.TileSize.X)))
                 {
                     continue;
                 }
 
-                Piece.DrawBoardModel(View, PolygonEffect.Projection, SorcererStreetGltf.Board(World));
+                Piece.DrawBoardModel(View, PolygonEffect.Projection, SorcererStreetGltf.Board(World), IsRightOfActivePlayer(Piece, View));
             }
 
             g.End();
@@ -1357,6 +1380,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     DefendingTerrain.DefendingCreature.Enchant.Unit3DSprite.Draw(GameScreen.GraphicsDevice);
                 }
             }
+
+            foreach (MapLayer ActiveLayer in Map.LayerManager.ListLayer)
+            {
+                foreach (TerrainSorcererStreet EnchantedLand in ActiveLayer.ArrayTerrain)
+                {
+                    if (EnchantedLand.Enchant != null && EnchantedLand.Enchant.sprIcon != null)
+                    {
+                        DrawLandEnchant(EnchantedLand, View);
+                    }
+                }
+            }
+        }
+
+        private void DrawLandEnchant(TerrainSorcererStreet EnchantedLand, Matrix View)
+        {
+            Vector3 LandCenter = Map.GetTerritoryCenter(EnchantedLand);
+            EnchantedLand.Enchant.Unit3DSprite.SetViewMatrix(View);
+            EnchantedLand.Enchant.Unit3DSprite.SetProjectionMatrix(PolygonEffect.Projection);
+            EnchantedLand.Enchant.Unit3DSprite.SetPosition(LandCenter.X, LandCenter.Z + 1.5f * Map.LayerHeight, LandCenter.Y);
+            EnchantedLand.Enchant.Unit3DSprite.Draw(GameScreen.GraphicsDevice);
         }
 
         private void DrawDamageNumbers(CustomSpriteBatch g, Matrix View)

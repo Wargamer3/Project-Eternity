@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using FMOD;
@@ -17,7 +18,23 @@ namespace ProjectEternity.Editors.SceneEditor
         private ContentManager PreviewContent;
         private SpriteBatch PreviewBatch;
         private CustomSpriteBatch g;
+        // While a game shows the scene, it only finds, marks and moves things over the game's picture.
         private CinematicPlayback Playback;
+        private CinematicScene Scene;
+        private string ScenePath;
+        private string StoryPlayerName;
+        private string StoryPlayerModelPath;
+        private string StoryPlayerPortraitPath;
+        // The frame on screen: that of a page of a dialogue, or of the scene when there is no dialogue.
+        private SceneDialogue ShownDialogue;
+        private int ShownPageIndex;
+        private int ShownFrame;
+        private readonly SceneGameView GameView;
+        // What the game's world gives the scene, as it came; empty without a game.
+        private byte[] ArrayCastByte;
+        // Null without a game.
+        private SceneGameWorld GameWorld;
+        private Texture2D GamePicture;
         private Texture2D MarkerTexture;
         private string _MarkedObjectName;
         // The model files of the scene shown, kept from one loading to the next.
@@ -26,6 +43,8 @@ namespace ProjectEternity.Editors.SceneEditor
         private SceneGesture MarkedGesture;
         private string PointedBoneName;
         private bool _FreeView;
+        // Whether the scene plays here instead of in a game.
+        private bool PlaysAlone;
         // The answers the scene is shown through and the one whose timeline is open, kept for the next loading.
         private HashSet<SceneAnswer> SetShownAnswer;
         // The answers of other scenes the player is supposed to have given before.
@@ -113,6 +132,11 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             get
             {
+                if (GameView.FollowsPlay)
+                {
+                    return GameView.GameAnswer.WaitingForConfirm;
+                }
+
                 return Playback.WaitingForConfirm;
             }
         }
@@ -122,6 +146,11 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             get
             {
+                if (GameView.FollowsPlay)
+                {
+                    return GameView.GameAnswer.ChoosingAnswer;
+                }
+
                 return Playback.ChoosingAnswer;
             }
         }
@@ -131,6 +160,11 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             get
             {
+                if (GameView.FollowsPlay)
+                {
+                    return GameView.GetChosenAnswer();
+                }
+
                 return Playback.ChosenAnswer;
             }
         }
@@ -139,6 +173,11 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             get
             {
+                if (GameView.IsPlaying)
+                {
+                    return GameView.PlayEnded;
+                }
+
                 return Playback.Finished;
             }
         }
@@ -147,7 +186,53 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             get
             {
+                if (GameView.FollowsPlay)
+                {
+                    return GameView.GameAnswer.PendingSignal;
+                }
+
                 return Playback.PendingSignal;
+            }
+        }
+
+        // Whether the workbench asks an open game to show the scene.
+        public bool AsksGame
+        {
+            get
+            {
+                return GameView.IsOn;
+            }
+        }
+
+        // The last answer of the game; null while none answers.
+        public SceneViewAnswer GameAnswer
+        {
+            get
+            {
+                return GameView.GameAnswer;
+            }
+        }
+
+        // Whether the game is the one that plays the scene.
+        public bool PlaysInGame
+        {
+            get
+            {
+                return GameView.IsPlaying;
+            }
+        }
+
+        // What the game's world gives the scene; null while no game shows it.
+        public SceneViewCast GameCast
+        {
+            get
+            {
+                if (GameWorld == null)
+                {
+                    return null;
+                }
+
+                return GameWorld.Cast;
             }
         }
 
@@ -162,6 +247,8 @@ namespace ProjectEternity.Editors.SceneEditor
         public CinematicPreview()
         {
             Library = new ModelLibrary();
+            GameView = new SceneGameView();
+            ArrayCastByte = Array.Empty<byte>();
             SetShownAnswer = new HashSet<SceneAnswer>();
             ListStoryAnswer = new List<string>();
             _MarkedObjectName = string.Empty;
@@ -225,7 +312,20 @@ namespace ProjectEternity.Editors.SceneEditor
             MarkerTexture.SetData(new Color[] { Color.White });
         }
 
-        public void LoadScene(CinematicScene Scene, int Frame, string StoryPlayerName, string StoryPlayerModelPath, string StoryPlayerPortraitPath)
+        // ScenePath: from the content folder.
+        public void LoadScene(string ScenePath, CinematicScene Scene, int Frame, string StoryPlayerName, string StoryPlayerModelPath, string StoryPlayerPortraitPath)
+        {
+            this.ScenePath = ScenePath;
+            this.Scene = Scene;
+            this.StoryPlayerName = StoryPlayerName;
+            this.StoryPlayerModelPath = StoryPlayerModelPath;
+            this.StoryPlayerPortraitPath = StoryPlayerPortraitPath;
+            LoadPlayback();
+            GiveSceneToGame();
+            ScrubTo(Frame);
+        }
+
+        private void LoadPlayback()
         {
             if (Playback != null)
             {
@@ -244,11 +344,136 @@ namespace ProjectEternity.Editors.SceneEditor
                 StoryPlayerModelFilePath = Path.Combine(PreviewContent.RootDirectory, StoryPlayerModelPath);
             }
 
-            Playback = new CinematicPlayback(Scene, GraphicsDevice, PreviewContent, StoryPlayerName, StoryPlayerModelFilePath, StoryPlayerPortraitPath, null, Library);
+            Playback = new CinematicPlayback(Scene, GraphicsDevice, PreviewContent, StoryPlayerName, StoryPlayerModelFilePath, StoryPlayerPortraitPath, GameWorld, Library);
             ShowPlaybackAnswers();
             Library.ForgetUnusedFiles();
             ShowView();
-            ScrubTo(Frame);
+        }
+
+        private void GiveSceneToGame()
+        {
+            if (GameView.IsOn)
+            {
+                GameView.ReadScene(ScenePath, Scene);
+                GameView.ShowAnswers(SetShownAnswer, ListStoryAnswer, OpenAnswer);
+                GameView.ShowCamera(Playback.FreeCamera);
+            }
+        }
+
+        /// <summary>
+        /// Shows the scene in the world of the open game, or only here again.
+        /// </summary>
+        public void ToggleGame()
+        {
+            if (GameView.IsOn)
+            {
+                GameView.TurnOff();
+                FollowGameWorld();
+            }
+            else
+            {
+                GameView.TurnOn();
+                GiveSceneToGame();
+                GameView.Show(ShownDialogue, ShownPageIndex, ShownFrame);
+            }
+        }
+
+        /// <summary>
+        /// Takes the last picture of the game and asks it for the next one.
+        /// </summary>
+        public void FollowGame()
+        {
+            // A game that opens meanwhile doesn't stop what plays here.
+            if (PlaysAlone && !Playback.Finished)
+            {
+                return;
+            }
+
+            if (GameView.ReceiveAnswer())
+            {
+                FollowGameWorld();
+                if (GameView.GameAnswer != null && GameView.GameAnswer.State == SceneViewAnswer.States.Shown)
+                {
+                    TakeGamePicture();
+                    GameWorld.SetPoses(GameView.GameAnswer.ListBodyPose);
+                    FollowGameFrame();
+                }
+
+                Invalidate();
+            }
+
+            GameView.Ask();
+        }
+
+        /// <summary>
+        /// Loads the scene again when other people of a game play in it, or when the game that showed it is gone.
+        /// </summary>
+        private void FollowGameWorld()
+        {
+            byte[] ArrayGivenCastByte = Array.Empty<byte>();
+            if (GameView.HasPicture)
+            {
+                ArrayGivenCastByte = ArrayCastByte;
+                if (GameView.GameAnswer.State == SceneViewAnswer.States.Shown)
+                {
+                    ArrayGivenCastByte = GameView.GameAnswer.ArrayCastByte;
+                }
+            }
+
+            if (ArrayGivenCastByte.AsSpan().SequenceEqual(ArrayCastByte))
+            {
+                return;
+            }
+
+            ArrayCastByte = ArrayGivenCastByte;
+            GameWorld = null;
+            if (ArrayCastByte.Length > 0)
+            {
+                GameWorld = new SceneGameWorld(new SceneViewCast(ArrayCastByte));
+            }
+
+            LoadPlayback();
+            ScrubPlayback();
+        }
+
+        private void TakeGamePicture()
+        {
+            SceneViewPicture Picture = GameView.Picture;
+            if (GamePicture == null || GamePicture.Width != Picture.Width || GamePicture.Height != Picture.Height)
+            {
+                if (GamePicture != null)
+                {
+                    GamePicture.Dispose();
+                }
+
+                GamePicture = new Texture2D(GraphicsDevice, Picture.Width, Picture.Height);
+            }
+
+            GamePicture.SetData(Picture.ArrayPixel, 0, Picture.Width * Picture.Height);
+        }
+
+        /// <summary>
+        /// Goes to the frame the game plays. Where it went on to another scene, this one stays on its last frame.
+        /// </summary>
+        private void FollowGameFrame()
+        {
+            SceneViewAnswer PlayAnswer = GameView.GameAnswer;
+            if (!GameView.FollowsPlay || PlayAnswer.NextScenePath.Length > 0)
+            {
+                return;
+            }
+
+            SceneDialogue WaitingDialogue = GameView.GetWaitingDialogue();
+            if (WaitingDialogue == null)
+            {
+                SetShownFrame(null, 0, PlayAnswer.Frame);
+            }
+            else
+            {
+                SetShownFrame(WaitingDialogue, PlayAnswer.PageIndex, PlayAnswer.PageFrame);
+            }
+
+            ScrubPlayback();
         }
 
         /// <summary>
@@ -262,6 +487,12 @@ namespace ProjectEternity.Editors.SceneEditor
             if (Playback != null)
             {
                 ShowPlaybackAnswers();
+                GameView.ShowAnswers(SetShownAnswer, ListStoryAnswer, OpenAnswer);
+                if (GameView.FollowsPlay)
+                {
+                    // The frame the game plays is counted along the answer it was just given.
+                    ScrubPlayback();
+                }
             }
         }
 
@@ -277,6 +508,11 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         public int GetAnswerAt(int X, int Y)
         {
+            if (!ChoosingAnswer)
+            {
+                return -1;
+            }
+
             Rectangle Canvas = GetCanvas(ClientSize.Width, ClientSize.Height);
             return Playback.GetAnswerAt(Canvas, new Vector2(X, Y));
         }
@@ -288,6 +524,12 @@ namespace ProjectEternity.Editors.SceneEditor
 
         public void ChooseAnswer(int AnswerIndex)
         {
+            if (GameView.IsPlaying)
+            {
+                GameView.ChooseAnswer(AnswerIndex);
+                return;
+            }
+
             Playback.ChooseAnswer(AnswerIndex);
             Invalidate();
         }
@@ -298,21 +540,90 @@ namespace ProjectEternity.Editors.SceneEditor
         public void ReloadPlacements()
         {
             Playback.ReloadPlacements();
+            GiveSceneToGame();
         }
 
         /// <summary>
-        /// The 16:9 part of the control the scene is drawn in.
+        /// The part of the control the scene is drawn in: 16:9, or the shape of the game's picture.
         /// </summary>
         private Rectangle GetCanvas(int WindowWidth, int WindowHeight)
         {
-            int Width = System.Math.Max(1, System.Math.Min(WindowWidth, WindowHeight * 16 / 9));
-            int Height = System.Math.Max(1, System.Math.Min(WindowHeight, WindowWidth * 9 / 16));
+            int ShapeWidth = 16;
+            int ShapeHeight = 9;
+            if (GameView.HasPicture)
+            {
+                ShapeWidth = GamePicture.Width;
+                ShapeHeight = GamePicture.Height;
+            }
+
+            int Width = Math.Max(1, Math.Min(WindowWidth, WindowHeight * ShapeWidth / ShapeHeight));
+            int Height = Math.Max(1, Math.Min(WindowHeight, WindowWidth * ShapeHeight / ShapeWidth));
             return new Rectangle((WindowWidth - Width) / 2, (WindowHeight - Height) / 2, Width, Height);
         }
 
         public string GetObjectAt(int X, int Y)
         {
-            return Playback.GetObjectAt(GetCanvas(ClientSize.Width, ClientSize.Height), new Vector2(X, Y));
+            Rectangle Canvas = GetCanvas(ClientSize.Width, ClientSize.Height);
+            Vector2 CanvasPoint = new Vector2(X, Y);
+            string ObjectName = Playback.GetObjectAt(Canvas, CanvasPoint);
+            if (ObjectName.Length == 0 && GameWorld != null)
+            {
+                return GetGameCharacterAt(Canvas, CanvasPoint);
+            }
+
+            return ObjectName;
+        }
+
+        /// <summary>
+        /// The game's character whose bones pass the closest to a point; empty when none is close enough. Its body is only drawn by the game.
+        /// </summary>
+        private string GetGameCharacterAt(Rectangle Canvas, Vector2 CanvasPoint)
+        {
+            string CharacterName = string.Empty;
+            float ClosestDistance = 1;
+            if (!Playback.GetCurrentCameraMatrices(Canvas, out Matrix View, out Matrix Projection))
+            {
+                return CharacterName;
+            }
+
+            foreach (SceneWorldModel CastModel in Scene.ListWorldModel)
+            {
+                if (!IsGameCharacter(CastModel.Name))
+                {
+                    continue;
+                }
+
+                SceneLineView BodyView = CreateBoneView(Canvas, View, Projection, CastModel.Name, new List<string>());
+                float BodyDistance = BodyView.GetBodyDistance(CanvasPoint);
+                if (BodyDistance < ClosestDistance)
+                {
+                    ClosestDistance = BodyDistance;
+                    CharacterName = CastModel.Name;
+                }
+            }
+
+            return CharacterName;
+        }
+
+        /// <summary>
+        /// Whether an object of the scene is a character of the game on screen.
+        /// </summary>
+        public bool IsGameCharacter(string ObjectName)
+        {
+            if (GameWorld == null)
+            {
+                return false;
+            }
+
+            foreach (SceneWorldModel CastModel in Scene.ListWorldModel)
+            {
+                if (CastModel.Name == ObjectName)
+                {
+                    return CastModel.WorldName.Length > 0;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -387,6 +698,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 Playback.FreeCamera = FreePose;
             }
 
+            GameView.ShowCamera(Playback.FreeCamera);
             Invalidate();
         }
 
@@ -417,27 +729,71 @@ namespace ProjectEternity.Editors.SceneEditor
 
         public void ScrubTo(int Frame)
         {
-            Playback.ScrubTo(Frame);
-            Invalidate();
+            ScrubToPage(null, 0, Frame);
         }
 
+        /// <summary>
+        /// Shows a frame of a page of a dialogue, or one of the scene when Dialogue is null.
+        /// </summary>
         public void ScrubToPage(SceneDialogue Dialogue, int PageIndex, int PageFrame)
         {
-            Playback.ScrubToPage(Dialogue, PageIndex, PageFrame);
+            PlaysAlone = false;
+            SetShownFrame(Dialogue, PageIndex, PageFrame);
+            ScrubPlayback();
+            GameView.Show(Dialogue, PageIndex, PageFrame);
+        }
+
+        private void SetShownFrame(SceneDialogue Dialogue, int PageIndex, int PageFrame)
+        {
+            ShownDialogue = Dialogue;
+            ShownPageIndex = PageIndex;
+            ShownFrame = PageFrame;
+        }
+
+        private void ScrubPlayback()
+        {
+            if (ShownDialogue == null)
+            {
+                Playback.ScrubTo(ShownFrame);
+            }
+            else
+            {
+                Playback.ScrubToPage(ShownDialogue, ShownPageIndex, ShownFrame);
+            }
+
             Invalidate();
         }
 
         public void PlayFrom(int Frame)
         {
-            StartSoundSystem();
-            Playback.PlayFrom(Frame);
-            Invalidate();
+            PlayFromPage(null, 0, Frame);
         }
 
+        /// <summary>
+        /// Plays from a frame of a page of a dialogue, or from one of the scene when Dialogue is null. A game that shows the scene plays it, with its sounds.
+        /// </summary>
         public void PlayFromPage(SceneDialogue Dialogue, int PageIndex, int PageFrame)
         {
+            SetShownFrame(Dialogue, PageIndex, PageFrame);
+            if (GameView.HasPicture)
+            {
+                ScrubPlayback();
+                GameView.Play(Dialogue, PageIndex, PageFrame);
+                return;
+            }
+
+            GameView.Show(Dialogue, PageIndex, PageFrame);
+            PlaysAlone = true;
             StartSoundSystem();
-            Playback.PlayFromPage(Dialogue, PageIndex, PageFrame);
+            if (Dialogue == null)
+            {
+                Playback.PlayFrom(PageFrame);
+            }
+            else
+            {
+                Playback.PlayFromPage(Dialogue, PageIndex, PageFrame);
+            }
+
             Invalidate();
         }
 
@@ -451,11 +807,27 @@ namespace ProjectEternity.Editors.SceneEditor
 
         public void CompleteSignal()
         {
+            if (GameView.IsPlaying)
+            {
+                GameView.Confirm();
+                return;
+            }
+
             Playback.CompleteSignal(Playback.PendingSignal);
         }
 
         public void Advance(double ElapsedSeconds, bool ConfirmPressed)
         {
+            if (GameView.IsPlaying)
+            {
+                if (ConfirmPressed)
+                {
+                    GameView.Confirm();
+                }
+
+                return;
+            }
+
             if (GameScreen.FMODSystem != null && SoundSystem.AudioFound)
             {
                 GameScreen.FMODSystem.System.update();
@@ -471,8 +843,19 @@ namespace ProjectEternity.Editors.SceneEditor
             Viewport WindowViewport = GraphicsDevice.Viewport;
             Rectangle Canvas = GetCanvas(WindowViewport.Width, WindowViewport.Height);
             GraphicsDevice.Viewport = new Viewport(Canvas);
-            g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
-            Playback.Draw(g, new Rectangle(0, 0, Canvas.Width, Canvas.Height));
+            if (GameView.HasPicture)
+            {
+                g.Begin(SpriteSortMode.Deferred, BlendState.Opaque);
+                g.Draw(GamePicture, new Rectangle(0, 0, Canvas.Width, Canvas.Height), Color.White);
+                g.End();
+                g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
+            }
+            else
+            {
+                g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
+                Playback.Draw(g, new Rectangle(0, 0, Canvas.Width, Canvas.Height));
+            }
+
             if (_FreeView)
             {
                 DrawFreeViewFrame(Canvas.Width, Canvas.Height);
@@ -526,19 +909,28 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
-            SceneLineView BoneView = new SceneLineView(Canvas, View, Projection);
-            List<Vector3> ListLineEnd = Playback.GetBoneLines(MarkedGesture.ModelName, ListBoneName);
-            for (int L = 0; L < ListLineEnd.Count; L += 2)
-            {
-                BoneView.AddLine(ListLineEnd[L], ListLineEnd[L + 1]);
-            }
-
+            SceneLineView BoneView = CreateBoneView(Canvas, View, Projection, MarkedGesture.ModelName, ListBoneName);
             DrawLines(BoneView, BoneColor, LayerDepth);
             for (int P = 1; P < BoneView.ListLinePoint.Count; P += 2)
             {
                 Vector2 Joint = BoneView.ListLinePoint[P];
                 DrawLine(Joint - new Vector2(JointSize / 2f, 0), Joint + new Vector2(JointSize / 2f, 0), JointSize, BoneColor, LayerDepth);
             }
+        }
+
+        /// <summary>
+        /// The bones of a model with those names and everything attached to them, or all of them without a name.
+        /// </summary>
+        private SceneLineView CreateBoneView(Rectangle Canvas, Matrix View, Matrix Projection, string ModelName, List<string> ListBoneName)
+        {
+            SceneLineView BoneView = new SceneLineView(Canvas, View, Projection);
+            List<Vector3> ListLineEnd = Playback.GetBoneLines(ModelName, ListBoneName);
+            for (int L = 0; L < ListLineEnd.Count; L += 2)
+            {
+                BoneView.AddLine(ListLineEnd[L], ListLineEnd[L + 1]);
+            }
+
+            return BoneView;
         }
 
         private void DrawLines(SceneLineView DrawnView, Color LineColor, float LayerDepth)
@@ -554,7 +946,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private void DrawLine(Vector2 Start, Vector2 End, float Thickness, Color LineColor, float LayerDepth)
         {
             Vector2 Path = End - Start;
-            float Angle = System.Convert.ToSingle(System.Math.Atan2(Path.Y, Path.X));
+            float Angle = Convert.ToSingle(Math.Atan2(Path.Y, Path.X));
             g.Draw(MarkerTexture, Start, null, LineColor, Angle, new Vector2(0, 0.5f), new Vector2(Path.Length(), Thickness), SpriteEffects.None, LayerDepth);
         }
 
@@ -573,8 +965,8 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
-            int X = System.Convert.ToInt32(Center.X);
-            int Y = System.Convert.ToInt32(Center.Y);
+            int X = Convert.ToInt32(Center.X);
+            int Y = Convert.ToInt32(Center.Y);
             g.Draw(MarkerTexture, new Rectangle(X - 10, Y - 2, 21, 5), null, Color.Black, 0, Vector2.Zero, SpriteEffects.None, 0.001f);
             g.Draw(MarkerTexture, new Rectangle(X - 2, Y - 10, 5, 21), null, Color.Black, 0, Vector2.Zero, SpriteEffects.None, 0.001f);
             g.Draw(MarkerTexture, new Rectangle(X - 9, Y - 1, 19, 3), null, Color.Gold, 0, Vector2.Zero, SpriteEffects.None, 0);
@@ -583,8 +975,18 @@ namespace ProjectEternity.Editors.SceneEditor
 
         protected override void Dispose(bool Disposing)
         {
+            if (Disposing)
+            {
+                GameView.Dispose();
+            }
+
             if (Disposing && PreviewBatch != null)
             {
+                if (GamePicture != null)
+                {
+                    GamePicture.Dispose();
+                }
+
                 Playback.Dispose();
                 PreviewBatch.Dispose();
                 MarkerTexture.Dispose();

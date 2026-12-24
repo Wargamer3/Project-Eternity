@@ -4,8 +4,8 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Whether the eye stands in a cave closed to the open: under rock, with no cave mouth in a straight line of sight. The surface's
-    // trees, grass, sea and far ground are then left undrawn, as the rock hides them all.
+    // Whether the eye is closed to the open: in a dungeon, or in a cave under rock, with no cave mouth in a straight line of sight. The
+    // surface's trees, grass, sea and far ground are then left undrawn, as the rock hides them all.
     public static class UndergroundView
     {
         // How far a mouth may lie and still be looked for: 64 meters.
@@ -14,15 +14,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float SightStep = 6f;
 
         public static bool IsEnclosed { get; private set; }
+        // Around a dungeon floor there is no sky either: only the dark.
+        public static bool IsInDungeon { get; private set; }
 
         // Eye in the world's frame, as the chunks' offsets use it.
         public static void Update(Vector3 Eye)
         {
-            IsEnclosed = RockCover.IsUnderRockAt(Eye.X, Eye.Z, Eye.Y) && !SeesMouth(Eye);
+            IsInDungeon = WorldStream.DungeonPlaces.GetPlaceAt(new Vector2(Eye.X, Eye.Z)) != null;
+            IsEnclosed = IsInDungeon || (RockCover.IsUnderRockAt(Eye.X, Eye.Z, Eye.Y) && !SeesMouth(Eye));
         }
 
         public static void Reset()
         {
+            IsInDungeon = false;
             IsEnclosed = false;
         }
 

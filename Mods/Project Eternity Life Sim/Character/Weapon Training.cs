@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<string> ListWeaponTraitPath;
         // The one weapon the training is for, as one that remembers those who used it. Null for a training with every weapon described.
         private readonly Weapon OnlyWeapon;
+        // The training is for the weapons this deity favors. Null for any other training.
+        private readonly CharacterDeity FavoringDeity;
         public readonly Proficiency.ProficiencyRanks Rank;
 
         public WeaponTraining(List<Weapon.WeaponCategories> ListWeaponCategory, List<string> ListWeaponTraitPath, Proficiency.ProficiencyRanks Rank)
@@ -37,6 +39,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Rank = Rank;
         }
 
+        public WeaponTraining(CharacterDeity FavoringDeity, Proficiency.ProficiencyRanks Rank)
+        {
+            this.FavoringDeity = FavoringDeity;
+            this.Rank = Rank;
+        }
+
         /// <summary>
         /// True when the weapon is in one of the categories, in the required group when there is one, and has at least one of the traits when there are some.
         /// </summary>
@@ -45,6 +53,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (OnlyWeapon != null)
             {
                 return TrainedWeapon == OnlyWeapon;
+            }
+
+            if (FavoringDeity != null)
+            {
+                return FavoringDeity.DevoteeBenefits.IsFavoriteWeapon(TrainedWeapon);
             }
 
             if (!ListWeaponCategory.Contains(TrainedWeapon.WeaponCategory) || (HasRequiredWeaponGroup && TrainedWeapon.WeaponGroup != RequiredWeaponGroup))

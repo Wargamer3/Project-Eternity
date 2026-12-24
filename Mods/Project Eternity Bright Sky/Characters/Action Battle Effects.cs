@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
@@ -16,7 +17,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public enum DeadKinds { Cloud, Glitter }
 
-        public const int HitCount = 4;
+        private const int DungeonHitCount = 4;
         public const int FlushCount = 4;
         public const int DeadCount = 4;
         public const int SparkCount = 32;
@@ -103,6 +104,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The picture the sparks are cut from, or null for the system's.
+        /// </summary>
+        public Texture2D HitPicture;
         public readonly HitEffect[] ArrayHit;
         public readonly FlushEffect[] ArrayFlush;
         public readonly DeadEffect[] ArrayDead;
@@ -112,8 +117,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int DeadNext;
 
         public ActionBattleEffects(Random EffectRandom)
+            : this(EffectRandom, DungeonHitCount)
+        {
+        }
+
+        public ActionBattleEffects(Random EffectRandom, int HitCount)
         {
             this.EffectRandom = EffectRandom;
+            HitPicture = null;
             ArrayHit = new HitEffect[HitCount];
             ArrayFlush = new FlushEffect[FlushCount];
             ArrayDead = new DeadEffect[DeadCount];
@@ -306,16 +317,32 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// CHitEffectImage::SethitEffect in the next of the four, its sparks thrown up from the hit (dir is straight up): each toward a point
-        /// Speed above it spread by Spread, starting within 3 below the hit, living about Life ticks and slowing by up to half of Power a tick.
+        /// The splash a racing fish leaves behind it, Size wide, with pictures cut at TextureCell.
         /// </summary>
+        public void SetSplash(Vector3 Origin, Vector3 Direction, float Spread, float Gravity, int Count, float Size, Rectangle TextureCell)
+        {
+            HitEffect Splash = SetHit(Origin, Direction, Spread, 30f, 0.4f, Gravity, 20, Count);
+            Splash.Kind = HitKinds.Board;
+            Splash.SpriteSize = Size;
+            SetTextureRectangle(Splash, TextureCell.X, TextureCell.Y, TextureCell.Width, TextureCell.Height);
+        }
+
         private HitEffect SetHit(Vector3 Origin, float Spread, float Speed, float Power, float Gravity, int Life, int Count)
         {
+            return SetHit(Origin, Vector3.Up, Spread, Speed, Power, Gravity, Life, Count);
+        }
+
+        /// <summary>
+        /// CHitEffectImage::SethitEffect in the next of the effects, its sparks thrown from the hit: each toward a point Speed along Direction from
+        /// it spread by Spread, starting within 3 below the hit, living about Life ticks and slowing by up to half of Power a tick.
+        /// </summary>
+        private HitEffect SetHit(Vector3 Origin, Vector3 Direction, float Spread, float Speed, float Power, float Gravity, int Life, int Count)
+        {
             HitEffect ActiveHit = ArrayHit[HitNext];
-            HitNext = (HitNext + 1) % HitCount;
+            HitNext = (HitNext + 1) % ArrayHit.Length;
 
             int SparkNumber = Math.Min(Count, SparkCount);
-            Vector3 Center = Origin + Vector3.Up * Speed;
+            Vector3 Center = Origin + Direction * Speed;
             ActiveHit.Gravity = Gravity;
             ActiveHit.LiveNumber = SparkNumber;
             ActiveHit.SparkNumber = SparkNumber;

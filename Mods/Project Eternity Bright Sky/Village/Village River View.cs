@@ -21,10 +21,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly DepthStencilState HoleDepth;
         private readonly BlendState HoleBlend;
         private readonly DungeonWaterSurface Ripples;
-        private readonly SpriteBatch PictureBatch;
+        private readonly WaterPicture Picture;
         public readonly List<Vector3> ListWaterPosition;
         private readonly float WaterHeight;
-        private RenderTarget2D PictureTarget;
         private VertexPositionColor[] ArrayHoleVertex;
         private Animated3DModel WaterModel;
 
@@ -39,10 +38,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Ripples = new DungeonWaterSurface(g, Layout.CreateRipples());
             Ripples.HasOwner = true;
             Ripples.IsOwnerShown = true;
-            PictureBatch = new SpriteBatch(g);
+            Picture = new WaterPicture(g);
             ListWaterPosition = new List<Vector3>();
             WaterHeight = Layout.WaterHeight;
-            PictureTarget = null;
             ArrayHoleVertex = Array.Empty<VertexPositionColor>();
             WaterModel = null;
         }
@@ -155,42 +153,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            CopyPicture(g, ScreenPicture);
+            Picture.Copy(g, ScreenPicture);
             Matrix Eye = Matrix.Invert(View);
             Vector3 Place = Eye.Translation + Eye.Forward * RippleDistance;
             Place.Y = WaterHeight;
             Ripples.OwnerWorld = Matrix.CreateRotationY((float)Math.Atan2(Eye.Forward.X, Eye.Forward.Z)) * Matrix.CreateTranslation(Place);
-            Ripples.Draw(g, View, Projection, Eye.Translation, Eye.Forward, PictureTarget);
-        }
-
-        /// <summary>
-        /// mgSetPkMoveImage: the ripples bend a copy of what is drawn; the drawing goes on into ScreenPicture, which keeps its picture and its depth.
-        /// </summary>
-        private void CopyPicture(GraphicsDevice g, RenderTarget2D ScreenPicture)
-        {
-            if (PictureTarget == null || PictureTarget.Width != ScreenPicture.Width || PictureTarget.Height != ScreenPicture.Height)
-            {
-                if (PictureTarget != null)
-                {
-                    PictureTarget.Dispose();
-                }
-
-                PictureTarget = new RenderTarget2D(g, ScreenPicture.Width, ScreenPicture.Height, false, SurfaceFormat.Color, DepthFormat.None);
-            }
-
-            BlendState OldBlend = g.BlendState;
-            DepthStencilState OldDepth = g.DepthStencilState;
-            RasterizerState OldRasterizer = g.RasterizerState;
-            SamplerState OldSampler = g.SamplerStates[0];
-            g.SetRenderTarget(PictureTarget);
-            PictureBatch.Begin(SpriteSortMode.Immediate, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
-            PictureBatch.Draw(ScreenPicture, Vector2.Zero, Color.White);
-            PictureBatch.End();
-            g.SetRenderTarget(ScreenPicture);
-            g.BlendState = OldBlend;
-            g.DepthStencilState = OldDepth;
-            g.RasterizerState = OldRasterizer;
-            g.SamplerStates[0] = OldSampler;
+            Ripples.Draw(g, View, Projection, Eye.Translation, Eye.Forward, Picture.Picture);
         }
 
         public void Dispose()
@@ -199,11 +167,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             HoleDepth.Dispose();
             HoleBlend.Dispose();
             Ripples.Dispose();
-            PictureBatch.Dispose();
-            if (PictureTarget != null)
-            {
-                PictureTarget.Dispose();
-            }
+            Picture.Dispose();
         }
     }
 }

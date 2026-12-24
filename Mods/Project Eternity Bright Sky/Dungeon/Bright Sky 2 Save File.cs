@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     {
         private const string DirectoryPath = "User data/Saves/Bright Sky 2";
         private const string Signature = "Bright Sky 2 Save";
-        private const int Format = 9;
+        private const int Format = 15;
         public const int FileCount = 13;
         public const int NoSlot = -1;
         private const string FileNameStart = "File ";
@@ -80,6 +80,22 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             return FirstChapterMessage + Chapter;
+        }
+
+        /// <summary>
+        /// omake_flag: the title's Spheda course opens with a save that is past the seventh chapter.
+        /// </summary>
+        public static bool IsTourOpen(BrightSky2SaveFile[] ArrayFile)
+        {
+            foreach (BrightSky2SaveFile ActiveFile in ArrayFile)
+            {
+                if (ActiveFile.IsPresent && ActiveFile.GameProgress == LastChapterProgress)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public string GetTimeText()

@@ -21,13 +21,19 @@
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
         {
             ActiveCondition EndedCondition = ConditionRules.GetInteractEndableCondition(Character);
+            ConditionRules.NoteInteraction(Character, EndedCondition);
             if (EndedCondition.InteractionCheck.Length > 0)
             {
-                int Modifier = ConditionRules.GetInteractionCheckModifier(Character, EndedCondition.InteractionCheck);
-                StrikeDegree Degree = LifeSimCombatOperations.RollCheck(Character, CheckEvent.CheckKinds.Skill, EndedCondition.InteractionCheck, Natural, Modifier, 0, EndedCondition.SourceDifficulty);
+                StrikeDegree Degree = ConditionRules.GetInteractionDegree(Character, EndedCondition, Natural);
                 if (Degree != StrikeDegree.Success && Degree != StrikeDegree.CriticalSuccess)
                 {
-                    Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" fails the ").AddAction(EndedCondition.InteractionCheck).AddText(" check to end ")
+                    string CheckText = " check to end ";
+                    if (ConditionRules.IsSave(EndedCondition.InteractionCheck))
+                    {
+                        CheckText = " save to end ";
+                    }
+
+                    Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" fails the ").AddAction(EndedCondition.InteractionCheck).AddText(CheckText)
                         .AddCondition(EndedCondition.Name).AddText("."));
                     return;
                 }

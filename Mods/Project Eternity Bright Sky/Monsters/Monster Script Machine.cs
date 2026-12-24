@@ -83,6 +83,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int Function;
         private int ProgramCounter;
         private bool IsSkippingWaits;
+        private bool IsPauseAsked;
         private bool IsEnded;
         private int _Result;
         private string _RuntimeError;
@@ -137,7 +138,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Frame = 0;
             Function = -1;
             ProgramCounter = NoAddress;
-            IsSkippingWaits = false;
+            IsSkippingWaits = false;            IsPauseAsked = false;
+
             IsEnded = false;
             _Result = 0;
             _RuntimeError = string.Empty;
@@ -226,6 +228,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             IsSkippingWaits = true;
             Resume(Owner, Context);
+        }
+
+        /// <summary>
+        /// The function called now keeps the script there until the next Resume, as if a WAIT followed it.
+        /// </summary>
+        public void Pause()
+        {
+            IsPauseAsked = true;
         }
 
         /// <summary>
@@ -587,6 +597,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                         if (!IsSkippingWaits)
                         {
                             Owner.CallScriptFunction(this, ArrayStack[StackPointer].Bits, StackPointer + 1, FirstArgument - 1, Context);
+                        }
+
+                        if (IsPauseAsked)
+                        {
+                            IsPauseAsked = false;
+                            ProgramCounter += MonsterScript.InstructionSize;
+                            return;
                         }
                         break;
 

@@ -45,6 +45,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell of the spell user that grants this one while it lasts, as eating fire grants a breath of smoke: it gives the rank and the source, and nothing is spent.
         // Null for a spell cast otherwise.
         public readonly ActiveSpell GrantingSpell;
+        // How high its user stood as it started the cast, before the moves that are part of the spell.
+        private readonly float StartHeight;
+        // The last Strike its user made when it chose the spell, for one that follows it, as a push after a hit. Null when its last action was something else.
+        public readonly StrikeContext FollowedStrike;
+        // Its user uses it for free as it rolls initiative (InitiativeActions).
+        public bool UsedOnInitiative;
+        // The creature its user uses it against then. Null for an action without a target.
+        public PlayerCharacter InitiativeTarget;
 
         public CastableSpell(PlayerCharacter SpellUser, Spell CastSpell)
             : this(SpellUser, CastSpell, string.Empty, null, 0, false)
@@ -52,20 +60,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         public CastableSpell(PlayerCharacter SpellUser, Spell CastSpell, string Choice, Item SourceItem, int ItemSpellRank, bool SpendsSpellSlotWithItem)
-            : this(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, false, Vector3.Zero, false, false, Vector3.Zero, null, null, null, null, null)
+            : this(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, false, Vector3.Zero, false, false, Vector3.Zero, null, null, null, null, null,
+                SpellUser.Position.Z, SpellUser.Combat.LastStrike)
         {
         }
 
         // A spell another spell of its user grants while it lasts.
         public CastableSpell(PlayerCharacter SpellUser, Spell CastSpell, ActiveSpell GrantingSpell)
-            : this(SpellUser, CastSpell, string.Empty, null, 0, false, false, Vector3.Zero, false, false, Vector3.Zero, GrantingSpell, null, null, null, null)
+            : this(SpellUser, CastSpell, string.Empty, null, 0, false, false, Vector3.Zero, false, false, Vector3.Zero, GrantingSpell, null, null, null, null, SpellUser.Position.Z,
+                SpellUser.Combat.LastStrike)
         {
         }
 
         private CastableSpell(PlayerCharacter SpellUser, Spell CastSpell, string Choice, Item SourceItem, int ItemSpellRank, bool SpendsSpellSlotWithItem, bool HasDestination, Vector3 Destination,
             bool Amped, bool AtGuessedSpace, Vector3 GuessedSpace, ActiveSpell GrantingSpell, BarrierPlacement Placement, BarrierSectionTarget SectionTarget,
-            SpellAim Aim, EnchantedWeapon ChosenWeapon)
+            SpellAim Aim, EnchantedWeapon ChosenWeapon, float StartHeight, StrikeContext FollowedStrike)
         {
+            this.FollowedStrike = FollowedStrike;
+            this.StartHeight = StartHeight;
             this.Aim = Aim;
             this.ChosenWeapon = ChosenWeapon;
             this.Placement = Placement;
@@ -87,41 +99,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public CastableSpell CreateWithChoice(string CastChoice)
         {
             return new CastableSpell(SpellUser, CastSpell, CastChoice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped, AtGuessedSpace, GuessedSpace,
-                GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon);
+                GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon, StartHeight, FollowedStrike);
         }
 
         public CastableSpell CreateWithDestination(Vector3 ChosenDestination)
         {
             return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, true, ChosenDestination, Amped, AtGuessedSpace, GuessedSpace,
-                GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon);
+                GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon, StartHeight, FollowedStrike);
         }
 
         // The same cast with its barrier placed.
         public CastableSpell CreateWithPlacement(BarrierPlacement ChosenPlacement)
         {
             return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped, AtGuessedSpace, GuessedSpace,
-                GrantingSpell, ChosenPlacement, SectionTarget, Aim, ChosenWeapon);
+                GrantingSpell, ChosenPlacement, SectionTarget, Aim, ChosenWeapon, StartHeight, FollowedStrike);
         }
 
         // The same cast at a section of a spell's barrier instead of a creature.
         public CastableSpell CreateAtSection(BarrierSectionTarget ChosenSection)
         {
             return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped, AtGuessedSpace, GuessedSpace,
-                GrantingSpell, Placement, ChosenSection, Aim, ChosenWeapon);
+                GrantingSpell, Placement, ChosenSection, Aim, ChosenWeapon, StartHeight, FollowedStrike);
         }
 
         // The same cast with the spell's amp, which spends 1 Focus Point.
         public CastableSpell CreateAmped()
         {
             return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, true, AtGuessedSpace, GuessedSpace,
-                GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon);
+                GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon, StartHeight, FollowedStrike);
         }
 
         // The same spell attack cast at a space the spell user guesses, in the frame of its chunk.
         public CastableSpell CreateAtGuessedSpace(Vector3 Point)
         {
             return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped, true, Point,
-                GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon);
+                GrantingSpell, Placement, SectionTarget, Aim, ChosenWeapon, StartHeight, FollowedStrike);
         }
 
         // The same spell with its area aimed at a point of the ground, in the frame of its user's chunk, instead of a creature.
@@ -147,14 +159,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private CastableSpell CreateWithAim(SpellAim ChosenAim)
         {
             return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped, AtGuessedSpace, GuessedSpace,
-                GrantingSpell, Placement, SectionTarget, ChosenAim, ChosenWeapon);
+                GrantingSpell, Placement, SectionTarget, ChosenAim, ChosenWeapon, StartHeight, FollowedStrike);
         }
 
         // The same spell cast on the weapon.
         public CastableSpell CreateOnWeapon(EnchantedWeapon SpellWeapon)
         {
             return new CastableSpell(SpellUser, CastSpell, Choice, SourceItem, ItemSpellRank, SpendsSpellSlotWithItem, HasDestination, Destination, Amped, AtGuessedSpace, GuessedSpace,
-                GrantingSpell, Placement, SectionTarget, Aim, SpellWeapon);
+                GrantingSpell, Placement, SectionTarget, Aim, SpellWeapon, StartHeight, FollowedStrike);
         }
 
         // True while its user still has to choose the weapon the spell is cast on.
@@ -267,18 +279,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool CanAimAtPoint(int ActionsSpent)
         {
             LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, null);
-            return CastSpell.TargetType == Spell.TargetTypes.None && !SpellCastContext.TargetsCorpse && SpellCastContext.AnchorLineCount == 0
+            return CastSpell.TargetType == Spell.TargetTypes.None && !SpellCastContext.TargetsCorpse && !SpellCastContext.AreaFromTarget && SpellCastContext.AnchorLineCount == 0
                 && (IsPlacedArea(SpellCastContext.Area) || IsAimedArea(SpellCastContext.Area));
         }
 
         // Why the spell can't be aimed as it is: a point too far, out of sight, or whose area runs into another one of the cast, or a line too long. A cone or a line
-        // only points toward its point. Empty when it can.
+        // only points toward its point. An area that must take in the creature its user strikes needs one there. Empty when it can.
         public string GetAimError(int ActionsSpent)
         {
             LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, null);
             if (Aim.Lines != null)
             {
                 return GetLinesError(SpellCastContext);
+            }
+
+            foreach (SpellStrikeRules MadeStrikeRules in SpellCastContext.ListStrike)
+            {
+                if (MadeStrikeRules.TargetMustBeInArea && SpellStrikeTargets.GetTargets(this, SpellCastContext, MadeStrikeRules, null, new List<PlayerCharacter>()).Count == 0)
+                {
+                    return "Take in a creature you can Strike.";
+                }
             }
 
             if (IsAimedArea(SpellCastContext.Area))
@@ -325,12 +345,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "Choose a point within " + SpellCastContext.RangeFeet + " feet.";
             }
 
+            if (IsTooClose(SpellCastContext, Vector3.Distance(Point, SpellUser.Position)))
+            {
+                return "Choose a point at least " + SpellCastContext.MinimumRangeFeet + " feet away.";
+            }
+
             if (!RangedCover.HasClearSight(SpellUser, Point))
             {
                 return "Choose a point you can see.";
             }
 
             return string.Empty;
+        }
+
+        private static bool IsTooClose(LifeSimSpellCastContext SpellCastContext, float DistanceUnits)
+        {
+            return SpellCastContext.MinimumRangeFeet > 0 && DistanceUnits < PracticeMath.ToUnits(SpellCastContext.MinimumRangeFeet - .5f);
         }
 
         // Each anchor of the lines stands within the range of the spell.
@@ -382,7 +412,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool CanCastAtGuessedSpace(int ActionsSpent)
         {
             LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, null);
-            return SpellCastContext.Defense == Spell.Defenses.AC && !HasArea(SpellCastContext.Area) && !LimitsToNonHostile() && GetMaxTargets(ActionsSpent) == 1;
+            return SpellCastContext.IsSpellAttack() && !HasArea(SpellCastContext.Area) && !LimitsToNonHostile() && GetMaxTargets(ActionsSpent) == 1;
         }
 
         // True when a Medium creature on the point would be within the spell's range, counted from space to space as OverworldEncounter.IsWithinRange does,
@@ -515,6 +545,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool ActsOutsideEncounter(int ActionsSpent, PlayerCharacter Target)
         {
             LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, Target);
+            if (DrawsChoice(SpellCastContext))
+            {
+                // Which option it draws isn't known yet: one that does something there is enough.
+                foreach (string DrawnChoice in new List<string>(SpellCastContext.ListDrawnChoice))
+                {
+                    if (CreateWithChoice(DrawnChoice).ActsOutsideEncounter(ActionsSpent, Target))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
             if (ActsOnSurroundings(SpellCastContext))
             {
                 return true;
@@ -539,9 +583,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True for a spell that has nothing to act on without an encounter: it needs a foe, a corpse, a weapon, or a place for its area or for what it moves.
         private static bool NeedsEncounter(LifeSimSpellCastContext SpellCastContext)
         {
-            bool NeedsFoe = SpellCastContext.Defense != Spell.Defenses.None || SpellCastContext.ListDamage.Count > 0 || SpellCastContext.Outcome.MakesMeleeStrike
+            bool NeedsFoe = SpellCastContext.Defense != Spell.Defenses.None || SpellCastContext.ListDamage.Count > 0 || SpellCastContext.ListStrike.Count > 0
                 || SpellCastContext.TargetsBothSides || SpellCastContext.TargetsCorpse || SpellCastContext.Outcome.UserCheck != null;
-            bool NeedsPlace = HasArea(SpellCastContext.Area) || SpellCastContext.Barrier.IsRequested() || SpellCastContext.Teleport.IsRequested();
+            bool NeedsPlace = HasArea(SpellCastContext.Area) || SpellCastContext.Barrier.IsRequested() || SpellCastContext.Teleport.IsRequested()
+                || SpellCastContext.ListGrantedMove.Count > 0 || SpellCastContext.ListFollowUp.Count > 0;
             return NeedsFoe || NeedsPlace || SpellCastContext.WeaponRules.IsRequested();
         }
 
@@ -610,7 +655,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (JumpMotion.UsesGroundBody(SpellUser) && SpellUser.Movement.CurrentPose != Pose.MidAir)
                 {
                     FaceAim(ListTarget);
-                    SpellUser.Animation.PlaySpellCast(SpellCastMotion.GetMotion(SpellCastContext));
+                    SpellUser.Animation.PlaySpellCast(SpellCastMotion.GetMotion(SpellCastContext, SpellUser.Animation.GetHandsName()));
                 }
 
                 if (ActsOnSurroundings(SpellCastContext))
@@ -711,8 +756,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The source the spell user knows the spell from. A spell known from the source of the slot spells, or not known, is cast from the source of the spell slots.
+        // Empty for an action, which needs none.
         public string GetSourceName()
         {
+            if (CastSpell.IsAction())
+            {
+                return string.Empty;
+            }
+
             if (SourceItem != null)
             {
                 return GetItemSourceName();
@@ -740,20 +791,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GetCastRank(true);
         }
 
-        // A spell from an item is cast from a source of the spell user whose tradition has the spell: the source of its slot spells first.
+        // A spell from an item is cast from a source of the spell user whose spell list has the spell: the source of its slot spells first.
         // Empty when the spell is on none of its lists.
         private string GetItemSourceName()
         {
             CharacterCombat Combat = SpellUser.Combat;
             if (Combat.HasSlotSpellcastingSource() && Combat.HasSpellcastingSource(Combat.SlotSpellcastingSourceName)
-                && CastSpell.IsInTradition(Combat.GetSpellcastingSource(Combat.SlotSpellcastingSourceName).Tradition))
+                && Combat.IsOnSourceSpellList(Combat.SlotSpellcastingSourceName, CastSpell))
             {
                 return Combat.SlotSpellcastingSourceName;
             }
 
             foreach (string SourceName in Combat.GetSpellcastingSourceNames())
             {
-                if (CastSpell.IsInTradition(Combat.GetSpellcastingSource(SourceName).Tradition))
+                if (Combat.IsOnSourceSpellList(SourceName, CastSpell))
                 {
                     return SourceName;
                 }
@@ -766,7 +817,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // An innate spell is cast at its innate rank while it has uses left today. A prepared spell is cast at the highest rank of a slot left where it is prepared.
         // A cantrip and a focus spell are heightened to half the level of the spell user rounded up, and a focus spell needs a Focus Point unless the cast spends none,
         // as a stance entered through another capability. A spell of a repertoire is cast at the highest rank it is known at that has a slot left, and a signature spell
-        // or a spell outside a repertoire is heightened to the highest slot left from its rank. 0 means the spell cannot be cast now.
+        // or a spell outside a repertoire is heightened to the highest slot left from its rank. An action grows with the level of its user, as a cantrip does.
+        // 0 means the spell cannot be cast now.
         public int GetCastRank(bool SpendsResource)
         {
             // A granted spell is cast at the rank of the spell that grants it, or the rank that spell gives it, while that spell lasts. One that spends a slot needs
@@ -793,6 +845,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int AutomaticRank = PracticeMath.CantripRank(SpellUser.Level);
+            if (CastSpell.IsAction())
+            {
+                return AutomaticRank;
+            }
+
             if (SourceItem != null && SourceItem.IsStaff())
             {
                 return GetStaffCastRank(AutomaticRank);
@@ -980,9 +1037,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool CanCast(bool SpendsResource)
         {
-            string SourceName = GetSourceName();
-            if (SourceName.Length == 0 || !SpellUser.Combat.HasSpellcastingSource(SourceName) || SpellUser.BattleForm.PreventsSpellcasting()
-                || ConditionRules.SilencesSpell(SpellUser, CastSpell.ListTraitsRelativePath) || ConditionRules.PreventsTradition(SpellUser, GetTradition()))
+            if (!CastSpell.IsAction() && !CanCastSpells())
+            {
+                return false;
+            }
+
+            // Its user makes one flourish each turn.
+            if (IsFlourish() && SpellUser.Combat.FlourishUsed)
             {
                 return false;
             }
@@ -996,6 +1057,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // A spell whose shield blocked, as a shield of force, can't be cast again for a while.
             return CastRank > 0 && MeetsCastRequirements(CastRank) && !IsSpellUserImmune(CastRank) && !IsSpentThisRound(CastRank)
                 && !SpellUser.Combat.HasTemporaryImmunity(ShieldBlock.GetRecastKey(CastSpell));
+        }
+
+        private bool IsFlourish()
+        {
+            return SaveEffect.HasTraitName(CastSpell.ListTraitsRelativePath, "Flourish");
+        }
+
+        // The user has the source the spell is cast from, and nothing keeps it from casting, as a battle form or a silence.
+        private bool CanCastSpells()
+        {
+            string SourceName = GetSourceName();
+            return SourceName.Length > 0 && SpellUser.Combat.HasSpellcastingSource(SourceName) && !SpellUser.BattleForm.PreventsSpellcasting()
+                && !ConditionRules.SilencesSpell(SpellUser, CastSpell.ListTraitsRelativePath) && !ConditionRules.PreventsTradition(SpellUser, GetTradition());
         }
 
         // A spell whose temporary immunity includes its user, as a transposition after which both creatures are immune, can't be cast again by a user immune to it.
@@ -1045,6 +1119,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // Why its user can't make the Strikes of the spell with what it has in hand, or the moves it needs. Empty when it can, and for a spell without any.
+        public string GetUserActionError(int ActionsSpent)
+        {
+            LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, null);
+            foreach (SpellStrikeRules MadeStrikeRules in SpellCastContext.ListStrike)
+            {
+                string WeaponError = MadeStrikeRules.GetWeaponError(SpellUser, SpellCastContext.LastingSpell);
+                if (WeaponError.Length > 0)
+                {
+                    return WeaponError;
+                }
+            }
+
+            foreach (EncounterManeuver MadeManeuver in SpellCastContext.ListManeuver)
+            {
+                if (!MadeManeuver.CanUse(SpellUser))
+                {
+                    return "You can't do that now.";
+                }
+            }
+
+            string WeaponHandlingError = SpellCastContext.WeaponHandling.GetError(SpellUser);
+            if (WeaponHandlingError.Length > 0)
+            {
+                return WeaponHandlingError;
+            }
+
+            return SpellMoveChecks.GetMoveError(SpellUser, SpellCastContext);
+        }
+
         // Starts the cast and runs the Spell Cast moment of the spell's skills, which add its damage, conditions and healing to the context.
         public LifeSimSpellCastContext Prepare(int CastRank, int ActionsSpent, PlayerCharacter Target)
         {
@@ -1069,6 +1173,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SpellSkill.AddSkillEffectsToTarget(LifeSimRequirement.SpellCastRequirementName);
             }
+
+            ApplyUserTraits(LifeSimRequirement.SpellCastRequirementName);
+        }
+
+        // The traits and feats of its user change what an action does as it is used and while it lasts, as the instinct of a barbarian changes its rage. Their skills name
+        // the action they act on (Life Sim Spell Cast Is). At the moments of a Strike, they act on their own.
+        private void ApplyUserTraits(string MomentRequirementName)
+        {
+            if (!CastSpell.IsAction())
+            {
+                return;
+            }
+
+            foreach (BaseAutomaticSkill TraitSkill in SpellUser.GetTraitSkills(LifeSimCharacterParams.GlobalParams.SpellCastContext.LastingSpell))
+            {
+                TraitSkill.AddSkillEffectsToTarget(MomentRequirementName);
+            }
         }
 
         // The damage of a spell whose effects say it is nonlethal knocks out instead of killing.
@@ -1086,9 +1207,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Starts the context of the spell's skills. Their effects add what lasts to the active spell.
-        // The DC of the spell from the source it is cast from, 0 when its user has no such source.
+        // The DC of the spell from the source it is cast from, 0 when its user has no such source. That of an action is the class DC of its user.
         private int GetDifficultyClass()
         {
+            if (CastSpell.IsAction())
+            {
+                return ClassDifficulty.GetClassDC(SpellUser);
+            }
+
             string SourceName = GetSourceName();
             if (!SpellUser.Combat.HasSpellcastingSource(SourceName))
             {
@@ -1122,6 +1248,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SpellCastContext.Target = Target;
             SpellCastContext.Trigger = null;
+            SpellCastContext.StartHeight = StartHeight;
             SpellCastContext.GrantingSpell = GrantingSpell;
             SpellCastContext.CastingSpellContext = null;
             SpellCastContext.RangeFeet = GetSpellRangeFeet();
@@ -1135,12 +1262,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCastContext.AnchorLineCount = 0;
             SpellCastContext.AnchorLineFeet = 0;
             SpellCastContext.AreaAroundTarget = false;
+            SpellCastContext.AreaFromTarget = false;
+            SpellCastContext.AreaEndsAtPoint = false;
             SpellCastContext.CastAllowed = false;
             SpellCastContext.TargetAllowed = false;
             SpellCastContext.ActsOnReactor = false;
+            SpellCastContext.ActsOnHurtSource = false;
             SpellCastContext.ListDamage.Clear();
             SpellCastContext.ListCondition.Clear();
             SpellCastContext.ListHealing.Clear();
+            SpellCastContext.ListGrantedMove.Clear();
+            SpellCastContext.ListStrike.Clear();
+            SpellCastContext.StrikeGroup.Clear();
+            SpellCastContext.CombinesStrikeDamage = false;
+            SpellCastContext.SavesAfterStrike = false;
+            SpellCastContext.Spread.Clear();
+            SpellCastContext.Aftermath.Clear();
+            SpellCastContext.ListManeuver.Clear();
+            SpellCastContext.ListFollowUp.Clear();
+            SpellCastContext.ShieldRaise.Clear();
+            SpellCastContext.WeaponHandling.Clear();
+            SpellCastContext.MinimumRangeFeet = 0;
             SpellCastContext.TemporaryHitPoints = 0;
             SpellCastContext.StrikeStatusBonus = 0;
             SpellCastContext.StrikeDiceCount = 0;
@@ -1152,6 +1294,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCastContext.Choice = Choice;
             SpellCastContext.SustainChoice = LastingSpell.LastChoice;
             SpellCastContext.ListCastChoice.Clear();
+            SpellCastContext.ListDrawnChoice.Clear();
             SpellCastContext.TargetsCorpse = false;
             SpellCastContext.Amped = Amped;
             SpellCastContext.PsiCantrip = IsPsiCantrip();
@@ -1207,7 +1350,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // the barrier the spell raises around a point, as the burst of a stalagmite, takes no target either.
         private bool NeedsTarget(LifeSimSpellCastContext SpellCastContext)
         {
-            if (SpellCastContext.AreaAroundTarget)
+            if (SpellCastContext.AreaAroundTarget || SpellCastContext.AreaFromTarget || GetTargetStrike(SpellCastContext) != null)
             {
                 return true;
             }
@@ -1226,6 +1369,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CastSpell.TargetType != Spell.TargetTypes.None || SpellCastContext.TargetsCreatures || IsPlacedArea(SpellCastContext.Area) || IsAimedArea(SpellCastContext.Area);
         }
 
+        // The Strike the spell user makes against the creature the spell is cast at. Null when it makes none.
+        private static SpellStrikeRules GetTargetStrike(LifeSimSpellCastContext SpellCastContext)
+        {
+            foreach (SpellStrikeRules MadeStrikeRules in SpellCastContext.ListStrike)
+            {
+                if (MadeStrikeRules.Target == SpellStrikeRules.Targets.CastTarget)
+                {
+                    return MadeStrikeRules;
+                }
+            }
+
+            return null;
+        }
+
         // A burst, a cylinder, a cube or a square is centered on the creature the spell is aimed at.
         private static bool IsPlacedArea(Spell.Areas CastArea)
         {
@@ -1238,7 +1395,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CastArea == Spell.Areas.Cone || CastArea == Spell.Areas.Line;
         }
 
-        private static bool HasArea(Spell.Areas CastArea)
+        public static bool HasArea(Spell.Areas CastArea)
         {
             return IsPlacedArea(CastArea) || IsAimedArea(CastArea) || CastArea == Spell.Areas.Emanation;
         }
@@ -1254,6 +1411,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Prepare(GetCastRank(), ActionsSpent, null).TargetsCorpse;
         }
 
+        // True for an action made of Strikes or of moves: each of them gives its user away, or doesn't, as it is made.
+        public bool IsRevealedByItsParts(int ActionsSpent)
+        {
+            if (!CastSpell.IsAction())
+            {
+                return false;
+            }
+
+            LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, null);
+            return SpellCastContext.ListStrike.Count > 0 || SpellCastContext.ListGrantedMove.Count > 0;
+        }
+
         // How many creatures the spell targets when cast with the actions: 1, or more for a spell without an area whose Spell Cast moment says so.
         // True for a spell that needs one target on each side of the fight.
         public bool TargetsBothSides(int ActionsSpent)
@@ -1261,10 +1430,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Prepare(GetCastRank(), ActionsSpent, null).TargetsBothSides;
         }
 
-        // True when the creature can join those already chosen for the cast.
+        // True when the creature can join those already chosen for the cast. The main target of one that also catches a creature near it comes first.
         public bool FitsChosenTargets(Skirmish Fight, List<PlayerCharacter> ListChosenTarget, PlayerCharacter AddedTarget, int ActionsSpent)
         {
-            if (!TargetsBothSides(ActionsSpent))
+            LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, null);
+            if (SpellCastContext.Spread.SecondTargetFeet > 0)
+            {
+                if (ListChosenTarget.Count == 0)
+                {
+                    return CanBeMainTarget(Fight, AddedTarget, ActionsSpent);
+                }
+
+                return SpellCastContext.Spread.IsSecondTarget(Fight, SpellUser, ListChosenTarget[0], AddedTarget);
+            }
+
+            SpellCastShare OwnShare = SpellCastContext.Outcome.TimedOutcome.GetShareOf(CastSpell);
+            if (OwnShare != null && Fight.Relations.IsAllied(SpellUser, AddedTarget))
+            {
+                return FitsSharingAllies(Fight, ListChosenTarget, OwnShare);
+            }
+
+            if (!SpellCastContext.TargetsBothSides)
             {
                 return true;
             }
@@ -1279,6 +1465,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return true;
+        }
+
+        // True when the spell its user shares as it is cast can have one more ally among its targets. The first target is one it acts on.
+        private bool FitsSharingAllies(Skirmish Fight, List<PlayerCharacter> ListChosenTarget, SpellCastShare OwnShare)
+        {
+            int AllyCount = 0;
+            foreach (PlayerCharacter ChosenTarget in ListChosenTarget)
+            {
+                if (Fight.Relations.IsAllied(SpellUser, ChosenTarget))
+                {
+                    AllyCount++;
+                }
+            }
+
+            return ListChosenTarget.Count > 0 && (OwnShare.MaximumAllies == 0 || AllyCount < OwnShare.MaximumAllies);
+        }
+
+        // True for a spell its user can share with an ally as it casts it.
+        public bool IsSharedAsCast(int ActionsSpent)
+        {
+            return Prepare(GetCastRank(), ActionsSpent, null).Outcome.TimedOutcome.GetShareOf(CastSpell) != null;
         }
 
         // How many creatures must be chosen before the spell can be cast.
@@ -1300,19 +1507,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 1;
             }
 
+            if (SpellCastContext.Spread.SecondTargetFeet > 0)
+            {
+                return 2;
+            }
+
             return System.Math.Max(1, SpellCastContext.MaxTargets);
         }
 
         // A spell for 1 creature can target any creature, its user and its allies included, as invisibility or haste; one for willing creatures or allies can too.
-        public bool CanTargetNonHostile()
+        public bool CanTargetNonHostile(int ActionsSpent)
         {
-            return CastSpell.TargetType == Spell.TargetTypes.Creature || LimitsToNonHostile();
+            return TargetsAnyCreature(Prepare(GetCastRank(), ActionsSpent, null)) || LimitsToNonHostile();
         }
 
         // Any creature includes the spell user, and so do willing creatures. An ally is another creature.
-        public bool CanTargetSelf()
+        public bool CanTargetSelf(int ActionsSpent)
         {
-            return CastSpell.TargetType == Spell.TargetTypes.Creature || CastSpell.TargetType == Spell.TargetTypes.Willing;
+            return CanTargetSelf(Prepare(GetCastRank(), ActionsSpent, null));
+        }
+
+        private bool CanTargetSelf(LifeSimSpellCastContext SpellCastContext)
+        {
+            return TargetsAnyCreature(SpellCastContext) || CastSpell.TargetType == Spell.TargetTypes.Willing;
+        }
+
+        // A spell its user casts on itself, but that its skills give targets, as one that is heightened, can target any creature its target check allows.
+        private bool TargetsAnyCreature(LifeSimSpellCastContext SpellCastContext)
+        {
+            return CastSpell.TargetType == Spell.TargetTypes.Creature || (CastSpell.TargetType == Spell.TargetTypes.None && SpellCastContext.TargetsCreatures);
         }
 
         // A spell for willing creatures or allies, which reaches a hostile one only when its target check says so.
@@ -1338,6 +1561,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            return CanBeMainTarget(Fight, Target, ActionsSpent) || CanBeSecondTarget(Fight, Target, ActionsSpent);
+        }
+
+        // True for a creature near one that can be the main target of a cast that catches a second one. Runs after the check of the main target, which prepared the cast.
+        private bool CanBeSecondTarget(Skirmish Fight, PlayerCharacter Target, int ActionsSpent)
+        {
+            SpellSpreadRules Spread = LifeSimCharacterParams.GlobalParams.SpellCastContext.Spread;
+            if (Spread.SecondTargetFeet <= 0)
+            {
+                return false;
+            }
+
+            foreach (PlayerCharacter MainTarget in Fight.Bodies)
+            {
+                if (Spread.IsSecondTarget(Fight, SpellUser, MainTarget, Target) && CanBeMainTarget(Fight, MainTarget, ActionsSpent))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private bool CanBeMainTarget(Skirmish Fight, PlayerCharacter Target, int ActionsSpent)
+        {
             LifeSimSpellCastContext SpellCastContext = Prepare(GetCastRank(), ActionsSpent, Target);
             if (SpellCastContext.TargetsCorpse && (!Target.Combat.Dead || Target.CreatureSize.GetSize() > SpellCastContext.LargestCorpseSize))
             {
@@ -1349,10 +1597,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            // A spell cast with a melee Strike reaches as far as the attack.
-            if (SpellCastContext.Outcome.MakesMeleeStrike)
+            // A spell whose user strikes its target reaches as far as the Strike, or as its range when its user goes next to the target first.
+            SpellStrikeRules TargetStrike = GetTargetStrike(SpellCastContext);
+            if (TargetStrike != null && !MovesToTargetFirst(SpellCastContext))
             {
-                return SpellUser.Combat.CombatEncounter.IsStrikeTarget(SpellUser, Target, SpellOutcomeRules.GetMeleeStrikeAttack(SpellUser));
+                return SpellStrikeTargets.GetTargets(this, SpellCastContext, TargetStrike, Target, new List<PlayerCharacter>()).Count > 0
+                    && (HasArea(SpellCastContext.Area) || CanChoose(Fight, Target));
             }
 
             int RangeFeet = SpellCastContext.RangeFeet;
@@ -1361,7 +1611,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RangeFeet = SpellCastContext.AreaFeet;
             }
 
-            if (!OverworldEncounter.IsWithinRange(SpellUser, Target, RangeFeet))
+            if (!OverworldEncounter.IsWithinRange(SpellUser, Target, RangeFeet) || IsTooClose(SpellCastContext, CombatFrame.Distance(SpellUser, Target)))
             {
                 return false;
             }
@@ -1370,6 +1620,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Target != SpellUser && !Fight.HasLineOfEffect(SpellUser, Target))
             {
                 return false;
+            }
+
+            // The maneuvers that follow a Strike wait for it to hit.
+            foreach (EncounterManeuver MadeManeuver in SpellCastContext.ListManeuver)
+            {
+                if (SpellCastContext.ListStrike.Count == 0 && !MadeManeuver.CanTarget(Fight, SpellUser, Target))
+                {
+                    return false;
+                }
             }
 
             // A spell cast on the weapon of its target needs one there, and goes to the creature with the weapon once it is chosen.
@@ -1392,6 +1651,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // An area can be placed on any creature, but one around the target of the spell needs a target it can be cast at.
             return (HasArea(SpellCastContext.Area) && !SpellCastContext.AreaAroundTarget) || CanChoose(Fight, Target);
+        }
+
+        // True for a spell whose user goes next to its target before what the spell does.
+        private static bool MovesToTargetFirst(LifeSimSpellCastContext SpellCastContext)
+        {
+            foreach (GrantedMoveRules ApproachRules in SpellCastContext.ListGrantedMove)
+            {
+                if (ApproachRules.ComesBeforeEffects && ApproachRules.Ending == GrantedMoveRules.Endings.NextToTarget)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The target check of a creature the spell user chooses, which a spell can ask more of than of those its zones act on, as a trail of fire behind a companion.
@@ -1455,7 +1728,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return Aim.Lines.GetArea(Frame);
             }
 
-            if (!IsPlacedArea(SpellCastContext.Area) && !IsAimedArea(SpellCastContext.Area))
+            if (!IsPlacedArea(SpellCastContext.Area) && !IsAimedArea(SpellCastContext.Area) && !IsAroundPoints(SpellCastContext))
             {
                 PlayerCharacter Center = SpellUser;
                 if (SpellCastContext.AreaAroundTarget)
@@ -1464,6 +1737,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 return new SpellDamageArea(Frame, CombatFrame.PositionSeenBy(SpellUser, Center), OverworldEncounter.GetEmanationUnits(Center, SpellCastContext.AreaFeet));
+            }
+
+            if (SpellCastContext.AreaFromTarget)
+            {
+                Vector3 TargetPosition = CombatFrame.PositionSeenBy(SpellUser, Target);
+                SpellDamageArea.Shapes AreaShape = SpellDamageArea.Shapes.Cone;
+                if (SpellCastContext.Area == Spell.Areas.Line)
+                {
+                    AreaShape = SpellDamageArea.Shapes.Line;
+                }
+
+                return new SpellDamageArea(Frame, AreaShape, TargetPosition, TargetPosition - SpellUser.Position, AreaSize, PracticeMath.ToUnits(5));
             }
 
             List<SpellDamageArea> ListArea = new List<SpellDamageArea>();
@@ -1480,6 +1765,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new SpellDamageArea(ListArea);
         }
 
+        // True for an emanation around the points where the moves of the spell user ended, as splashes, instead of around the spell user (GrantedMoveRules.CentersArea).
+        private bool IsAroundPoints(LifeSimSpellCastContext SpellCastContext)
+        {
+            return SpellCastContext.Area == Spell.Areas.Emanation && !SpellCastContext.AreaAroundTarget && Aim != null && Aim.Lines == null;
+        }
+
         // One area of the cast placed on the position or pointed toward it, in the frame of the spell user's chunk.
         private SpellDamageArea CreateAreaAt(Vector3 AimedPosition, LifeSimSpellCastContext SpellCastContext)
         {
@@ -1490,7 +1781,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case Spell.Areas.Cone:
                     return new SpellDamageArea(Frame, SpellDamageArea.Shapes.Cone, SpellUser.Position, AimedPosition - SpellUser.Position, AreaSize, 0f);
 
+                case Spell.Areas.Emanation:
+                    return new SpellDamageArea(Frame, AimedPosition, OverworldEncounter.GetEmanationUnits(SpellUser, SpellCastContext.AreaFeet));
+
                 case Spell.Areas.Line:
+                    if (SpellCastContext.AreaEndsAtPoint)
+                    {
+                        AreaSize = Math.Min(AreaSize, Vector3.Distance(SpellUser.Position, AimedPosition));
+                    }
+
                     SpellDamageArea LineArea = new SpellDamageArea(Frame, SpellDamageArea.Shapes.Line, SpellUser.Position, AimedPosition - SpellUser.Position, AreaSize,
                         PracticeMath.ToUnits(5));
                     if (CastSpell.AreaIncludesSpellUser)
@@ -1540,7 +1839,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The creatures the spell affects: its targets, or the living creatures in the area of the cast the context prepared, placed on the first target. An area that starts
-        // at the spell user needs a line of effect from it, and leaves it out unless the spell affects it. One around the target needs a line of effect from the target.
+        // at the spell user needs a line of effect from it, and leaves it out unless the spell affects it. One around the target needs a line of effect from the target,
+        // and so does one that starts at the target, which leaves it out. An area that heals reaches the creatures that fell in it too.
         // Lines drawn from creature to creature leave out the creatures they connect.
         public List<PlayerCharacter> GetAffectedCreatures(Skirmish Fight, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext)
         {
@@ -1553,10 +1853,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SpellDamageArea DamageArea = CreateDamageArea(GetAreaAnchor(ListTarget), SpellCastContext);
             bool HasLines = Aim != null && Aim.Lines != null;
-            bool StartsAtSpellUser = !IsPlacedArea(SpellCastContext.Area) && !SpellCastContext.AreaAroundTarget && !HasLines;
+            bool StartsAtSpellUser = !IsPlacedArea(SpellCastContext.Area) && !SpellCastContext.AreaAroundTarget && !SpellCastContext.AreaFromTarget && !HasLines;
             foreach (PlayerCharacter AreaCombatant in Fight.Bodies)
             {
-                if (AreaCombatant.CurrentHP <= 0 || !DamageArea.Contains(AreaCombatant))
+                bool IsReached = AreaCombatant.CurrentHP > 0 || CanHealFallen(Fight, AreaCombatant, SpellCastContext);
+                if (!IsReached || !DamageArea.Contains(AreaCombatant))
                 {
                     continue;
                 }
@@ -1571,9 +1872,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                if (SpellCastContext.AreaFromTarget && (AreaCombatant == ListTarget[0] || !Fight.HasLineOfEffect(ListTarget[0], AreaCombatant)))
+                {
+                    continue;
+                }
+
                 if (StartsAtSpellUser && AreaCombatant == SpellUser)
                 {
                     if (!CastSpell.AreaIncludesSpellUser)
+                    {
+                        continue;
+                    }
+                }
+                else if (IsAroundPoints(SpellCastContext))
+                {
+                    if (!SeesCenterOf(DamageArea, AreaCombatant))
                     {
                         continue;
                     }
@@ -1592,11 +1905,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListAffected;
         }
 
-        // The foes a hostile cast is aimed at or catches in its area. Empty for a spell that harms nobody.
+        // True for a creature at 0 Hit Points that the healing of the spell can bring back: one that isn't dead, nor a foe, which its fall took out of the fight.
+        private bool CanHealFallen(Skirmish Fight, PlayerCharacter FallenCreature, LifeSimSpellCastContext SpellCastContext)
+        {
+            return SpellCastContext.ListHealing.Count > 0 && !FallenCreature.Combat.Dead && !Fight.Relations.IsEnemy(SpellUser, FallenCreature)
+                && !SpellCastContext.HealingHarm.Harms(FallenCreature, CastSpell.RelativePath);
+        }
+
+        // True when nothing solid is between the creature and the center of one of the areas it stands in.
+        private static bool SeesCenterOf(SpellDamageArea DamageArea, PlayerCharacter AreaCombatant)
+        {
+            foreach (SpellDamageArea AreaPiece in DamageArea.GetPieces())
+            {
+                if (AreaPiece.Contains(AreaCombatant) && RangedCover.HasClearSight(AreaCombatant, CombatFrame.PointForCreature(AreaCombatant, AreaPiece.Origin, AreaPiece.Frame)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The foes a hostile cast is aimed at or catches in its area. Empty for a spell that harms nobody. The Strikes of the spell are hostile actions of their own.
         public List<PlayerCharacter> GetThreatenedFoes(Skirmish Fight, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext)
         {
             List<PlayerCharacter> ListFoe = new List<PlayerCharacter>();
-            if (SpellCastContext.Defense == Spell.Defenses.None && SpellCastContext.ListDamage.Count == 0 && SpellCastContext.ListCondition.Count == 0)
+            bool HarmsNobody = SpellCastContext.Defense == Spell.Defenses.None && SpellCastContext.ListDamage.Count == 0 && SpellCastContext.ListCondition.Count == 0;
+            if (HarmsNobody || (SpellCastContext.ListStrike.Count > 0 && !HasArea(SpellCastContext.Area)))
             {
                 return ListFoe;
             }
@@ -1633,29 +1968,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Cast(Fight, ListTarget, ActionsSpent, Natural, null);
         }
 
-        // The checks of the cast and its cost come first; the cast then goes on as a sequence (EncounterSpellCast): the creatures of the fight react to it, then it
-        // takes effect (ApplyCast). Null when the spell isn't cast, as after a failed flat check or a disrupted cast. The cast has a spell context of its own.
+        // The cost of the cast comes first; the cast then goes on as a sequence (EncounterSpellCast): it starts as an action, which can waste it, the creatures of the fight
+        // react to it, then it takes effect (ApplyCast). The cast has a spell context of its own.
         public EncounterSpellCast Cast(Skirmish Fight, List<PlayerCharacter> ListTarget, int ActionsSpent, int Natural, ReactionTrigger Trigger)
         {
             LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
             SpellCasts.BeginNestedCast();
             LifeSimSpellCastContext SpellCastContext = PayCast(Fight, ListTarget, ActionsSpent, Trigger);
-            EncounterSpellCast SpellCast = null;
-            if (SpellCastContext != null)
-            {
-                SpellCast = new EncounterSpellCast(Fight, this, ListTarget, ActionsSpent, Natural, Trigger, SpellCastContext);
-            }
-
+            EncounterSpellCast SpellCast = new EncounterSpellCast(Fight, this, ListTarget, ActionsSpent, Natural, Trigger, SpellCastContext);
             SpellCasts.EndNestedCast();
-            if (SpellCast != null)
-            {
-                Fight.StartSequence(SpellCast, SpellUser);
-            }
-
+            Fight.StartSequence(SpellCast, SpellUser);
             return SpellCast;
         }
 
-        // The checks of the cast and its cost, in the spell context of the cast, which it returns. Null when a check failed and the spell isn't cast.
+        // The action its user takes to cast the spell, or to use what isn't a spell, as a rage, with the traits this version of it adds.
+        public CreatureAction CreateCastAction(Skirmish Fight, List<PlayerCharacter> ListTarget, ReactionTrigger Trigger, LifeSimSpellCastContext SpellCastContext)
+        {
+            CreatureAction.Scopes Scope = CreatureAction.Scopes.Whole;
+            if (Trigger != null || CastSpell.CastingTime == Spell.CastingTimes.Reaction)
+            {
+                Scope = CreatureAction.Scopes.Reaction;
+            }
+
+            List<string> ListTraitPath = GetActionTraits();
+            ListTraitPath.AddRange(SpellCastContext.ListActionTraitPath);
+            return new CreatureAction(SpellUser, GetActionKind(), Scope, CastSpell.Name, ListTraitPath, GetThreatenedFoes(Fight, ListTarget, SpellCastContext), SpellCastContext.IsSpellAttack());
+        }
+
+        // The action its user takes to cast a spell that isn't itself against anyone: a stance, or a spell its Strikes deliver, which are the hostile actions.
+        public CreatureAction CreateCastActionWithoutFoe()
+        {
+            return new CreatureAction(SpellUser, GetActionKind(), CreatureAction.Scopes.Whole, CastSpell.Name, GetActionTraits(), new List<PlayerCharacter>(), false);
+        }
+
+        // A spell has the trait of the tradition it is cast from besides its own, as Primal.
+        private List<string> GetActionTraits()
+        {
+            List<string> ListTraitPath = new List<string>(CastSpell.ListTraitsRelativePath);
+            string Tradition = GetTradition();
+            if (Tradition.Length > 0 && !CastSpell.IsAction())
+            {
+                ListTraitPath.Add(Tradition);
+            }
+
+            return ListTraitPath;
+        }
+
+        private CreatureAction.Kinds GetActionKind()
+        {
+            if (CastSpell.IsAction())
+            {
+                return CreatureAction.Kinds.Other;
+            }
+
+            return CreatureAction.Kinds.Spell;
+        }
+
+        // Pays the cost of the cast, in the spell context of the cast, which it returns.
         private LifeSimSpellCastContext PayCast(Skirmish Fight, List<PlayerCharacter> ListTarget, int ActionsSpent, ReactionTrigger Trigger)
         {
             // A spell cast at a guessed space with no creature in it has no target.
@@ -1665,17 +2034,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Target = ListTarget[0];
             }
 
-            int CastRank = GetCastRank();
-            LifeSimSpellCastContext SpellCastContext = Prepare(CastRank, ActionsSpent, Target, Trigger);
-            // The traits only this version has ask their flat checks, as the spell's own traits did before its actions were spent.
-            if (FightRoll.FailsTraitFlatCheck(Fight, SpellUser, SpellCastContext.ListActionTraitPath))
+            if (IsFlourish())
             {
-                Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" casts ").AddAction(CastSpell.Name).AddText(": ").AddCondition("flat check failed").AddText("."));
-                Fight.LastDegree = null;
-                Fight.LastDamage = 0;
-                return null;
+                SpellUser.Combat.FlourishUsed = true;
             }
 
+            // The offer of a triggered reaction spends it (CharacterReaction).
+            if (Trigger == null && CastSpell.CastingTime == Spell.CastingTimes.Reaction)
+            {
+                Fight.SpendReaction(SpellUser, CastSpell.Name);
+            }
+
+            int CastRank = GetCastRank();
+            LifeSimSpellCastContext SpellCastContext = Prepare(CastRank, ActionsSpent, Target, Trigger);
             if (SourceItem != null && !SourceItem.IsStaff())
             {
                 ReportItemUse(Fight, SpellUser.Inventory.UseItem(SourceItem, RandomHelper.Next(20) + 1));
@@ -1690,17 +2061,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" amps ").AddAction(CastSpell.Name).AddText("."));
             }
 
-            if (FightRoll.FailsCastCheck(Fight, SpellUser))
-            {
-                Fight.LastDegree = null;
-                Fight.LastDamage = 0;
-                Fight.LastResult = "The spell is disrupted.";
-                return null;
-            }
-
             bool CastHasArea = HasArea(SpellCastContext.Area);
             List<PlayerCharacter> ListSpellTarget = new List<PlayerCharacter>();
-            if ((!CastHasArea || SpellCastContext.AreaAroundTarget) && NeedsTarget(SpellCastContext))
+            if ((!CastHasArea || SpellCastContext.AreaAroundTarget || SpellCastContext.AreaFromTarget) && NeedsTarget(SpellCastContext))
             {
                 foreach (PlayerCharacter SpellTarget in ListTarget)
                 {
@@ -1749,9 +2112,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SpellUser.Combat.GetSpellcastingSource(SourceName).Tradition;
         }
 
+        // True for a spell that draws one of its options at random, before it is drawn.
+        private bool DrawsChoice(LifeSimSpellCastContext SpellCastContext)
+        {
+            return Choice.Length == 0 && SpellCastContext.ListDrawnChoice.Count > 0;
+        }
+
         // The cast once the reactions to it are over, in its own context: a counteracted spell does nothing; a spell whose rank a reaction lowered, that a reaction
         // turned back on its user, or whose DC changed, as when its user just got frightened, is prepared again for it. Its user's lasting spells then act on it, and it
-        // takes effect. The sequences it starts, as the saves against it, join the list.
+        // takes effect, once its user made the Strikes it has it make. The sequences it starts, as those Strikes or the saves against it, join the list.
         public void ApplyCast(Skirmish Fight, List<PlayerCharacter> ListTarget, int ActionsSpent, int Natural, ReactionTrigger Trigger, LifeSimSpellCastContext SpellCastContext,
             List<EncounterSequence> ListStartedSequence)
         {
@@ -1774,15 +2143,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Target = ListTarget[0];
             }
 
-            if (CastingSpell.CastRank != SpellCastContext.CastRank || CastingSpell.TurnedBackFrom != null || GetDifficultyClass() != SpellCastContext.DifficultyClass)
+            // The target changes too once a move that comes before the effects passed through a creature.
+            bool HasNewTarget = CastingSpell.TurnedBackFrom != null || SpellCastContext.Target != Target;
+            // And so does the spell, once such moves gave its area its points.
+            bool HasNewAim = SpellCastContext.LastingSpell.SourceCastableSpell != this;
+            if (CastingSpell.CastRank != SpellCastContext.CastRank || HasNewTarget || HasNewAim || GetDifficultyClass() != SpellCastContext.DifficultyClass)
             {
                 SpellCastContext = Prepare(CastingSpell.CastRank, ActionsSpent, Target, Trigger);
                 SpellCastContext.Outcome.CastingSpell = CastingSpell;
             }
 
+            if (DrawsChoice(SpellCastContext))
+            {
+                string DrawnChoice = SpellCastContext.ListDrawnChoice[RandomHelper.Next(SpellCastContext.ListDrawnChoice.Count)];
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(SpellUser).AddText("'s ").AddAction(CastSpell.Name).AddText(" draws ").AddAction(DrawnChoice).AddText("."));
+                CastableSpell DrawnSpell = CreateWithChoice(DrawnChoice);
+                LifeSimSpellCastContext DrawnContext = DrawnSpell.Prepare(CastingSpell.CastRank, ActionsSpent, Target, Trigger);
+                DrawnContext.Outcome.CastingSpell = CastingSpell;
+                DrawnSpell.ApplyCast(Fight, ListTarget, ActionsSpent, Natural, Trigger, DrawnContext, ListStartedSequence);
+                return;
+            }
+
             int CastRank = CastingSpell.CastRank;
+            SpellUser.ActiveSpells.NoteUserCast(CastSpell);
+            SpellCastContext.Outcome.StartCooldowns(SpellUser);
             // The spells its user cast before act on this one, as a wheel of thermal energy that adds cold damage to a fire spell.
-            SpellUser.ActiveSpells.PlayUserCastMoments(Fight, SpellCastContext);
+            if (!CastSpell.IsAction())
+            {
+                SpellUser.ActiveSpells.PlayUserCastMoments(Fight, SpellCastContext);
+            }
 
             if (AtGuessedSpace && Target == null)
             {
@@ -1854,7 +2243,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // Ground evened out by the spell ends the difficult terrain of the spells it counteracts there.
             TerrainLeveling.CounteractTerrain(Fight, SpellCastContext.LastingSpell, CastRank, SpellCastContext.AttackBonus, Natural);
-            if (SpellCastContext.Defense == Spell.Defenses.None)
+            if (SpellCastContext.HasUserActions())
+            {
+                Fight.Report(CreateSilentCastLine(ListTarget));
+                EncounterSpellStrikes SpellStrikes = new EncounterSpellStrikes(Fight, this, SpellCastContext, ListTarget, Natural, true);
+                Fight.StartSequence(SpellStrikes, SpellUser);
+                ListStartedSequence.Add(SpellStrikes);
+                return;
+            }
+
+            ApplyEffects(Fight, ListTarget, Natural, SpellCastContext, new List<SpellStrikeResult>(), ListStartedSequence);
+        }
+
+        // What the spell does as it takes effect. The degree of the Strikes its user made for it is to a spell without an area what that of a spell attack is; the saves
+        // against an area come after them. The sequences it starts, as the saves, join the list.
+        public void ApplyEffects(Skirmish Fight, List<PlayerCharacter> ListTarget, int Natural, LifeSimSpellCastContext SpellCastContext, List<SpellStrikeResult> ListStrikeResult,
+            List<EncounterSequence> ListStartedSequence)
+        {
+            int CastRank = SpellCastContext.CastRank;
+            if (SpellCastContext.ListStrike.Count > 0 && !HasArea(SpellCastContext.Area))
+            {
+                ApplyStrikeResults(Fight, SpellCastContext, ListStrikeResult, ListStartedSequence);
+            }
+            else if (SpellCastContext.Defense == Spell.Defenses.None)
             {
                 if (IsCastUnreported(SpellCastContext))
                 {
@@ -1913,7 +2324,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Outcome.ProtectFromTriggeringDamage(SpellUser, ReachedCreature, LastingSpell);
                     Outcome.GiveTimedResistance(ReachedCreature, Fight);
                     Outcome.MoveCreature(SpellUser, ReachedCreature, new StrikeRoll(), StrikeDegree.Success);
+                    MoveAsChosen(Fight, SpellCastContext, ReachedCreature, ListStartedSequence);
                     Outcome.Stabilize(ReachedCreature, Fight);
+                    Outcome.EscapeBindings(ReachedCreature, Fight);
+                    Outcome.Nourish(ReachedCreature);
                     Outcome.HelpRecover(ReachedCreature, StrikeDegree.Success, Fight);
                     Outcome.IncreaseConditions(SpellUser, ReachedCreature, StrikeDegree.Success, Fight);
                     if (CastSpell.Duration == Spell.Durations.Instant)
@@ -1931,17 +2345,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 Outcome.DrawStoredWeapon(SpellUser, GrantingSpell, Fight);
-                Outcome.StrikeTarget(SpellUser, SpellCastContext.Target, Natural, Fight);
-
+                SpellCastContext.WeaponHandling.Reload(Fight, SpellUser);
                 ReactToTrigger(Fight, SpellCastContext);
+                MakeManeuvers(Fight, ListTarget, Natural, SpellCastContext, ListStartedSequence);
             }
             else if (SpellCastContext.ListDamage.Count == 0 && SpellCastContext.ListCondition.Count == 0 && !SpellCastContext.Outcome.ActsOnResult()
-                && !HasSkillsForMoment(LifeSimRequirement.SpellCreatureReachedRequirementName))
+                && !SpellCastContext.CarriesCaughtCreatures() && !HasSkillsForMoment(LifeSimRequirement.SpellCreatureReachedRequirementName))
             {
                 // A spell whose zone does everything, such as a storm that hurts the creatures starting their turn in it, has nothing to roll as it is cast.
                 Fight.LastDegree = null;
                 Fight.LastDamage = 0;
-                Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" cast ").AddAction(CastSpell.Name).AddText("."));
+                Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(GetUseWord(" cast ", " used ")).AddAction(CastSpell.Name).AddText("."));
             }
             else if (SpellCastContext.Defense == Spell.Defenses.AC)
             {
@@ -1990,7 +2404,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (SpellCastContext.Detection.IsRequested())
             {
-                Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" casts ").AddAction(CastSpell.Name).AddText(" and " + SpellCastContext.Detection.Detect(SpellUser, Fight.Bodies, SpellCastContext.AreaFeet)));
+                Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(GetUseWord(" casts ", " uses ")).AddAction(CastSpell.Name)
+                    .AddText(" and " + SpellCastContext.Detection.Detect(SpellUser, Fight.Bodies, SpellCastContext.AreaFeet)));
             }
 
             // The chosen creature appears and uses its 2 actions at once.
@@ -2004,6 +2419,96 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SpellUser.ActiveSpells.EndSpell(GrantingSpell);
             }
+
+            SpellCastContext.Aftermath.Apply(SpellUser);
+        }
+
+        // The spell user chooses which way or where a creature that rolls nothing goes, as an ally it throws.
+        private void MoveAsChosen(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, PlayerCharacter MovedCreature, List<EncounterSequence> ListStartedSequence)
+        {
+            List<EncounterSequence> ListChosenMovement = new List<EncounterSequence>();
+            SpellCastContext.Outcome.AddChosenMovements(SpellUser, MovedCreature, new StrikeRoll(), StrikeDegree.Success, ListChosenMovement);
+            foreach (EncounterSequence ChosenMovement in ListChosenMovement)
+            {
+                Fight.StartSequence(ChosenMovement, SpellUser);
+                ListStartedSequence.Add(ChosenMovement);
+            }
+        }
+
+        // What the spell does to the creatures its user struck for it, on the degree of each Strike as an attack with the spell would. The sequences it starts join the list.
+        public void ApplyStrikeResults(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, List<SpellStrikeResult> ListStrikeResult, List<EncounterSequence> ListStartedSequence)
+        {
+            foreach (SpellStrikeResult MadeStrikeResult in ListStrikeResult)
+            {
+                PlayerCharacter StruckCreature = MadeStrikeResult.StruckCreature;
+                if (SpellCastContext.SavesAfterStrike)
+                {
+                    if (MadeStrikeResult.IsHit() && StruckCreature.CurrentHP > 0)
+                    {
+                        AddStartedSequence(ListStartedSequence, Fight.Spells.CastSaveSpell(SpellUser, StruckCreature, CreateCastLine(StruckCreature), CastSpell.Name,
+                            GetEffectTraits(SpellCastContext), SpellCastContext.Defense.ToString(), SpellCastContext.DifficultyClass, SpellCastContext.ListDamage,
+                            SpellCastContext.ListCondition, SpellCastContext.Outcome, RandomHelper.Next(20) + 1, true));
+                    }
+
+                    continue;
+                }
+
+                StrikeRoll OutcomeRoll = new StrikeRoll();
+                OutcomeRoll.Who = SpellUser;
+                OutcomeRoll.IsMagical = true;
+                OutcomeRoll.Packets.AddRange(SpellCastContext.ListDamage);
+                OutcomeRoll.Conditions.AddRange(SpellCastContext.ListCondition);
+                OutcomeRoll.ListSpellTraitPath.AddRange(GetEffectTraits(SpellCastContext));
+                OutcomeRoll.TakeSpellOutcome(SpellCastContext.Outcome);
+                SpellCastContext.LastingSpell.RememberSaveDegree(StruckCreature, MadeStrikeResult.Degree);
+                AddStartedSequence(ListStartedSequence, Fight.Spells.CastStrikeDamage(StruckCreature, CastSpell.Name, OutcomeRoll, MadeStrikeResult.Degree));
+                FightRoll.RememberSpellPersistent(StruckCreature, OutcomeRoll, MadeStrikeResult.Degree, "Critical");
+                FightRoll.ApplyConditions(StruckCreature, OutcomeRoll, MadeStrikeResult.Degree, SpellUser);
+                SpellCastContext.Outcome.GrantImmunity(SpellUser, StruckCreature, MadeStrikeResult.Degree);
+                SpellCastContext.Outcome.ApplyAttackDegree(SpellUser, StruckCreature, OutcomeRoll, MadeStrikeResult.Degree, Fight);
+                List<EncounterSequence> ListAftermath = new List<EncounterSequence>();
+                SpellAttackAftermath.AddSequences(Fight, SpellUser, StruckCreature, CastSpell.Name, OutcomeRoll, MadeStrikeResult.Degree, ListAftermath);
+                foreach (EncounterSequence AftermathSequence in ListAftermath)
+                {
+                    Fight.StartSequence(AftermathSequence, SpellUser);
+                    ListStartedSequence.Add(AftermathSequence);
+                }
+
+                if (MadeStrikeResult.IsHit())
+                {
+                    CounteractWithStrike(Fight, SpellCastContext, MadeStrikeResult);
+                    List<PlayerCharacter> ListHitCreature = new List<PlayerCharacter>();
+                    ListHitCreature.Add(StruckCreature);
+                    MakeManeuvers(Fight, ListHitCreature, RandomHelper.Next(20) + 1, SpellCastContext, ListStartedSequence);
+                }
+            }
+        }
+
+        // A blow that tears a spell from the creature it hits: the attack roll is the counteract check.
+        private void CounteractWithStrike(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, SpellStrikeResult MadeStrikeResult)
+        {
+            if (!SpellCastContext.Counteract.IsRequested())
+            {
+                return;
+            }
+
+            StrikeContext MadeStrike = MadeStrikeResult.Context;
+            Fight.Spells.CastCounteract(SpellUser, MadeStrikeResult.StruckCreature, CreateCastLine(MadeStrikeResult.StruckCreature),
+                SpellCastContext.CastRank + SpellCastContext.Counteract.RankOffset, MadeStrike.Roll.AttackTotal - MadeStrike.Natural, SpellCastContext.Counteract, MadeStrike.Natural);
+        }
+
+        // The maneuvers of the spell against each of the creatures.
+        private void MakeManeuvers(Skirmish Fight, List<PlayerCharacter> ListManeuverTarget, int Natural, LifeSimSpellCastContext SpellCastContext,
+            List<EncounterSequence> ListStartedSequence)
+        {
+            if (SpellCastContext.ListManeuver.Count == 0)
+            {
+                return;
+            }
+
+            EncounterSpellManeuvers MadeManeuvers = new EncounterSpellManeuvers(SpellUser.Combat.CombatEncounter, SpellUser, SpellCastContext.ListManeuver, ListManeuverTarget, Natural);
+            Fight.StartSequence(MadeManeuvers, SpellUser);
+            ListStartedSequence.Add(MadeManeuvers);
         }
 
         // The barrier the context prepared rises where it is placed, for its rounds when it has some (SpellBarrierForm.DurationRounds).
@@ -2014,7 +2519,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCastContext.LastingSpell.ListBarrier.Add(RaisedBarrier);
         }
 
-        // A sequence a cast started joins the ones it waits for. A cast that started none, as after a failed flat check, adds nothing.
+        // A sequence a cast started joins the ones it waits for. A cast that started none adds nothing.
         private static void AddStartedSequence(List<EncounterSequence> ListStartedSequence, EncounterSequence StartedSequence)
         {
             if (StartedSequence != null)
@@ -2044,8 +2549,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Casts a spell that has nothing to roll, such as a stance: spends its actions and, when the cast spends it, its slot or Focus Point. False when the spell is disrupted.
-        public bool CastWithoutRoll(Skirmish Fight, int ActionCost, bool SpendsResource)
+        // Pays for a spell that has nothing to roll, such as a stance: its actions and, when the cast spends it, its slot or Focus Point.
+        public void PayWithoutRoll(int ActionCost, bool SpendsResource)
         {
             int CastRank = GetCastRank(SpendsResource);
             Prepare(CastRank, ActionCost, null);
@@ -2054,8 +2559,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SpendCastResource(CastRank);
             }
-
-            return !FightRoll.FailsCastCheck(Fight, SpellUser);
         }
 
         // True when the spell can be cast now as the reaction to the moment: its user can cast it, the skill acts at the moment with the trigger the context describes,
@@ -2115,6 +2618,47 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BattleContext.Opponent = MomentOpponent;
             BattleContext.Roll = MomentRoll;
             return RangeFeet;
+        }
+
+        // True for a reaction that harms the creature it is cast at: a spell with a defense, or an action whose user strikes it or wrestles it.
+        public bool HarmsReactionTarget(ReactionTrigger Trigger)
+        {
+            if (CastSpell.Defense != Spell.Defenses.None)
+            {
+                return true;
+            }
+
+            LifeSimCharacterParams Params = LifeSimCharacterParams.GlobalParams;
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentSelf = BattleContext.Self;
+            PlayerCharacter MomentOpponent = BattleContext.Opponent;
+            StrikeRoll MomentRoll = BattleContext.Roll;
+            Params.SpellCasts.BeginNestedCast();
+            LifeSimSpellCastContext ReactionContext = Prepare(GetCastRank(), 0, null, Trigger);
+            bool HarmsTarget = ReactionContext.ListStrike.Count > 0 || ReactionContext.ListManeuver.Count > 0;
+            Params.SpellCasts.EndNestedCast();
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
+            return HarmsTarget;
+        }
+
+        // A reaction whose user strikes its target or wrestles it needs to reach it with what it has in hand.
+        private bool CanActOnReactionTarget(Skirmish Fight, PlayerCharacter Target, ReactionTrigger Trigger)
+        {
+            LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
+            SpellCasts.BeginNestedCast();
+            LifeSimSpellCastContext ReactionContext = Prepare(GetCastRank(), 0, Target, Trigger);
+            SpellStrikeRules TargetStrike = GetTargetStrike(ReactionContext);
+            bool CanAct = TargetStrike == null || SpellStrikeTargets.GetTargets(this, ReactionContext, TargetStrike, Target, new List<PlayerCharacter>()).Count > 0;
+            foreach (EncounterManeuver MadeManeuver in ReactionContext.ListManeuver)
+            {
+                // The maneuvers that follow a Strike wait for it to hit.
+                CanAct = CanAct && (TargetStrike != null || (MadeManeuver.CanUse(SpellUser) && MadeManeuver.CanTarget(Fight, SpellUser, Target)));
+            }
+
+            SpellCasts.EndNestedCast();
+            return CanAct;
         }
 
         // The creatures a reaction spell with a target can be cast at, nearest first: the creatures it can target within its range that its Spell Target Check allows,
@@ -2249,7 +2793,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BattleContext.Self = MomentSelf;
             BattleContext.Opponent = MomentOpponent;
             BattleContext.Roll = MomentRoll;
-            Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(" casts ").AddAction(CastSpell.Name).AddText(" as a reaction."));
+            Fight.Report(new CombatLogLine().AddCombatant(SpellUser).AddText(GetUseWord(" casts ", " uses ")).AddAction(CastSpell.Name).AddText(" as a reaction."));
             foreach (BaseAutomaticSkill SpellSkill in CastSpell.ListActiveSkill)
             {
                 SpellSkill.AddSkillEffectsToTarget(MomentRequirementName);
@@ -2292,6 +2836,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             PlayerCharacter ReachedCreature = GetReactionTarget(Trigger);
+            bool ReachesNoOther = ReachedCreature == null || ReachedCreature == SpellUser;
+            // An area around its user needs no creature.
+            if (ReachesNoOther && CastSpell.Area != Spell.Areas.None)
+            {
+                return true;
+            }
+
             if (ReachedCreature == null)
             {
                 return CanAffect(Fight, SpellUser);
@@ -2304,7 +2855,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             List<PlayerCharacter> ListReactionTarget = new List<PlayerCharacter>();
             int RangeFeet = GetSpellRangeFeet();
-            bool TargetsSelf = CanTargetSelf();
+            bool TargetsSelf = CanTargetSelf(LifeSimCharacterParams.GlobalParams.SpellCastContext);
             foreach (PlayerCharacter Creature in Fight.Bodies)
             {
                 if ((Creature == SpellUser && !TargetsSelf) || Creature.Combat.Dead || (Creature != SpellUser && RangeFeet > 0 && !OverworldEncounter.IsWithinRange(SpellUser, Creature, RangeFeet))
@@ -2320,6 +2871,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ListReactionTarget.Insert(Index, Creature);
+            }
+
+            ReactionTrigger Trigger = LifeSimCharacterParams.GlobalParams.SpellCastContext.Trigger;
+            for (int T = ListReactionTarget.Count - 1; T >= 0; T--)
+            {
+                if (!CanActOnReactionTarget(Fight, ListReactionTarget[T], Trigger))
+                {
+                    ListReactionTarget.RemoveAt(T);
+                }
             }
 
             return ListReactionTarget;
@@ -2344,19 +2904,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LastingSpell.RangeFeet = SpellCastContext.RangeFeet;
             LastingSpell.ActsOnUserTurnEnd = HasSkillsForMoment(LifeSimRequirement.SpellUserTurnEndRequirementName);
             LastingSpell.ActsOnUserTurnStart = HasSkillsForMoment(LifeSimRequirement.SpellUserTurnStartRequirementName);
-            LastingSpell.ActsOnTurns = HasSkillsForMoment(LifeSimRequirement.SpellTargetTurnStartRequirementName) || HasSkillsForMoment(LifeSimRequirement.SpellTargetTurnEndRequirementName);
+            LastingSpell.ActsOnTurns = HasLastingSkillsForMoment(LifeSimRequirement.SpellTargetTurnStartRequirementName)
+                || HasLastingSkillsForMoment(LifeSimRequirement.SpellTargetTurnEndRequirementName);
             LastingSpell.EndsAtTurnEnd = CastSpell.Duration == Spell.Durations.UntilEndOfNextTurn;
-            LastingSpell.ActsOnEnd = HasSkillsForMoment(LifeSimRequirement.SpellEndRequirementName);
+            LastingSpell.ActsOnEnd = HasLastingSkillsForMoment(LifeSimRequirement.SpellEndRequirementName);
             LastingSpell.ActsOnDismiss = HasSkillsForMoment(LifeSimRequirement.SpellDismissRequirementName);
             LastingSpell.ActsOnDamageDealtByTarget = HasSkillsForMoment(LifeSimRequirement.SpellTargetDealtDamageRequirementName);
             LastingSpell.ActsOnDamageDealtByUser = HasSkillsForMoment(LifeSimRequirement.SpellUserDealtDamageRequirementName);
-            LastingSpell.ActsOnUserCast = HasSkillsForMoment(LifeSimRequirement.SpellUserCastsSpellRequirementName);
+            LastingSpell.ActsOnUserCast = HasLastingSkillsForMoment(LifeSimRequirement.SpellUserCastsSpellRequirementName);
             LastingSpell.ActsOnTargetStrikes = HasSkillsForMoment(LifeSimRequirement.BeforeStrikeRollRequirementName)
                 || HasSkillsForMoment(LifeSimRequirement.BeforeStrikeDamageRequirementName) || HasSkillsForMoment(LifeSimRequirement.AfterStrikeHitRequirementName);
             LastingSpell.ActsOnTargetStrikeDamage = HasSkillsForMoment(LifeSimRequirement.SpellTargetStrikeDamageRequirementName);
             LastingSpell.ActsOnStrikeReceived = HasSkillsForMoment(LifeSimRequirement.AfterStrikeReceivedRequirementName);
             LastingSpell.CanBeDismissedOnHit = HasSkillsForMoment(LifeSimRequirement.SpellDismissedOnHitRequirementName);
-            LastingSpell.ChangesPassiveBonuses = HasSkillsForMoment(LifeSimRequirement.RefreshPassiveBonusesRequirementName);
+            LastingSpell.ChangesPassiveBonuses = HasLastingSkillsForMoment(LifeSimRequirement.RefreshPassiveBonusesRequirementName);
+            LastingSpell.ChangesUserPassiveBonuses = GetPassiveSkills(true).Count > 0;
             LastingSpell.GivesReactions = CharacterReaction.IsGivenBy(CastSpell);
             LastingSpell.GivesEffectOnResult = SpellCastContext.Outcome.LastingEffectWhen.Length > 0;
             LastingSpell.ActsOnBarrierUserTurnStart = HasSkillsForMoment(LifeSimRequirement.BarrierUserTurnStartRequirementName);
@@ -2380,6 +2942,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ActiveSpell LastingSpell = SpellCastContext.LastingSpell;
             NoteMoments(SpellCastContext);
+            LastingSpell.RollDuration();
             if (LastingSpell.RoundsLeft <= 0 || !LastingSpell.HasLastingEffects())
             {
                 return;
@@ -2408,8 +2971,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 LastingSpell.ListAffected.Add(ChosenWeapon.Holder);
             }
-            // A spell that makes a Strike lasts on its user, for the Strikes that follow, and so does one that says so.
-            else if (SpellCastContext.Outcome.MakesMeleeStrike || LastingSpell.LastsOnSpellUser)
+            // A spell can last on its user, as one that strengthens the Strikes that follow.
+            else if (LastingSpell.LastsOnSpellUser)
             {
                 LastingSpell.ListAffected.Add(SpellUser);
             }
@@ -2451,6 +3014,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Fight.Awareness.NoteBecomingInvisible(Fight, AffectedCreature);
                     }
                 }
+            }
+
+            if (LastingSpell.LinksOnePair)
+            {
+                CharacterActiveSpells.EndLinksWith(LastingSpell);
             }
 
             SpellUser.ActiveSpells.Add(LastingSpell);
@@ -2590,6 +3158,107 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCasts.EndNestedCast();
         }
 
+        // The moves that are part of the cast, those that come before what the spell does or those that come after. None for a spell that was counteracted.
+        // EarlierMoves: those that came before what the spell does, for those that come after. Null for the former.
+        public EncounterGrantedMoves CreateCastMoves(List<PlayerCharacter> ListTarget, List<PlayerCharacter> ListReachedCreature, LifeSimSpellCastContext SpellCastContext,
+            bool ComesBeforeEffects, EncounterGrantedMoves EarlierMoves)
+        {
+            List<GrantedMoveRules> ListMoveRules = new List<GrantedMoveRules>();
+            foreach (GrantedMoveRules GivenMoveRules in SpellCastContext.ListGrantedMove)
+            {
+                if (GivenMoveRules.ComesBeforeEffects == ComesBeforeEffects && !SpellCastContext.Outcome.CastingSpell.Counteracted)
+                {
+                    ListMoveRules.Add(GivenMoveRules);
+                }
+            }
+
+            if (ListMoveRules.Count == 0)
+            {
+                return new EncounterGrantedMoves(SpellUser.Combat.CombatEncounter, new List<GrantedMove>());
+            }
+
+            PlayerCharacter Target = GetAreaAnchor(ListTarget);
+            SpellDamageArea CastArea = null;
+            if (HasArea(SpellCastContext.Area))
+            {
+                CastArea = CreateDamageArea(Target, SpellCastContext);
+            }
+
+            return PlanMoves(ListMoveRules, new SpellMovePlanner(SpellCastContext.LastingSpell, Target, CastArea, ListReachedCreature, EarlierMoves, SpellCastContext.Trigger));
+        }
+
+        private static EncounterGrantedMoves PlanMoves(List<GrantedMoveRules> ListMoveRules, SpellMovePlanner MovePlanner)
+        {
+            foreach (GrantedMoveRules PlannedMoveRules in ListMoveRules)
+            {
+                MovePlanner.Add(PlannedMoveRules);
+            }
+
+            return MovePlanner.CreateSequence();
+        }
+
+        // What the cast has the creatures it reached do once it took effect. Nothing for a spell that was counteracted.
+        public EncounterOrderedSequences CreateCastFollowUps(Skirmish Fight, List<PlayerCharacter> ListReachedCreature, LifeSimSpellCastContext SpellCastContext)
+        {
+            if (SpellCastContext.Outcome.CastingSpell.Counteracted)
+            {
+                return new EncounterOrderedSequences(new List<EncounterSequence>());
+            }
+
+            return CreateFollowUps(Fight, ListReachedCreature, SpellCastContext);
+        }
+
+        // What a Sustain has the creatures the spell affects do once it acted again. Nothing once the spell is over.
+        public EncounterOrderedSequences CreateSustainFollowUps(Skirmish Fight, ActiveSpell SustainedSpell, SustainOrder Order)
+        {
+            if (!SpellUser.ActiveSpells.IsLasting(SustainedSpell))
+            {
+                return new EncounterOrderedSequences(new List<EncounterSequence>());
+            }
+
+            LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
+            SpellCasts.BeginNestedCast();
+            EncounterOrderedSequences FollowUps = CreateFollowUps(Fight, SustainedSpell.ListAffected, PrepareSustain(SustainedSpell, Order.Target, Order.Choice));
+            SpellCasts.EndNestedCast();
+            return FollowUps;
+        }
+
+        private static EncounterOrderedSequences CreateFollowUps(Skirmish Fight, List<PlayerCharacter> ListReachedCreature, LifeSimSpellCastContext SpellCastContext)
+        {
+            List<EncounterSequence> ListSequence = new List<EncounterSequence>();
+            foreach (SpellFollowUp GivenFollowUp in SpellCastContext.ListFollowUp)
+            {
+                ListSequence.Add(GivenFollowUp.Create(Fight, SpellCastContext, ListReachedCreature));
+            }
+
+            return new EncounterOrderedSequences(ListSequence);
+        }
+
+        // The moves that are part of a Sustain, made once the spell acted again. None once the spell is over.
+        public EncounterGrantedMoves CreateSustainMoves(ActiveSpell SustainedSpell, SustainOrder Order)
+        {
+            List<GrantedMoveRules> ListMoveRules = new List<GrantedMoveRules>();
+            if (SpellUser.ActiveSpells.IsLasting(SustainedSpell))
+            {
+                LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
+                SpellCasts.BeginNestedCast();
+                ListMoveRules.AddRange(PrepareSustain(SustainedSpell, Order.Target, Order.Choice).ListGrantedMove);
+                SpellCasts.EndNestedCast();
+            }
+
+            return PlanMoves(ListMoveRules, new SpellMovePlanner(SustainedSpell, Order.Target, null, SustainedSpell.ListAffected, null, null));
+        }
+
+        // The moves the lasting spell gives at a moment of its own, as the end of the turn of its user.
+        public EncounterGrantedMoves CreateMomentMoves(ActiveSpell LastingSpell, string MomentRequirementName)
+        {
+            LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
+            SpellCasts.BeginNestedCast();
+            List<GrantedMoveRules> ListMoveRules = new List<GrantedMoveRules>(PrepareMoment(LastingSpell, null, MomentRequirementName).ListGrantedMove);
+            SpellCasts.EndNestedCast();
+            return PlanMoves(ListMoveRules, new SpellMovePlanner(LastingSpell, null, null, LastingSpell.ListAffected, null, null));
+        }
+
         // The skills of the spell act again as its user Sustains it. Sustaining is not Casting a Spell: nothing is spent and nothing disrupts it. A Sustain at a
         // creature acts on it, or on the area around it. Otherwise it raises the barrier it places, and a spell with an area and a zone acts on all the creatures of
         // the zone with one roll, and any other on each creature on its own. The sequences it starts, as the saves against it, join the list.
@@ -2601,7 +3270,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool ActsOnArea = HasArea(SustainContext.Area) && GivesSomething(SustainContext);
             if (Order.Target != null && (!ActsOnArea || SustainContext.Defense == Spell.Defenses.None))
             {
-                RepeatOnSustainAt(Fight, SustainedSpell, Order.Target);
+                RepeatOnSustainAt(Fight, SustainedSpell, Order.Target, ListStartedSequence);
             }
             else if (Order.Target != null)
             {
@@ -2632,23 +3301,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    RepeatOnSustainedCreatures(Fight, SustainedSpell, ListSustained);
+                    foreach (PlayerCharacter SustainTarget in ListSustained)
+                    {
+                        RepeatOnSustainAt(Fight, SustainedSpell, SustainTarget, ListStartedSequence);
+                    }
                 }
             }
 
             SpellCasts.EndNestedCast();
-        }
-
-        // Runs the Spell Sustain moment of the spell's skills for each creature on its own, as hands of earth that tighten on those they caught.
-        private void RepeatOnSustainedCreatures(Skirmish Fight, ActiveSpell SustainedSpell, List<PlayerCharacter> ListSustained)
-        {
-            foreach (PlayerCharacter SustainTarget in ListSustained)
-            {
-                if (!SustainTarget.Combat.Dead && SustainTarget.CurrentHP > 0)
-                {
-                    ApplyMoment(Fight, SustainedSpell, SustainTarget, LifeSimRequirement.SpellSustainRequirementName, true);
-                }
-            }
         }
 
         // The creatures a Sustain acts on: those the spell affects and those standing in its zones, as hands of earth that tighten on the creatures they caught.
@@ -2675,12 +3335,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListSustained;
         }
 
-        // A spell whose Sustain chooses its target acts again on that creature, as an attack made again each turn.
-        private void RepeatOnSustainAt(Skirmish Fight, ActiveSpell SustainedSpell, PlayerCharacter SustainTarget)
+        // Runs the Spell Sustain moment of the spell's skills for one creature: the one its Sustain chose, as for an attack made again each turn, or each of those it acts on,
+        // as hands of earth that tighten on those they caught. The sequence it starts joins the list.
+        private void RepeatOnSustainAt(Skirmish Fight, ActiveSpell SustainedSpell, PlayerCharacter SustainTarget, List<EncounterSequence> ListStartedSequence)
         {
             if (!SustainTarget.Combat.Dead && SustainTarget.CurrentHP > 0)
             {
-                ApplyMoment(Fight, SustainedSpell, SustainTarget, LifeSimRequirement.SpellSustainRequirementName, true);
+                LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
+                SpellCasts.BeginNestedCast();
+                AddStartedSequence(ListStartedSequence, ApplyMoment(Fight, SustainedSpell, SustainTarget, LifeSimRequirement.SpellSustainRequirementName, true, null));
+                SpellCasts.EndNestedCast();
             }
         }
 
@@ -2732,6 +3396,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     .AddCombatant(AreaCreature).AddText("."), Healing, ListStartedSequence);
                 AreaContext.Outcome.GiveLastingEffect(AreaCreature, StrikeDegree.Success, Fight);
                 AreaContext.Outcome.GiveTimedOutcome(AreaCreature, StrikeDegree.Success, Fight);
+                AreaContext.Outcome.Nourish(AreaCreature);
                 AreaContext.Outcome.HelpRecover(AreaCreature, StrikeDegree.Success, Fight);
                 AreaContext.Outcome.IncreaseConditions(SpellUser, AreaCreature, StrikeDegree.Success, Fight);
             }
@@ -2746,7 +3411,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True when the cast is a spell attack from a distance.
         public bool MakesRangedAttack(LifeSimSpellCastContext SpellCastContext)
         {
-            return SpellCastContext.Defense == Spell.Defenses.AC && CastSpell.Range == Spell.Ranges.Feet && !SpellCastContext.Outcome.AttacksInMelee;
+            return SpellCastContext.IsSpellAttack() && CastSpell.Range == Spell.Ranges.Feet && !SpellCastContext.Outcome.AttacksInMelee;
         }
 
         // The traits of what the context prepared: those of the spell, and those its option adds.
@@ -2754,13 +3419,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             List<string> ListEffectTrait = new List<string>(CastSpell.ListTraitsRelativePath);
             ListEffectTrait.AddRange(SpellCastContext.ListEffectTraitPath);
+            string Tradition = GetTradition();
+            if (Tradition.Length > 0)
+            {
+                ListEffectTrait.Add(Tradition);
+            }
+
+            if (!CastSpell.IsAction())
+            {
+                SpellUser.ActiveSpells.AddCastTraits(ListEffectTrait);
+            }
+
             return ListEffectTrait;
         }
 
         // True when the moment the context prepared does something to the creatures it acts on.
         private static bool GivesSomething(LifeSimSpellCastContext SpellCastContext)
         {
-            return SpellCastContext.ListDamage.Count > 0 || SpellCastContext.ListCondition.Count > 0 || SpellCastContext.ListHealing.Count > 0 || SpellCastContext.Outcome.ActsOnResult();
+            return SpellCastContext.ListDamage.Count > 0 || SpellCastContext.ListCondition.Count > 0 || SpellCastContext.ListHealing.Count > 0 || SpellCastContext.HasUserActions()
+                || SpellCastContext.Outcome.ActsOnResult();
         }
 
         // The creatures standing in the zone that the spell can affect come to be affected by it, while they stand in it.
@@ -2800,8 +3477,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void ApplyPassiveBonuses(ActiveSpell LastingSpell, PlayerCharacter AffectedCreature)
         {
             StartCreatureContext(LastingSpell, AffectedCreature);
-            AffectedCreature.ApplyPassiveSkills(CastSpell.ListActiveSkill);
+            AffectedCreature.ApplyPassiveSkills(GetPassiveSkills(false));
             LifeSimCharacterParams.GlobalParams.SpellCasts.EndNestedCast();
+        }
+
+        // And those that act for its user give the user theirs, as an extra reaction to follow its target.
+        public void ApplyUserPassiveBonuses(ActiveSpell LastingSpell)
+        {
+            StartCreatureContext(LastingSpell, SpellUser);
+            SpellUser.ApplyPassiveSkills(GetPassiveSkills(true));
+            LifeSimCharacterParams.GlobalParams.SpellCasts.EndNestedCast();
+        }
+
+        // The skills that give passive bonuses to the user of the spell (Spell User Reacts), or to the creatures it affects.
+        private List<BaseAutomaticSkill> GetPassiveSkills(bool ForSpellUser)
+        {
+            List<BaseAutomaticSkill> ListPassiveSkill = new List<BaseAutomaticSkill>();
+            foreach (BaseAutomaticSkill SpellSkill in CastSpell.ListActiveSkill)
+            {
+                if (LifeSimRequirement.HasRequirement(SpellSkill, LifeSimRequirement.RefreshPassiveBonusesRequirementName)
+                    && LifeSimRequirement.HasRequirement(SpellSkill, LifeSimRequirement.SpellUserReactsRequirementName) == ForSpellUser)
+                {
+                    ListPassiveSkill.Add(SpellSkill);
+                }
+            }
+
+            return ListPassiveSkill;
         }
 
         // True when the skill of the lasting spell acts at the moment for the creature that would react, with the trigger the battle context describes.
@@ -2818,8 +3519,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CanReact;
         }
 
-        // The skill of the lasting spell acts as the reaction of the creature. What it gives goes to the creature that triggered it, or to the one that reacts when
-        // an effect says so (LifeSimSpellCastContext.ActsOnReactor). Returns the save or the attack it starts, or null when it starts none.
+        // The skill of the lasting spell acts as the reaction of the creature. What it gives goes to the creature that triggered it, or when an effect says so to the one
+        // that reacts (LifeSimSpellCastContext.ActsOnReactor) or that deals the triggering hurt (ActsOnHurtSource). What it does against the triggering damage goes to
+        // the creatures it affects. Returns the save, the attack or the moves it starts, or null when it starts none.
         public EncounterSequence ReactWith(Skirmish Fight, ActiveSpell LastingSpell, BaseAutomaticSkill ReactionSkill, PlayerCharacter Reactor, string MomentRequirementName,
             ReactionTrigger Trigger)
         {
@@ -2833,8 +3535,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 AffectedCreature = Reactor;
             }
+            else if (SpellCastContext.ActsOnHurtSource)
+            {
+                AffectedCreature = Trigger.Hurt.Source;
+            }
 
             SpellCastContext.ActsOnReactor = AffectedCreature == Reactor;
+            foreach (PlayerCharacter ThreatenedCreature in Trigger.ListThreatenedCreature)
+            {
+                if (LastingSpell.ListAffected.Contains(ThreatenedCreature))
+                {
+                    SpellCastContext.Outcome.ProtectFromTriggeringDamage(SpellUser, ThreatenedCreature, LastingSpell);
+                }
+            }
 
             EncounterSequence StartedSequence = null;
             if (AffectedCreature != null)
@@ -2842,8 +3555,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StartedSequence = ApplyPreparedMoment(Fight, LastingSpell, SpellCastContext, AffectedCreature, false, null);
             }
 
+            if (SpellCastContext.ListGrantedMove.Count > 0)
+            {
+                StartedSequence = StartReactionMoves(Fight, LastingSpell, SpellCastContext.ListGrantedMove, Reactor, Trigger, StartedSequence);
+            }
+
             LifeSimCharacterParams.GlobalParams.SpellCasts.EndNestedCast();
             return StartedSequence;
+        }
+
+        // The moves a reaction the lasting spell gives is made of, once what else it does is over. EarlierSequence: the save or the attack it started, null for none.
+        private static EncounterSequence StartReactionMoves(Skirmish Fight, ActiveSpell LastingSpell, List<GrantedMoveRules> ListMoveRules, PlayerCharacter Reactor,
+            ReactionTrigger Trigger, EncounterSequence EarlierSequence)
+        {
+            List<EncounterSequence> ListSequence = new List<EncounterSequence>();
+            if (EarlierSequence != null)
+            {
+                ListSequence.Add(EarlierSequence);
+            }
+
+            ListSequence.Add(PlanMoves(ListMoveRules, new SpellMovePlanner(LastingSpell, Trigger)));
+            EncounterOrderedSequences ReactionSteps = new EncounterOrderedSequences(ListSequence);
+            Fight.StartSequence(ReactionSteps, Reactor);
+            return ReactionSteps;
         }
 
         // Starts a spell context of its own for a reaction the lasting spell gives the creature, which keeps the creatures and the roll of its moment.
@@ -2917,6 +3651,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 SpellSkill.AddSkillEffectsToTarget(MomentRequirementName);
             }
 
+            if (MomentStrike == null)
+            {
+                ApplyUserTraits(MomentRequirementName);
+            }
+
             Params.BattleContext.Opponent = ContextOpponent;
             Params.BattleContext.Self = ContextSelf;
             MarkNonlethalDamage(SpellCastContext);
@@ -2951,12 +3690,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ApplyMoment(Fight, LastingSpell, AffectedCreature, MomentRequirementName, TargetsCreature, ActingBarrier, null, null);
         }
 
+        // The moment has a spell context of its own: it can come while another spell is cast, as the end of a rage its user spends on a blow.
         private EncounterSequence ApplyMoment(Skirmish Fight, ActiveSpell LastingSpell, PlayerCharacter AffectedCreature, string MomentRequirementName, bool TargetsCreature,
             SpellBarrier ActingBarrier, SpellDamageArea ZoneArea, StrikeRoll MomentStrike)
         {
+            LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
+            SpellCasts.BeginNestedCast();
             LifeSimSpellCastContext SpellCastContext = PrepareStrikeMoment(LastingSpell, AffectedCreature, MomentRequirementName, MomentStrike);
             SpellCastContext.Outcome.MovementArea = ZoneArea;
-            return ApplyPreparedMoment(Fight, LastingSpell, SpellCastContext, AffectedCreature, TargetsCreature, ActingBarrier);
+            EncounterSequence StartedSequence = ApplyPreparedMoment(Fight, LastingSpell, SpellCastContext, AffectedCreature, TargetsCreature, ActingBarrier);
+            SpellCasts.EndNestedCast();
+            return StartedSequence;
         }
 
         // Applies to the creature what the skills of the spell prepared in the context.
@@ -2973,6 +3717,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!GivesSomething(SpellCastContext))
             {
                 return null;
+            }
+
+            if (SpellCastContext.HasUserActions())
+            {
+                List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+                ListTarget.Add(AffectedCreature);
+                EncounterSpellStrikes MomentStrikes = new EncounterSpellStrikes(Fight, this, SpellCastContext, ListTarget, RandomHelper.Next(20) + 1, false);
+                Fight.StartSequence(MomentStrikes, SpellUser);
+                return MomentStrikes;
             }
 
             CombatLogLine OpeningLine = new CombatLogLine().AddAction(CastSpell.Name).AddText(" from ").AddCombatant(SpellUser).AddText(" affects ").AddCombatant(AffectedCreature).AddText(".");
@@ -2997,13 +3750,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 MomentOutcome.GrantImmunity(SpellUser, AffectedCreature, StrikeDegree.Success);
                 MomentOutcome.GiveLastingEffect(AffectedCreature, StrikeDegree.Success, Fight);
                 MomentOutcome.GiveTimedOutcome(AffectedCreature, StrikeDegree.Success, Fight);
+                MomentOutcome.Nourish(AffectedCreature);
                 MomentOutcome.HelpRecover(AffectedCreature, StrikeDegree.Success, Fight);
                 MomentOutcome.IncreaseConditions(SpellUser, AffectedCreature, StrikeDegree.Success, Fight);
                 MomentOutcome.Discharge(AffectedCreature, Fight);
+                MomentOutcome.WasteAction(StrikeDegree.Success);
+                MomentOutcome.DropHandledWeapon(AffectedCreature, StrikeDegree.Success, Fight);
+                MomentOutcome.MoveFallenWeapons(Fight);
                 MomentOutcome.EndForCreature(AffectedCreature, StrikeDegree.Success);
                 MomentOutcome.ChangeZonesForCreature(AffectedCreature, StrikeDegree.Success, false, Fight);
                 MomentOutcome.GrappleTarget(SpellUser, AffectedCreature, Fight);
-                MomentOutcome.StrikeTarget(SpellUser, AffectedCreature, RandomHelper.Next(20) + 1, Fight);
                 MomentOutcome.EndSpell(StrikeDegree.Success);
             }
             else if (SpellCastContext.Defense == Spell.Defenses.AC)
@@ -3115,13 +3871,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return CreateCastLine(ListTarget[0]);
             }
 
-            return new CombatLogLine().AddCombatant(SpellUser).AddText(" cast ").AddAction(CastSpell.Name).AddText(".");
+            return new CombatLogLine().AddCombatant(SpellUser).AddText(GetUseWord(" cast ", " used ")).AddAction(CastSpell.Name).AddText(".");
         }
 
         // What the log says as the spell user casts the spell on the creature.
         private CombatLogLine CreateCastLine(PlayerCharacter Target)
         {
-            return new CombatLogLine().AddCombatant(SpellUser).AddText(" cast ").AddAction(CastSpell.Name).AddText(" on ").AddCombatant(Target).AddText(".");
+            return new CombatLogLine().AddCombatant(SpellUser).AddText(GetUseWord(" cast ", " used ")).AddAction(CastSpell.Name).AddText(" on ").AddCombatant(Target).AddText(".");
+        }
+
+        // The word of the log for what the user does: it casts a spell and uses an action.
+        private string GetUseWord(string SpellWord, string ActionWord)
+        {
+            if (CastSpell.IsAction())
+            {
+                return ActionWord;
+            }
+
+            return SpellWord;
         }
 
         // A creature the spell's healing harms instead takes the amount as damage, with a basic save.
@@ -3154,7 +3921,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool DealsDamageAtOnce = FightRoll.DealsDamageAtOnce(SpellCastContext.ListDamage);
             if (DealsDamageAtOnce)
             {
-                AddStartedSequence(ListStartedSequence, Fight.Spells.CastAutomaticDamage(SpellUser, CastTarget, CastSpell.Name, OpeningLine, SpellCastContext.ListDamage));
+                AddStartedSequence(ListStartedSequence, Fight.Spells.CastAutomaticDamage(SpellUser, CastTarget, CastSpell.Name, GetEffectTraits(SpellCastContext), OpeningLine,
+                    SpellCastContext.ListDamage));
             }
 
             // A spell that only gives conditions, such as one that turns its target invisible, says it was cast before they apply.
@@ -3184,10 +3952,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The creatures the cast reaches: those in its area, its targets, or its user for a spell with neither, such as a haste on oneself.
-        private List<PlayerCharacter> GetReachedCreatures(Skirmish Fight, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext)
+        public List<PlayerCharacter> GetReachedCreatures(Skirmish Fight, List<PlayerCharacter> ListTarget, LifeSimSpellCastContext SpellCastContext)
         {
             List<PlayerCharacter> ListReached = new List<PlayerCharacter>();
-            if (HasArea(SpellCastContext.Area) || (NeedsTarget(SpellCastContext) && ListTarget[0] != null))
+            if (HasArea(SpellCastContext.Area) || ((NeedsTarget(SpellCastContext) || CrossesCreatureFirst(SpellCastContext)) && GetAreaAnchor(ListTarget) != null))
             {
                 ListReached.AddRange(GetAffectedCreatures(Fight, ListTarget, SpellCastContext));
             }
@@ -3202,6 +3970,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListReached;
+        }
+
+        // True for a spell that acts on the creature its user passes through first, which takes the place of its target once that move is made.
+        private static bool CrossesCreatureFirst(LifeSimSpellCastContext SpellCastContext)
+        {
+            foreach (GrantedMoveRules CrossingMoveRules in SpellCastContext.ListGrantedMove)
+            {
+                if (CrossingMoveRules.ComesBeforeEffects && CrossingMoveRules.Crossing == GrantedMoveRules.Crossings.OneEnemy)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // True when the cast gives a condition without a roll, which a spell without a defense applies to the creatures it reaches.
@@ -3221,6 +4003,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void CastWithSave(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListTarget, int Natural, List<EncounterSequence> ListStartedSequence)
         {
             string Save = SpellCastContext.Defense.ToString();
+            List<PlayerCharacter> ListCaughtCreature = SpellCastContext.Spread.GetCaughtCreatures(Fight, SpellUser, ListTarget);
             Dictionary<PlayerCharacter, LifeSimSpellCastContext> DicContextByCreature = new Dictionary<PlayerCharacter, LifeSimSpellCastContext>();
             if (HasArea(SpellCastContext.Area))
             {
@@ -3230,9 +4013,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     CreateDamageArea(GetAreaAnchor(ListTarget), SpellCastContext), ListSavingCreature, SpellCastContext.ListDamage, SpellCastContext.ListCondition,
                     SpellCastContext.Outcome, DicContextByCreature, Natural));
             }
-            else if (ListTarget.Count > 1 || HasSkillsForMoment(LifeSimRequirement.SpellCreatureReachedRequirementName))
+            else if (ListCaughtCreature.Count > 1 || HasSkillsForMoment(LifeSimRequirement.SpellCreatureReachedRequirementName))
             {
-                List<PlayerCharacter> ListSavingCreature = PrepareReachedCreatures(Fight, SpellCastContext, ListTarget, DicContextByCreature, ListStartedSequence);
+                List<PlayerCharacter> ListSavingCreature = PrepareReachedCreatures(Fight, SpellCastContext, ListCaughtCreature, DicContextByCreature, ListStartedSequence);
                 AddStartedSequence(ListStartedSequence, Fight.Spells.CastSaveTargets(SpellUser, CastSpell.Name, GetEffectTraits(SpellCastContext), Save, SpellCastContext.DifficultyClass,
                     ListSavingCreature, SpellCastContext.ListDamage, SpellCastContext.ListCondition, SpellCastContext.Outcome, DicContextByCreature, Natural));
             }
@@ -3266,6 +4049,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     GiveTemporaryHitPoints(Fight, CreatureContext, ReachedCreature);
                     CreatureContext.Outcome.GiveLastingEffect(ReachedCreature, StrikeDegree.Success, Fight);
                     CreatureContext.Outcome.GiveTimedOutcome(ReachedCreature, StrikeDegree.Success, Fight);
+                    CreatureContext.Outcome.Nourish(ReachedCreature);
                     CreatureContext.Outcome.HelpRecover(ReachedCreature, StrikeDegree.Success, Fight);
                     CreatureContext.Outcome.IncreaseConditions(SpellUser, ReachedCreature, StrikeDegree.Success, Fight);
                 }
@@ -3324,6 +4108,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (BaseAutomaticSkill SpellSkill in CastSpell.ListActiveSkill)
             {
                 if (LifeSimRequirement.HasRequirement(SpellSkill, MomentRequirementName))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when the spell, or for an action the traits and feats of its user, act at a moment of what lasts, as the start of a turn.
+        private bool HasLastingSkillsForMoment(string MomentRequirementName)
+        {
+            if (HasSkillsForMoment(MomentRequirementName))
+            {
+                return true;
+            }
+
+            if (!CastSpell.IsAction())
+            {
+                return false;
+            }
+
+            foreach (BaseAutomaticSkill TraitSkill in SpellUser.GetTraitSkills())
+            {
+                if (LifeSimRequirement.HasRequirement(TraitSkill, MomentRequirementName))
                 {
                     return true;
                 }

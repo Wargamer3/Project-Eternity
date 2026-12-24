@@ -9,6 +9,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class EncounterJumpStep : AutomatedAction
     {
+        // How much lower than its start a jump can land, in feet. Farther down it would be a fall.
+        private const float DropFeet = 3f;
+        // In world units.
+        private const float LandingClearance = .25f;
+
         private readonly OverworldEncounter Encounter;
         private readonly EncounterJump Jump;
         private readonly FollowPath RunUp;
@@ -62,7 +67,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 PreviewNatural = 20;
             }
-            Outcome = Jump.GetOutcome(Owner, Target.Z - Start.Z > 3f, 0f, PreviewNatural);
+            Outcome = Jump.GetOutcome(Owner, IsVertical(), 0f, PreviewNatural);
             return FindLanding(Jump.RequiresCheck);
         }
 
@@ -277,7 +282,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The jump's Athletics check. Its outcome is read again once a misfortune twists the roll: the outcome also previews the landing, so it rolls nothing itself.
         private void RollJumpCheck(float RunUpFeet)
         {
-            bool Vertical = Target.Z - Start.Z > 3f;
+            bool Vertical = IsVertical();
             int Natural = RandomHelper.Next(20) + 1;
             Outcome = Jump.GetOutcome(Owner, Vertical, RunUpFeet, Natural);
             if (!Outcome.IsChecked)
@@ -324,17 +329,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // A jump to a place higher than a step.
+        private bool IsVertical()
+        {
+            return Target.Z - Start.Z > PhysicsManager.CharacterStepHeight;
+        }
+
         private bool FindLanding(bool AllowShorter)
         {
             Vector3 Offset = Target - Start;
             float FlatDistance = new Vector2(Offset.X, Offset.Y).Length();
             float Reach = PracticeMath.ToUnits(Outcome.HorizontalFeet);
-            float Rise = PracticeMath.ToUnits(Outcome.VerticalFeet);
+            float Rise = Math.Max(PracticeMath.ToUnits(Outcome.VerticalFeet), PhysicsManager.CharacterStepHeight);
             if (Outcome.HorizontalFeet == 0 && Outcome.VerticalFeet == 0)
             {
                 return false;
             }
-            if (!AllowShorter && (FlatDistance > Reach + .01f || Offset.Z > Rise + .01f || Offset.Z < -3f))
+            if (!AllowShorter && (FlatDistance > Reach + .01f || Offset.Z > Rise + .01f || Offset.Z < -PracticeMath.ToUnits(DropFeet)))
             {
                 return false;
             }
@@ -377,11 +388,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool FindSurface(PhysicsManager Physics, Vector3 Point, float Rise)
         {
             AirEndpoint = false;
-            bool HasGround = Physics.GetJumpGround(Owner, CombatFrame.PointForCreature(Owner, Point, Frame), out Vector3 Ground);
-            Landing = CombatFrame.PointFromCreature(Owner, Ground, Frame);
-            if (!HasGround || Landing.Z > Start.Z + Rise + .01f || Landing.Z < Start.Z - 3f)
+            float LowestLanding = Start.Z - PracticeMath.ToUnits(DropFeet);
+            bool HasGround = Physics.GetRestingPoint(Owner, CombatFrame.PointForCreature(Owner, Point, Frame), out Vector3 Ground);
+            // Just over the ground, for what the body touches there not to stop the jump.
+            Landing = CombatFrame.PointFromCreature(Owner, Ground, Frame) + Vector3.UnitZ * LandingClearance;
+            if (!HasGround || Landing.Z > Start.Z + Rise + .01f || Landing.Z < LowestLanding)
             {
-                if (!CanEndInAir || Point.Z > Start.Z + Rise + .01f || Point.Z < Start.Z - 3f)
+                if (!CanEndInAir || Point.Z > Start.Z + Rise + .01f || Point.Z < LowestLanding)
                 {
                     return false;
                 }

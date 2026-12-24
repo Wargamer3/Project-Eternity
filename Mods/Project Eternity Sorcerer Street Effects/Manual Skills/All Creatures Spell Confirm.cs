@@ -31,7 +31,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void DoUpdate(GameTime gameTime)
         {
-            if (!Map.ListPlayer[ActivePlayerIndex].IsPlayerControlled)
+            if (Map.ListPlayer[ActivePlayerIndex].IsAIControlled())
             {
                 AITimer += gameTime.ElapsedGameTime.TotalSeconds;
                 if (AITimer >= 0.5)

@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Target;
         private readonly int AttackItemBonus;
         private readonly int StatusBonus;
-        private readonly EncounterDisplacementEffect.DisplacementRules Shove;
+        private readonly DisplacementManeuver Shove;
         private EncounterDecision ShoveDecision;
 
         public AttackerGrantedShove(Skirmish Fight, PlayerCharacter Attacker, PlayerCharacter Target, int AttackItemBonus, int StatusBonus)
@@ -23,7 +23,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Target = Target;
             this.AttackItemBonus = AttackItemBonus;
             this.StatusBonus = StatusBonus;
-            Shove = new EncounterDisplacementEffect.DisplacementRules(true, string.Empty);
+            Shove = new DisplacementManeuver(true, string.Empty);
         }
 
         public override void PlayStages()

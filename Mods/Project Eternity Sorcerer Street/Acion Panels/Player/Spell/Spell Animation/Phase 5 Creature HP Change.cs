@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             PhaseSeconds += gameTime.ElapsedGameTime.TotalSeconds;
 
-            if (ActiveSpellAnimation.SpellUser.IsPlayerControlled)
+            if (!ActiveSpellAnimation.SpellUser.IsAIControlled())
             {
                 if (ActiveInputManager.InputConfirmPressed() || ActiveInputManager.InputCancelPressed())
                 {

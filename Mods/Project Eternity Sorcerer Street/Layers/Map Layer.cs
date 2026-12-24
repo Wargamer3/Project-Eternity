@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public TerrainSorcererStreet[,] ArrayTerrain;//Array of every tile on the map.
 
+        public readonly List<CardShopStock> ListCardShopStock;
+
         public bool IsVisible;
         private int ToggleTimer;
         private SorcererStreetMap Map;
@@ -39,6 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListTeleportPoint = new List<TeleportPoint>();
 
             ListSubLayer = new List<SubMapLayer>();
+            ListCardShopStock = new List<CardShopStock>();
             ListProp = new List<InteractiveProp>();
             ListHoldableItem = new List<Core.Units.HoldableItem>();
             ListAttackPickup = new List<Core.Attacks.TemporaryAttackPickup>();
@@ -77,6 +80,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListTeleportPoint = new List<TeleportPoint>();
 
             ListSubLayer = new List<SubMapLayer>();
+            ListCardShopStock = new List<CardShopStock>();
             ListProp = new List<InteractiveProp>();
             ListHoldableItem = new List<Core.Units.HoldableItem>();
             ListAttackPickup = new List<Core.Attacks.TemporaryAttackPickup>();
@@ -104,6 +108,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     byte TerrainTypeIndex = BR.ReadByte();
                     float Height = BR.ReadSingle();
+                    int BaseValue = BR.ReadInt32();
 
                     switch (Map.TerrainHolder.ListTerrainType[TerrainTypeIndex])
                     {
@@ -123,22 +128,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                         case TerrainSorcererStreet.EastTower:
                             ArrayTerrain[X, Y] = new TowerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
-                            Map.ListCheckpoint.Add(SorcererStreetMap.Checkpoints.East);
+                            Map.AddCheckpoint(SorcererStreetMap.Checkpoints.East);
                             break;
 
                         case TerrainSorcererStreet.WestTower:
                             ArrayTerrain[X, Y] = new TowerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
-                            Map.ListCheckpoint.Add(SorcererStreetMap.Checkpoints.West);
+                            Map.AddCheckpoint(SorcererStreetMap.Checkpoints.West);
                             break;
 
                         case TerrainSorcererStreet.SouthTower:
                             ArrayTerrain[X, Y] = new TowerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
-                            Map.ListCheckpoint.Add(SorcererStreetMap.Checkpoints.South);
+                            Map.AddCheckpoint(SorcererStreetMap.Checkpoints.South);
                             break;
 
                         case TerrainSorcererStreet.NorthTower:
                             ArrayTerrain[X, Y] = new TowerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
-                            Map.ListCheckpoint.Add(SorcererStreetMap.Checkpoints.North);
+                            Map.AddCheckpoint(SorcererStreetMap.Checkpoints.North);
                             break;
 
                         case TerrainSorcererStreet.Temple:
@@ -151,6 +156,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                         case TerrainSorcererStreet.Fountain:
                             ArrayTerrain[X, Y] = new FountainTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
+                            break;
+
+                        case TerrainSorcererStreet.CardShop:
+                            CardShopStock LoadedStock = new CardShopStock(X, Y, BR);
+                            ListCardShopStock.Add(LoadedStock);
+                            ArrayTerrain[X, Y] = new CardShopTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex, LoadedStock);
                             break;
 
                         case TerrainSorcererStreet.Warp:
@@ -180,6 +191,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                     ArrayTerrain[X, Y].Owner = Map;
                     ArrayTerrain[X, Y].Height = Height;
+                    ArrayTerrain[X, Y].BaseValue = BaseValue;
                     ArrayTerrain[X, Y].WorldPosition.Z = (ArrayTerrain[X, Y].Height + LayerIndex) * Map.LayerHeight;
                 }
             }
@@ -277,6 +289,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 for (int X = 0; X < Map.MapSize.X; X++)
                 {
                     ArrayTerrain[X, Y].Save(BW);
+                    BW.Write(ArrayTerrain[X, Y].BaseValue);
+                    if (Map.TerrainHolder.ListTerrainType[ArrayTerrain[X, Y].TerrainTypeIndex] == TerrainSorcererStreet.CardShop)
+                    {
+                        GetCardShopStock(X, Y).Save(BW);
+                    }
                 }
             }
 
@@ -320,6 +337,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 ListProp[P].Save(BW);
             }
+        }
+
+        /// <summary>
+        /// The shop of a square that was just painted starts with an empty stock.
+        /// </summary>
+        public CardShopStock GetCardShopStock(int X, int Y)
+        {
+            foreach (CardShopStock ExistingStock in ListCardShopStock)
+            {
+                if (ExistingStock.X == X && ExistingStock.Y == Y)
+                {
+                    return ExistingStock;
+                }
+            }
+
+            CardShopStock NewStock = new CardShopStock(X, Y);
+            ListCardShopStock.Add(NewStock);
+            return NewStock;
         }
 
         public void Unload()
