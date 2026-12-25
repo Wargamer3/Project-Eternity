@@ -44,6 +44,7 @@ namespace ProjectEternity.Editors.SorcererStreetMapEditor
                 ListTab.Add(new SorcererStreetLandValueTab(ActiveMap));
                 ListTab.Add(new SorcererStreetCardShopTab(ActiveMap));
                 ListTab.Add(new SorcererStreetSpecialSquareTab(ActiveMap));
+                ListTab.Add(new SorcererStreetRoadTab(ActiveMap));
                 ListTab.Add(new PropTab());
                 ListTab.Add(new ZoneTab());
 

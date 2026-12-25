@@ -176,6 +176,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FarGround.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
                 PassTimings.EndPass();
                 PassTimings.BeginPass(LifeSimPassTimings.Passes.Roofs);
+                if (ForestCanopy.RoofEnd > ForestCanopy.SceneDepth)
+                {
+                    ForestDraw Forest = LifeSimRenderResources.Get(Device).Forest;
+                    Forest.DrawHorizon(Device, Camera.View, Projection, false);
+                    Forest.DrawHorizon(Device, Camera.View, Projection, true);
+                }
+
                 ForestCanopy.Draw(Device, Camera.View, Projection, Origin, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
                 PassTimings.EndPass();
             }

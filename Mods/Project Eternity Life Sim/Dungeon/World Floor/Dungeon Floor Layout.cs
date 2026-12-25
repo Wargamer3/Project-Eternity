@@ -74,7 +74,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 LayShaft(Cell, Room);
             }
-            else
+            else if (!Plan.IsStep(Cell))
             {
                 Room.ListBuilding.Add(Masonry.CreateGround(Place, Plan.GetLevel(Cell), Hash));
             }
@@ -82,6 +82,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Room.ListBuilding.Add(Masonry.CreateCeiling(Place, Plan.GetCeiling(Cell), Hash));
             if (Plan.IsStep(Cell))
             {
+                // Without ground below: people would look for a way under a wide flight.
                 Vector2 Climb = DungeonSides.GetOutward(Plan.GetClimbSide(Cell)).ToVector2();
                 Room.ListBuilding.Add(Masonry.CreateSteps(GetCenter(Cell), Climb, Plan.GetLevel(Cell)));
                 Room.ListBuilding.Add(DungeonKit.CreateStepRock(GetCenter(Cell), Climb, Plan.GetLevel(Cell)));
@@ -240,10 +241,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListLampLayout[WallRun.GroupIndex].HangLamps(WallRun);
             }
 
+            DungeonSight Sight = new DungeonSight(Plan);
             foreach (DungeonLampLayout LampLayout in ListLampLayout)
             {
                 LampLayout.HangLampsOnShortWalls();
                 LampLayout.HangLeastLamp();
+                LampLayout.HangLampsInTheDark(Sight);
+                LampLayout.HangLampsByGates(Sight);
             }
 
             foreach (DungeonJuttingCorner RockCorner in Plan.Ground.GetJuttingCorners())
@@ -286,6 +290,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (KeyValuePair<FurnitureItem, DungeonObject> ChestLoot in Furnishing.DicLootByChest)
             {
                 GetRoom(Plan.Floor.At(ChestLoot.Value.X, ChestLoot.Value.Y)).ListFurniture.Add(ChestLoot.Key);
+            }
+
+            foreach (KeyValuePair<FurnitureItem, DungeonFountain> StandingFountain in Furnishing.DicFountainByFurniture)
+            {
+                GetRoom(Plan.Floor.At(StandingFountain.Value.X, StandingFountain.Value.Y)).ListFurniture.Add(StandingFountain.Key);
+            }
+
+            foreach (FurnitureItem Gate in Furnishing.DicLockByGate.Keys)
+            {
+                GetRoom(Plan.Ground.GetCell(new Vector2(Gate.Position.X, Gate.Position.Y))).ListFurniture.Add(Gate);
             }
         }
     }

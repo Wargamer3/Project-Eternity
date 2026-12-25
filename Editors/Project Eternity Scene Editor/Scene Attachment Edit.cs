@@ -111,11 +111,19 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         public static string GetHoldingBoneName(CinematicPreview Preview, SceneAttachment Attachment)
         {
-            if (Attachment.HolderNodeIndex >= 0)
+            return GetBoneName(Preview, Attachment.HolderName, Attachment.HolderNodeIndex);
+        }
+
+        /// <summary>
+        /// The name of a node of a model; empty for none.
+        /// </summary>
+        public static string GetBoneName(CinematicPreview Preview, string ModelName, int NodeIndex)
+        {
+            if (NodeIndex >= 0)
             {
-                foreach (string BoneName in Preview.GetModelBoneNames(Attachment.HolderName))
+                foreach (string BoneName in Preview.GetModelBoneNames(ModelName))
                 {
-                    if (Preview.GetModelNodeIndex(Attachment.HolderName, BoneName) == Attachment.HolderNodeIndex)
+                    if (Preview.GetModelNodeIndex(ModelName, BoneName) == NodeIndex)
                     {
                         return BoneName;
                     }

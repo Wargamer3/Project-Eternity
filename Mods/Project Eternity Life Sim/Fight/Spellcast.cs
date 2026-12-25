@@ -435,7 +435,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (string TraitPath in Counteract.ListTraitPath)
             {
-                if (TargetSpell.CastSpell.HasTrait(TraitPath))
+                if (TargetSpell.CastSpell.HasTrait(TraitPath) || TargetSpell.SourceCastableSpell.HasTraitOrTradition(TraitPath))
                 {
                     return true;
                 }
@@ -675,7 +675,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListCarriedCompanion;
         }
 
-        private void BringBeside(PlayerCharacter SpellUser, PlayerCharacter Companion)
+        public void BringBeside(PlayerCharacter SpellUser, PlayerCharacter Companion)
         {
             Vector3 Place;
             if (GetSummonPosition(SpellUser, CompanionFeet * 2, out Place))
@@ -763,7 +763,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Field.LastDamage = 0;
             int HitPointsBefore = Target.CurrentHP;
             Field.Report(OpeningLine);
-            HealCreature(Target, HealingRules.GetRestoredHitPoints(Field, Target, HealAmount, Source), false);
+            HealCreature(Target, Target.Vitality.CountOnce(Target, Source.SourceSpell, true, HealingRules.GetRestoredHitPoints(Field, Target, HealAmount, Source)), false);
             Field.ReportOutcome(new CombatLogLine().AddCombatant(Target).AddText(" regained ").AddNumber(Target.CurrentHP - HitPointsBefore).AddText(" HP."));
         }
 
@@ -1031,9 +1031,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int HitPointsBefore = AffectedCreature.CurrentHP;
             HurtEvent SpellHurt = new HurtEvent(AffectedCreature, SpellUser, Damage, Nonlethal, 1, 1, true, Roll.SpellOutcome.KillsAtZeroHitPoints);
             SpellHurt.IgnoredHardness = Roll.SpellOutcome.IgnoredHardness;
+            SpellHurt.SourceSpell = Roll.SpellOutcome.SourceSpell;
             Damage = Reactions.Hurt(Field, SpellHurt);
             FightRoll.RememberSpellPersistent(AffectedCreature, Roll, Degree, "CriticalFailure");
             FightRoll.ApplyConditions(AffectedCreature, Roll, Degree, SpellUser);
+            ResistedIncapacitation.GiveCondition(SpellUser, AffectedCreature, Roll.SpellOutcome, Degree);
             Roll.SpellOutcome.GrantImmunity(SpellUser, Target, Degree);
             Roll.SpellOutcome.RememberCreature(SpellUser, Target);
             Field.LastDamage = Damage;
@@ -1069,6 +1071,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.SpellOutcome.HinderTargetedAttack(SpellUser, AffectedCreature, Degree);
             Roll.SpellOutcome.MakeCreatureFall(AffectedCreature, Degree);
             Roll.SpellOutcome.KillCreature(AffectedCreature, Degree, Field);
+            Roll.SpellOutcome.BanishCreature(AffectedCreature, Degree, Field);
             Roll.SpellOutcome.GroundCreature(AffectedCreature, Degree);
             Roll.SpellOutcome.PlaceZones(Degree, Field);
             Roll.SpellOutcome.StrikeItself(AffectedCreature, Degree, Field);

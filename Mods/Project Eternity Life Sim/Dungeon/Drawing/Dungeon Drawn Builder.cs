@@ -28,10 +28,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddOccupant(Floor, Drawn.ListMark[M], M, Wing);
             }
 
+            new DungeonDrawnKeys(Drawn).GiveKeys(Floor);
+
             for (int R = 0; R < Floor.RoomDetails.Count; R++)
             {
                 Floor.RoomDetails[R].Purpose = GetPurpose(R);
+                Floor.RoomDetails[R].Kind = Drawn.ListRoom[R].Kind;
             }
+
+            Floor.ChooseRoomKinds();
 
             return Floor;
         }
@@ -80,7 +85,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // With its stairs and its chests, but nobody in it.
+        // With its stairs, its chests, its fountains and its gates, but nobody in it.
         public DungeonFloor BuildGround()
         {
             DungeonFloor Floor = DungeonGenerator.CreateRock(FloorIndex, DungeonDrawnFloor.Size, DungeonDrawnFloor.Size, Key);
@@ -100,6 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             DungeonGenerator.RaiseWalls(Floor);
             DungeonGenerator.OpenDoorways(Floor);
+            new DungeonDrawnGates(Drawn, Floor).Hang();
             return Floor;
         }
 
@@ -132,10 +138,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void AddRooms(DungeonFloor Floor)
         {
-            foreach (DungeonTheme RoomTheme in Drawn.ListRoomTheme)
+            foreach (DungeonDrawnRoom DrawnRoom in Drawn.ListRoom)
             {
                 DungeonRoom Room = new DungeonRoom();
-                Room.Theme = RoomTheme;
+                Room.Theme = DrawnRoom.Theme;
                 Floor.RoomDetails.Add(Room);
             }
 
@@ -158,13 +164,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            foreach (DungeonRoom DrawnRoom in Floor.RoomDetails)
+            foreach (DungeonRoom DugRoom in Floor.RoomDetails)
             {
-                Floor.Rooms.Add(DrawnRoom.Bounds);
+                Floor.Rooms.Add(DugRoom.Bounds);
             }
         }
 
-        static void AddFurniture(DungeonFloor Floor, DungeonDrawnMark FloorMark, Random Dice)
+        // Digs the stairs, or stands the chest or the fountain of the mark. Nothing for the others.
+        public static void AddFurniture(DungeonFloor Floor, DungeonDrawnMark FloorMark, Random Dice)
         {
             DungeonCell MarkedCell = Floor.At(FloorMark.Cell.X, FloorMark.Cell.Y);
             switch (FloorMark.Kind)
@@ -187,10 +194,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case DungeonDrawnMark.Kinds.Chest:
                     Floor.Objects.Add(DungeonDress.CreateChest(Floor, MarkedCell, Dice));
                     break;
+
+                case DungeonDrawnMark.Kinds.Fountain:
+                    Floor.ListFountain.Add(new DungeonFountain(MarkedCell.X, MarkedCell.Y));
+                    break;
             }
         }
 
-        static void AddOccupant(DungeonFloor Floor, DungeonDrawnMark FloorMark, int MarkIndex, int Wing)
+        // Whoever waits at the mark. Nobody for stairs or a chest.
+        public static void AddOccupant(DungeonFloor Floor, DungeonDrawnMark FloorMark, int MarkIndex, int Wing)
         {
             DungeonCell MarkedCell = Floor.At(FloorMark.Cell.X, FloorMark.Cell.Y);
             switch (FloorMark.Kind)

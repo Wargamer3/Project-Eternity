@@ -40,9 +40,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.SpentOutsideAmps = SpentOutsideAmps;
         }
 
+        // Points an action spends, when negative, or gives back.
+        public void ChangePoints(int Change)
+        {
+            Points = Math.Clamp(Points + Change, 0, Capacity);
+            SpentOutsideAmps = SpentOutsideAmps || Change < 0;
+        }
+
+        // Points the character regains without a Refocus.
+        public void RegainPoints(int RegainedPoints)
+        {
+            Points = Math.Min(Capacity, Points + RegainedPoints);
+        }
+
         public bool HasPointToRecover()
         {
             return Points < Capacity;
+        }
+
+        public void RecoverPoints(int RecoveredPoints)
+        {
+            Points = Math.Min(Capacity, Points + RecoveredPoints);
         }
 
         // The character spent the time of a Refocus. Returns the points it regains.

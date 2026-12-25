@@ -23,6 +23,9 @@ namespace ProjectEternity.Core.Scene
         // The same face in detail, on its way from one expression to another and from one sound to the next, with its eyes. A game whose faces can show it uses it instead of
         // the two above.
         public readonly SceneFacePose Face;
+        // The lights the scene puts on it, in the axes and at the places of the scene; disabled while the scene leaves it to the lights of the world. Without a direction, it only
+        // adds point lights to those of the world.
+        public SceneLighting Lighting;
         // The character of the world that holds it; null when it stands on its own, or when the scene's own model holds it.
         public CinematicWorldCharacter Holder { get; private set; }
         private bool IsHeld;
@@ -40,6 +43,7 @@ namespace ProjectEternity.Core.Scene
             MouthShape = VoiceMouthMovement.MouthShapes.AtRest;
             Expression = SceneDialoguePage.Expressions.Neutral;
             Face = new SceneFacePose();
+            Lighting = SceneLighting.Unlit;
         }
 
         /// <summary>

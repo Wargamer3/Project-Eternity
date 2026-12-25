@@ -72,7 +72,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private static RecallKnowledgeCheck CreateCheck(PlayerCharacter Learner, string SkillPath, int OfferedItemBonus, int DifficultyClass)
         {
             int AddedItemBonus = Math.Max(0, OfferedItemBonus - Learner.GetProficiencyItemBonus(SkillPath));
-            return new RecallKnowledgeCheck(SkillPath, GetSkillModifier(Learner, SkillPath) + AddedItemBonus, Learner.Combat.CircumstancePenalty(SkillPath), DifficultyClass);
+            List<string> ListCheckName = new List<string>();
+            ListCheckName.Add(RollNames.RecallKnowledge);
+            int AddedBonus = AddedItemBonus + Learner.ActiveSpells.GetExtraSkillBonus(SkillPath, ListCheckName);
+            return new RecallKnowledgeCheck(SkillPath, GetSkillModifier(Learner, SkillPath) + AddedBonus, Learner.Combat.CircumstancePenalty(SkillPath), DifficultyClass);
         }
 
         // A character that isn't trained in the skill still adds the attribute of the skill.

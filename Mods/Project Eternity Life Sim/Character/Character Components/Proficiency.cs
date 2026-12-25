@@ -250,7 +250,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             StatBonus = Owner.AutomaticBonuses.GetProficiencyBonus(LinkedProficiencyRelativePath);
-            if (LinkedProficiency.Category == Proficiency.ProficiencyCategories.ClassDC)
+            if (LinkedProficiency != null && LinkedProficiency.Category == Proficiency.ProficiencyCategories.ClassDC)
             {
                 StatBonus += Owner.AutomaticBonuses.ClassDCBonus;
             }

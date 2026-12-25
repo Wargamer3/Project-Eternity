@@ -15,6 +15,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerCharacter.CharacterStats AttackAttribute;
         public bool DoublesDamageDice;
         public bool HasSize;
+        // The companion whose form it is merges with the creature: they don't fight side by side anymore.
+        public bool MergesCompanion;
         public CharacterAncestry.CharacterSizes Size;
         // The reach of the attacks when theirs is shorter. 0 keeps theirs.
         public int ReachFeet;

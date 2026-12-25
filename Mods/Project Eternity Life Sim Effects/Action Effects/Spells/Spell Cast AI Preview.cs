@@ -6,6 +6,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // The estimate the AI makes of a spell, shared by the effects that cast one, such as Cast Spell and Cast Item Spell.
     public static class SpellCastAIPreview
     {
+        // The average damage of a cantrip at level 1, about, which grows by 1 for each level.
+        private const int LeastReadiedDamage = 4;
+
         /// <summary>
         /// Tells the AI, for a spell cast with the actions given, the average damage the spell deals to hostile creatures, or the Hit Points it restores to its target, up to the Hit Points the target is missing.
         /// A spell that would also damage a creature that is not hostile is worth nothing.
@@ -47,6 +50,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimSpellCastContext SpellCastContext = SpellToCast.Prepare(SpellToCast.GetCastRank(), ActionCost, AimTarget);
             Params.AIActionPreview.DiscountedActions = SpellCastContext.Aftermath.DiscountedActions;
             Params.AIActionPreview.ListDiscountedTraitPath.AddRange(SpellCastContext.Aftermath.ListDiscountedTraitPath);
+            if (AimTarget == SpellUser && SpellToCast.CastSpell.IsAction() && ReadiesAbilityAI(SpellUser, SpellCastContext))
+            {
+                Params.AIActionPreview.ExpectedAddedStrikeDamage = LeastReadiedDamage + SpellUser.Level;
+                return true;
+            }
+
             if (SpellCastContext.Shield.IsRequested)
             {
                 Params.AIActionPreview.GivesShield = true;
@@ -198,6 +207,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         PreviewMarkAI(Params, Encounter.Fight, PreviewSpell, SpellUser, AimTarget);
                     }
+                    else if (IsAimedAtFoe && SpellCastContext.Outcome.TimedOutcome.ListMark.Count > 0)
+                    {
+                        PreviewKeptMarksAI(Params, Encounter.Fight, SpellCastContext, SpellUser, AimTarget);
+                    }
 
                     if (IsAimedAtFoe)
                     {
@@ -249,6 +262,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Params.AIActionPreview.ExpectedHostileTargetCount = ListAffected.Count;
             Params.AIActionPreview.ExpectedDamage = ExpectedDamage;
             return true;
+        }
+
+        // An action that readies an ability again, as a blow that delivers a spell, is worth about what a cantrip adds to the Strike of the next turn.
+        private static bool ReadiesAbilityAI(PlayerCharacter SpellUser, LifeSimSpellCastContext SpellCastContext)
+        {
+            foreach (string ReadiedAbility in SpellCastContext.Outcome.ListReadiedAbility)
+            {
+                if (SpellUser.Combat.HasAbilityCooldown(ReadiedAbility))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // What an action such as a parry adds to the circumstance bonus to Armor Class its user already has.
@@ -366,6 +393,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Params.AIActionPreview.ExpectedAddedStrikeDamage = Math.Max(1, FlatCheckAI.ScaleAIEstimate(Fight, SpellUser, MarkedFoe, AddedDamage));
+        }
+
+        // A cast that only keeps marks on its foe, for the traits and feats of its user to read, is worth what they add to its Strikes, and nothing when they add nothing.
+        private static void PreviewKeptMarksAI(LifeSimCharacterParams Params, Skirmish Fight, LifeSimSpellCastContext SpellCastContext, PlayerCharacter SpellUser, PlayerCharacter MarkedFoe)
+        {
+            ActiveSpell PreviewSpell = SpellCastContext.LastingSpell;
+            foreach (SpellCreatureMark GivenMark in SpellCastContext.Outcome.TimedOutcome.ListMark)
+            {
+                if (!GivenMark.Removes && GivenMark.IsGivenAt(StrikeDegree.Success))
+                {
+                    PreviewSpell.ListAIExpectedMark.Add(GivenMark.MarkName);
+                }
+            }
+
+            Weapon StrikeWeapon = SpellStrikeEstimate.GetAIStrongestAttack(Fight, SpellUser, OverworldEncounter.GetEncounterStrikeWeapon(SpellUser), MarkedFoe);
+            if (StrikeWeapon == null || SpellUser.ActiveSpells.HasCastAt(PreviewSpell.CastSpell.RelativePath, MarkedFoe))
+            {
+                return;
+            }
+
+            int AddedDamage = Math.Min(2, PreviewSpell.RoundsLeft) * SpellStrikeEstimate.GetAIMarkTurnDamage(Fight, PreviewSpell, SpellUser, StrikeWeapon, MarkedFoe);
+            Params.AIActionPreview.ExpectedAddedStrikeDamage = Math.Max(0, FlatCheckAI.ScaleAIEstimate(Fight, SpellUser, MarkedFoe, AddedDamage));
         }
 
         // What the casts its user shares with an ally, as its prey, add to the Strikes of a turn of the ally against the foe they are worth the most against.

@@ -9,7 +9,7 @@ namespace ProjectEternity.Core.Scene
     /// </summary>
     public class SceneButtonReader
     {
-        private static readonly SceneButtonPrompt.Buttons[] ArrayButton = Enum.GetValues<SceneButtonPrompt.Buttons>();
+        private static readonly SceneButtonPrompt.Buttons[] ArrayButton = (SceneButtonPrompt.Buttons[])Enum.GetValues(typeof(SceneButtonPrompt.Buttons));
         private readonly bool[] ArrayHeld;
 
         public SceneButtonReader()

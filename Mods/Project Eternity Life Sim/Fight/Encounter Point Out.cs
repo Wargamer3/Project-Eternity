@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -40,6 +41,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void InformAllies(Skirmish Fight, PlayerCharacter User, string ActionName, PlayerCharacter Target)
         {
             Fight.Report(new CombatLogLine().AddCombatant(User).AddText(" used ").AddAction(ActionName).AddText(" on ").AddCombatant(Target).AddText("."));
+            if (!IsUnderstood(Fight, User, Target))
+            {
+                return;
+            }
+
             foreach (PlayerCharacter Ally in Fight.Bodies)
             {
                 if (IsInformedAlly(Fight, User, Ally, Target))
@@ -47,6 +53,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Fight.Awareness.NoteFound(Ally, Target, EncounterAwareness.DetectionStates.Hidden);
                 }
             }
+        }
+
+        // The gazes of the allies of the user slip off some creatures, whatever it says of where they are.
+        private static bool IsUnderstood(Skirmish Fight, PlayerCharacter User, PlayerCharacter Target)
+        {
+            if (Target.Combat.PointedOutDifficulty == 0)
+            {
+                return true;
+            }
+
+            int Natural = RandomHelper.Next(20) + 1;
+            Fight.ReportOutcome(new CombatLogLine().AddText("Pointing out ").AddCombatant(Target).AddText(": flat check ").AddNumber(Natural).AddText(" against DC " + Target.Combat.PointedOutDifficulty + "."));
+            return Natural >= Target.Combat.PointedOutDifficulty;
         }
 
         private static bool HasInformedAlly(Skirmish Fight, PlayerCharacter User, PlayerCharacter Target)

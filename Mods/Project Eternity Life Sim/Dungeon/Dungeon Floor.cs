@@ -201,6 +201,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<DungeonObject> Objects;
         public readonly List<Rectangle> Rooms;
         public readonly List<DungeonSpawn> Spawns;
+        // What closes parts of the floor. Any key of the floor opens any of them, once.
+        public readonly List<DungeonLock> ListLock;
+        // The keys the visitors found here and did not use yet.
+        public int KeyCount;
+        public readonly List<DungeonFountain> ListFountain;
+        // The cells of the rooms drawn by hand and the rock around them, which no hall goes through. Only for as long as the floor is dug.
+        public readonly HashSet<DungeonCell> SetKeptCell;
         // Candle light for the finished layout, baked on the GPU the first time the floor is shown. It is rebuilt from the cells, so it is not saved.
         public DungeonLightBake LightBake;
 
@@ -211,6 +218,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Objects = new List<DungeonObject>();
             Rooms = new List<Rectangle>();
             Spawns = new List<DungeonSpawn>();
+            ListLock = new List<DungeonLock>();
+            ListFountain = new List<DungeonFountain>();
+            SetKeptCell = new HashSet<DungeonCell>();
         }
 
 
@@ -230,12 +240,83 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Cell == null || !Cell.Walkable();
         }
 
-        // What a room is like, for what it is used for.
+        // Whether a closed gate stands between the two points, in the floor's units.
+        public bool IsBarred(Vector2 From, Vector2 To)
+        {
+            foreach (DungeonLock FloorLock in ListLock)
+            {
+                if (FloorLock.Bars(From, To))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Whoever comes up the stairs behind closed gates opens them from there.
+        public void OpenAround(DungeonCell StairCell)
+        {
+            HashSet<DungeonCell> SetReached = new DungeonGateFinder(this).GetReachedCells(StairCell);
+            if (SetReached.Contains(At(UpX, UpY)))
+            {
+                return;
+            }
+
+            DungeonGateFinder Finder = new DungeonGateFinder(this);
+            foreach (DungeonLock FloorLock in ListLock)
+            {
+                FloorLock.IsOpen = FloorLock.IsOpen || SetReached.Contains(Finder.GetCellBehind(FloorLock.ListGate[0]));
+            }
+        }
+
+        public bool HasFountain(DungeonCell RoomCell)
+        {
+            foreach (DungeonFountain FloorFountain in ListFountain)
+            {
+                if (FloorFountain.X == RoomCell.X && FloorFountain.Y == RoomCell.Y)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Whether a gate stands on the edge of the cell, open or closed.
+        public bool HasGate(DungeonCell HallCell)
+        {
+            foreach (DungeonLock FloorLock in ListLock)
+            {
+                foreach (DungeonGate LockedGate in FloorLock.ListGate)
+                {
+                    if (LockedGate.Holds(new Point(HallCell.X, HallCell.Y)))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         public DungeonRoomKind GetRoomKind(int RoomId)
         {
-            // A hash of the room's own.
+            return RoomDetails[RoomId].Kind;
+        }
+
+        // Gives the rooms without a kind one that suits their use.
+        public void ChooseRoomKinds()
+        {
+            // A hash of the rooms' own.
             const int KindShift = 3001;
-            return RoomDetails[RoomId].Theme.GetRoomKind(RoomDetails[RoomId].Purpose, VisualHash(RoomId, KindShift));
+            for (int R = 0; R < RoomDetails.Count; R++)
+            {
+                if (RoomDetails[R].Kind == null)
+                {
+                    RoomDetails[R].Kind = RoomDetails[R].Theme.ChooseShapelessRoomKind(RoomDetails[R].Purpose, Index + 1, VisualHash(R, KindShift));
+                }
+            }
         }
 
         // Picks the decoration of a cell. Drawing and baking read the same value, so the candles they place agree.

@@ -170,6 +170,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListShieldCover.Add(new ShieldCover(Blocker, CoveredCreature));
         }
 
+        public void AddShieldHardness(PlayerCharacter Blocker, int AddedHardness)
+        {
+            foreach (ShieldCover ActiveCover in ListShieldCover)
+            {
+                if (ActiveCover.Blocker == Blocker)
+                {
+                    ActiveCover.AddedHardness += AddedHardness;
+                }
+            }
+        }
+
         // True when the creature uses Shield Block against the damage, for itself or another one.
         public bool IsBlockedBy(PlayerCharacter Blocker)
         {

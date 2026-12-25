@@ -19,9 +19,8 @@ texture Albedo;
 sampler SurfaceSampler = sampler_state
 {
     Texture = (Albedo);
-    MinFilter = Linear;
-    MagFilter = Linear;
-    MipFilter = Linear;
+    Filter = Anisotropic;
+    MaxAnisotropy = 8;
     AddressU = Wrap;
     AddressV = Wrap;
 };
@@ -74,9 +73,8 @@ Texture2DArray AlbedoArray;
 sampler ArraySampler = sampler_state
 {
     Texture = (AlbedoArray);
-    MinFilter = Linear;
-    MagFilter = Linear;
-    MipFilter = Linear;
+    Filter = Anisotropic;
+    MaxAnisotropy = 8;
     AddressU = Wrap;
     AddressV = Wrap;
 };

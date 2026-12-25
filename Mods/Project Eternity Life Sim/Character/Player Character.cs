@@ -84,8 +84,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string ID;
         public int Level;
         public long Exp;
-        public int CurrentHP;
-        public int MaxHP;
+        // What it lives and acts on: its own Hit Points, or those of the master it lives by.
+        public CharacterVitality Vitality { get; private set; }
+        public int CurrentHP
+        {
+            get
+            {
+                return Vitality.CurrentHP;
+            }
+
+            set
+            {
+                Vitality.CurrentHP = value;
+            }
+        }
+
+        public int MaxHP
+        {
+            get
+            {
+                return Vitality.MaxHP;
+            }
+
+            set
+            {
+                Vitality.MaxHP = value;
+            }
+        }
+
         public int BonusHP;
         public int Mana;
         public int Hunger;
@@ -105,6 +131,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Dictionary<string, int> DicProficiencyItemBonus;
         // The bonuses of its level under the rules of the world, which add to those of its items.
         public readonly AutomaticBonuses AutomaticBonuses;
+        // What this character alone gains as it levels up, outside of its class and its feat slots, as the traits that make a hero unique.
+        public readonly List<LevelGain> ListLevelGain;
         private readonly Dictionary<string, string> DicLevelUpSelection;
         private readonly Dictionary<string, LevelUpProficiency> DicLevelUpProficiency;
         // The feats the character has taken. Its level-up choices give them, so reading the traits from nothing gives them again.
@@ -195,6 +223,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public PlayerCharacter(NavMapGameManager MapManager, MapInfo CurrentMapInfo, Vector3 WorldPosition)
         {
+            Vitality = new CharacterVitality(this);
             AI = new CharacterAI(this);
             Orders = new CharacterOrders(this);
             AISelection = new CharacterAISelection(this);
@@ -232,6 +261,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
             DicProficiencyItemBonus = new Dictionary<string, int>();
             AutomaticBonuses = new AutomaticBonuses();
+            ListLevelGain = new List<LevelGain>();
             DicLevelUpSelection = new Dictionary<string, string>(StringComparer.Ordinal);
             ListPartialBoostAttribute = new List<CharacterStats>();
             DicLevelUpProficiency = new Dictionary<string, LevelUpProficiency>(StringComparer.Ordinal);
@@ -296,6 +326,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public PlayerCharacter(string CharacterPath, ContentManager Content, NavMapGameManager MapManager = null, MapInfo CurrentMapInfo = null)
         {
+            Vitality = new CharacterVitality(this);
             AI = new CharacterAI(this);
             Orders = new CharacterOrders(this);
             AISelection = new CharacterAISelection(this);
@@ -333,6 +364,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
             DicProficiencyItemBonus = new Dictionary<string, int>();
             AutomaticBonuses = new AutomaticBonuses();
+            ListLevelGain = new List<LevelGain>();
             DicLevelUpSelection = new Dictionary<string, string>(StringComparer.Ordinal);
             ListPartialBoostAttribute = new List<CharacterStats>();
             DicLevelUpProficiency = new Dictionary<string, LevelUpProficiency>(StringComparer.Ordinal);
@@ -375,6 +407,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Enum.TryParse(BR.ReadByte().ToString(), out CharacterStats SelectedKeyAttribute);
             Level = BR.ReadInt32();
             ReadLevelUpSelections(BR);
+            LevelGain.ReadList(BR, ListLevelGain);
         
             if (string.IsNullOrEmpty(AncestryPath))
             {
@@ -660,16 +693,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ClassHP = Class.BaseHP;
             }
-            MaxHP = PracticeMath.LevelHitPoints(AncestryHP, ClassHP, CON, Level) + Level * ExtraHitPointsPerLevel - Combat.DrainedHitPoints;
+            if (!LivesByMaster())
+            {
+                MaxHP = PracticeMath.LevelHitPoints(AncestryHP, ClassHP, CON, Level) + Level * ExtraHitPointsPerLevel - Combat.DrainedHitPoints;
+            }
 
             ComputeProficiencyScores();
             Combat.Focus.UpdateCapacity(Spells.CountSpellsOfType(Spell.SpellTypes.Focus));
             Companions.ComputeCreatureScores();
         }
 
+        // The companion lives by its master's life from now on.
+        public void ShareVitality(PlayerCharacter Master)
+        {
+            Vitality = Master.Vitality;
+            Vitality.Sharer = this;
+        }
+
+        public bool LivesByMaster()
+        {
+            return Vitality.Holder != this;
+        }
+
         // The values of the proficiencies and the combat scores, from the attributes, the level and the master's statistics, once those are known.
         public void ComputeProficiencyScores()
         {
+            MasterStatistics.RaiseSharedSkillRanks();
             foreach (ProficiencyLink ActiveProficiency in DicProficiencyLevelByName.Values)
             {
                 ActiveProficiency.ComputeStatBonuses(this);
@@ -756,6 +805,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListLevelUpChoice.Add(OfferedChoice);
+        }
+
+        // Adds options to a choice already made, as those another feat gives, so it can be changed for one of them.
+        public void AddLevelUpOptions(LevelUpChoice AddedChoice)
+        {
+            foreach (LevelUpChoice OfferedChoice in ListLevelUpChoice)
+            {
+                if (OfferedChoice.Name != AddedChoice.Name)
+                {
+                    continue;
+                }
+
+                foreach (LevelUpChoiceOption AddedOption in AddedChoice.ListOption)
+                {
+                    if (!OfferedChoice.Allows(AddedOption.Value))
+                    {
+                        OfferedChoice.ListOption.Add(AddedOption);
+                    }
+                }
+            }
         }
 
         public string GetLevelUpSelection(string ChoiceName)
@@ -864,6 +933,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListTraitStatBoost.Clear();
                 CreatureSize.ClearTraitSizes();
                 MasterStatistics.ClearMasterStatistics();
+                Combat.NaturalArmor = null;
                 ListNaturalAttack.Clear();
                 ExtraHitPointsPerLevel = 0;
                 AutomaticBonuses.Clear();
@@ -964,17 +1034,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             while (TraitUnlockGranted);
+            Companions.ReleaseUnclaimed();
         }
 
-        // What the rules of the world give at the level of the character. A bestiary creature keeps its printed numbers, and what serves a master follows it.
+        // What the rules of the world and the character's own table give at its level. The rules give nothing to a bestiary creature, which keeps its printed numbers,
+        // nor to what serves a master, which follows it.
         private void GiveLevelGains()
         {
-            if (Combat.Creature != null || Combat.Owner != null)
+            if (Combat.Creature == null && Combat.Owner == null)
             {
-                return;
+                GiveLevelGains(LifeSimCharacterParams.Rules.ListLevelGain);
             }
 
-            foreach (LevelGain ActiveGain in LifeSimCharacterParams.Rules.ListLevelGain)
+            GiveLevelGains(ListLevelGain);
+        }
+
+        private void GiveLevelGains(List<LevelGain> ListGivenGain)
+        {
+            foreach (LevelGain ActiveGain in ListGivenGain)
             {
                 if (Level >= ActiveGain.Level)
                 {
@@ -1610,6 +1687,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.WildSkills.Clear();
             Combat.IgnoredMoveCost = 0;
             Combat.IgnoresHazardousTerrain = false;
+            Combat.SteadyCastingDifficulty = 0;
             Combat.LeapVerticalBonusFeet = 0;
             Combat.JumpDistanceBonusFeet = 0;
             Combat.JumpDifficultyReduction = 0;
@@ -1621,8 +1699,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.DeniesAdvantage = false;
             Combat.ListInitiativeSkill.Clear();
             Combat.FlanksFromAnySide = false;
+            Combat.CannotFlank = false;
+            Combat.ListPassiveSense.Clear();
+            Combat.ListUnderstandingTraitPath.Clear();
+            Combat.FlanksWithCompanions = false;
+            Combat.PointedOutDifficulty = 0;
             Combat.FeintsWithThrownWeapons = false;
+            Combat.MovesShortWithoutOpening = false;
+            Combat.JumpsWithoutOpening = false;
+            Combat.StridesOverAir = false;
+            Combat.SneaksSurely = false;
+            Combat.HidesInFog = false;
+            Combat.HidesInPlainSight = false;
+            Combat.InterferingReactionName = "";
+            Combat.IsReadyToInterfere = false;
             Combat.DisarmsWithThievery = false;
+            Combat.RecallKnowledgeBonus = 0;
             Combat.ListOpeningConditionName.Clear();
             Combat.ThrownRangeBonusFeet = 0;
             Combat.ThrownIncrementPenalty = PracticeMath.IncrementPenalty;
@@ -1634,8 +1726,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.GrantedReactions.BeginRefresh();
             Combat.ListCompanionCastShare.Clear();
             Combat.ListAnyCreatureKnowledgeSkillPath.Clear();
+            if (!LivesByMaster())
+            {
+                Vitality.SparesWorst = false;
+            }
+
             Combat.RangedReactionFeet = 0;
             Combat.ClearWeaponTrainings();
+            Combat.ShieldHardnessBonus = 0;
+            Combat.ListWeaponReach.Clear();
+            Combat.ReinforcedShieldHardness = 0;
+            Combat.ManeuversWithoutFreeHand = false;
+            Combat.ListManeuverSkill.Clear();
+            Combat.OffGuardCheckBonus = 0;
+            Combat.MonasticManeuversWithoutFreeHand = false;
+            Combat.SpellSpecialties.Clear();
             Combat.ClearMeleeStrikeSubstitutions();
             Combat.ClearStanceDexterityCaps();
             Combat.ClearStanceBonuses();
@@ -1948,6 +2053,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int GetProficiencyItemBonus(string ProficiencyPath)
         {
             DicProficiencyItemBonus.TryGetValue(ProficiencyPath, out int Bonus);
+            if (MasterStatistics.SharesItemBonuses)
+            {
+                Bonus = Math.Max(Bonus, Combat.Owner.GetProficiencyItemBonus(ProficiencyPath));
+            }
+
             return Bonus;
         }
 
@@ -2171,6 +2281,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Body.Combat.ItemArmor = Combat.ItemArmor;
             Body.Combat.ArmorProficiency = Combat.ArmorProficiency;
             Body.AutomaticBonuses.CopyFrom(AutomaticBonuses);
+            Body.ListLevelGain.AddRange(ListLevelGain);
             Body.DicProficiencyLevelByName = DicProficiencyLevelByName;
             Body.Ancestry = Ancestry;
             Body.Class = Class;

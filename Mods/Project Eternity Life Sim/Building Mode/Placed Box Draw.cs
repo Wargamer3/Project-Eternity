@@ -18,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasFocus;
         public int ShownFloor;
         public bool HideAbove;
+        // Whether the pieces between the eye and what it watches stay drawn.
+        public bool ShowsBlockers;
         internal SceneVisibility Visibility;
         // Set while a dungeon is watched from outside its halls.
         public DungeonCutaway Cutaway;
@@ -197,7 +199,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 bool Shell = ActiveBuilding.Kind == BuildingKind.Wall || ActiveBuilding.Kind == BuildingKind.Door || ActiveBuilding.Kind == BuildingKind.Window;
                 bool Opening = ActiveBuilding.Kind == BuildingKind.Door || ActiveBuilding.Kind == BuildingKind.Window;
-                if (!Shell && Sight.Visibility == null && HidesHouse(ActiveBuilding, Shift, Sight.Eye, Sight.Forward, Sight.Focus, Sight.HasFocus))
+                if (!Shell && !Sight.ShowsBlockers && Sight.Visibility == null && HidesHouse(ActiveBuilding, Shift, Sight.Eye, Sight.Forward, Sight.Focus, Sight.HasFocus))
                 {
                     continue;
                 }

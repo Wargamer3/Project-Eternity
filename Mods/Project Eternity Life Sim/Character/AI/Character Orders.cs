@@ -907,7 +907,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Downed.GoalName = "Incapacitated";
             Downed.ListRemainingStep.Add(Reaction);
             ReleaseFurnitureReservations();
-            ListAIObjective.Clear();
+            for (int O = ListAIObjective.Count - 1; O >= 0; O--)
+            {
+                if (!ListAIObjective[O].IsFight)
+                {
+                    ListAIObjective.RemoveAt(O);
+                }
+            }
+
             ListAIObjective.Add(Downed);
             ListCurrentAIObjectiveStep = Downed.ListRemainingStep;
             Reaction.OnStarted();

@@ -41,6 +41,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public RollCondition LinkedCondition;
         // Persistent damage that ends once the creature no longer has a condition of this name, as pain that lasts while the creature stays sickened. Empty for none.
         public string LastsWithCondition = "";
+        // A weakness of the creature hit, which a critical hit doesn't double.
+        public bool IsWeakness;
         // The only creatures the damage hurts: those with one of these traits, separated by |, as undead for a weapon infused with vitality. Empty for any creature.
         public string AgainstTraitPaths = "";
         // A persistent damage deals its roll multiplied, then divided, each turn: a basic persistent damage is halved on a success and doubled on a critical failure.
@@ -66,6 +68,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicePacket.Type = Type;
             DicePacket.When = When;
             DicePacket.IsMagical = IsMagical;
+            DicePacket.IsWeakness = IsWeakness;
             return DicePacket;
         }
     }
@@ -298,6 +301,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Dictionary<string, NamedDamage> DicNamedDamageByName;
         // How much of the resistance to each of these types the Strike ignores.
         private readonly Dictionary<string, int> DicLoweredResistanceByType;
+        // The weaknesses the Strike triggers whatever its damage is, with what each adds, as one its attacker found in the target. One its damage triggers too counts once.
+        public readonly Dictionary<string, int> DicWeaknessDamageByName;
         public List<RollCondition> Conditions;
         public int IgnoreCircumstance;
         public int SaveDifficulty;
@@ -364,6 +369,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListFailureDamage = new List<DamagePacket>();
             DicNamedDamageByName = new Dictionary<string, NamedDamage>();
             DicLoweredResistanceByType = new Dictionary<string, int>();
+            DicWeaknessDamageByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             Conditions = new List<RollCondition>();
             ListAddedPrecisionDice = new List<AddedPrecisionDice>();
         }
@@ -444,6 +450,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return FoundDamage;
         }
 
+        // The most of a weakness counts.
+        public void TriggerWeakness(string WeaknessName, int Amount)
+        {
+            int TriggeredAmount;
+            if (!DicWeaknessDamageByName.TryGetValue(WeaknessName, out TriggeredAmount) || Amount > TriggeredAmount)
+            {
+                DicWeaknessDamageByName[WeaknessName] = Amount;
+            }
+        }
+
+        // The Strike ignores one resistance of its target, against each type of damage it counts for.
+        public void PassResistance(DamageResistance PassedResistance)
+        {
+            foreach (string DamageType in DamageTypeGroups.GetCoveredTypes(PassedResistance.DamageType))
+            {
+                LowerResistance(DamageType, PassedResistance.Amount);
+            }
+        }
+
         // The Strike ignores that much of the resistance to the type: the most counts.
         public void LowerResistance(string LoweredType, int Amount)
         {
@@ -480,6 +505,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DealsSpellDamage = true;
             SpellOutcome = Outcome.Copy();
+            foreach (KeyValuePair<string, int> LoweredResistance in Outcome.DicLoweredResistanceByType)
+            {
+                LowerResistance(LoweredResistance.Key, LoweredResistance.Value);
+            }
+
             foreach (string DamageMaterial in Outcome.ListDamageMaterial)
             {
                 AddStrikeMaterial(DamageMaterial);

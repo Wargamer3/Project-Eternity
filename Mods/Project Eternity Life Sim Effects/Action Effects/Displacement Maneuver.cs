@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return true;
             }
-            return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
+            return AthleticsManeuverRules.HasManeuverHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
         }
 
         public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
@@ -101,7 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (ManeuverWeapon == null)
             {
-                WeaponGrip.FreeHand(Character);
+                AthleticsManeuverRules.FreeManeuverHand(Character);
             }
 
             int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude", ManeuverName));

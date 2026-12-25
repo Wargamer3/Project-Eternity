@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -26,7 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        public override void DigRooms(DungeonFloor Floor, Point Link, Random Dice)
+        public override void DigRooms(DungeonFloor Floor, List<DungeonPlannedRoom> ListPlannedRoom, Point Link, Random Dice)
         {
             Rectangle ArrivalPlace = FindRoomPlace(Floor, ArrivalRoom, ArrivalRoom, GapCells, Dice);
             if (Link.X >= 0)
@@ -35,6 +36,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             DigRoom(Floor, ArrivalPlace, TempleRoomShape.CreateOctagon(ArrivalPlace), Dice);
+            DigPlannedRooms(Floor, ListPlannedRoom, Link, GapCells, TempleHallRoute.HallCells, Dice);
 
             Rectangle GreatPlace = FindSmallerPlace(Floor, GreatRoom, GreatRoom, Dice);
             if (!GreatPlace.IsEmpty)
@@ -56,10 +58,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void DigHall(DungeonFloor Floor, DungeonLink Hall, Random Dice)
         {
             Hall.Width = TempleHallRoute.HallCells;
-            foreach (Point HallCell in new TempleHallRoute(Floor, Hall.A, Hall.B).GetCells())
+            List<Point> ListHallCell = new TempleHallRoute(Floor, Hall.A, Hall.B).GetCells();
+            foreach (Point HallCell in ListHallCell)
             {
                 DigHallCell(Floor, HallCell.X, HallCell.Y);
             }
+
+            OpenWayIn(Floor, Hall.A, ListHallCell);
+            OpenWayIn(Floor, Hall.B, ListHallCell);
         }
 
         // A group arrives in the first room.
@@ -72,6 +78,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int R = 0; R < Floor.Rooms.Count; R++)
             {
+                if (Floor.RoomDetails[R].IsDrawn)
+                {
+                    continue;
+                }
+
                 if (!Floor.Rooms[R].Contains(Entry))
                 {
                     RaiseDais(Floor, R);

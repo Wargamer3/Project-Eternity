@@ -35,7 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Damage = Damage;
             this.Reach = Reach;
             this.Traits = Traits;
-            this.Description = Description;
+            this.Description = LifeSimCharacterParams.Rules.AttributeNames.GetShownText(Description);
         }
 
         // A choice with no damage, reach or traits.

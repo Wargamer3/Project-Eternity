@@ -41,7 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ReachFeet = Math.Max(ReachFeet, Math.Max(Attack.FarRange / PracticeMath.FeetToMeters, Attacker.ActiveSpells.GetMinimumReachFeet()));
             }
 
-            return ReachFeet + Attacker.ActiveSpells.GetReachBonusFeet(Attack);
+            return ReachFeet + Attacker.ActiveSpells.GetReachBonusFeet(Attack) + Attacker.Combat.GetWeaponReachFeet(Attack);
         }
 
         // The melee attack of a basic Strike when it reaches the target, or its ranged weapon when the reactor can react with one this close; otherwise the first of its

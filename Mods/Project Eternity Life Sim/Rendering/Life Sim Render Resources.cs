@@ -162,6 +162,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Whether the models placed in the world read their normal maps. A world whose pieces are made with them turns it on before it draws any.
+        public void ReadPlacedNormalMaps(bool ReadsNormalMaps)
+        {
+            PlacedModelOptions.LoadNormalMaps = ReadsNormalMaps;
+        }
+
         internal Texture2D GetSurfaceTexture(string Name, Color FallbackColor)
         {
             if (!DicSurfaceTexture.TryGetValue(Name, out Texture2D SurfaceTexture))

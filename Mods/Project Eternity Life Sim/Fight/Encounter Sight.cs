@@ -141,7 +141,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // A zone such as smoke conceals the creatures standing in it, and the creatures outside it from those in it.
-        private static bool IsInConcealingZone(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target)
+        public static bool IsInConcealingZone(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Target)
         {
             if (Fight == null)
             {

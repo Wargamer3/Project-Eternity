@@ -18,11 +18,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // smaller trees of the first forest did.
         const float ShadePerSquaredHeight = 0.00000028f;
         const int TileSize = 4096;
-        // Where the canopy roof starts to replace the trees' impostors, and where it has replaced them all.
-        public const float RoofStart = 4600f;
-        public const float RoofEnd = 8800f;
-        // How far the saved trees are drawn as models and impostors. Past it, the roof stands for them.
-        public const float TreeReach = RoofEnd;
+        public const float DefaultRoofStart = 4600f;
+        public const float DefaultRoofEnd = 8800f;
+        // Where the canopy roof starts to replace the trees' impostors, and where it has replaced them all. The roof is made to be seen from
+        // above: a world watched from the ground moves it farther before it opens, and gives the defaults back when it closes.
+        public static float RoofStart = DefaultRoofStart;
+        public static float RoofEnd = DefaultRoofEnd;
+        // How deep the scene draws. Past it, the horizon draws the trees and the roofs with its own projection.
+        public const float SceneDepth = 9650f;
         const float HorizonReach = 56000f;
         // How many frames a roof stays after the last pass that drew it.
         const int RoofFrames = 1800;
@@ -803,6 +806,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Adds the saved trees within Reach of Center, across the ground, to the forest pass being gathered.
         public static void AddTreeSets(GraphicsDevice Device, ForestDraw Forest, BoundingFrustum Sight, Vector3 Center, float Reach)
         {
+            AddTreeSets(Device, Forest, Sight, Center, Reach, Vector3.Forward, 0f);
+        }
+
+        // The same, without the tiles whose trees all stand less than MinimumDepth ahead of Center along Forward.
+        public static void AddTreeSets(GraphicsDevice Device, ForestDraw Forest, BoundingFrustum Sight, Vector3 Center, float Reach, Vector3 Forward, float MinimumDepth)
+        {
             if (!DrawsSavedTrees() || Reach <= 0f || Device == null)
             {
                 return;
@@ -823,6 +832,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                     Vector2 Nearest = Vector2.Clamp(Ground, new Vector2(Tile.Bounds.Min.X, Tile.Bounds.Min.Z), new Vector2(Tile.Bounds.Max.X, Tile.Bounds.Max.Z));
                     if (Vector2.DistanceSquared(Ground, Nearest) > Reach * Reach || Sight.Contains(new BoundingBox(Tile.Bounds.Min + Shift, Tile.Bounds.Max + Shift)) == ContainmentType.Disjoint)
+                    {
+                        continue;
+                    }
+
+                    Vector3 Half = (Tile.Bounds.Max - Tile.Bounds.Min) * 0.5f;
+                    if (MinimumDepth > 0f && Vector3.Dot(Tile.Bounds.Min + Half - Absolute, Forward) + Half.Length() < MinimumDepth)
                     {
                         continue;
                     }
@@ -914,7 +929,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     Vector3 Half = (Tile.Bounds.Max - Tile.Bounds.Min) * 0.5f;
                     float Farthest = Vector3.Distance(Eye, Tile.Bounds.Min + Half) + Half.Length();
-                    if (Farthest <= RoofStart || (Horizon && Vector3.Dot(Tile.Bounds.Min + Half - Eye, Camera.Forward) + Half.Length() < 9650f))
+                    if (Farthest <= RoofStart || (Horizon && Vector3.Dot(Tile.Bounds.Min + Half - Eye, Camera.Forward) + Half.Length() < SceneDepth))
                     {
                         continue;
                     }
@@ -944,7 +959,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 float MinimumDepth = 0f;
                 if (Horizon)
                 {
-                    MinimumDepth = 9650f;
+                    MinimumDepth = SceneDepth;
                 }
                 RoofEffect.Parameters["MinimumDepth"].SetValue(MinimumDepth);
                 RoofEffect.Parameters["Reach"].SetValue(HorizonReach);
@@ -1003,7 +1018,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            float Keep = TreeReach + TileSize;
+            float Keep = RoofEnd + TileSize;
             for (int R = ListTreeResident.Count - 1; R >= 0; R--)
             {
                 ForestTile Resident = ListTreeResident[R];

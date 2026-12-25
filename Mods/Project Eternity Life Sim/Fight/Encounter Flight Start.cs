@@ -34,7 +34,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Flyer = Flyer;
             this.Destination = Destination;
             this.Crossing = Crossing;
-            this.ProvokesReactions = ProvokesReactions;
+            this.ProvokesReactions = ProvokesReactions && !Flyer.Combat.JumpsWithoutOpening && !EncounterMovementStepStart.IsShortMove(Flyer, Vector3.Distance(Flyer.Position, Destination),
+                PracticeMath.ToUnits(OverworldEncounter.GetFlySpeedFeet(Flyer)));
             ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Flyer);
             Stage = Stages.OfferReactions;
         }

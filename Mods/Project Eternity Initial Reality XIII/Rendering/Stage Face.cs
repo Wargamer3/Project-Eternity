@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
-using ProjectEternity.Core.Rendering;
 using ProjectEternity.Core.Scene;
 using SharpGLTF.Schema2;
 
@@ -20,6 +19,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // The size of a joint is on a node of its own, which bears its name.
         private const string SizeNodeSuffix = "_size";
         private const int FirstSoundShape = 51;
+        private const int ShapeCount = 69;
         // The mouth only opens halfway to the shape of an A.
         private const float OpenSoundPart = 0.5f;
         // How far the eyes turn, in degrees.
@@ -66,26 +66,38 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly StageFacePart Brows;
         private readonly StageFacePart Lids;
         private readonly StageFacePart Mouth;
-        private readonly List<ModelAnimationLayer> ListShownLayer;
+        // From the head to the ends of the face: what holds a joint comes before it.
+        private readonly List<StageFaceJoint> ListJoint;
+        private readonly Dictionary<int, Matrix> DicPoseByNodeIndex;
         private bool IsShown;
 
         public StageFace(ModelRoot ModelFile, StagePosedModel PosedModel)
         {
             this.PosedModel = PosedModel;
             SetRecordedClip = new HashSet<string>();
+            Animation FileShapes = null;
             foreach (Animation FileAnimation in ModelFile.LogicalAnimations)
             {
-                if (FileAnimation.Name != ShapesName && MovesFace(FileAnimation))
+                if (FileAnimation.Name == ShapesName)
+                {
+                    FileShapes = FileAnimation;
+                }
+                else if (MovesFace(FileAnimation))
                 {
                     SetRecordedClip.Add(FileAnimation.Name);
                 }
             }
 
-            ListEyeNodeIndex = GetNodes(ListEyeJointName);
-            Brows = new StageFacePart(PosedModel, ShapesName, ShapesPerSecond, GetNodes(ListBrowJointName));
-            Lids = new StageFacePart(PosedModel, ShapesName, ShapesPerSecond, GetNodes(ListLidJointName));
-            Mouth = new StageFacePart(PosedModel, ShapesName, ShapesPerSecond, GetNodes(ListMouthJointName));
-            ListShownLayer = new List<ModelAnimationLayer>();
+            ListJoint = new List<StageFaceJoint>();
+            DicPoseByNodeIndex = new Dictionary<int, Matrix>();
+            Brows = new StageFacePart(GetJoints(ModelFile, FileShapes, ListBrowJointName));
+            Lids = new StageFacePart(GetJoints(ModelFile, FileShapes, ListLidJointName));
+            Mouth = new StageFacePart(GetJoints(ModelFile, FileShapes, ListMouthJointName));
+            ListEyeNodeIndex = new List<int>();
+            foreach (string JointName in ListEyeJointName)
+            {
+                ListEyeNodeIndex.AddRange(PosedModel.GetAttachedNodes(new List<string>() { JointName }));
+            }
         }
 
         /// <summary>
@@ -118,25 +130,46 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         // The joints the model has, with the nodes of their sizes. Not every face has them all.
-        private List<int> GetNodes(List<string> ListJointName)
+        private List<StageFaceJoint> GetJoints(ModelRoot ModelFile, Animation FileShapes, List<string> ListJointName)
         {
-            List<int> ListNodeIndex = new List<int>();
-            foreach (string JointName in ListJointName)
+            List<StageFaceJoint> ListPartJoint = new List<StageFaceJoint>();
+            foreach (Node FileNode in ModelFile.LogicalNodes)
             {
-                AddNode(ListNodeIndex, JointName);
-                AddNode(ListNodeIndex, JointName + SizeNodeSuffix);
+                if (IsNamed(FileNode, ListJointName))
+                {
+                    int NodeIndex = PosedModel.GetAttachedNodes(new List<string>() { FileNode.Name })[0];
+                    StageFaceJoint PartJoint = new StageFaceJoint(FileNode, FileShapes, ShapeCount, ShapesPerSecond, NodeIndex, PosedModel.GetHoldingNode(NodeIndex));
+                    ListPartJoint.Add(PartJoint);
+                    AddJoint(PartJoint);
+                }
             }
 
-            return ListNodeIndex;
+            return ListPartJoint;
         }
 
-        private void AddNode(List<int> ListNodeIndex, string NodeName)
+        private static bool IsNamed(Node FileNode, List<string> ListJointName)
         {
-            List<int> ListAttachedNode = PosedModel.GetAttachedNodes(new List<string>() { NodeName });
-            if (ListAttachedNode.Count > 0)
+            foreach (string JointName in ListJointName)
             {
-                ListNodeIndex.Add(ListAttachedNode[0]);
+                if (FileNode.Name == JointName || FileNode.Name == JointName + SizeNodeSuffix)
+                {
+                    return true;
+                }
             }
+
+            return false;
+        }
+
+        // A node always comes after the one that holds it.
+        private void AddJoint(StageFaceJoint AddedJoint)
+        {
+            int JointIndex = ListJoint.Count;
+            while (JointIndex > 0 && ListJoint[JointIndex - 1].NodeIndex > AddedJoint.NodeIndex)
+            {
+                JointIndex--;
+            }
+
+            ListJoint.Insert(JointIndex, AddedJoint);
         }
 
         /// <summary>
@@ -144,33 +177,46 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// </summary>
         public void Pose(SceneFacePose Face)
         {
-            ListShownLayer.Clear();
             IsShown = !SetRecordedClip.Contains(PosedModel.ActiveAnimationName);
-            if (IsShown)
+            if (!IsShown)
             {
-                Brows.StartShapes();
-                Lids.StartShapes();
-                Mouth.StartShapes();
-                float ClosedLidPart = Math.Max(Face.ClosedEyePart, Face.BlinkPart);
-                float SilentPart = GetSilentPart(Face);
-                foreach (SceneExpressionPart ShownPart in Face.ListExpressionPart)
-                {
-                    int ExpressionShape = ListExpression.IndexOf(ShownPart.Expression) * 2;
-                    Brows.AddShape(ListShownLayer, ExpressionShape + Face.ClosedBrowPart, ShownPart.Part);
-                    Lids.AddShape(ListShownLayer, ExpressionShape + ClosedLidPart, ShownPart.Part);
-                    Mouth.AddShape(ListShownLayer, ExpressionShape + Face.ClosedMouthPart, ShownPart.Part * SilentPart);
-                }
-
-                foreach (SceneSoundPart ShownPart in Face.ListSoundPart)
-                {
-                    if (ShownPart.Sound != SceneFacePose.MouthSounds.Silence)
-                    {
-                        Mouth.AddShape(ListShownLayer, FirstSoundShape + ListSound.IndexOf(ShownPart.Sound), GetSoundPart(ShownPart));
-                    }
-                }
+                return;
             }
 
-            PosedModel.ShowFaceLayers(ListShownLayer);
+            MixShapes(Face);
+            foreach (StageFaceJoint ShownJoint in ListJoint)
+            {
+                if (!DicPoseByNodeIndex.TryGetValue(ShownJoint.HoldingNodeIndex, out Matrix HoldingPose))
+                {
+                    HoldingPose = PosedModel.GetNodeModelTransform(ShownJoint.HoldingNodeIndex);
+                }
+
+                DicPoseByNodeIndex[ShownJoint.NodeIndex] = ShownJoint.GetPose(HoldingPose);
+            }
+        }
+
+        private void MixShapes(SceneFacePose Face)
+        {
+            Brows.StartShapes();
+            Lids.StartShapes();
+            Mouth.StartShapes();
+            float ClosedLidPart = Math.Max(Face.ClosedEyePart, Face.BlinkPart);
+            float SilentPart = GetSilentPart(Face);
+            foreach (SceneExpressionPart ShownPart in Face.ListExpressionPart)
+            {
+                int ExpressionShape = ListExpression.IndexOf(ShownPart.Expression) * 2;
+                Brows.AddShape(ExpressionShape + Face.ClosedBrowPart, ShownPart.Part);
+                Lids.AddShape(ExpressionShape + ClosedLidPart, ShownPart.Part);
+                Mouth.AddShape(ExpressionShape + Face.ClosedMouthPart, ShownPart.Part * SilentPart);
+            }
+
+            foreach (SceneSoundPart ShownPart in Face.ListSoundPart)
+            {
+                if (ShownPart.Sound != SceneFacePose.MouthSounds.Silence)
+                {
+                    Mouth.AddShape(FirstSoundShape + ListSound.IndexOf(ShownPart.Sound), GetSoundPart(ShownPart));
+                }
+            }
         }
 
         private static float GetSoundPart(SceneSoundPart ShownPart)
@@ -199,15 +245,30 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         /// <summary>
-        /// The pose of a node with the eyes turned the way the face looks. BonePose: where the node is in the model; World: where the model stands.
+        /// Where a node is in the model once the face shows. BonePose: where the body puts it; World: where the model stands.
         /// </summary>
-        public Matrix GetTurnedPose(SceneFacePose Face, int NodeIndex, Matrix BonePose, Matrix World)
+        public Matrix GetShownPose(SceneFacePose Face, int NodeIndex, Matrix BonePose, Matrix World)
         {
-            if (!IsShown || !ListEyeNodeIndex.Contains(NodeIndex))
+            if (!IsShown)
             {
                 return BonePose;
             }
 
+            if (DicPoseByNodeIndex.TryGetValue(NodeIndex, out Matrix FacePose))
+            {
+                return FacePose;
+            }
+
+            if (ListEyeNodeIndex.Contains(NodeIndex))
+            {
+                return GetTurnedPose(Face, BonePose, World);
+            }
+
+            return BonePose;
+        }
+
+        private static Matrix GetTurnedPose(SceneFacePose Face, Matrix BonePose, Matrix World)
+        {
             // An eye looks along its X axis, its Y axis points down and its Z axis to the left of the face.
             float Yaw = Face.LookYaw;
             float Pitch = Face.LookPitch;

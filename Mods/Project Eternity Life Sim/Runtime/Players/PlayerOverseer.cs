@@ -936,7 +936,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FightView.Update(WatchedFighter, (float)gameTime.ElapsedGameTime.TotalSeconds, GetFightPan(), GetFightDrag(), GetFightZoom(), Pane.Height);
         }
 
-        internal string UpdateCharacterSave(bool SaveDue, bool ManualSave)
+        public string UpdateCharacterSave(bool SaveDue, bool ManualSave)
         {
             if (!SaveDue && string.IsNullOrEmpty(PendingCharacterSavePartyId))
             {

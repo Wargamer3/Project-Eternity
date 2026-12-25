@@ -48,6 +48,8 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Button DeleteEntryButton;
         private readonly Button BrowseEntryButton;
         private readonly SceneDialoguePanel DialoguePanel;
+        private readonly SceneLightPanel LightPanel;
+        private readonly SceneFilmPanel FilmPanel;
         private readonly SceneStageTab StageTab;
         private readonly Timer PreviewTimer;
         private readonly Stopwatch PreviewClock;
@@ -70,6 +72,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly Button UndoButton;
         private readonly Button RedoButton;
         private readonly Button ChooseNameButton;
+        private readonly Button LookAtButton;
         private readonly Button FreeViewButton;
         private readonly Button GameButton;
         // The game only shows one scene at a time: that of the workbench that asked for it last.
@@ -80,6 +83,10 @@ namespace ProjectEternity.Editors.SceneEditor
         private SceneObjectTurn ObjectTurn;
         private SceneCameraDrag CameraDrag;
         private string DraggedObjectName;
+        // The point light the mouse moves; null while it moves something else.
+        private ScenePointLight DraggedLight;
+        // The face the next click on the picture gives something to look at; null when a click selects and moves objects.
+        private SceneFace LookingFace;
         private Point DragStart;
         private bool DragMoved;
 
@@ -181,6 +188,7 @@ namespace ProjectEternity.Editors.SceneEditor
             SelectionCommands.Visible = false;
             BrowseEntryButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Browse asset", BrowseInspectorAsset);
             ChooseNameButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Choose name", ShowNameMenu);
+            LookAtButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Click what to look at", StartLook);
             OpenClipButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Open clip tab", OpenSelectedClipTab);
             DeleteEntryButton = SceneWorkbenchControls.AddButton(SelectionCommands, "Delete entry", DeleteEntry);
 
@@ -194,6 +202,16 @@ namespace ProjectEternity.Editors.SceneEditor
             DialoguePanel.TextTyped += MarkTextTyped;
             DialoguePanel.PagePropertyChanged += ChangeProperty;
 
+            LightPanel = new SceneLightPanel();
+            LightPanel.LightEdited += ShowEditedLight;
+            LightPanel.LightPlaced += RecordPanelEdit;
+            LightPanel.HoursSplit += SplitLightHours;
+            LightPanel.HoursJoined += JoinLightHours;
+            LightPanel.HourChosen += ChooseLightHour;
+            FilmPanel = new SceneFilmPanel();
+            FilmPanel.LookEdited += ShowEditedLook;
+            FilmPanel.LookPlaced += RecordPanelEdit;
+
             SplitContainer Workspace = new SplitContainer();
             Workspace.Dock = DockStyle.Fill;
             Workspace.Size = new Size(1390, 790);
@@ -202,6 +220,8 @@ namespace ProjectEternity.Editors.SceneEditor
             Workspace.Panel1.Controls.Add(PreviewLayout);
             Workspace.Panel2.Controls.Add(Inspector);
             Workspace.Panel2.Controls.Add(DialoguePanel);
+            Workspace.Panel2.Controls.Add(LightPanel);
+            Workspace.Panel2.Controls.Add(FilmPanel);
             Workspace.Panel2.Controls.Add(SelectionCommands);
             Workspace.Panel2.Controls.Add(SelectionTitle);
             Controls.Add(Workspace);
@@ -1210,6 +1230,11 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private void ShowSelection(object Entry, string Caption)
         {
+            if (Entry != LookingFace)
+            {
+                EndLook();
+            }
+
             SelectionTitle.Text = Caption;
             bool HidesConditions = Entry is SceneAnswer && BoxTab.IsButtonAnswerSelected;
             if (HidesConditions != InspectorHidesConditions)
@@ -1232,8 +1257,14 @@ namespace ProjectEternity.Editors.SceneEditor
             bool NamesFace = Entry is SceneTexture || Entry is SceneMouthTexture;
             bool NamesCameraObject = Entry is SceneCameraFollow || Entry is SceneCameraFocus;
             bool NamesAnimation = Entry is SceneModelClip || Entry is SceneGesture;
-            ChooseNameButton.Visible = NamesFace || NamesCameraObject || NamesAnimation || Entry is ScenePointLight || Entry is SceneModel || Entry is SceneWorldModel || Entry is SceneAttachment;
+            ChooseNameButton.Visible = NamesFace || NamesCameraObject || NamesAnimation || Entry is SceneLight || Entry is ScenePointLight || Entry is SceneModel || Entry is SceneWorldModel || Entry is SceneAttachment
+                || Entry is SceneFace;
+            LookAtButton.Visible = Entry is SceneFace;
             DialoguePanel.HideDialogue();
+            LightPanel.ShowEntry(Entry);
+            FilmPanel.ShowEntry(Entry);
+            ShowLightView();
+            ShowLightHour();
             ShowMarkedObject();
         }
 
@@ -1265,6 +1296,20 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             Preview.MarkGesture(MarkedGesture);
+            SceneFace MarkedFace = null;
+            if (!Playing)
+            {
+                MarkedFace = Inspector.SelectedObject as SceneFace;
+            }
+
+            Preview.MarkFace(MarkedFace);
+            ScenePointLight MarkedLight = null;
+            if (!Playing)
+            {
+                MarkedLight = Inspector.SelectedObject as ScenePointLight;
+            }
+
+            Preview.MarkPointLight(MarkedLight);
         }
 
         /// <summary>
@@ -1310,10 +1355,270 @@ namespace ProjectEternity.Editors.SceneEditor
                 Preview.Focus();
                 StartCameraDrag(e);
             }
-            else if (e.Button == MouseButtons.Left)
+            else if (e.Button == MouseButtons.Left && LookingFace != null)
+            {
+                PickLook(e);
+            }
+            else if (e.Button == MouseButtons.Left && !StartLightDrag(e))
             {
                 PressObject(e);
             }
+        }
+
+        /// <summary>
+        /// Takes hold of the selected point light when the mouse presses its square.
+        /// </summary>
+        private bool StartLightDrag(MouseEventArgs e)
+        {
+            ObjectDrag = Preview.StartPointLightDrag(e.X, e.Y);
+            if (ObjectDrag == null)
+            {
+                return false;
+            }
+
+            DraggedLight = (ScenePointLight)Inspector.SelectedObject;
+            ShowLightFrame(DraggedLight);
+            return true;
+        }
+
+        private void MoveDraggedLight()
+        {
+            DraggedLight.Position = ObjectDrag.GetCoordinates();
+            Preview.ReloadPointLight(DraggedLight, GetRouteFrame(DraggedLight));
+            ScrubPreview();
+            PlaybackStatus.Text = "Light at " + DraggedLight.Position + ". Shift raises or lowers it.";
+        }
+
+        /// <summary>
+        /// Shows a light at each step of the mouse on the light panel. The steps are undone together, like typed letters.
+        /// </summary>
+        private void ShowEditedLight(object sender, EventArgs e)
+        {
+            SceneEvent EditedLight = (SceneEvent)Inspector.SelectedObject;
+            StopPlaying();
+            ReloadPreview();
+            ShowLightFrame(EditedLight);
+            int RouteFrame = GetRouteFrame(EditedLight);
+            if (EditedLight is SceneLight)
+            {
+                Preview.ReloadLight((SceneLight)EditedLight, RouteFrame);
+            }
+            else
+            {
+                Preview.ReloadPointLight((ScenePointLight)EditedLight, RouteFrame);
+            }
+
+            ScrubPreview();
+            HasUnsavedEdits = true;
+            TypingRecorded = false;
+            EditClock.Restart();
+        }
+
+        /// <summary>
+        /// Shows a film look at each step of the mouse on its panel, from its own frame on.
+        /// </summary>
+        private void ShowEditedLook(object sender, EventArgs e)
+        {
+            SceneFilmLook EditedLook = (SceneFilmLook)Inspector.SelectedObject;
+            StopPlaying();
+            ShowLookFrame(EditedLook);
+            Preview.ShowEditedLook(EditedLook);
+            ScrubPreview();
+            HasUnsavedEdits = true;
+            TypingRecorded = false;
+            PreviewNeedsReload = true;
+            EditClock.Restart();
+        }
+
+        /// <summary>
+        /// Goes to the frame of a film look when the playhead is where it doesn't show: before it, or after the next one.
+        /// </summary>
+        private void ShowLookFrame(SceneFilmLook Look)
+        {
+            SceneWorkbenchTrack LookTrack = SelectedTimeline.SelectedTrack;
+            int LookFrame = LookTrack.GetFrame(Look);
+            bool IsShown = SelectedTimeline.Frame >= LookFrame;
+            foreach (SceneFilmLook OtherLook in LookTrack.ListEntry)
+            {
+                int OtherFrame = LookTrack.GetFrame(OtherLook);
+                if (OtherFrame > LookFrame && OtherFrame <= SelectedTimeline.Frame)
+                {
+                    IsShown = false;
+                }
+            }
+
+            if (!IsShown)
+            {
+                ShowEntryFrame(Look);
+                ShowFrame();
+            }
+        }
+
+        /// <summary>
+        /// Keeps what the mouse changed on a panel as one edit, once it lets go.
+        /// </summary>
+        private void RecordPanelEdit(object sender, EventArgs e)
+        {
+            Inspector.Refresh();
+            RecordTyping();
+        }
+
+        /// <summary>
+        /// Goes to the frame of a light when the playhead is where it doesn't shine: before it, or after the next one of its group.
+        /// </summary>
+        private void ShowLightFrame(SceneEvent Light)
+        {
+            SceneLight DirectedLight = Light as SceneLight;
+            ScenePointLight PointLight = Light as ScenePointLight;
+            SceneEvent ShownLight;
+            if (DirectedLight != null)
+            {
+                ShownLight = Preview.GetShownLight(DirectedLight.LightingGroup, DirectedLight.Hour);
+            }
+            else
+            {
+                ShownLight = Preview.GetShownPointLight(PointLight.LightingGroup, PointLight.Slot);
+            }
+
+            if (ShownLight == null || ShownLight.Frame != GetRouteFrame(Light))
+            {
+                ShowEntryFrame(Light);
+                ShowFrame();
+            }
+        }
+
+        /// <summary>
+        /// The frame of an entry of the selected track along the shown path; -1 when the path doesn't go through it.
+        /// </summary>
+        private int GetRouteFrame(SceneEvent Entry)
+        {
+            SceneBox HoldingBox = Place.GetHoldingBox(SelectedTimeline.SelectedTrack, Entry);
+            if (HoldingBox == null)
+            {
+                HoldingBox = Place.OpenBox;
+            }
+
+            if (HoldingBox == null)
+            {
+                return -1;
+            }
+
+            return Place.ShownPath.Route.GetRouteFrame(HoldingBox.Timeline, Entry.Frame);
+        }
+
+        /// <summary>
+        /// Keeps the selected light for the day, and puts another one beside it for the night.
+        /// </summary>
+        private void SplitLightHours(object sender, EventArgs e)
+        {
+            SceneLight DayLight = (SceneLight)Inspector.SelectedObject;
+            SceneWorkbenchTrack LightTrack = SelectedTimeline.SelectedTrack;
+            ShowEntryFrame(DayLight);
+            DayLight.Hour = SceneLight.Hours.Day;
+            SceneLight NightLight = (SceneLight)LightTrack.AddEntry(LightTrack.GetFrame(DayLight));
+            NightLight.LightingGroup = DayLight.LightingGroup;
+            NightLight.BlendFrames = DayLight.BlendFrames;
+            NightLight.Hour = SceneLight.Hours.Night;
+            SceneLightEdit.TakeNightLight(NightLight, Preview.GetLightView(NightLight.LightingGroup));
+            MarkEdited();
+            SelectedTimeline.SelectEntry(NightLight);
+            PlaybackStatus.Text = "This light is for the night. The game goes from the one of the day to it as its sun sets.";
+        }
+
+        /// <summary>
+        /// Keeps the selected light for every hour, without the one for the other part of the day.
+        /// </summary>
+        private void JoinLightHours(object sender, EventArgs e)
+        {
+            SceneLight KeptLight = (SceneLight)Inspector.SelectedObject;
+            SceneWorkbenchTrack LightTrack = SelectedTimeline.SelectedTrack;
+            SceneLight OtherLight = SceneLightEdit.GetOtherHour(LightTrack, KeptLight);
+            if (OtherLight != null)
+            {
+                LightTrack.DeleteEntries(new HashSet<object> { OtherLight });
+            }
+
+            KeptLight.Hour = SceneLight.Hours.Always;
+            MarkEdited();
+            SelectedTimeline.SelectEntry(KeptLight);
+        }
+
+        private void ChooseLightHour(object sender, EventArgs e)
+        {
+            SceneLight ShownLight = (SceneLight)Inspector.SelectedObject;
+            SceneLight OtherLight = SceneLightEdit.GetOtherHour(SelectedTimeline.SelectedTrack, ShownLight);
+            if (ShownLight.Hour != LightPanel.ChosenHour && OtherLight != null)
+            {
+                SelectedTimeline.SelectEntry(OtherLight);
+            }
+        }
+
+        /// <summary>
+        /// Shows the scene by day while a light for the day is selected, and at night for one of the night.
+        /// </summary>
+        private void ShowLightHour()
+        {
+            SceneLight.Hours ShownHour = SceneLight.Hours.Always;
+            SceneLight ShownLight = Inspector.SelectedObject as SceneLight;
+            ScenePointLight ShownPointLight = Inspector.SelectedObject as ScenePointLight;
+            if (ShownLight != null)
+            {
+                ShownHour = ShownLight.Hour;
+            }
+            else if (ShownPointLight != null)
+            {
+                ShownHour = ShownPointLight.Hour;
+            }
+
+            Preview.ShowHour(ShownHour);
+        }
+
+        /// <summary>
+        /// Turns the ball of the light panel as the camera of the preview is.
+        /// </summary>
+        private void ShowLightView()
+        {
+            SceneLight ShownLight = Inspector.SelectedObject as SceneLight;
+            if (ShownLight != null)
+            {
+                LightPanel.ShowView(Preview.GetLightView(ShownLight.LightingGroup));
+            }
+        }
+
+        /// <summary>
+        /// Waits for a click on the picture to say what the selected face looks at.
+        /// </summary>
+        private void StartLook(object sender, EventArgs e)
+        {
+            FinishPlacement();
+            StopPlaying();
+            LookingFace = (SceneFace)Inspector.SelectedObject;
+            ShowEntryFrame(LookingFace);
+            ShowMarkedObject();
+            Preview.Cursor = Cursors.Cross;
+            Preview.Focus();
+            PlaybackStatus.Text = "Click who or what " + LookingFace.ModelName + " looks at. Escape leaves it as it is.";
+        }
+
+        private void PickLook(MouseEventArgs e)
+        {
+            string Refusal = SceneFaceEdit.LookAt(Place.Scene, LookingFace, Preview.GetObjectAt(e.X, e.Y));
+            if (Refusal.Length > 0)
+            {
+                PlaybackStatus.Text = Refusal;
+                return;
+            }
+
+            string Result = LookingFace.ModelName + " looks at " + LookingFace.LookAtName + ".";
+            EndLook();
+            MarkNameChosen(this, e);
+            PlaybackStatus.Text = Result;
+        }
+
+        private void EndLook()
+        {
+            LookingFace = null;
+            Preview.Cursor = Cursors.Default;
         }
 
         private void PressObject(MouseEventArgs e)
@@ -1545,6 +1850,12 @@ namespace ProjectEternity.Editors.SceneEditor
             else
             {
                 ObjectDrag.MoveTo(new Vector2(e.X, e.Y), ShiftHeld);
+                if (DraggedLight != null)
+                {
+                    MoveDraggedLight();
+                    return;
+                }
+
                 string Coordinates = ObjectDrag.GetCoordinates();
                 PlaceDraggedObject(Coordinates);
                 PlacementText = " at " + Coordinates;
@@ -1657,22 +1968,71 @@ namespace ProjectEternity.Editors.SceneEditor
             string ObjectName = NewAttachment.ObjectName;
             // It must not count yet for the preview to show where the object is without it.
             NewAttachment.ObjectName = string.Empty;
-            ShowAttachmentFrame(NewAttachment);
+            ShowEntryFrame(NewAttachment);
             SceneAttachmentEdit.TakeHolder(Preview, NewAttachment, ObjectName);
             NewAttachment.ObjectName = ObjectName;
+        }
+
+        private void FillFace(SceneFace NewFace)
+        {
+            string ModelName = NewFace.ModelName;
+            // It must not count yet for the preview to show the face its model has without it.
+            NewFace.ModelName = string.Empty;
+            ShowEntryFrame(NewFace);
+            SceneFaceEdit.TakeFace(Preview, NewFace, ModelName);
+            NewFace.ModelName = ModelName;
+        }
+
+        /// <summary>
+        /// Starts a light for whom it usually is: with the light they have there already, or in view for one placed at a point.
+        /// </summary>
+        private void FillLight(SceneLight NewLight)
+        {
+            // It must not count yet for the preview to show the light there is without it.
+            NewLight.LightingGroup = string.Empty;
+            ShowEntryFrame(NewLight);
+            string LightingGroup = SceneLightEdit.GetUsualGroup(Place.Scene);
+            SceneLightEdit.TakeLight(Preview, NewLight, LightingGroup);
+            NewLight.LightingGroup = LightingGroup;
+        }
+
+        private void FillPointLight(ScenePointLight NewLight)
+        {
+            NewLight.LightingGroup = string.Empty;
+            ShowEntryFrame(NewLight);
+            string LightingGroup = SceneLightEdit.GetUsualGroup(Place.Scene);
+            SceneLightEdit.PlacePointLight(Preview, NewLight, LightingGroup);
+            NewLight.LightingGroup = LightingGroup;
+        }
+
+        /// <summary>
+        /// Starts a film look with the one the picture has there already, or with the one of a film for the first.
+        /// </summary>
+        private void FillFilmLook(SceneFilmLook NewLook)
+        {
+            // The preview doesn't have the new cue yet: it shows the look there is without it.
+            ShowEditedFrame(SelectedTimeline.SelectedTrack.GetFrame(NewLook));
+            ScrubPreview();
+            SceneFilmLook ShownLook = Preview.GetShownLook();
+            if (ShownLook == null)
+            {
+                ShownLook = SceneReadyFilm.GetAll()[0].Look;
+            }
+
+            NewLook.TakeLook(ShownLook);
         }
 
         private void GiveToHolder(object sender, EventArgs e)
         {
             SceneAttachment Attachment = (SceneAttachment)Inspector.SelectedObject;
-            ShowAttachmentFrame(Attachment);
+            ShowEntryFrame(Attachment);
             SceneAttachmentEdit.ChangeHolder(Preview, Attachment, NameMenu.HolderName, NameMenu.HolderNodeIndex);
             MarkNameChosen(sender, e);
         }
 
-        private void ShowAttachmentFrame(SceneAttachment Attachment)
+        private void ShowEntryFrame(SceneEvent Entry)
         {
-            ShowEditedFrame(SelectedTimeline.SelectedTrack.GetFrame(Attachment));
+            ShowEditedFrame(SelectedTimeline.SelectedTrack.GetFrame(Entry));
             ReloadPreview();
             ScrubPreview();
         }
@@ -1707,6 +2067,7 @@ namespace ProjectEternity.Editors.SceneEditor
             ObjectDrag = null;
             ObjectTurn = null;
             CameraDrag = null;
+            DraggedLight = null;
             if (SceneMoved)
             {
                 // The preview already shows the scene as it was left.
@@ -1930,7 +2291,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 string HolderName = ChangedAttachment.HolderName;
                 int HolderNodeIndex = ChangedAttachment.HolderNodeIndex;
                 e.ChangedItem.PropertyDescriptor.SetValue(ChangedAttachment, e.OldValue);
-                ShowAttachmentFrame(ChangedAttachment);
+                ShowEntryFrame(ChangedAttachment);
                 SceneAttachmentEdit.ChangeHolder(Preview, ChangedAttachment, HolderName, HolderNodeIndex);
                 Inspector.Refresh();
             }
@@ -1973,6 +2334,9 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             MarkEdited();
+            LightPanel.ShowLight();
+            FilmPanel.ShowLook();
+            ShowLightHour();
             if (sender == Inspector && ChangedAnswer != null)
             {
                 SelectAnswer();
@@ -2094,6 +2458,22 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 FillAttachment((SceneAttachment)AddedEntry);
             }
+            else if (AddedEntry is SceneFace)
+            {
+                FillFace((SceneFace)AddedEntry);
+            }
+            else if (AddedEntry is SceneLight)
+            {
+                FillLight((SceneLight)AddedEntry);
+            }
+            else if (AddedEntry is ScenePointLight)
+            {
+                FillPointLight((ScenePointLight)AddedEntry);
+            }
+            else if (AddedEntry is SceneFilmLook)
+            {
+                FillFilmLook((SceneFilmLook)AddedEntry);
+            }
         }
 
         private void TimelineEdited(object sender, EventArgs e)
@@ -2111,6 +2491,8 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             Inspector.Refresh();
+            LightPanel.ShowLight();
+            FilmPanel.ShowLook();
             MarkEdited();
         }
 
@@ -2600,6 +2982,8 @@ namespace ProjectEternity.Editors.SceneEditor
         private void MarkNameChosen(object sender, EventArgs e)
         {
             Inspector.Refresh();
+            LightPanel.ShowLight();
+            FilmPanel.ShowLook();
             MarkEdited();
             SceneAttachment NamedAttachment = Inspector.SelectedObject as SceneAttachment;
             if (NamedAttachment != null)
@@ -2639,6 +3023,13 @@ namespace ProjectEternity.Editors.SceneEditor
 
         protected override bool ProcessCmdKey(ref Message Msg, Keys KeyData)
         {
+            if (KeyData == Keys.Escape && LookingFace != null)
+            {
+                PlaybackStatus.Text = LookingFace.ModelName + " looks where it did.";
+                EndLook();
+                return true;
+            }
+
             if (KeyData == (Keys.Control | Keys.S))
             {
                 Save(this, EventArgs.Empty);
@@ -2881,7 +3272,7 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             double ElapsedSeconds = PreviewClock.Elapsed.TotalSeconds;
             PreviewClock.Restart();
-            if (EditClock.ElapsedMilliseconds >= PreviewReloadDelay)
+            if (EditClock.ElapsedMilliseconds >= PreviewReloadDelay && !LightPanel.Holding && !FilmPanel.Holding)
             {
                 RecordTyping();
                 ReloadPreview();
@@ -2937,6 +3328,8 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 Preview.Invalidate();
             }
+
+            ShowLightView();
         }
 
         private void FollowGame()

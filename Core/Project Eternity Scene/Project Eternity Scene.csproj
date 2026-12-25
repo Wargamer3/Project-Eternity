@@ -36,6 +36,10 @@
     <Compile Include="Scene Vector Track.cs" />
     <Compile Include="Cinematic Stage Model.cs" />
     <Compile Include="Cinematic World.cs" />
+    <Compile Include="Cinematic World Light.cs" />
+    <Compile Include="Scene Light State.cs" />
+    <Compile Include="Scene Light Timing.cs" />
+    <Compile Include="Scene Point Light Hour.cs" />
     <Compile Include="Cinematic World Character.cs" />
     <Compile Include="Scene World Model.cs" />
     <Compile Include="Scene Motion.cs" />
@@ -61,6 +65,9 @@
     <Compile Include="Scene Focus Blur.cs" />
     <Compile Include="Scene Color Filter.cs" />
     <Compile Include="Scene Color Grade.cs" />
+    <Compile Include="Scene Film.cs" />
+    <Compile Include="Scene Film Filter.cs" />
+    <Compile Include="Scene Film Look.cs" />
     <Compile Include="Scene Gesture.cs" />
     <Compile Include="Scene Model Painter.cs" />
     <Compile Include="Scene Answer Condition Scene.cs" />
@@ -126,6 +133,18 @@
     </EmbeddedResource>
     <EmbeddedResource Include="Shaders\Scene Colors.cso">
       <LogicalName>Scene Colors.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Film Keep Bright.cso">
+      <LogicalName>Scene Film Keep Bright.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Film Shrink.cso">
+      <LogicalName>Scene Film Shrink.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Film Grow.cso">
+      <LogicalName>Scene Film Grow.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="Shaders\Scene Film Combine.cso">
+      <LogicalName>Scene Film Combine.cso</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
 

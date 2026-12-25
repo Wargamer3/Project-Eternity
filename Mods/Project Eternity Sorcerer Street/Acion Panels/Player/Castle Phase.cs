@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private const string PanelName = "CastlePhase";
         private const int LapRecoveryPercent = 20;
         private const float BonusLineHeight = 36;
+        private const float LapLightSquaresTowardCamera = 4;
 
         private int ActivePlayerIndex;
         private Player ActivePlayer;
@@ -86,7 +87,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.EndCreaturesFatigue(ActivePlayer);
             LapIntro = new CheckpointAnimation(Map, CastleTerrain.LapAnimationName);
             CastleTerritory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
-            Map.LandEffects.StartEffect(CastleTerritory, LandEffectHelper.CastleLapAsset);
+            Map.LandEffects.StartEffect(CastleTerritory, LandEffectHelper.CastleLapAsset, LapLightSquaresTowardCamera);
             LapRewardAnnounced = CastleTerrain.CompleteCastleArrival(Map, ActivePlayer, true);
         }
 

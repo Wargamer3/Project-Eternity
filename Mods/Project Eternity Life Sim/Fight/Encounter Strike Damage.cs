@@ -81,6 +81,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         return;
                     }
+
+                    // A reaction to the miss sends the attack at another creature.
+                    PlayerCharacter RedirectedTarget = Context.Reactions.GetRedirectedTarget();
+                    if (RedirectedTarget != null && RedirectedTarget != Context.Target)
+                    {
+                        ListFollowUpSequence.Add(Fight.Strikes.CreateRedirectedStrike(Context, RedirectedTarget));
+                    }
                 }
 
                 ListFollowUpSequence.AddRange(Reactions.ListFollowUpSequence);

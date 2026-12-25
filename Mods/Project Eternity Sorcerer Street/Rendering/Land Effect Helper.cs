@@ -40,12 +40,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void StartEffect(TerrainSorcererStreet EffectTerritory, string AnimationAsset)
         {
+            StartEffect(EffectTerritory, AnimationAsset, 0);
+        }
+
+        /// <summary>
+        /// The pictures of an effect stand upright in the middle of its square, so the squares and the board sides in front of it cut them.
+        /// SquaresTowardCamera brings the effect in front of them without moving it on the screen.
+        /// </summary>
+        public void StartEffect(TerrainSorcererStreet EffectTerritory, string AnimationAsset, float SquaresTowardCamera)
+        {
             if (Map.Content == null)
             {
                 return;
             }
 
-            ListLandEffect.Add(new LandEffect(EffectTerritory, Map.WorldAnimations.StartAnimation(Path.Combine(Map.Content.RootDirectory, AnimationAsset))));
+            WorldAnimation EffectAnimation = Map.WorldAnimations.StartAnimation(Path.Combine(Map.Content.RootDirectory, AnimationAsset));
+            ListLandEffect.Add(new LandEffect(EffectTerritory, EffectAnimation, SquaresTowardCamera));
         }
 
         public bool HasEffect(TerrainSorcererStreet EffectTerritory)
@@ -80,10 +90,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (LandEffect ActiveLandEffect in ListLandEffect)
             {
                 Vector3 TerrainCenter = Map.GetTerritoryCenter(ActiveLandEffect.Territory);
-                Matrix World = Map.GetWorldAnimationTransform(new Vector3(TerrainCenter.X, TerrainCenter.Z, TerrainCenter.Y), 1);
+                Vector3 EffectPosition = new Vector3(TerrainCenter.X, TerrainCenter.Z, TerrainCenter.Y);
+                Matrix World = Map.GetWorldAnimationTransform(EffectPosition, 1);
+                Matrix EffectProjection = GetProjectionTowardCamera(Vector3.Transform(EffectPosition, View), Projection, ActiveLandEffect.SquaresTowardCamera * Map.TileSize.X);
                 ActiveLandEffect.Animation.AdvanceTo(ActiveLandEffect.ElapsedSeconds);
-                ActiveLandEffect.Animation.Draw(Device, World, View, Projection);
+                ActiveLandEffect.Animation.Draw(Device, World, View, EffectProjection);
             }
+        }
+
+        private static Matrix GetProjectionTowardCamera(Vector3 ViewPosition, Matrix Projection, float Distance)
+        {
+            float CloserDepth = GetDepth(ViewPosition + new Vector3(0, 0, Distance), Projection);
+            return Projection * Matrix.CreateTranslation(0, 0, CloserDepth - GetDepth(ViewPosition, Projection));
+        }
+
+        private static float GetDepth(Vector3 ViewPosition, Matrix Projection)
+        {
+            Vector4 ProjectedPosition = Vector4.Transform(ViewPosition, Projection);
+            return ProjectedPosition.Z / ProjectedPosition.W;
         }
 
         public void Unload()
@@ -95,12 +119,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             public readonly TerrainSorcererStreet Territory;
             public readonly WorldAnimation Animation;
+            public readonly float SquaresTowardCamera;
             public double ElapsedSeconds;
 
-            public LandEffect(TerrainSorcererStreet Territory, WorldAnimation Animation)
+            public LandEffect(TerrainSorcererStreet Territory, WorldAnimation Animation, float SquaresTowardCamera)
             {
                 this.Territory = Territory;
                 this.Animation = Animation;
+                this.SquaresTowardCamera = SquaresTowardCamera;
             }
         }
     }

@@ -28,6 +28,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int DefenseStatusBonus;
         // The target it is turned back from: it goes on with its user as the target instead. Null while it isn't.
         public PlayerCharacter TurnedBackFrom;
+        // It takes effect on its user alone, whoever it was cast at.
+        public bool IsTurnedOnUser;
+        // What a spellcaster that cast it with its user adds to its damage. 0 for none.
+        public int DamageBonus;
 
         public TriggeringSpell(PlayerCharacter SpellUser, Spell CastSpell, int CastRank, int DifficultyClass, string Tradition, int ActionsSpent, bool HasArea,
             List<PlayerCharacter> ListTarget)

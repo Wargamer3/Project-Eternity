@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core.ControlHelper;
@@ -15,6 +16,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly WorldEditorInput Input;
         readonly DungeonDrawingTable Table;
         readonly DungeonDrawingUI UI;
+        // The name of a room to keep, while the player types it.
+        Task<string> RoomNameInput;
+        int NamedRoomId;
 
         public ActionPanelDungeonDrawing(PlayerOverseer Owner, NavMapGameManager MapManager, ActionPanelHolder Holder, ActionPanelWorldEditor Editor, WorldEditorInput Input, DungeonRun Run)
             : base(Owner, MapManager, Holder, false)
@@ -91,6 +95,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Input.PlacePointer(MouseNow, Owner.Pane);
             Layout();
+            if (RoomNameInput != null)
+            {
+                ReadRoomName();
+                return;
+            }
+
             if (Table.Pen.IsDown())
             {
                 ReadStroke(MouseNow, KeysNow);
@@ -107,6 +117,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ReadWheel(MouseNow);
             bool IsPressed = MouseNow.LeftButton == ButtonState.Pressed && Input.PreviousMouse.LeftButton == ButtonState.Released;
             bool IsErasing = MouseNow.RightButton == ButtonState.Pressed && Input.PreviousMouse.RightButton == ButtonState.Released;
+            if (IsPressed || IsErasing)
+            {
+                Table.Message = string.Empty;
+            }
+
             Point Cell = UI.Sheet.GetCell(Input.Pointer);
             if (UI.View.Contains(Input.Pointer) && DungeonDrawnFloor.IsInside(Cell))
             {
@@ -139,9 +154,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Table.Pen.MoveTo(Cell);
             }
 
-            if (MouseNow.LeftButton == ButtonState.Released && MouseNow.RightButton == ButtonState.Released)
+            ReadWheel(MouseNow);
+            if (MouseNow.LeftButton == ButtonState.Pressed || MouseNow.RightButton == ButtonState.Pressed)
+            {
+                return;
+            }
+
+            if (Table.Pen.IsKeepingRoom())
+            {
+                AskRoomName();
+            }
+            else
             {
                 Table.Lift();
+            }
+        }
+
+        // With the gamepad the room keeps the name it is offered.
+        void AskRoomName()
+        {
+            NamedRoomId = Table.GetFloor().GetRoomId(Table.Pen.GetStrokeCell());
+            Table.Pen.Cancel();
+            if (NamedRoomId < 0)
+            {
+                return;
+            }
+
+            string OfferedName = Table.GetFloor().ListRoom[NamedRoomId].GetOfferedName();
+            if (Input.IsPadActive())
+            {
+                Table.KeepRoom(NamedRoomId, OfferedName);
+                return;
+            }
+
+            RoomNameInput = KeyboardInput.Show("Keep this room", "Its name. A room already kept under that name takes this shape.", OfferedName);
+        }
+
+        void ReadRoomName()
+        {
+            if (!RoomNameInput.IsCompleted)
+            {
+                return;
+            }
+
+            // Null when the player gave up.
+            string RoomName = RoomNameInput.GetAwaiter().GetResult();
+            RoomNameInput = null;
+            if (RoomName != null)
+            {
+                Table.KeepRoom(NamedRoomId, RoomName);
             }
         }
 
@@ -161,7 +222,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void ReadWheel(MouseState MouseNow)
         {
             int Turn = Math.Sign(MouseNow.ScrollWheelValue - Input.PreviousMouse.ScrollWheelValue);
-            if (Turn != 0)
+            if (Turn == 0)
+            {
+                return;
+            }
+
+            if (Table.Pen.Tool == DungeonPen.Tools.PutRoom)
+            {
+                Table.Pen.TurnRoom(Turn);
+            }
+            else if (!Table.Pen.IsDown())
             {
                 Table.Pen.ChangeWidth(Turn);
             }
@@ -177,7 +247,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (PressedButton.Command)
             {
                 case DungeonDrawingButton.Commands.Tool:
-                    Table.Pen.Tool = Enum.GetValues<DungeonPen.Tools>()[PressedButton.Value];
+                    Table.Pen.ChooseTool(Enum.GetValues<DungeonPen.Tools>()[PressedButton.Value]);
                     break;
 
                 case DungeonDrawingButton.Commands.Shape:
@@ -189,7 +259,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     break;
 
                 case DungeonDrawingButton.Commands.Theme:
-                    Table.Pen.Theme = DungeonTheme.GetThemes()[PressedButton.Value];
+                    Table.Pen.ChooseTheme(DungeonTheme.GetThemes()[PressedButton.Value]);
+                    break;
+
+                case DungeonDrawingButton.Commands.Kind:
+                    Table.Pen.ChangeKind(PressedButton.Value);
                     break;
 
                 case DungeonDrawingButton.Commands.Floor:

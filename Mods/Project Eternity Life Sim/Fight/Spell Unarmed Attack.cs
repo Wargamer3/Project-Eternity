@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public readonly string Name;
         public readonly string DamageDice;
-        public readonly string DamageType;
+        public string DamageType;
         public readonly Weapon.WeaponGroups WeaponGroup;
         public readonly List<string> ListTraitPath;
         public readonly int ReachFeet;

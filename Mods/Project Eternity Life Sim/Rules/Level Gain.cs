@@ -1,8 +1,9 @@
+using System.Collections.Generic;
 using System.IO;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // What the rules of a world give every character from a level on, such as a bonus to its saving throws.
+    // What a character gains from a level on, such as a bonus to its saving throws: by the rules of the world, as every other character, or on its own.
     public sealed class LevelGain
     {
         public int Level;
@@ -25,6 +26,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             BW.Write(Level);
             Gain.Write(BW);
+        }
+
+        public static void ReadList(BinaryReader BR, List<LevelGain> ListLevelGain)
+        {
+            int LevelGainCount = BR.ReadInt32();
+            for (int G = 0; G < LevelGainCount; G++)
+            {
+                ListLevelGain.Add(new LevelGain(BR));
+            }
+        }
+
+        public static void WriteList(BinaryWriter BW, List<LevelGain> ListLevelGain)
+        {
+            BW.Write(ListLevelGain.Count);
+            foreach (LevelGain WrittenGain in ListLevelGain)
+            {
+                WrittenGain.Write(BW);
+            }
         }
     }
 }

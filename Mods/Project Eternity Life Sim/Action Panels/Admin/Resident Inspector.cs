@@ -176,8 +176,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Line("HP  " + Character.CurrentHP + " / " + Character.MaxHP + "     Temp  " + Character.BonusHP);
             Line("Armor class  " + (Character.Combat.GetArmorClass() - Character.Combat.StatusPenalty("AC")));
             Title("Attribute modifiers");
-            Line("STR  " + Character.STR + "      DEX  " + Character.DEX + "      CON  " + Character.CON);
-            Line("INT  " + Character.INT + "      WIS  " + Character.WIS + "      CHA  " + Character.CHA);
+            AttributeNames ShownNames = LifeSimCharacterParams.Rules.AttributeNames;
+            Line(ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.STR) + "  " + Character.STR + "      " + ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.DEX) + "  "
+                + Character.DEX + "      " + ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.CON) + "  " + Character.CON);
+            Line(ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.INT) + "  " + Character.INT + "      " + ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.WIS) + "  "
+                + Character.WIS + "      " + ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.CHA) + "  " + Character.CHA);
             Title("Perception and saves");
             Line("Perception  " + (Character.Combat.Perception - Character.Combat.StatusPenalty("Perception")));
             Save("Fortitude", Character.Combat.Fortitude, Character);

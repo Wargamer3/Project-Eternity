@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
@@ -10,6 +11,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float GroundLevel = PracticeMath.UnitsPerMeter;
         // The flat ground and the dark go on this far around the floor.
         const float Surroundings = 8f * PracticeMath.UnitsPerMeter;
+        // How fast a gate goes up, in units per second.
+        const float GateSpeed = 1.4f * PracticeMath.UnitsPerMeter;
+        // How near people notice a gate.
+        const float GateNoticeDistance = 4f * PracticeMath.UnitsPerMeter;
 
         // What was opened and who was freed stays with it once the place is taken down.
         public readonly DungeonFloor Floor;
@@ -18,7 +23,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<Structure> ListRoom;
         public readonly DungeonDwellers Dwellers;
         readonly DungeonFloorLayout Layout;
-        readonly DungeonRoute Route;
+        // The open gates on their way up.
+        readonly List<FurnitureItem> ListRisingGate;
+        // OpenLock changes it.
+        DungeonRoute Route;
         readonly DungeonSight Sight;
         readonly Vector2 Size;
 
@@ -27,6 +35,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Floor = Floor;
             this.Origin = Origin;
             ListRoom = new List<Structure>();
+            ListRisingGate = new List<FurnitureItem>();
             Dwellers = new DungeonDwellers(Floor);
             Layout = new DungeonFloorLayout(Floor);
             Route = new DungeonRoute(Layout.Plan, Layout.Furnishing);
@@ -105,10 +114,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListPoint;
         }
 
-        // Whether nothing of the floor hides two points of the world from each other.
+        // Whether nothing of the floor hides two points of the world from each other. Nobody minds those behind a closed gate.
         public bool IsInSight(Vector3 Viewer, Vector3 Seen)
         {
-            return Sight.IsOpen(GetFloorPoint(Viewer), GetFloorPoint(Seen));
+            Vector3 ViewerPoint = GetFloorPoint(Viewer);
+            Vector3 SeenPoint = GetFloorPoint(Seen);
+            return !Floor.IsBarred(new Vector2(ViewerPoint.X, ViewerPoint.Y), new Vector2(SeenPoint.X, SeenPoint.Y)) && Sight.IsOpen(ViewerPoint, SeenPoint);
         }
 
         // Whether a wall, a ceiling or the rock stands between two points of the world, the eye of a camera and what it watches.
@@ -132,13 +143,126 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Lifts the lid and gives what the chest holds to the household and to the one who opens it. Returns what to tell the player.
         public string OpenChest(FurnitureItem Chest, HouseholdState Home, PlayerCharacter Opener)
         {
-            string Note = DungeonObjects.TakeLoot(Layout.Furnishing.DicLootByChest[Chest], Home, Opener);
+            DungeonObject Loot = Layout.Furnishing.DicLootByChest[Chest];
+            string Note = DungeonObjects.TakeLoot(Loot, Home, Opener);
             if (!IsChestClosed(Chest))
             {
                 DungeonKit.OpenChest(Chest);
+                if (Loot.HoldsKey)
+                {
+                    Floor.KeyCount++;
+                    Note += " And an iron key: it opens a gate of this floor.";
+                }
             }
 
             return Note;
+        }
+
+        public bool HasWater(FurnitureItem Fountain)
+        {
+            return !Layout.Furnishing.DicFountainByFurniture[Fountain].IsDry;
+        }
+
+        public void EmptyFountain(FurnitureItem Fountain, double WorldHour)
+        {
+            Layout.Furnishing.DicFountainByFurniture[Fountain].RunDry(WorldHour);
+            DungeonKit.ShowWater(Fountain, true);
+            Fountain.Moved();
+        }
+
+        // The water comes back to those that had the time to fill.
+        public void FillFountains(double WorldHour)
+        {
+            foreach (KeyValuePair<FurnitureItem, DungeonFountain> StandingFountain in Layout.Furnishing.DicFountainByFurniture)
+            {
+                if (StandingFountain.Value.IsDry && StandingFountain.Value.HasFilled(WorldHour))
+                {
+                    StandingFountain.Value.IsDry = false;
+                    DungeonKit.ShowWater(StandingFountain.Key, false);
+                    StandingFountain.Key.Moved();
+                }
+            }
+        }
+
+        public DungeonLock GetLock(FurnitureItem Gate)
+        {
+            return Layout.Furnishing.DicLockByGate[Gate];
+        }
+
+        // All the gates of the lock go up.
+        public void OpenLock(DungeonLock GateLock)
+        {
+            GateLock.IsOpen = true;
+            foreach (KeyValuePair<FurnitureItem, DungeonLock> HungGate in Layout.Furnishing.DicLockByGate)
+            {
+                if (HungGate.Value == GateLock)
+                {
+                    ListRisingGate.Add(HungGate.Key);
+                }
+            }
+
+            Route = new DungeonRoute(Layout.Plan, Layout.Furnishing);
+        }
+
+        public void Update(double ElapsedSeconds)
+        {
+            const float OpenHeight = GroundLevel + DungeonKit.GateLift;
+            float Climb = GateSpeed * Convert.ToSingle(ElapsedSeconds);
+            for (int G = ListRisingGate.Count - 1; G >= 0; G--)
+            {
+                FurnitureItem RisingGate = ListRisingGate[G];
+                RisingGate.Position = new Vector3(RisingGate.Position.X, RisingGate.Position.Y, MathF.Min(RisingGate.Position.Z + Climb, OpenHeight));
+                if (RisingGate.Position.Z == OpenHeight)
+                {
+                    RisingGate.Moved();
+                    ListRisingGate.RemoveAt(G);
+                }
+            }
+        }
+
+        // The lock of a closed gate near the point of the world, or null.
+        public DungeonLock GetClosedLockNear(Vector3 WorldPoint)
+        {
+            Vector3 FloorPoint = GetFloorPoint(WorldPoint);
+            foreach (DungeonLock FloorLock in Floor.ListLock)
+            {
+                foreach (DungeonGate LockedGate in FloorLock.ListGate)
+                {
+                    if (!FloorLock.IsOpen && Vector2.Distance(LockedGate.GetMiddle(), new Vector2(FloorPoint.X, FloorPoint.Y)) <= GateNoticeDistance)
+                    {
+                        return FloorLock;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        // What there is to say of a closed gate: who or what holds a key on this floor.
+        public string DescribeKeys()
+        {
+            if (Floor.KeyCount > 0)
+            {
+                return "An iron gate bars the way. The key you found opens it.";
+            }
+
+            foreach (DungeonSpawn WaitingSpawn in Floor.Spawns)
+            {
+                if (WaitingSpawn.HoldsKey && !WaitingSpawn.Paid)
+                {
+                    return "An iron gate bars the way. One of the creatures of this floor has a key.";
+                }
+            }
+
+            foreach (DungeonObject FloorChest in Floor.Objects)
+            {
+                if (FloorChest.HoldsKey && !FloorChest.Opened)
+                {
+                    return "An iron gate bars the way. There is a key in a chest of this floor.";
+                }
+            }
+
+            return "An iron gate bars the way.";
         }
 
         Vector3 GetWorldPoint(Vector3 FloorPoint)

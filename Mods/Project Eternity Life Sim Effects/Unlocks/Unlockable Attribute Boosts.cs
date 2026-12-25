@@ -93,7 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (!ListBoostedAttribute.Contains(AllowedAttribute))
                 {
-                    BoostChoice.ListOption.Add(new LevelUpChoiceOption(AllowedAttribute.ToString(), AllowedAttribute.ToString()));
+                    BoostChoice.ListOption.Add(new LevelUpChoiceOption(AllowedAttribute.ToString(), LifeSimCharacterParams.Rules.AttributeNames.GetAbbreviation(AllowedAttribute)));
                 }
             }
 

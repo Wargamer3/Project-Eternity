@@ -56,6 +56,11 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.tabSpecialSquare = new System.Windows.Forms.TabPage();
             this.pgSpecialSquare = new System.Windows.Forms.PropertyGrid();
             this.lblSpecialSquare = new System.Windows.Forms.Label();
+            this.tabRoads = new System.Windows.Forms.TabPage();
+            this.gbRoads = new System.Windows.Forms.GroupBox();
+            this.lblRoadHelp = new System.Windows.Forms.Label();
+            this.cbRoad = new System.Windows.Forms.ComboBox();
+            this.lblRoad = new System.Windows.Forms.Label();
             this.tabControl1.SuspendLayout();
             this.tabAreas.SuspendLayout();
             this.gbAreasTiles.SuspendLayout();
@@ -66,6 +71,8 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.gbCardShop.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.txtCardShopPrice)).BeginInit();
             this.tabSpecialSquare.SuspendLayout();
+            this.tabRoads.SuspendLayout();
+            this.gbRoads.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.txtLandValue)).BeginInit();
             this.SuspendLayout();
             // 
@@ -75,6 +82,7 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.tabControl1.Controls.Add(this.tabLandValue);
             this.tabControl1.Controls.Add(this.tabCardShop);
             this.tabControl1.Controls.Add(this.tabSpecialSquare);
+            this.tabControl1.Controls.Add(this.tabRoads);
             this.tabControl1.Location = new System.Drawing.Point(3, 3);
             this.tabControl1.Name = "tabControl1";
             this.tabControl1.SelectedIndex = 0;
@@ -376,6 +384,61 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.pgSpecialSquare.Size = new System.Drawing.Size(319, 558);
             this.pgSpecialSquare.TabIndex = 1;
             // 
+            // tabRoads
+            // 
+            this.tabRoads.Controls.Add(this.gbRoads);
+            this.tabRoads.Location = new System.Drawing.Point(4, 22);
+            this.tabRoads.Name = "tabRoads";
+            this.tabRoads.Padding = new System.Windows.Forms.Padding(3);
+            this.tabRoads.Size = new System.Drawing.Size(331, 594);
+            this.tabRoads.TabIndex = 6;
+            this.tabRoads.Text = "Roads";
+            this.tabRoads.UseVisualStyleBackColor = true;
+            // 
+            // gbRoads
+            // 
+            this.gbRoads.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.gbRoads.Controls.Add(this.lblRoadHelp);
+            this.gbRoads.Controls.Add(this.cbRoad);
+            this.gbRoads.Controls.Add(this.lblRoad);
+            this.gbRoads.Location = new System.Drawing.Point(6, 6);
+            this.gbRoads.Name = "gbRoads";
+            this.gbRoads.Size = new System.Drawing.Size(319, 220);
+            this.gbRoads.TabIndex = 0;
+            this.gbRoads.TabStop = false;
+            this.gbRoads.Text = "Roads";
+            // 
+            // lblRoadHelp
+            // 
+            this.lblRoadHelp.Location = new System.Drawing.Point(6, 50);
+            this.lblRoadHelp.Name = "lblRoadHelp";
+            this.lblRoadHelp.Size = new System.Drawing.Size(307, 164);
+            this.lblRoadHelp.TabIndex = 2;
+            this.lblRoadHelp.Text = "Click near a side of a square to change the road that leaves it there.\r\n\r\nClosed (red): no piece leaves by this side. Close only one of two squares to make a one-way road.\r\n\r\nOver a gap (blue): the piece crosses the empty square and lands on the one behind it.";
+            // 
+            // cbRoad
+            // 
+            this.cbRoad.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.cbRoad.FormattingEnabled = true;
+            this.cbRoad.Items.AddRange(new object[] {
+            "Open",
+            "Closed",
+            "Over a gap"});
+            this.cbRoad.Location = new System.Drawing.Point(75, 19);
+            this.cbRoad.Name = "cbRoad";
+            this.cbRoad.Size = new System.Drawing.Size(121, 21);
+            this.cbRoad.TabIndex = 1;
+            // 
+            // lblRoad
+            // 
+            this.lblRoad.AutoSize = true;
+            this.lblRoad.Location = new System.Drawing.Point(6, 22);
+            this.lblRoad.Name = "lblRoad";
+            this.lblRoad.Size = new System.Drawing.Size(36, 13);
+            this.lblRoad.TabIndex = 0;
+            this.lblRoad.Text = "Road:";
+            // 
             // ExtraTabsUserControl
             // 
             this.Controls.Add(this.tabControl1);
@@ -395,6 +458,9 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             ((System.ComponentModel.ISupportInitialize)(this.txtCardShopPrice)).EndInit();
             this.tabSpecialSquare.ResumeLayout(false);
             this.tabSpecialSquare.PerformLayout();
+            this.tabRoads.ResumeLayout(false);
+            this.gbRoads.ResumeLayout(false);
+            this.gbRoads.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.txtLandValue)).EndInit();
             this.ResumeLayout(false);
 
@@ -428,5 +494,10 @@ namespace ProjectEternity.Editors.ConquestMapEditor
         public System.Windows.Forms.TabPage tabSpecialSquare;
         public System.Windows.Forms.Label lblSpecialSquare;
         public System.Windows.Forms.PropertyGrid pgSpecialSquare;
+        public System.Windows.Forms.TabPage tabRoads;
+        private System.Windows.Forms.GroupBox gbRoads;
+        private System.Windows.Forms.Label lblRoad;
+        public System.Windows.Forms.ComboBox cbRoad;
+        private System.Windows.Forms.Label lblRoadHelp;
     }
 }

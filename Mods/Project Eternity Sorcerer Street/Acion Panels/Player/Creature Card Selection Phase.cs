@@ -220,10 +220,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case TerrainSorcererStreet.MorphElement:
                     if (IsNeutralCreature)
                     {
-                        return Score + MatchScore;
+                        return OffElementScore;
                     }
 
-                    return OffElementScore;
+                    return Score + MatchScore;
 
                 default:
                     return Score;

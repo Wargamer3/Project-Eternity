@@ -54,8 +54,13 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 AddNameChoices("Object in focus", nameof(SceneCameraFocus.ObjectName), SetObjectName);
             }
+            else if (NamedEntry is SceneLight)
+            {
+                AddLightedChoices(Scene, nameof(SceneLight.LightingGroup), ((SceneLight)NamedEntry).LightingGroup);
+            }
             else if (NamedEntry is ScenePointLight)
             {
+                AddLightedChoices(Scene, nameof(ScenePointLight.LightingGroup), ((ScenePointLight)NamedEntry).LightingGroup);
                 AddNameChoices("Object holding the light", nameof(ScenePointLight.PositionNode), SetObjectName);
             }
             else if (NamedEntry is SceneModel)
@@ -92,6 +97,10 @@ namespace ProjectEternity.Editors.SceneEditor
             {
                 AddHolderChoices((SceneAttachment)NamedEntry, SceneNames.GetStageModelNames(Scene));
             }
+            else if (NamedEntry is SceneFace)
+            {
+                AddLookChoices(Scene, (SceneFace)NamedEntry);
+            }
             else
             {
                 AddNameChoices("Animation", nameof(SceneModelClip.Clip), GetClipNames(nameof(SceneModelClip.ModelName)));
@@ -125,6 +134,25 @@ namespace ProjectEternity.Editors.SceneEditor
             foreach (string ChoiceName in ListName)
             {
                 PropertyMenu.DropDownItems.Add(ChoiceName.Replace("&", "&&")).Name = ChoiceName;
+            }
+
+            Menu.Items.Add(PropertyMenu);
+        }
+
+        /// <summary>
+        /// Adds those a light can be for, with a mark on the ones it is for.
+        /// </summary>
+        private void AddLightedChoices(CinematicScene Scene, string PropertyName, string LightingGroup)
+        {
+            ToolStripMenuItem PropertyMenu = new ToolStripMenuItem("Who it lights");
+            PropertyMenu.Name = PropertyName;
+            PropertyMenu.DropDownItemClicked += ChooseName;
+            foreach (string GroupName in SceneLightEdit.GetGroupNames(Scene))
+            {
+                ToolStripMenuItem GroupItem = new ToolStripMenuItem(GroupName.Replace("&", "&&"));
+                GroupItem.Name = GroupName;
+                GroupItem.Checked = GroupName == LightingGroup;
+                PropertyMenu.DropDownItems.Add(GroupItem);
             }
 
             Menu.Items.Add(PropertyMenu);
@@ -190,23 +218,59 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             PreviewRequested(this, EventArgs.Empty);
-            ToolStripMenuItem BoneMenu = new ToolStripMenuItem("Bone");
-            BoneMenu.Name = nameof(SceneAttachment.HolderNodeIndex);
+            ToolStripMenuItem BoneMenu = CreateBoneMenu("(none)", Attachment.HolderName, SceneAttachmentEdit.GetHoldingBoneName(Preview, Attachment));
             BoneMenu.DropDownItemClicked += ChooseHoldingBone;
-            BoneMenu.DropDownItems.Add("(none)").Name = string.Empty;
-            string HoldingBoneName = SceneAttachmentEdit.GetHoldingBoneName(Preview, Attachment);
-            foreach (string BoneName in Preview.GetModelBoneNames(Attachment.HolderName))
+            foreach (ToolStripItem BoneItem in BoneMenu.DropDownItems)
             {
-                ToolStripMenuItem BoneItem = new ToolStripMenuItem(BoneName.Replace("&", "&&"));
-                BoneItem.Name = BoneName;
-                BoneItem.Checked = BoneName == HoldingBoneName;
-                BoneItem.MouseEnter += PointAtBone;
-                BoneItem.MouseLeave += LeaveBone;
-                BoneMenu.DropDownItems.Add(BoneItem);
+                if (BoneItem.Name.Length > 0)
+                {
+                    BoneItem.MouseEnter += PointAtBone;
+                    BoneItem.MouseLeave += LeaveBone;
+                }
             }
 
             Menu.Items.Add(BoneMenu);
             Menu.Items.Add("Put right on the bone", null, PutOnBone);
+        }
+
+        /// <summary>
+        /// Adds the models and the cameras a face can look at, and the bones of the model it does.
+        /// </summary>
+        private void AddLookChoices(CinematicScene Scene, SceneFace Face)
+        {
+            SortedSet<string> SetModelName = new SortedSet<string>(SceneNames.GetStageModelNames(Scene), StringComparer.Ordinal);
+            SortedSet<string> SetLookName = new SortedSet<string>(SetModelName, StringComparer.Ordinal);
+            SetLookName.UnionWith(SceneNames.GetCameraNames(Scene));
+            SetLookName.Remove(Face.ModelName);
+            AddNameChoices("Look at", nameof(SceneFace.LookAtName), SetLookName);
+            if (!SetModelName.Contains(Face.LookAtName))
+            {
+                return;
+            }
+
+            PreviewRequested(this, EventArgs.Empty);
+            string LookedBoneName = SceneAttachmentEdit.GetBoneName(Preview, Face.LookAtName, Face.LookAtNodeIndex);
+            ToolStripMenuItem BoneMenu = CreateBoneMenu("(head)", Face.LookAtName, LookedBoneName);
+            BoneMenu.DropDownItemClicked += ChooseLookedBone;
+            Menu.Items.Add(BoneMenu);
+        }
+
+        /// <summary>
+        /// The bones of a model under what stands for none of them, with a mark on the chosen one.
+        /// </summary>
+        private ToolStripMenuItem CreateBoneMenu(string NoBoneCaption, string ModelName, string ChosenBoneName)
+        {
+            ToolStripMenuItem BoneMenu = new ToolStripMenuItem("Bone");
+            BoneMenu.DropDownItems.Add(NoBoneCaption).Name = string.Empty;
+            foreach (string BoneName in Preview.GetModelBoneNames(ModelName))
+            {
+                ToolStripMenuItem BoneItem = new ToolStripMenuItem(BoneName.Replace("&", "&&"));
+                BoneItem.Name = BoneName;
+                BoneItem.Checked = BoneName == ChosenBoneName;
+                BoneMenu.DropDownItems.Add(BoneItem);
+            }
+
+            return BoneMenu;
         }
 
         private void PointAtBone(object sender, EventArgs e)
@@ -258,7 +322,26 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
+            SceneFace NamedFace = NamedEntry as SceneFace;
+            if (NamedFace != null)
+            {
+                // The bones of another model are not the same.
+                NamedFace.LookAtNodeIndex = -1;
+            }
+
             TypeDescriptor.GetProperties(NamedEntry)[e.ClickedItem.OwnerItem.Name].SetValue(NamedEntry, e.ClickedItem.Name);
+            NameChosen(this, EventArgs.Empty);
+        }
+
+        private void ChooseLookedBone(object sender, ToolStripItemClickedEventArgs e)
+        {
+            SceneFace Face = (SceneFace)Inspector.SelectedObject;
+            Face.LookAtNodeIndex = -1;
+            if (e.ClickedItem.Name.Length > 0)
+            {
+                Face.LookAtNodeIndex = Preview.GetModelNodeIndex(Face.LookAtName, e.ClickedItem.Name);
+            }
+
             NameChosen(this, EventArgs.Empty);
         }
 

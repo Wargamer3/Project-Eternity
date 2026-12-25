@@ -37,6 +37,7 @@
     <Compile Include="Rendering\Stage Material.cs" />
     <Compile Include="Rendering\Stage Model.cs" />
     <Compile Include="Rendering\Stage Face.cs" />
+    <Compile Include="Rendering\Stage Face Joint.cs" />
     <Compile Include="Rendering\Stage Face Part.cs" />
     <Compile Include="Rendering\Stage Model Part.cs" />
     <Compile Include="Rendering\Stage Model Vertex.cs" />

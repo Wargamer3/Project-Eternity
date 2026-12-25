@@ -35,6 +35,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
+                if (Target.LivesByMaster())
+                {
+                    Fight.KillAtOnce(Target);
+                    IsComplete = true;
+                    return;
+                }
+
                 Target.CurrentHP = 0;
                 StartedDeath = new EncounterDeath(Fight, new CreatureDeath(Target, CreatureDeath.DeathCauses.KillingEffect));
             }

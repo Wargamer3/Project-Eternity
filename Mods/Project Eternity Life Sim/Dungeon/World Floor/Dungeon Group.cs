@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly NavMapGameManager Manager;
         readonly PlaySession Session;
         readonly List<DungeonMember> ListMember;
+        // The locks the group was told about.
+        readonly HashSet<DungeonLock> SetKnownLock;
         double LookDelay;
         double DefeatedTime;
 
@@ -28,6 +30,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Session = Session;
             this.Run = Run;
             ListMember = new List<DungeonMember>();
+            SetKnownLock = new HashSet<DungeonLock>();
         }
 
         // The character comes along, and goes back to where it stands now afterwards.
@@ -88,6 +91,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Population.Populate();
             }
 
+            foreach (DungeonLock FloorLock in Floor.ListLock)
+            {
+                FloorLock.Level = Math.Max(FloorLock.Level, GetAverageLevel());
+            }
+
+            Floor.OpenAround(StairCell);
             Place = WorldStream.DungeonPlaces.GetPlaceFor(Manager, Floor);
             List<PlayerCharacter> ListTraveler = new List<PlayerCharacter>();
             foreach (DungeonMember GroupMember in ListMember)
@@ -141,6 +150,70 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // One drinks, and the water heals them all. Then there is none left for a while.
+        public void DrinkWater(FurnitureItem Fountain, PlayerCharacter Drinker)
+        {
+            if (!Place.HasWater(Fountain))
+            {
+                return;
+            }
+
+            Place.EmptyFountain(Fountain, Manager.Clock.HoursPassed);
+            foreach (DungeonMember HealedMember in ListMember)
+            {
+                HealedMember.Body.HealthRecovery.RecoverFully();
+            }
+
+            Drinker.Logs.AddLog("The water heals the whole group. The fountain needs some hours to fill again.");
+        }
+
+        // One of the keys found on the floor stays in the lock.
+        public void UnlockGate(FurnitureItem Gate, PlayerCharacter Opener)
+        {
+            DungeonLock GateLock = Place.GetLock(Gate);
+            if (!GateLock.IsOpen && Place.Floor.KeyCount > 0)
+            {
+                Place.Floor.KeyCount--;
+                Place.OpenLock(GateLock);
+                Opener.Logs.AddLog(Opener.Name + " turns the key, and the gate goes up.");
+            }
+        }
+
+        public void PickGateLock(FurnitureItem Gate, PlayerCharacter Picker)
+        {
+            DungeonLock GateLock = Place.GetLock(Gate);
+            if (GateLock.IsOpen || !DungeonLockRules.CanPick(Picker, GateLock))
+            {
+                return;
+            }
+
+            Picker.Logs.AddLog(DungeonLockRules.Pick(Picker, GateLock));
+            if (DungeonLockRules.IsPicked(GateLock))
+            {
+                Place.OpenLock(GateLock);
+            }
+        }
+
+        // It makes a noise, whether the gate gives in or not.
+        public void LiftGate(FurnitureItem Gate, PlayerCharacter Lifter)
+        {
+            DungeonLock GateLock = Place.GetLock(Gate);
+            if (GateLock.IsOpen)
+            {
+                return;
+            }
+
+            string Outcome = " shakes the gate, but it holds. The noise goes far.";
+            if (DungeonLockRules.Lift(Lifter, GateLock))
+            {
+                Place.OpenLock(GateLock);
+                Outcome = " forces the gate up. The noise goes far.";
+            }
+
+            Lifter.Logs.AddLog(Lifter.Name + Outcome);
+            Place.Dwellers.HearNoise(Place, Lifter);
+        }
+
         // The captive joins the household and follows the group until it leaves the dungeon.
         public void Free(PlayerCharacter Captive, PlayerCharacter Saver)
         {
@@ -162,6 +235,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            Place.Update(ElapsedSeconds);
             if (IsDefeated())
             {
                 DefeatedTime += ElapsedSeconds;
@@ -179,7 +253,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 LookDelay = LookInterval;
                 Place.Dwellers.CollectPurses(Manager.Home, GetLeader());
+                NoticeGate(GetLeader());
+                Place.FillFountains(Manager.Clock.HoursPassed);
                 FollowLeader();
+            }
+        }
+
+        // Once for each lock.
+        void NoticeGate(PlayerCharacter Leader)
+        {
+            DungeonLock ClosedLock = Place.GetClosedLockNear(ArenaGround.GetWorldPosition(Leader));
+            if (ClosedLock != null && SetKnownLock.Add(ClosedLock))
+            {
+                Leader.Logs.AddLog(Place.DescribeKeys());
             }
         }
 

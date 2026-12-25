@@ -139,7 +139,7 @@ namespace ProjectEternity.Core.Scene
         private static bool IsVowel(string PlainWord, int LetterIndex)
         {
             char Letter = PlainWord[LetterIndex];
-            bool HasVowelAfter = LetterIndex + 1 < PlainWord.Length && Vowels.Contains(PlainWord[LetterIndex + 1]);
+            bool HasVowelAfter = LetterIndex + 1 < PlainWord.Length && Vowels.IndexOf(PlainWord[LetterIndex + 1]) >= 0;
             if (Letter == 'y')
             {
                 return !HasVowelAfter;
@@ -150,7 +150,7 @@ namespace ProjectEternity.Core.Scene
                 return false;
             }
 
-            return Vowels.Contains(Letter);
+            return Vowels.IndexOf(Letter) >= 0;
         }
 
         /// <summary>

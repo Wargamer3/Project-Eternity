@@ -4,7 +4,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class DungeonDrawingButton
     {
-        public enum Commands { Tool, Shape, Width, Theme, Floor, AddFloor, RemoveFloor, ClearFloor, Undo, Redo, Issue, Visit, Done, None }
+        public enum Commands { Tool, Shape, Width, Theme, Kind, Floor, AddFloor, RemoveFloor, ClearFloor, Undo, Redo, Issue, Visit, Done, None }
 
         public readonly Rectangle Bounds;
         public readonly Commands Command;

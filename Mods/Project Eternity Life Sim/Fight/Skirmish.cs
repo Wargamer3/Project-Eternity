@@ -68,6 +68,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public PlayerCharacter CommandedMinion { get; private set; }
         // Whether the minion that has the hand took it without being commanded, with the actions its uncommanded actions allow.
         public bool MinionActsUncommanded { get; private set; }
+        // The companion that has the hand acts with the actions its master has left, how many it was given, and whether it gave the hand back without using any.
+        private bool ActsWithMasterActions;
+        private int SharedActionCount;
+        public bool HasPassedSharedActions { get; private set; }
         // The minions that took their actions on the current turn: a minion acts once per turn of its master.
         private readonly List<PlayerCharacter> ListMinionThatActed;
 
@@ -277,8 +281,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (CommandedMinion == Body)
             {
-                CommandedMinion = null;
-                MinionActsUncommanded = false;
+                ReleaseMinion();
             }
 
             Bodies.Remove(Body);
@@ -545,6 +548,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 FlightResult = Who.Combat.Flight.EndTurn(Who);
             }
             Who.Combat.TickEndConditions();
+            Who.Combat.ReturnSuspendedConditions();
             ConditionRules.EndConditionsWithoutAnchor(Who);
             Who.ActiveSpells.EndSpellsAboveHitPoints();
             ConditionRules.FollowSpellAnchors(Who, true);
@@ -553,6 +557,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ApplyTargetMoments(Who, LifeSimRequirement.SpellTargetTurnEndRequirementName);
             Who.ActiveSpells.EndUnsustainedSpells();
             ApplyUserTurnEndMoments(Who);
+            TraitMoment.Play(this, Who, Who, LifeSimRequirement.EndsTurnRequirementName);
             Who.ActiveSpells.EndSpellsAtTurnEnd();
             foreach (PlayerCharacter Combatant in Bodies)
             {
@@ -726,6 +731,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What the start of the turn of Who changes, whether or not it can act.
         private void ApplyTurnStartEffects(PlayerCharacter Who)
         {
+            Who.Combat.FreeSustainsLeft = 0;
             Who.Combat.ExpireTemporaryHitPoints();
             TickSourceStartConditions(Who);
             BattleCondition.TickTurnStart(Who.Combat);
@@ -744,6 +750,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             ApplyZoneMoments(Who, LifeSimRequirement.SpellZoneTurnStartRequirementName);
             ApplyTargetMoments(Who, LifeSimRequirement.SpellTargetTurnStartRequirementName);
+            TraitMoment.Play(this, Who, Who, LifeSimRequirement.StartsTurnRequirementName);
             ApplyBarrierUserMoments(Who);
             foreach (ActiveSpell OwnSpell in Who.ActiveSpells.GetCastSpells())
             {
@@ -1022,6 +1029,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             bool PlayerChoosesActionLoss = Who.Combat.CombatEncounter != null && OverworldEncounter.GetManualUser(Who) != null;
             Who.Combat.StartEncounterActions(3, PlayerChoosesActionLoss);
+            PlayerCharacter LifeSharer = GetLifeSharer(Who);
+            if (LifeSharer != null)
+            {
+                Who.Combat.StartSharedTurn(LifeSharer.Combat, 3);
+            }
+
             ResetTurnState(Who);
             // A new turn starts for everyone: a reaction made during it can be a flourish too.
             foreach (PlayerCharacter Combatant in Bodies)
@@ -1077,6 +1090,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             CommandedMinion = null;
             MinionActsUncommanded = false;
+            ActsWithMasterActions = false;
+            HasPassedSharedActions = false;
             ListMinionThatActed.Clear();
             for (int B = 0; B < Bodies.Count; B++)
             {
@@ -1118,7 +1133,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A living minion of the combatant whose turn it is, that has not acted on this turn, while no other minion has the hand.
         public bool CanCommandMinion(PlayerCharacter Minion)
         {
-            return CommandedMinion == null && Minion.Combat.Owner != null && Minion.Combat.Owner == Active && !Minion.Combat.Dead && Minion.CurrentHP > 0
+            return CommandedMinion == null && !Minion.LivesByMaster() && !Minion.Combat.IsDecoy && Minion.Combat.Owner != null && Minion.Combat.Owner == Active && !Minion.Combat.Dead && Minion.CurrentHP > 0
                 && Bodies.Contains(Minion) && !ListMinionThatActed.Contains(Minion);
         }
 
@@ -1175,9 +1190,77 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CommandedMinion = Minion;
         }
 
+        // True for the combatant that acts now, and for the one that lives by the same life: they act on the same turn.
+        public bool IsActing(PlayerCharacter Combatant)
+        {
+            return Acting != null && Acting.Vitality == Combatant.Vitality;
+        }
+
+        // The companion in the fight that lives by the character's life, or null.
+        public PlayerCharacter GetLifeSharer(PlayerCharacter Character)
+        {
+            PlayerCharacter LifeSharer = Character.Vitality.GetOther(Character);
+            if (LifeSharer == null || !Bodies.Contains(LifeSharer))
+            {
+                return null;
+            }
+
+            return LifeSharer;
+        }
+
+        // Whether the companion that lives by the life of the character whose turn it is can take the hand now: with actions added to theirs, once a turn, or with those the
+        // character has left.
+        public bool CanShareActions(PlayerCharacter Master, int AddedActions)
+        {
+            PlayerCharacter LifeSharer = GetLifeSharer(Master);
+            if (CommandedMinion != null || Master != Active || LifeSharer == null || LifeSharer.CurrentHP <= 0 || LifeSharer.Combat.PreventsActions())
+            {
+                return false;
+            }
+
+            if (AddedActions > 0)
+            {
+                return !ListMinionThatActed.Contains(LifeSharer) && (Master.Combat.ActionsLeft > 0 || Master.Combat.HasActedThisTurn);
+            }
+
+            return Master.Combat.ActionsLeft > 0 || LifeSharer.Combat.QuickenedActionLeft;
+        }
+
+        // The companion takes the hand with actions of its own.
+        public void LendActions(PlayerCharacter Companion, int Actions, bool OncePerTurn)
+        {
+            Companion.Combat.ActionsLeft = Actions;
+            Companion.Combat.HasCompletedActions = false;
+            if (OncePerTurn)
+            {
+                ListMinionThatActed.Add(Companion);
+            }
+
+            CommandedMinion = Companion;
+        }
+
+        // The companion takes the hand with the actions its master has left. Those it doesn't use come back to the master (ReleaseMinion).
+        public void ShareActions(PlayerCharacter Companion)
+        {
+            SharedActionCount = Active.Combat.ActionsLeft;
+            Companion.Combat.ActionsLeft = SharedActionCount;
+            Companion.Combat.HasCompletedActions = false;
+            Active.Combat.ActionsLeft = 0;
+            ActsWithMasterActions = true;
+            CommandedMinion = Companion;
+        }
+
         // The commanded minion gives the hand back to its master, with the actions it did not use lost.
         public void ReleaseMinion()
         {
+            if (ActsWithMasterActions)
+            {
+                HasPassedSharedActions = CommandedMinion.Combat.ActionsLeft >= SharedActionCount;
+                Active.Combat.ActionsLeft += CommandedMinion.Combat.ActionsLeft;
+                Active.Combat.HasActedThisTurn = true;
+                ActsWithMasterActions = false;
+            }
+
             CommandedMinion.Combat.ActionsLeft = 0;
             CommandedMinion = null;
             MinionActsUncommanded = false;
@@ -1770,6 +1853,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StartSequence(new EncounterCreatureReactionOffer(this, EncounterCreatureReactionOffer.CreatureMoments.Grabs, GrabbingCreature, GrabbedCreature), GrabbedCreature);
         }
 
+        // A death effect takes the creature, whatever its Hit Points. One that lives by its master's life only goes away.
+        public void KillAtOnce(PlayerCharacter Creature)
+        {
+            if (Creature.LivesByMaster())
+            {
+                Creature.Combat.CombatEncounter.Banish(Creature);
+                return;
+            }
+
+            Creature.CurrentHP = 0;
+            StartDeath(Creature, CreatureDeath.DeathCauses.KillingEffect);
+        }
+
         /// <summary>
         /// The creature's death is held while every creature is asked about it (EncounterDeath): it dies unless a reaction keeps it alive.
         /// </summary>
@@ -1797,7 +1893,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 && (Who.Combat.ReactionLeft > 0 || Who.Combat.ExtraReactions.HasLeft(Use));
         }
 
+        // False when the creature has no reaction left for that use, and when a foe foils the reaction it has just spent.
         public bool SpendReaction(PlayerCharacter Who, string Use)
+        {
+            return PayReaction(Who, Use) && !ReactionInterference.Foils(this, Who, Use);
+        }
+
+        private bool PayReaction(PlayerCharacter Who, string Use)
         {
             if (Who == null || Who.CurrentHP <= 0 || Who.Combat.LosesReaction())
             {
@@ -1914,6 +2016,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
+        private static bool FlanksAsCompanions(PlayerCharacter Attacker, PlayerCharacter Other)
+        {
+            return (Attacker.Combat.FlanksWithCompanions && Other.Combat.Owner == Attacker) || (Other.Combat.FlanksWithCompanions && Attacker.Combat.Owner == Other);
+        }
+
         public bool IsFlanked(PlayerCharacter Target, PlayerCharacter Attacker)
         {
             if (Target == null || Attacker == null)
@@ -1943,7 +2050,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int B = 0; B < Bodies.Count; B++)
             {
                 PlayerCharacter Other = Bodies[B];
-                if (Other == Attacker || Other.CurrentHP <= 0 || !Relations.IsAllied(Other, Attacker) || Other.Combat.HasFlag(ConditionRules.CannotFlankFlag))
+                if (Other == Attacker || Other.CurrentHP <= 0 || !Relations.IsAllied(Other, Attacker) || Other.Combat.IsDecoy || Other.Combat.HasFlag(ConditionRules.CannotFlankFlag))
+                {
+                    continue;
+                }
+
+                if (Other.Combat.CannotFlank)
                 {
                     continue;
                 }
@@ -1961,7 +2073,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ToOther.Normalize();
-                if (Attacker.Combat.FlanksFromAnySide || Other.Combat.FlanksFromAnySide || Vector3.Dot(ToAttacker, ToOther) < -0.5f)
+                if (Attacker.Combat.FlanksFromAnySide || Other.Combat.FlanksFromAnySide || FlanksAsCompanions(Attacker, Other) || Vector3.Dot(ToAttacker, ToOther) < -0.5f)
                 {
                     return true;
                 }

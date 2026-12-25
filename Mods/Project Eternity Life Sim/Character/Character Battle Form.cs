@@ -59,15 +59,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Combat.RefreshSpeed();
         }
 
+        // The creature's own attack modifier for unarmed attacks of the form's attribute. That of the form for a creature without any.
+        public int GetOwnAttackModifier(BattleForm Form)
+        {
+            if (Character.Combat.UnarmedAttack == null)
+            {
+                return Form.AttackModifier;
+            }
+
+            return PracticeMath.AttackBonus(Character, Character.Combat.UnarmedAttack, Character.GetAttributeModifier(Form.AttackAttribute));
+        }
+
         // The attacks of a form as the creature would make them in it, in the order of the form.
         public List<Weapon> CreateWeapons(BattleForm Form)
         {
-            int AttackModifier = Form.AttackModifier;
-            if (Character.Combat.UnarmedAttack != null)
-            {
-                AttackModifier = Math.Max(AttackModifier, PracticeMath.AttackBonus(Character, Character.Combat.UnarmedAttack, Character.GetAttributeModifier(Form.AttackAttribute)));
-            }
-
+            int AttackModifier = Math.Max(Form.AttackModifier, GetOwnAttackModifier(Form));
             List<Weapon> ListWeapon = new List<Weapon>();
             foreach (SpellUnarmedAttack FormAttack in Form.ListAttack)
             {

@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (DungeonRoom TracedRoom in Floor.RoomDetails)
             {
-                Drawn.AddRoom(TracedRoom.Theme);
+                Drawn.AddRoom(new DungeonDrawnRoom(TracedRoom.Theme, TracedRoom.Kind));
             }
 
             foreach (DungeonCell FloorCell in Floor.Cells)
@@ -59,14 +59,82 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Drawn.AddMark(new DungeonDrawnMark(DungeonDrawnMark.Kinds.Chest, GetDrawnCell(FloorChest.X, FloorChest.Y)));
             }
 
+            foreach (DungeonFountain FloorFountain in Floor.ListFountain)
+            {
+                Drawn.AddMark(new DungeonDrawnMark(DungeonDrawnMark.Kinds.Fountain, GetDrawnCell(FloorFountain.X, FloorFountain.Y)));
+            }
+
             foreach (DungeonSpawn WaitingSpawn in Floor.Spawns)
             {
                 Drawn.AddMark(new DungeonDrawnMark(GetKind(WaitingSpawn.Kind), GetDrawnCell(WaitingSpawn.X, WaitingSpawn.Y)));
             }
 
+            AddGates();
+            AddKeys();
             // Pillars may stand where a small room was.
             Drawn.RemoveLeftovers();
             return Drawn;
+        }
+
+        void AddGates()
+        {
+            foreach (DungeonLock FloorLock in Floor.ListLock)
+            {
+                foreach (DungeonGate LockedGate in FloorLock.ListGate)
+                {
+                    Point MiddleCell = LockedGate.GetCells()[LockedGate.CellCount / 2];
+                    Drawn.AddMark(new DungeonDrawnMark(DungeonDrawnMark.Kinds.Gate, GetDrawnCell(MiddleCell.X, MiddleCell.Y)));
+                }
+            }
+        }
+
+        // Beside what keeps them.
+        void AddKeys()
+        {
+            foreach (DungeonObject FloorChest in Floor.Objects)
+            {
+                if (FloorChest.HoldsKey)
+                {
+                    AddKey(GetDrawnCell(FloorChest.X, FloorChest.Y));
+                }
+            }
+
+            foreach (DungeonSpawn WaitingSpawn in Floor.Spawns)
+            {
+                if (WaitingSpawn.HoldsKey)
+                {
+                    AddKey(GetDrawnCell(WaitingSpawn.X, WaitingSpawn.Y));
+                }
+            }
+        }
+
+        // On the nearest cell of the same room without a mark.
+        void AddKey(Point KeeperCell)
+        {
+            HashSet<Point> SetMarkedCell = new HashSet<Point>();
+            foreach (DungeonDrawnMark FloorMark in Drawn.ListMark)
+            {
+                SetMarkedCell.Add(FloorMark.Cell);
+            }
+
+            float NearestDistance = float.MaxValue;
+            Point NearestCell = KeeperCell;
+            for (int Y = 0; Y < DungeonDrawnFloor.Size; Y++)
+            {
+                for (int X = 0; X < DungeonDrawnFloor.Size; X++)
+                {
+                    Point Cell = new Point(X, Y);
+                    bool IsFree = Drawn.GetRoomId(Cell) == Drawn.GetRoomId(KeeperCell) && Drawn.HasStandingGround(Cell) && !SetMarkedCell.Contains(Cell);
+                    float Distance = Vector2.Distance(Cell.ToVector2(), KeeperCell.ToVector2());
+                    if (IsFree && Distance < NearestDistance)
+                    {
+                        NearestDistance = Distance;
+                        NearestCell = Cell;
+                    }
+                }
+            }
+
+            Drawn.AddMark(new DungeonDrawnMark(DungeonDrawnMark.Kinds.Key, NearestCell));
         }
 
         Point GetDrawnCell(int X, int Y)

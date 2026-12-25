@@ -100,6 +100,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // True while a spell lets the companion go as far as it wants from the master it lives by.
+        public bool IsUntethered()
+        {
+            foreach (ActiveSpell AffectingSpell in GetAffectingSpells())
+            {
+                if (AffectingSpell.FreesFromTether)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // True when the capability is a free action that one of its spells grants until the end of the turn.
         public bool IsGrantedForTurn(CharacterCapability Capability)
         {
@@ -411,6 +425,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Damage took the last temporary Hit Points of the character: the spells it cast that lasted as long as they did end.
+        public void EndSpellsWithoutTemporaryHitPoints()
+        {
+            for (int S = ListCastSpell.Count - 1; S >= 0; S--)
+            {
+                if (S < ListCastSpell.Count && ListCastSpell[S].EndsWithoutTemporaryHitPoints)
+                {
+                    End(ListCastSpell[S]);
+                }
+            }
+        }
+
         // The spells that help the character only while it is badly hurt end for it once it has more Hit Points than that.
         public void EndSpellsAboveHitPoints()
         {
@@ -654,6 +680,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The lasting casts of the spell or action at the path the character made, or shares.
+        // The option the last of its lasting casts of the spell holds, as the type of damage of a stance. DefaultChoice without that spell, or without an option.
+        public string GetHeldChoice(string SpellPath, string DefaultChoice)
+        {
+            string HeldChoice = DefaultChoice;
+            foreach (ActiveSpell LastingCast in GetLastingCasts(SpellPath))
+            {
+                if (LastingCast.LastChoice.Length > 0)
+                {
+                    HeldChoice = LastingCast.LastChoice;
+                }
+            }
+
+            return HeldChoice;
+        }
+
         public List<ActiveSpell> GetLastingCasts(string SpellPath)
         {
             List<ActiveSpell> ListLastingCast = new List<ActiveSpell>();
@@ -1157,6 +1198,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
                 if (AffectingSpell.GivesSize && AffectingSpell.Size > GrownSize)
+                {
+                    GrownSize = AffectingSpell.Size;
+                }
+            }
+
+            foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
+            {
+                if (AffectingSpell.ShrinksSize && AffectingSpell.Size < GrownSize)
                 {
                     GrownSize = AffectingSpell.Size;
                 }
@@ -1849,9 +1898,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // True when a sense a spell gives the character tells it where the creature is. PreciseOnly leaves out the imprecise senses.
+        // True when a sense of the character, its own or one a spell gives it, tells it where the creature is. PreciseOnly leaves out the imprecise senses.
         public bool SensesCreature(PlayerCharacter Creature, bool PreciseOnly)
         {
+            foreach (ActiveSpellSense OwnSense in Character.Combat.ListPassiveSense)
+            {
+                if ((OwnSense.IsPrecise || !PreciseOnly) && OwnSense.Senses(Character, Creature))
+                {
+                    return true;
+                }
+            }
+
             foreach (ActiveSpell AffectingSpell in ListAffectingSpell)
             {
                 foreach (ActiveSpellSense GivenSense in AffectingSpell.ListSense)

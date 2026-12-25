@@ -38,6 +38,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public int[] ArrayShownIndices;
             public int DetailTriangles;
             public readonly List<DetailPiece> ListDetailPieces;
+            // The simplest level of every group, which casts the shadows of a city seen whole. It never changes, unlike what DetailIndices holds.
+            public IndexBuffer SimplestIndices;
+            public int SimplestTriangles;
             // Set once the proxy's models have all loaded, until the merge of its detail surfaces starts.
             public bool DetailPending;
             // Set once a newer proxy replaces this one, so a merge that finishes later is dropped.
@@ -68,6 +71,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     DetailVertices.Dispose();
                     DetailIndices.Dispose();
+                    SimplestIndices.Dispose();
                 }
             }
         }
@@ -370,9 +374,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
         
-                BoundingBox Foot = TownStructure.Bounds;
-                BoundingBox Bounds = new BoundingBox(new Vector3(Foot.Min.X + Origin.X, Foot.Min.Z - 32f, Foot.Min.Y + Origin.Z), new Vector3(Foot.Max.X + Origin.X, Foot.Max.Z + 32f, Foot.Max.Y + Origin.Z));
-                if (!Sight.Intersects(Bounds))
+                if (!Sight.Intersects(GetSightBounds(TownStructure, Origin)))
                 {
                     continue;
                 }
@@ -390,6 +392,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             CountingFar = false;
             ChoosingLevels = false;
+        }
+
+        // The structure's box in the view. The structure itself only knows its place across the ground until its pieces are read, so its height
+        // comes from its proxy. A view from high above would otherwise look for it under its feet, and leave it out.
+        static BoundingBox GetSightBounds(Structure TownStructure, Vector3 Origin)
+        {
+            if (Cache.TryGetValue(TownStructure, out Proxy Held) && Held != null && Held.Models.Count > 0)
+            {
+                Vector3 Shift = ChunkOrigin.Near(TownStructure.OriginX, TownStructure.OriginY);
+                return new BoundingBox(Held.Bounds.Min + Shift, Held.Bounds.Max + Shift);
+            }
+
+            BoundingBox Foot = TownStructure.Bounds;
+            return new BoundingBox(new Vector3(Foot.Min.X + Origin.X, Foot.Min.Z - 32f, Foot.Min.Y + Origin.Z), new Vector3(Foot.Max.X + Origin.X, Foot.Max.Z + 32f, Foot.Max.Y + Origin.Z));
         }
 
         // Draws the moving water of the structures Draw drew. Called once the sea is there, or it would cover the foam that floats on it.
@@ -772,15 +788,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        public static void DrawDepth(GraphicsDevice Device, Effect Depth, Matrix View, Matrix Projection)
+        // Draws the structures that cast in a shadow map. WholeWorld: all of them, where the camera can stand far from the loaded ones.
+        // Simplest: with their simplest detail level, for a map whose texels are too wide to show more.
+        public static void DrawDepth(GraphicsDevice Device, Effect Depth, Matrix View, Matrix Projection, bool WholeWorld, bool Simplest)
         {
             BoundingFrustum Sight = new BoundingFrustum(View * Projection);
             Device.BlendState = BlendState.Opaque;
+            if (WholeWorld && WorldStream.Structures != null)
+            {
+                foreach (Structure TownStructure in WorldStream.Structures.Structures)
+                {
+                    if (TownStructure.Alive)
+                    {
+                        DrawProxyDepth(Device, Depth, TownStructure, View, Projection, Sight, Simplest);
+                    }
+                }
+
+                return;
+            }
+
             foreach (Structure NearbyStructure in Nearby)
             {
                 if (NearbyStructure.Alive && NearbyStructure.PiecesLoaded)
                 {
-                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight);
+                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight, Simplest);
                 }
             }
         }
@@ -793,7 +824,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.BlendState = DepthOnly;
             foreach (Structure HorizonStructure in ListHorizonStructure)
             {
-                DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight);
+                DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight, false);
             }
 
             Device.BlendState = BlendState.Opaque;
@@ -810,7 +841,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (HorizonStructure != ReplacedStructure)
                 {
-                    DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight);
+                    DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight, false);
                 }
             }
 
@@ -819,7 +850,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (NearbyStructure.Alive && NearbyStructure != ReplacedStructure && !ListHorizonStructure.Contains(NearbyStructure))
                 {
-                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight);
+                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight, false);
                 }
             }
 
@@ -847,7 +878,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // Draws a structure's proxy in Depth with the blend state already set.
-        static void DrawProxyDepth(GraphicsDevice Device, Effect Depth, Structure House, Matrix View, Matrix Projection, BoundingFrustum Sight)
+        static void DrawProxyDepth(GraphicsDevice Device, Effect Depth, Structure House, Matrix View, Matrix Projection, BoundingFrustum Sight, bool Simplest)
         {
             Proxy Mesh = Get(Device, House);
             if (Mesh == null || (Mesh.Vertices == null && Mesh.Models.Count == 0))
@@ -878,7 +909,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (Mesh.DetailVertices != null)
+            if (Mesh.DetailVertices != null && Simplest)
+            {
+                if (Mesh.SimplestTriangles > 0)
+                {
+                    Device.SetVertexBuffer(Mesh.DetailVertices);
+                    Device.Indices = Mesh.SimplestIndices;
+                    foreach (EffectPass DepthPass in Depth.CurrentTechnique.Passes)
+                    {
+                        DepthPass.Apply();
+                        Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, 0, Mesh.SimplestTriangles);
+                    }
+                }
+            }
+            else if (Mesh.DetailVertices != null)
             {
                 ShowDetailLevels(Mesh, World, View, Projection);
                 if (Mesh.DetailTriangles > 0)
@@ -1240,6 +1284,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Made.ArrayDetailIndices = Merged.ArrayIndices;
             Made.ArrayShownIndices = new int[Merged.ArrayIndices.Length];
             Made.DetailIndices = new DynamicIndexBuffer(Made.Device, IndexElementSize.ThirtyTwoBits, Merged.ArrayIndices.Length, BufferUsage.WriteOnly);
+            List<int> ListSimplestIndex = new List<int>();
+            foreach (DetailPiece Piece in Merged.ListPieces)
+            {
+                int SimplestLevel = Piece.ArrayLevelStart.Length - 1;
+                ListSimplestIndex.AddRange(new ArraySegment<int>(Merged.ArrayIndices, Piece.ArrayLevelStart[SimplestLevel], Piece.ArrayLevelCount[SimplestLevel]));
+            }
+
+            // A buffer cannot be empty, even when no group has anything left at its last level.
+            Made.SimplestIndices = new IndexBuffer(Made.Device, IndexElementSize.ThirtyTwoBits, Math.Max(1, ListSimplestIndex.Count), BufferUsage.WriteOnly);
+            Made.SimplestIndices.SetData(ListSimplestIndex.ToArray());
+            Made.SimplestTriangles = ListSimplestIndex.Count / 3;
             CollectDrawnGroups(Made);
         }
 

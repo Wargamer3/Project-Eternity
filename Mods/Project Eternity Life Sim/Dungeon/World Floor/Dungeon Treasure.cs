@@ -62,35 +62,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return InventoryEditing.AddGear(Receiver, Kind, GearPath, 1, SpellPath, out Result);
         }
 
-        // One of the kinds the room keeps, or anything when there is none of them near the level of the characters. The best ones are over that level.
+        // Something the room keeps, or anything when there is none of it near the level of the characters. The best ones are over that level.
         public string Choose(DungeonRoomKind RoomKind, bool IsBest)
         {
-            List<Kinds> ListAnyKind = new List<Kinds>(Enum.GetValues<Kinds>());
-            List<Kinds> ListRoomKind = new List<Kinds>(RoomKind.ListTreasureKind);
+            List<DungeonTreasureChoice> ListAnything = new List<DungeonTreasureChoice>();
+            foreach (Kinds Kind in Enum.GetValues<Kinds>())
+            {
+                ListAnything.Add(new DungeonTreasureChoice(Kind, 1));
+            }
+
+            List<DungeonTreasureChoice> ListRoomTreasure = new List<DungeonTreasureChoice>(RoomKind.ListTreasure);
             if (!OffersBonusWeapon())
             {
-                ListAnyKind.Remove(Kinds.Weapon);
-                ListRoomKind.Remove(Kinds.Weapon);
+                ListAnything.RemoveAll(IsAnyWeapon);
+                ListRoomTreasure.RemoveAll(IsAnyWeapon);
             }
 
             string Treasure = string.Empty;
             if (IsBest)
             {
-                Treasure = ChooseAmong(ListRoomKind, CharacterLevel + 1, CharacterLevel + BestLevelsOver);
+                Treasure = ChooseAmong(ListRoomTreasure, CharacterLevel + 1, CharacterLevel + BestLevelsOver);
                 if (Treasure.Length == 0)
                 {
-                    Treasure = ChooseAmong(ListAnyKind, CharacterLevel + 1, CharacterLevel + BestLevelsOver);
+                    Treasure = ChooseAmong(ListAnything, CharacterLevel + 1, CharacterLevel + BestLevelsOver);
                 }
             }
 
             if (Treasure.Length == 0)
             {
-                Treasure = ChooseAmong(ListRoomKind, CharacterLevel - LevelsUnder, CharacterLevel + LevelsOver);
+                Treasure = ChooseAmong(ListRoomTreasure, CharacterLevel - LevelsUnder, CharacterLevel + LevelsOver);
             }
 
             if (Treasure.Length == 0)
             {
-                Treasure = ChooseAmong(ListAnyKind, CharacterLevel - LevelsUnder, CharacterLevel + LevelsOver);
+                Treasure = ChooseAmong(ListAnything, CharacterLevel - LevelsUnder, CharacterLevel + LevelsOver);
             }
 
             return Treasure;
@@ -103,19 +108,48 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Chance >= 100 || Dice.Next(100) < Chance;
         }
 
-        // Looks through the kinds in a random order. Empty when none has gear between the levels.
-        string ChooseAmong(List<Kinds> ListKind, int LowestLevel, int HighestLevel)
+        static bool IsAnyWeapon(DungeonTreasureChoice ChestTreasure)
         {
-            List<Kinds> ListLeft = new List<Kinds>(ListKind);
+            return ChestTreasure.Gear.Length == 0 && ChestTreasure.Kind == Kinds.Weapon;
+        }
+
+        // Looks through the choices in a random order, those with more chances sooner. Empty when none has gear between the levels.
+        string ChooseAmong(List<DungeonTreasureChoice> ListChoice, int LowestLevel, int HighestLevel)
+        {
+            List<DungeonTreasureChoice> ListLeft = new List<DungeonTreasureChoice>(ListChoice);
             string Treasure = string.Empty;
             while (Treasure.Length == 0 && ListLeft.Count > 0)
             {
-                Kinds Kind = ListLeft[Dice.Next(ListLeft.Count)];
-                ListLeft.Remove(Kind);
-                Treasure = ChooseFrom(ArrayKindFolders[Convert.ToInt32(Kind)], LowestLevel, HighestLevel);
+                DungeonTreasureChoice ChestTreasure = PickOne(ListLeft);
+                ListLeft.Remove(ChestTreasure);
+                if (ChestTreasure.Gear.Length > 0)
+                {
+                    Treasure = GetTreasure(ChestTreasure.Gear);
+                }
+                else
+                {
+                    Treasure = ChooseFrom(ArrayKindFolders[Convert.ToInt32(ChestTreasure.Kind)], LowestLevel, HighestLevel);
+                }
             }
 
             return Treasure;
+        }
+
+        DungeonTreasureChoice PickOne(List<DungeonTreasureChoice> ListChoice)
+        {
+            DungeonTreasureChoice PickedTreasure = ListChoice[0];
+            int TotalChance = 0;
+            foreach (DungeonTreasureChoice ChestTreasure in ListChoice)
+            {
+                // Each one takes the place of those before it for its share of the chances so far.
+                TotalChance += ChestTreasure.Chance;
+                if (Dice.Next(TotalChance) < ChestTreasure.Chance)
+                {
+                    PickedTreasure = ChestTreasure;
+                }
+            }
+
+            return PickedTreasure;
         }
 
         void AddRows(GearCatalog.GearKinds Kind)
@@ -180,9 +214,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return string.Empty;
             }
 
-            if (MagicItem.HoldsChosenSpell())
+            return GetTreasure(GearRow);
+        }
+
+        // With a spell in what holds one.
+        string GetTreasure(string GearRow)
+        {
+            GearCatalog.GearKinds Kind;
+            string GearPath;
+            GearCatalog.ReadRow(GearRow, out Kind, out GearPath);
+            if (Kind != GearCatalog.GearKinds.Item)
             {
-                return GearRow + SpellSeparator + ChooseSpell(MagicItem);
+                return GearRow;
+            }
+
+            Item HoldingItem = new Item(GearPath, null);
+            if (HoldingItem.HoldsChosenSpell())
+            {
+                return GearRow + SpellSeparator + ChooseSpell(HoldingItem);
             }
 
             return GearRow;

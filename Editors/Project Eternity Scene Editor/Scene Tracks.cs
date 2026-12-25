@@ -32,10 +32,11 @@ namespace ProjectEternity.Editors.SceneEditor
             ListSceneTrack.Add(new SceneWorkbenchTrack("Videos", TrackScene.ListVideo, typeof(SceneVideo), Color.SteelBlue, string.Empty));
             AddStageObjectTracks(ListSceneTrack, Scene, TrackScene, WholeScene);
             AddCameraTracks(ListSceneTrack, Scene, TrackScene);
-            ListSceneTrack.Add(new SceneWorkbenchTrack("Lighting", TrackScene.ListLight, typeof(SceneLight), Color.Khaki, string.Empty));
+            ListSceneTrack.Add(new SceneWorkbenchTrack("Lighting", TrackScene.ListLight, typeof(SceneLight), Color.Khaki, nameof(SceneLight.BlendFrames)));
             ListSceneTrack.Add(new SceneWorkbenchTrack("Point lights", TrackScene.ListPointLight, typeof(ScenePointLight), Color.Orange, string.Empty));
             ListSceneTrack.Add(new SceneWorkbenchTrack("Fades", TrackScene.ListFade, typeof(SceneFade), Color.Gainsboro, nameof(SceneFade.Duration)));
             ListSceneTrack.Add(CreateColorTrack(TrackScene));
+            ListSceneTrack.Add(CreateFilmTrack(TrackScene));
             ListSceneTrack.Add(new SceneWorkbenchTrack("Camera shake", TrackScene.ListShake, typeof(SceneShake), Color.Salmon, nameof(SceneShake.Duration)));
             ListSceneTrack.Add(new SceneWorkbenchTrack("Light dimming", TrackScene.ListLightingTransition, typeof(SceneLightingTransition), Color.Khaki, nameof(SceneLightingTransition.Duration)));
             ListSceneTrack.Add(new SceneWorkbenchTrack("Signal waits", TrackScene.ListSignalWait, typeof(SceneSignalWait), Color.Cyan, string.Empty));
@@ -53,6 +54,7 @@ namespace ProjectEternity.Editors.SceneEditor
             ListPageTrack.Add(new SceneWorkbenchTrack("Camera changes", PageMotion.ListCameraCut, typeof(SceneCameraCut), Color.SkyBlue, nameof(SceneCameraCut.DissolveFrames)));
             ListPageTrack.Add(new SceneWorkbenchTrack("Audio", PageMotion.ListAudio, typeof(SceneAudio), Color.LightGreen, nameof(SceneAudio.Duration)));
             ListPageTrack.Add(CreateColorTrack(PageMotion));
+            ListPageTrack.Add(CreateFilmTrack(PageMotion));
             HashSet<string> SetStageModelName = SceneNames.GetStageModelNames(Scene);
             SortedSet<string> SetStageObjectName = SceneNames.GetStageObjectNames(Scene);
             SetStageObjectName.UnionWith(SetStageModelName);
@@ -65,7 +67,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 {
                     AddAttachmentTrack(ListPageTrack, PageMotion, StageObjectName);
                     AddModelClipTrack(ListPageTrack, PageMotion, StageObjectName);
-                    AddFaceTracks(ListPageTrack, PageMotion, StageObjectName);
+                    AddFaceTracks(ListPageTrack, Scene, PageMotion, StageObjectName);
                 }
             }
 
@@ -111,7 +113,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 ListSceneTrack.Add(new SceneWorkbenchTrack("Opacity", TrackScene.ListOpacity, typeof(SceneOpacity), Color.MediumVioletRed, string.Empty, Group, ObjectGroupName, nameof(SceneOpacity.ObjectName)));
                 if (SetStageModelName.Contains(ObjectGroupName))
                 {
-                    AddFaceTracks(ListSceneTrack, TrackScene, ObjectGroupName);
+                    AddFaceTracks(ListSceneTrack, Scene, TrackScene, ObjectGroupName);
                     if (WholeScene)
                     {
                         ListSceneTrack.Add(new SceneWorkbenchTrack("Mouth textures", Scene.ListMouthTexture, typeof(SceneMouthTexture), Color.Pink, string.Empty, Group, ObjectGroupName, nameof(SceneMouthTexture.ModelName)));
@@ -146,9 +148,16 @@ namespace ProjectEternity.Editors.SceneEditor
             ListTrack.Add(new SceneWorkbenchTrack("Gestures", TrackScene.ListGesture, typeof(SceneGesture), Color.Khaki, nameof(SceneGesture.Duration), Group, ModelName, nameof(SceneGesture.ModelName)));
         }
 
-        private static void AddFaceTracks(List<SceneWorkbenchTrack> ListTrack, CinematicScene TrackScene, string ModelName)
+        private static void AddFaceTracks(List<SceneWorkbenchTrack> ListTrack, CinematicScene Scene, CinematicScene TrackScene, string ModelName)
         {
             const SceneWorkbenchTrack.TrackGroups Group = SceneWorkbenchTrack.TrackGroups.StageObject;
+            ListTrack.Add(new SceneWorkbenchTrack("Faces", TrackScene.ListFace, typeof(SceneFace), Color.Tomato, nameof(SceneFace.BlendFrames), Group, ModelName, nameof(SceneFace.ModelName)));
+            if (SceneNames.HasSpeech(Scene, ModelName))
+            {
+                // The mouth follows a voice by itself: only scenes taken from a game have its sounds written one by one.
+                ListTrack.Add(new SceneWorkbenchTrack("Speech", TrackScene.ListSpeech, typeof(SceneSpeech), Color.LightPink, string.Empty, Group, ModelName, nameof(SceneSpeech.ModelName)));
+            }
+
             ListTrack.Add(new SceneWorkbenchTrack("Textures", TrackScene.ListTexture, typeof(SceneTexture), Color.PaleGreen, string.Empty, Group, ModelName, nameof(SceneTexture.ModelName)));
             ListTrack.Add(new SceneWorkbenchTrack("Mouth", TrackScene.ListMouthKey, typeof(SceneMouthKey), Color.HotPink, string.Empty, Group, ModelName, nameof(SceneMouthKey.ModelName)));
         }
@@ -166,6 +175,11 @@ namespace ProjectEternity.Editors.SceneEditor
                 ListSceneTrack.Add(new SceneWorkbenchTrack("Follow", TrackScene.ListCameraFollow, typeof(SceneCameraFollow), Color.LightGreen, nameof(SceneCameraFollow.BlendFrames), Group, CameraName, nameof(SceneCameraFollow.CameraName)));
                 ListSceneTrack.Add(new SceneWorkbenchTrack("Focus", TrackScene.ListCameraFocus, typeof(SceneCameraFocus), Color.LightSalmon, nameof(SceneCameraFocus.BlendFrames), Group, CameraName, nameof(SceneCameraFocus.CameraName)));
             }
+        }
+
+        private static SceneWorkbenchTrack CreateFilmTrack(CinematicScene TrackScene)
+        {
+            return new SceneWorkbenchTrack("Film", TrackScene.ListFilmLook, typeof(SceneFilmLook), Color.Thistle, nameof(SceneFilmLook.BlendFrames));
         }
 
         private static SceneWorkbenchTrack CreateColorTrack(CinematicScene TrackScene)

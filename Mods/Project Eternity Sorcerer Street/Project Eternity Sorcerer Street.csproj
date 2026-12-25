@@ -163,6 +163,8 @@
     <Compile Include="Acion Panels\Player\Land Info.cs" />
     <Compile Include="Acion Panels\Player\Move\Choose Direction.cs" />
     <Compile Include="AI\AI Movement Forecast.cs" />
+    <Compile Include="AI\AI Route.cs" />
+    <Compile Include="AI\AI Route Choice.cs" />
     <Compile Include="Acion Panels\Player\Creature Summon.cs" />
     <Compile Include="Acion Panels\Player\Confirm Creature Summon Battle.cs" />
     <Compile Include="Acion Panels\Player\Command Selection Phase.cs" />
@@ -446,6 +448,7 @@
     <Compile Include="Terrain\Card Shop Terrain.cs" />
     <Compile Include="Terrain\Path Switch Exits.cs" />
     <Compile Include="Terrain\Path Switches.cs" />
+    <Compile Include="Terrain\Square Roads.cs" />
     <Compile Include="Terrain\Path Switch Terrain.cs" />
     <Compile Include="Terrain\Magic Trap Terrain.cs" />
     <Compile Include="Terrain\Spell Circle Stock.cs" />

@@ -10,7 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // A world without a rules file plays with the printed rules, which are the values new rules start with.
     public sealed class WorldRules
     {
-        public const string FolderPath = "Content/Life Sim/Rules/";
+        public const string ContentFolderPath = "Content/Life Sim/";
+        public const string FolderPath = ContentFolderPath + "Rules/";
         public const string FileExtension = ".perules";
 
         private string _Name;
@@ -27,8 +28,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int _GreaterLegendarySpecializationDamage = 8;
         private bool _ItemsUseCharacterDC = false;
         private int _BonusWeaponChance = 100;
+        private int _LightArmorDexterityBonus = 0;
+        private string _ReactionLossConditions = "";
+        private string _ResistedIncapacitationCondition = "";
+        private int _ResistedIncapacitationValue = 1;
+        private string _SpellRankName = "rank";
+        private string _CantripName = "Cantrip";
+        private readonly AttributeNames _AttributeNames;
         // The traits of weapons that do nothing, such as the striking runes when every character gains their dice.
         public readonly List<string> ListIgnoredWeaponTraitPath;
+        // The folders under World Rules whose feats and spells the world offers.
+        public readonly List<string> ListContentFolder;
+        // The feats, spells and traits the world reads from other files, such as its own version of a printed feat.
+        public readonly List<ContentReplacement> ListContentReplacement;
         // What every character gains, each from a level on. There is no last level.
         public readonly List<LevelGain> ListLevelGain;
 
@@ -36,7 +48,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             _Name = string.Empty;
             _Description = string.Empty;
+            _AttributeNames = new AttributeNames();
             ListIgnoredWeaponTraitPath = new List<string>();
+            ListContentFolder = new List<string>();
+            ListContentReplacement = new List<ContentReplacement>();
             ListLevelGain = new List<LevelGain>();
         }
 
@@ -63,6 +78,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             _ItemsUseCharacterDC = BR.ReadBoolean();
             _BonusWeaponChance = BR.ReadInt32();
+            _LightArmorDexterityBonus = BR.ReadInt32();
+
+            _ReactionLossConditions = BR.ReadString();
+            _ResistedIncapacitationCondition = BR.ReadString();
+            _ResistedIncapacitationValue = BR.ReadInt32();
+
+            _SpellRankName = BR.ReadString();
+            _CantripName = BR.ReadString();
+            _AttributeNames.Read(BR);
 
             int IgnoredTraitCount = BR.ReadInt32();
             for (int T = 0; T < IgnoredTraitCount; T++)
@@ -70,11 +94,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListIgnoredWeaponTraitPath.Add(BR.ReadString());
             }
 
-            int LevelGainCount = BR.ReadInt32();
-            for (int G = 0; G < LevelGainCount; G++)
+            int ContentFolderCount = BR.ReadInt32();
+            for (int F = 0; F < ContentFolderCount; F++)
             {
-                ListLevelGain.Add(new LevelGain(BR));
+                ListContentFolder.Add(BR.ReadString());
             }
+
+            int ContentReplacementCount = BR.ReadInt32();
+            for (int C = 0; C < ContentReplacementCount; C++)
+            {
+                ListContentReplacement.Add(new ContentReplacement(BR));
+            }
+
+            LevelGain.ReadList(BR, ListLevelGain);
         }
 
         public void Write(BinaryWriter BW)
@@ -96,6 +128,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             BW.Write(_ItemsUseCharacterDC);
             BW.Write(_BonusWeaponChance);
+            BW.Write(_LightArmorDexterityBonus);
+
+            BW.Write(_ReactionLossConditions);
+            BW.Write(_ResistedIncapacitationCondition);
+            BW.Write(_ResistedIncapacitationValue);
+
+            BW.Write(_SpellRankName);
+            BW.Write(_CantripName);
+            _AttributeNames.Write(BW);
 
             BW.Write(ListIgnoredWeaponTraitPath.Count);
             foreach (string IgnoredTraitPath in ListIgnoredWeaponTraitPath)
@@ -103,11 +144,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BW.Write(IgnoredTraitPath);
             }
 
-            BW.Write(ListLevelGain.Count);
-            foreach (LevelGain ActiveGain in ListLevelGain)
+            BW.Write(ListContentFolder.Count);
+            foreach (string ContentFolder in ListContentFolder)
             {
-                ActiveGain.Write(BW);
+                BW.Write(ContentFolder);
             }
+
+            BW.Write(ListContentReplacement.Count);
+            foreach (ContentReplacement ActiveReplacement in ListContentReplacement)
+            {
+                ActiveReplacement.Write(BW);
+            }
+
+            LevelGain.WriteList(BW, ListLevelGain);
         }
 
         public int GetRankBonus(Proficiency.ProficiencyRanks Rank)
@@ -161,6 +210,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return 0;
+        }
+
+        // The file a feat, a spell or a trait is read from: its own, or the one that takes its place in this world.
+        public string GetReadPath(string ContentPath)
+        {
+            foreach (ContentReplacement ActiveReplacement in ListContentReplacement)
+            {
+                if (string.Equals(ActiveReplacement.PrintedPath, ContentPath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                {
+                    return ActiveReplacement.ReplacementPath;
+                }
+            }
+
+            return ContentPath;
+        }
+
+        public bool Replaces(string ContentPath)
+        {
+            return GetReadPath(ContentPath) != ContentPath;
+        }
+
+        // Whether a creature with the condition has no reaction, however many actions the condition leaves it.
+        public bool StopsReactions(string ConditionName)
+        {
+            return BattleCondition.Listed(_ReactionLossConditions, ConditionName);
+        }
+
+        public string GetSpellRankText(int Rank)
+        {
+            return _SpellRankName + " " + Rank;
         }
 
         public bool IgnoresWeaponTrait(string TraitPath)
@@ -387,6 +466,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Items")]
+        [Description("What light armor adds to the most Dexterity it lets its wearer add to the Armor Class.")]
+        [DefaultValue(0)]
+        public int LightArmorDexterityBonus
+        {
+            get
+            {
+                return _LightArmorDexterityBonus;
+            }
+
+            set
+            {
+                _LightArmorDexterityBonus = value;
+            }
+        }
+
+        [Category("Items")]
         [Description("How many times out of 100 a chest can hold a weapon with a bonus of its own, such as a +1 weapon. 100 for the usual treasure, 0 for never.")]
         [DefaultValue(100)]
         public int BonusWeaponChance
@@ -399,6 +494,96 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _BonusWeaponChance = value;
+            }
+        }
+
+        [Category("Conditions")]
+        [Description("Conditions separated by commas that leave a creature without reactions until they end, such as Stunned.")]
+        [DefaultValue("")]
+        public string ReactionLossConditions
+        {
+            get
+            {
+                return _ReactionLossConditions;
+            }
+
+            set
+            {
+                _ReactionLossConditions = value;
+            }
+        }
+
+        [Category("Conditions")]
+        [Description("The condition an incapacitation spell leaves for 1 round on a creature whose level is too high for it and that resisted it, such as Stupefied. Empty for none.")]
+        [DefaultValue("")]
+        public string ResistedIncapacitationCondition
+        {
+            get
+            {
+                return _ResistedIncapacitationCondition;
+            }
+
+            set
+            {
+                _ResistedIncapacitationCondition = value;
+            }
+        }
+
+        [Category("Conditions")]
+        [Description("The value of the condition a resisted incapacitation spell leaves.")]
+        [DefaultValue(1)]
+        public int ResistedIncapacitationValue
+        {
+            get
+            {
+                return _ResistedIncapacitationValue;
+            }
+
+            set
+            {
+                _ResistedIncapacitationValue = value;
+            }
+        }
+
+        [Category("Names")]
+        [Description("What the rank of a spell is called, such as level.")]
+        [DefaultValue("rank")]
+        public string SpellRankName
+        {
+            get
+            {
+                return _SpellRankName;
+            }
+
+            set
+            {
+                _SpellRankName = value;
+            }
+        }
+
+        [Category("Names")]
+        [Description("What a cantrip is called, such as Level 0.")]
+        [DefaultValue("Cantrip")]
+        public string CantripName
+        {
+            get
+            {
+                return _CantripName;
+            }
+
+            set
+            {
+                _CantripName = value;
+            }
+        }
+
+        [Category("Names")]
+        [Description("What the attributes are called, such as Agility for Dexterity.")]
+        public AttributeNames AttributeNames
+        {
+            get
+            {
+                return _AttributeNames;
             }
         }
 

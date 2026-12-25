@@ -135,7 +135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Difficulty")]
-        [Description("What the DC the check is against comes from: Perception, or a save by its name, such as Will.")]
+        [Description("What the DC the check is against comes from: Perception, a save by its name, such as Will, or Level for the standard DC of the level of the foe.")]
         [DefaultValue("Will")]
         public string Defense
         {

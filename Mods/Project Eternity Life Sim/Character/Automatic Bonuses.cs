@@ -7,6 +7,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class AutomaticBonuses
     {
         public enum Statistics { AttackRolls, WeaponDice, ArmorClass, SavingThrows, Fortitude, Reflex, Will, Perception, SpellAttackRolls, SpellDC, ClassDC }
+        public enum PermanentStatistics : byte { ArmorClass, SavingThrows, Perception, SpellAttackRolls, SpellDC }
 
         public int AttackBonus;
         // How many damage dice its weapons and unarmed attacks have at least, 0 for those of the weapon.
@@ -14,10 +15,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int ArmorClassBonus;
         public int ClassDCBonus;
         private readonly Dictionary<string, int> DicBonusByProficiencyPath;
+        // Bonuses over the ones above, which all add up.
+        private int PermanentArmorClassBonus;
+        private readonly Dictionary<string, int> DicPermanentBonusByProficiencyPath;
 
         public AutomaticBonuses()
         {
             DicBonusByProficiencyPath = new Dictionary<string, int>(StringComparer.Ordinal);
+            DicPermanentBonusByProficiencyPath = new Dictionary<string, int>(StringComparer.Ordinal);
         }
 
         public void Clear()
@@ -27,6 +32,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ArmorClassBonus = 0;
             ClassDCBonus = 0;
             DicBonusByProficiencyPath.Clear();
+            PermanentArmorClassBonus = 0;
+            DicPermanentBonusByProficiencyPath.Clear();
         }
 
         public void Raise(Statistics Statistic, int Amount)
@@ -83,14 +90,56 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void RaiseProficiency(string ProficiencyPath, int Amount)
         {
-            DicBonusByProficiencyPath[ProficiencyPath] = Math.Max(GetProficiencyBonus(ProficiencyPath), Amount);
+            DicBonusByProficiencyPath.TryGetValue(ProficiencyPath, out int RaisedBonus);
+            DicBonusByProficiencyPath[ProficiencyPath] = Math.Max(RaisedBonus, Amount);
         }
 
         // The bonus to the checks and DCs of a proficiency, such as a skill or a save.
         public int GetProficiencyBonus(string ProficiencyPath)
         {
             DicBonusByProficiencyPath.TryGetValue(ProficiencyPath, out int Bonus);
-            return Bonus;
+            DicPermanentBonusByProficiencyPath.TryGetValue(ProficiencyPath, out int PermanentBonus);
+            return Bonus + PermanentBonus;
+        }
+
+        public int GetArmorClassBonus()
+        {
+            return ArmorClassBonus + PermanentArmorClassBonus;
+        }
+
+        // A bonus over all the others, as that of an iconic trait.
+        public void Add(PermanentStatistics Statistic, int Amount)
+        {
+            switch (Statistic)
+            {
+                case PermanentStatistics.ArmorClass:
+                    PermanentArmorClassBonus += Amount;
+                    break;
+
+                case PermanentStatistics.SavingThrows:
+                    AddToProficiency("Fortitude", Amount);
+                    AddToProficiency("Reflex", Amount);
+                    AddToProficiency("Will", Amount);
+                    break;
+
+                case PermanentStatistics.Perception:
+                    AddToProficiency("Perception", Amount);
+                    break;
+
+                case PermanentStatistics.SpellAttackRolls:
+                    AddToProficiency("Spell Attack", Amount);
+                    break;
+
+                case PermanentStatistics.SpellDC:
+                    AddToProficiency("Spell DC", Amount);
+                    break;
+            }
+        }
+
+        private void AddToProficiency(string ProficiencyPath, int Amount)
+        {
+            DicPermanentBonusByProficiencyPath.TryGetValue(ProficiencyPath, out int PermanentBonus);
+            DicPermanentBonusByProficiencyPath[ProficiencyPath] = PermanentBonus + Amount;
         }
 
         public void CopyFrom(AutomaticBonuses Source)
@@ -103,6 +152,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (KeyValuePair<string, int> SourceBonus in Source.DicBonusByProficiencyPath)
             {
                 DicBonusByProficiencyPath.Add(SourceBonus.Key, SourceBonus.Value);
+            }
+
+            PermanentArmorClassBonus = Source.PermanentArmorClassBonus;
+            DicPermanentBonusByProficiencyPath.Clear();
+            foreach (KeyValuePair<string, int> SourcePermanentBonus in Source.DicPermanentBonusByProficiencyPath)
+            {
+                DicPermanentBonusByProficiencyPath.Add(SourcePermanentBonus.Key, SourcePermanentBonus.Value);
             }
         }
     }

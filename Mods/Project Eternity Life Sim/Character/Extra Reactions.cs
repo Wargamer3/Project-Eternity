@@ -13,6 +13,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The reactions the one gained in the turn of a foe can be used for. Empty for a character that gains none.
         private readonly List<string> ListFoeTurnReaction;
         private bool HasFoeTurnReaction;
+        // The reactions one more reaction can be used for, once, as after a moment spent to get ready. Empty for a character that has none.
+        private readonly List<string> ListSharedReaction;
+        private bool HadSharedReaction;
+        private bool HasSharedReaction;
 
         public ExtraReactions()
         {
@@ -20,6 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListGrantedBeforeRefresh = new List<string>();
             ListLeft = new List<string>();
             ListFoeTurnReaction = new List<string>();
+            ListSharedReaction = new List<string>();
         }
 
         public void BeginRefresh()
@@ -28,6 +33,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListGrantedBeforeRefresh.AddRange(ListGranted);
             ListGranted.Clear();
             ListFoeTurnReaction.Clear();
+            HadSharedReaction = ListSharedReaction.Count > 0;
+            ListSharedReaction.Clear();
+        }
+
+        // One more reaction, for any one of those granted this way.
+        public void GrantShared(string ReactionName)
+        {
+            if (!ListSharedReaction.Contains(ReactionName))
+            {
+                ListSharedReaction.Add(ReactionName);
+            }
         }
 
         // The reaction gained at the start of the turn of each foe can be used for this one, among others.
@@ -56,6 +72,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // An extra reaction the character just gained can be used at once, and one it lost is gone.
         public void EndRefresh()
         {
+            if (ListSharedReaction.Count == 0)
+            {
+                HasSharedReaction = false;
+            }
+            else if (!HadSharedReaction)
+            {
+                HasSharedReaction = true;
+            }
+
             foreach (string GainedReaction in ListGranted)
             {
                 if (!ListGrantedBeforeRefresh.Contains(GainedReaction))
@@ -86,12 +111,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void LoseAll()
         {
             ListLeft.Clear();
+            HasSharedReaction = false;
             HasFoeTurnReaction = false;
         }
 
         public bool HasLeft(string ReactionName)
         {
-            return ListLeft.Contains(ReactionName) || CanUseInFoeTurn(ReactionName);
+            return ListLeft.Contains(ReactionName) || CanUseInFoeTurn(ReactionName) || CanUseShared(ReactionName);
         }
 
         // True when the character had an extra reaction left for the one named. The one that is lost with the turn goes first.
@@ -103,7 +129,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            return ListLeft.Remove(ReactionName);
+            if (ListLeft.Remove(ReactionName))
+            {
+                return true;
+            }
+
+            if (CanUseShared(ReactionName))
+            {
+                HasSharedReaction = false;
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool CanUseShared(string ReactionName)
+        {
+            return HasSharedReaction && ListSharedReaction.Contains(ReactionName);
         }
 
         private bool CanUseInFoeTurn(string ReactionName)

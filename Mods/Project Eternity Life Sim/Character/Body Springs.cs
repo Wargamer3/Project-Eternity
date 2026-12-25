@@ -25,12 +25,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const string Chest = "\u80F8";
         const string ChestAdjust = "\u304A\u3063\u3071\u3044";
 
+        // A cloak, or a long ribbon: its weight wins over the pose it was made in, so it hangs straight down whatever way the back leans.
+        const string Cloak = "Cloak_";
+
         static readonly Regex Skirt;
         static readonly Regex UpperCloth;
 
         public Microsoft.Xna.Framework.Matrix World = Microsoft.Xna.Framework.Matrix.Identity;
         public float Seconds;
         public string SourcePath;
+        // How hard the air pushes back what hangs when the body moves, for each unit of speed. 0 leaves the air still, so the cloth only follows the body.
+        public float AirDrag;
+        // The fastest the air is felt, in world units per second: about the speed of a run, so that a long fall does not turn the cloth over.
+        const float FastestAir = 7f * 32f;
+        // The share of the change of speed the air takes up each second, so that a step or a stop does not jerk the cloth.
+        const float AirFollow = 5f;
+        Vector3 AirSpeed;
 
         bool Built;
         bool HasLastWorld;
@@ -51,6 +61,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int FurnitureContactCount { get; private set; }
         int[] ParentOf;
         bool[] Posed;
+        // Where the last step left each bone it moved, in the model. A collider on such a bone goes with the cloth, so that what lies over the cloth stays over it.
+        Matrix4x4[] ArrayMovedModel;
+        bool[] ArrayMoved;
 
         public int BodyColliderCount
         {
@@ -77,6 +90,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListNearbyStructures = new List<Structure>();
             ParentOf = Array.Empty<int>();
             Posed = Array.Empty<bool>();
+            ArrayMovedModel = Array.Empty<Matrix4x4>();
+            ArrayMoved = Array.Empty<bool>();
         }
 
 
@@ -216,6 +231,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Apply(Armature);
         }
 
+        // Follows the speed of the body, before CarryWithTheBody forgets where it was.
+        void FeelTheAir(Matrix4x4 WorldMatrix, float StepSeconds)
+        {
+            if (AirDrag <= 0f || !HasLastWorld || StepSeconds <= 0.000001f)
+            {
+                return;
+            }
+
+            Vector3 Moved = WorldMatrix.Translation - LastWorld.Translation;
+            if (Moved.Length() > SnapDistance)
+            {
+                // The body was put somewhere else: it did not cross the air between the two places.
+                return;
+            }
+
+            Vector3 Speed = Moved / StepSeconds;
+            if (Speed.Length() > FastestAir)
+            {
+                Speed = Vector3.Normalize(Speed) * FastestAir;
+            }
+
+            AirSpeed = Vector3.Lerp(AirSpeed, Speed, Math.Min(1f, StepSeconds * AirFollow));
+        }
+
         void CarryWithTheBody(Matrix4x4 WorldMatrix)
         {
             if (!HasLastWorld || !Matrix4x4.Invert(LastWorld, out Matrix4x4 InverseLast))
@@ -258,6 +297,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<int>[] ArrayChildren = new List<int>[Count];
             ParentOf = new int[Count];
             Posed = new bool[Count];
+            ArrayMovedModel = new Matrix4x4[Count];
+            ArrayMoved = new bool[Count];
             for (int N = 0; N < Count; N++)
             {
                 DicIndexOf[ListNodes[N]] = N;
@@ -354,6 +395,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 StepSeconds = MaxStep;
             }
 
+            FeelTheAir(WorldMatrix, StepSeconds);
             CarryWithTheBody(WorldMatrix);
 
             IReadOnlyList<NodeInstance> ListNodes = Armature.LogicalNodes;
@@ -388,6 +430,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         {
                             Strand.Current[B] = Strand.WorldPose[B];
                             Strand.Previous[B] = Strand.WorldPose[B];
+                            ArrayMoved[Strand.Bones[B]] = false;
                         }
 
                         Strand.LastAnchor = Anchor;
@@ -402,7 +445,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 for (int B = 0; B < Strand.Bones.Length; B++)
                 {
                     Vector3 Offset = Strand.WorldPose[B] - Strand.Current[B];
-                    Vector3 Accel = new Vector3(0f, -Strand.Gravity, 0f) + Offset * Strand.Stiffness;
+                    Vector3 Accel = new Vector3(0f, -Strand.Gravity, 0f) + Offset * Strand.Stiffness - AirSpeed * AirDrag;
                     Vector3 Next = Strand.Current[B] + (Strand.Current[B] - Strand.Previous[B]) * Strand.Damping + Accel * StepScale;
                     Strand.Previous[B] = Strand.Current[B];
                     Strand.Current[B] = Next;
@@ -515,6 +558,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Armature.SetModelMatrix(Name, PosedMatrix);
                     Posed[Node] = true;
+                    ArrayMovedModel[Node] = PosedMatrix;
+                    ArrayMoved[Node] = true;
                 }
 
                 PreviousModel = Strand.ModelPose[B];
@@ -586,7 +631,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (Name.EndsWith(WeightTip, StringComparison.Ordinal) || Skirt.IsMatch(Name) || UpperCloth.IsMatch(Name) || Name.StartsWith("Cape_", StringComparison.Ordinal))
+            if (Name.EndsWith(WeightTip, StringComparison.Ordinal) || Skirt.IsMatch(Name) || UpperCloth.IsMatch(Name) || Name.StartsWith("Cape_", StringComparison.Ordinal)
+                || Name.StartsWith(Cloak, StringComparison.Ordinal))
             {
                 return true;
             }
@@ -601,6 +647,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Stiffness = 90f;
                 Damping = 0.82f;
                 Gravity = 30f;
+            }
+            else if (Name.StartsWith(Cloak, StringComparison.Ordinal))
+            {
+                Stiffness = 6f;
+                Damping = 0.92f;
+                Gravity = 300f;
             }
             else if (Name.Contains(Chest))
             {
@@ -856,6 +908,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Collider Shape = Colliders[C];
                 Matrix4x4 Bone = Nodes[Shape.Bone].ModelMatrix;
+                if (ArrayMoved[Shape.Bone])
+                {
+                    Bone = ArrayMovedModel[Shape.Bone];
+                }
                 float Scale = ScaleOf(Bone) * ScaleOf(WorldMatrix);
                 Vector3 Center = Vector3.Transform(Vector3.Transform(Shape.Center, Bone), WorldMatrix);
                 WorldCollider Placed = new WorldCollider
@@ -948,11 +1004,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     bool Moved = false;
                     for (int I = 0; I < Obstacles.Length; I++)
                     {
-                        WorldCollider Obstacle = Obstacles[I];
-                        if (Obstacle.Bone == Bone || !Hits(Proxy, Obstacle))
+                        // Most colliders have nothing to do with this one, so they are left out before they are copied.
+                        if (Obstacles[I].Bone == Bone || !Hits(Proxy.Group, Proxy.Mask, Obstacles[I].Group, Obstacles[I].Mask))
                         {
                             continue;
                         }
+                        WorldCollider Obstacle = Obstacles[I];
                         Vector3 Delta = Separate(Sim, PoseCenter, Proxy.Kind, Orient, Half, Radius, ReachAlong, Axis, Obstacle, Proxy.ProjectInside);
                         if (Delta.LengthSquared() <= 0.00000001f)
                         {
@@ -981,11 +1038,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static bool Hits(Collider Proxy, WorldCollider Obstacle)
+        static bool Hits(byte ProxyGroup, ushort ProxyMask, byte ObstacleGroup, ushort ObstacleMask)
         {
-            int ProxyBit = 1 << (Proxy.Group & 15);
-            int ObstacleBit = 1 << (Obstacle.Group & 15);
-            return (Proxy.Mask & ObstacleBit) == 0 && (Obstacle.Mask & ProxyBit) == 0;
+            int ProxyBit = 1 << (ProxyGroup & 15);
+            int ObstacleBit = 1 << (ObstacleGroup & 15);
+            return (ProxyMask & ObstacleBit) == 0 && (ObstacleMask & ProxyBit) == 0;
         }
 
         static Vector3 Separate(Vector3 Sim, Vector3 PoseCenter, byte Kind, Quaternion Orient, Vector3 Half, float Radius, float ReachAlong, Vector3 Axis, WorldCollider Obstacle, bool ProjectInside)

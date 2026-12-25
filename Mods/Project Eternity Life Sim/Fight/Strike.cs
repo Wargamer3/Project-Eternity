@@ -172,7 +172,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // Outside its own turn the spell user rolls as if it had made no Strike yet, and the Strike does not count as one.
             int PreviousStrikeCount = SpellUser.Combat.StrikesThisTurn;
-            bool OnOwnTurn = Field.Acting == SpellUser;
+            bool OnOwnTurn = Field.IsActing(SpellUser);
             if (!OnOwnTurn)
             {
                 SpellUser.Combat.StrikesThisTurn = 0;
@@ -229,6 +229,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListFlatDamage;
+        }
+
+        // The damage a hit with the weapon would deal, its dice included, by type.
+        public List<DamagePacket> GetHitDamage(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack)
+        {
+            StrikeRoll Roll = PrepareHitRoll(Attacker, Target, Attack);
+            DamagePacket WeaponDamage = new DamagePacket();
+            WeaponDamage.Type = Roll.DamageType;
+            WeaponDamage.Count = Roll.DiceCount;
+            WeaponDamage.Faces = Roll.DiceFaces;
+            WeaponDamage.Flat = Roll.FlatBonus + Roll.DamageAbility + Roll.ExtraDamage + Roll.WeaponSpecializationDamage + Roll.CircumstanceDamageBonus + Roll.StatusDamageBonus;
+            List<DamagePacket> ListHitDamage = new List<DamagePacket>();
+            ListHitDamage.Add(WeaponDamage);
+            foreach (DamagePacket AddedDamage in Roll.Packets)
+            {
+                if (AddedDamage.When == "Hit")
+                {
+                    ListHitDamage.Add(AddedDamage);
+                }
+            }
+
+            return ListHitDamage;
         }
 
         // True when the target is off-guard to an attacker it can't see.
@@ -383,6 +405,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             TargetDamage.AddDamageTraits(ListDamageTrait);
+            TargetDamage.AddWeaknesses(Roll.DicWeaknessDamageByName);
             TargetDamage.Add(StrikeIndex, WeaponDamageType, FightRoll.GetWeakestDefenseType(Context.Target, Roll), WeaponDamage, PrecisionDamage, Roll.GetMaterials(),
                 Roll.GetResistanceBypass(WeaponDamageType));
             if (Context.AugmentedDamage != null)
@@ -471,9 +494,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (ExtraDamage.When == "Hit" || (ExtraDamage.When == "Critical" && Degree == StrikeDegree.CriticalSuccess))
                 {
+                    bool DoublesExtraDamage = ExtraDamage.When == "Hit" && DoublesDamage && !ExtraDamage.IsWeakness;
                     Context.ListExtraDamage.Add(ExtraDamage);
-                    Context.ListExtraAmount.Add(FightRoll.PacketAmount(ExtraDamage, DieFace, ExtraDamage.When == "Hit" && DoublesDamage, Context.Roll.ListDamageDetail,
-                        Context.Roll.SharedDice));
+                    Context.ListExtraAmount.Add(FightRoll.PacketAmount(ExtraDamage, DieFace, DoublesExtraDamage, Context.Roll.ListDamageDetail, Context.Roll.SharedDice));
                 }
             }
         }
@@ -964,6 +987,56 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CreatureAction.Scopes.Part;
         }
 
+        // Whether the attack of a Strike can reach another creature than its target.
+        public static bool ReachesWithAttack(PlayerCharacter Attacker, PlayerCharacter OtherTarget, Weapon Attack, bool IsRanged)
+        {
+            float Distance = CombatFrame.Distance(Attacker, OtherTarget);
+            if (!IsRanged)
+            {
+                return Distance <= OverworldEncounter.GetMeleeReachUnits(Attacker, OtherTarget, Attack);
+            }
+
+            float RangeFeet = Attack.FarRange / PracticeMath.FeetToMeters;
+            if (Attack.WeaponType != Weapon.WeaponTypes.Range)
+            {
+                RangeFeet = WeaponThrow.GetRangeFeet(Attacker, Attack);
+            }
+            else if (Attack.MaximumStrikeRangeFeet > 0f)
+            {
+                return Distance <= PracticeMath.ToUnits(Attack.MaximumStrikeRangeFeet) + .01f;
+            }
+
+            return Distance <= PracticeMath.MaximumRangeUnits(RangeFeet, Attacker.Combat.FarShot);
+        }
+
+        // The attack of a Strike that missed, rolled again against another creature with the same penalties, as one a nimble target steps aside from.
+        public EncounterStrike CreateRedirectedStrike(StrikeContext MissedStrike, PlayerCharacter NewTarget)
+        {
+            StrikeRoll Roll = MissedStrike.Roll;
+            StrikeContext Context = new StrikeContext(MissedStrike.Attacker, NewTarget, MissedStrike.Attack, Roll);
+            Context.IsRedirected = true;
+            Context.Hold = true;
+            Context.SharesProjectile = true;
+            Context.Natural = RandomHelper.Next(20) + 1;
+            Context.DieFace = MissedStrike.DieFace;
+            Context.UseLethalDamage = MissedStrike.UseLethalDamage;
+            Context.Augmentation = MissedStrike.Augmentation;
+            Context.TriggeredByMovement = MissedStrike.TriggeredByMovement;
+            // The penalty of the action is added again with the roll.
+            Context.ExtraAttackPenalty = MissedStrike.ExtraAttackPenalty - Roll.ActionPenalty;
+            Context.Ranged = MissedStrike.Ranged;
+            Context.ReachFeet = MissedStrike.ReachFeet;
+            Context.FixedRangeFeet = MissedStrike.FixedRangeFeet;
+            Context.Distance = CombatFrame.Distance(MissedStrike.Attacker, NewTarget);
+            Context.OnOwnTurn = MissedStrike.OnOwnTurn;
+            Context.ActionScope = CreatureAction.Scopes.Part;
+            Context.StatusPenalty = MissedStrike.StatusPenalty;
+            Context.ListSpellStrikeDamage.AddRange(MissedStrike.ListSpellStrikeDamage);
+            Context.ForcesLethalStrikes = MissedStrike.ForcesLethalStrikes;
+            RedirectStrike(Context, NewTarget);
+            return new EncounterStrike(Field, Context, true, null);
+        }
+
         /// <summary>
         /// Resolves a prepared Strike against another creature, as a target that swapped places with it before the attack: what depends on the target is read again,
         /// its traits and whether it is off-guard. The new creature stands where the target stood.
@@ -1196,7 +1269,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// <summary>Works out the Armor Class of a rolled Strike again once the reactions to its hit raised it, as a repelling field does. The damage roll reads the degree from it.</summary>
         public void ApplyReactionArmor(StrikeContext Context)
         {
-            Context.Armor = GetStrikeArmor(Context, Context.Reactions.GetCircumstanceArmor());
+            // The shape shed under the blow doesn't change whether it lands.
+            if (!Context.Reactions.LowersCriticalHit())
+            {
+                Context.Armor = GetStrikeArmor(Context, Context.Reactions.GetCircumstanceArmor());
+            }
         }
 
         /// <summary>The lowest circumstance bonus to Armor Class a reaction can give the target that would make the degree of the Strike worse. 0 when none would.</summary>

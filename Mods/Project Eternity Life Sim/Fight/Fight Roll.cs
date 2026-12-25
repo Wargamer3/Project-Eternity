@@ -64,8 +64,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static StrikeDegree RollSkillCheckAgainst(PlayerCharacter Creature, PlayerCharacter Opponent, string SkillName, int Natural, int Bonus, int Penalty, int DC, string ActionName)
         {
             int MarkedBonus = Bonus + Creature.ActiveSpells.GetExtraSkillBonusAgainst(SkillName, Opponent);
+            if (Creature.Combat.OffGuardCheckBonus > 0 && Creature.Combat.CombatEncounter != null && Creature.Combat.CombatEncounter.Fight.TargetOffGuard(Creature, Opponent, false))
+            {
+                MarkedBonus += Creature.Combat.OffGuardCheckBonus;
+            }
+
             Creature.Combat.AsksAfterFailedCheck = false;
-            StrikeDegree Degree = FightRoll.RollCheck(Creature, CheckEvent.CheckKinds.Skill, SkillName, Natural, MarkedBonus, Penalty, DC, ActionName);
+            StrikeDegree Degree = FightRoll.RollCheck(Creature, Opponent, CheckEvent.CheckKinds.Skill, SkillName, Natural, MarkedBonus, Penalty, DC, ActionName);
             if (Degree == StrikeDegree.Success && Creature.Combat.ImprovesCheckSuccess)
             {
                 Degree = StrikeDegree.CriticalSuccess;
@@ -545,7 +550,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                AddDamage(DicDamageByType, ActivePacket.Type, PacketAmount(ActivePacket, 0, false) + StatusBonus);
+                AddDamage(DicDamageByType, ActivePacket.Type, PacketAmount(ActivePacket, 0, false) / ActivePacket.Divisor + StatusBonus);
                 StatusBonus = 0;
             }
 
@@ -578,9 +583,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The damage the creature takes once its defenses count (HitDefenses), with the resistances the reactions to the effect give it and ReactionResistance against all
-        // damage, as a reaction's against an area. The reactions record what each type left and which defenses counted, and keep what their resistance prevented.
-        public static int ApplyDamageDefenses(PlayerCharacter Target, Dictionary<string, int> DicDamageByType, StrikeRoll Roll, DamageReactions Reactions, int ReactionResistance)
+        private static HitDefenses CreateDefenses(PlayerCharacter Target, Dictionary<string, int> DicDamageByType, StrikeRoll Roll, DamageReactions Reactions, int ReactionResistance)
         {
             HitDefenses Defenses = new HitDefenses(Target, Roll.GetDamageTraits());
             Defenses.AddResistance(DamageTypeGroups.All, ReactionResistance);
@@ -592,6 +595,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Defenses.Apply();
+            return Defenses;
+        }
+
+        // What a spell deals the creature struck by the Strike that delivered it: what both deal together against its defenses, less what the Strike dealt.
+        private static int ApplyCombinedDefenses(PlayerCharacter Target, Dictionary<string, int> DicDamageByType, StrikeRoll Roll, DamageReactions Reactions, int ReactionResistance)
+        {
+            Dictionary<string, int> DicStrikeDamageByType = Roll.SpellOutcome.DicCombinedDamageByType;
+            Dictionary<string, int> DicCombinedDamageByType = new Dictionary<string, int>(DicStrikeDamageByType);
+            foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
+            {
+                AddDamage(DicCombinedDamageByType, ActiveDamage.Key, ActiveDamage.Value);
+            }
+
+            HitDefenses StrikeDefenses = CreateDefenses(Target, DicStrikeDamageByType, Roll, new DamageReactions(), 0);
+            HitDefenses CombinedDefenses = CreateDefenses(Target, DicCombinedDamageByType, Roll, Reactions, ReactionResistance);
+            foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
+            {
+                int AddedDamage = Math.Max(0, CombinedDefenses.GetDamage(ActiveDamage.Key) - StrikeDefenses.GetDamage(ActiveDamage.Key));
+                Reactions.RecordResistedDamage(Target, ActiveDamage.Key, ActiveDamage.Value, AddedDamage);
+            }
+
+            CombinedDefenses.RemoveCounted(StrikeDefenses);
+            Reactions.RecordDefenses(Target, CombinedDefenses);
+            return Math.Max(0, CombinedDefenses.GetTotalDamage() - StrikeDefenses.GetTotalDamage());
+        }
+
+        // The damage the creature takes once its defenses count (HitDefenses), with the resistances the reactions to the effect give it and ReactionResistance against all
+        // damage, as a reaction's against an area. The reactions record what each type left and which defenses counted, and keep what their resistance prevented.
+        public static int ApplyDamageDefenses(PlayerCharacter Target, Dictionary<string, int> DicDamageByType, StrikeRoll Roll, DamageReactions Reactions, int ReactionResistance)
+        {
+            if (Roll.SpellOutcome.CombinedCreature == Target)
+            {
+                return ApplyCombinedDefenses(Target, DicDamageByType, Roll, Reactions, ReactionResistance);
+            }
+
+            HitDefenses Defenses = CreateDefenses(Target, DicDamageByType, Roll, Reactions, ReactionResistance);
             foreach (KeyValuePair<string, int> ActiveDamage in DicDamageByType)
             {
                 Reactions.RecordResistedDamage(Target, ActiveDamage.Key, ActiveDamage.Value, Defenses.GetDamage(ActiveDamage.Key));
@@ -1224,11 +1263,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static StrikeDegree RollCheck(PlayerCharacter Creature, CheckEvent.CheckKinds Kind, string SkillName, int Natural, int Bonus, int Penalty, int DC)
         {
-            return RollCheck(Creature, Kind, SkillName, Natural, Bonus, Penalty, DC, string.Empty);
+            return RollCheck(Creature, null, Kind, SkillName, Natural, Bonus, Penalty, DC, string.Empty);
         }
 
-        // ActionName: the action the check is for when it is one against a creature, as Trip (CheckEvent).
-        public static StrikeDegree RollCheck(PlayerCharacter Creature, CheckEvent.CheckKinds Kind, string SkillName, int Natural, int Bonus, int Penalty, int DC, string ActionName)
+        // ActionName: the action the check is for when it is one against a creature, the opponent, as Trip (CheckEvent). The opponent is null for another check.
+        public static StrikeDegree RollCheck(PlayerCharacter Creature, PlayerCharacter Opponent, CheckEvent.CheckKinds Kind, string SkillName, int Natural, int Bonus, int Penalty,
+            int DC, string ActionName)
         {
             string RollName = CheckEvent.GetRollName(Kind, SkillName);
             bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
@@ -1272,7 +1312,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            OfferCheckResult(new CheckEvent(Creature, Kind, SkillName, Degree, ActionName));
+            CheckEvent RolledCheck = new CheckEvent(Creature, Kind, SkillName, Degree, ActionName);
+            RolledCheck.Opponent = Opponent;
+            OfferCheckResult(RolledCheck);
             return Degree;
         }
 
@@ -1294,7 +1336,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Check.Creature.ActiveSpells.EndSpellsForRoll(CheckEvent.GetRollName(Check.Kind, Check.SkillName));
             if (Check.Creature.Combat.CombatEncounter != null)
             {
-                Check.Creature.Combat.CombatEncounter.Fight.OfferCheckResult(Check);
+                Skirmish Fight = Check.Creature.Combat.CombatEncounter.Fight;
+                Fight.OfferCheckResult(Check);
+                PlayerCharacter CheckOpponent = Check.Opponent;
+                if (CheckOpponent == null)
+                {
+                    CheckOpponent = Check.Creature;
+                }
+
+                TraitMoment.PlayCheck(Fight, CheckOpponent, LifeSimRequirement.MadeCheckRequirementName, Check);
             }
         }
 
@@ -1382,7 +1432,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return IsMassiveDamage(Target, Damage, Hurt.Nonlethal) || Damage - Target.Combat.TempHP >= Target.CurrentHP;
+            return IsMassiveDamage(Target, Damage, Hurt.Nonlethal) || GetHitPointDamage(Hurt) >= Target.CurrentHP;
+        }
+
+        // The Hit Points the hurt takes once the creature's temporary ones took their share, less what the same effect already took from the creature that shares them.
+        private static int GetHitPointDamage(HurtEvent Hurt)
+        {
+            int Damage = Math.Max(0, GetDamageAfterHardness(Hurt) - Hurt.Target.Combat.TempHP);
+            return Math.Max(0, Damage - Hurt.Target.Vitality.GetAlreadyCounted(Hurt.Target, Hurt.SourceSpell, false));
         }
 
         // What would kill the creature the hurt brings to 0 Hit Points or hurts there: twice its maximum Hit Points at once, a death effect, a creature of the bestiary
@@ -1402,22 +1459,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return CreatureDeath.DeathCauses.MassiveDamage;
             }
 
-            if ((WasAlive && Damage - Target.Combat.TempHP < Target.CurrentHP) || Hurt.Nonlethal)
+            if ((WasAlive && GetHitPointDamage(Hurt) < Target.CurrentHP) || Hurt.Nonlethal)
             {
                 return CreatureDeath.DeathCauses.None;
             }
 
-            if (Hurt.KillsAtZeroHitPoints)
+            PlayerCharacter FallingCreature = Target.Vitality.Holder;
+            if (Hurt.KillsAtZeroHitPoints && FallingCreature == Target)
             {
                 return CreatureDeath.DeathCauses.KillingEffect;
             }
 
-            if (Target.Combat.Creature != null)
+            if (FallingCreature.Combat.Creature != null)
             {
                 return CreatureDeath.DeathCauses.ZeroHitPoints;
             }
 
-            if (GetDyingAfterHurt(Target, Hurt.DyingIncrease, WasAlive) >= GetMaximumDying(Target))
+            if (GetDyingAfterHurt(FallingCreature, Hurt.DyingIncrease, WasAlive) >= GetMaximumDying(FallingCreature))
             {
                 return CreatureDeath.DeathCauses.Dying;
             }
@@ -1464,7 +1522,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             bool WasAlive = Target.CurrentHP > 0;
             Hurt.DeathCause = GetDeathCause(Hurt);
-            int DyingAfterHurt = GetDyingAfterHurt(Target, Hurt.DyingIncrease, WasAlive);
+            // The one whose Hit Points they are.
+            PlayerCharacter FallingCreature = Target.Vitality.Holder;
+            int DyingAfterHurt = GetDyingAfterHurt(FallingCreature, Hurt.DyingIncrease, WasAlive);
             Target.Combat.EndConditionsOnDamage(Hurt.AllowsDamageFlatCheck);
             Hurt.DamageDealt = Damage;
             if (Hurt.Source != null && Damage > 0)
@@ -1476,7 +1536,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Target.Combat.TempHP = 0;
                 Hurt.ReducedToZeroHitPoints = WasAlive;
-                HoldDeath(Target, WasAlive);
+                HoldDeath(FallingCreature, WasAlive);
                 return;
             }
 
@@ -1486,8 +1546,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 int Soak = Math.Min(Target.Combat.TempHP, Left);
                 Target.Combat.TempHP -= Soak;
                 Left -= Soak;
+                if (Target.Combat.TempHP == 0)
+                {
+                    Target.ActiveSpells.EndSpellsWithoutTemporaryHitPoints();
+                }
             }
 
+            Left = Target.Vitality.CountOnce(Target, Hurt.SourceSpell, false, Left);
             if (WasAlive && Hurt.MinimumHitPoints > 0)
             {
                 int DamageLimit = Math.Max(0, Target.CurrentHP - Hurt.MinimumHitPoints);
@@ -1498,10 +1563,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Hurt.Nonlethal && WasAlive && Left >= Target.CurrentHP)
             {
                 Target.CurrentHP = 0;
-                Target.Combat.KnockedOut = true;
-                Target.Combat.DyingValue = 0;
+                FallingCreature.Combat.KnockedOut = true;
+                FallingCreature.Combat.DyingValue = 0;
                 Hurt.ReducedToZeroHitPoints = true;
-                Target.Orders.EnterIncapacitated();
+                FallingCreature.Orders.EnterIncapacitated();
                 return;
             }
 
@@ -1514,20 +1579,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Hurt.ReducedToZeroHitPoints = WasAlive;
             if (Hurt.DeathCause != CreatureDeath.DeathCauses.None)
             {
-                HoldDeath(Target, WasAlive);
+                HoldDeath(FallingCreature, WasAlive);
                 return;
             }
 
-            Target.Combat.KnockedOut = false;
-            if (WasAlive || Target.Combat.DyingValue == 0)
+            FallingCreature.Combat.KnockedOut = false;
+            if (WasAlive || FallingCreature.Combat.DyingValue == 0)
             {
-                Target.Combat.Wounded = 0;
-                Target.Combat.DyingRecoveryRemaining = 6;
+                FallingCreature.Combat.Wounded = 0;
+                FallingCreature.Combat.DyingRecoveryRemaining = 6;
             }
 
-            Target.Combat.DyingValue = DyingAfterHurt;
-            Target.Combat.HasBeenDying = true;
-            Target.Orders.EnterIncapacitated();
+            FallingCreature.Combat.DyingValue = DyingAfterHurt;
+            FallingCreature.Combat.HasBeenDying = true;
+            FallingCreature.Orders.EnterIncapacitated();
         }
 
         // A creature the hurt would kill stays at 0 Hit Points, its dying condition at the value it dies at, until it dies or a reaction keeps it alive.

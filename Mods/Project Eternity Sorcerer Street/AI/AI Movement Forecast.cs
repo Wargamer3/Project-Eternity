@@ -106,28 +106,6 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        public float GetBestDirection(Dictionary<float, TerrainSorcererStreet> DicNextTerrain, int Movement, out long BestValue)
-        {
-            return GetBestDirection(DicNextTerrain, Movement, GetCurrentPaidTollMultiplierForAI(), ActivePlayer.TurnRoll, out BestValue);
-        }
-
-        private float GetBestDirection(Dictionary<float, TerrainSorcererStreet> DicNextTerrain, int Movement, float PaidTollMultiplier, int Roll, out long BestValue)
-        {
-            BestValue = long.MinValue;
-            float BestDirection = DirectionNone;
-            foreach (KeyValuePair<float, TerrainSorcererStreet> NextRouteEntry in DicNextTerrain)
-            {
-                RouteStep Step = new RouteStep(NextRouteEntry.Value, NextRouteEntry.Key, Movement - 1, PassedCheckpoints, PaidTollMultiplier, Roll);
-                long RouteValue = GetRouteValue(Step);
-                if (RouteValue > BestValue || (RouteValue == BestValue && NextRouteEntry.Key == ActivePlayer.GamePiece.Direction))
-                {
-                    BestValue = RouteValue;
-                    BestDirection = NextRouteEntry.Key;
-                }
-            }
-            return BestDirection;
-        }
-
         public decimal GetExpectedRollValue(Player.PlayerAbilities Abilities)
         {
             return GetExpectedRollValue(Abilities, ActivePlayer.GamePiece.Position, ActivePlayer.GamePiece.Direction);
@@ -212,7 +190,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return GetRouteValue(new RouteStep(NextTerrain, TravelDirection, Movement - 1, PassedCheckpoints, PaidTollMultiplier, Movement));
             }
 
-            GetBestDirection(DicNextTerrain, Movement, PaidTollMultiplier, Movement, out long BestValue);
+            long BestValue = long.MinValue;
+            foreach (KeyValuePair<float, TerrainSorcererStreet> NextRouteEntry in DicNextTerrain)
+            {
+                BestValue = Math.Max(BestValue, GetRouteValue(new RouteStep(NextRouteEntry.Value, NextRouteEntry.Key, Movement - 1, PassedCheckpoints, PaidTollMultiplier, Movement)));
+            }
+
             return BestValue;
         }
 
@@ -403,27 +386,28 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             PlayerCharacterAIParameters Preferences = ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter;
             int Toll = ActionPanelPayTollPhase.GetToll(PaidTollMultiplier, Terrain, Terrain.PlayerOwner, Terrain.DefendingCreature);
-            return Toll + GetTollAvoidanceCost(Toll, Preferences.AvoidExpensiveLand);
+            return Toll + Convert.ToInt64(Toll) * GetTollAvoidancePercentForAI(Toll, Preferences.AvoidExpensiveLand) / 100;
         }
 
-        private static long GetTollAvoidanceCost(int Toll, byte AvoidExpensiveLand)
+        public static int GetTollAvoidancePercentForAI(int Toll, byte AvoidExpensiveLand)
         {
             int PreferenceIndex = Math.Clamp(Convert.ToInt32(AvoidExpensiveLand), 1, 9) - 1;
-            int AvoidancePercent = 0;
             if (Toll >= 800)
             {
-                AvoidancePercent = ArrayTollAvoidanceFrom800[PreferenceIndex];
-            }
-            else if (Toll >= 400)
-            {
-                AvoidancePercent = ArrayTollAvoidanceFrom400[PreferenceIndex];
-            }
-            else if (Toll >= 240)
-            {
-                AvoidancePercent = ArrayTollAvoidanceFrom240[PreferenceIndex];
+                return ArrayTollAvoidanceFrom800[PreferenceIndex];
             }
 
-            return Convert.ToInt64(Toll) * AvoidancePercent / 100;
+            if (Toll >= 400)
+            {
+                return ArrayTollAvoidanceFrom400[PreferenceIndex];
+            }
+
+            if (Toll >= 240)
+            {
+                return ArrayTollAvoidanceFrom240[PreferenceIndex];
+            }
+
+            return 0;
         }
     }
 }

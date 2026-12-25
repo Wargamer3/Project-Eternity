@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core.Graphics;
 using ProjectEternity.GameScreens.BattleMapScreen;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -88,6 +89,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public bool HasSquareUnder(Vector3 BoardPosition)
         {
             return HasSquareAtLocalPosition(TransformBoardPosition(BoardPosition, Matrix.Invert(PieceWorld)));
+        }
+
+        /// <summary>
+        /// The board replaces its camera after loading its platforms and overrides it during spells, rotations, and map viewing, so the platform takes the current one every time it is drawn.
+        /// </summary>
+        public void Draw(CustomSpriteBatch g, Camera3D BoardCamera, Camera3D BoardCameraOverride)
+        {
+            PlatformMap.Camera3D = BoardCamera;
+            PlatformMap.Camera3DOverride = BoardCameraOverride;
+            PlatformMap.LayerManager.Draw(g);
         }
 
         public Vector3 GetPivot()

@@ -9,7 +9,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static bool IsUnderstood(PlayerCharacter Speaker, PlayerCharacter Listener)
         {
-            return Speaker.INT > AnimalIntelligence && Listener.INT > AnimalIntelligence && Listener.Combat.FindCondition(DeafenedName) == null;
+            if (Listener.Combat.FindCondition(DeafenedName) != null)
+            {
+                return false;
+            }
+
+            foreach (string UnderstandingTraitPath in Speaker.Combat.ListUnderstandingTraitPath)
+            {
+                if (Listener.HasCreatureTrait(UnderstandingTraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return Speaker.INT > AnimalIntelligence && Listener.INT > AnimalIntelligence;
         }
     }
 }

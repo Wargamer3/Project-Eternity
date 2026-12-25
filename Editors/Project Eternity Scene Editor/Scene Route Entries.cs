@@ -89,11 +89,14 @@ namespace ProjectEternity.Editors.SceneEditor
             ListTimelineList.Add(Timeline.ListPointLight);
             ListTimelineList.Add(Timeline.ListFade);
             ListTimelineList.Add(Timeline.ListColorGrade);
+            ListTimelineList.Add(Timeline.ListFilmLook);
             ListTimelineList.Add(Timeline.ListShake);
             ListTimelineList.Add(Timeline.ListLightingTransition);
             ListTimelineList.Add(Timeline.ListSignalWait);
             ListTimelineList.Add(Timeline.ListTransparency);
             ListTimelineList.Add(Timeline.ListAttachment);
+            ListTimelineList.Add(Timeline.ListFace);
+            ListTimelineList.Add(Timeline.ListSpeech);
             return ListTimelineList;
         }
 

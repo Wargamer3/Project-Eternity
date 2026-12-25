@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -17,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int CellsPerPillar = 24;
         // The ground around the stairs and between two pillars stays clear this far.
         const int PillarGap = 4;
+        // How wide a way into a cave drawn by hand is.
+        const int DrawnWayCells = 2;
         // The rock that juts into a cave as much as this, in radians, is worn this far, and what is left of the sharpest corners half as far again.
         const float TipTurn = 1f;
         const float TipLength = 0.5f * DungeonKit.CellSize;
@@ -26,34 +29,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        public override void DigRooms(DungeonFloor Floor, Point Link, Random Dice)
+        public override void DigRooms(DungeonFloor Floor, List<DungeonPlannedRoom> ListPlannedRoom, Point Link, Random Dice)
         {
             if (Link.X >= 0)
             {
                 DigCave(Floor, GetArrivalPlace(Floor, Link, ArrivalCave), Dice);
             }
+            else
+            {
+                DigCaveSomewhere(Floor, Dice);
+            }
 
+            DigPlannedRooms(Floor, ListPlannedRoom, Link, GapCells, DrawnWayCells, Dice);
             int CaveCount = Math.Clamp(Floor.Width * Floor.Height / CellsPerCave, FewestCaves, MostCaves);
             for (int C = Floor.Rooms.Count; C < CaveCount; C++)
             {
-                int Width = Dice.Next(SmallestCave, LargestCave + 1);
-                int Height = Dice.Next(SmallestCave, LargestCave + 1);
-                Rectangle Place = FindRoomPlace(Floor, Width, Height, GapCells, Dice);
-                if (Place.IsEmpty)
-                {
-                    Place = FindRoomPlace(Floor, SmallestCave, SmallestCave, GapCells, Dice);
-                }
+                DigCaveSomewhere(Floor, Dice);
+            }
+        }
 
-                if (!Place.IsEmpty)
-                {
-                    DigCave(Floor, Place, Dice);
-                }
+        static void DigCaveSomewhere(DungeonFloor Floor, Random Dice)
+        {
+            int Width = Dice.Next(SmallestCave, LargestCave + 1);
+            int Height = Dice.Next(SmallestCave, LargestCave + 1);
+            Rectangle Place = FindRoomPlace(Floor, Width, Height, GapCells, Dice);
+            if (Place.IsEmpty)
+            {
+                Place = FindRoomPlace(Floor, SmallestCave, SmallestCave, GapCells, Dice);
+            }
+
+            if (!Place.IsEmpty)
+            {
+                DigCave(Floor, Place, Dice);
             }
         }
 
         public override void DigHall(DungeonFloor Floor, DungeonLink Hall, Random Dice)
         {
-            CavernHallRoute Route = new CavernHallRoute(Floor, Hall.A, Hall.B, Dice.Next());
+            Point Start = GetHallEnd(Floor, Hall.A, Floor.Rooms[Hall.B].Center);
+            Point End = GetHallEnd(Floor, Hall.B, Floor.Rooms[Hall.A].Center);
+            CavernHallRoute Route = new CavernHallRoute(Floor, Hall.A, Hall.B, Start, End, Dice.Next());
             foreach (Point WayCell in Route.GetCells())
             {
                 DigHallCell(Floor, WayCell.X, WayCell.Y);
@@ -66,6 +81,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DigHallCell(Floor, WideCell.X, WideCell.Y);
                 }
             }
+
+            OpenWayIn(Floor, Hall.A, Route.GetCells());
+            OpenWayIn(Floor, Hall.B, Route.GetCells());
         }
 
         // A group arrives in the first cave.
@@ -77,8 +95,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Rock that still holds the roof, here and there.
         public override void AdornRooms(DungeonFloor Floor, Point Entry, bool[] ArrayPillarChoice, Random Dice)
         {
-            foreach (Rectangle Cave in Floor.Rooms)
+            for (int C = 0; C < Floor.Rooms.Count; C++)
             {
+                if (Floor.RoomDetails[C].IsDrawn)
+                {
+                    continue;
+                }
+
+                Rectangle Cave = Floor.Rooms[C];
                 Point LastPillar = Cave.Center;
                 for (int P = 0; P < Cave.Width * Cave.Height / CellsPerPillar; P++)
                 {

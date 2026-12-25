@@ -20,6 +20,8 @@ namespace ProjectEternity.Core.Scene
         public readonly List<string> ListMaterialName;
         // The character this model belongs to when the game world lent it; null for a model the stage loaded itself.
         public readonly CinematicWorldCharacter WorldCharacter;
+        // Whether it stands for a character of the game world while no game shows it.
+        public bool IsWorldStandIn;
         private readonly bool HasTextureCue;
         private readonly bool HasMaterialSampleCue;
         private bool HeldByScene;

@@ -4,17 +4,24 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Sets the stairs and the chests of a floor, each with its back to a wall where it can and its front toward ground people walk to.
+    // Hangs the gates of a floor and sets its stairs, its chests and its fountains, each with its back to a wall where it can and its front toward ground people walk to.
     public sealed class DungeonFurnishing
     {
         // How far a chest stands from the wall behind it: its lid opens there.
         const float ChestWallGap = 0.21f * PracticeMath.UnitsPerMeter;
+        static readonly Vector3 WaterLight = new Vector3(0.36f, 0.86f, 0.96f);
+        // Next to the lamps, it only tints what is close.
+        const float WaterLightIntensity = 0.45f;
 
         public readonly FurnitureItem StairsUp;
         // Null on the last floor.
         public readonly FurnitureItem StairsDown;
         // The loot of each chest, by its furniture.
         public readonly Dictionary<FurnitureItem, DungeonObject> DicLootByChest;
+        // The lock of each gate, by its furniture.
+        public readonly Dictionary<FurnitureItem, DungeonLock> DicLockByGate;
+        // By its furniture.
+        public readonly Dictionary<FurnitureItem, DungeonFountain> DicFountainByFurniture;
         // The cells the furniture stands on. Nobody walks across them.
         public readonly HashSet<DungeonCell> SetFurnishedCell;
         readonly DungeonFloorPlan Plan;
@@ -23,6 +30,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             this.Plan = Plan;
             DicLootByChest = new Dictionary<FurnitureItem, DungeonObject>();
+            DicLockByGate = new Dictionary<FurnitureItem, DungeonLock>();
+            DicFountainByFurniture = new Dictionary<FurnitureItem, DungeonFountain>();
             SetFurnishedCell = new HashSet<DungeonCell>();
             DungeonFloor Floor = Plan.Floor;
             DungeonCell UpCell = Floor.At(Floor.UpX, Floor.UpY);
@@ -36,6 +45,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (DungeonObject FloorChest in Floor.Objects)
             {
                 SetFurnishedCell.Add(Floor.At(FloorChest.X, FloorChest.Y));
+            }
+
+            foreach (DungeonFountain FloorFountain in Floor.ListFountain)
+            {
+                SetFurnishedCell.Add(Floor.At(FloorFountain.X, FloorFountain.Y));
             }
 
             if (Floor.EntryLeaves)
@@ -58,6 +72,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (DungeonObject FloorChest in Floor.Objects)
             {
                 DicLootByChest.Add(CreateChest(FloorChest), FloorChest);
+            }
+
+            foreach (DungeonFountain FloorFountain in Floor.ListFountain)
+            {
+                DicFountainByFurniture.Add(CreateFountain(FloorFountain), FloorFountain);
+            }
+
+            foreach (DungeonLock FloorLock in Floor.ListLock)
+            {
+                foreach (DungeonGate LockedGate in FloorLock.ListGate)
+                {
+                    DicLockByGate.Add(CreateGate(LockedGate, FloorLock.IsOpen), FloorLock);
+                }
             }
         }
 
@@ -111,31 +138,62 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CellBehind == null || !CellBehind.Walkable();
         }
 
-        // Against the wall behind it, or in the corner when it is used from across the corner.
         FurnitureItem CreateChest(DungeonObject FloorChest)
         {
-            DungeonCell ChestCell = Plan.Floor.At(FloorChest.X, FloorChest.Y);
-            Point UseDirection = GetUseDirection(ChestCell);
-            Vector2 Front = Vector2.Normalize(UseDirection.ToVector2());
-            FurnitureItem Chest = CreateFurniture(DungeonKit.ChestName, ChestCell, Front);
-            float BackDistance = DungeonKit.CellSize * 0.5f;
-            if (UseDirection.X != 0 && UseDirection.Y != 0)
-            {
-                // Its two back edges touch the walls of the corner.
-                BackDistance = BackDistance * MathF.Sqrt(2f) - Chest.Width * 0.5f;
-            }
-
-            if (HasWallBehind(ChestCell, UseDirection))
-            {
-                Chest.Position -= new Vector3(Front * (BackDistance - Chest.Length * 0.5f - ChestWallGap), 0f);
-            }
-
+            FurnitureItem Chest = CreateLeaningFurniture(DungeonKit.ChestName, Plan.Floor.At(FloorChest.X, FloorChest.Y), ChestWallGap);
             if (FloorChest.Opened)
             {
                 DungeonKit.OpenChest(Chest);
             }
 
             return Chest;
+        }
+
+        // Its water shines on the room as the lamps do.
+        FurnitureItem CreateFountain(DungeonFountain FloorFountain)
+        {
+            DungeonCell FountainCell = Plan.Floor.At(FloorFountain.X, FloorFountain.Y);
+            FurnitureItem Fountain = CreateLeaningFurniture(Plan.GetTheme(FountainCell).FountainName, FountainCell, 0f);
+            Fountain.LightColor = WaterLight;
+            Fountain.LightIntensity = WaterLightIntensity;
+            DungeonKit.ShowWater(Fountain, FloorFountain.IsDry);
+            return Fountain;
+        }
+
+        // Against the wall behind it, or in the corner when it is used from across the corner.
+        FurnitureItem CreateLeaningFurniture(string Name, DungeonCell FurnishedCell, float WallGap)
+        {
+            Point UseDirection = GetUseDirection(FurnishedCell);
+            Vector2 Front = Vector2.Normalize(UseDirection.ToVector2());
+            FurnitureItem Piece = CreateFurniture(Name, FurnishedCell, Front);
+            float BackDistance = DungeonKit.CellSize * 0.5f;
+            if (UseDirection.X != 0 && UseDirection.Y != 0)
+            {
+                // Its two back edges touch the walls of the corner.
+                BackDistance = BackDistance * MathF.Sqrt(2f) - Piece.Width * 0.5f;
+            }
+
+            if (HasWallBehind(FurnishedCell, UseDirection))
+            {
+                Piece.Position -= new Vector3(Front * (BackDistance - Piece.Length * 0.5f - WallGap), 0f);
+            }
+
+            return Piece;
+        }
+
+        // In the middle of the wall it closes, its front toward those who come to it.
+        static FurnitureItem CreateGate(DungeonGate LockedGate, bool IsOpen)
+        {
+            Vector2 Outward = DungeonSides.GetOutward(LockedGate.ClosedSide).ToVector2();
+            FurnitureItem Gate = BuildPlan.MakeFurniture(LockedGate.GetFurnitureName(), Vector3.Zero, 0, false, PracticeMath.UnitsPerMeter);
+            Gate.Angle = DungeonKit.GetAngle(-Outward);
+            Gate.Position = new Vector3(LockedGate.GetMiddle() + Outward * (DungeonKit.CellSize - DungeonKit.WallThickness) * 0.5f, 0f);
+            if (IsOpen)
+            {
+                Gate.Position += new Vector3(0f, 0f, DungeonKit.GateLift);
+            }
+
+            return Gate;
         }
 
         FurnitureItem CreateFurniture(string Name, DungeonCell FurnishedCell, Vector2 Front)

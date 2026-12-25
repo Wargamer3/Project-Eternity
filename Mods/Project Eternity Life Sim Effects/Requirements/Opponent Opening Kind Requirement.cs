@@ -51,6 +51,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case EncounterWatcherReactions.Openings.ConcentrateAction:
                     return _ConcentrateAction;
 
+                case EncounterWatcherReactions.Openings.Maneuver:
+                    return false;
+
                 default:
                     return _RangedAttack;
             }

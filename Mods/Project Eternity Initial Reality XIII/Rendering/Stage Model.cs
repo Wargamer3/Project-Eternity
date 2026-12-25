@@ -208,7 +208,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ListBoneOffset.Add(BoneOffset);
         }
 
-        private static Matrix ReadMatrix(System.Numerics.Matrix4x4 FileMatrix)
+        public static Matrix ReadMatrix(System.Numerics.Matrix4x4 FileMatrix)
         {
             return new Matrix(
                 FileMatrix.M11, FileMatrix.M12, FileMatrix.M13, FileMatrix.M14,
@@ -239,9 +239,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public void ReadPose(StageModel Holder)
         {
             this.Holder = Holder;
+            Matrix World = Matrix.Identity;
             if (Face != null)
             {
                 Face.Pose(LentCharacter.Face);
+                World = GetWorldMatrix();
             }
 
             for (int B = 0; B < ArrayBone.Length; B++)
@@ -249,7 +251,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 Matrix BonePose = PosedModel.GetNodeModelTransform(ListBoneNodeIndex[B]);
                 if (Face != null)
                 {
-                    BonePose = Face.GetTurnedPose(LentCharacter.Face, ListBoneNodeIndex[B], BonePose, GetWorldMatrix());
+                    BonePose = Face.GetShownPose(LentCharacter.Face, ListBoneNodeIndex[B], BonePose, World);
                 }
 
                 ArrayBone[B] = ListBoneOffset[B] * BonePose;

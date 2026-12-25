@@ -318,7 +318,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Reach = 0f;
             if (WithCanopy)
             {
-                Reach = ForestCanopy.TreeReach;
+                Reach = Math.Min(ForestCanopy.RoofEnd, ForestCanopy.SceneDepth);
             }
 
             Effect ForestEffect = LifeSimRenderResources.Get(Device).GetForestEffect();
@@ -334,6 +334,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ForestCanopy.AddTreeSets(Device, this, Sight, Eye, Reach);
             }
 
+            CullAndDraw(Device, ForestEffect, View, Projection);
+        }
+
+        // Draws the canopy's saved trees past the scene's depth, with the horizon's projection: the trunks and impostors, or the leaves.
+        public void DrawHorizon(GraphicsDevice Device, Matrix View, Matrix Projection, bool Leaves)
+        {
+            if (Device == null || !ColorReady(Device))
+            {
+                return;
+            }
+
+            EnsureShaders(Device);
+            BoundingFrustum Sight = new BoundingFrustum(View * Projection);
+            Matrix Camera = Matrix.Invert(View);
+            Effect ForestEffect = LifeSimRenderResources.Get(Device).GetForestEffect();
+            ForestEffect.Parameters["CanopyRange"].SetValue(new Vector2(ForestCanopy.RoofStart, ForestCanopy.RoofEnd));
+            CullConstants Framing = FramingOf(ForestEffect, Sight, Camera.Translation, ForestCanopy.RoofEnd, View, Projection, Device.Viewport.Height);
+            BeginPass(ForestEffect, Sight, Framing, Device.Viewport.Height, false, Leaves);
+            ForestCanopy.AddTreeSets(Device, this, Sight, Camera.Translation, ForestCanopy.RoofEnd, Camera.Forward, ForestCanopy.SceneDepth);
             CullAndDraw(Device, ForestEffect, View, Projection);
         }
 

@@ -19,6 +19,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // What the Strike does to another creature than the one it was made against, as a spell that goes on to it.
+        public SpellStrikeResult(SpellStrikeResult Source, PlayerCharacter ReachedCreature)
+        {
+            Context = Source.Context;
+            StruckCreature = ReachedCreature;
+            Degree = Source.Degree;
+        }
+
         public bool IsHit()
         {
             return Degree == StrikeDegree.Success || Degree == StrikeDegree.CriticalSuccess;

@@ -96,7 +96,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Spell(string FilePath)
         {
             RelativePath = FilePath.Replace('\\', '/');
-            FileStream FS = new FileStream("Content/Life Sim/Spells/" + FilePath + ".pesp", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(WorldRules.ContentFolderPath + LifeSimCharacterParams.Rules.GetReadPath("Spells/" + FilePath) + ".pesp", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
 
             Name = BR.ReadString();

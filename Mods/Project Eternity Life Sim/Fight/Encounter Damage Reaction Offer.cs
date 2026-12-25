@@ -30,6 +30,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private SpaceChoice ReactionDestinationChoice;
         private PlayerCharacter ChosenCastTarget;
         private EncounterReactionFollowUp ReactionFollowUp;
+        // The reactor used its reaction to the damage.
+        private bool HasReacted;
 
         public EncounterDamageReactionOffer(Skirmish Fight, DamageMoments Moment, DamageEvent Damage)
         {
@@ -156,6 +158,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ActiveReactor = ListReactor[NextReactorIndex];
                     NextReactorIndex++;
+                    HasReacted = false;
                     ListReactorReaction.Clear();
                     NextReactionIndex = 0;
                     if (ActiveReactor.CurrentHP > 0)
@@ -174,7 +177,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The AI skips a reaction it finds not worth it.
         private void OfferReaction()
         {
-            if (!OfferedReaction.IsAvailable(Fight) || !CanUseOfferedReaction()
+            if ((HasReacted && !OfferedReaction.ActsWithoutReaction) || !OfferedReaction.IsAvailable(Fight) || !CanUseOfferedReaction()
                 || (OverworldEncounter.GetManualUser(ActiveReactor) == null && !OfferedReaction.IsWorthAI(Fight, MomentRequirementName, Trigger)))
             {
                 return;
@@ -276,7 +279,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             UseOfferedReaction(CastTarget, null);
         }
 
-        // The answer can come later: the reactor must still have the reaction and be able to use it. Once it used one, it is asked about no other.
+        // The answer can come later: the reactor must still have the reaction and be able to use it. Once it used one, it is asked about no other, but what needs no reaction
+        // still acts, as a shield that flashes when it blocks.
         private void UseOfferedReaction(PlayerCharacter CastTarget, SpaceChoice DestinationChoice)
         {
             if (OfferedReaction.IsKept() && CanUseOfferedReaction() && OfferedReaction.Spend(Fight))
@@ -285,7 +289,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ReactionFollowUp = new EncounterReactionFollowUp(Fight, OfferedReaction, CastTarget, ReactionCast);
                 if (!OfferedReaction.ActsWithoutReaction)
                 {
-                    NextReactionIndex = ListReactorReaction.Count;
+                    HasReacted = true;
                 }
 
                 // A spell or an action used for free, as after a critical hit, isn't used again with a reaction.

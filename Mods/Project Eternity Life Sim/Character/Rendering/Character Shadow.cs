@@ -27,6 +27,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float TallestCaster = 40f * 32f;
         // Where each cascade ends, in metres of view depth: the first keeps the ground at the feet sharp, the last reaches across a town.
         static readonly float[] ArrayCascadeEndMeters = new float[] { 12f, 36f, 96f, 240f };
+        // The same for a city seen whole: the last one reaches past its far walls.
+        static readonly float[] ArrayCityCascadeEndMeters = new float[] { 12f, 60f, 300f, 1200f };
+        // Whether the shadows cover a city seen whole, with every structure casting, instead of the loaded streets around the eye.
+        public bool CoversCity;
         private readonly Microsoft.Xna.Framework.Content.ContentManager Content;
         public bool Cast;
         public Matrix CameraView = Matrix.Identity;
@@ -51,6 +55,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly float[] ArrayHeldRadius;
         // The frames between redraws of each cascade that keeps its view.
         static readonly int[] ArrayRedrawFrames = new int[] { 1, 2, 4, 8 };
+        // The same for a city seen whole: past the first two cascades, nothing in it moves enough to be seen, and each redraw costs every house.
+        static readonly int[] ArrayCityRedrawFrames = new int[] { 1, 3, 40, 600 };
         // How far the ground is pushed away from the light when it casts: deeper than snow prints (2 units) and the pressed relief.
         const float GroundCastDrop = 3f;
         // The first cascade that stands around the eye.
@@ -59,6 +65,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const float HeldMargin = 0.1f;
         // The cosine of the angle the sun may move before the held cascades are fitted to it again.
         const float HeldSunCosine = 0.999998f;
+        // The same for each cascade of a city seen whole: the wider its texels, the larger the smallest move they show.
+        static readonly float[] ArrayCitySunCosine = new float[] { HeldSunCosine, HeldSunCosine, 0.99999f, 0.99995f };
         // The view from above for the sky's occlusion: SkyMapSize texels across SkyRadius each side of the eye, refitted when the eye
         // leaves the share HeldMargin of it and redrawn every SkyRedrawFrames frames in between.
         const int SkyMapSize = 2048;
@@ -79,6 +87,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         float SkyDepthRange;
         Vector3 SkyHeldEye;
         bool SkyDrawn;
+        // Whether the maps were last filled for the floor of a dungeon, where neither the sun nor the sky comes in.
+        bool IsDark;
 
         Effect Effect;
         RenderTarget2D CascadeMaps;
@@ -247,7 +257,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RenderTargetBinding[] ArrayPrevious = Device.GetRenderTargets();
             int Limit = Math.Min(PictureOptions.ShadowCascades, Count);
             PlaceSplits(Limit);
-            bool Moved = DrawnAnchorX != WorldAnchor.X || DrawnAnchorZ != WorldAnchor.Z;
+            bool Moved = DrawnAnchorX != WorldAnchor.X || DrawnAnchorZ != WorldAnchor.Z || IsDark != UndergroundView.IsInDungeon;
+            IsDark = UndergroundView.IsInDungeon;
             DrawnAnchorX = WorldAnchor.X;
             DrawnAnchorZ = WorldAnchor.Z;
             Frame++;
@@ -263,9 +274,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    bool Refit = Moved || !ArrayDrawn[C] || Vector3.Dot(Sun, ArrayHeldSun[C]) < HeldSunCosine;
+                    bool Refit = Moved || !ArrayDrawn[C] || Vector3.Dot(Sun, ArrayHeldSun[C]) < GetHeldSunCosine(C);
                     Refit = Refit || Vector3.Distance(Eye, ArrayHeldEye[C]) > ArrayHeldRadius[C] * HeldMargin;
-                    if (!Refit && (Frame + C) % ArrayRedrawFrames[C] != 0)
+                    if (!Refit && (Frame + C) % GetRedrawFrames(C) != 0)
                     {
                         continue;
                     }
@@ -284,9 +295,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CascadeViewProj[C] = LightView * LightProjection;
                 ArrayDrawn[C] = true;
                 Device.SetRenderTargets(new RenderTargetBinding(CascadeMaps, C));
+                if (IsDark)
+                {
+                    FillWithShadow(Device);
+                    continue;
+                }
+
                 Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.White, 1f, 0);
                 // A tree past the map's sphere still shades it when it stands toward the sun; the sun's view leaves out the rest.
-                DrawCasters(Device, World, Who, Body, BodyWorld, LightView, LightProjection, Center, Radius, Radius + GetCasterReach(Sun), -Sun * GroundCastDrop);
+                DrawCasters(Device, World, Who, Body, BodyWorld, LightView, LightProjection, Center, Radius, Radius + GetCasterReach(Sun), -Sun * GroundCastDrop, CoversCity && C == Count - 1);
                 IList<MapInfo> ListSelectedMaps;
 
                 if (World == null)
@@ -312,12 +329,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Cast = true;
         }
 
+        // As if something stood right at the start of the light's way, all over the bound map.
+        static void FillWithShadow(GraphicsDevice Device)
+        {
+            Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.Black, 1f, 0);
+        }
+
         // Draws every caster around Center into the bound map: the body, the people, the ground, the towns, and the trees within
         // TreeRadius.
         // GroundDrop moves the ground away from the light before it casts, so footprints and relief pressed below the coarse ground do not
         // sit in its shadow. Along the light's rays, it changes no shadow's outline.
         void DrawCasters(GraphicsDevice Device, NavMapGameManager World, PlayerCharacter Who, bool Body, Matrix BodyWorld, Matrix LightView, Matrix LightProjection,
-            Vector3 Center, float Radius, float TreeRadius, Vector3 GroundDrop)
+            Vector3 Center, float Radius, float TreeRadius, Vector3 GroundDrop, bool Simplest)
         {
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
@@ -351,7 +374,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            TownMass.DrawDepth(Device, Effect, LightView, LightProjection);
+            TownMass.DrawDepth(Device, Effect, LightView, LightProjection, CoversCity, Simplest);
             if (!UndergroundView.IsEnclosed)
             {
                 ForestScatter.DrawShadows(Effect, ListSelectedMaps, LightView, LightProjection, Center, TreeRadius, true, false, PictureOptions.TreeShadows > 0);
@@ -390,8 +413,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Vector3 Middle = new Vector3(SkyHeldEye.X, Ground, SkyHeldEye.Z);
             Device.SetRenderTargets(SkyMap);
-            Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.White, 1f, 0);
-            DrawCasters(Device, World, Who, Body, BodyWorld, SkyLightView, SkyLightProjection, Middle, SkyRadius * 1.5f, SkyRadius * 1.5f, Vector3.Down * GroundCastDrop);
+            if (IsDark)
+            {
+                FillWithShadow(Device);
+            }
+            else
+            {
+                Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.White, 1f, 0);
+                DrawCasters(Device, World, Who, Body, BodyWorld, SkyLightView, SkyLightProjection, Middle, SkyRadius * 1.5f, SkyRadius * 1.5f, Vector3.Down * GroundCastDrop, false);
+            }
+
             SkyDrawn = true;
             SkyCast = true;
         }
@@ -717,6 +748,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Where a cascade ends, in world units.
+        float GetCascadeEnd(int Index)
+        {
+            if (CoversCity)
+            {
+                return ArrayCityCascadeEndMeters[Index] * PracticeMath.UnitsPerMeter;
+            }
+
+            return ArrayCascadeEndMeters[Index] * PracticeMath.UnitsPerMeter;
+        }
+
+        float GetHeldSunCosine(int Index)
+        {
+            if (CoversCity)
+            {
+                return ArrayCitySunCosine[Index];
+            }
+
+            return HeldSunCosine;
+        }
+
+        int GetRedrawFrames(int Index)
+        {
+            if (CoversCity)
+            {
+                return ArrayCityRedrawFrames[Index];
+            }
+
+            return ArrayRedrawFrames[Index];
+        }
+
         // Puts each of the first Limit cascades' far end at its fixed depth, and the rest past the first Limit, where nothing reads them.
         void PlaceSplits(int Limit)
         {
@@ -724,7 +786,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = 0; C < Count; C++)
             {
                 int Placed = Math.Min(C, Math.Max(Limit, 1) - 1);
-                ArrayEnds[C] = ArrayCascadeEndMeters[Placed] * PracticeMath.UnitsPerMeter;
+                ArrayEnds[C] = GetCascadeEnd(Placed);
             }
 
             Split = new Vector4(ArrayEnds[0], ArrayEnds[1], ArrayEnds[2], ArrayEnds[3]);
@@ -736,9 +798,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             float Near = 1f;
             if (Index > 0)
             {
-                Near = ArrayCascadeEndMeters[Index - 1] * PracticeMath.UnitsPerMeter;
+                Near = GetCascadeEnd(Index - 1);
             }
-            float Far = ArrayCascadeEndMeters[Index] * PracticeMath.UnitsPerMeter;
+            float Far = GetCascadeEnd(Index);
             float TanX = 1f / Math.Max(Math.Abs(Projection.M11), 0.01f);
             float TanY = 1f / Math.Max(Math.Abs(Projection.M22), 0.01f);
             Matrix Inverse = Matrix.Invert(View);
@@ -778,7 +840,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // to whole texels so its shadows keep still while it is held.
         void FitAround(int Index, Vector3 Sun, Vector3 Up, Vector3 Eye)
         {
-            float Far = ArrayCascadeEndMeters[Index] * PracticeMath.UnitsPerMeter;
+            float Far = GetCascadeEnd(Index);
             float Radius = (float)Math.Ceiling(Far * (1f + HeldMargin) / 16f) * 16f;
             Matrix Axes = Matrix.CreateLookAt(Vector3.Zero, -Sun, Up);
             Vector3 Anchor = new Vector3((float)WorldAnchor.X, 0f, (float)WorldAnchor.Z);
@@ -873,7 +935,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Device.RasterizerState = RasterizerState.CullNone;
             Vector3 Eye = Matrix.Invert(View).Translation;
             DrawPeople(World, null, Eye, 20000f, View, Projection);
-            TownMass.DrawDepth(Device, Effect, View, Projection);
+            TownMass.DrawDepth(Device, Effect, View, Projection, false, false);
             ForestScatter.DrawShadows(Effect, Shown, View, Projection, Eye, 720f, true, true);
         }
 

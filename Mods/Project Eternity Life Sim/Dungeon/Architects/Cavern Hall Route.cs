@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Finds a winding way from the middle of a cave to the middle of another, through the softest rock, clear of the other caves where it can.
+    // Finds a winding way from a cave to another, through the softest rock, clear of the other caves where it can.
     public sealed class CavernHallRoute
     {
         const int EdgeCells = 2;
@@ -21,19 +21,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly DungeonFloor Floor;
         readonly int StartRoomId;
         readonly int EndRoomId;
+        // In the middle of the caves, or before those drawn by hand.
+        readonly Point Start;
+        readonly Point End;
         readonly int Seed;
         readonly List<Point> ListCell;
 
-        public CavernHallRoute(DungeonFloor Floor, int StartRoomId, int EndRoomId, int Seed)
+        public CavernHallRoute(DungeonFloor Floor, int StartRoomId, int EndRoomId, Point Start, Point End, int Seed)
         {
             this.Floor = Floor;
             this.StartRoomId = StartRoomId;
             this.EndRoomId = EndRoomId;
+            this.Start = Start;
+            this.End = End;
             this.Seed = Seed;
             ListCell = FindCells();
         }
 
-        // Every cell from one middle to the other, so the caves' own cells stay clear too.
+        // Every cell from one end to the other, so the caves' own cells stay clear too.
         public List<Point> GetCells()
         {
             return ListCell;
@@ -65,8 +70,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         List<Point> FindCells()
         {
-            Point Start = Floor.Rooms[StartRoomId].Center;
-            Point End = Floor.Rooms[EndRoomId].Center;
             float[] ArrayCost = new float[Floor.Cells.Length];
             int[] ArrayPrevious = new int[Floor.Cells.Length];
             Array.Fill(ArrayCost, float.MaxValue);
@@ -84,7 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 foreach (Point Side in ArraySide)
                 {
                     Point NextCell = Reached + Side;
-                    if (!IsInFloor(NextCell))
+                    if (!IsInFloor(NextCell) || Floor.SetKeptCell.Contains(Floor.At(NextCell.X, NextCell.Y)))
                     {
                         continue;
                     }

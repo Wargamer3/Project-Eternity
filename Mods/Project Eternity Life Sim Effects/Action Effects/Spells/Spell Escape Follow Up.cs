@@ -8,12 +8,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly bool IsForOne;
         private readonly string SpellUserSkillNames;
         private readonly string CooldownKey;
+        private readonly bool IsFreeAction;
 
-        public SpellEscapeFollowUp(bool IsForOne, string SpellUserSkillNames, string CooldownKey)
+        public SpellEscapeFollowUp(bool IsForOne, string SpellUserSkillNames, string CooldownKey, bool IsFreeAction)
         {
             this.IsForOne = IsForOne;
             this.SpellUserSkillNames = SpellUserSkillNames;
             this.CooldownKey = CooldownKey;
+            this.IsFreeAction = IsFreeAction;
         }
 
         public override EncounterSequence Create(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListReachedCreature)
@@ -31,13 +33,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (IsForOne && ListHeldCreature.Count > 1)
             {
                 SpellTargetChoice Choice = new SpellTargetChoice(SpellUser, "Choose who can Escape.", SpellCastContext.LastingSpell.SourceCastableSpell, ListHeldCreature, false);
-                return new SpellEscapeChoice(Fight, Choice, SpellUserSkillNames, CooldownKey);
+                return new SpellEscapeChoice(Fight, Choice, SpellUserSkillNames, CooldownKey, IsFreeAction);
             }
 
             List<EncounterSequence> ListEscape = new List<EncounterSequence>();
             foreach (PlayerCharacter HeldCreature in ListHeldCreature)
             {
-                ListEscape.Add(new GrantedEscape(SpellUser.Combat.CombatEncounter, HeldCreature, SpellUser, SpellUserSkillNames, CooldownKey));
+                ListEscape.Add(new GrantedEscape(SpellUser.Combat.CombatEncounter, HeldCreature, SpellUser, SpellUserSkillNames, CooldownKey, IsFreeAction));
             }
 
             return new EncounterOrderedSequences(ListEscape);

@@ -12,9 +12,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public DungeonPurpose Purpose;
         // What the room is built like. It comes from the seed or the drawing of the run, so it is not saved with the floor.
         public DungeonTheme Theme;
+        // What stands in the room and who lives there.
+        public DungeonRoomKind Kind;
         // The kind of tiles the room gets where a floor is drawn tile by tile.
         public int TileStyle;
         public int Elevation;
+        // Whether the room keeps the shape someone drew by hand. Known only until the floor is filled, like the ways in and the marks of the drawing.
+        public bool IsDrawn;
+        public readonly List<DungeonWayIn> ListWayIn;
+        public readonly List<DungeonDrawnMark> ListMark;
+
+        public DungeonRoom()
+        {
+            ListWayIn = new List<DungeonWayIn>();
+            ListMark = new List<DungeonDrawnMark>();
+        }
+
+        public bool HasMark(DungeonDrawnMark.Kinds MarkKind)
+        {
+            foreach (DungeonDrawnMark RoomMark in ListMark)
+            {
+                if (RoomMark.Kind == MarkKind)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
     public sealed class DungeonLink
     {
@@ -28,12 +53,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int Gold;
         public string Item = "";
         public int Amount;
+        // Whether a key of the floor lies in it.
+        public bool HoldsKey;
     }
     public static class DungeonGenerator
     {
-        public const int Version = 3;
+        public const int Version = 4;
         public const int MaximumSize = 128;
         public const int MaximumAttempts = 8;
+        // The first ones may have rooms drawn by hand. The others do without, in case those fit nowhere.
+        const int DrawnRoomAttempts = 5;
         const int MinimumSize = 32;
         // One to arrive in, one that is guarded and one to leave by.
         const int FewestRooms = 3;
@@ -50,7 +79,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static readonly Point[] ArraySide = new Point[] { new Point(0, -1), new Point(1, 0), new Point(0, 1), new Point(-1, 0) };
 
-        public static DungeonFloor Build(int Seed, int Index, int Count, int Width, int Height, int LinkX, int LinkY)
+        public static DungeonFloor Build(DungeonTheme Theme, int Seed, int Index, int Count, int Width, int Height, int LinkX, int LinkY)
         {
             if (Count < 1 || Index < 0 || Index >= Count)
             {
@@ -62,14 +91,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 throw new ArgumentOutOfRangeException(nameof(Width), "Dungeon generation is bounded to 128 cells per side.");
             }
 
-            DungeonTheme Theme = DungeonTheme.GetTheme(Seed);
             DungeonArchitect Architect = Theme.Architect;
+            List<DungeonPlannedRoom> ListPlannedRoom = PlanRooms(Theme, Seed, Index, Count);
             for (int A = 0; A < MaximumAttempts; A++)
             {
                 int Key = unchecked(Seed * 73856093 ^ Index * 19349663 ^ A * 83492791);
                 DungeonFloor Floor = CreateRock(Index, Math.Max(MinimumSize, Width), Math.Max(MinimumSize, Height), Key);
                 bool[] ArrayPillarChoice = new bool[Floor.Cells.Length];
-                DigFloor(Floor, Architect, new Point(LinkX, LinkY), ArrayPillarChoice, new Random(Key));
+                if (A == DrawnRoomAttempts)
+                {
+                    ListPlannedRoom.Clear();
+                }
+
+                DigFloor(Floor, Architect, ListPlannedRoom, new Point(LinkX, LinkY), ArrayPillarChoice, new Random(Key));
                 DungeonWfc Solver = new DungeonWfc(Floor, Key ^ 0x297f2a, ArrayPillarChoice);
                 if (Floor.Rooms.Count < FewestRooms || !Validate(Floor) || !Solver.Solve(Validate))
                 {
@@ -77,9 +111,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 int LastRoomId = GetLastRoomId(Floor, 0);
-                if (Index == Count - 1 && GetLastRoomId(Floor, SmallestLair) >= 0)
+                if (Index == Count - 1)
                 {
-                    LastRoomId = GetLastRoomId(Floor, SmallestLair);
+                    LastRoomId = GetLairId(Floor);
                 }
 
                 if (LastRoomId < 0)
@@ -98,11 +132,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 AssignPurposes(Floor, LastRoomId);
+                // The rooms drawn by hand may leave too little place for the others.
+                bool IsWhole = HasRoomFor(Floor, DungeonPurpose.Guard) && HasRoomFor(Floor, DungeonPurpose.Treasure);
+                if (ListPlannedRoom.Count > 0 && !IsWhole)
+                {
+                    continue;
+                }
+
                 foreach (DungeonRoom DugRoom in Floor.RoomDetails)
                 {
                     DugRoom.Theme = Theme;
                 }
 
+                Floor.ChooseRoomKinds();
                 OpenDoorways(Floor);
                 foreach (DungeonCell FloorCell in Floor.Cells)
                 {
@@ -116,6 +158,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             throw new InvalidOperationException("Dungeon generation exhausted its bounded WFC/validation retries.");
+        }
+
+        // The rooms drawn by hand that the floor gets: for each use, a kind of room is chosen among all those with that use, and some have a shape of their own. Such a room comes once
+        // in a dungeon at most, so the floors above choose theirs first.
+        static List<DungeonPlannedRoom> PlanRooms(DungeonTheme Theme, int Seed, int Index, int Count)
+        {
+            List<DungeonPlannedRoom> ListPlannedRoom = new List<DungeonPlannedRoom>();
+            HashSet<DungeonRoomKind> SetPlannedKind = new HashSet<DungeonRoomKind>();
+            for (int F = 0; F <= Index; F++)
+            {
+                ListPlannedRoom.Clear();
+                Random Dice = new Random(unchecked(Seed * 83492791 ^ F * 73856093));
+                foreach (DungeonPurpose Purpose in GetPlannedPurposes(F == Count - 1, Dice))
+                {
+                    DungeonRoomKind Kind = Theme.ChooseRoomKind(Purpose, F + 1, Dice.Next());
+                    int QuarterTurns = Dice.Next(4);
+                    bool IsMirrored = Dice.Next(2) == 0;
+                    if (Kind.Drawing != null && SetPlannedKind.Add(Kind))
+                    {
+                        ListPlannedRoom.Add(new DungeonPlannedRoom(Kind, Purpose, Kind.Drawing.GetTurned(QuarterTurns, IsMirrored)));
+                    }
+                }
+            }
+
+            return ListPlannedRoom;
+        }
+
+        // What a floor may have a room drawn by hand for.
+        static List<DungeonPurpose> GetPlannedPurposes(bool IsLastFloor, Random Dice)
+        {
+            List<DungeonPurpose> ListPurpose = new List<DungeonPurpose>();
+            if (IsLastFloor)
+            {
+                ListPurpose.Add(DungeonPurpose.Lair);
+            }
+
+            ListPurpose.Add(DungeonPurpose.Guard);
+            ListPurpose.Add(DungeonPurpose.Treasure);
+            if (Dice.Next(2) == 0)
+            {
+                ListPurpose.Add(DungeonPurpose.Rescue);
+            }
+            else
+            {
+                ListPurpose.Add(DungeonPurpose.Rest);
+            }
+
+            return ListPurpose;
         }
 
         // A floor where nothing is dug yet.
@@ -142,9 +232,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Floor;
         }
 
-        static void DigFloor(DungeonFloor Floor, DungeonArchitect Architect, Point Link, bool[] ArrayPillarChoice, Random Dice)
+        static void DigFloor(DungeonFloor Floor, DungeonArchitect Architect, List<DungeonPlannedRoom> ListPlannedRoom, Point Link, bool[] ArrayPillarChoice, Random Dice)
         {
-            Architect.DigRooms(Floor, Link, Dice);
+            Architect.DigRooms(Floor, ListPlannedRoom, Link, Dice);
             JoinRooms(Floor, Architect, Dice);
 
             Point Entry = Architect.DigEntry(Floor, Link, Dice);
@@ -233,12 +323,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Math.Min(FirstId, SecondId) * 64 + Math.Max(FirstId, SecondId);
         }
 
+        // A group never arrives in a room drawn by hand, and the first room is not one.
         static int GetNearestRoomId(DungeonFloor Floor, Point Cell)
         {
             int NearestId = 0;
             for (int R = 1; R < Floor.Rooms.Count; R++)
             {
-                if (GetWalkLength(Cell, Floor.Rooms[R].Center) < GetWalkLength(Cell, Floor.Rooms[NearestId].Center))
+                if (!Floor.RoomDetails[R].IsDrawn && GetWalkLength(Cell, Floor.Rooms[R].Center) < GetWalkLength(Cell, Floor.Rooms[NearestId].Center))
                 {
                     NearestId = R;
                 }
@@ -267,7 +358,56 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The room whose middle is the longest walk from the entry, among the ones this large that people can still walk through with a flight of stairs in the middle.
+        // The room drawn for the chief of the dungeon, or the last one that is large enough. -1 when the drawn one is too near the entry.
+        static int GetLairId(DungeonFloor Floor)
+        {
+            int[] ArrayDistance = Distances(Floor);
+            int LongestDistance = 0;
+            foreach (int Distance in ArrayDistance)
+            {
+                LongestDistance = Math.Max(LongestDistance, Distance);
+            }
+
+            for (int R = 0; R < Floor.Rooms.Count; R++)
+            {
+                if (!Floor.RoomDetails[R].IsDrawn || Floor.RoomDetails[R].Purpose != DungeonPurpose.Lair)
+                {
+                    continue;
+                }
+
+                if (GetLongestWalk(Floor, R, ArrayDistance) * 2 < LongestDistance)
+                {
+                    return -1;
+                }
+
+                return R;
+            }
+
+            int LastRoomId = GetLastRoomId(Floor, SmallestLair);
+            if (LastRoomId < 0)
+            {
+                LastRoomId = GetLastRoomId(Floor, 0);
+            }
+
+            return LastRoomId;
+        }
+
+        static int GetLongestWalk(DungeonFloor Floor, int RoomId, int[] ArrayDistance)
+        {
+            int LongestWalk = 0;
+            foreach (DungeonCell RoomCell in Floor.Cells)
+            {
+                if (RoomCell.RoomId == RoomId)
+                {
+                    LongestWalk = Math.Max(LongestWalk, ArrayDistance[RoomCell.Y * Floor.Width + RoomCell.X]);
+                }
+            }
+
+            return LongestWalk;
+        }
+
+        // The room whose middle is the longest walk from the entry, among the ones this large that people can still walk through with a flight of stairs in the middle. Those drawn by
+        // hand are what they are for.
         static int GetLastRoomId(DungeonFloor Floor, int SmallestArea)
         {
             int[] ArrayDistance = Distances(Floor);
@@ -278,7 +418,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Point Center = Floor.Rooms[R].Center;
                 int Distance = ArrayDistance[Center.Y * Floor.Width + Center.X];
                 bool IsEntry = Center.X == Floor.UpX && Center.Y == Floor.UpY;
-                if (Distance > LongestDistance && !IsEntry && GetArea(Floor, R) >= SmallestArea && IsWalkedAround(Floor, Center))
+                bool IsLargeEnough = !Floor.RoomDetails[R].IsDrawn && GetArea(Floor, R) >= SmallestArea;
+                if (Distance > LongestDistance && !IsEntry && IsLargeEnough && IsWalkedAround(Floor, Center))
                 {
                     LongestDistance = Distance;
                     LastRoomId = R;
@@ -323,25 +464,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ExitCell.Reserved = true;
         }
 
-        // The largest room is guarded and the smallest one holds a treasure.
+        // The largest room is guarded and the smallest one holds a treasure, unless one was drawn for that.
         static void AssignPurposes(DungeonFloor Floor, int LastRoomId)
         {
             List<int> ListRoomId = new List<int>();
+            bool HasDrawnGuard = false;
+            bool HasDrawnTreasure = false;
             for (int R = 0; R < Floor.Rooms.Count; R++)
             {
-                if (Floor.RoomDetails[R].Purpose != DungeonPurpose.Entrance && R != LastRoomId)
+                DungeonRoom Room = Floor.RoomDetails[R];
+                if (Room.IsDrawn)
+                {
+                    HasDrawnGuard = HasDrawnGuard || Room.Purpose == DungeonPurpose.Guard;
+                    HasDrawnTreasure = HasDrawnTreasure || Room.Purpose == DungeonPurpose.Treasure;
+                }
+                else if (Room.Purpose != DungeonPurpose.Entrance && R != LastRoomId)
                 {
                     ListRoomId.Add(R);
                 }
             }
 
             ListRoomId.Sort((FirstId, SecondId) => GetArea(Floor, SecondId).CompareTo(GetArea(Floor, FirstId)));
-            if (ListRoomId.Count > 0)
+            if (ListRoomId.Count > 0 && !HasDrawnGuard)
             {
                 Floor.RoomDetails[ListRoomId[0]].Purpose = DungeonPurpose.Guard;
             }
 
-            if (ListRoomId.Count > 1)
+            if (ListRoomId.Count > 1 && !HasDrawnTreasure)
             {
                 Floor.RoomDetails[ListRoomId[ListRoomId.Count - 1]].Purpose = DungeonPurpose.Treasure;
             }
@@ -350,6 +499,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Floor.RoomDetails[ListRoomId[1]].Purpose = DungeonPurpose.Guard;
             }
+        }
+
+        static bool HasRoomFor(DungeonFloor Floor, DungeonPurpose Purpose)
+        {
+            foreach (DungeonRoom DugRoom in Floor.RoomDetails)
+            {
+                if (DugRoom.Purpose == Purpose)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         static int GetArea(DungeonFloor Floor, int RoomId)

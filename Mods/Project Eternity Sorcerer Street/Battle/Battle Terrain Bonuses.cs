@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
@@ -109,8 +108,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static bool IsAdjacent(TerrainSorcererStreet Territory, TerrainSorcererStreet OtherTerritory)
         {
-            Point Distance = Territory.GridPosition - OtherTerritory.GridPosition;
-            return Territory.LayerIndex == OtherTerritory.LayerIndex && Math.Abs(Distance.X) + Math.Abs(Distance.Y) == 1;
+            return Territory.HasRoadTo(OtherTerritory) || OtherTerritory.HasRoadTo(Territory);
         }
     }
 }

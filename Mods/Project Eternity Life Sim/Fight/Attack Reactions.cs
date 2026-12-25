@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class AttackReactions
     {
         // The highest circumstance bonus to Armor Class the rules give, as that of greater cover.
-        public const int HighestCircumstanceArmor = 4;
+        public const int HighestCircumstanceArmor = 10;
 
         public readonly List<TargetedAttackReaction> ListUsedReaction;
         // What the reactions to the hit do once the attack is resolved, as a Step away, for the game to play in order.
@@ -128,6 +128,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
             {
                 if (UsedReaction.ReflectsMissedAttack)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // True when a reaction makes a critical hit only a hit.
+        public bool LowersCriticalHit()
+        {
+            foreach (TargetedAttackReaction UsedReaction in ListUsedReaction)
+            {
+                if (UsedReaction.LowersCriticalHit)
                 {
                     return true;
                 }

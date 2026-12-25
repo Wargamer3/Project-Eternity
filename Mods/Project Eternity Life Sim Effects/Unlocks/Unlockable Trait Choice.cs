@@ -24,11 +24,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override void Unlock()
         {
             PlayerCharacter TraitOwner = Params.Owner;
-            if (TraitOwner.IsLevelUpChoiceApplied(_ChoiceName))
-            {
-                return;
-            }
-
             if (ListOfferedTrait.Count == 0)
             {
                 foreach (string TraitPath in _TraitPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
@@ -52,6 +47,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     SelectedTrait = OfferedTrait;
                 }
+            }
+
+            if (TraitOwner.IsLevelUpChoiceApplied(_ChoiceName))
+            {
+                TraitOwner.AddLevelUpOptions(TraitChoice);
+                return;
             }
 
             TraitOwner.OfferLevelUpChoice(TraitChoice);

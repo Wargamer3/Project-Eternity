@@ -10,6 +10,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The highest of its class DCs, as for a character with the dedication of a second class.
         public static int GetClassDC(PlayerCharacter Creature)
         {
+            if (Creature.MasterStatistics.SharesSpellcasting)
+            {
+                return Creature.Combat.Owner.Combat.GetBestSpellDifficultyClass();
+            }
+
             int HighestDC = UntrainedDC;
             foreach (ProficiencyLink OwnedProficiency in Creature.DicProficiencyLevelByName.Values)
             {

@@ -1006,6 +1006,7 @@ namespace ProjectEternity.Core.Scene
         private int _Frame;
         private string _LightingGroup = "Characters";
         private int _Slot = 1;
+        private SceneLight.Hours _Hour = SceneLight.Hours.Always;
         private string _PositionNode = "";
         private string _Position = "0, 2, 0";
         private string _Color = "1, 1, 1";
@@ -1038,7 +1039,20 @@ namespace ProjectEternity.Core.Scene
 
         public override SceneEvent Copy()
         {
-            return new ScenePointLight();
+            ScenePointLight CopiedLight = new ScenePointLight();
+            CopiedLight._Hour = _Hour;
+            return CopiedLight;
+        }
+
+        /// <summary>
+        /// Shines as another cue does, on its own frame and for its own group and slot.
+        /// </summary>
+        public void TakeLight(ScenePointLight OtherLight)
+        {
+            _PositionNode = OtherLight._PositionNode;
+            _Position = OtherLight._Position;
+            _Color = OtherLight._Color;
+            _Radius = OtherLight._Radius;
         }
 
         public override void AddToScene(CinematicScene Scene)
@@ -1064,7 +1078,7 @@ namespace ProjectEternity.Core.Scene
         }
 
         [Category("Scene")]
-        [Description("Lighting group of the Stage models that receive this light. Use Effects for models inside .pea clips.")]
+        [Description("Lighting group of the Stage models that receive this light. Use Effects for models inside .pea clips. In a game world, use World Characters, the name one of them has in the scene, or World for the scenery.")]
         [DefaultValue("Characters")]
         public string LightingGroup
         {
@@ -1079,6 +1093,21 @@ namespace ProjectEternity.Core.Scene
                 {
                     _LightingGroup = string.Empty;
                 }
+            }
+        }
+
+        [Category("Scene")]
+        [Description("When the light is on: always, or only by day or at night. In a game, it comes on and goes out little by little as its sun sets and rises.")]
+        [DefaultValue(SceneLight.Hours.Always)]
+        public SceneLight.Hours Hour
+        {
+            get
+            {
+                return _Hour;
+            }
+            set
+            {
+                _Hour = value;
             }
         }
 

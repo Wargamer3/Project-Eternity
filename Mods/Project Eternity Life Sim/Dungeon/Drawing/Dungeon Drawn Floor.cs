@@ -23,8 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         readonly Grounds[] ArrayGround;
         readonly int[] ArrayRoomId;
-        // What each room is built like. The halls take after the nearest room.
-        public readonly List<DungeonTheme> ListRoomTheme;
+        // What each room is like. The halls take after the nearest room.
+        public readonly List<DungeonDrawnRoom> ListRoom;
         // At most one for each cell.
         public readonly List<DungeonDrawnMark> ListMark;
 
@@ -33,17 +33,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ArrayGround = new Grounds[Size * Size];
             ArrayRoomId = new int[Size * Size];
             Array.Fill(ArrayRoomId, NoRoom);
-            ListRoomTheme = new List<DungeonTheme>();
+            ListRoom = new List<DungeonDrawnRoom>();
             ListMark = new List<DungeonDrawnMark>();
         }
 
-        // The marks and the themes never change by themselves, so both floors share them.
+        // The marks and what the rooms are like never change by themselves, so both floors share them.
         public DungeonDrawnFloor(DungeonDrawnFloor Source)
             : this()
         {
             Array.Copy(Source.ArrayGround, ArrayGround, ArrayGround.Length);
             Array.Copy(Source.ArrayRoomId, ArrayRoomId, ArrayRoomId.Length);
-            ListRoomTheme.AddRange(Source.ListRoomTheme);
+            ListRoom.AddRange(Source.ListRoom);
             ListMark.AddRange(Source.ListMark);
         }
 
@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int RoomCount = Reader.ReadInt32();
             for (int R = 0; R < RoomCount; R++)
             {
-                ListRoomTheme.Add(DungeonTheme.GetNamedTheme(Reader.ReadString()));
+                ListRoom.Add(DungeonDrawnRoom.GetNamedRoom(Reader.ReadString()));
             }
 
             for (int C = 0; C < ArrayGround.Length; C++)
@@ -72,10 +72,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Write(BinaryWriter Writer)
         {
-            Writer.Write(ListRoomTheme.Count);
-            foreach (DungeonTheme RoomTheme in ListRoomTheme)
+            Writer.Write(ListRoom.Count);
+            foreach (DungeonDrawnRoom DrawnRoom in ListRoom)
             {
-                Writer.Write(RoomTheme.Name);
+                Writer.Write(DrawnRoom.GetName());
             }
 
             for (int C = 0; C < ArrayGround.Length; C++)
@@ -115,10 +115,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ArrayRoomId[GetIndex(Cell)] = RoomId;
         }
 
-        public int AddRoom(DungeonTheme Theme)
+        public int AddRoom(DungeonDrawnRoom NewRoom)
         {
-            ListRoomTheme.Add(Theme);
-            return ListRoomTheme.Count - 1;
+            ListRoom.Add(NewRoom);
+            return ListRoom.Count - 1;
         }
 
         // Every cell of the first room goes to the second one.
@@ -131,6 +131,43 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ArrayRoomId[C] = LargerRoomId;
                 }
             }
+        }
+
+        // Puts a room down with the corner of its drawing on the cell, in place of all that is there. Its place is inside the sheet.
+        public void PutDown(DungeonRoomDrawing RoomDrawing, Point Corner, DungeonDrawnRoom NewRoom)
+        {
+            int RoomId = AddRoom(NewRoom);
+            for (int Y = 0; Y < RoomDrawing.Length; Y++)
+            {
+                for (int X = 0; X < RoomDrawing.Width; X++)
+                {
+                    Point RoomCell = new Point(X, Y);
+                    Point SheetCell = Corner + RoomCell;
+                    if (RoomDrawing.GetGround(RoomCell) != Grounds.Rock)
+                    {
+                        SetCell(SheetCell, RoomDrawing.GetGround(RoomCell), RoomId);
+                        RemoveMark(SheetCell);
+                    }
+                    else if (RoomDrawing.ListWayCell.Contains(RoomCell))
+                    {
+                        if (GetGround(SheetCell) == Grounds.Rock)
+                        {
+                            SetCell(SheetCell, Grounds.Level, NoRoom);
+                        }
+                    }
+                    else if (RoomDrawing.IsPillar(RoomCell))
+                    {
+                        SetCell(SheetCell, Grounds.Rock, NoRoom);
+                    }
+                }
+            }
+
+            foreach (DungeonDrawnMark RoomMark in RoomDrawing.ListMark)
+            {
+                AddMark(new DungeonDrawnMark(RoomMark.Kind, Corner + RoomMark.Cell));
+            }
+
+            RemoveLeftovers();
         }
 
         // Whether something can stand on the cell.
@@ -196,7 +233,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            for (int R = ListRoomTheme.Count - 1; R >= 0; R--)
+            for (int R = ListRoom.Count - 1; R >= 0; R--)
             {
                 if (Array.IndexOf(ArrayRoomId, R) < 0)
                 {
@@ -207,7 +244,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void RemoveRoom(int RoomId)
         {
-            ListRoomTheme.RemoveAt(RoomId);
+            ListRoom.RemoveAt(RoomId);
             for (int C = 0; C < ArrayRoomId.Length; C++)
             {
                 if (ArrayRoomId[C] > RoomId)

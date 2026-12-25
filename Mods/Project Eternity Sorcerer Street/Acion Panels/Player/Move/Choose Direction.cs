@@ -57,8 +57,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            AIMovementForecast Forecast = new AIMovementForecast(Map, ActivePlayerIndex);
-            ActivePlayer.GamePiece.Direction = Forecast.GetBestDirection(DicNextTerrain, Movement, out _);
+            AIRouteChoice RouteChoice = new AIRouteChoice(Map, ActivePlayer, Movement);
+            ActivePlayer.GamePiece.Direction = RouteChoice.GetBestDirectionForAI(DicNextTerrain);
             SorcererStreetAudio.PlayMenuCursor(Map);
             if (Map.OnlineClient != null)
             {

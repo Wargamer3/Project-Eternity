@@ -1041,6 +1041,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             Run.GenerationVersion = 0; // Legacy saves regenerate with their original algorithm.
+            Run.Theme = DungeonTheme.GetFormerTheme(Run.Seed);
             for (int I = 0; I < Floors; I++)
             {
                 DungeonFloor Floor = new DungeonFloor();

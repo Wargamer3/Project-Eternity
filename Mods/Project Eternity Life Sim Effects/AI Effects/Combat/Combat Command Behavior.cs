@@ -8,9 +8,55 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class CombatCommandBehavior : CombatTurnBehavior
     {
+        // Below the Strikes and spells of the owner: its companion acts with the actions the owner has no better use for.
+        private const int LeftoverWeight = 35;
+
         public CombatCommandBehavior()
             : base("Combat Command", 50)
         {
+        }
+
+        public override void UpdatePrecondition(string Event, NavMapGameManager Map)
+        {
+            base.UpdatePrecondition(Event, Map);
+            if (EligibilityWeight > 0 && KeepsActionsForSpellAI())
+            {
+                EligibilityWeight = LeftoverWeight;
+            }
+        }
+
+        // True when the companion would act with the owner's own actions while the owner still has enough of them to cast a spell.
+        private bool KeepsActionsForSpellAI()
+        {
+            PlayerCharacter Owner = Params.Owner;
+            CharacterCapability CommandCapability = GetAICommandCapability();
+            if (CommandCapability == null || Owner.Combat.ActionsLeft < 2 || !UsesOwnerActions(CommandCapability))
+            {
+                return false;
+            }
+
+            foreach (CharacterCapability EncounterCapability in Owner.Combat.CombatEncounter.GetCapabilitiesInEncounter(Owner))
+            {
+                if (EncounterCapability.ActionCost >= 2 && Owner.Combat.CastsSpell(EncounterCapability) && Owner.Combat.GetSpellActionError(EncounterCapability).Length == 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool UsesOwnerActions(CharacterCapability CommandCapability)
+        {
+            foreach (ActionEffect ActiveEffect in CommandCapability.ListActionEffect)
+            {
+                if (ActiveEffect is EncounterShareActionsEffect)
+                {
+                    return CommandCapability.ActionCost > 0;
+                }
+            }
+
+            return false;
         }
 
         public override AIBehavior Copy()
@@ -49,19 +95,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private CharacterCapability GetAICommandCapability()
         {
             PlayerCharacter Owner = Params.Owner;
+            Skirmish Fight = Owner.Combat.CombatEncounter.Fight;
+            CharacterCapability SharingCapability = null;
             foreach (CharacterCapability EncounterCapability in Owner.Combat.CombatEncounter.GetCapabilitiesInEncounter(Owner))
             {
                 EncounterCapability.Init(Params);
                 foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
                 {
-                    if (ActiveEffect is EncounterCommandMinionEffect && ActiveEffect.CanActivate(EncounterCapability))
+                    bool CallsCompanion = ActiveEffect is EncounterCallCompanionEffect && Fight.GetLifeSharer(Owner) == null;
+                    if ((ActiveEffect is EncounterCommandMinionEffect || CallsCompanion) && ActiveEffect.CanActivate(EncounterCapability))
                     {
                         return EncounterCapability;
+                    }
+
+                    // Acting together costs nothing: it comes before what takes the owner's actions, which a companion that has nothing to do gives back.
+                    if (ActiveEffect is EncounterShareActionsEffect && ActiveEffect.CanActivate(EncounterCapability)
+                        && (EncounterCapability.ActionCost == 0 || !Fight.HasPassedSharedActions) && (SharingCapability == null || EncounterCapability.ActionCost == 0))
+                    {
+                        SharingCapability = EncounterCapability;
                     }
                 }
             }
 
-            return null;
+            return SharingCapability;
         }
     }
 

@@ -29,13 +29,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             return true;
         }
-        // Chest centres may be occupied; every other walkable cell must remain reachable.
+        // The cells of the chests and of the fountains may be occupied; every other walkable cell must remain reachable.
         public static bool Traversable(DungeonFloor Floor)
         {
             HashSet<int> Blocked = new HashSet<int>();
             foreach (DungeonObject FloorObject in Floor.Objects)
             {
                 Blocked.Add(FloorObject.Y * Floor.Width + FloorObject.X);
+            }
+
+            foreach (DungeonFountain FloorFountain in Floor.ListFountain)
+            {
+                Blocked.Add(FloorFountain.Y * Floor.Width + FloorFountain.X);
             }
         
             int Start = Floor.EntryY * Floor.Width + Floor.EntryX;

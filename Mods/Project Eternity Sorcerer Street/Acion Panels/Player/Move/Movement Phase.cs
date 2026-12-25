@@ -416,7 +416,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
-            DicNextTerrain.Remove(Map.GetTerrain(CurrentPosition).GetClosedDirection(Map));
+            TerrainSorcererStreet CurrentTerrain = Map.GetTerrain(CurrentPosition);
+            DicNextTerrain.Remove(CurrentTerrain.GetClosedDirection(Map));
+            if (CurrentTerrain.CustomRoads != null)
+            {
+                CurrentTerrain.CustomRoads.ChangeNextTerrains(Map, DicNextTerrain);
+            }
 
             //A piece only goes back the way it came when it reaches a dead end.
             if (PlayerDirection != DirectionNone && DicNextTerrain.Count > 1)

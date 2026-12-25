@@ -7,6 +7,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public class ActiveCondition
     {
+        // The creature already ignored it for a time, which it can do only once.
+        public bool WasSuspended;
         public string Name = "";
         public int Value = 1;
         public int Floor;
@@ -62,6 +64,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string Misfortune = "";
         // The misfortune applies to each of those rolls while the condition lasts. Not saved: such a condition lasts no longer than the encounter.
         public bool MisfortuneLasts;
+        // An effect made it last longer already, which it does once. Not saved: such a condition lasts no longer than the encounter.
+        public bool IsProlonged;
         // What the attack that triggered the reaction giving the condition is made with, which a status penalty to the Same Attack counts for. Not saved:
         // it lasts no longer than the encounter. Empty for a condition given otherwise.
         public string AttackSource = "";

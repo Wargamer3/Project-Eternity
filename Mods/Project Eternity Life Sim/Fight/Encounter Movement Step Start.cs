@@ -45,7 +45,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListMovementStep = new List<AutomatedAction>();
             ListMovementStep.Add(StridePath);
             this.StridePath = StridePath;
-            this.ProvokesReactions = ProvokesReactions;
+            this.ProvokesReactions = ProvokesReactions && !IsShortMove(Mover, StridePath.GetPlannedLength(), PracticeMath.StrideUnits(Mover));
             IsStride = true;
             ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Mover);
             Stage = Stages.OfferReactions;
@@ -73,6 +73,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.ProvokesReactions = ProvokesReactions;
             ZoneMoveStart = new EncounterZoneMoveStart(Encounter.Fight, Mover);
             Stage = Stages.OfferReactions;
+        }
+
+        // Half the Speed of the mover or less, for one whose short moves leave no opening.
+        public static bool IsShortMove(PlayerCharacter Mover, float LengthUnits, float SpeedUnits)
+        {
+            return Mover.Combat.MovesShortWithoutOpening && LengthUnits <= SpeedUnits / 2f + .01f;
         }
 
         public override void PlayStages()

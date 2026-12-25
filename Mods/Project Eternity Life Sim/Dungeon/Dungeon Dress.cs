@@ -78,6 +78,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
         
+            FillDrawnRooms(Floor, Wing, Random);
+            // Nobody else goes where the drawing says who waits.
+            ListOpen.RemoveAll(Cell => Cell.RoomId >= 0 && HoldsSomeone(Floor.RoomDetails[Cell.RoomId]));
+            ListOpen.RemoveAll(Cell => Floor.Spawns.Exists(Spawn => Math.Abs(Cell.X - Spawn.X) + Math.Abs(Cell.Y - Spawn.Y) < 2));
+            ListOpen.RemoveAll(Cell => Floor.Objects.Exists(O => Math.Abs(Cell.X - O.X) + Math.Abs(Cell.Y - O.Y) < 2));
             for (int R = 0; R < Floor.RoomDetails.Count; R++)
             {
                 DungeonRoom Room = Floor.RoomDetails[R];
@@ -103,7 +108,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int R = 0; R < Floor.RoomDetails.Count; R++)
             {
                 DungeonPurpose Purpose = Floor.RoomDetails[R].Purpose;
-                if (Purpose != DungeonPurpose.Treasure && Purpose != DungeonPurpose.Lair && R != SearchedRoomId)
+                bool IsForChest = Purpose == DungeonPurpose.Treasure || Purpose == DungeonPurpose.Lair || R == SearchedRoomId;
+                if (!IsForChest || Floor.RoomDetails[R].HasMark(DungeonDrawnMark.Kinds.Chest))
                 {
                     continue;
                 }
@@ -133,6 +139,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Place(Floor, ListOpen, Random, DungeonPersonKind.Explorer, "Wanderer", 1, Wing);
             }
+        }
+
+        // Puts those and what is drawn in the rooms drawn by hand where they are drawn.
+        static void FillDrawnRooms(DungeonFloor Floor, int Wing, Random Dice)
+        {
+            // Their names go on after those of the others.
+            int MarkIndex = Floor.RoomDetails.Count;
+            foreach (DungeonRoom DrawnRoom in Floor.RoomDetails)
+            {
+                foreach (DungeonDrawnMark RoomMark in DrawnRoom.ListMark)
+                {
+                    DungeonDrawnBuilder.AddFurniture(Floor, RoomMark, Dice);
+                    DungeonDrawnBuilder.AddOccupant(Floor, RoomMark, MarkIndex, Wing);
+                    MarkIndex++;
+                }
+            }
+        }
+
+        // Whether the drawing of the room says who waits there.
+        static bool HoldsSomeone(DungeonRoom Room)
+        {
+            return Room.HasMark(DungeonDrawnMark.Kinds.Creatures) || Room.HasMark(DungeonDrawnMark.Kinds.Captive) || Room.HasMark(DungeonDrawnMark.Kinds.Wanderer);
         }
 
         // One of the rooms worth a search for what they are, such as a library, or -1 when the floor has none.

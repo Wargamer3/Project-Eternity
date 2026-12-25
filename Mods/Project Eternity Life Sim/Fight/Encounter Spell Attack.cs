@@ -594,6 +594,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool Nonlethal = Damage > 0 && FightRoll.IsNonlethal(Roll, DamageWhen, AdditionalDamageWhen, 2);
             HurtEvent AttackHurt = new HurtEvent(HitTaker, SpellUser, Damage, Nonlethal, DyingIncrease, 1, true, Roll.SpellOutcome.KillsAtZeroHitPoints);
             AttackHurt.IgnoredHardness = Roll.SpellOutcome.IgnoredHardness;
+            AttackHurt.SourceSpell = Roll.SpellOutcome.SourceSpell;
             Damage = DamageReactions.Hurt(Fight, AttackHurt);
             FightRoll.RememberSpellPersistent(HitTaker, Roll, Degree, "Critical");
             FightRoll.ApplyConditions(HitTaker, Roll, Degree, SpellUser);

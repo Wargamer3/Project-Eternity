@@ -18,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<string> ListHitTrait;
         private readonly List<DefendedDamage> ListDamage;
         private readonly List<DamageResistance> ListResistance;
+        // The weaknesses the hit triggers whatever its damage is, with what each adds (StrikeRoll.DicWeaknessDamageByName).
+        private readonly Dictionary<string, int> DicTriggeredDamageByWeakness;
         // The defenses that counted, by name, with what each weakness added and each resistance prevented.
         private readonly List<string> ListCountedImmunity;
         private readonly Dictionary<string, int> DicAddedDamageByWeakness;
@@ -30,6 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListDamage = new List<DefendedDamage>();
             ListResistance = Target.Combat.GetResistances();
             ListCountedImmunity = new List<string>();
+            DicTriggeredDamageByWeakness = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             DicAddedDamageByWeakness = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             DicPreventedDamageByResistance = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         }
@@ -40,6 +43,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (string DamageType in DamageTypes.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 ListResistance.Add(new DamageResistance(DamageType, Amount, string.Empty, false));
+            }
+        }
+
+        public void TriggerWeaknesses(Dictionary<string, int> DicWeaknessDamageByName)
+        {
+            foreach (KeyValuePair<string, int> TriggeredWeakness in DicWeaknessDamageByName)
+            {
+                DicTriggeredDamageByWeakness[TriggeredWeakness.Key] = TriggeredWeakness.Value;
             }
         }
 
@@ -69,6 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            AddTriggeredWeaknesses();
             ApplyResistances();
         }
 
@@ -246,6 +258,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 DicAddedDamageByWeakness.Add(WeaknessName, Weakness);
                 HurtingDamage.Amount += Weakness;
+            }
+        }
+
+        // They add to the first damage that hurts the creature. One the damage of the hit triggered already counts once.
+        private void AddTriggeredWeaknesses()
+        {
+            foreach (DefendedDamage HurtingDamage in ListDamage)
+            {
+                if (HurtingDamage.Amount <= 0)
+                {
+                    continue;
+                }
+
+                foreach (KeyValuePair<string, int> TriggeredWeakness in DicTriggeredDamageByWeakness)
+                {
+                    if (!DicAddedDamageByWeakness.ContainsKey(TriggeredWeakness.Key))
+                    {
+                        DicAddedDamageByWeakness.Add(TriggeredWeakness.Key, TriggeredWeakness.Value);
+                        HurtingDamage.Amount += TriggeredWeakness.Value;
+                    }
+                }
+
+                return;
             }
         }
 

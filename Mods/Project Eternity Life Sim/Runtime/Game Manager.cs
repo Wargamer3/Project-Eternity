@@ -54,6 +54,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly PhysicsManager Physics;
         public readonly StructureWorld Structures;
         public readonly OverworldEncounterManager Encounters;
+        // Whether the walls, houses and floors between the camera and the watched character are left out, so that rooms show from above.
+        public bool HidesViewBlockers = true;
+        // Where the last view of the world was drawn from: the player's camera, or the one of the scene that plays.
+        public Vector3 ViewedFrom;
         // The Outpost match played in this world, or null outside a match.
         public ArenaSession Arena;
         public MapInfo FarChunk;

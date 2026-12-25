@@ -7,6 +7,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // counts as often as it comes up.
     public static class SpellWeakeningAI
     {
+        private const int StrikesPerTurn = 2;
+
         private static readonly StrikeDegree[] ArrayDegree = new StrikeDegree[]
         {
             StrikeDegree.CriticalFailure, StrikeDegree.Failure, StrikeDegree.Success, StrikeDegree.CriticalSuccess
@@ -141,6 +143,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 foreach (RollCondition GivenCondition in SpellResultAI.GetAIGivenConditions(Creature, SpellCastContext, RolledDegree))
                 {
                     WeakenedCreature.AddCondition(GivenCondition);
+                    if (BattleCondition.Listed(GivenCondition.Flag, ConditionRules.OffGuardToSourceFlag))
+                    {
+                        WeakenedCreature.AddLostHitPoints(GetAIOpeningGain(Fight, SpellToCast.SpellUser, Creature, SpellCastContext.ActionsSpent));
+                    }
                 }
 
                 AddModifiersAI(WeakenedCreature, SpellCastContext, RolledDegree);
@@ -154,6 +160,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return WeakenedCreature.GetWorth();
+        }
+
+        // What the Strikes of the spell user gain this turn and the next one against a creature that is off-guard to it alone. Nothing against one that already is.
+        private static int GetAIOpeningGain(Skirmish Fight, PlayerCharacter SpellUser, PlayerCharacter Creature, int ActionsSpent)
+        {
+            Weapon StrikeWeapon = SpellUser.Combat.CombatEncounter.GetAIStrikeWeapon(SpellUser, Creature);
+            if (StrikeWeapon == null || Fight.TargetOffGuard(SpellUser, Creature, StrikeWeapon.WeaponType != Weapon.WeaponTypes.Melee))
+            {
+                return 0;
+            }
+
+            int StrikesLeft = StrikeValueAI.GetAIStrikeCount(SpellUser, StrikeWeapon, Creature, SpellUser.Combat.ActionsLeft - ActionsSpent);
+            double Gain = StrikeValueAI.GetAIOpeningGain(SpellUser, Creature, StrikeWeapon, SpellUser.Combat.StrikesThisTurn, StrikesLeft)
+                + StrikeValueAI.GetAIOpeningGain(SpellUser, Creature, StrikeWeapon, 0, StrikesPerTurn);
+            return Math.Max(0, Convert.ToInt32(Gain));
         }
 
         // The penalties the degree gives for a time, and those the spell gives the creatures it affects while it lasts.

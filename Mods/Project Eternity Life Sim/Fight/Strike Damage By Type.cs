@@ -12,12 +12,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<string> ListDamageTrait;
         // What the target ignored a whole Strike for, as a nonlethal one.
         private readonly List<string> ListIgnoredStrikeName;
+        // The weaknesses the Strikes trigger by themselves (StrikeRoll.DicWeaknessDamageByName).
+        private readonly Dictionary<string, int> DicWeaknessDamageByName;
 
         public StrikeDamageByType()
         {
             DicPortionsByType = new Dictionary<string, List<StrikeDamagePortion>>(StringComparer.OrdinalIgnoreCase);
             ListDamageTrait = new List<string>();
             ListIgnoredStrikeName = new List<string>();
+            DicWeaknessDamageByName = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         }
 
         // Damage that isn't the weapon's own, as the fire of a rune.
@@ -40,6 +43,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void AddDamageTraits(List<string> ListStrikeTrait)
         {
             AddMissingNames(ListDamageTrait, ListStrikeTrait);
+        }
+
+        // A weakness several of the Strikes trigger counts once, for its most.
+        public void AddWeaknesses(Dictionary<string, int> DicStrikeWeaknessDamageByName)
+        {
+            foreach (KeyValuePair<string, int> TriggeredWeakness in DicStrikeWeaknessDamageByName)
+            {
+                int TriggeredAmount;
+                DicWeaknessDamageByName.TryGetValue(TriggeredWeakness.Key, out TriggeredAmount);
+                DicWeaknessDamageByName[TriggeredWeakness.Key] = Math.Max(TriggeredAmount, TriggeredWeakness.Value);
+            }
         }
 
         // The target takes nothing from a Strike it is immune to.
@@ -125,6 +139,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AddDamageTraits(AddedDamage.ListDamageTrait);
+            AddWeaknesses(AddedDamage.DicWeaknessDamageByName);
             ListIgnoredStrikeName.AddRange(AddedDamage.ListIgnoredStrikeName);
         }
 
@@ -133,6 +148,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             HitDefenses Defenses = new HitDefenses(Target, GetHitTraits());
             Reactions.AddResistances(Target, Defenses);
+            Defenses.TriggerWeaknesses(DicWeaknessDamageByName);
             foreach (string IgnoredStrikeName in ListIgnoredStrikeName)
             {
                 Defenses.CountImmunity(IgnoredStrikeName);

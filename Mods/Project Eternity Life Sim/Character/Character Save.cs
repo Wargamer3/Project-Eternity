@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private const string DirectoryPath = "User data/Saves/Life Sim";
         private const string Signature = "Life Sim Character";
-        private const int Format = 20;
+        private const int Format = 21;
 
         public readonly Guid Id;
         public readonly string World;
@@ -378,6 +378,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(Character.Age);
             BW.Write(Character.CharacterSex.ToString());
             Character.WriteLevelUpSelections(BW);
+            LevelGain.WriteList(BW, Character.ListLevelGain);
 
             List<string> ListLanguage = new List<string>();
             if (Character.ListLanguage != null)
@@ -475,6 +476,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Character.Age = BR.ReadInt32();
             Enum.TryParse(BR.ReadString(), out Character.CharacterSex);
             Character.ReadLevelUpSelections(BR);
+            LevelGain.ReadList(BR, Character.ListLevelGain);
             Character.ListLanguage = new List<Language>();
             foreach (string LanguageName in ReadPaths(BR))
             {

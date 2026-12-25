@@ -46,6 +46,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // The AI uses the reaction whenever its trigger is met.
+        public override bool PreviewForAI()
+        {
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
             PlayerCharacter Defender = Params.BattleContext.Self;

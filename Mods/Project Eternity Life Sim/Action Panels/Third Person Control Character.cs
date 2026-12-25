@@ -660,7 +660,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Vector3 CameraPosition = TarterPosition + CameraOffset;
             Vector3 TarterPositionFinal = TarterPosition + TargetOffset;
-            if (Style == CameraStyle.Orbit && (Owner.Session == null || !Owner.Session.InDungeon) && Character.Animation.BodyModel != null)
+            // A body still being read is framed as if it stood there, or the view would start at the ground and climb once the body shows.
+            bool HasBody = Character.Animation.BodyModel != null || Character.Animation.LoadingBody;
+            if (Style == CameraStyle.Orbit && (Owner.Session == null || !Owner.Session.InDungeon) && HasBody)
             {
                 // Frame the standing roster model at waist height, including when switching back from first person.
                 TarterPositionFinal.Y = TarterPosition.Y + 0.85f * PracticeMath.UnitsPerMeter;

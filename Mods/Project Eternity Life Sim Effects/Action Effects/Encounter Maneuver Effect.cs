@@ -101,7 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             public override bool CanUse(PlayerCharacter Character)
             {
-                return Character.Combat.Prone && !Character.Combat.Grabbed;
+                return Character.Combat.Prone && !Character.Combat.Grabbed && !Character.Combat.HasFlag(ConditionRules.CannotStandFlag);
             }
 
             public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)

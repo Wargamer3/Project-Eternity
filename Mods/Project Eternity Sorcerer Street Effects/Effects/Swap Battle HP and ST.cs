@@ -37,6 +37,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int OriginalST = SelfCreature.FinalST;
             SelfCreature.BonusHP = OriginalST - SelfCreature.Creature.CurrentHP;
             SelfCreature.BonusST = OriginalHP - SelfCreature.Creature.CurrentST;
+            if (SelfCreature.FinalHP <= 0)
+            {
+                SelfCreature.InstantKill();
+                Params.RemoveDeadBattleCreaturesFromBoard();
+            }
+
             return "Ability Value Exchange";
         }
 

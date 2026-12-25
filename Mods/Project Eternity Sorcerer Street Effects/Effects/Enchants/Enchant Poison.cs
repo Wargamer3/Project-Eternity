@@ -192,6 +192,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             if (Victim.FinalHP <= 0)
             {
+                Victim.InstantKill();
                 Params.RemoveDeadBattleCreaturesFromBoard();
             }
 

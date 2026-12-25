@@ -10,6 +10,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private readonly PlayerCharacter Owner;
         private readonly Dictionary<string, MasterStatistic> DicMasterStatisticByName;
+        // What the companion has of its master's besides single statistics: its item bonuses, its ranks in skills and lores, and how hard its spells are to resist.
+        public bool SharesItemBonuses;
+        public bool SharesSkillRanks;
+        public bool SharesSpellcasting;
 
         public CharacterMasterStatistics(PlayerCharacter Owner)
         {
@@ -20,6 +24,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void ClearMasterStatistics()
         {
             DicMasterStatisticByName.Clear();
+            SharesItemBonuses = false;
+            SharesSkillRanks = false;
+            SharesSpellcasting = false;
+        }
+
+        // The companion has at least the rank of its master in each skill and lore when it shares them.
+        public void RaiseSharedSkillRanks()
+        {
+            if (!SharesSkillRanks)
+            {
+                return;
+            }
+
+            foreach (ProficiencyLink MasterProficiency in Owner.Combat.Owner.DicProficiencyLevelByName.Values)
+            {
+                Proficiency.ProficiencyCategories Category = MasterProficiency.LinkedProficiency.Category;
+                if (Category == Proficiency.ProficiencyCategories.Skill || Category == Proficiency.ProficiencyCategories.Lore)
+                {
+                    Owner.RaiseProficiencyRank(MasterProficiency.LinkedProficiencyRelativePath, MasterProficiency.ProficiencyRank);
+                }
+            }
         }
 
         public void SetMasterStatistic(string StatisticName, MasterStatistic FollowedStatistic)

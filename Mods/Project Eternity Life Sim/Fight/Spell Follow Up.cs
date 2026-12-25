@@ -13,6 +13,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return 0;
         }
 
+        // True when it is something the user of the spell only wants for a foe, as a spell that sends it away. The computer reads it to choose a target.
+        public virtual bool HarmsTarget()
+        {
+            return false;
+        }
+
         // ListReachedCreature: the creatures the cast reached, or those the spell affects as its user Sustains it.
         public abstract EncounterSequence Create(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListReachedCreature);
     }

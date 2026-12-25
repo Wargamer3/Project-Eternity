@@ -113,6 +113,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public float TollMultiplier;
         public int ValueModifier;
         public int LandLevel;
+        public SquareRoads CustomRoads;//Null when every side of the square is open.
 
         public TerrainSorcererStreet(Terrain Other, Point Position, int LayerIndex)
             : base(Other, Position, LayerIndex)
@@ -254,6 +255,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Direction = ProjectEternity.Core.Units.UnitMapComponent.DirectionNone;
             return null;
+        }
+
+        public bool HasRoadTo(TerrainSorcererStreet OtherSquare)
+        {
+            if (LayerIndex != OtherSquare.LayerIndex)
+            {
+                return false;
+            }
+
+            if (CustomRoads != null)
+            {
+                return CustomRoads.LeadTo(OtherSquare.GridPosition);
+            }
+
+            Point Distance = GridPosition - OtherSquare.GridPosition;
+            return Math.Abs(Distance.X) + Math.Abs(Distance.Y) == 1;
         }
 
         /// <summary>

@@ -43,7 +43,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return GetDisarmWeapon(Character, Target, DisarmTraitPath) != null || (AthleticsManeuverRules.HasFreeHand(Fight, Character)
+            return GetDisarmWeapon(Character, Target, DisarmTraitPath) != null || (AthleticsManeuverRules.HasManeuverHand(Fight, Character)
                 && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null));
         }
 
@@ -87,7 +87,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Weapon DisarmWeapon = GetDisarmWeapon(Character, Selection.Holder, DisarmTraitPath);
             if (DisarmWeapon == null)
             {
-                WeaponGrip.FreeHand(Character);
+                AthleticsManeuverRules.FreeManeuverHand(Character);
             }
 
             Disarm(Encounter, Character, Selection.Holder, Selection.Weapon, DisarmWeapon, RandomHelper.Next(20) + 1);

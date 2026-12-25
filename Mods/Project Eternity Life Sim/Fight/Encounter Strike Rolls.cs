@@ -52,7 +52,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ActionStart = new EncounterActionStart(Fight, StrikeAction);
             Stage = Stages.StartAction;
             OverworldEncounter Encounter = Context.Attacker.Combat.CombatEncounter;
-            if (Context.Ranged && Encounter != null && Context.Attacker.Combat.GivesOpeningWithShots())
+            if (Context.IsRedirected)
+            {
+                // Its action is already made.
+                Stage = Stages.OfferBeforeRollReactions;
+            }
+            else if (Context.Ranged && Encounter != null && Context.Attacker.Combat.GivesOpeningWithShots())
             {
                 WatcherReactions = new EncounterWatcherReactions(Encounter, Context.Attacker, EncounterWatcherReactions.Openings.RangedAttack);
             }

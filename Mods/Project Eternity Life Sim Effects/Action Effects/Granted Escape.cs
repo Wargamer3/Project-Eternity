@@ -20,6 +20,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Helper;
         private readonly string HelperSkillNames;
         private readonly string CooldownKey;
+        // The creature spends no reaction for it, as one a champion frees.
+        private readonly bool IsFreeAction;
         private readonly List<PlayerCharacter> ListObstacle;
         private int ObstacleIndex;
         private EncounterDecision Decision;
@@ -27,13 +29,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private EncounterGrantedMoves CriticalStride;
         private Stages Stage;
 
-        public GrantedEscape(OverworldEncounter Encounter, PlayerCharacter Creature, PlayerCharacter Helper, string HelperSkillNames, string CooldownKey)
+        public GrantedEscape(OverworldEncounter Encounter, PlayerCharacter Creature, PlayerCharacter Helper, string HelperSkillNames, string CooldownKey, bool IsFreeAction)
         {
             this.Encounter = Encounter;
             this.Creature = Creature;
             this.Helper = Helper;
             this.HelperSkillNames = HelperSkillNames;
             this.CooldownKey = CooldownKey;
+            this.IsFreeAction = IsFreeAction;
             ListObstacle = EscapeRules.GetObstacles(Encounter.Fight, Creature);
             Stage = Stages.Offer;
         }
@@ -85,14 +88,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (!Encounter.Fight.HasReaction(Creature, ActionName))
+            if (!IsFreeAction && !Encounter.Fight.HasReaction(Creature, ActionName))
             {
                 Encounter.Fight.Report(new CombatLogLine().AddCombatant(Creature).AddText(" has no reaction left to ").AddAction(ActionName).AddText("."));
                 IsComplete = true;
                 return;
             }
 
-            string Prompt = Creature.Name + " can use a reaction to Escape from " + EscapeRules.GetObstacleName(Creature, ListObstacle[ObstacleIndex]) + ".";
+            string Cost = "a reaction";
+            if (IsFreeAction)
+            {
+                Cost = "a free action";
+            }
+
+            string Prompt = Creature.Name + " can use " + Cost + " to Escape from " + EscapeRules.GetObstacleName(Creature, ListObstacle[ObstacleIndex]) + ".";
             Decision = Encounter.Fight.AskCombatDecision(Creature, Prompt, ActionName, "Decline");
             Stage = Stages.WaitForAnswer;
         }
@@ -104,7 +113,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ObstacleIndex++;
                 Stage = Stages.Offer;
             }
-            else if (Encounter.Fight.SpendReaction(Creature, ActionName))
+            else if (IsFreeAction || Encounter.Fight.SpendReaction(Creature, ActionName))
             {
                 Contact = Encounter.StartManeuverMotion(Creature, ManeuverMotion.Escape, ListObstacle[ObstacleIndex]);
                 Stage = Stages.WaitForContact;

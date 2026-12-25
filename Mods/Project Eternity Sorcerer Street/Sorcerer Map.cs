@@ -171,6 +171,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public readonly SorcererStreetBattleParams SorcererStreetParams;
         public LayerHolderSorcererStreet LayerManager;
         public List<Area> ListArea;
+        public List<SquareRoads> ListSquareRoads;
         public readonly List<BoardPlatform> ListBoardPlatform;
         public readonly List<PlatformRotation> ListPlatformRotation;
         public readonly List<ModelRotation> ListModelRotation;
@@ -292,6 +293,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListDelayedAttack = new List<DelayedAttack>();
             ListPERAttack = new List<PERAttack>();
             ListArea = new List<Area>();
+            ListSquareRoads = new List<SquareRoads>();
             ListBoardPlatform = new List<BoardPlatform>();
             ListPlatformRotation = new List<PlatformRotation>();
             ListModelRotation = new List<ModelRotation>();
@@ -390,6 +392,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CardReward.Save(BW);
 
+            SaveSquareRoads(BW);
+
             FS.Close();
             BW.Close();
         }
@@ -402,6 +406,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override SceneLighting GetModelLighting()
         {
             return BoardModelLighting;
+        }
+
+        private void SaveSquareRoads(BinaryWriter BW)
+        {
+            List<SquareRoads> ListChangedRoads = new List<SquareRoads>();
+            foreach (SquareRoads EditedRoads in ListSquareRoads)
+            {
+                if (!EditedRoads.AreAllOpen())
+                {
+                    ListChangedRoads.Add(EditedRoads);
+                }
+            }
+
+            BW.Write(ListChangedRoads.Count);
+            foreach (SquareRoads ChangedRoads in ListChangedRoads)
+            {
+                ChangedRoads.Save(BW);
+            }
         }
 
         private void SaveAreas(BinaryWriter BW)
@@ -773,6 +795,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CardReward = new BoardCardReward(BR);
 
+            LoadSquareRoads(BR);
+
             if (IsEditor)
             {
                 ListMapEvent.Clear();
@@ -786,6 +810,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             FS.Close();
 
             TogglePreview(BackgroundOnly);
+        }
+
+        private void LoadSquareRoads(BinaryReader BR)
+        {
+            int ListSquareRoadsCount = BR.ReadInt32();
+            ListSquareRoads = new List<SquareRoads>(ListSquareRoadsCount);
+            for (int R = 0; R < ListSquareRoadsCount; R++)
+            {
+                SquareRoads LoadedRoads = new SquareRoads(BR);
+                ListSquareRoads.Add(LoadedRoads);
+                LayerManager.ListLayer[LoadedRoads.LayerIndex].ArrayTerrain[LoadedRoads.GridPosition.X, LoadedRoads.GridPosition.Y].CustomRoads = LoadedRoads;
+            }
         }
 
         private void LoadAreas(BinaryReader BR)
@@ -2020,7 +2056,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (BoardPlatform ActivePlatform in ListBoardPlatform)
             {
-                ActivePlatform.PlatformMap.LayerManager.Draw(g);
+                ActivePlatform.Draw(g, Camera3D, Camera3DOverride);
             }
 
             if (ListForeground.Count > 0)

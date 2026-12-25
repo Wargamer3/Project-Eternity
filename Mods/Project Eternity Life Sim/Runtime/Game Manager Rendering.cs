@@ -115,6 +115,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Camera != null)
             {
                 Look = Matrix.Invert(Camera.View).Translation;
+                ViewedFrom = WorldAnchor.Absolute(Look);
             }
             else
             {
@@ -594,7 +595,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         void DrawStructures(GraphicsDevice Device, List<MapInfo> Terrain, Matrix View, Matrix Projection, Vector3 Focus, bool Watching, int VisibleFloor, SceneVisibility Visibility)
         {
             const float ModelSlack = 32f;
-            PieceSight Sight = PlacedBoxDraw.SightOf(View, Projection, Math.Max(0, VisibleFloor), VisibleFloor >= 0, Focus, Watching);
+            bool CutsFloors = VisibleFloor >= 0 && HidesViewBlockers;
+            PieceSight Sight = PlacedBoxDraw.SightOf(View, Projection, Math.Max(0, VisibleFloor), CutsFloors, Focus, Watching && HidesViewBlockers);
+            Sight.ShowsBlockers = !HidesViewBlockers;
             Sight.Visibility = Visibility;
             if (Watching && Visibility == null && WorldStream.DungeonPlaces.IsCutOff(WorldAnchor.Absolute(Sight.Eye), WorldAnchor.Absolute(Focus)))
             {

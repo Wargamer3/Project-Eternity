@@ -69,7 +69,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (_ChoosesTriggeringType && Params.SpellCastContext.Trigger != null)
             {
-                string TriggeringType = SpellOutcomeRules.GetMostDamagingType(Params.DamageContext.DicDamageTakenByType, string.Join("|", ListDamageType));
+                // A reaction to damage the creature would take answers it before any is taken.
+                Dictionary<string, int> DicTriggeringDamageByType = Params.DamageContext.DicDamageTakenByType;
+                if (DicTriggeringDamageByType.Count == 0)
+                {
+                    DicTriggeringDamageByType = Params.DamageContext.DicDamageByType;
+                }
+
+                string TriggeringType = SpellOutcomeRules.GetMostDamagingType(DicTriggeringDamageByType, string.Join("|", ListDamageType));
                 ListDamageType.Clear();
                 ListDamageType.Add(TriggeringType);
             }

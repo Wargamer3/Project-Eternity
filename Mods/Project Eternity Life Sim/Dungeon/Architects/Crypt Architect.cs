@@ -23,6 +23,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A platform in the middle of a room, with its steps, leaves this much ground along the walls. A smaller room has none.
         const int PlatformMargin = 2;
         const int SmallestPlatformRoom = 8;
+        // The rock between two rooms drawn by hand, and how wide a doorway into one is.
+        const int DrawnGapCells = 2;
+        const int DrawnWayCells = 1;
 
         static readonly Point[] ArraySide = new Point[] { new Point(0, -1), new Point(1, 0), new Point(0, 1), new Point(-1, 0) };
 
@@ -31,9 +34,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        public override void DigRooms(DungeonFloor Floor, Point Link, Random Dice)
+        // The rooms drawn by hand take their place first, and the parts are cut out of what is left.
+        public override void DigRooms(DungeonFloor Floor, List<DungeonPlannedRoom> ListPlannedRoom, Point Link, Random Dice)
         {
-            foreach (Rectangle Part in GetParts(Floor, Dice))
+            List<Rectangle> ListPlannedPlace = new List<Rectangle>();
+            List<DungeonPlannedRoom> ListPlacedRoom = new List<DungeonPlannedRoom>();
+            foreach (DungeonPlannedRoom PlannedRoom in ListPlannedRoom)
+            {
+                Rectangle Place = FindPlannedPlace(Floor, PlannedRoom, ListPlannedPlace, Link, DrawnGapCells, Dice);
+                if (!Place.IsEmpty)
+                {
+                    ListPlannedPlace.Add(Place);
+                    ListPlacedRoom.Add(PlannedRoom);
+                }
+            }
+
+            foreach (Rectangle Part in GetParts(Floor, ListPlannedPlace, Dice))
             {
                 int Width = Dice.Next(SmallestRoom, Math.Min(LargestRoom + 1, Part.Width - 1));
                 int Height = Dice.Next(SmallestRoom, Math.Min(LargestRoom + 1, Part.Height - 1));
@@ -49,11 +65,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Floor.At(Room.Center.X, Room.Center.Y).Reserved = true;
             }
+
+            for (int R = 0; R < ListPlacedRoom.Count; R++)
+            {
+                DigPlannedRoom(Floor, ListPlacedRoom[R], ListPlannedPlace[R], DrawnWayCells);
+            }
         }
 
         public override void DigHall(DungeonFloor Floor, DungeonLink Hall, Random Dice)
         {
-            DigWay(Floor, Floor.Rooms[Hall.A].Center, Floor.Rooms[Hall.B].Center, Hall.Width, Dice.Next(2) == 0);
+            List<Point> ListEnd = new List<Point>();
+            ListEnd.Add(GetHallEnd(Floor, Hall.A, Floor.Rooms[Hall.B].Center));
+            ListEnd.Add(GetHallEnd(Floor, Hall.B, Floor.Rooms[Hall.A].Center));
+            DigWay(Floor, ListEnd[0], ListEnd[1], Hall.Width, Dice.Next(2) == 0);
+            OpenWayIn(Floor, Hall.A, ListEnd);
+            OpenWayIn(Floor, Hall.B, ListEnd);
         }
 
         // Under the stairs of the floor above, a small room of its own joined to the nearest one.
@@ -72,16 +98,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            Point NearestCenter = Floor.Rooms[0].Center;
-            foreach (Rectangle Room in Floor.Rooms)
+            int NearestId = 0;
+            for (int R = 1; R < Floor.Rooms.Count; R++)
             {
-                if (GetWalk(Link, Room.Center) < GetWalk(Link, NearestCenter))
+                if (!Floor.RoomDetails[R].IsDrawn && GetWalk(Link, Floor.Rooms[R].Center) < GetWalk(Link, Floor.Rooms[NearestId].Center))
                 {
-                    NearestCenter = Room.Center;
+                    NearestId = R;
                 }
             }
 
-            DigWay(Floor, Link, NearestCenter, EntryHallWidth, Dice.Next(2) == 0);
+            DigWay(Floor, Link, Floor.Rooms[NearestId].Center, EntryHallWidth, Dice.Next(2) == 0);
             return Link;
         }
 
@@ -89,6 +115,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int R = 0; R < Floor.Rooms.Count; R++)
             {
+                if (Floor.RoomDetails[R].IsDrawn)
+                {
+                    continue;
+                }
+
                 Rectangle Room = Floor.Rooms[R];
                 if (!Room.Contains(Entry) && Dice.Next(3) == 0)
                 {
@@ -113,10 +144,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        static List<Rectangle> GetParts(DungeonFloor Floor, Random Dice)
+        static List<Rectangle> GetParts(DungeonFloor Floor, List<Rectangle> ListTakenPlace, Random Dice)
         {
             List<Rectangle> ListPart = new List<Rectangle>();
             ListPart.Add(new Rectangle(EdgeCells, EdgeCells, Floor.Width - EdgeCells * 2, Floor.Height - EdgeCells * 2));
+            foreach (Rectangle TakenPlace in ListTakenPlace)
+            {
+                ListPart = GetPartsAround(ListPart, TakenPlace);
+            }
+
             int PartCount = Math.Clamp(Floor.Width * Floor.Height / CellsPerPart + Dice.Next(3, 6), FewestParts, MostParts);
             while (ListPart.Count < PartCount)
             {
@@ -156,6 +192,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListPart;
         }
 
+        // What is left of the parts around a place, where it is large enough for a room.
+        static List<Rectangle> GetPartsAround(List<Rectangle> ListPart, Rectangle TakenPlace)
+        {
+            List<Rectangle> ListPartLeft = new List<Rectangle>();
+            foreach (Rectangle Part in ListPart)
+            {
+                if (!Part.Intersects(TakenPlace))
+                {
+                    ListPartLeft.Add(Part);
+                    continue;
+                }
+
+                Rectangle Overlap = Rectangle.Intersect(Part, TakenPlace);
+                AddPart(ListPartLeft, new Rectangle(Part.Left, Part.Top, Part.Width, Overlap.Top - Part.Top));
+                AddPart(ListPartLeft, new Rectangle(Part.Left, Overlap.Bottom, Part.Width, Part.Bottom - Overlap.Bottom));
+                AddPart(ListPartLeft, new Rectangle(Part.Left, Overlap.Top, Overlap.Left - Part.Left, Overlap.Height));
+                AddPart(ListPartLeft, new Rectangle(Overlap.Right, Overlap.Top, Part.Right - Overlap.Right, Overlap.Height));
+            }
+
+            return ListPartLeft;
+        }
+
+        static void AddPart(List<Rectangle> ListPart, Rectangle NewPart)
+        {
+            if (NewPart.Width >= SmallestPart && NewPart.Height >= SmallestPart)
+            {
+                ListPart.Add(NewPart);
+            }
+        }
+
         static bool IsCutAcrossWidth(Rectangle Part, Random Dice)
         {
             if (Part.Width < DivisibleCells)
@@ -174,13 +240,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void DigWay(DungeonFloor Floor, Point Start, Point End, int Width, bool StartsAcross)
         {
             Point Bend = new Point(Start.X, End.Y);
+            Point OtherBend = new Point(End.X, Start.Y);
             if (StartsAcross)
             {
                 Bend = new Point(End.X, Start.Y);
+                OtherBend = new Point(Start.X, End.Y);
             }
 
-            DigStraight(Floor, Start, Bend, Width);
-            DigStraight(Floor, Bend, End, Width);
+            if (IsWayClear(Floor, Start, Bend) && IsWayClear(Floor, Bend, End))
+            {
+                DigStraight(Floor, Start, Bend, Width);
+                DigStraight(Floor, Bend, End, Width);
+            }
+            else if (IsWayClear(Floor, Start, OtherBend) && IsWayClear(Floor, OtherBend, End))
+            {
+                DigStraight(Floor, Start, OtherBend, Width);
+                DigStraight(Floor, OtherBend, End, Width);
+            }
+            else
+            {
+                DigAround(Floor, Start, End, Width);
+            }
+        }
+
+        // Whether no room drawn by hand stands on the straight way from one cell to the other.
+        static bool IsWayClear(DungeonFloor Floor, Point Start, Point End)
+        {
+            Point Step = new Point(Math.Sign(End.X - Start.X), Math.Sign(End.Y - Start.Y));
+            int StepCount = GetWalk(Start, End);
+            for (int S = 0; S <= StepCount; S++)
+            {
+                if (Floor.SetKeptCell.Contains(Floor.At(Start.X + Step.X * S, Start.Y + Step.Y * S)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        // Goes around the rooms drawn by hand with as few turns as it can.
+        static void DigAround(DungeonFloor Floor, Point Start, Point End, int Width)
+        {
+            foreach (Point WayCell in new StraightHallRoute(Floor, Start, End).GetCells())
+            {
+                for (int Y = 0; Y < Width; Y++)
+                {
+                    for (int X = 0; X < Width; X++)
+                    {
+                        DigHallCell(Floor, WayCell.X + X, WayCell.Y + Y);
+                    }
+                }
+            }
         }
 
         static void DigStraight(DungeonFloor Floor, Point Start, Point End, int Width)

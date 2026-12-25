@@ -9,7 +9,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // how far that creature stands from the character, and a class which creature it is, as a familiar.
     public sealed class ThreatenedCreatureRequirement : LifeSimRequirement
     {
-        public enum Relations : byte { Any, Self, Ally, SelfOrAlly, Enemy, OwnCompanion }
+        public enum Relations : byte { Any, Self, Ally, SelfOrAlly, Enemy, OwnCompanion, Master }
 
         private Relations _Relation = Relations.Self;
         private int _DistanceFeet = 0;
@@ -75,6 +75,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case Relations.OwnCompanion:
                     return ThreatenedCreature.Combat.Owner == Self;
+
+                case Relations.Master:
+                    return Self.Combat.Owner == ThreatenedCreature;
 
                 default:
                     return true;

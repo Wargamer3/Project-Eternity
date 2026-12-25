@@ -145,6 +145,8 @@
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Land Info.cs"><Link>Shared\Acion Panels\Player\Land Info.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Move\Choose Direction.cs"><Link>Shared\Acion Panels\Player\Move\Choose Direction.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)AI\AI Movement Forecast.cs"><Link>Shared\AI\AI Movement Forecast.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)AI\AI Route.cs"><Link>Shared\AI\AI Route.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)AI\AI Route Choice.cs"><Link>Shared\AI\AI Route Choice.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Creature Summon.cs"><Link>Shared\Acion Panels\Player\Creature Summon.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Confirm Creature Summon Battle.cs"><Link>Shared\Acion Panels\Player\Confirm Creature Summon Battle.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Command Selection Phase.cs"><Link>Shared\Acion Panels\Player\Command Selection Phase.cs</Link></Compile>
@@ -424,6 +426,7 @@
     <Compile Include="$(RuntimeSource)Environment\Environment Manager.cs"><Link>Shared\Environment\Environment Manager.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Terrain Holder.cs"><Link>Shared\Terrain\Terrain Holder.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Tileset Models.cs"><Link>Shared\Terrain\Tileset Models.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Square Roads.cs"><Link>Shared\Terrain\Square Roads.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Card Shop Stock.cs"><Link>Shared\Terrain\Card Shop Stock.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Card Shop Terrain.cs"><Link>Shared\Terrain\Card Shop Terrain.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Path Switch Exits.cs"><Link>Shared\Terrain\Path Switch Exits.cs</Link></Compile>

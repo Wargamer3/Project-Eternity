@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly ActiveSpell ShieldSpell;
         // How much of the damage the shield already prevented, as that of the first of two hits that deal theirs together.
         public int SpentHardness;
+        // What the blocker adds to the Hardness of the shield for this block, as the power of a spell it expends.
+        public int AddedHardness;
 
         public ShieldCover(PlayerCharacter Blocker, PlayerCharacter CoveredCreature)
         {

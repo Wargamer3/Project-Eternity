@@ -76,7 +76,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public override bool CanSelect(Skirmish Fight, PlayerCharacter Character, EncounterWeaponTarget Selection)
             {
                 Vector3 DropPosition = CombatFrame.PointForCreature(Character, Selection.Drop.Position, Selection.DropChunk);
-                return Selection.Drop.LastHolder == Character && Selection.Weapon.HasTraitAsset(WeaponTraitPath)
+                return Selection.Drop.LastHolder == Character && (WeaponTraitPath.Length == 0 || Selection.Weapon.HasTraitAsset(WeaponTraitPath))
                     && AthleticsManeuverRules.CountFreeHands(Fight, Character) >= Selection.Weapon.GetRequiredHandCount()
                     && Vector3.Distance(Character.Position, DropPosition) <= PracticeMath.ToUnits(GroundReachFeet);
             }
@@ -93,7 +93,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Weapon Action")]
-        [Description("Path of the trait the weapon needs, relative to Life Sim/Traits, without the file extension.")]
+        [Description("Path of the trait the weapon needs, relative to Life Sim/Traits, without the file extension. Empty for any weapon.")]
         [DefaultValue("")]
         public string WeaponTraitPath
         {

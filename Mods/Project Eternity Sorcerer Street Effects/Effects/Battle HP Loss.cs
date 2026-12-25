@@ -98,7 +98,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return Math.Clamp(PercentHPLoss, 0, int.MaxValue);
 
                 case Calculations.OpponentST:
-                    return Math.Max(0, Opponent.FinalST);
+                    return Opponent.FinalST;
 
                 default:
                     return Math.Clamp(SelfCreature.AttackDamageReceived, 0, int.MaxValue);

@@ -7,9 +7,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Stands ornaments along the walls of the rooms, out of the way of the people and of all they use. The same floor always gets the same ones.
     public sealed class DungeonOrnamentLayout
     {
+        // A room holds this many, or in a great one as many as go with its ground.
         const int MostPerRoom = 9;
+        const int CellsPerLastOrnament = 16;
         // How far a back stands from the front of the wall behind it, which has a plinth.
         const float WallGap = 0.1f * PracticeMath.UnitsPerMeter;
+        // The same for what hangs on the wall, over the plinth.
+        const float HangingGap = 0.03f * PracticeMath.UnitsPerMeter;
+        // How far up it may reach: under the beams, so it hangs lower over raised ground.
+        const float HangingTop = 2.85f * PracticeMath.UnitsPerMeter;
         // How far along a wall nothing tall stands on either side of a lamp, and how much of a height, in meters, passes below one.
         const float LampGap = DungeonKit.CellSize * 0.75f;
         const float HeightBelowLamps = 1.6f;
@@ -59,7 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 First = Plan.Floor.VisualHash(RoomId, OrderShift) % RoomKind.ListOrnament.Count;
             }
 
-            int Left = Math.Min(ListRoomCell.Count / RoomKind.CellsPerOrnament, MostPerRoom);
+            int Left = Math.Min(ListRoomCell.Count / RoomKind.CellsPerOrnament, Math.Max(MostPerRoom, ListRoomCell.Count / CellsPerLastOrnament));
             int[] ArrayCount = new int[RoomKind.ListOrnament.Count];
             bool HasPlace = true;
             while (HasPlace)
@@ -110,9 +116,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Stands the ornament on the first cell that suits it. Those with their backs to a wall may stand side by side.
         bool StandsInRoom(DungeonOrnament Ornament, bool KeepsApart, List<DungeonCell> ListRoomCell, DungeonRoomFacing Facing)
         {
-            if (Ornament.IsFaced)
+            // Where halls come in on every side, what the room faces stands somewhere else.
+            if (Ornament.IsFaced && StandsBeforeFacedWall(Ornament, KeepsApart, ListRoomCell, Facing))
             {
-                return StandsBeforeFacedWall(Ornament, KeepsApart, ListRoomCell, Facing);
+                return true;
             }
 
             foreach (DungeonCell RoomCell in ListRoomCell)
@@ -209,9 +216,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             FurnitureItem Piece = BuildPlan.MakeFurniture(Ornament.Name, Vector3.Zero, 0, false, PracticeMath.UnitsPerMeter);
             Vector2 Center = (DungeonFloorLayout.GetCenter(FirstCell) + DungeonFloorLayout.GetCenter(LastCell)) * 0.5f;
+            CatalogItem Card = BuildCatalog.Find(Ornament.Name);
+            float Level = Plan.GetLevel(FirstCell);
+            float Gap = WallGap;
+            if (Card.Rule == PlaceRule.Wall)
+            {
+                Level = Math.Min(Level + Card.Mount * PracticeMath.UnitsPerMeter, Math.Max(Level, HangingTop - Piece.Height));
+                Gap = HangingGap;
+            }
+
             if (Ornament.HasBack)
             {
-                Center += Outward.ToVector2() * (DungeonKit.CellSize * 0.5f - Piece.Length * 0.5f - WallGap);
+                Center += Outward.ToVector2() * (DungeonKit.CellSize * 0.5f - Piece.Length * 0.5f - Gap);
                 Piece.Angle = DungeonKit.GetAngle(-Outward.ToVector2());
             }
             else
@@ -219,7 +235,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Piece.Angle = Plan.Floor.VisualHash(FirstCell.X, FirstCell.Y + TurnShift) % TurnSteps * MathHelper.TwoPi / TurnSteps;
             }
 
-            Piece.Position = new Vector3(Center, Plan.GetLevel(FirstCell));
+            Piece.Position = new Vector3(Center, Level);
             ListOrnament.Add(Piece);
             ListOrnamentCell.Add(FirstCell);
             Clearance.Take(FirstCell);

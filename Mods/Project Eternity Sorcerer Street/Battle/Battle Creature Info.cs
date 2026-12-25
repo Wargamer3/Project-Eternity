@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ProjectEternity.Core.Item;
 using ProjectEternity.GameScreens.AnimationScreen;
@@ -41,7 +42,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int BonusHP;
         public int BonusST;
         public int FinalHP => Creature.CurrentHP + LandHP + BonusHP;
-        public int FinalST => Creature.CurrentST + BonusST;
+        public int FinalST => Math.Max(0, Creature.CurrentST + BonusST);
 
         public BattleCreatureInfo()
         {

@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly OverworldEncounter Encounter;
         private readonly PlayerCharacter ManeuverUser;
         private readonly EncounterManeuver Maneuver;
+        // What the combatants watching its user answer. Null for a maneuver that casts a spell.
+        private readonly CreatureAction StartedAction;
         private readonly PlayerCharacter Target;
         private readonly int ActivityAttackCount;
         // False for a maneuver that casts a spell: those who watch its user react to the cast (EncounterSpellCast).
@@ -23,13 +25,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private StrikeContact Contact;
 
         public EncounterManeuverStart(OverworldEncounter Encounter, PlayerCharacter ManeuverUser, CharacterCapability Capability, EncounterManeuver Maneuver, PlayerCharacter Target,
-            int ActivityAttackCount)
+            int ActivityAttackCount, CreatureAction StartedAction)
         {
             this.Encounter = Encounter;
             this.ManeuverUser = ManeuverUser;
             this.Maneuver = Maneuver;
             this.Target = Target;
             this.ActivityAttackCount = ActivityAttackCount;
+            this.StartedAction = StartedAction;
             Stage = Stages.OfferReactions;
             IsManipulateAction = !Maneuver.CastsSpell && SaveEffect.HasTraitName(Capability.ListTraitsRelativePath, "Manipulate");
         }
@@ -41,10 +44,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (Maneuver.ProvokesMovementReactions)
                 {
                     OpeningReactions = new EncounterWatcherReactions(Encounter, ManeuverUser, new HashSet<PlayerCharacter>(), true, false, false, LifeSimRequirement.OpponentMovementRequirementName);
+                    OpeningReactions.WatchedAction = StartedAction;
                 }
                 else if (IsManipulateAction)
                 {
                     OpeningReactions = new EncounterWatcherReactions(Encounter, ManeuverUser, EncounterWatcherReactions.Openings.ManipulateAction);
+                    OpeningReactions.WatchedAction = StartedAction;
+                }
+                else if (StartedAction != null)
+                {
+                    OpeningReactions = new EncounterWatcherReactions(Encounter, StartedAction);
                 }
 
                 Stage = Stages.StartMotion;

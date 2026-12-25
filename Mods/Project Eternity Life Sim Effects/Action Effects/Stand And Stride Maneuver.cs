@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanUse(PlayerCharacter Character)
         {
-            return Character.Combat.Prone && !Character.Combat.Grabbed
+            return Character.Combat.Prone && !Character.Combat.Grabbed && !Character.Combat.HasFlag(ConditionRules.CannotStandFlag)
                 && !(OncePerRound && Character.Combat.HasSpentOncePerRound(CapabilityPath, Character.Combat.CombatEncounter.Fight.Round));
         }
 

@@ -71,6 +71,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool ExpendsLoadedShot;
         // Made at a space the attacker guessed for a creature it can't detect (EncounterGuessedSpace): a miss is told without its reason or the creature.
         public bool AtGuessedSpace;
+        // The attack of a Strike that missed another creature first, rolled again against this one: it costs and counts nothing more.
+        public bool IsRedirected;
 
         public StrikeContext(PlayerCharacter Attacker, PlayerCharacter Target, Weapon Attack, StrikeRoll Roll)
         {
@@ -114,7 +116,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return StrikeDegree.CriticalFailure;
             }
 
-            return Roll.GetDegree(Natural, AttackBonus, AttackPenalty, OtherArmor);
+            StrikeDegree RolledDegree = Roll.GetDegree(Natural, AttackBonus, AttackPenalty, OtherArmor);
+            if (RolledDegree == StrikeDegree.CriticalSuccess && Reactions.LowersCriticalHit())
+            {
+                return StrikeDegree.Success;
+            }
+
+            return RolledDegree;
         }
 
         // True when the numbers rolled are a critical hit, whatever turns the hits of the attacker into critical ones.

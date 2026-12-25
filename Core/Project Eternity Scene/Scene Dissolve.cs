@@ -27,7 +27,7 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         public void Prepare()
         {
-            LeavingPicture.Prepare(false, false);
+            LeavingPicture.Prepare(false, false, false);
         }
 
         /// <summary>

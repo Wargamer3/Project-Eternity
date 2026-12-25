@@ -74,10 +74,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return EncounterSight.GetConcealmentDifficulty(Fight, Observer, Creature, false, true) >= EncounterSight.ConcealedDifficulty;
         }
 
+        // One that blends in the wild, or whose double draws the eyes.
+        public static bool NeedsNoHidingPlace(PlayerCharacter Creature)
+        {
+            return Creature.Combat.HidesInPlainSight || Creature.Combat.WildSkills.CanHideAnywhere();
+        }
+
         // True when the creature has cover or greater cover against the observer, is concealed from it or blends in the wild: what Hide needs, and what keeps it hidden.
         public static bool CanHideFrom(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
         {
-            return Creature.Combat.WildSkills.CanHideAnywhere() || GetCoverBonus(Fight, Observer, Creature) > 0 || IsConcealedFrom(Fight, Observer, Creature);
+            return NeedsNoHidingPlace(Creature) || GetCoverBonus(Fight, Observer, Creature) > 0 || IsConcealedFrom(Fight, Observer, Creature);
         }
     }
 }

@@ -343,6 +343,14 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
+            foreach (SceneFilmLook FilmLook in BoxTimeline.ListFilmLook)
+            {
+                if (FilmLook.Frame + FilmLook.BlendFrames > BoxLength)
+                {
+                    BoxPlace.ListRunningCue.Add("The change of film look");
+                }
+            }
+
             foreach (SceneShake Shake in BoxTimeline.ListShake)
             {
                 if (Shake.Frame + Shake.Duration > BoxLength)

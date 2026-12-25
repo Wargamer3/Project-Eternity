@@ -85,6 +85,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             int Turns = Math.Max(1, Math.Min(2, PreviewSpell.RoundsLeft));
             int FormDamage = Math.Max(0, SpellStrikeEstimate.GetAIFormAttackDamage(Fight, PreviewSpell, SpellUser, StrikeWeapon, NearestFoe));
+            if (PreviewSpell.Form != null && PreviewSpell.Form.MergesCompanion)
+            {
+                FormDamage = 0;
+            }
+
             int AttackBonus = GetAIAttackBonus(PreviewSpell) + CountAIEasedConditions(SpellUser, SpellCastContext.Outcome);
             int HitDamage = WeaponStrikeEstimate.GetAverageHitDamage(SpellUser, StrikeWeapon, 0);
             int AddedDamage = Turns * (FormDamage + StrikesPerTurn * AttackBonus * HitDamage / StrikesPerBonusPoint);

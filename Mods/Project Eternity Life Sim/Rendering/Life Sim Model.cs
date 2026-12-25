@@ -243,6 +243,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RenderResources.HouseLight.ApplyLightmap(MaterialEffect, TriangleStart);
         }
 
+        // A part without a normal map keeps the normals of its mesh and has no shine.
+        protected override void ApplyPartMaterial(Effect MaterialEffect, MeshPart Part)
+        {
+            if (Part.NormalMap == null)
+            {
+                MaterialEffect.Parameters["NormalStrength"].SetValue(0f);
+                return;
+            }
+
+            MaterialEffect.Parameters["NormalStrength"].SetValue(1f);
+            MaterialEffect.Parameters["NormalMap"].SetValue(Part.NormalMap);
+            MaterialEffect.Parameters["SurfaceRoughness"].SetValue(Part.Material.Roughness);
+        }
+
         protected override EffectPassCollection GetRigidPasses(MeshPart Part, Matrix World, Matrix View, Matrix Projection)
         {
             EffectPassCollection Passes = base.GetRigidPasses(Part, World, View, Projection);

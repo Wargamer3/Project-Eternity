@@ -32,7 +32,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return DisarmManeuver.GetDisarmWeapon(Character, Target, DisarmTraitPath) != null
-                || (AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null));
+                || (AthleticsManeuverRules.HasManeuverHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null));
         }
 
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Weapon DisarmWeapon = DisarmManeuver.GetDisarmWeapon(Character, Target, DisarmTraitPath);
             if (DisarmWeapon == null)
             {
-                WeaponGrip.FreeHand(Character);
+                AthleticsManeuverRules.FreeManeuverHand(Character);
             }
 
             DisarmManeuver.Disarm(Character.Combat.CombatEncounter, Character, Target, StrikeWeapon, DisarmWeapon, Natural);

@@ -2,7 +2,7 @@ using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // An action used at once on a creature as part of another one, without spending anything. A creature that fell meanwhile is left alone.
+    // An action used at once on a creature as part of another one, without spending anything. A creature that fell meanwhile is left alone, but for an action around it.
     public sealed class EncounterFollowUpAction : EncounterSequence
     {
         private readonly Skirmish Fight;
@@ -10,6 +10,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Creature;
         private EncounterSpellCast ActionCast;
         private bool IsUsed;
+        // The action still takes place around a creature that fell, as a blast that leaves that creature alone.
+        private readonly bool ReachesFallen;
+
+        public EncounterFollowUpAction(Skirmish Fight, CastableSpell FollowUpAction, PlayerCharacter Creature, bool ReachesFallen)
+            : this(Fight, FollowUpAction, Creature)
+        {
+            this.ReachesFallen = ReachesFallen;
+        }
 
         public EncounterFollowUpAction(Skirmish Fight, CastableSpell FollowUpAction, PlayerCharacter Creature)
         {
@@ -23,7 +31,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!IsUsed)
             {
                 IsUsed = true;
-                if (Creature.CurrentHP > 0)
+                if (ReachesFallen || Creature.CurrentHP > 0)
                 {
                     ActionCast = FollowUpAction.Cast(Fight, Creature, 0, RandomHelper.Next(20) + 1);
                 }

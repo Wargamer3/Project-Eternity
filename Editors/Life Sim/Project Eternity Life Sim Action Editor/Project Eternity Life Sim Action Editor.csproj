@@ -73,6 +73,8 @@
     <Compile Include="Arena Weapon Editor.Designer.cs" DependentUpon="Arena Weapon Editor.cs" />
     <Compile Include="Weapon Editor.cs" />
     <Compile Include="Weapon Editor.Designer.cs" DependentUpon="Weapon Editor.cs" />
+    <Compile Include="Level Gain Table.cs" SubType="UserControl" />
+    <Compile Include="Level Gain Table.Designer.cs" DependentUpon="Level Gain Table.cs" />
     <Compile Include="World Rules Editor.cs" SubType="Form" />
     <Compile Include="World Rules Editor.Designer.cs" DependentUpon="World Rules Editor.cs" />
     <Compile Include="Weapon Model Editor.cs" SubType="Form" />

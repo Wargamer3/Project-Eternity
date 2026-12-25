@@ -255,19 +255,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MenuY += 10;
             TextX = MenuX;
             TextY = MenuY;
+            AttributeNames ShownNames = LifeSimCharacterParams.Rules.AttributeNames;
             TextHelper.DrawText(g, "Attribute Modifiers", new Vector2(TextX, TextY), Color.White);
             TextY += 30;
-            TextHelper.DrawText(g, "STR: " + ActiveCharacter.STR, new Vector2(TextX, TextY), Color.White);
+            TextHelper.DrawText(g, ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.STR) + ": " + ActiveCharacter.STR, new Vector2(TextX, TextY), Color.White);
             TextX += 100;
-            TextHelper.DrawText(g, "DEX: " + ActiveCharacter.DEX, new Vector2(TextX, TextY), Color.White);
+            TextHelper.DrawText(g, ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.DEX) + ": " + ActiveCharacter.DEX, new Vector2(TextX, TextY), Color.White);
             TextX += 100;
-            TextHelper.DrawText(g, "CON: " + ActiveCharacter.CON, new Vector2(TextX, TextY), Color.White);
+            TextHelper.DrawText(g, ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.CON) + ": " + ActiveCharacter.CON, new Vector2(TextX, TextY), Color.White);
             TextX += 100;
-            TextHelper.DrawText(g, "INT: " + ActiveCharacter.INT, new Vector2(TextX, TextY), Color.White);
+            TextHelper.DrawText(g, ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.INT) + ": " + ActiveCharacter.INT, new Vector2(TextX, TextY), Color.White);
             TextX += 100;
-            TextHelper.DrawText(g, "WIS: " + ActiveCharacter.WIS, new Vector2(TextX, TextY), Color.White);
+            TextHelper.DrawText(g, ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.WIS) + ": " + ActiveCharacter.WIS, new Vector2(TextX, TextY), Color.White);
             TextX += 100;
-            TextHelper.DrawText(g, "CHA: " + ActiveCharacter.CHA, new Vector2(TextX, TextY), Color.White);
+            TextHelper.DrawText(g, ShownNames.GetAbbreviation(PlayerCharacter.CharacterStats.CHA) + ": " + ActiveCharacter.CHA, new Vector2(TextX, TextY), Color.White);
             DrawLines(g, 200, 430, MenuWidth, "Active Spells", GetActiveSpellLines());
         }
 
@@ -290,7 +291,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Line += ": " + ShownSpell.Choice;
                 }
 
-                Line += " (rank " + ShownSpell.CastRank + ")";
+                Line += " (" + LifeSimCharacterParams.Rules.GetSpellRankText(ShownSpell.CastRank) + ")";
                 if (ShownSpell.SpellUser != ActiveCharacter)
                 {
                     Line += " from " + ShownSpell.SpellUser.Name;

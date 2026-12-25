@@ -34,6 +34,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public BestiaryEntry Creature;
         public int SpeedFeet = 25;
         public int StatusSpeedBonusFeet { get; internal set; }
+        private const string LightArmorCategory = "Light Armor";
+
         public int Perception;
         public int Fortitude;
         public int Reflex;
@@ -46,6 +48,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private bool QuickenedStrike;
         // The capabilities that cost nothing as the first action of a turn, and whether the character acted since its turn started.
         private readonly HashSet<string> SetFreeFirstActionPath;
+        // The traits whose single actions cost it nothing, as those that shape a spell.
+        private readonly List<string> ListFreeActionTraitPath;
         public bool HasActedThisTurn;
         // It completed the last action of its turn, and was asked about it.
         public bool HasCompletedActions;
@@ -62,8 +66,36 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
         private SpellResistanceBypass PendingSpellResistanceBypass;
         private readonly List<string> ListDiscountedCapabilityTraitPath;
+        // The action it just used that shapes its next spell, as one that makes it reach farther. Null once it does anything else.
+        public CastableSpell NextSpellshape;
+        // What makes its next spell cost fewer actions. Null once it does anything else.
+        public SpellQuickening NextSpellQuickening;
+        // The spell it cast that waits for a creature to come near. Null for none.
+        public WaitingCast WaitingCast;
+        // What changes the rank of its next spell, as long as it does nothing else first. Null for none.
+        public SpellRankChange NextSpellRankChange;
+        // The spell it cast last, for what it does right after. Null once it does anything else.
+        public CastRecord LastCastRecord;
+        // The spells it cast during the turn in progress, for a class that casts a single one of a kind each turn.
+        public readonly TurnCasts CastsThisTurn;
+        // The last spell it cast this turn, whatever it did since. Null before the first.
+        public CastRecord TurnCastRecord;
+        // How many of its spells it can still Sustain without an action this turn.
+        public int FreeSustainsLeft;
         private int CapabilityActionDiscount;
-        public int ReactionLeft = 1;
+        public int ReactionLeft
+        {
+            get
+            {
+                return Character.Vitality.ReactionLeft;
+            }
+
+            set
+            {
+                Character.Vitality.ReactionLeft = value;
+            }
+        }
+
         public readonly ExtraReactions ExtraReactions;
         public readonly GrantedReactions GrantedReactions;
         public readonly SightTraining SightTraining;
@@ -78,7 +110,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool UseCriticalSpecialization = true;
         public bool UseStrikeFortune = true;
         public int FirstStrikeFortuneFloor;
-        public int StrikesThisTurn;
+        public int StrikesThisTurn
+        {
+            get
+            {
+                return Character.Vitality.StrikesThisTurn;
+            }
+
+            set
+            {
+                Character.Vitality.StrikesThisTurn = value;
+            }
+        }
+
         // The creatures it damaged since its turn started.
         public readonly List<PlayerCharacter> ListHurtThisTurn;
         public bool Attacked;
@@ -89,6 +133,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string RaisedShieldSavingThrows;
         public int ItemArmor;
         public int DexCap = -1;
+        // What its body protects it by while it wears no armor. Null for a body that doesn't.
+        public NaturalArmor NaturalArmor;
+        // How far from its master it can be in a fight, in feet. 0 for no limit.
+        public int MasterTetherFeet;
         public int ArmorProficiency;
         public List<ActiveCondition> Conditions;
         public List<TypedDefense> Defenses;
@@ -99,6 +147,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public ActiveSpell RaisedShieldSpell;
         public int ShieldBonus = 2;
         public int ShieldHardness;
+        // What its traits and feats add to the Hardness of the shield it holds.
+        public int ShieldHardnessBonus;
+        // How much farther its features have it reach with some weapons, as a staff held in both hands.
+        public readonly List<WeaponReach> ListWeaponReach;
+        // What a blessing reinforces it by, as the rune would.
+        public int ReinforcedShieldHardness;
+        // It disarms, grapples, shoves and trips without a free hand, always or while it holds a melee weapon its abilities can use in place of an unarmed attack.
+        public bool ManeuversWithoutFreeHand;
+        // The other ways it can make its maneuvers, as with a skill that isn't Athletics.
+        public readonly List<ManeuverSkill> ListManeuverSkill;
+        // What it adds to its skill checks against a creature that is off-guard to it.
+        public int OffGuardCheckBonus;
+        public bool MonasticManeuversWithoutFreeHand;
         public int BlockHardness;
         public int Hardness { get; internal set; }
         public bool ResistanceSet;
@@ -124,12 +185,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool DeniesAdvantage;
         // It flanks with an ally wherever they stand around their foe, as long as both reach it.
         public bool FlanksFromAnySide;
+        // It doesn't help to flank, as a familiar that can't Strike.
+        public bool CannotFlank;
+        // The senses other than sight its body or its magic gives it.
+        public readonly List<ActiveSpellSense> ListPassiveSense;
+        // It flanks with its companions, and they with it, wherever they stand around a foe next to both.
+        public bool FlanksWithCompanions;
+        // The creatures with one of these traits understand it whatever it speaks, as animals do a friend of the forest.
+        public readonly List<string> ListUnderstandingTraitPath;
+        // The DC of the flat check a creature needs to Point it Out. 0 when anybody can.
+        public int PointedOutDifficulty;
         // Creatures with one of these conditions are off-guard to it.
         public readonly List<string> ListOpeningConditionName;
+        // It foils the reactions of the foes beside it with its own reaction, unless a player that hasn't asked for it controls it.
+        // The name of the reaction it does so with. Empty for none.
+        public string InterferingReactionName;
+        public bool IsReadyToInterfere;
+        // Its moves of half its Speed or less leave no opening.
+        public bool MovesShortWithoutOpening;
+        // Its Leaps, its jumps and its flights give those who watch it no opening.
+        public bool JumpsWithoutOpening;
+        // Its Strides cross water, thin air and what would break under it.
+        public bool StridesOverAir;
+        // A Sneak it fails, but not critically, succeeds.
+        public bool SneaksSurely;
+        // Fog or smoke that conceals it hides it, until a creature finds it.
+        public bool HidesInFog;
+        // It can Hide and Sneak without cover nor concealment, as one whose double draws the eyes.
+        public bool HidesInPlainSight;
+        // It is only the likeness of a creature: it stands there, and nobody commands it.
+        public bool IsDecoy;
         // It can Feint a creature within the range increment of a weapon it holds to throw.
         public bool FeintsWithThrownWeapons;
         // It can Disarm with Thievery, which leaves the creature open to its next attack.
         public bool DisarmsWithThievery;
+        // Added to its checks to Recall Knowledge.
+        public int RecallKnowledgeBonus;
+        // The conditions the character found a way around for a time.
+        private readonly List<SuspendedCondition> ListSuspendedCondition;
         // What its thrown weapons gain to their range increment, and the penalty of a throw for each increment beyond the first.
         public int ThrownRangeBonusFeet;
         public int ThrownIncrementPenalty;
@@ -206,6 +299,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int IgnoredMoveCost;
         // The ground that hurts those who cross it doesn't hurt the character.
         public bool IgnoresHazardousTerrain;
+        // DC of the flat check that keeps a spell a reaction would disrupt. 0 for a character that loses it. Set again with the other passive bonuses.
+        public int SteadyCastingDifficulty;
         // What its allies add to its next initiative roll, as a scout that warns them.
         public int InitiativeCircumstanceBonus;
         // How close a creature must stand for the Strike of a reaction to be made at it with a ranged weapon, in feet. 0 when only a melee attack can be.
@@ -268,6 +363,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // One of its capabilities uses an action that isn't a spell but shares its rules, as a rage (Spell.IsAction).
         public bool HasClassActions;
         private readonly List<WeaponTraining> ListWeaponTraining;
+        public readonly SpellSpecialties SpellSpecialties;
         private readonly List<string> ListMeleeStrikeSubstitutionTraitPath;
         private readonly List<string> ListMeleeStrikeSubstitutionWeaponPath;
         private readonly Dictionary<string, int> DicCooldownEndTurn;
@@ -541,6 +637,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SetQuickenedCapabilityPath = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             SetFreeFirstActionPath = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ListFreeActionTraitPath = new List<string>();
+            CastsThisTurn = new TurnCasts();
+            ListPassiveSense = new List<ActiveSpellSense>();
             ListFreeActionOffer = new List<FreeActionOffer>();
             Focus = new FocusPool();
             PreparedSlots = new PreparedSpells(Character);
@@ -552,6 +651,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicKnownStanceByCapabilityPath = new Dictionary<string, CombatStance>(StringComparer.OrdinalIgnoreCase);
             DicSpellByCapabilityPath = new Dictionary<string, Spell>(StringComparer.OrdinalIgnoreCase);
             ListWeaponTraining = new List<WeaponTraining>();
+            SpellSpecialties = new SpellSpecialties();
+            ListManeuverSkill = new List<ManeuverSkill>();
             ListMeleeStrikeSubstitutionTraitPath = new List<string>();
             ListMeleeStrikeSubstitutionWeaponPath = new List<string>();
             ListDiscountedCapabilityTraitPath = new List<string>();
@@ -563,8 +664,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SetRoundUse = new HashSet<string>(StringComparer.Ordinal);
             MissedStrikeWeapons = new HashSet<Weapon>();
             ListStrikeOpening = new List<StrikeOpening>();
+            ListWeaponReach = new List<WeaponReach>();
             ListInitiativeSkill = new List<string>();
+            ListSuspendedCondition = new List<SuspendedCondition>();
             ListOpeningConditionName = new List<string>();
+            ListUnderstandingTraitPath = new List<string>();
             ThrownIncrementPenalty = PracticeMath.IncrementPenalty;
             InitiativeSkill = string.Empty;
             DicWeaponGripPenalty = new Dictionary<Weapon, int>();
@@ -1255,9 +1359,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public int GetDiscountedActionCost(CharacterCapability Capability)
         {
-            if (!HasActedThisTurn && SetFreeFirstActionPath.Contains(Capability.RelativePath))
+            if (IsFreeByTrait(Capability) || (!HasActedThisTurn && SetFreeFirstActionPath.Contains(Capability.RelativePath)))
             {
                 return 0;
+            }
+
+            if (NextSpellQuickening != null)
+            {
+                Spell CapabilitySpell;
+                DicSpellByCapabilityPath.TryGetValue(Capability.RelativePath, out CapabilitySpell);
+                if (NextSpellQuickening.Quickens(Character, CapabilitySpell))
+                {
+                    return Math.Max(1, Capability.ActionCost - NextSpellQuickening.Actions);
+                }
             }
 
             if (Capability.ActionCost <= 1 || CapabilityActionDiscount <= 0)
@@ -1337,6 +1451,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void ClearFreeFirstActions()
         {
             SetFreeFirstActionPath.Clear();
+            ListFreeActionTraitPath.Clear();
+        }
+
+        // The single actions with the trait cost nothing.
+        public void MakeTraitFree(string TraitPath)
+        {
+            ListFreeActionTraitPath.Add(TraitPath);
+        }
+
+        private bool IsFreeByTrait(CharacterCapability Capability)
+        {
+            foreach (string FreeTraitPath in ListFreeActionTraitPath)
+            {
+                if (Capability.ActionCost == 1 && Capability.HasTraitAsset(FreeTraitPath))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // The last Strike of the character when it was a melee one that hit. Null otherwise.
@@ -1384,6 +1518,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LastMove = PlainMoves.None;
             LastStrike = null;
             LastCast = null;
+            LastCastRecord = null;
+            NextSpellshape = null;
+            NextSpellQuickening = null;
+            NextSpellRankChange = null;
             SpellConduit = null;
             ListFreeActionOffer.Clear();
             ListDiscountedCapabilityTraitPath.Clear();
@@ -1432,6 +1570,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void StartEncounterActions(int BaseActions, bool PlayerChoosesActionLoss)
         {
             LastCast = null;
+            LastCastRecord = null;
+            TurnCastRecord = null;
+            NextSpellshape = null;
+            NextSpellQuickening = null;
+            NextSpellRankChange = null;
             SpellConduit = null;
             ListFreeActionOffer.Clear();
             HasActedThisTurn = false;
@@ -1450,6 +1593,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ActionsLeft = 0;
                 QuickenedActionLeft = false;
                 ChoosingQuickenedActionLoss = false;
+            }
+        }
+
+        // The companion that lives by its life starts the turn with it: they have the same actions, less what the worse of the two loses, and one extra action at most
+        // when they are quickened.
+        public void StartSharedTurn(CharacterCombat CompanionCombat, int BaseActions)
+        {
+            CompanionCombat.StartEncounterActions(BaseActions, false);
+            if (!CompanionCombat.PreventsActions())
+            {
+                ActionsLeft = Math.Min(ActionsLeft, CompanionCombat.ActionsLeft);
+            }
+
+            CompanionCombat.ActionsLeft = 0;
+            if (QuickenedActionLeft)
+            {
+                CompanionCombat.QuickenedActionLeft = false;
             }
         }
 
@@ -1669,6 +1829,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicImmunityEndTurn[Key] = CooldownTurn + Rounds;
         }
 
+        // The farthest of what its features add to the reach of a weapon it holds. 0 for a null one, as its bare hands.
+        public int GetWeaponReachFeet(Weapon Attack)
+        {
+            int LongestFeet = 0;
+            if (Attack == null)
+            {
+                return LongestFeet;
+            }
+
+            foreach (WeaponReach GivenReach in ListWeaponReach)
+            {
+                if (CountHandsOn(Attack) == GivenReach.Hands && string.Equals(Attack.GetBaseWeaponPath(), GivenReach.BaseWeaponPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    LongestFeet = Math.Max(LongestFeet, GivenReach.Feet);
+                }
+            }
+
+            return LongestFeet;
+        }
+
         public bool HasAbilityCooldown(string Key)
         {
             if (DicCooldownEndTurn.TryGetValue(Key, out int EndTurn))
@@ -1682,6 +1862,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             StartEncounterCooldown(Key, Rounds);
             DicTimedCooldownEndHour[Key] = Character.SimHour + Hours;
+        }
+
+        // The character can use the ability again at once.
+        public void EndAbilityCooldown(string Key)
+        {
+            DicCooldownEndTurn.Remove(Key);
+            DicTimedCooldownEndHour.Remove(Key);
         }
 
         public bool HasEncounterCooldown(string Key)
@@ -1944,7 +2131,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool AllowsStrike(Weapon Attack)
         {
-            if (IsRestrained())
+            if (IsRestrained() || HasFlag(ConditionRules.CannotStrikeFlag))
             {
                 return false;
             }
@@ -2171,7 +2358,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (ImpalingWeapon != null)
                 {
-                    return Target.CurrentHP > 0 && Grappler.CurrentHP > 0 && Grappler.Combat.IsHoldingWeapon(ImpalingWeapon)
+                    bool KeepsHold = ImpalingWeapon.WeaponCategory == Weapon.WeaponCategories.Unarmed || Grappler.Combat.IsHoldingWeapon(ImpalingWeapon);
+                    return Target.CurrentHP > 0 && Grappler.CurrentHP > 0 && KeepsHold
                         && Vector3.DistanceSquared(Grappler.Position, CombatFrame.PositionSeenBy(Grappler, Target)) <= ReachSquared;
                 }
 
@@ -2460,8 +2648,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (WornArmor != null)
                 {
                     ItemArmor = WornArmor.ItemBonus;
-                    DexCap = WornArmor.DexCap;
+                    DexCap = GetArmorDexterityCap(WornArmor);
                     ArmorProficiency = GetArmorTraining(WornArmor.Category);
+                }
+                else if (NaturalArmor != null)
+                {
+                    ItemArmor = NaturalArmor.ItemBonus;
+                    DexCap = NaturalArmor.DexterityCap;
+                    ArmorProficiency = GetArmorTraining("Unarmored");
                 }
                 else
                 {
@@ -2544,7 +2738,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (WornArmor != null)
             {
                 ItemArmor = WornArmor.ItemBonus;
-                DexCap = WornArmor.DexCap;
+                DexCap = GetArmorDexterityCap(WornArmor);
                 ArmorProficiency = GetArmorTraining(WornArmor.Category);
             }
             else
@@ -2689,10 +2883,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return PenaltyFeet;
         }
 
+        // The most Dexterity the armor lets its wearer add, below 0 for no limit. The rules of the world can raise that of light armor.
+        private static int GetArmorDexterityCap(Armor CoveringArmor)
+        {
+            if (CoveringArmor.DexCap >= 0 && CoveringArmor.Category == LightArmorCategory)
+            {
+                return CoveringArmor.DexCap + LifeSimCharacterParams.Rules.LightArmorDexterityBonus;
+            }
+
+            return CoveringArmor.DexCap;
+        }
+
         // What the character adds to its armor class for its training in a kind of armor, and for its level under the rules of the world.
         private int GetArmorTraining(string ArmorCategory)
         {
-            return Training(ArmorCategory) + Character.AutomaticBonuses.ArmorClassBonus;
+            return Training(ArmorCategory) + Character.AutomaticBonuses.GetArmorClassBonus();
         }
 
         private int Training(string Name)
@@ -2926,6 +3131,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return 0;
         }
 
+        // The slots spent today that can come back, from the highest rank to the lowest: each spell of a character that prepares them, and each rank for the others.
+        public List<string> GetSpentSlotNames(int MaximumRank)
+        {
+            if (PreparedSlots.PreparesSlotSpells())
+            {
+                return PreparedSlots.GetSpentSpellNames(MaximumRank);
+            }
+
+            List<string> ListSpentName = new List<string>();
+            for (int R = MaximumRank; R > 0; R--)
+            {
+                if (Slots[R] < GetDailySpellSlots(R))
+                {
+                    ListSpentName.Add("Rank " + R);
+                }
+            }
+
+            return ListSpentName;
+        }
+
+        // The spent slot with that name (GetSpentSlotNames) can be used again.
+        public void RecoverSpellSlot(string SpentName)
+        {
+            if (PreparedSlots.PreparesSlotSpells())
+            {
+                PreparedSlots.RecoverSlot(SpentName);
+                return;
+            }
+
+            for (int R = 1; R < Slots.Length; R++)
+            {
+                if ("Rank " + R == SpentName)
+                {
+                    ++Slots[R];
+                }
+            }
+        }
+
+        // Its companions prepare theirs with it.
+        private void PrepareCompanionSpells()
+        {
+            foreach (CharacterCompanion OwnCompanion in Character.Companions.ListCompanion)
+            {
+                OwnCompanion.Creature.Combat.PrepareSpellSlots();
+            }
+        }
+
         // The slots of a rank that only the spells of a list can use, every day.
         public int GetDailyReservedSpellSlots(string SpellListName, int Rank)
         {
@@ -2948,6 +3200,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // and so can the carried items with daily uses, such as wands. The character prepares a staff. Its spells that last until then end.
         public void PrepareSpellSlots()
         {
+            PrepareCompanionSpells();
             Character.ActiveSpells.EndSpellsAtDailyPreparations();
             EndImmunitiesAtDailyPreparations();
             for (int R = 0; R < Slots.Length; ++R)
@@ -3005,6 +3258,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The bonus to spell attack rolls of a source: its attribute plus the character's Spell Attack proficiency.
         public int SpellAttackModifier(string SourceName)
         {
+            if (Character.MasterStatistics.SharesSpellcasting)
+            {
+                return Owner.Combat.GetBestSpellAttackModifier();
+            }
+
             return Score("Spell Attack", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute));
         }
 
@@ -3035,6 +3293,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The DC of the spells of a source: 10 plus its attribute plus the character's Spell DC proficiency, less the status penalty its conditions give its spells.
         public int SpellDifficultyClass(string SourceName)
         {
+            if (Character.MasterStatistics.SharesSpellcasting)
+            {
+                return Owner.Combat.GetBestSpellDifficultyClass() - StatusPenalty("Spell");
+            }
+
             return 10 + Score("Spell DC", Character.GetAttributeModifier(GetSpellcastingSource(SourceName).Attribute)) - StatusPenalty("Spell");
         }
 
@@ -3486,6 +3749,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return null;
         }
 
+        // The first of the named conditions the character has from an effect with the trait, which it never put aside. Null for none.
+        // ConditionNames: separated by |, the worst first.
+        public ActiveCondition FindConditionFromTrait(string ConditionNames, string TraitPath)
+        {
+            foreach (string ConditionName in ConditionNames.Split('|'))
+            {
+                ActiveCondition HeldCondition = FindCondition(ConditionName);
+                if (HeldCondition != null && !HeldCondition.WasSuspended && HeldCondition.OriginSpell != null && HeldCondition.OriginSpell.CastSpell.HasTrait(TraitPath))
+                {
+                    return HeldCondition;
+                }
+            }
+
+            return null;
+        }
+
+        // The condition does nothing to the character until so many of its turns end, as one it found a way around. It can be put aside only once.
+        public void SuspendCondition(ActiveCondition HeldCondition, int TurnEnds)
+        {
+            HeldCondition.WasSuspended = true;
+            EndCondition(HeldCondition);
+            ListSuspendedCondition.Add(new SuspendedCondition(HeldCondition, TurnEnds));
+        }
+
+        // As a turn of the character ends: the conditions put aside long enough come back.
+        public void ReturnSuspendedConditions()
+        {
+            for (int S = ListSuspendedCondition.Count - 1; S >= 0; S--)
+            {
+                SuspendedCondition PutAsideCondition = ListSuspendedCondition[S];
+                PutAsideCondition.TurnEndsLeft--;
+                if (PutAsideCondition.TurnEndsLeft <= 0)
+                {
+                    ListSuspendedCondition.RemoveAt(S);
+                    Conditions.Add(PutAsideCondition.HeldCondition);
+                    RefreshSpeed();
+                }
+            }
+        }
+
         // True when the creature suffers from a condition this one takes advantage of.
         public bool FindsOpeningIn(PlayerCharacter Target)
         {
@@ -3659,7 +3962,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             for (int C = 0; C < Conditions.Count; C++)
             {
-                if ((Conditions[C].LosesReaction || Conditions[C].PreventsActions) && Conditions[C].Value > 0)
+                bool StopsReactions = Conditions[C].LosesReaction || Conditions[C].PreventsActions || LifeSimCharacterParams.Rules.StopsReactions(Conditions[C].Name);
+                if (StopsReactions && Conditions[C].Value > 0)
                 {
                     return true;
                 }
@@ -3850,6 +4154,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SpellRank < Slots.Length && Slots[SpellRank] > 0;
         }
 
+        // The rank of its highest slot not spent today, whatever spell it holds. 0 when it has none left.
+        public int GetHighestUnspentSlotRank()
+        {
+            int SlotRank = GetHighestDailySpellSlotRank();
+            while (SlotRank > 0 && !HasSlotOfRank(SlotRank))
+            {
+                SlotRank--;
+            }
+
+            return SlotRank;
+        }
+
         // Spends a slot of the rank whatever spell it holds, as for a spell pieced together from another caster's (HasSlotOfRank).
         public void SpendSlotOfRank(int SpellRank)
         {
@@ -3918,6 +4234,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return Math.Max(Amount, ConditionRules.GetWeakness(Character, Type));
+        }
+
+        // The name of the highest weakness of the creature, as the bestiary prints it. Empty for one without any.
+        public string GetHighestWeaknessName()
+        {
+            string WeaknessName = string.Empty;
+            int HighestAmount = 0;
+            foreach (TypedDefense OwnDefense in Defenses)
+            {
+                if (OwnDefense.Weakness > HighestAmount)
+                {
+                    HighestAmount = OwnDefense.Weakness;
+                    WeaknessName = OwnDefense.Type;
+                }
+            }
+
+            return WeaknessName;
+        }
+
+        public int GetHighestWeakness()
+        {
+            string WeaknessName = GetHighestWeaknessName();
+            if (WeaknessName.Length == 0)
+            {
+                return 0;
+            }
+
+            return Weakness(WeaknessName);
         }
 
         // The name is a type of damage, a condition, a trait, or what else the damage of a hit can be (HitDefenses).

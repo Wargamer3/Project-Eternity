@@ -31,25 +31,31 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             this.menuStrip1 = new System.Windows.Forms.MenuStrip();
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
             this.pgRules = new System.Windows.Forms.PropertyGrid();
-            this.gbIgnoredTraits = new System.Windows.Forms.GroupBox();
+            this.tabLists = new System.Windows.Forms.TabControl();
+            this.tabIgnoredTraits = new System.Windows.Forms.TabPage();
             this.lsIgnoredTraits = new System.Windows.Forms.ListBox();
             this.btnAddIgnoredTrait = new System.Windows.Forms.Button();
             this.btnRemoveIgnoredTrait = new System.Windows.Forms.Button();
+            this.tabContentFolders = new System.Windows.Forms.TabPage();
+            this.lblContentFolders = new System.Windows.Forms.Label();
+            this.lsContentFolders = new System.Windows.Forms.CheckedListBox();
+            this.tabReplacements = new System.Windows.Forms.TabPage();
+            this.dgvReplacements = new System.Windows.Forms.DataGridView();
+            this.btnReplaceFeat = new System.Windows.Forms.Button();
+            this.btnReplaceSpell = new System.Windows.Forms.Button();
+            this.btnReplaceTrait = new System.Windows.Forms.Button();
+            this.btnRemoveReplacement = new System.Windows.Forms.Button();
             this.gbLevelGains = new System.Windows.Forms.GroupBox();
-            this.dgvLevelGains = new System.Windows.Forms.DataGridView();
-            this.btnAddGain = new System.Windows.Forms.Button();
-            this.btnCopyGain = new System.Windows.Forms.Button();
-            this.btnRemoveGain = new System.Windows.Forms.Button();
-            this.lblGainType = new System.Windows.Forms.Label();
-            this.cbGainType = new System.Windows.Forms.ComboBox();
-            this.pgGain = new System.Windows.Forms.PropertyGrid();
-            this.colLevel = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            this.colGain = new System.Windows.Forms.DataGridViewTextBoxColumn();
-            this.colDetails = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.tblLevelGains = new ProjectEternity.Editors.LifeSimCharacterEditor.LevelGainTable();
+            this.colPrinted = new System.Windows.Forms.DataGridViewTextBoxColumn();
+            this.colReplacement = new System.Windows.Forms.DataGridViewTextBoxColumn();
             this.menuStrip1.SuspendLayout();
-            this.gbIgnoredTraits.SuspendLayout();
+            this.tabLists.SuspendLayout();
+            this.tabIgnoredTraits.SuspendLayout();
+            this.tabContentFolders.SuspendLayout();
+            this.tabReplacements.SuspendLayout();
             this.gbLevelGains.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.dgvLevelGains)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dgvReplacements)).BeginInit();
             this.SuspendLayout();
             //
             // menuStrip1
@@ -74,39 +80,50 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             this.pgRules.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left)));
             this.pgRules.Location = new System.Drawing.Point(12, 27);
             this.pgRules.Name = "pgRules";
-            this.pgRules.PropertySort = System.Windows.Forms.PropertySort.Categorized;
             this.pgRules.Size = new System.Drawing.Size(380, 330);
             this.pgRules.TabIndex = 1;
+            this.pgRules.PropertySort = System.Windows.Forms.PropertySort.Categorized;
             //
-            // gbIgnoredTraits
+            // tabLists
             //
-            this.gbIgnoredTraits.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.gbIgnoredTraits.Controls.Add(this.lsIgnoredTraits);
-            this.gbIgnoredTraits.Controls.Add(this.btnAddIgnoredTrait);
-            this.gbIgnoredTraits.Controls.Add(this.btnRemoveIgnoredTrait);
-            this.gbIgnoredTraits.Location = new System.Drawing.Point(12, 363);
-            this.gbIgnoredTraits.Name = "gbIgnoredTraits";
-            this.gbIgnoredTraits.Size = new System.Drawing.Size(380, 185);
-            this.gbIgnoredTraits.TabIndex = 2;
-            this.gbIgnoredTraits.TabStop = false;
-            this.gbIgnoredTraits.Text = "Weapon traits that do nothing under these rules";
+            this.tabLists.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.tabLists.Controls.Add(this.tabIgnoredTraits);
+            this.tabLists.Controls.Add(this.tabContentFolders);
+            this.tabLists.Controls.Add(this.tabReplacements);
+            this.tabLists.Location = new System.Drawing.Point(12, 363);
+            this.tabLists.Name = "tabLists";
+            this.tabLists.Size = new System.Drawing.Size(380, 216);
+            this.tabLists.TabIndex = 2;
+            this.tabLists.SelectedIndex = 0;
+            //
+            // tabIgnoredTraits
+            //
+            this.tabIgnoredTraits.Controls.Add(this.lsIgnoredTraits);
+            this.tabIgnoredTraits.Controls.Add(this.btnAddIgnoredTrait);
+            this.tabIgnoredTraits.Controls.Add(this.btnRemoveIgnoredTrait);
+            this.tabIgnoredTraits.Location = new System.Drawing.Point(4, 22);
+            this.tabIgnoredTraits.Name = "tabIgnoredTraits";
+            this.tabIgnoredTraits.Size = new System.Drawing.Size(372, 190);
+            this.tabIgnoredTraits.TabIndex = 3;
+            this.tabIgnoredTraits.Text = "Idle weapon traits";
+            this.tabIgnoredTraits.UseVisualStyleBackColor = true;
             //
             // lsIgnoredTraits
             //
             this.lsIgnoredTraits.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
-            this.lsIgnoredTraits.Location = new System.Drawing.Point(6, 19);
+            this.lsIgnoredTraits.Location = new System.Drawing.Point(6, 6);
             this.lsIgnoredTraits.Name = "lsIgnoredTraits";
-            this.lsIgnoredTraits.Size = new System.Drawing.Size(368, 121);
-            this.lsIgnoredTraits.TabIndex = 3;
+            this.lsIgnoredTraits.Size = new System.Drawing.Size(360, 147);
+            this.lsIgnoredTraits.TabIndex = 4;
             this.lsIgnoredTraits.FormattingEnabled = true;
             //
             // btnAddIgnoredTrait
             //
             this.btnAddIgnoredTrait.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.btnAddIgnoredTrait.Location = new System.Drawing.Point(6, 150);
+            this.btnAddIgnoredTrait.Location = new System.Drawing.Point(6, 159);
             this.btnAddIgnoredTrait.Name = "btnAddIgnoredTrait";
-            this.btnAddIgnoredTrait.Size = new System.Drawing.Size(120, 25);
-            this.btnAddIgnoredTrait.TabIndex = 4;
+            this.btnAddIgnoredTrait.Size = new System.Drawing.Size(110, 25);
+            this.btnAddIgnoredTrait.TabIndex = 5;
             this.btnAddIgnoredTrait.Text = "Add trait";
             this.btnAddIgnoredTrait.UseVisualStyleBackColor = true;
             this.btnAddIgnoredTrait.Click += new System.EventHandler(this.btnAddIgnoredTrait_Click);
@@ -114,161 +131,186 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             // btnRemoveIgnoredTrait
             //
             this.btnRemoveIgnoredTrait.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.btnRemoveIgnoredTrait.Location = new System.Drawing.Point(132, 150);
+            this.btnRemoveIgnoredTrait.Location = new System.Drawing.Point(122, 159);
             this.btnRemoveIgnoredTrait.Name = "btnRemoveIgnoredTrait";
-            this.btnRemoveIgnoredTrait.Size = new System.Drawing.Size(120, 25);
-            this.btnRemoveIgnoredTrait.TabIndex = 5;
+            this.btnRemoveIgnoredTrait.Size = new System.Drawing.Size(110, 25);
+            this.btnRemoveIgnoredTrait.TabIndex = 6;
             this.btnRemoveIgnoredTrait.Text = "Remove trait";
             this.btnRemoveIgnoredTrait.UseVisualStyleBackColor = true;
             this.btnRemoveIgnoredTrait.Click += new System.EventHandler(this.btnRemoveIgnoredTrait_Click);
             //
+            // tabContentFolders
+            //
+            this.tabContentFolders.Controls.Add(this.lblContentFolders);
+            this.tabContentFolders.Controls.Add(this.lsContentFolders);
+            this.tabContentFolders.Location = new System.Drawing.Point(4, 22);
+            this.tabContentFolders.Name = "tabContentFolders";
+            this.tabContentFolders.Size = new System.Drawing.Size(372, 190);
+            this.tabContentFolders.TabIndex = 7;
+            this.tabContentFolders.Text = "Own feats and spells";
+            this.tabContentFolders.UseVisualStyleBackColor = true;
+            //
+            // lblContentFolders
+            //
+            this.lblContentFolders.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)));
+            this.lblContentFolders.Location = new System.Drawing.Point(6, 6);
+            this.lblContentFolders.Name = "lblContentFolders";
+            this.lblContentFolders.Size = new System.Drawing.Size(340, 13);
+            this.lblContentFolders.TabIndex = 8;
+            this.lblContentFolders.AutoSize = true;
+            this.lblContentFolders.Text = "Folders under World Rules this world offers:";
+            //
+            // lsContentFolders
+            //
+            this.lsContentFolders.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.lsContentFolders.Location = new System.Drawing.Point(6, 25);
+            this.lsContentFolders.Name = "lsContentFolders";
+            this.lsContentFolders.Size = new System.Drawing.Size(360, 154);
+            this.lsContentFolders.TabIndex = 9;
+            this.lsContentFolders.CheckOnClick = true;
+            this.lsContentFolders.FormattingEnabled = true;
+            this.lsContentFolders.ItemCheck += new System.Windows.Forms.ItemCheckEventHandler(this.lsContentFolders_ItemCheck);
+            //
+            // tabReplacements
+            //
+            this.tabReplacements.Controls.Add(this.dgvReplacements);
+            this.tabReplacements.Controls.Add(this.btnReplaceFeat);
+            this.tabReplacements.Controls.Add(this.btnReplaceSpell);
+            this.tabReplacements.Controls.Add(this.btnReplaceTrait);
+            this.tabReplacements.Controls.Add(this.btnRemoveReplacement);
+            this.tabReplacements.Location = new System.Drawing.Point(4, 22);
+            this.tabReplacements.Name = "tabReplacements";
+            this.tabReplacements.Size = new System.Drawing.Size(372, 190);
+            this.tabReplacements.TabIndex = 10;
+            this.tabReplacements.Text = "Replaced";
+            this.tabReplacements.UseVisualStyleBackColor = true;
+            //
+            // dgvReplacements
+            //
+            this.dgvReplacements.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.dgvReplacements.Location = new System.Drawing.Point(6, 6);
+            this.dgvReplacements.Name = "dgvReplacements";
+            this.dgvReplacements.Size = new System.Drawing.Size(360, 147);
+            this.dgvReplacements.TabIndex = 11;
+            this.dgvReplacements.AllowUserToAddRows = false;
+            this.dgvReplacements.AllowUserToDeleteRows = false;
+            this.dgvReplacements.AllowUserToResizeRows = false;
+            this.dgvReplacements.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            this.dgvReplacements.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
+            this.colPrinted,
+            this.colReplacement});
+            this.dgvReplacements.ReadOnly = true;
+            this.dgvReplacements.MultiSelect = false;
+            this.dgvReplacements.RowHeadersWidth = 28;
+            this.dgvReplacements.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
+            //
+            // btnReplaceFeat
+            //
+            this.btnReplaceFeat.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.btnReplaceFeat.Location = new System.Drawing.Point(6, 159);
+            this.btnReplaceFeat.Name = "btnReplaceFeat";
+            this.btnReplaceFeat.Size = new System.Drawing.Size(80, 25);
+            this.btnReplaceFeat.TabIndex = 12;
+            this.btnReplaceFeat.Text = "Feat...";
+            this.btnReplaceFeat.UseVisualStyleBackColor = true;
+            this.btnReplaceFeat.Click += new System.EventHandler(this.btnReplaceFeat_Click);
+            //
+            // btnReplaceSpell
+            //
+            this.btnReplaceSpell.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.btnReplaceSpell.Location = new System.Drawing.Point(92, 159);
+            this.btnReplaceSpell.Name = "btnReplaceSpell";
+            this.btnReplaceSpell.Size = new System.Drawing.Size(80, 25);
+            this.btnReplaceSpell.TabIndex = 13;
+            this.btnReplaceSpell.Text = "Spell...";
+            this.btnReplaceSpell.UseVisualStyleBackColor = true;
+            this.btnReplaceSpell.Click += new System.EventHandler(this.btnReplaceSpell_Click);
+            //
+            // btnReplaceTrait
+            //
+            this.btnReplaceTrait.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.btnReplaceTrait.Location = new System.Drawing.Point(178, 159);
+            this.btnReplaceTrait.Name = "btnReplaceTrait";
+            this.btnReplaceTrait.Size = new System.Drawing.Size(80, 25);
+            this.btnReplaceTrait.TabIndex = 14;
+            this.btnReplaceTrait.Text = "Trait...";
+            this.btnReplaceTrait.UseVisualStyleBackColor = true;
+            this.btnReplaceTrait.Click += new System.EventHandler(this.btnReplaceTrait_Click);
+            //
+            // btnRemoveReplacement
+            //
+            this.btnRemoveReplacement.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.btnRemoveReplacement.Location = new System.Drawing.Point(264, 159);
+            this.btnRemoveReplacement.Name = "btnRemoveReplacement";
+            this.btnRemoveReplacement.Size = new System.Drawing.Size(80, 25);
+            this.btnRemoveReplacement.TabIndex = 15;
+            this.btnRemoveReplacement.Text = "Remove";
+            this.btnRemoveReplacement.UseVisualStyleBackColor = true;
+            this.btnRemoveReplacement.Click += new System.EventHandler(this.btnRemoveReplacement_Click);
+            //
             // gbLevelGains
             //
             this.gbLevelGains.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
-            this.gbLevelGains.Controls.Add(this.dgvLevelGains);
-            this.gbLevelGains.Controls.Add(this.btnAddGain);
-            this.gbLevelGains.Controls.Add(this.btnCopyGain);
-            this.gbLevelGains.Controls.Add(this.btnRemoveGain);
-            this.gbLevelGains.Controls.Add(this.lblGainType);
-            this.gbLevelGains.Controls.Add(this.cbGainType);
-            this.gbLevelGains.Controls.Add(this.pgGain);
+            this.gbLevelGains.Controls.Add(this.tblLevelGains);
             this.gbLevelGains.Location = new System.Drawing.Point(398, 27);
             this.gbLevelGains.Name = "gbLevelGains";
-            this.gbLevelGains.Size = new System.Drawing.Size(574, 521);
-            this.gbLevelGains.TabIndex = 6;
+            this.gbLevelGains.Size = new System.Drawing.Size(574, 552);
+            this.gbLevelGains.TabIndex = 16;
             this.gbLevelGains.TabStop = false;
             this.gbLevelGains.Text = "What every character gains by level (no last level)";
             //
-            // dgvLevelGains
+            // tblLevelGains
             //
-            this.dgvLevelGains.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
-            this.dgvLevelGains.Location = new System.Drawing.Point(6, 19);
-            this.dgvLevelGains.Name = "dgvLevelGains";
-            this.dgvLevelGains.Size = new System.Drawing.Size(562, 270);
-            this.dgvLevelGains.TabIndex = 7;
-            this.dgvLevelGains.AllowUserToAddRows = false;
-            this.dgvLevelGains.AllowUserToDeleteRows = false;
-            this.dgvLevelGains.AllowUserToResizeRows = false;
-            this.dgvLevelGains.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            this.dgvLevelGains.Columns.AddRange(new System.Windows.Forms.DataGridViewColumn[] {
-            this.colLevel,
-            this.colGain,
-            this.colDetails});
-            this.dgvLevelGains.EditMode = System.Windows.Forms.DataGridViewEditMode.EditOnKeystrokeOrF2;
-            this.dgvLevelGains.MultiSelect = false;
-            this.dgvLevelGains.RowHeadersWidth = 28;
-            this.dgvLevelGains.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
-            this.dgvLevelGains.CellEndEdit += new System.Windows.Forms.DataGridViewCellEventHandler(this.dgvLevelGains_CellEndEdit);
-            this.dgvLevelGains.SelectionChanged += new System.EventHandler(this.dgvLevelGains_SelectionChanged);
+            this.tblLevelGains.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
+            this.tblLevelGains.Location = new System.Drawing.Point(6, 19);
+            this.tblLevelGains.Name = "tblLevelGains";
+            this.tblLevelGains.Size = new System.Drawing.Size(562, 527);
+            this.tblLevelGains.TabIndex = 17;
             //
-            // btnAddGain
+            // colPrinted
             //
-            this.btnAddGain.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.btnAddGain.Location = new System.Drawing.Point(6, 295);
-            this.btnAddGain.Name = "btnAddGain";
-            this.btnAddGain.Size = new System.Drawing.Size(120, 25);
-            this.btnAddGain.TabIndex = 8;
-            this.btnAddGain.Text = "Add";
-            this.btnAddGain.UseVisualStyleBackColor = true;
-            this.btnAddGain.Click += new System.EventHandler(this.btnAddGain_Click);
+            this.colPrinted.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
+            this.colPrinted.HeaderText = "Printed";
+            this.colPrinted.Name = "colPrinted";
+            this.colPrinted.ReadOnly = true;
+            this.colPrinted.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.colPrinted.Width = 160;
             //
-            // btnCopyGain
+            // colReplacement
             //
-            this.btnCopyGain.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.btnCopyGain.Location = new System.Drawing.Point(132, 295);
-            this.btnCopyGain.Name = "btnCopyGain";
-            this.btnCopyGain.Size = new System.Drawing.Size(150, 25);
-            this.btnCopyGain.TabIndex = 9;
-            this.btnCopyGain.Text = "Copy to next level";
-            this.btnCopyGain.UseVisualStyleBackColor = true;
-            this.btnCopyGain.Click += new System.EventHandler(this.btnCopyGain_Click);
-            //
-            // btnRemoveGain
-            //
-            this.btnRemoveGain.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.btnRemoveGain.Location = new System.Drawing.Point(288, 295);
-            this.btnRemoveGain.Name = "btnRemoveGain";
-            this.btnRemoveGain.Size = new System.Drawing.Size(120, 25);
-            this.btnRemoveGain.TabIndex = 10;
-            this.btnRemoveGain.Text = "Remove";
-            this.btnRemoveGain.UseVisualStyleBackColor = true;
-            this.btnRemoveGain.Click += new System.EventHandler(this.btnRemoveGain_Click);
-            //
-            // lblGainType
-            //
-            this.lblGainType.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.lblGainType.Location = new System.Drawing.Point(6, 333);
-            this.lblGainType.Name = "lblGainType";
-            this.lblGainType.Size = new System.Drawing.Size(60, 13);
-            this.lblGainType.TabIndex = 11;
-            this.lblGainType.AutoSize = true;
-            this.lblGainType.Text = "Gain:";
-            //
-            // cbGainType
-            //
-            this.cbGainType.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-            this.cbGainType.Location = new System.Drawing.Point(72, 330);
-            this.cbGainType.Name = "cbGainType";
-            this.cbGainType.Size = new System.Drawing.Size(336, 21);
-            this.cbGainType.TabIndex = 12;
-            this.cbGainType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.cbGainType.FormattingEnabled = true;
-            this.cbGainType.SelectedIndexChanged += new System.EventHandler(this.cbGainType_SelectedIndexChanged);
-            //
-            // pgGain
-            //
-            this.pgGain.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left) | System.Windows.Forms.AnchorStyles.Right)));
-            this.pgGain.Location = new System.Drawing.Point(6, 357);
-            this.pgGain.Name = "pgGain";
-            this.pgGain.PropertySort = System.Windows.Forms.PropertySort.Categorized;
-            this.pgGain.Size = new System.Drawing.Size(562, 158);
-            this.pgGain.TabIndex = 13;
-            this.pgGain.ToolbarVisible = false;
-            this.pgGain.PropertyValueChanged += new System.Windows.Forms.PropertyValueChangedEventHandler(this.pgGain_PropertyValueChanged);
-            //
-            // colLevel
-            //
-            this.colLevel.HeaderText = "Level";
-            this.colLevel.Name = "colLevel";
-            this.colLevel.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            this.colLevel.Width = 60;
-            //
-            // colGain
-            //
-            this.colGain.HeaderText = "Gain";
-            this.colGain.Name = "colGain";
-            this.colGain.ReadOnly = true;
-            this.colGain.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            this.colGain.Width = 150;
-            //
-            // colDetails
-            //
-            this.colDetails.HeaderText = "Details";
-            this.colDetails.Name = "colDetails";
-            this.colDetails.ReadOnly = true;
-            this.colDetails.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
-            this.colDetails.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
-            this.colDetails.Width = 320;
+            this.colReplacement.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.Fill;
+            this.colReplacement.HeaderText = "Read instead";
+            this.colReplacement.Name = "colReplacement";
+            this.colReplacement.ReadOnly = true;
+            this.colReplacement.SortMode = System.Windows.Forms.DataGridViewColumnSortMode.NotSortable;
+            this.colReplacement.Width = 160;
             //
             // WorldRulesEditor
             //
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(984, 560);
+            this.ClientSize = new System.Drawing.Size(984, 591);
             this.Controls.Add(this.gbLevelGains);
-            this.Controls.Add(this.gbIgnoredTraits);
+            this.Controls.Add(this.tabLists);
             this.Controls.Add(this.pgRules);
             this.Controls.Add(this.menuStrip1);
             this.MainMenuStrip = this.menuStrip1;
-            this.MinimumSize = new System.Drawing.Size(850, 500);
+            this.MinimumSize = new System.Drawing.Size(850, 560);
             this.Name = "WorldRulesEditor";
             this.Text = "World Rules Editor";
             this.menuStrip1.ResumeLayout(false);
             this.menuStrip1.PerformLayout();
-            this.gbIgnoredTraits.ResumeLayout(false);
+            this.tabLists.ResumeLayout(false);
+            this.tabLists.PerformLayout();
+            this.tabIgnoredTraits.ResumeLayout(false);
+            this.tabIgnoredTraits.PerformLayout();
+            this.tabContentFolders.ResumeLayout(false);
+            this.tabContentFolders.PerformLayout();
+            this.tabReplacements.ResumeLayout(false);
+            this.tabReplacements.PerformLayout();
             this.gbLevelGains.ResumeLayout(false);
             this.gbLevelGains.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.dgvLevelGains)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.dgvReplacements)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -279,20 +321,23 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
         private System.Windows.Forms.MenuStrip menuStrip1;
         private System.Windows.Forms.ToolStripMenuItem tsmSave;
         private System.Windows.Forms.PropertyGrid pgRules;
-        private System.Windows.Forms.GroupBox gbIgnoredTraits;
+        private System.Windows.Forms.TabControl tabLists;
+        private System.Windows.Forms.TabPage tabIgnoredTraits;
         private System.Windows.Forms.ListBox lsIgnoredTraits;
         private System.Windows.Forms.Button btnAddIgnoredTrait;
         private System.Windows.Forms.Button btnRemoveIgnoredTrait;
+        private System.Windows.Forms.TabPage tabContentFolders;
+        private System.Windows.Forms.Label lblContentFolders;
+        private System.Windows.Forms.CheckedListBox lsContentFolders;
+        private System.Windows.Forms.TabPage tabReplacements;
+        private System.Windows.Forms.DataGridView dgvReplacements;
+        private System.Windows.Forms.Button btnReplaceFeat;
+        private System.Windows.Forms.Button btnReplaceSpell;
+        private System.Windows.Forms.Button btnReplaceTrait;
+        private System.Windows.Forms.Button btnRemoveReplacement;
         private System.Windows.Forms.GroupBox gbLevelGains;
-        private System.Windows.Forms.DataGridView dgvLevelGains;
-        private System.Windows.Forms.Button btnAddGain;
-        private System.Windows.Forms.Button btnCopyGain;
-        private System.Windows.Forms.Button btnRemoveGain;
-        private System.Windows.Forms.Label lblGainType;
-        private System.Windows.Forms.ComboBox cbGainType;
-        private System.Windows.Forms.PropertyGrid pgGain;
-        private System.Windows.Forms.DataGridViewTextBoxColumn colLevel;
-        private System.Windows.Forms.DataGridViewTextBoxColumn colGain;
-        private System.Windows.Forms.DataGridViewTextBoxColumn colDetails;
+        private ProjectEternity.Editors.LifeSimCharacterEditor.LevelGainTable tblLevelGains;
+        private System.Windows.Forms.DataGridViewTextBoxColumn colPrinted;
+        private System.Windows.Forms.DataGridViewTextBoxColumn colReplacement;
     }
 }

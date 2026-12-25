@@ -39,6 +39,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly string[] ArrayMixedTrees;
         static readonly string[] ArrayPineTrees;
         static readonly string[] ArrayPalmTrees;
+        // The trees of each folder of the mixed woods, for the forests that name one instead of mixing them all.
+        static readonly Dictionary<string, string[]> DicTreesBySet;
         static readonly List<string> ListLeafyModels;
         static readonly Dictionary<string, TreeTrunkCollider> DicTrunkColliders;
         // Each tree model's real height, in meters: a tree glb keeps its real size.
@@ -48,6 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             string Models = WorldSlot.ModelsRoot();
             List<string> ListDetailedTrees = new List<string>();
+            DicTreesBySet = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
             foreach (string TreeSet in new string[] { "Trees 3", "Trees 4", TreeGenerator.OutputFolder })
             {
                 string TreeFolder = Path.Combine(Models, TreeSet);
@@ -56,6 +59,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     string[] ArrayTreePaths = Directory.GetFiles(TreeFolder, "*.glb");
                     Array.Sort(ArrayTreePaths, StringComparer.OrdinalIgnoreCase);
                     ListDetailedTrees.AddRange(ArrayTreePaths);
+                    if (ArrayTreePaths.Length > 0)
+                    {
+                        DicTreesBySet.Add(TreeSet, ArrayTreePaths);
+                    }
                 }
             }
 
@@ -439,7 +446,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            string Model = Pick(Seed, SampleX, SampleZ, Hillside, GetStand(Info, Blend, Height, Seed, SampleX, SampleZ));
+            string Model;
+            if (DicTreesBySet.TryGetValue(Info.Forest.SetName, out string[] ArraySetTrees))
+            {
+                Model = GetTreeAt(ArraySetTrees, Seed, SampleX, SampleZ);
+            }
+            else
+            {
+                Model = Pick(Seed, SampleX, SampleZ, Hillside, GetStand(Info, Blend, Height, Seed, SampleX, SampleZ));
+            }
+
             if (string.IsNullOrEmpty(Model))
             {
                 return;
@@ -1238,6 +1254,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return TreeStands.Mixed;
+        }
+
+        static string GetTreeAt(string[] ArrayTrees, int Seed, int X, int Y)
+        {
+            int Index = Convert.ToInt32(MathF.Floor(Hash(Seed, X, Y) * ArrayTrees.Length));
+            return ArrayTrees[Math.Min(Index, ArrayTrees.Length - 1)];
         }
 
         static string Pick(int Seed, int X, int Y, float Hillside, TreeStands Stand)

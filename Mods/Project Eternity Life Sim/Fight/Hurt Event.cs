@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly bool AllowsDamageFlatCheck;
         // A creature the hurt brings to 0 Hit Points dies, as from a death effect.
         public readonly bool KillsAtZeroHitPoints;
+        // The spell the hurt comes from. Null for any other.
+        public ActiveSpell SourceSpell;
         // The hurt ignores the creature's Hardness when it is no more than this, as a jet that pierces it. 0 for none.
         public int IgnoredHardness;
         // The damage still to take: a reaction can give part of it to another creature.

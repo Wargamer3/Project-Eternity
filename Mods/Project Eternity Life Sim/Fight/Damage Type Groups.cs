@@ -120,6 +120,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListOtherType;
         }
 
+        // Every type of damage the name counts for: itself, or those of its group.
+        public static List<string> GetCoveredTypes(string DamageName)
+        {
+            List<string> ListKnownType = new List<string>(ArrayPhysicalType);
+            ListKnownType.AddRange(ArrayEnergyType);
+            List<string> ListCoveredType = new List<string>();
+            foreach (string KnownType in ListKnownType)
+            {
+                if (Covers(DamageName, KnownType))
+                {
+                    ListCoveredType.Add(KnownType);
+                }
+            }
+
+            return ListCoveredType;
+        }
+
         private static List<string> GetUnlistedTypes(string[] ArrayType, List<string> ListDamageType)
         {
             List<string> ListUnlistedType = new List<string>();

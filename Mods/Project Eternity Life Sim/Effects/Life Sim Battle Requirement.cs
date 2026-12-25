@@ -7,6 +7,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string RollsInitiativeRequirementName = "Life Sim Rolls Initiative";
         public const string BeforeInitiativeRequirementName = "Life Sim Before Initiative";
         public const string LeavesHidingRequirementName = "Life Sim Leaves Hiding";
+        public const string GainsCoverRequirementName = "Life Sim Gains Cover";
+        public const string MadeCheckRequirementName = "Life Sim Made A Check";
+        public const string ShapesSpellRequirementName = "Life Sim Shapes Spell";
+        public const string SustainsSpellRequirementName = "Life Sim Sustains Spell";
+        public const string StartsTurnRequirementName = "Life Sim Starts Turn";
+        public const string EndsTurnRequirementName = "Life Sim Ends Turn";
         public const string AllySeeksRequirementName = "Life Sim Ally Seeks";
         public const string BeforeStrikeRollRequirementName = "Life Sim Before Strike Roll";
         public const string BeforeStrikeDamageRequirementName = "Life Sim Before Strike Damage";
@@ -64,6 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string AfterManeuverSuccessRequirementName = "Life Sim After Maneuver Success";
         public const string AfterRecallKnowledgeRequirementName = "Life Sim After Recall Knowledge";
         public const string AfterFeintRequirementName = "Life Sim After Feint";
+        public const string OpponentManeuverRequirementName = "Life Sim Opponent Maneuver";
         public const string AfterSneakRequirementName = "Life Sim After Sneak";
         public const string OpponentMovesAwayRequirementName = "Life Sim Opponent Moves Away";
         public const string OpponentEntersSpaceRequirementName = "Life Sim Opponent Enters Space";

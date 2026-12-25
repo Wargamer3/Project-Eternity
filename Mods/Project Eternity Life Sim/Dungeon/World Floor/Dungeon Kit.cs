@@ -12,12 +12,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const float CourseHeight = 1.625f * PracticeMath.UnitsPerMeter;
         public const float HallHeight = CourseHeight * 2f;
         public const float WallThickness = 0.375f * PracticeMath.UnitsPerMeter;
+        // How far an open gate hangs over the ground: only its spikes show under the ceiling of the hall.
+        public const float GateLift = 2.85f * PracticeMath.UnitsPerMeter;
         // How far the rock under a raised floor stays behind its faces, so that only their stones show.
         public const float RockInset = 2f;
         // The rock under a flight of steps, below its highest ones, so that nobody crawls under them from the side.
         const float StepRockLength = CellSize / 3f;
         const float StepRockHeight = Rise * 0.5f;
         public const string ChestName = "Dungeon Chest";
+        const string FountainFolder = "Content/Life Sim/Assets/Models/Dungeon Fountains/";
         const string OpenedChest = "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Chest Open 1.glb";
         // As dark as the joints it shows through, between the stones of the paving, and browner than them: a box without a model takes the blue of the sky's light. A color
         // any darker counts as no color at all.
@@ -41,6 +44,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static void OpenChest(FurnitureItem Chest)
         {
             Chest.Model = OpenedChest;
+        }
+
+        // Shows the water of the fountain, which shines, or its empty basin.
+        public static void ShowWater(FurnitureItem Fountain, bool IsDry)
+        {
+            Fountain.Model = FountainFolder + Fountain.Interaction + ".glb";
+            if (IsDry)
+            {
+                Fountain.Model = FountainFolder + Fountain.Interaction + " Dry.glb";
+            }
         }
 
         // The rock under a raised floor, which people walk on through its paving.

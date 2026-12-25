@@ -177,6 +177,7 @@ namespace ProjectEternity.Editors.SceneEditor
             SceneBoxStarts.AddFirstKeys(DicBoxKey, Box.Timeline);
             HashSet<string> SetHeldName = SceneAttachmentEdit.FixStart(Motion, StoryStart, Box.Timeline);
             SortedSet<string> SetFixedName = new SortedSet<string>(SetHeldName);
+            SetFixedName.UnionWith(SceneFaceEdit.FixStart(Motion, StoryStart, Box.Timeline));
             foreach (KeyValuePair<string, Dictionary<string, SceneMovingKey>> TypeKeys in DicSceneKey)
             {
                 foreach (SceneMovingKey SceneKey in TypeKeys.Value.Values)

@@ -2808,6 +2808,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
             switch (Button.Control)
             {
+                case EditorControls.DungeonTheme:
                 case EditorControls.Seed:
                 case EditorControls.SeedDigit:
                 case EditorControls.RegenerateDungeon:

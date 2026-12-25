@@ -70,8 +70,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string MartialAsSimpleFlag = "MartialAsSimple";
         // The creature Escapes without a check, except from a spell of a higher rank than the one that gave it the condition.
         public const string EscapesFreelyFlag = "EscapesFreely";
+        // The creature can't Strike, as one without a solid shape.
+        public const string CannotStrikeFlag = "CannotStrike";
+        // The creature can't Stand, as one that is held down.
+        public const string CannotStandFlag = "CannotStand";
         // The source of the condition sees the creature through its invisibility, as one whose mark only it can see.
         public const string SeenBySourceFlag = "SeenBySource";
+        // Nothing lets another creature see through its invisibility, neither a spell nor a revealing light.
+        public const string NeverRevealedFlag = "NeverRevealed";
         // The creature is concealed in a way that shows where it is: it can't Hide or Sneak with that.
         public const string ObviousLocationFlag = "ObviousLocation";
         // The Strikes of the creature are nonlethal and make nothing bleed.

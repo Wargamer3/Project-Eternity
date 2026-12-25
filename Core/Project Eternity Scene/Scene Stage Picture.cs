@@ -6,7 +6,7 @@ using ProjectEternity.Core.Graphics;
 namespace ProjectEternity.Core.Scene
 {
     /// <summary>
-    /// The stage drawn as a picture of its own, to blur it or change its colors before it reaches the screen. Begin has the stage drawn into that picture;
+    /// The stage drawn as a picture of its own, to blur it, change its colors or make it look like a film before it reaches the screen. Begin has the stage drawn into that picture;
     /// End puts the previous targets back and lays the finished picture over the viewport. Nothing is made for a scene that doesn't use it.
     /// </summary>
     public sealed class SceneStagePicture : IDisposable
@@ -23,6 +23,7 @@ namespace ProjectEternity.Core.Scene
         private readonly GraphicsDevice Device;
         private readonly SceneFocusBlur FocusBlur;
         private readonly SceneColorFilter ColorFilter;
+        private readonly SceneFilmFilter FilmFilter;
         private RenderTarget2D StageTarget;
         private RenderTargetBinding[] ArrayPreviousTarget;
         private Viewport PreviousViewport;
@@ -32,12 +33,13 @@ namespace ProjectEternity.Core.Scene
             this.Device = Device;
             FocusBlur = new SceneFocusBlur(Device);
             ColorFilter = new SceneColorFilter(Device);
+            FilmFilter = new SceneFilmFilter(Device);
         }
 
         /// <summary>
         /// Goes through an empty stage while the scene loads: the graphics driver takes several frames to get the shaders and the targets ready, which would show when a cue starts.
         /// </summary>
-        public void Prepare(bool UsesFocus, bool UsesColors)
+        public void Prepare(bool UsesFocus, bool UsesColors, bool UsesFilm)
         {
             Begin();
             RestoreTargets();
@@ -51,6 +53,13 @@ namespace ProjectEternity.Core.Scene
             if (UsesColors)
             {
                 ColorFilter.Filter(StageTarget, new SceneColors());
+            }
+
+            if (UsesFilm)
+            {
+                SceneFilm LoadingFilm = new SceneFilm();
+                LoadingFilm.Glow = 1;
+                FilmFilter.Filter(StageTarget, LoadingFilm, 0);
             }
         }
 
@@ -74,9 +83,9 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// Ends the drawing of the stage and lays it over the previous target. The projection is the one the stage was drawn with.
+        /// Ends the drawing of the stage and lays it over the previous target. The projection is the one the stage was drawn with. Seconds: the time the grain of the film moves with.
         /// </summary>
-        public void End(CustomSpriteBatch g, SceneFocus Focus, SceneColors Colors, Matrix Projection)
+        public void End(CustomSpriteBatch g, SceneFocus Focus, SceneColors Colors, SceneFilm Film, Matrix Projection, double Seconds)
         {
             RestoreTargets();
             RenderTarget2D Picture = StageTarget;
@@ -88,6 +97,11 @@ namespace ProjectEternity.Core.Scene
             if (!Colors.ChangeNothing())
             {
                 Picture = ColorFilter.Filter(Picture, Colors);
+            }
+
+            if (!Film.ChangeNothing())
+            {
+                Picture = FilmFilter.Filter(Picture, Film, Seconds);
             }
 
             g.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
@@ -145,6 +159,7 @@ namespace ProjectEternity.Core.Scene
             DisposeTarget();
             FocusBlur.Dispose();
             ColorFilter.Dispose();
+            FilmFilter.Dispose();
         }
     }
 }

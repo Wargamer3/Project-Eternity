@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly DungeonRun Run;
         // Null for a drawn dungeon, which may not be ready to be built.
         internal DungeonFloor FirstFloor;
+        // What the dungeon will be like once it is regenerated.
+        internal DungeonTheme ChosenTheme;
         internal string SeedText;
         internal bool EditingSeed;
         internal bool Confirming;
@@ -55,6 +57,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EditingSeed = false;
             Confirming = false;
             ChoosingDrawing = false;
+            ChosenTheme = Run.Theme;
             SeedText = CurrentSeed();
             Message = "";
             ListScope.Clear();
@@ -102,6 +105,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             switch (Button.Control)
             {
+                case EditorControls.DungeonTheme:
+                    Confirming = false;
+                    Message = "";
+                    ListScope.Clear();
+                    ChosenTheme = DungeonTheme.GetThemes()[Button.Value];
+                    break;
+
                 case EditorControls.Seed:
                     Confirming = false;
                     Message = "";
@@ -148,7 +158,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Message = "Review what regeneration replaces, then confirm. Any other button cancels.";
                         break;
                     }
-                    Run.Regenerate(Seed);
+                    Run.Regenerate(ChosenTheme, Seed);
                     Refresh();
                     foreach (PlayerOverseer Player in Manager.ListLocalPlayer)
                     {
@@ -197,18 +207,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListScope.Clear();
+            if (ChosenTheme != Run.Theme)
+            {
+                ListScope.Add(Run.Theme.Name + " becomes " + ChosenTheme.Name);
+            }
+
             if (NewSeed != Run.Seed)
             {
                 ListScope.Add("Seed " + Run.Seed + " becomes " + NewSeed + ": new layout");
             }
-            else if (Run.GenerationVersion != DungeonGenerator.Version)
+            else if (ChosenTheme == Run.Theme && Run.GenerationVersion != DungeonGenerator.Version)
             {
                 ListScope.Add("Same seed, newer generator: new layout");
             }
-            else
+            else if (ChosenTheme == Run.Theme)
             {
                 ListScope.Add("Same seed: same layout, contents reset");
             }
+
             ListScope.Add("Explored floors replaced: " + Run.Floors.Count + " of " + Run.FloorCount);
             ListScope.Add("Opened chests refilled: " + OpenedChests);
             ListScope.Add("Defeated monsters back: " + DefeatedMonsters);

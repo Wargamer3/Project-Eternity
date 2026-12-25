@@ -10,6 +10,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Master;
         public readonly List<CharacterCompanion> ListCompanion;
         private readonly List<CharacterCompanion> ListDefinedCompanion;
+        // The companions no unlockable defined yet since the reading of the unlockables started. A later pass can take them back.
+        private readonly List<CharacterCompanion> ListUnclaimedCompanion;
         private readonly Dictionary<string, List<string>> DicTraitPathsByCompanionName;
         public int ActiveCompanionIndex;
 
@@ -18,6 +20,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Master = Master;
             ListCompanion = new List<CharacterCompanion>();
             ListDefinedCompanion = new List<CharacterCompanion>();
+            ListUnclaimedCompanion = new List<CharacterCompanion>();
             DicTraitPathsByCompanionName = new Dictionary<string, List<string>>();
         }
 
@@ -81,6 +84,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (CharacterCompanion DefinedCompanion in ListDefinedCompanion)
             {
                 CharacterCompanion LiveCompanion = GetCompanion(DefinedCompanion.CompanionName);
+                if (LiveCompanion == null)
+                {
+                    LiveCompanion = ClaimCompanion(DefinedCompanion.CompanionName);
+                }
+
                 if (LiveCompanion == null || !LiveCompanion.HasSameType(DefinedCompanion))
                 {
                     LiveCompanion = DefinedCompanion;
@@ -111,9 +119,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (CharacterCompanion RemovedCompanion in ListCompanion)
             {
-                if (!ListUpdatedCompanion.Contains(RemovedCompanion) && RemovedCompanion.IsInWorld())
+                if (!ListUpdatedCompanion.Contains(RemovedCompanion))
                 {
-                    RemovedCompanion.LeaveWorld();
+                    ListUnclaimedCompanion.Add(RemovedCompanion);
                 }
             }
 
@@ -125,6 +133,40 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return HasChanges;
+        }
+
+        // The companion of this name an earlier pass left out, or null.
+        private CharacterCompanion ClaimCompanion(string CompanionName)
+        {
+            foreach (CharacterCompanion UnclaimedCompanion in ListUnclaimedCompanion)
+            {
+                if (UnclaimedCompanion.CompanionName == CompanionName)
+                {
+                    ListUnclaimedCompanion.Remove(UnclaimedCompanion);
+                    return UnclaimedCompanion;
+                }
+            }
+
+            return null;
+        }
+
+        // Once the unlockables were all read: the companions none of them defines anymore leave the world.
+        public void ReleaseUnclaimed()
+        {
+            foreach (CharacterCompanion ReleasedCompanion in ListUnclaimedCompanion)
+            {
+                if (ReleasedCompanion.IsInWorld())
+                {
+                    ReleasedCompanion.LeaveWorld();
+                }
+
+                if (Master.Vitality.Sharer == ReleasedCompanion.Creature)
+                {
+                    Master.Vitality.Sharer = null;
+                }
+            }
+
+            ListUnclaimedCompanion.Clear();
         }
 
         // The master's selections made for this companion's own choices, under the names the companion offers them.
@@ -179,6 +221,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return string.Empty;
         }
 
+        // The creature left the world: it has nothing left to do there.
+        public void ForgetOrdersOf(PlayerCharacter Creature)
+        {
+            foreach (CharacterCompanion LiveCompanion in ListCompanion)
+            {
+                if (LiveCompanion.Creature == Creature)
+                {
+                    LiveCompanion.ForgetOrders();
+                }
+            }
+        }
+
+        // The companion of that class, or null.
+        public CharacterCompanion GetCompanionOfClass(string ClassPath)
+        {
+            foreach (CharacterCompanion LiveCompanion in ListCompanion)
+            {
+                if (LiveCompanion.ClassPath == ClassPath)
+                {
+                    return LiveCompanion;
+                }
+            }
+
+            return null;
+        }
+
         public CharacterCompanion GetCompanion(string CompanionName)
         {
             foreach (CharacterCompanion LiveCompanion in ListCompanion)
@@ -199,7 +267,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = 0; C < ListCompanion.Count; ++C)
             {
                 CharacterCompanion LiveCompanion = ListCompanion[C];
-                bool IsShown = MasterIsInWorld && C == ActiveCompanionIndex;
+                bool IsShown = MasterIsInWorld && C == ActiveCompanionIndex && LiveCompanion.CanStandBeside(Master);
                 if (IsShown && !LiveCompanion.IsInWorld())
                 {
                     LiveCompanion.EnterWorld(Master);

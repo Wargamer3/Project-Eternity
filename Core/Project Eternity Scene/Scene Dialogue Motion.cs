@@ -60,7 +60,7 @@ namespace ProjectEternity.Core.Scene
             SceneEvent[] ArrayMotionEvent = new SceneEvent[]
             {
                 new SceneCameraCut(), new SceneCameraDissolve(), new SceneCameraPositionKey(), new SceneCameraTargetKey(), new SceneCameraLens(), new SceneCameraRoll(), new SceneCameraFollow(),
-                new SceneCameraFocus(), new SceneColorGrade(), new SceneAttachment(), new SceneFace(), new SceneSpeech(),
+                new SceneCameraFocus(), new SceneColorGrade(), new SceneFilmLook(), new SceneAttachment(), new SceneFace(), new SceneSpeech(),
                 new ScenePositionKey(), new SceneScaleKey(), new SceneRotation(), new SceneModelClip(), new SceneGesture(), new SceneAudio(), new SceneTexture(), new SceneMouthKey(),
                 new SceneKeyEasing(), new SceneKeySpeed(), new SceneClipTiming()
             };

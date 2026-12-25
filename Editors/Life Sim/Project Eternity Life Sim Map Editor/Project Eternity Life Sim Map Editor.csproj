@@ -39,6 +39,8 @@
     <Compile Include="Project Eternity Life Sim Tileset Editor.Designer.cs" DependentUpon="Project Eternity Life Sim Tileset Editor.cs" />
     <Compile Include="Map Statistics.cs" />
     <Compile Include="Map Statistics.Designer.cs" DependentUpon="Map Statistics.cs" />
+    <Compile Include="Dungeon Room Editor.cs" />
+    <Compile Include="Dungeon Room Preview.cs" />
     <Compile Include="Project Eternity Life Sim Map Editor.cs" />
     <Compile Include="Project Eternity Life Sim Map Editor.Designer.cs" DependentUpon="Project Eternity Life Sim Map Editor.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

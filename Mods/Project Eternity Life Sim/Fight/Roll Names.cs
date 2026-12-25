@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The Athletics checks of attacks, as a Trip, and those to Escape: a bonus to them alone adds to the ones for every Athletics check.
         public const string AthleticsAttack = "Athletics Attack";
         public const string Escape = "Escape";
+        public const string RecallKnowledge = "Recall Knowledge";
         // Those of one action alone.
         public const string Disarm = "Disarm";
         public const string Shove = "Shove";

@@ -265,6 +265,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             AverageDamage += Roll.DamageAbility + Roll.FlatBonus + Roll.WeaponSpecializationDamage + Roll.ExtraDamage + Roll.StatusDamageBonus + Roll.CircumstanceDamageBonus;
+            foreach (int WeaknessDamage in Roll.DicWeaknessDamageByName.Values)
+            {
+                AverageDamage += WeaknessDamage;
+            }
+
             foreach (DamagePacket AddedDamage in Roll.Packets)
             {
                 if (AddedDamage.When == "Hit")

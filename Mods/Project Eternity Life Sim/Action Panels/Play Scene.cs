@@ -141,6 +141,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Playback.AnswerChosen -= RememberChosenAnswer;
             Playback.Dispose();
             RemoveFromPanelList(this);
+            // The panel under this one only points the camera at its next update: the frame until then would show where it looked before the scene.
+            WorldAnchor.Look(Owner.Camera);
             SceneRun.End();
         }
 

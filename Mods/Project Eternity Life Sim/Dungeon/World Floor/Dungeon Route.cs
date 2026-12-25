@@ -36,6 +36,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 List<DungeonCell> ListNextCell = Plan.GetNextCells(OpenCell);
                 ListNextCell.RemoveAll(Furnishing.SetFurnishedCell.Contains);
+                ListNextCell.RemoveAll(NextCell => Plan.Floor.IsBarred(DungeonFloorLayout.GetCenter(OpenCell), DungeonFloorLayout.GetCenter(NextCell)));
                 DicNextCellsByCell.Add(OpenCell, ListNextCell);
                 if (OpenCell.Role == DungeonRole.Door || Plan.IsStep(OpenCell) || IsBesideStairs(OpenCell))
                 {
@@ -259,7 +260,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         bool IsClear(Vector3 From, Vector3 To)
         {
-            if (MathF.Abs(From.Z - To.Z) > 1f)
+            if (MathF.Abs(From.Z - To.Z) > 1f || Plan.Floor.IsBarred(new Vector2(From.X, From.Y), new Vector2(To.X, To.Y)))
             {
                 return false;
             }

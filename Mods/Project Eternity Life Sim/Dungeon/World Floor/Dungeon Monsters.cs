@@ -13,21 +13,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly int GroupLevel;
         readonly int CharacterCount;
         readonly Random Dice;
+        // Those of the theme near the level of the group.
         readonly List<BestiaryEntry> ListCreature;
+        // Those of the whole bestiary near that level, and those of them fit to walk the halls of a dungeon.
+        readonly List<BestiaryEntry> ListNearCreature;
+        readonly List<BestiaryEntry> ListHallCreature;
+        // The ones each resident of a room stands for, once a room asked for them.
+        readonly Dictionary<DungeonResident, List<BestiaryEntry>> DicCreatureByResident;
 
         public DungeonMonsters(DungeonTheme Theme, int CharacterLevel, int CharacterCount, Random Dice)
         {
             this.CharacterCount = CharacterCount;
             this.Dice = Dice;
             ListCreature = new List<BestiaryEntry>();
-            List<BestiaryEntry> ListResident = new List<BestiaryEntry>();
+            ListNearCreature = new List<BestiaryEntry>();
+            ListHallCreature = new List<BestiaryEntry>();
+            DicCreatureByResident = new Dictionary<DungeonResident, List<BestiaryEntry>>();
+            HashSet<BestiaryEntry> SetHousedCreature = new HashSet<BestiaryEntry>();
             int LowestLevel = int.MaxValue;
             int HighestLevel = int.MinValue;
             foreach (BestiaryEntry Creature in LifeSimCharacterParams.GetBestiaryEntries())
             {
                 if (Theme.Houses(Creature))
                 {
-                    ListResident.Add(Creature);
+                    SetHousedCreature.Add(Creature);
                     LowestLevel = Math.Min(LowestLevel, Creature.Level);
                     HighestLevel = Math.Max(HighestLevel, Creature.Level);
                 }
@@ -35,9 +44,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // Characters beyond the creatures of the theme meet its strongest ones, and those below them its weakest ones.
             GroupLevel = Math.Clamp(CharacterLevel, LowestLevel, HighestLevel + EncounterBudget.LevelSpan);
-            foreach (BestiaryEntry Creature in ListResident)
+            foreach (BestiaryEntry Creature in LifeSimCharacterParams.GetBestiaryEntries())
             {
-                if (Math.Abs(Creature.Level - GroupLevel) <= EncounterBudget.LevelSpan)
+                if (Math.Abs(Creature.Level - GroupLevel) > EncounterBudget.LevelSpan)
+                {
+                    continue;
+                }
+
+                ListNearCreature.Add(Creature);
+                if (DungeonTheme.SuitsHalls(Creature))
+                {
+                    ListHallCreature.Add(Creature);
+                }
+
+                if (SetHousedCreature.Contains(Creature))
                 {
                     ListCreature.Add(Creature);
                 }
@@ -64,19 +84,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // all weaker than it.
         public List<BestiaryEntry> ChooseGroup(EncounterBudget.Threats Threat, int MaximumCount, DungeonRoomKind RoomKind, bool HasChief)
         {
+            List<BestiaryEntry> ListGroup = GetSettledGroup(RoomKind, MaximumCount);
+            if (ListGroup.Count > 0)
+            {
+                return ListGroup;
+            }
+
             int Budget = EncounterBudget.GetExperience(Threat, CharacterCount);
             List<BestiaryEntry> ListResident = GetResidents(RoomKind);
             List<BestiaryEntry> ListLeader = new List<BestiaryEntry>();
             if (HasChief)
             {
-                AddFirstFound(ListLeader, GetLeaders(ListResident, Budget * 2 / 3, 1, Budget / 2), GetLeaders(ListResident, Budget, 1, Budget / 2));
+                AddFirstFound(ListLeader, GetResidentLeaders(RoomKind, Budget * 2 / 3, 1, Budget / 2), GetResidentLeaders(RoomKind, Budget, 1, Budget / 2));
                 AddFirstFound(ListLeader, GetLeaders(ListCreature, Budget * 2 / 3, 1, Budget / 2), GetLeaders(ListCreature, Budget, 1, Budget / 2));
             }
 
             int LeaderCount = Math.Min(MaximumCount, MostLeaders);
-            AddFirstFound(ListLeader, GetLeaders(ListResident, Budget, LeaderCount, Budget * 3 / 4), GetLeaders(ListCreature, Budget, LeaderCount, Budget * 3 / 4));
+            AddFirstFound(ListLeader, GetResidentLeaders(RoomKind, Budget, LeaderCount, Budget * 3 / 4), GetLeaders(ListCreature, Budget, LeaderCount, Budget * 3 / 4));
             AddFirstFound(ListLeader, GetWeakest(ListResident, Budget), GetWeakest(ListCreature, int.MaxValue));
-            List<BestiaryEntry> ListGroup = new List<BestiaryEntry>();
             BestiaryEntry Leader = PickOne(ListLeader);
             ListGroup.Add(Leader);
             Budget -= GetExperience(Leader);
@@ -101,32 +126,83 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListGroup;
         }
 
+        // The creatures the room holds whatever the level of the group, the strongest first. None when nobody chose them.
+        static List<BestiaryEntry> GetSettledGroup(DungeonRoomKind RoomKind, int MaximumCount)
+        {
+            List<BestiaryEntry> ListGroup = new List<BestiaryEntry>();
+            foreach (DungeonResident RoomResident in RoomKind.ListResident)
+            {
+                for (int C = 0; C < RoomResident.Count && RoomResident.IsAlwaysThere() && ListGroup.Count < MaximumCount; C++)
+                {
+                    ListGroup.Add(GetCreature(RoomResident.Name));
+                }
+            }
+
+            ListGroup.Sort((First, Second) => Second.Level.CompareTo(First.Level));
+            return ListGroup;
+        }
+
         // The creatures near the level of the group that live in rooms of this kind.
         List<BestiaryEntry> GetResidents(DungeonRoomKind RoomKind)
         {
-            List<BestiaryEntry> ListResident = new List<BestiaryEntry>();
-            foreach (BestiaryEntry Creature in ListCreature)
+            List<BestiaryEntry> ListCreatureInRoom = new List<BestiaryEntry>();
+            foreach (DungeonResident RoomResident in RoomKind.ListResident)
             {
-                if (HoldsAny(Creature, RoomKind.ListResidentTrait))
-                {
-                    ListResident.Add(Creature);
-                }
+                ListCreatureInRoom.AddRange(GetNearCreatures(RoomResident));
             }
 
-            return ListResident;
+            return ListCreatureInRoom;
         }
 
-        static bool HoldsAny(BestiaryEntry Creature, List<string> ListTrait)
+        // Only those fit to walk the halls of a dungeon, unless the room asks for that very creature.
+        List<BestiaryEntry> GetNearCreatures(DungeonResident RoomResident)
         {
-            foreach (string TraitPath in Creature.GetAbilityPaths())
+            if (DicCreatureByResident.ContainsKey(RoomResident))
             {
-                if (ListTrait.Contains(SaveEffect.GetTraitName(TraitPath)))
+                return DicCreatureByResident[RoomResident];
+            }
+
+            List<BestiaryEntry> ListChoice = ListHallCreature;
+            if (RoomResident.Kind == DungeonResident.Kinds.Creature)
+            {
+                ListChoice = ListNearCreature;
+            }
+
+            List<BestiaryEntry> ListFound = new List<BestiaryEntry>();
+            foreach (BestiaryEntry Creature in ListChoice)
+            {
+                if (RoomResident.Includes(Creature))
                 {
-                    return true;
+                    ListFound.Add(Creature);
                 }
             }
 
-            return false;
+            DicCreatureByResident.Add(RoomResident, ListFound);
+            return ListFound;
+        }
+
+        // One of the residents that have leaders worth this, for its chance, and those leaders. None when no resident has any.
+        List<BestiaryEntry> GetResidentLeaders(DungeonRoomKind RoomKind, int Budget, int Count, int WantedExperience)
+        {
+            List<BestiaryEntry> ListLeader = new List<BestiaryEntry>();
+            int TotalChance = 0;
+            foreach (DungeonResident RoomResident in RoomKind.ListResident)
+            {
+                List<BestiaryEntry> ListResidentLeader = GetLeaders(GetNearCreatures(RoomResident), Budget, Count, WantedExperience);
+                if (ListResidentLeader.Count == 0)
+                {
+                    continue;
+                }
+
+                // Each one takes the place of those before it for its share of the chances so far.
+                TotalChance += RoomResident.Chance;
+                if (Dice.Next(TotalChance) < RoomResident.Chance)
+                {
+                    ListLeader = ListResidentLeader;
+                }
+            }
+
+            return ListLeader;
         }
 
         // Fills an empty list with the first of the two choices that has something.

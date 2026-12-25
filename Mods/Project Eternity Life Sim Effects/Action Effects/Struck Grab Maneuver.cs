@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return GetGrapplingWeapon(Character, Target) != null
-                || (AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null));
+                || (AthleticsManeuverRules.HasManeuverHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null));
         }
 
         public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Weapon GripWeapon = GetGrapplingWeapon(Character, Target);
             if (GripWeapon == null)
             {
-                WeaponGrip.FreeHand(Character);
+                AthleticsManeuverRules.FreeManeuverHand(Character);
             }
 
             Target.Combat.HoldWithGrapple(Character, false, OverworldEncounter.GetMeleeReachUnits(Character, Target, GripWeapon), GripWeapon == null);

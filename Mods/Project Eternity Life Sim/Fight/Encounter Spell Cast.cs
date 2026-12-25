@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using ProjectEternity.Core;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
@@ -118,7 +119,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         return;
                     }
 
-                    if (WatcherReactions.IsInterrupted)
+                    if (WatcherReactions.IsInterrupted && !KeepsDisruptedSpell())
                     {
                         LoseSpell(SpellToCast.GetUseWord("The spell is disrupted.", string.Empty));
                         return;
@@ -239,7 +240,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LaterMoves.EndFlights();
 
             IsComplete = true;
-            SpellToCast.OfferUserReactions();
+            SpellToCast.OfferUserReactions(SpellCastContext.Outcome.CastingSpell);
+        }
+
+        // A spell user that casts steadily keeps the spell on a flat check, unless it fell.
+        private bool KeepsDisruptedSpell()
+        {
+            PlayerCharacter SpellUser = SpellToCast.SpellUser;
+            int Difficulty = SpellUser.Combat.SteadyCastingDifficulty;
+            if (Difficulty == 0 || SpellToCast.CastSpell.IsAction() || SpellUser.CurrentHP <= 0)
+            {
+                return false;
+            }
+
+            bool IsKept = RandomHelper.Next(20) + 1 >= Difficulty;
+            CombatLogLine CheckLine = new CombatLogLine().AddCombatant(SpellUser).AddText(" loses its hold on ").AddAction(SpellToCast.CastSpell.Name).AddText(".");
+            if (IsKept)
+            {
+                CheckLine = new CombatLogLine().AddCombatant(SpellUser).AddText(" keeps its hold on ").AddAction(SpellToCast.CastSpell.Name).AddText(".");
+            }
+
+            Fight.Report(CheckLine);
+            return IsKept;
         }
 
         // The creatures the spell reaches now, which only its moves and what follows it ask for. Empty for a spell without them.

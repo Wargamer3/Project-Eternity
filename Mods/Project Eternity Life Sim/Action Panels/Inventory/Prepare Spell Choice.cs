@@ -85,7 +85,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string Title = "Prepare a cantrip";
             if (ChosenSlot.Rank > 0)
             {
-                Title = "Prepare a spell of rank " + ChosenSlot.Rank + " or lower";
+                Title = "Prepare a spell of " + LifeSimCharacterParams.Rules.GetSpellRankText(ChosenSlot.Rank) + " or lower";
             }
 
             int FirstLine = ActionMenuCursor - VisibleLineCount / 2;
@@ -105,7 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 string Line = ListPreparableSpell[S].Name;
                 if (ChosenSlot.Rank > 0)
                 {
-                    Line += " (rank " + ListPreparableSpell[S].Rank + ")";
+                    Line += " (" + LifeSimCharacterParams.Rules.GetSpellRankText(ListPreparableSpell[S].Rank) + ")";
                 }
 
                 if (ListPreparableSpell[S].ListActiveSkill.Count == 0)

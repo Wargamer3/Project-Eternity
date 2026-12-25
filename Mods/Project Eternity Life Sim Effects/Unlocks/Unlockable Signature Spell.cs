@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (SpellChoice.ListOption.Count == 0)
             {
-                SpellChoice.Instruction = "Add a spell of rank " + _Rank + " to the repertoire of " + _SourceName + " first.";
+                SpellChoice.Instruction = "Add a spell of " + LifeSimCharacterParams.Rules.GetSpellRankText(_Rank) + " to the repertoire of " + _SourceName + " first.";
             }
 
             SpellOwner.OfferLevelUpChoice(SpellChoice);

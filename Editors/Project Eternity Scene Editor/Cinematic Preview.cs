@@ -42,6 +42,10 @@ namespace ProjectEternity.Editors.SceneEditor
         // The gesture whose bones are shown over its model, or null, and the bone the mouse is on in a menu.
         private SceneGesture MarkedGesture;
         private string PointedBoneName;
+        // The face whose look is shown, or null.
+        private SceneFace MarkedFace;
+        private ScenePointLight MarkedPointLight;
+        private SceneLight.Hours ShownHour;
         private bool _FreeView;
         // Whether the scene plays here instead of in a game.
         private bool PlaysAlone;
@@ -322,6 +326,148 @@ namespace ProjectEternity.Editors.SceneEditor
             Invalidate();
         }
 
+        /// <summary>
+        /// Shows what the eyes of a face look at: a line from its head; null shows none.
+        /// </summary>
+        public void MarkFace(SceneFace Face)
+        {
+            MarkedFace = Face;
+            Invalidate();
+        }
+
+        /// <summary>
+        /// A copy of the cue that gives a model its face on the frame on screen; null before its first one.
+        /// </summary>
+        public SceneLight GetShownLight(string LightingGroup, SceneLight.Hours Hour)
+        {
+            return Playback.GetShownLight(LightingGroup, Hour);
+        }
+
+        /// <summary>
+        /// Shows the lights of a part of the day, here and in the open game, whatever its hour; always for those of its hour.
+        /// </summary>
+        public void ShowHour(SceneLight.Hours Hour)
+        {
+            if (ShownHour == Hour)
+            {
+                return;
+            }
+
+            ShownHour = Hour;
+            Playback.ShownHour = Hour;
+            if (GameView.IsOn)
+            {
+                GiveSceneToGame();
+                GameView.Show(ShownDialogue, ShownPageIndex, ShownFrame);
+            }
+
+            Invalidate();
+        }
+
+        public ScenePointLight GetShownPointLight(string LightingGroup, int Slot)
+        {
+            return Playback.GetShownPointLight(LightingGroup, Slot);
+        }
+
+        /// <summary>
+        /// From the axes the lights of a group are written in to those of the camera. The characters of a game world are lit along the axes of the scene, and the models of a stage along
+        /// their own: the first one of the group then stands for the others.
+        /// </summary>
+        public Matrix GetLightView(string LightingGroup)
+        {
+            Matrix SceneView = Matrix.Identity;
+            if (Playback.GetCurrentCameraMatrices(GetCanvas(ClientSize.Width, ClientSize.Height), out Matrix View, out Matrix Projection))
+            {
+                SceneView = View;
+                SceneView.Translation = Vector3.Zero;
+            }
+
+            foreach (SceneModel StageModel in Scene.ListModel)
+            {
+                if (StageModel.LightingGroup == LightingGroup)
+                {
+                    return Matrix.CreateFromQuaternion(GetObjectRotation(StageModel.Name)) * SceneView;
+                }
+            }
+
+            return SceneView;
+        }
+
+        /// <summary>
+        /// Shows a light as the mouse just changed it. RouteFrame: its frame along the shown path.
+        /// </summary>
+        public void ReloadLight(SceneLight Light, int RouteFrame)
+        {
+            Playback.ReloadLight(Light, RouteFrame);
+            GiveSceneToGame();
+            Invalidate();
+        }
+
+        public void ReloadPointLight(ScenePointLight PointLight, int RouteFrame)
+        {
+            Playback.ReloadPointLight(PointLight, RouteFrame);
+            GiveSceneToGame();
+            Invalidate();
+        }
+
+        public SceneFilmLook GetShownLook()
+        {
+            return Playback.GetShownLook();
+        }
+
+        /// <summary>
+        /// Shows a film look as the mouse just changed it, until the scene is loaded again.
+        /// </summary>
+        public void ShowEditedLook(SceneFilmLook Look)
+        {
+            Playback.EditedLook = Look;
+            GiveSceneToGame();
+            Invalidate();
+        }
+
+        /// <summary>
+        /// Shows where a point light is, for the mouse to move it; null for none.
+        /// </summary>
+        public void MarkPointLight(ScenePointLight PointLight)
+        {
+            MarkedPointLight = PointLight;
+            Invalidate();
+        }
+
+        /// <summary>
+        /// Starts moving the marked point light when the mouse is on its square; null when it isn't.
+        /// </summary>
+        public SceneObjectDrag StartPointLightDrag(int X, int Y)
+        {
+            const float SquareReach = 12;
+            Rectangle Canvas = GetCanvas(ClientSize.Width, ClientSize.Height);
+            if (MarkedPointLight == null || !Playback.GetCurrentCameraMatrices(Canvas, out Matrix View, out Matrix Projection))
+            {
+                return null;
+            }
+
+            Vector3 Position = Playback.GetShownPosition(MarkedPointLight);
+            Vector3 ScreenPosition = new Viewport(Canvas).Project(Position, Projection, View, Matrix.Identity);
+            Vector2 Mouse = new Vector2(X, Y);
+            if (ScreenPosition.Z > 1 || Vector2.Distance(new Vector2(ScreenPosition.X, ScreenPosition.Y), Mouse) > SquareReach)
+            {
+                return null;
+            }
+
+            Matrix HolderWorld = Matrix.Identity;
+            if (MarkedPointLight.PositionNode.Length > 0)
+            {
+                HolderWorld = GetObjectPlace(MarkedPointLight.PositionNode);
+            }
+
+            return new SceneObjectDrag(Canvas, View, Projection, Position, HolderWorld, Mouse);
+        }
+
+        public SceneFace GetShownFace(string ModelName)
+        {
+            return Playback.GetShownFace(ModelName);
+        }
+
         public List<string> GetModelBoneNames(string ModelName)
         {
             return Playback.GetModelBoneNames(ModelName);
@@ -395,6 +541,7 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             Playback = new CinematicPlayback(Scene, GraphicsDevice, PreviewContent, StoryPlayerName, StoryPlayerModelFilePath, StoryPlayerPortraitPath, GameWorld, Library);
+            Playback.ShownHour = ShownHour;
             ShowPlaybackAnswers();
             Library.ForgetUnusedFiles();
             ShowView();
@@ -404,7 +551,10 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             if (GameView.IsOn)
             {
+                // The game lights by its own hour: it gets the lights of the shown one as if they were for every hour.
+                List<SceneEvent> ListTimedLight = SceneLightEdit.HoldHour(Scene, ShownHour, out List<SceneLight.Hours> ListOwnHour, out List<string> ListOwnGroup);
                 GameView.ReadScene(ScenePath, Scene);
+                SceneLightEdit.ReleaseHour(ListTimedLight, ListOwnHour, ListOwnGroup);
                 GameView.ShowAnswers(SetShownAnswer, ListStoryAnswer, OpenAnswer);
                 GameView.ShowCamera(Playback.FreeCamera);
             }
@@ -1004,6 +1154,16 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
+            if (MarkedFace != null && (!Playback.IsPlayingVideo || _FreeView))
+            {
+                DrawLook();
+            }
+
+            if (MarkedPointLight != null && (!Playback.IsPlayingVideo || _FreeView))
+            {
+                DrawPointLight();
+            }
+
             g.End();
             GraphicsDevice.Viewport = WindowViewport;
         }
@@ -1030,11 +1190,62 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// Draws the way the marked face looks: a line from its head and a square on what it looks at.
+        /// </summary>
+        private void DrawLook()
+        {
+            // The line starts beside the face: over it, it would hide the mouth being set.
+            const float HiddenShare = 0.25f;
+            Rectangle Canvas = new Rectangle(0, 0, GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
+            List<Vector3> ListLineEnd = Playback.GetLookLine(MarkedFace);
+            if (ListLineEnd.Count == 0 || !Playback.GetCurrentCameraMatrices(Canvas, out Matrix View, out Matrix Projection))
+            {
+                return;
+            }
+
+            SceneLineView LookView = new SceneLineView(Canvas, View, Projection);
+            LookView.AddLine(Vector3.Lerp(ListLineEnd[0], ListLineEnd[1], HiddenShare), ListLineEnd[1]);
+            DrawLines(LookView, Color.Tomato, 0.003f);
+            DrawJoints(LookView, Color.Tomato, 0.003f);
+        }
+
+        /// <summary>
+        /// Draws where the marked point light is: a square in its color, a line down to the height the scene counts from, and a circle at its radius.
+        /// </summary>
+        private void DrawPointLight()
+        {
+            const int CircleSides = 40;
+            Rectangle Canvas = new Rectangle(0, 0, GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
+            if (!Playback.GetCurrentCameraMatrices(Canvas, out Matrix View, out Matrix Projection))
+            {
+                return;
+            }
+
+            Vector3 Position = Playback.GetShownPosition(MarkedPointLight);
+            SceneLineView CircleView = new SceneLineView(Canvas, View, Projection);
+            for (int S = 0; S < CircleSides; S++)
+            {
+                CircleView.AddLine(Position + GetCirclePoint(S, CircleSides), Position + GetCirclePoint(S + 1, CircleSides));
+            }
+
+            DrawLines(CircleView, Color.Orange, 0.003f);
+            SceneLineView FootView = new SceneLineView(Canvas, View, Projection);
+            FootView.AddLine(new Vector3(Position.X, 0, Position.Z), Position);
+            DrawLines(FootView, Color.Orange, 0.003f);
+            DrawJoints(FootView, Color.Orange, 0.002f);
+        }
+
+        private Vector3 GetCirclePoint(int SideIndex, int SideCount)
+        {
+            float Angle = MathHelper.TwoPi * SideIndex / SideCount;
+            return new Vector3(MathF.Cos(Angle), 0, MathF.Sin(Angle)) * MarkedPointLight.Radius;
+        }
+
+        /// <summary>
         /// Draws bones over the marked gesture's model: a line for each one and a square where it starts.
         /// </summary>
         private void DrawBones(List<string> ListBoneName, Color BoneColor, float LayerDepth)
         {
-            const int JointSize = 7;
             Rectangle Canvas = new Rectangle(0, 0, GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
             if (!Playback.GetCurrentCameraMatrices(Canvas, out Matrix View, out Matrix Projection))
             {
@@ -1043,10 +1254,19 @@ namespace ProjectEternity.Editors.SceneEditor
 
             SceneLineView BoneView = CreateBoneView(Canvas, View, Projection, MarkedGesture.ModelName, ListBoneName);
             DrawLines(BoneView, BoneColor, LayerDepth);
-            for (int P = 1; P < BoneView.ListLinePoint.Count; P += 2)
+            DrawJoints(BoneView, BoneColor, LayerDepth);
+        }
+
+        /// <summary>
+        /// Draws a square at the second end of each line.
+        /// </summary>
+        private void DrawJoints(SceneLineView DrawnView, Color JointColor, float LayerDepth)
+        {
+            const int JointSize = 7;
+            for (int P = 1; P < DrawnView.ListLinePoint.Count; P += 2)
             {
-                Vector2 Joint = BoneView.ListLinePoint[P];
-                DrawLine(Joint - new Vector2(JointSize / 2f, 0), Joint + new Vector2(JointSize / 2f, 0), JointSize, BoneColor, LayerDepth);
+                Vector2 Joint = DrawnView.ListLinePoint[P];
+                DrawLine(Joint - new Vector2(JointSize / 2f, 0), Joint + new Vector2(JointSize / 2f, 0), JointSize, JointColor, LayerDepth);
             }
         }
 

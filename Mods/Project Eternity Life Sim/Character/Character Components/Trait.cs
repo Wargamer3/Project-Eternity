@@ -33,7 +33,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Trait(string FilePath)
         {
             AssetPath = FilePath.Replace('\\', '/');
-            FileStream FS = new FileStream("Content/Life Sim/Traits/" + FilePath + ".pet", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(WorldRules.ContentFolderPath + LifeSimCharacterParams.Rules.GetReadPath("Traits/" + FilePath) + ".pet", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
             Read(BR);
             BR.Close();

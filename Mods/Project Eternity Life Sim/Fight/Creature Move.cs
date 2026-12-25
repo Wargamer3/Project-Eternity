@@ -13,6 +13,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly FramedPoint End;
         // How far the mover moved by its own moves this round, this one included, in world units.
         private readonly float RoundUnits;
+        public bool IsStep;
+        public bool IsLeap;
 
         public CreatureMove(PlayerCharacter Mover, FramedPoint Start, FramedPoint End, float RoundUnits)
         {

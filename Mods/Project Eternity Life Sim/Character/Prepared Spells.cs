@@ -259,7 +259,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            return Math.Max(HighestRank, GetAnySlotRank(SpellPath));
+        }
+
+        // The highest rank of an unspent slot any spell can use, for a signature spell of its source, which needs no preparation. 0 for another spell.
+        private int GetAnySlotRank(string SpellPath)
+        {
+            if (!IsSignature(SpellPath))
+            {
+                return 0;
+            }
+
+            int LeastRank = Character.Spells.GetKnownSpell(SpellPath).LearnedSpell.Rank;
+            int HighestRank = 0;
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (!ActiveSlot.IsSpent && ActiveSlot.SpellListName.Length == 0 && ActiveSlot.Rank >= LeastRank && ActiveSlot.Rank > HighestRank)
+                {
+                    HighestRank = ActiveSlot.Rank;
+                }
+            }
+
             return HighestRank;
+        }
+
+        private bool IsSignature(string SpellPath)
+        {
+            return IsKnownFromSlotSource(SpellPath) && Character.Spells.GetKnownSpell(SpellPath).IsSignature;
         }
 
         public bool HasPreparedCantrip(string SpellPath)
@@ -288,7 +314,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            if (SpentSlot == null)
+            {
+                // A signature spell takes the slot of another one.
+                SpendSlotOfRank(Rank);
+                return;
+            }
+
             SpentSlot.IsSpent = true;
+        }
+
+        // The slot of the lowest rank, no lower than this one, that still holds a spell. Null when none does.
+        public PreparedSpellSlot GetWeakestSlot(int MinimumRank)
+        {
+            PreparedSpellSlot WeakestSlot = null;
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                bool IsHeld = ActiveSlot.Rank >= MinimumRank && !ActiveSlot.IsSpent && ActiveSlot.SpellPath.Length > 0;
+                if (IsHeld && (WeakestSlot == null || ActiveSlot.Rank < WeakestSlot.Rank))
+                {
+                    WeakestSlot = ActiveSlot;
+                }
+            }
+
+            return WeakestSlot;
         }
 
         public bool HasUnspentSlot(int Rank)
@@ -302,6 +351,121 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The spells of the spent slots, from the highest rank to the lowest, each with its rank: Fireball (rank 3).
+        public List<string> GetSpentSpellNames(int MaximumRank)
+        {
+            List<string> ListSpentName = new List<string>();
+            for (int R = MaximumRank; R > 0; R--)
+            {
+                foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+                {
+                    if (ActiveSlot.Rank == R && ActiveSlot.IsSpent && !ListSpentName.Contains(GetSlotName(ActiveSlot)))
+                    {
+                        ListSpentName.Add(GetSlotName(ActiveSlot));
+                    }
+                }
+            }
+
+            return ListSpentName;
+        }
+
+        private string GetSlotName(PreparedSpellSlot NamedSlot)
+        {
+            return GetPreparedSpell(NamedSlot.SpellPath).Name + " (rank " + NamedSlot.Rank + ")";
+        }
+
+        // The prepared spell, loaded for this character the first time.
+        private Spell GetPreparedSpell(string PreparedPath)
+        {
+            Spell PreparedSpell;
+            if (!DicPreparedSpellByPath.TryGetValue(PreparedPath, out PreparedSpell))
+            {
+                PreparedSpell = new Spell(PreparedPath);
+                DicPreparedSpellByPath.Add(PreparedPath, PreparedSpell);
+            }
+
+            return PreparedSpell;
+        }
+
+        // The spent slot with that name (GetSpentSpellNames) can be cast again.
+        public void RecoverSlot(string SpentName)
+        {
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ActiveSlot.IsSpent && GetSlotName(ActiveSlot) == SpentName)
+                {
+                    ActiveSlot.IsSpent = false;
+                    return;
+                }
+            }
+        }
+
+        // How many slots not cast yet hold another spell than the one planned for them.
+        public int CountPlannedChanges()
+        {
+            int PlannedChanges = 0;
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (IsChangePlanned(ActiveSlot))
+                {
+                    ++PlannedChanges;
+                }
+            }
+
+            return PlannedChanges;
+        }
+
+        private bool IsChangePlanned(PreparedSpellSlot ActiveSlot)
+        {
+            return !ActiveSlot.IsSpent && ActiveSlot.Rank > 0 && ActiveSlot.PlannedSpellPath != ActiveSlot.SpellPath && IsPreparable(ActiveSlot, ActiveSlot.PlannedSpellPath);
+        }
+
+        // Each slot not cast yet holds the spell planned for it. Returns how many changed.
+        public int PreparePlannedSpells()
+        {
+            int ChangedSlots = 0;
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (IsChangePlanned(ActiveSlot))
+                {
+                    ActiveSlot.SpellPath = ActiveSlot.PlannedSpellPath;
+                    ++ChangedSlots;
+                }
+            }
+
+            return ChangedSlots;
+        }
+
+        // The same for the slots one of these spells is planned in.
+        public int CountPlannedChanges(List<string> ListSpellPath)
+        {
+            int PlannedChanges = 0;
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ListSpellPath.Contains(ActiveSlot.PlannedSpellPath) && IsChangePlanned(ActiveSlot))
+                {
+                    ++PlannedChanges;
+                }
+            }
+
+            return PlannedChanges;
+        }
+
+        public int PreparePlannedSpells(List<string> ListSpellPath)
+        {
+            int ChangedSlots = 0;
+            foreach (PreparedSpellSlot ActiveSlot in ListSlot)
+            {
+                if (ListSpellPath.Contains(ActiveSlot.PlannedSpellPath) && IsChangePlanned(ActiveSlot))
+                {
+                    ActiveSlot.SpellPath = ActiveSlot.PlannedSpellPath;
+                    ++ChangedSlots;
+                }
+            }
+
+            return ChangedSlots;
         }
 
         // Spends a slot of the rank whatever spell it holds, one any spell can use before one kept for a list.
@@ -362,6 +526,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            foreach (KnownSpell OwnedSpell in Character.Spells.GetSpells())
+            {
+                if (IsSignature(OwnedSpell.LearnedSpell.RelativePath) && !ListPreparedPath.Contains(OwnedSpell.LearnedSpell.RelativePath))
+                {
+                    ListPreparedPath.Add(OwnedSpell.LearnedSpell.RelativePath);
+                }
+            }
+
             return ListPreparedPath;
         }
 
@@ -371,14 +543,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<Spell> ListPreparedSpell = new List<Spell>();
             foreach (string PreparedPath in GetPreparedSpellPaths())
             {
-                Spell PreparedSpell;
-                if (!DicPreparedSpellByPath.TryGetValue(PreparedPath, out PreparedSpell))
-                {
-                    PreparedSpell = new Spell(PreparedPath);
-                    DicPreparedSpellByPath.Add(PreparedPath, PreparedSpell);
-                }
-
-                ListPreparedSpell.Add(PreparedSpell);
+                ListPreparedSpell.Add(GetPreparedSpell(PreparedPath));
             }
 
             return ListPreparedSpell;

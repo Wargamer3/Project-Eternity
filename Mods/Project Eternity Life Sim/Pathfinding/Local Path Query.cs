@@ -453,9 +453,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 return FindWide(Chunk, ListRouteChunksOrDefault2, Ground, Start, Goal, Body, Style, PreferOptionalLinks, RoadsPreferred, ListRoads, Cuts, ExtraLinks, ExtraSurfaces);
             }
-        
-        
+
+            // A great building goes far past its chunk, where nothing tells what stands in the way.
+            if (!FitsOneMesh(Ground))
+            {
+                float SpanX = (Chunk.Heights.SamplesX - 1) * Chunk.Heights.Spacing;
+                float SpanY = (Chunk.Heights.SamplesZ - 1) * Chunk.Heights.Spacing;
+                Ground = Clip(Ground, Math.Min(MinX, -NearSolids), Math.Min(MinY, -NearSolids), Math.Max(MaxX, SpanX + NearSolids), Math.Max(MaxY, SpanY + NearSolids));
+            }
+
             return FindWithRoads(Ground, Start, Goal, Body, Style, PreferOptionalLinks, RoadsPreferred, ListRoads, PhysicsManager.CharacterRadius);
+        }
+
+        static bool FitsOneMesh(NavSourceGeometry Ground)
+        {
+            Vector3 Lowest = new Vector3(float.MaxValue);
+            Vector3 Highest = new Vector3(float.MinValue);
+            foreach (NavTriangle Triangle in Ground.Triangles)
+            {
+                Lowest = Vector3.Min(Lowest, Vector3.Min(Triangle.A, Vector3.Min(Triangle.B, Triangle.C)));
+                Highest = Vector3.Max(Highest, Vector3.Max(Triangle.A, Vector3.Max(Triangle.B, Triangle.C)));
+            }
+
+            return Math.Max(Highest.X - Lowest.X, Highest.Y - Lowest.Y) <= NavMeshLimits.CellSize * ChunkNavMesh.MostCells;
         }
 
         static bool Wide(MapInfo Chunk)
@@ -2043,6 +2063,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public class ChunkNavMesh
     {
+        // No mesh is made of ground that is wider than this.
+        public const int MostCells = 400;
         private const int LinkAreaBase = 20;
         private const int RecastWalkableArea = 63;
         private const float SnapHorizontal = 12f;
@@ -2113,7 +2135,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             RcVec3f BoundsMax = Geom.GetMeshBoundsMax();
             float Wide = BoundsMax.X - BoundsMin.X;
             float Deep = BoundsMax.Z - BoundsMin.Z;
-            if (Wide > NavMeshLimits.CellSize * 400f || Deep > NavMeshLimits.CellSize * 400f)
+            if (Wide > NavMeshLimits.CellSize * MostCells || Deep > NavMeshLimits.CellSize * MostCells)
             {
                 return null;
             }

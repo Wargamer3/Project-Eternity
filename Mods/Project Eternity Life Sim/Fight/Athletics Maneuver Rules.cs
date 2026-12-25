@@ -30,6 +30,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Convert.ToInt32(Target.CreatureSize.GetSize()) - Convert.ToInt32(Character.CreatureSize.GetSize());
         }
 
+        // True for a creature that can disarm, grapple, shove or trip without a weapon made for it: it has a free hand, or it needs none.
+        public static bool HasManeuverHand(Skirmish Fight, PlayerCharacter Character)
+        {
+            return NeedsNoFreeHand(Character) || HasFreeHand(Fight, Character);
+        }
+
+        private static bool NeedsNoFreeHand(PlayerCharacter Character)
+        {
+            return Character.Combat.ManeuversWithoutFreeHand
+                || (Character.Combat.MonasticManeuversWithoutFreeHand && Character.Combat.GetEquippedMeleeStrikeSubstitution() != null);
+        }
+
+        // A second hand on a weapon that can be held in one lets go of it for the maneuver, unless the creature needs no free hand for it.
+        public static void FreeManeuverHand(PlayerCharacter Character)
+        {
+            if (!NeedsNoFreeHand(Character))
+            {
+                WeaponGrip.FreeHand(Character);
+            }
+        }
+
         public static bool HasFreeHand(Skirmish Fight, PlayerCharacter Character)
         {
             return CountFreeHands(Fight, Character) > 0;
@@ -76,7 +97,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.AthleticsAttack);
             ListCheckName.Add(ManeuverName);
-            return Character.Combat.GetAthleticsModifier() + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName) - Penalty;
+            int Modifier = Character.Combat.GetAthleticsModifier() + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName) - Penalty;
+            // The best of the skills it can use for the maneuver counts.
+            foreach (ManeuverSkill OtherSkill in Character.Combat.ListManeuverSkill)
+            {
+                if (OtherSkill.IsFor(Character, ManeuverName))
+                {
+                    Modifier = Math.Max(Modifier, OtherSkill.GetModifier(Character, ListCheckName) - Character.Combat.GetWeaponGripPenalty(ManeuverWeapon));
+                }
+            }
+
+            return Modifier;
         }
 
         // The modifier of an Athletics check to Disarm. The bonus of a stance is a circumstance one, which doesn't stack with those of spells.
@@ -171,7 +202,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (GripWeapon == null)
             {
-                WeaponGrip.FreeHand(Character);
+                FreeManeuverHand(Character);
             }
 
             StrikeDegree Degree = GetGrappleDegree(Character, Target, GripWeapon, Natural, AttackPenalty);

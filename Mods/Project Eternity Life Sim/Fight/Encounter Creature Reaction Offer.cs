@@ -155,7 +155,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListReactorReaction = new List<CharacterReaction>();
             // The creature is asked first about a hurt that would bring it to 0 Hit Points, its landing and its waking; the others about the rest, then the creature about
             // its own check.
-            if (Moment == CreatureMoments.WouldBeReducedToZeroHitPoints || Moment == CreatureMoments.LandsFromFall || Moment == CreatureMoments.RegainsConsciousness)
+            if (Moment == CreatureMoments.WouldBeReducedToZeroHitPoints || Moment == CreatureMoments.LandsFromFall || Moment == CreatureMoments.RegainsConsciousness
+                || Moment == CreatureMoments.WouldDie)
             {
                 ListReactor.Add(Creature);
             }
@@ -296,10 +297,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     {
                         ListReactorReaction.AddRange(ActiveReactor.GetReactions());
                     }
+                    else if (ActiveReactor == Creature)
+                    {
+                        AddUnconsciousReactions();
+                    }
                 }
                 else
                 {
                     IsComplete = true;
+                }
+            }
+        }
+
+        // What a creature at 0 Hit Points can still answer with: what needs no reaction, as a spirit that gives itself up to save it.
+        private void AddUnconsciousReactions()
+        {
+            foreach (CharacterReaction OwnedReaction in Creature.GetReactions())
+            {
+                if (OwnedReaction.ActsWithoutReaction)
+                {
+                    ListReactorReaction.Add(OwnedReaction);
                 }
             }
         }

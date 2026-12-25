@@ -25,7 +25,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (OfferedAttribute != PlayerCharacter.CharacterStats.Free)
                 {
-                    AttributeChoice.ListOption.Add(new LevelUpChoiceOption(OfferedAttribute.ToString(), OfferedAttribute.ToString()));
+                    AttributeChoice.ListOption.Add(new LevelUpChoiceOption(OfferedAttribute.ToString(), LifeSimCharacterParams.Rules.AttributeNames.GetAbbreviation(OfferedAttribute)));
                 }
             }
 

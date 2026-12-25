@@ -18,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string ActionName;
         // For a check against a creature, whether that creature was off-guard as it was made.
         public bool WasOpponentOffGuard;
+        // The creature the check is against. Null for a check against no creature, as one to keep its balance.
+        public PlayerCharacter Opponent;
 
         public CheckEvent(PlayerCharacter Creature, CheckKinds Kind, string SkillName, StrikeDegree Degree)
             : this(Creature, Kind, SkillName, Degree, string.Empty)

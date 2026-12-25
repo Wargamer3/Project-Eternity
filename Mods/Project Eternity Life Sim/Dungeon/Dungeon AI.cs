@@ -27,6 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Altitude = new Dictionary<string, float>();
             Lift = new Dictionary<string, float>();
             RescuedMembers = new HashSet<string>();
+            Theme = DungeonTheme.GetThemes()[0];
         }
 
 

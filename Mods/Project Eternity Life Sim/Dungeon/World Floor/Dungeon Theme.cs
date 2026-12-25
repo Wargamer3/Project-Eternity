@@ -7,16 +7,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // from its first floor to its last, and each room of a drawn one has its own.
     public sealed class DungeonTheme
     {
-        static readonly DungeonTheme[] ArrayTheme = new DungeonTheme[] { CreateCrypt(), CreateCavern(), CreateTemple() };
+        static readonly DungeonTheme[] ArrayTheme = new DungeonTheme[] { CreateCrypt(), CreateCavern(), CreateTemple(), CreateFortress() };
+        // The dungeons saved without their theme have one of the first.
+        const int FormerThemeCount = 3;
 
         // Creatures with one of these don't walk the halls of a dungeon in small groups, or are one of a kind.
         static readonly string[] ArrayStrangerTrait = new string[] { "Aquatic", "Rare", "Swarm", "Troop", "Unique" };
         const string ModelRoot = "Content/Life Sim/Assets/Models/";
         const int SlowestSpeedFeet = 15;
         const CharacterAncestry.CharacterSizes LargestSize = CharacterAncestry.CharacterSizes.Large;
-        // A room of no kind has one ornament for this many cells, and no more than this many of the same.
-        const int PlainCellsPerOrnament = 14;
-        const int MostAlike = 3;
 
         public readonly string Name;
         // What its rooms are on a drawn floor.
@@ -25,11 +24,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly DungeonMasonry Masonry;
         // The model of the stairs to the floor above.
         public readonly string StairsUpModel;
+        // The furniture people drink healing water from.
+        public readonly string FountainName;
         // Each room and its halls have one kind.
         public readonly List<DungeonLamp> ListLamp;
         // The rooms used for something that has no kind of its own.
         public readonly DungeonRoomKind PlainRoom;
-        public readonly List<DungeonRoomKind> ListRoomKind;
+        // The files of its folder. AddRoomKind changes them.
+        public List<DungeonRoomKind> ListRoomKind;
         readonly string[] ArrayCreatureTrait;
 
         DungeonTheme(string Name, Color SheetColor, DungeonArchitect Architect, DungeonMasonry Masonry, string StairsUpModel, string[] ArrayCreatureTrait)
@@ -40,9 +42,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Masonry = Masonry;
             this.StairsUpModel = StairsUpModel;
             this.ArrayCreatureTrait = ArrayCreatureTrait;
+            FountainName = Name + " Fountain";
             ListLamp = new List<DungeonLamp>();
-            PlainRoom = new DungeonRoomKind("Plain", PlainCellsPerOrnament, true, false, new DungeonPurpose[0]);
-            ListRoomKind = new List<DungeonRoomKind>();
+            ListRoomKind = DungeonRoomKind.LoadAll(Name);
+            PlainRoom = GetNamedRoomKind(Name + "/" + DungeonRoomKind.PlainName);
         }
 
         // Straight rooms and narrow halls of old stone, by candlelight, where the dead are laid.
@@ -53,11 +56,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 "Undead", "Spirit",
             });
             Crypt.ListLamp.Add(new DungeonLamp("Hearthvale Wall Candle", new Vector3(1f, 0.80f, 0.56f), 1.5f, 7f, 5f, 2));
-            Crypt.PlainRoom.ListOrnament.Add(new DungeonOrnament("Crypt Tomb A", 2, true, false, MostAlike));
-            Crypt.PlainRoom.ListOrnament.Add(new DungeonOrnament("Crypt Tomb B", 2, true, false, MostAlike));
-            Crypt.PlainRoom.ListOrnament.Add(new DungeonOrnament("Crypt Angel", 1, true, false, MostAlike));
-            Crypt.PlainRoom.ListOrnament.Add(new DungeonOrnament("Crypt Urn", 1, true, false, MostAlike));
-            Crypt.ListRoomKind.AddRange(CryptRooms.CreateRoomKinds());
             return Crypt;
         }
 
@@ -70,12 +68,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             });
             Cavern.ListLamp.Add(new DungeonLamp("Cavern Teal Crystals", new Vector3(0.62f, 0.95f, 0.88f), 1.05f, 8f, 5f, 1));
             Cavern.ListLamp.Add(new DungeonLamp("Cavern Violet Crystals", new Vector3(0.80f, 0.72f, 1f), 1.1f, 8f, 5f, 1));
-            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Stalagmites A", 1, false, false, MostAlike));
-            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Stalagmites B", 1, false, false, MostAlike));
-            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Boulders A", 1, false, false, MostAlike));
-            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Boulders B", 1, false, false, MostAlike));
-            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Mushrooms", 1, false, false, MostAlike));
-            Cavern.ListRoomKind.AddRange(CavernRooms.CreateRoomKinds());
             return Cavern;
         }
 
@@ -87,20 +79,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 "Celestial", "Construct", "Dragon", "Fiend", "Kholo", "Monitor", "Serpentfolk",
             });
             Temple.ListLamp.Add(new DungeonLamp("Temple Fire Bowl", new Vector3(1f, 0.84f, 0.64f), 1.05f, 9f, 5.5f, 2));
-            Temple.PlainRoom.ListOrnament.Add(new DungeonOrnament("Temple Serpent", 1, true, false, MostAlike));
-            Temple.PlainRoom.ListOrnament.Add(new DungeonOrnament("Temple Mask", 1, true, false, MostAlike));
-            Temple.PlainRoom.ListOrnament.Add(new DungeonOrnament("Temple Jars", 1, false, false, MostAlike));
-            Temple.ListRoomKind.AddRange(TempleRooms.CreateRoomKinds());
             return Temple;
         }
 
-        // Every floor of a generated dungeon has the same theme, which the seed of its run gives.
+        // Great halls of rubble and oak, by torchlight, where a garrison eats, sleeps and forges.
+        static DungeonTheme CreateFortress()
+        {
+            DungeonTheme Fortress = new DungeonTheme("Fortress", new Color(150, 106, 82), new FortressArchitect(), new FortressMasonry(), ModelRoot + "Dungeon Fortress/Fortress Stairs Up.glb", new string[]
+            {
+                "Construct", "Giant", "Goblin", "Hobgoblin", "Kobold", "Orc", "Troll",
+            });
+            Fortress.ListLamp.Add(new DungeonLamp("Fortress Torch", new Vector3(1f, 0.78f, 0.54f), 1.1f, 10f, 5.5f, 2));
+            return Fortress;
+        }
+
+        // What a new dungeon with this seed is like, for whoever doesn't choose.
         public static DungeonTheme GetTheme(int Seed)
         {
             return ArrayTheme[(Seed & int.MaxValue) % ArrayTheme.Length];
         }
 
-        // The one a drawn room was saved with.
+        // What a dungeon that was saved without its theme is like.
+        public static DungeonTheme GetFormerTheme(int Seed)
+        {
+            return ArrayTheme[(Seed & int.MaxValue) % FormerThemeCount];
+        }
+
+        // The one a dungeon or a drawn room was saved with.
         public static DungeonTheme GetNamedTheme(string Name)
         {
             foreach (DungeonTheme Theme in ArrayTheme)
@@ -136,41 +141,113 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // What a room used for this is like. The hash chooses among several.
-        public DungeonRoomKind GetRoomKind(DungeonPurpose Purpose, int Hash)
+        // The one with this path, or null.
+        public DungeonRoomKind GetNamedRoomKind(string RelativePath)
+        {
+            foreach (DungeonRoomKind RoomKind in ListRoomKind)
+            {
+                if (RoomKind.RelativePath == RelativePath)
+                {
+                    return RoomKind;
+                }
+            }
+
+            return null;
+        }
+
+        // Takes the place of the one with the same path. The floors being built go on with the list they have.
+        public void AddRoomKind(DungeonRoomKind NewRoomKind)
+        {
+            List<DungeonRoomKind> ListNewRoomKind = new List<DungeonRoomKind>(ListRoomKind);
+            ListNewRoomKind.Remove(GetNamedRoomKind(NewRoomKind.RelativePath));
+            ListNewRoomKind.Add(NewRoomKind);
+            ListNewRoomKind.Sort((First, Second) => string.CompareOrdinal(First.RelativePath, Second.RelativePath));
+            ListRoomKind = ListNewRoomKind;
+        }
+
+        // What a room used for this is like on the floor, counted from 1. The hash chooses among several, drawn by hand or not.
+        public DungeonRoomKind ChooseRoomKind(DungeonPurpose Purpose, int FloorNumber, int Hash)
+        {
+            return ChooseRoomKind(GetRoomKinds(Purpose, FloorNumber), Hash);
+        }
+
+        // The same for a room that already has its shape.
+        public DungeonRoomKind ChooseShapelessRoomKind(DungeonPurpose Purpose, int FloorNumber, int Hash)
+        {
+            List<DungeonRoomKind> ListChoice = GetRoomKinds(Purpose, FloorNumber);
+            ListChoice.RemoveAll(HasShape);
+            return ChooseRoomKind(ListChoice, Hash);
+        }
+
+        static bool HasShape(DungeonRoomKind RoomKind)
+        {
+            return RoomKind.Drawing != null;
+        }
+
+        List<DungeonRoomKind> GetRoomKinds(DungeonPurpose Purpose, int FloorNumber)
         {
             List<DungeonRoomKind> ListChoice = new List<DungeonRoomKind>();
             foreach (DungeonRoomKind RoomKind in ListRoomKind)
             {
-                if (RoomKind.Suits(Purpose))
+                if (RoomKind.Suits(Purpose) && RoomKind.ComesOnFloor(FloorNumber))
                 {
                     ListChoice.Add(RoomKind);
                 }
             }
 
-            if (ListChoice.Count == 0)
+            return ListChoice;
+        }
+
+        DungeonRoomKind ChooseRoomKind(List<DungeonRoomKind> ListChoice, int Hash)
+        {
+            int TotalChance = 0;
+            foreach (DungeonRoomKind RoomKind in ListChoice)
+            {
+                TotalChance += RoomKind.Chance;
+            }
+
+            if (TotalChance == 0)
             {
                 return PlainRoom;
             }
 
-            return ListChoice[Hash % ListChoice.Count];
+            int Rank = Hash % TotalChance;
+            int R = 0;
+            while (Rank >= ListChoice[R].Chance)
+            {
+                Rank -= ListChoice[R].Chance;
+                R++;
+            }
+
+            return ListChoice[R];
         }
 
         // Whether the creature lives in dungeons of this theme.
         public bool Houses(BestiaryEntry Creature)
         {
-            if (Creature.ListStrike.Count == 0 || Creature.SpeedFeet < SlowestSpeedFeet || Creature.Size > LargestSize)
+            return SuitsHalls(Creature) && HoldsAny(GetTraitNames(Creature), ArrayCreatureTrait);
+        }
+
+        // Whether the creature can live in a dungeon at all, with the body it has.
+        public static bool SuitsHalls(BestiaryEntry Creature)
+        {
+            if (Creature.ListStrike.Count == 0 || Creature.SpeedFeet < SlowestSpeedFeet || Creature.Size > LargestSize || Creature.ModelPath.Length == 0)
             {
                 return false;
             }
 
+            return !HoldsAny(GetTraitNames(Creature), ArrayStrangerTrait);
+        }
+
+        static List<string> GetTraitNames(BestiaryEntry Creature)
+        {
             List<string> ListTraitName = new List<string>();
             foreach (string TraitPath in Creature.GetAbilityPaths())
             {
                 ListTraitName.Add(SaveEffect.GetTraitName(TraitPath));
             }
 
-            return HoldsAny(ListTraitName, ArrayCreatureTrait) && !HoldsAny(ListTraitName, ArrayStrangerTrait);
+            return ListTraitName;
         }
 
         static bool HoldsAny(List<string> ListTraitName, string[] ArraySoughtName)

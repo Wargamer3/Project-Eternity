@@ -153,6 +153,10 @@ namespace ProjectEternity.Core.Scene
         private readonly ModelLibrary Library;
         // A view an editor looks through instead of the scene's cameras. It shows the stage alone, without shake, video, overlay, dialogue or fade; null for the scene's own cameras.
         public SceneCameraPose FreeCamera;
+        // The part of the day whose lights an editor shows, whatever the hour of the game world; always for those of its hour.
+        public SceneLight.Hours ShownHour;
+        // The film look an editor is changing, shown in full whatever the frame; null for those of the scene.
+        public SceneFilmLook EditedLook;
         // The names of the answers the player gave in the scenes played before, for the conditions that ask for them. A game that keeps them adds them before it plays the scene.
         public readonly List<string> ListStoryAnswer;
 
@@ -386,18 +390,20 @@ namespace ProjectEternity.Core.Scene
         {
             bool UsesFocus = false;
             bool UsesColors = false;
+            bool UsesFilm = false;
             foreach (CinematicStage LoadedStage in ListStage)
             {
                 foreach (CinematicScene SceneTimeline in LoadedStage.WrittenScene.GetAllTimelines())
                 {
                     UsesFocus |= SceneTimeline.ListCameraFocus.Count > 0;
                     UsesColors |= SceneTimeline.ListColorGrade.Count > 0;
+                    UsesFilm |= SceneTimeline.ListFilmLook.Count > 0;
                 }
             }
 
-            if (UsesFocus || UsesColors)
+            if (UsesFocus || UsesColors || UsesFilm)
             {
-                StagePicture.Prepare(UsesFocus, UsesColors);
+                StagePicture.Prepare(UsesFocus, UsesColors, UsesFilm);
             }
 
             PrepareDissolve();
@@ -2429,6 +2435,47 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
+        /// How much the stage looks like a film. Each cue takes over from the look the cues before it give.
+        /// </summary>
+        private SceneFilm GetFilm(float SampleFrame)
+        {
+            float StoryFrame = GetStoryFrame(SampleFrame);
+            SceneFilm Film = new SceneFilm();
+            if (EditedLook != null)
+            {
+                Film.BlendTo(EditedLook, 1);
+                return Film;
+            }
+
+            foreach (SceneFilmLook LookCue in Stage.ListFilmLook)
+            {
+                if (LookCue.Frame <= StoryFrame)
+                {
+                    Film.BlendTo(LookCue, GetBlendProgress(StoryFrame - LookCue.Frame, LookCue.BlendFrames));
+                }
+            }
+
+            return Film;
+        }
+
+        /// <summary>
+        /// The last film cue on the frame on screen; null before the first one. For an editor.
+        /// </summary>
+        public SceneFilmLook GetShownLook()
+        {
+            SceneFilmLook ShownLook = null;
+            foreach (SceneFilmLook LookCue in Stage.ListFilmLook)
+            {
+                if (LookCue.Frame <= GetStoryFrame(Frame))
+                {
+                    ShownLook = LookCue;
+                }
+            }
+
+            return ShownLook;
+        }
+
+        /// <summary>
         /// What a camera shows sharp. Each cue takes over from the focus the cues before it give.
         /// </summary>
         private SceneFocus GetFocus(string CameraName, Matrix View, float SampleFrame)
@@ -2529,7 +2576,8 @@ namespace ProjectEternity.Core.Scene
         private void DrawStagePicture(CustomSpriteBatch g, Matrix View, Matrix Projection, SceneFocus Focus, float SampleFrame)
         {
             SceneColors Colors = GetColors(SampleFrame);
-            if (Focus.Blur <= 0 && Colors.ChangeNothing())
+            SceneFilm Film = GetFilm(SampleFrame);
+            if (Focus.Blur <= 0 && Colors.ChangeNothing() && Film.ChangeNothing())
             {
                 DrawStage(g, View, Projection, SampleFrame);
                 return;
@@ -2537,7 +2585,7 @@ namespace ProjectEternity.Core.Scene
 
             StagePicture.Begin();
             DrawStage(g, View, Projection, SampleFrame);
-            StagePicture.End(g, Focus, Colors, Projection);
+            StagePicture.End(g, Focus, Colors, Film, Projection, IdleSeconds);
         }
 
         private void DrawStage(CustomSpriteBatch g, Matrix View, Matrix Projection, float SampleFrame)
@@ -2552,6 +2600,12 @@ namespace ProjectEternity.Core.Scene
                         DrawModelClip(StageObject, SampleFrame);
                         PlaceWorldCharacter(StageObject, SampleFrame);
                     }
+                }
+
+                ICinematicWorldLight LitWorld = World as ICinematicWorldLight;
+                if (LitWorld != null)
+                {
+                    LitWorld.SetLighting(GetGroupLighting(SceneLight.WorldGroup, SampleFrame));
                 }
 
                 World.Draw(g, View, Projection, ListLentCharacter);
@@ -2700,6 +2754,7 @@ namespace ProjectEternity.Core.Scene
             }
 
             LentCharacter.Opacity = GetModelOpacity(StageObject, SampleFrame, 0);
+            LentCharacter.Lighting = GetGroupLighting(GetWorldLightingGroup(ObjectName), SampleFrame);
             LentCharacter.MouthShape = GetMouthShape(StageObject, SampleFrame);
             List<SceneSaidPage> ListSaidPage = GetLastSaidPages(StageObject, SampleFrame);
             LentCharacter.Expression = GetExpression(ListSaidPage);
@@ -2814,6 +2869,46 @@ namespace ProjectEternity.Core.Scene
             }
 
             return SceneKeyEasing.GetProgress(SceneKeyEasing.Easings.EaseInOut, Convert.ToSingle(LineExpressionTime / LineExpressionFrames));
+        }
+
+        /// <summary>
+        /// A copy of the cue that gives a model its face on the frame on screen; null before its first one.
+        /// </summary>
+        public SceneFace GetShownFace(string ModelName)
+        {
+            float StoryFrame = GetStoryFrame(Frame);
+            List<SceneFace> ListShownCue = GetShownFaceCues(ModelName, StoryFrame, StoryFrame + Convert.ToSingle(DialogueHoldFrames));
+            if (ListShownCue.Count == 0)
+            {
+                return null;
+            }
+
+            SceneFace LastCue = ListShownCue[ListShownCue.Count - 1];
+            return LastCue.CopyTo(LastCue.Frame);
+        }
+
+        /// <summary>
+        /// The way a face looks on the frame on screen: from the head of its model to what the cue names; empty when it names nothing, or for a model that isn't on the stage.
+        /// </summary>
+        public List<Vector3> GetLookLine(SceneFace FaceCue)
+        {
+            List<Vector3> ListLineEnd = new List<Vector3>();
+            if (FaceCue.LookAtName.Length == 0)
+            {
+                return ListLineEnd;
+            }
+
+            foreach (CinematicStageModel StageObject in Stage.ListStageModel)
+            {
+                if (StageObject.Placement.Name == FaceCue.ModelName)
+                {
+                    ListLineEnd.Add(GetNodeWorld(StageObject, StageObject.GetHeadNodeIndex(), Frame, 0).Translation);
+                    ListLineEnd.Add(GetLookPoint(FaceCue, Frame));
+                    break;
+                }
+            }
+
+            return ListLineEnd;
         }
 
         /// <summary>
@@ -3326,6 +3421,11 @@ namespace ProjectEternity.Core.Scene
             StageObject.DrawnModel.SetTextureSeconds(IdleSeconds);
             Matrix World = GetModelWorld(StageObject, SampleFrame, 0);
             SceneLighting Lighting = GetGroupLighting(Placement.LightingGroup, SampleFrame);
+            if (StageObject.IsWorldStandIn)
+            {
+                Lighting = GetStandInLighting(Placement.Name, Lighting, World, SampleFrame);
+            }
+
             foreach (SceneModelPainter ModelPainter in ListModelPainter)
             {
                 Lighting = ModelPainter.GetLighting(Placement.Name, Lighting, World, GetStoryFrame(SampleFrame));
@@ -3924,6 +4024,185 @@ namespace ProjectEternity.Core.Scene
             return Audio.GetMouthMovement(VoicePath);
         }
 
+        /// <summary>
+        /// The light cue a group has on the frame on screen; null before its first one. For an editor.
+        /// </summary>
+        public SceneLight GetShownLight(string LightingGroup, SceneLight.Hours Hour)
+        {
+            return GetActiveLight(LightingGroup, Hour, Frame);
+        }
+
+        /// <summary>
+        /// The cue of a point light slot of a group on the frame on screen; null before its first one. For an editor.
+        /// </summary>
+        public ScenePointLight GetShownPointLight(string LightingGroup, int Slot)
+        {
+            SamplePointLights(LightingGroup, Frame);
+            return ArraySampledPointLight[Slot - 1];
+        }
+
+        /// <summary>
+        /// Where a point light is on the frame on screen, with what holds it. For an editor.
+        /// </summary>
+        public Vector3 GetShownPosition(ScenePointLight PointLightCue)
+        {
+            return GetPointLightPosition(PointLightCue, Frame);
+        }
+
+        /// <summary>
+        /// Shows a light as an editor just changed it, without loading the scene again. RouteFrame: its frame along the shown path.
+        /// </summary>
+        public void ReloadLight(SceneLight WrittenLight, int RouteFrame)
+        {
+            foreach (SceneLight LightCue in Scene.ListLight)
+            {
+                if (LightCue.Frame == RouteFrame && LightCue.LightingGroup == WrittenLight.LightingGroup && LightCue.Hour == WrittenLight.Hour)
+                {
+                    LightCue.TakeLight(WrittenLight);
+                }
+            }
+
+            DicLightingGroup.Clear();
+        }
+
+        public void ReloadPointLight(ScenePointLight WrittenLight, int RouteFrame)
+        {
+            foreach (ScenePointLight PointLightCue in Scene.ListPointLight)
+            {
+                if (PointLightCue.Frame == RouteFrame && PointLightCue.LightingGroup == WrittenLight.LightingGroup && PointLightCue.Slot == WrittenLight.Slot)
+                {
+                    PointLightCue.TakeLight(WrittenLight);
+                }
+            }
+
+            DicLightingGroup.Clear();
+        }
+
+        /// <summary>
+        /// The last light of a group for that part of the day. Those that are for every hour always count.
+        /// </summary>
+        private SceneLight GetActiveLight(string LightingGroup, SceneLight.Hours Hour, float Frame)
+        {
+            SceneLight ActiveLight = null;
+            foreach (SceneLight LightCue in Scene.ListLight)
+            {
+                bool IsForHour = LightCue.Hour == SceneLight.Hours.Always || Hour == SceneLight.Hours.Always || LightCue.Hour == Hour;
+                if (IsForHour && LightCue.LightingGroup == LightingGroup && LightCue.Frame <= Frame && (ActiveLight == null || LightCue.Frame >= ActiveLight.Frame))
+                {
+                    ActiveLight = LightCue;
+                }
+            }
+
+            return ActiveLight;
+        }
+
+        /// <summary>
+        /// Whether a group has a light that changes little by little, or that is only for some hours.
+        /// </summary>
+        private bool HasTimedLight(string LightingGroup)
+        {
+            foreach (SceneLight LightCue in Scene.ListLight)
+            {
+                if (LightCue.LightingGroup == LightingGroup && (LightCue.BlendFrames > 0 || LightCue.Hour != SceneLight.Hours.Always))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// The light of a group on a frame, between those of the day and of the night as the hour is.
+        /// </summary>
+        private SceneLightState GetTimedLight(string LightingGroup, float Frame)
+        {
+            SceneLightState DayLight = GetBlendedLight(LightingGroup, SceneLight.Hours.Day, Frame);
+            SceneLightState NightLight = GetBlendedLight(LightingGroup, SceneLight.Hours.Night, Frame);
+            return SceneLightState.Mix(NightLight, DayLight, GetDayShare());
+        }
+
+        private SceneLightState GetBlendedLight(string LightingGroup, SceneLight.Hours Hour, float Frame)
+        {
+            SceneLightState BlendedLight = default;
+            foreach (SceneLight LightCue in GetOrderedLights(LightingGroup, Hour))
+            {
+                if (LightCue.Frame > Frame)
+                {
+                    break;
+                }
+
+                float BlendShare = 1;
+                if (LightCue.BlendFrames > 0)
+                {
+                    BlendShare = SceneKeyEasing.GetProgress(SceneKeyEasing.Easings.EaseInOut, Math.Clamp((Frame - LightCue.Frame) / LightCue.BlendFrames, 0, 1));
+                }
+
+                BlendedLight = SceneLightState.Mix(BlendedLight, new SceneLightState(LightCue), BlendShare);
+            }
+
+            return BlendedLight;
+        }
+
+        private List<SceneLight> GetOrderedLights(string LightingGroup, SceneLight.Hours Hour)
+        {
+            List<SceneLight> ListOrderedLight = new List<SceneLight>();
+            foreach (SceneLight LightCue in Scene.ListLight)
+            {
+                if (LightCue.LightingGroup != LightingGroup || (LightCue.Hour != SceneLight.Hours.Always && LightCue.Hour != Hour))
+                {
+                    continue;
+                }
+
+                int LightIndex = ListOrderedLight.Count;
+                while (LightIndex > 0 && ListOrderedLight[LightIndex - 1].Frame > LightCue.Frame)
+                {
+                    LightIndex--;
+                }
+
+                ListOrderedLight.Insert(LightIndex, LightCue);
+            }
+
+            return ListOrderedLight;
+        }
+
+        /// <summary>
+        /// How much a light for these hours counts now.
+        /// </summary>
+        private float GetHourShare(SceneLight.Hours Hour)
+        {
+            switch (Hour)
+            {
+                case SceneLight.Hours.Day:
+                    return GetDayShare();
+
+                case SceneLight.Hours.Night:
+                    return 1 - GetDayShare();
+
+                default:
+                    return 1;
+            }
+        }
+
+        /// <summary>
+        /// How much of the day the lights show: that of the hour an editor asks for, or else that of the game world. A scene without a world plays by day.
+        /// </summary>
+        private float GetDayShare()
+        {
+            if (ShownHour == SceneLight.Hours.Night)
+            {
+                return 0;
+            }
+
+            ICinematicWorldLight LitWorld = World as ICinematicWorldLight;
+            if (ShownHour == SceneLight.Hours.Always && LitWorld != null)
+            {
+                return LitWorld.DayShare;
+            }
+
+            return 1;
+        }
+
         private SceneLighting GetGroupLighting(string LightingGroup, float Frame)
         {
             if (!DicLightingGroup.TryGetValue(LightingGroup, out LightingGroupSample GroupSample))
@@ -3932,18 +4211,11 @@ namespace ProjectEternity.Core.Scene
                 DicLightingGroup.Add(LightingGroup, GroupSample);
             }
 
-            SceneLight ActiveLight = null;
-            foreach (SceneLight LightCue in Scene.ListLight)
-            {
-                if (LightCue.LightingGroup == LightingGroup && LightCue.Frame <= Frame && (ActiveLight == null || LightCue.Frame >= ActiveLight.Frame))
-                {
-                    ActiveLight = LightCue;
-                }
-            }
-
+            SceneLight ActiveLight = GetActiveLight(LightingGroup, SceneLight.Hours.Always, Frame);
             float LightWeight = GetLightingTransitionWeight(LightingGroup, ActiveLight, Frame);
             SamplePointLights(LightingGroup, Frame);
-            bool LightingChanged = ActiveLight != GroupSample.DirectionalLightCue || LightWeight != GroupSample.LightWeight;
+            bool IsTimed = HasTimedLight(LightingGroup);
+            bool LightingChanged = IsTimed || ActiveLight != GroupSample.DirectionalLightCue || LightWeight != GroupSample.LightWeight;
             bool HasPointLightCues = false;
             for (int P = 0; P < ArraySampledPointLight.Length; P++)
             {
@@ -3955,6 +4227,7 @@ namespace ProjectEternity.Core.Scene
                 }
 
                 LightingChanged |= PointLightCue != GroupSample.ArrayPointLightCue[P] || Position != GroupSample.ArrayPointLightPosition[P];
+                LightingChanged |= PointLightCue != null && PointLightCue.Hour != SceneLight.Hours.Always;
                 HasPointLightCues |= PointLightCue != null;
                 GroupSample.ArrayPointLightCue[P] = PointLightCue;
                 GroupSample.ArrayPointLightPosition[P] = Position;
@@ -3967,7 +4240,17 @@ namespace ProjectEternity.Core.Scene
 
             GroupSample.DirectionalLightCue = ActiveLight;
             GroupSample.LightWeight = LightWeight;
-            bool HasDirectionalLighting = ActiveLight != null && ActiveLight.Enabled;
+            SceneLightState ShownLight = default;
+            if (IsTimed)
+            {
+                ShownLight = GetTimedLight(LightingGroup, Frame);
+            }
+            else if (ActiveLight != null)
+            {
+                ShownLight = new SceneLightState(ActiveLight);
+            }
+
+            bool HasDirectionalLighting = ShownLight.IsOn;
             if (!HasDirectionalLighting && !HasPointLightCues)
             {
                 GroupSample.Lighting = SceneLighting.Unlit;
@@ -3978,17 +4261,9 @@ namespace ProjectEternity.Core.Scene
             float LightIntensity = 0.3f + 0.7f * LightWeight;
             if (HasDirectionalLighting)
             {
-                Lighting.Ambient = Vector3.Lerp(new Vector3(0.25f), CinematicScene.ReadVector(ActiveLight.Ambient, Vector3.One), LightWeight);
-                Lighting.LightDirections = new Vector4[]
-                {
-                    new Vector4(CinematicScene.ReadVector(ActiveLight.Direction, Vector3.Up), 1),
-                    new Vector4(CinematicScene.ReadVector(ActiveLight.FillDirection, Vector3.Up), 1)
-                };
-                Lighting.LightColors = new Vector3[]
-                {
-                    CinematicScene.ReadVector(ActiveLight.Color, Vector3.Zero) * LightIntensity,
-                    CinematicScene.ReadVector(ActiveLight.FillColor, Vector3.Zero) * LightIntensity
-                };
+                Lighting.Ambient = Vector3.Lerp(new Vector3(0.25f), ShownLight.Ambient, LightWeight);
+                Lighting.LightDirections = new Vector4[] { new Vector4(ShownLight.Direction, 1), new Vector4(ShownLight.FillDirection, 1) };
+                Lighting.LightColors = new Vector3[] { ShownLight.Color * LightIntensity, ShownLight.FillColor * LightIntensity };
             }
 
             for (int P = 0; P < GroupSample.ArrayPointLightCue.Length; P++)
@@ -3997,13 +4272,85 @@ namespace ProjectEternity.Core.Scene
                 if (PointLightCue != null && PointLightCue.Radius > 0)
                 {
                     // Point lights use three times the authored RGB at full intensity.
-                    Vector3 Color = CinematicScene.ReadVector(PointLightCue.Color, Vector3.One) * 3;
+                    Vector3 Color = CinematicScene.ReadVector(PointLightCue.Color, Vector3.One) * 3 * GetHourShare(PointLightCue.Hour);
                     Lighting.ListPointLight.Add(new PointLight(GroupSample.ArrayPointLightPosition[P], Color, PointLightCue.Radius));
                 }
             }
 
             GroupSample.Lighting = Lighting;
             return Lighting;
+        }
+
+        /// <summary>
+        /// The group whose lights a character of the world takes: the one with its own name when the scene has lights for it, or that of all of them.
+        /// </summary>
+        private string GetWorldLightingGroup(string CharacterName)
+        {
+            foreach (SceneLight LightCue in Scene.ListLight)
+            {
+                if (LightCue.LightingGroup == CharacterName)
+                {
+                    return CharacterName;
+                }
+            }
+
+            foreach (ScenePointLight PointLightCue in Scene.ListPointLight)
+            {
+                if (PointLightCue.LightingGroup == CharacterName)
+                {
+                    return CharacterName;
+                }
+            }
+
+            return SceneLight.WorldCharactersGroup;
+        }
+
+        /// <summary>
+        /// The light of a model that stands for a character of the world while no game shows it. Lights for the characters of the world keep the axes of the scene, when those of the
+        /// models of a stage turn with each model.
+        /// </summary>
+        private SceneLighting GetStandInLighting(string CharacterName, SceneLighting StageLighting, Matrix World, float Frame)
+        {
+            string LightingGroup = GetWorldLightingGroup(CharacterName);
+            SceneLight WorldLight = GetActiveLight(LightingGroup, SceneLight.Hours.Always, Frame);
+            SceneLighting WorldLighting = GetGroupLighting(LightingGroup, Frame);
+            // A light without a direction only dims its character, over lights that only the game knows.
+            bool OnlyDims = WorldLight != null && WorldLight.Direction.Length == 0;
+            if (!WorldLighting.Enabled || OnlyDims)
+            {
+                return StageLighting;
+            }
+
+            SceneLighting StandInLighting = new SceneLighting();
+            StandInLighting.ListPointLight.AddRange(WorldLighting.ListPointLight);
+            if (WorldLighting.LightDirections.Length == 0)
+            {
+                StandInLighting.Ambient = Vector3.One;
+                if (StageLighting.Enabled)
+                {
+                    StandInLighting.Ambient = StageLighting.Ambient;
+                    StandInLighting.LightDirections = StageLighting.LightDirections;
+                    StandInLighting.LightColors = StageLighting.LightColors;
+                }
+
+                return StandInLighting;
+            }
+
+            StandInLighting.Ambient = WorldLighting.Ambient;
+            StandInLighting.LightColors = WorldLighting.LightColors;
+            StandInLighting.LightDirections = new Vector4[WorldLighting.LightDirections.Length];
+            Matrix ModelSpace = Matrix.Invert(World);
+            for (int L = 0; L < StandInLighting.LightDirections.Length; L++)
+            {
+                Vector4 WorldDirection = WorldLighting.LightDirections[L];
+                Vector3 ModelDirection = Vector3.TransformNormal(new Vector3(WorldDirection.X, WorldDirection.Y, WorldDirection.Z), ModelSpace);
+                if (ModelDirection.LengthSquared() > 0)
+                {
+                    StandInLighting.LightDirections[L] = new Vector4(Vector3.Normalize(ModelDirection), 1);
+                }
+            }
+
+            return StandInLighting;
         }
 
         private Vector3 GetPointLightPosition(ScenePointLight PointLightCue, float Frame)

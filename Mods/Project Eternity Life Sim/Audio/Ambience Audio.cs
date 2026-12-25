@@ -9,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public class AmbienceAudio
     {
         public readonly ListenerShelter Shelter;
+        // Fades every sound of the place out, for a view that is not where the listener stands.
+        public bool Silent;
         readonly AmbienceSoundCache SoundCache;
         readonly RainAmbience Rain;
         readonly SoundEmitterAmbience Emitters;
@@ -37,7 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 ListenerPosition;
-            if (!AmbienceListener.GetListenerPosition(ListLocalPlayer, out ListenerPosition))
+            if (!AmbienceListener.GetListenerPosition(ListLocalPlayer, out ListenerPosition) || Silent)
             {
                 Rain.Advance(SoundCache, 0f, Shelter.GetOpenness(), Seconds);
                 Emitters.Advance(SoundCache, null, ListenerPosition, Shelter.IsSheltered(), Seconds);

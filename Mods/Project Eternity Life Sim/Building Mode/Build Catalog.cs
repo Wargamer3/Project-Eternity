@@ -158,6 +158,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Item(CatalogPage.Miscellaneous, DungeonStairs.DownName, 0, "The stairs to the floor below, seen from the top.", 0, 0, 0, 0, 1, new Vector3(0.55f, 0.42f, 0.28f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Stairs Down 1.glb", .6f, 1.5f, 1.5f, .9f,
                     new Vector3(0f, -1f, 0f)),
                 Item(CatalogPage.Miscellaneous, DungeonKit.ChestName, 0, "It may hold gold and more.", 0, 0, 0, 0, 1, new Vector3(0.45f, 0.32f, 0.2f), "Content/Life Sim/Assets/Models/Dungeon HD/Dungeon Chest Closed 1.glb", .573f, 1f, .61f, .573f),
+                DungeonItem("Crypt Fountain", "Dungeon Fountains/Crypt Fountain", 420, "A skull spits healing water under a pointed arch.", 1.3f, 0.62f, 1.94f, PlaceRule.Wall),
+                DungeonItem("Cavern Fountain", "Dungeon Fountains/Cavern Fountain", 420, "Healing water runs down the rock into a hollow.", 1.388f, 0.627f, 1.433f, PlaceRule.Wall),
+                DungeonItem("Temple Fountain", "Dungeon Fountains/Temple Fountain", 420, "Healing water falls from the mouth of a carved face.", 1.3f, 0.62f, 1.78f, PlaceRule.Wall),
+                DungeonItem("Fortress Fountain", "Dungeon Fountains/Fortress Fountain", 420, "Healing water falls from an iron pipe into a stone trough.", 1.3f, 0.62f, 1.674f, PlaceRule.Wall),
+                DungeonItem("Iron Gate", "Dungeon Gates/Iron Gate 1", 240, "An iron gate that slides up into the rock.", 2.6f, 0.15f, 3.1f, PlaceRule.Floor),
+                DungeonItem("Wide Iron Gate", "Dungeon Gates/Iron Gate 2", 380, "An iron gate that slides up into the rock.", 4.1f, 0.15f, 3.1f, PlaceRule.Floor),
+                DungeonItem("Great Iron Gate", "Dungeon Gates/Iron Gate 3", 520, "An iron gate that slides up into the rock.", 5.6f, 0.15f, 3.1f, PlaceRule.Floor),
                 DungeonItem("Crypt Tomb A", "Dungeon Crypt/Crypt Tomb 1", 220, "A stone tomb under a rounded lid.", 2.1f, 0.769f, 0.528f, PlaceRule.Floor),
                 DungeonItem("Crypt Tomb B", "Dungeon Crypt/Crypt Tomb 2", 220, "A stone tomb under a flat lid.", 2.1f, 0.791f, 0.576f, PlaceRule.Floor),
                 DungeonItem("Crypt Angel", "Dungeon Crypt/Crypt Angel", 380, "A stone angel that weeps over a grave.", 1.166f, 1.402f, 1.75f, PlaceRule.Floor),
@@ -203,6 +210,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DungeonItem("Temple Torture Rack", "Dungeon Temple/Temple Torture Rack", 260, "A rack with rollers and spikes.", 2.76f, 1.06f, 0.94f, PlaceRule.Floor),
                 DungeonItem("Temple Iron Maiden", "Dungeon Temple/Temple Iron Maiden", 300, "An iron case with spikes inside.", 1.32f, 1.312f, 2.277f, PlaceRule.Floor),
                 DungeonItem("Temple Stocks", "Dungeon Temple/Temple Stocks", 90, "Holes for a head and two hands.", 1.349f, 0.971f, 1.456f, PlaceRule.Floor),
+                DungeonItem("Fortress Torch", "Dungeon Fortress/Fortress Torch", 60, "A torch in an iron basket.", 0.226f, 0.36f, 0.674f, PlaceRule.Wall),
+                DungeonItem("Fortress Brazier", "Dungeon Fortress/Fortress Brazier", 180, "An iron brazier full of embers.", 0.613f, 0.613f, 1.175f, PlaceRule.Floor),
+                DungeonItem("Fortress Table", "Dungeon Fortress/Fortress Table", 260, "A long table between two benches, with what was left of a meal.", 2.625f, 2.087f, 1.116f, PlaceRule.Floor),
+                DungeonItem("Fortress Bunk", "Dungeon Fortress/Fortress Bunk", 240, "Two straw beds, one above the other.", 2.06f, 0.86f, 1.86f, PlaceRule.Floor),
+                DungeonItem("Fortress Barrels", "Dungeon Fortress/Fortress Barrels", 90, "Three barrels and a bucket.", 1.286f, 0.965f, 1.401f, PlaceRule.Floor),
+                DungeonItem("Fortress Stores", "Dungeon Fortress/Fortress Stores", 90, "Crates and sacks of grain.", 1.863f, 1.145f, 1.008f, PlaceRule.Floor),
+                DungeonItem("Fortress Throne", "Dungeon Fortress/Fortress Throne", 900, "A tall oak throne on two steps.", 2.1f, 1.676f, 2.6f, PlaceRule.Floor),
+                DungeonItem("Fortress Flag", "Dungeon Fortress/Fortress Flag", 120, "A griffin on a flag that hangs on the wall.", 1.24f, 0.125f, 1.792f, PlaceRule.Wall),
+                DungeonItem("Fortress Hearth", "Dungeon Fortress/Fortress Hearth", 480, "A cauldron over a fire, under a stone hood.", 2.42f, 0.84f, 3.2f, PlaceRule.Floor),
+                DungeonItem("Fortress Forge", "Dungeon Fortress/Fortress Forge", 620, "A smith's fire under a stone hood.", 2.14f, 1.182f, 3.2f, PlaceRule.Floor),
+                DungeonItem("Fortress Anvil", "Dungeon Fortress/Fortress Anvil", 220, "An anvil on a log, and its hammer.", 0.828f, 0.612f, 0.831f, PlaceRule.Floor),
+                DungeonItem("Fortress Shelves", "Dungeon Fortress/Fortress Shelves", 160, "Jugs, bowls and a sack on four shelves.", 1.84f, 0.4f, 2.003f, PlaceRule.Floor),
+                DungeonItem("Fortress Arms", "Dungeon Fortress/Fortress Arms", 300, "Shields, swords and spears on two rails.", 2.4f, 0.3f, 2.121f, PlaceRule.Wall),
                 Item(CatalogPage.Miscellaneous, "Tent", 120, "A camp bed. Sleep here and the rest still counts.", 4, 0, 0, 0, 0, new Vector3(0.45f, 0.42f, 0.28f)),
                 Item(CatalogPage.Hobby, "Garden Plot", 60, "A patch of soil for herbs and vegetables.", 0, 2, 0, 0, 1, new Vector3(0.35f, 0.45f, 0.22f)),
                 Item(CatalogPage.Hobby, "Fishing Spot", 80, "A place to sit and fish.", 0, 2, 1, 0, 0, new Vector3(0.3f, 0.45f, 0.62f)),
@@ -905,6 +925,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Use(DungeonStairs.ExitName, ApproachSide.Front, 1, 0, false);
             Use(DungeonStairs.UpName, ApproachSide.Front, 1, 0, false);
             Use(DungeonStairs.DownName, ApproachSide.Back, 1, 0, false);
+            Use("Crypt Fountain", ApproachSide.Front, 1, 0, false);
+            AnimatedLight("Crypt Fountain", "Fountain Water");
+            Use("Cavern Fountain", ApproachSide.Front, 1, 0, false);
+            AnimatedLight("Cavern Fountain", "Fountain Water");
+            Use("Temple Fountain", ApproachSide.Front, 1, 0, false);
+            AnimatedLight("Temple Fountain", "Fountain Water");
+            Use("Fortress Fountain", ApproachSide.Front, 1, 0, false);
+            AnimatedLight("Fortress Fountain", "Fountain Water");
+            Use("Iron Gate", ApproachSide.Front, 1, 0, false);
+            Use("Wide Iron Gate", ApproachSide.Front, 1, 0, false);
+            Use("Great Iron Gate", ApproachSide.Front, 1, 0, false);
             Use(DungeonKit.ChestName, ApproachSide.Front, 1, 0, false);
             Use("Tent", ApproachSide.Front, 1, 0, false);
             Use("Garden Plot", ApproachSide.Front, 1, 0, false);
@@ -978,6 +1009,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AnimatedLight("Temple Fire Bowl", "Hearthvale Brazier Fire");
             AnimatedLight("Dungeon Gate", "Hearthvale Brazier Fire");
             AnimatedLight("Cavern Camp Fire", "Hearthvale Campfire Fire");
+            AnimatedLight("Fortress Torch", "Hearthvale Brazier Fire");
+            AnimatedLight("Fortress Brazier", "Hearthvale Brazier Fire");
+            AnimatedLight("Fortress Hearth", "Hearthvale Campfire Fire");
+            AnimatedLight("Fortress Forge", "Hearthvale Brazier Fire");
             Find("Cavern Teal Crystals").HasPointLight = true;
             Find("Cavern Violet Crystals").HasPointLight = true;
             MountAt("Tavern Deer Mount", 1.0f);
@@ -994,6 +1029,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             MountAt("Hearthvale Wall Lantern", 1.35f);
             MountAt("Hearthvale Wall Torch", 1.35f);
             MountAt("Temple Fire Bowl", 1.35f);
+            MountAt("Fortress Torch", 1.35f);
+            MountAt("Fortress Flag", 0.55f);
+            MountAt("Fortress Arms", 0.2f);
             MountAt("Cavern Teal Crystals", 0.9f);
             MountAt("Cavern Violet Crystals", 0.9f);
             MountAt("Curtains", 0f);
@@ -1154,13 +1192,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Tag("Materials, Sets/Hearthvale", "Hearthvale Plank Sample Wall Trim", "Hearthvale Plank Sample Angled Trim", "Hearthvale Plank A 3m Bar Trim", "Hearthvale Plank A 1.2m Angled Trim");
             Tag("Outdoor/Backdrop, Sets/Medieval Tavern", "Tavern Mountain Backdrop", "Tavern Fog", "Tavern Fog Bank");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Dungeon Gate", DungeonStairs.ExitName, DungeonStairs.UpName, DungeonStairs.DownName, DungeonKit.ChestName);
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Iron Gate", "Wide Iron Gate", "Great Iron Gate");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Crypt Fountain", "Cavern Fountain", "Temple Fountain", "Fortress Fountain");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Crypt Tomb A", "Crypt Tomb B", "Crypt Angel", "Crypt Urn", "Temple Serpent", "Temple Mask", "Temple Jars");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Cavern Stalagmites A", "Cavern Stalagmites B", "Cavern Boulders A", "Cavern Boulders B", "Cavern Mushrooms");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Crypt Ossuary", "Crypt Coffin A", "Crypt Coffin B", "Crypt Noble Tomb", "Crypt Bookcases", "Crypt Bookcase", "Crypt Reading Table", "Crypt Lectern");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Crypt Candles", "Crypt Cell", "Crypt Shackles", "Cavern Nest", "Cavern Camp Fire", "Cavern Tent", "Cavern Supplies");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Cavern Great Teal Crystals", "Cavern Great Violet Crystals", "Cavern Giant Mushrooms", "Dungeon Bones", "Dungeon Cage", "Temple Arms Rack", "Temple Banner");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Temple Treasure Heap", "Temple Relic", "Temple Altar", "Temple Idol", "Temple Pew", "Temple Torture Rack", "Temple Iron Maiden", "Temple Stocks");
-            Tag("Lighting/Wall, Sets/Dungeon", "Cavern Teal Crystals", "Cavern Violet Crystals", "Temple Fire Bowl");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Fortress Table", "Fortress Bunk", "Fortress Barrels", "Fortress Stores", "Fortress Throne", "Fortress Hearth", "Fortress Forge", "Fortress Anvil");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Fortress Shelves", "Fortress Arms", "Fortress Flag", "Fortress Brazier");
+            Tag("Lighting/Wall, Sets/Dungeon", "Cavern Teal Crystals", "Cavern Violet Crystals", "Temple Fire Bowl", "Fortress Torch");
             Tag("Outdoor/Camp and dungeon, Sets/Modern", "Tent");
             Tag("Outdoor/Ground, Sets/Medieval Tavern", "Tavern Stone Path", "Tavern Ground Debris 1", "Tavern Ground Debris 2", "Tavern Ground Debris 3", "Tavern Ground Debris 4");
             Tag("Outdoor/Ground, Sets/Medieval Tavern", "Tavern Ground Stone");

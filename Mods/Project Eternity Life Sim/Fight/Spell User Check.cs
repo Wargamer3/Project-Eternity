@@ -8,6 +8,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class SpellUserCheck
     {
         public const string PerceptionDefense = "Perception";
+        // The standard DC of the level of the creature.
+        public const string LevelDefense = "Level";
         // The hard DC of the level of the creature.
         public const string HardLevelDefense = "Hard Level";
         private const int HardAdjustment = 2;
@@ -26,6 +28,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private CheckAgainstEachDC SharedCheck;
         // The circumstance penalty against a creature that doesn't understand what the user says. 0 for a check without words.
         public int UnknownLanguagePenalty;
+        // A circumstance bonus to the check, as for a threat right after another foe fell. The best one counts.
+        public int CircumstanceBonus;
         // A penalty to the check that adds to the others, as for a Sneak in plain sight.
         public int UntypedPenalty;
         // The Athletics maneuver the check is made for, as a Grapple, whose own bonuses and defenses count. Empty for any other check.
@@ -153,6 +157,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int MarkedBonus = SpellUser.ActiveSpells.GetExtraSkillBonusAgainst(RolledSkill, Creature);
+            MarkedBonus += Math.Max(0, CircumstanceBonus - SpellUser.ActiveSpells.GetBonus("Circumstance", RolledSkill));
             if (ManeuverName.Length > 0)
             {
                 return GetManeuverBonus(Creature) + MarkedBonus;
@@ -243,6 +248,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Defense == PerceptionDefense)
             {
                 return Creature.Combat.GetPerceptionDC() + Creature.ActiveSpells.GetExtraBonusAgainst("Status", RollNames.Perception, SpellUser);
+            }
+
+            if (Defense == LevelDefense)
+            {
+                return CounteractRules.GetLevelDifficulty(Creature.Level);
             }
 
             if (Defense == HardLevelDefense)

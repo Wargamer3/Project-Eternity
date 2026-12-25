@@ -37,6 +37,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How much of the distance of the move the path spends, with what the terrain adds, in world units.
         public float SpentUnits;
 
+        // How far the path planned goes, whatever the terrain adds.
+        public float GetPlannedLength()
+        {
+            float Length = 0f;
+            foreach (PathSegment PlannedSegment in ListPlannedSegment)
+            {
+                for (int P = 1; P < PlannedSegment.Polyline.Count; P++)
+                {
+                    Length += Vector3.Distance(PlannedSegment.Polyline[P - 1], PlannedSegment.Polyline[P]);
+                }
+            }
+
+            return Length;
+        }
+
         public EncounterGroundMovement(Skirmish Fight, PlayerCharacter Owner, List<PathSegment> Segments, MapInfo Frame, float SpeedDistance)
             : this(Fight, Owner, Segments, Frame, SpeedDistance, new SpaceCrossing(Owner))
         {

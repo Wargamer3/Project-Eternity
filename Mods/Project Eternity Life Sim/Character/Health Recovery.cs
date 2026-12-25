@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private double MealRecoveryRemaining;
         internal double SleepingSeconds;
 
-        private bool CanRecoverHealth => !Character.Combat.Incapacitated && Character.MaxHP > 0 && Character.DungeonMind == null && !Character.Movement.DungeonPose && !Character.Combat.IsInCombat;
+        private bool CanRecoverHealth => !Character.LivesByMaster() && !Character.Combat.Incapacitated && Character.MaxHP > 0 && Character.DungeonMind == null && !Character.Movement.DungeonPose && !Character.Combat.IsInCombat;
 
         internal CharacterHealthRecovery(PlayerCharacter Character)
         {
@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Out of a fight, an unconscious creature that is neither dying nor dead wakes up with 1 HP once the time has passed.
         internal void AdvanceWaking(double GameHours)
         {
-            if (Character.CurrentHP > 0 || Character.MaxHP <= 0 || Character.Combat.Dead || Character.Combat.Dying || Character.Combat.IsInCombat || Character.DungeonMind != null)
+            if (Character.LivesByMaster() || Character.CurrentHP > 0 || Character.MaxHP <= 0 || Character.Combat.Dead || Character.Combat.Dying || Character.Combat.IsInCombat || Character.DungeonMind != null)
             {
                 UnconsciousHours = 0d;
                 return;
@@ -61,12 +61,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            WakeUp(1);
+            Character.Logs.AddLog(Character.Name + " wakes up with 1 HP.");
+        }
+
+        // All its Hit Points come back and its wounds close, and it gets up again if it was down. Nothing helps the dead.
+        public void RecoverFully()
+        {
+            if (Character.LivesByMaster() || Character.Combat.Dead)
+            {
+                return;
+            }
+
+            Character.Combat.DyingValue = 0;
+            Character.Combat.Wounded = 0;
+            RecoveryRemainder = 0d;
+            if (Character.CurrentHP <= 0)
+            {
+                WakeUp(Character.MaxHP);
+            }
+            else
+            {
+                Character.CurrentHP = Character.MaxHP;
+            }
+        }
+
+        void WakeUp(int HitPoints)
+        {
             UnconsciousHours = 0d;
             Character.Combat.KnockedOut = false;
             Character.Combat.HasBeenDying = false;
-            Character.CurrentHP = 1;
+            Character.CurrentHP = HitPoints;
             Character.Orders.RecoverFromIncapacitation();
-            Character.Logs.AddLog(Character.Name + " wakes up with 1 HP.");
         }
 
         internal void AdvanceMealRecovery(double GameHours)

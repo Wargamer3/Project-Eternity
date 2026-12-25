@@ -33,6 +33,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void PlayStages()
         {
+            LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
+            SpellCasts.BeginNestedCast();
+            PlayOfferStages();
+            SpellCasts.EndNestedCast();
+        }
+
+        private void PlayOfferStages()
+        {
             if (Stage == Stages.OfferAction)
             {
                 PlayerCharacter ActionUser = FollowUpAction.SpellUser;

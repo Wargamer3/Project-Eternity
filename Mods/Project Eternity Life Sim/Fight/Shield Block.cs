@@ -27,6 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Hardness = GetHardness(ShieldSpell.Shield, Hit);
             }
 
+            Hardness += Cover.AddedHardness;
             bool IsFirstHit = Cover.SpentHardness == 0;
             int Prevented = Math.Min(Damage, Math.Max(0, Hardness - Cover.SpentHardness));
             int Left = Damage - Prevented;
@@ -202,6 +203,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return 0;
         }
 
+        // The shield the creature holds is that much harder while it stays raised. The most counts.
+        public static void Bolster(PlayerCharacter Creature, int Amount)
+        {
+            CharacterCombat Combat = Creature.Combat;
+            if (Combat.RaisedShield && Combat.HasShield)
+            {
+                Combat.BlockHardness = Math.Max(Combat.BlockHardness, Combat.ShieldHardness + Combat.ShieldHardnessBonus + Combat.ReinforcedShieldHardness + Amount);
+            }
+        }
+
         // Raises the shield of a spell that affects the creature, or else the shield it holds, without an action.
         public static void Raise(PlayerCharacter Creature)
         {
@@ -213,7 +224,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Creature.Combat.RaisedShield = true;
-            Creature.Combat.BlockHardness = Creature.Combat.ShieldHardness;
+            Creature.Combat.BlockHardness = Creature.Combat.ShieldHardness + Creature.Combat.ShieldHardnessBonus + Creature.Combat.ReinforcedShieldHardness;
         }
 
         // Raises the shield of the spell for the creature, without an action, as a shield of force that counts as Raising a Shield when it is cast.

@@ -26,6 +26,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<PlayerCharacter, DetectedPlace> DicLastKnownPlaceByObserver;
         // The observers it is hidden from because it diverted their attention, without cover or concealment, until its turn ends.
         public readonly List<PlayerCharacter> ListDivertedObserver;
+        // Those that found it in the fog that hides it, while it stays there.
+        public readonly List<PlayerCharacter> ListFogObserver;
         // Set as the creature turns invisible: a combatant that joins the fight after it doesn't know where it is until it acts.
         public bool UndetectedByNewObservers;
 
@@ -35,6 +37,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicUnseenStateByObserver = new Dictionary<PlayerCharacter, EncounterAwareness.DetectionStates>();
             DicLastKnownPlaceByObserver = new Dictionary<PlayerCharacter, DetectedPlace>();
             ListDivertedObserver = new List<PlayerCharacter>();
+            ListFogObserver = new List<PlayerCharacter>();
+        }
+
+        // Once out of the fog, it has to be found again when it comes back.
+        public void ForgetFogObservers(Skirmish Fight, PlayerCharacter Creature)
+        {
+            for (int O = ListFogObserver.Count - 1; O >= 0; O--)
+            {
+                if (!EncounterSight.IsInConcealingZone(Fight, ListFogObserver[O], Creature))
+                {
+                    ListFogObserver.RemoveAt(O);
+                }
+            }
         }
 
         public EncounterAwareness.DetectionStates GetStealthState(PlayerCharacter Observer)
@@ -121,12 +136,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            if (IsUnseen || (Fight != null && Fight.Awareness.IsObservationBlocked(Observer, Creature)))
+            if (IsUnseen || (Fight != null && (Fight.Awareness.IsObservationBlocked(Observer, Creature) || Fight.Awareness.IsLostInFog(Fight, Observer, Creature))))
             {
                 return GetDeepest(DetectionState, DetectionStates.Hidden);
             }
 
             return DetectionState;
+        }
+
+        // The fog around a creature at home in it hides it from the observer, until that one finds it.
+        private bool IsLostInFog(Skirmish Fight, PlayerCharacter Observer, PlayerCharacter Creature)
+        {
+            if (!Creature.Combat.HidesInFog || !EncounterSight.IsInConcealingZone(Fight, Observer, Creature))
+            {
+                return false;
+            }
+
+            CreatureDetection Detection;
+            return !DicDetectionByCreature.TryGetValue(Creature, out Detection) || !Detection.ListFogObserver.Contains(Observer);
         }
 
         // The observer can't observe the creature until the end of its own turn: the creature is at least hidden to it, and one it observes now stays where it knows it.
@@ -232,6 +259,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // those its own spell makes invisible with it.
         public static bool SeesThroughInvisibility(PlayerCharacter Observer, PlayerCharacter Creature)
         {
+            if (Creature.Combat.HasFlag(ConditionRules.NeverRevealedFlag))
+            {
+                return false;
+            }
+
             return Observer.ActiveSpells.SeesInvisible() || Creature.Combat.HasFlag(EncounterSight.RevealedFlag) || Creature.ActiveSpells.IsShownTo(Observer)
                 || Creature.Combat.HasFlagFrom(ConditionRules.SeenBySourceFlag, Observer) || SharesInvisibility(Observer, Creature);
         }
@@ -335,6 +367,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CreatureDetection Detection = EnsureDetection(Creature);
             Detection.ListDivertedObserver.Remove(Observer);
             Detection.DicStealthStateByObserver[Observer] = StealthState;
+            if (StealthState != DetectionStates.Observed)
+            {
+                Detection.ListFogObserver.Remove(Observer);
+            }
+
             if (StealthState != DetectionStates.Undetected)
             {
                 Detection.DicUnseenStateByObserver[Observer] = DetectionStates.Hidden;
@@ -370,6 +407,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             CreatureDetection Detection = EnsureDetection(Creature);
             Detection.DicStealthStateByObserver[Observer] = GetShallowest(Detection.GetStealthState(Observer), Found);
+            if (Found == DetectionStates.Observed && !Detection.ListFogObserver.Contains(Observer))
+            {
+                Detection.ListFogObserver.Add(Observer);
+            }
+
             Detection.DicUnseenStateByObserver[Observer] = GetShallowest(Detection.GetUnseenState(Observer), GetDeepest(Found, DetectionStates.Hidden));
             if (Found != DetectionStates.Undetected)
             {
@@ -390,6 +432,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                ActiveDetection.Value.ForgetFogObservers(Fight, Creature);
                 ListExposingObserver.Clear();
                 foreach (KeyValuePair<PlayerCharacter, DetectionStates> ActiveStealth in ActiveDetection.Value.DicStealthStateByObserver)
                 {

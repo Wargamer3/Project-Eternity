@@ -59,7 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             RelativePath = FilePath.Replace('\\', '/');
             Subject = string.Empty;
-            FileStream FS = new FileStream("Content/Life Sim/Feats/" + FilePath + ".peft", FileMode.Open, FileAccess.Read);
+            FileStream FS = new FileStream(WorldRules.ContentFolderPath + LifeSimCharacterParams.Rules.GetReadPath("Feats/" + FilePath) + ".peft", FileMode.Open, FileAccess.Read);
             BinaryReader BR = new BinaryReader(FS, Encoding.UTF8);
 
             Name = BR.ReadString();
@@ -128,6 +128,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             BR.Close();
             FS.Close();
+        }
+
+        // The name of a subject, without the mark that sets its file apart from another one of the same name: Fire for the domain Fire [0099cb4006].
+        public static string GetSubjectLabel(string Subject)
+        {
+            string SubjectName = Path.GetFileName(Subject);
+            int MarkStart = SubjectName.IndexOf(" [", StringComparison.Ordinal);
+            if (MarkStart < 0)
+            {
+                return SubjectName;
+            }
+
+            return SubjectName.Substring(0, MarkStart);
         }
 
         public bool HasSubjects()
@@ -224,7 +237,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (Subject.Length > 0)
             {
-                return Name + " (" + System.IO.Path.GetFileName(Subject) + ")";
+                return Name + " (" + GetSubjectLabel(Subject) + ")";
             }
 
             return Name;

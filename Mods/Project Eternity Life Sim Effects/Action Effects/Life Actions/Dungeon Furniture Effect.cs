@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Collections.Generic;
 
@@ -8,12 +9,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public abstract class DungeonFurnitureEffect : LifeFurnitureEffect
     {
-        private readonly string FurnitureName;
+        private readonly string[] ArrayFurnitureName;
 
-        protected DungeonFurnitureEffect(string EffectTypeName, string FurnitureName)
+        protected DungeonFurnitureEffect(string EffectTypeName, params string[] ArrayFurnitureName)
             : base(EffectTypeName)
         {
-            this.FurnitureName = FurnitureName;
+            this.ArrayFurnitureName = ArrayFurnitureName;
         }
 
         public override void DoWrite(BinaryWriter BW)
@@ -26,7 +27,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivate(CharacterCapability ActionToExecute)
         {
-            return IsTargetingFurniture() && Params.ActivationContext.TargetObject.Tag == FurnitureName
+            return IsTargetingFurniture() && Array.IndexOf(ArrayFurnitureName, Params.ActivationContext.TargetObject.Tag) >= 0
                 && WorldStream.DungeonPlaces.GetGroupOf(Params.ActivationContext.User) != null;
         }
 

@@ -19,6 +19,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public abstract bool CanBeUnlocked();
 
+        // For a prerequisite of a feat taken for a subject: false for a subject the character can't take it for, as a domain its deity doesn't grant.
+        public virtual bool AllowsSubject(string Subject)
+        {
+            return true;
+        }
+
         public void Init(LifeSimCharacterParams Params)
         {
             this.Params = Params;

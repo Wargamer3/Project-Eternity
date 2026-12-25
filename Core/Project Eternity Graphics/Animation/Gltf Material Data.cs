@@ -19,6 +19,8 @@ namespace ProjectEternity.Core.Graphics
         public readonly float AlphaCutoff = 0.5f;
         public readonly bool DoubleSided;
         public readonly bool Unlit;
+        // From 0 for a mirror to 1 for a surface without any shine.
+        public readonly float Roughness = 1f;
 
         public GltfMaterialData(Material Material)
         {
@@ -36,6 +38,12 @@ namespace ProjectEternity.Core.Graphics
             AlphaCutoff = Material.AlphaCutoff;
             DoubleSided = Material.DoubleSided;
             Unlit = Material.Unlit;
+            System.Nullable<MaterialChannel> MetallicRoughness = Material.FindChannel("MetallicRoughness");
+            if (MetallicRoughness.HasValue)
+            {
+                Roughness = MetallicRoughness.Value.GetFactor("RoughnessFactor");
+            }
+
             System.Nullable<MaterialChannel> BaseColor = Material.FindChannel("BaseColor");
             if (BaseColor.HasValue)
             {

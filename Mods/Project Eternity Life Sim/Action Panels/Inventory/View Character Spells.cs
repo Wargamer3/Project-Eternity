@@ -177,7 +177,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     string SlotText = "none";
                     if (ActiveCharacter.Combat.PreparedSlots.StaffChargeRank > 0)
                     {
-                        SlotText = "rank " + ActiveCharacter.Combat.PreparedSlots.StaffChargeRank;
+                        SlotText = LifeSimCharacterParams.Rules.GetSpellRankText(ActiveCharacter.Combat.PreparedSlots.StaffChargeRank);
                     }
 
                     ListStaffLine.Add(GetCursorMark(1) + "Slot put into the staff: " + SlotText);
@@ -215,7 +215,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string Line = OwnedSpell.LearnedSpell.Name;
             if (OwnedSpell.ListKnownRank.Count > 0)
             {
-                Line += " (rank " + string.Join(", ", OwnedSpell.ListKnownRank) + ")";
+                Line += " (" + LifeSimCharacterParams.Rules.SpellRankName + " " + string.Join(", ", OwnedSpell.ListKnownRank) + ")";
             }
 
             if (OwnedSpell.IsSignature)
@@ -233,10 +233,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static string GetSlotLine(PreparedSpellSlot ActiveSlot)
         {
-            string Line = "Cantrip: ";
+            string Line = LifeSimCharacterParams.Rules.CantripName + ": ";
             if (ActiveSlot.Rank > 0)
             {
-                Line = "Rank " + ActiveSlot.Rank + ": ";
+                Line = LifeSimCharacterParams.Rules.GetSpellRankText(ActiveSlot.Rank) + ": ";
             }
 
             Line += GetSpellName(ActiveSlot.SpellPath);

@@ -44,7 +44,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.ListFollowUp.Add(new SpellEscapeFollowUp(_IsForOne, _SpellUserSkillNames, _CooldownKey));
+            Params.SpellCastContext.ListFollowUp.Add(new SpellEscapeFollowUp(_IsForOne, _SpellUserSkillNames, _CooldownKey, false));
             return "Escape as a reaction";
         }
 

@@ -129,6 +129,7 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
             BW.Write(Convert.ToByte(LoadedCharacter.KeyAttribute));
             BW.Write(Math.Max(1, decimal.ToInt32(txtLevel.Value)));
             LoadedCharacter.WriteLevelUpSelections(BW);
+            LevelGain.WriteList(BW, LoadedCharacter.ListLevelGain);
             BW.Write((byte)txtAge.Value);
             BW.Write((byte)cbSex.SelectedIndex);
 
@@ -292,6 +293,16 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                     UpdateStats();
                 }
             }
+        }
+
+        private void tsmUniqueTraits_Click(object sender, EventArgs e)
+        {
+            using (CharacterLevelGainsEditor Editor = new CharacterLevelGainsEditor(LoadedCharacter))
+            {
+                Editor.ShowDialog(this);
+            }
+
+            UpdateStats();
         }
 
         public override void DeleteItem()

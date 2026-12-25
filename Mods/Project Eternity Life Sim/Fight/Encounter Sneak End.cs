@@ -71,7 +71,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 int CoverBonus = Math.Min(DicStartCoverBonusByObserver[Observer], StealthRules.GetCoverBonus(Fight, Observer, Owner));
-                bool IsHidingPlace = CoverBonus > 0 || Owner.Combat.WildSkills.CanHideAnywhere() || StealthRules.IsConcealedFrom(Fight, Observer, Owner);
+                bool IsHidingPlace = CoverBonus > 0 || StealthRules.NeedsNoHidingPlace(Owner) || StealthRules.IsConcealedFrom(Fight, Observer, Owner);
                 if (!EncounterAwareness.IsUnseenBy(Observer, Owner) && !IsHidingPlace)
                 {
                     Fight.Awareness.NoteStealth(Observer, Owner, EncounterAwareness.DetectionStates.Observed);
@@ -82,6 +82,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (StealthCheck.RerollsFailure(Degree))
                 {
                     Degree = StealthRules.RollStealth(Owner, StealthCheck.RollNatural(), CoverBonus, Observer);
+                }
+
+                if (Degree == StrikeDegree.Failure && Owner.Combat.SneaksSurely)
+                {
+                    Degree = StrikeDegree.Success;
                 }
 
                 StealthCheck.NoteDegree(Degree);

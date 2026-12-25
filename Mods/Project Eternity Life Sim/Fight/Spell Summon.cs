@@ -7,6 +7,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class SpellSummon
     {
         public bool IsSummoning;
+        // The user of the spell leaves a double of itself behind (SpellDecoy).
+        public bool LeavesDecoy;
         public int MaxLevel;
         public readonly List<string> ListTraitPath;
         public readonly List<string> ListExcludedTraitPath;
@@ -52,6 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void Clear()
         {
             IsSummoning = false;
+            LeavesDecoy = false;
             MaxLevel = 0;
             ListTraitPath.Clear();
             ListExcludedTraitPath.Clear();

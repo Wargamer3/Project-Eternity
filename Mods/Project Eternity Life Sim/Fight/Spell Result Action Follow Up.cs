@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The user of the spell goes on with another action against each creature whose result matches, one after the other.
+    // The user of the spell goes on with another action against each creature whose result matches, one after the other. Always takes every creature, with or without a result.
     public sealed class SpellResultActionFollowUp : SpellFollowUp
     {
         private readonly string When;
@@ -20,9 +20,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<EncounterSequence> ListSequence = new List<EncounterSequence>();
             foreach (PlayerCharacter ReachedCreature in ListReachedCreature)
             {
-                if (LastingSpell.HasSaveResult(ReachedCreature, When))
+                if (When == "Always" || LastingSpell.HasSaveResult(ReachedCreature, When))
                 {
-                    ListSequence.Add(new EncounterFollowUpAction(Fight, new CastableSpell(LastingSpell.SpellUser, new Spell(ActionPath)), ReachedCreature));
+                    CastableSpell ResultAction = new CastableSpell(LastingSpell.SpellUser, new Spell(ActionPath), string.Empty, null, SpellCastContext.CastRank, false);
+                    ListSequence.Add(new EncounterFollowUpAction(Fight, ResultAction, ReachedCreature));
                 }
             }
 

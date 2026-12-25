@@ -34,6 +34,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
+            // A cast is prepared without a target to know what it needs, before its user chooses one.
+            if (Params.BattleContext.Opponent == null)
+            {
+                return false;
+            }
+
             PlayerCharacter Witness = Params.BattleContext.Self;
             return Witness.Combat.RememberedCreatures.Remembers(_MemoryName, Params.BattleContext.Opponent, Witness.SimHour) != _Excluded;
         }

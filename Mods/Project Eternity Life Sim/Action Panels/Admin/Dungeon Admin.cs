@@ -181,6 +181,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Message = Inspector.Use(Selected, Button.Value);
                     break;
 
+                case EditorControls.DungeonTheme:
                 case EditorControls.Seed:
                 case EditorControls.SeedDigit:
                 case EditorControls.RegenerateDungeon:

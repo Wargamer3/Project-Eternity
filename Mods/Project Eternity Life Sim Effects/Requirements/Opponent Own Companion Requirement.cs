@@ -35,6 +35,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public override bool CanActivatePassive()
         {
             PlayerCharacter Opponent = Params.BattleContext.Opponent;
+            if (Opponent == null)
+            {
+                return false;
+            }
+
             bool IsOwnCompanion = Opponent.Combat.Owner == Params.BattleContext.Self && (_CompanionClassPath.Length == 0 || Opponent.Class.RelativePath == _CompanionClassPath);
             return IsOwnCompanion != _Excluded;
         }

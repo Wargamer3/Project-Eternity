@@ -135,7 +135,7 @@ namespace ProjectEternity.Core.Scene
         }
 
         [Category("Scene")]
-        [Description("What the face shows. It shows on a model whose face can move.")]
+        [Description("What the face shows, on a model whose face can move. The editor keeps faces still: use Show in game to see them.")]
         [DefaultValue(SceneDialoguePage.Expressions.Neutral)]
         public SceneDialoguePage.Expressions Expression
         {

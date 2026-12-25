@@ -19,7 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static readonly string[] ArrayToolLabel = new string[]
         {
-            "Room", "Hall", "Rock", "Look", "Raise", "Steps", "Flatten", "Stairs up", "Stairs down", "Chest", "Creatures", "Captive", "Explorer", "Erase mark",
+            "Room", "Hall", "Rock", "Look", "Kind", "Raise", "Steps", "Flatten", "Stairs up", "Stairs down", "Chest", "Creatures", "Captive", "Explorer", "Gate", "Key", "Fountain",
+            "Erase mark", "Put a room", "Keep room",
         };
         static readonly string[] ArrayToolHelp = new string[]
         {
@@ -27,16 +28,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             "Drag a hall. Halls stay level.",
             "Drag over the ground to fill with rock.",
             "Drag over the rooms to give them the chosen look.",
+            "Drag over the rooms to make them the chosen kind: it says what stands there, who lives there and what the chests hold.",
             "Drag over the part of a room to raise. People need steps to go up there.",
             "Drag steps in a room, beside the raised ground they lead to.",
             "Drag over raised ground and steps to make them level.",
             "Click where people arrive. A floor has one way up.",
             "Click where people go on to the next floor. A floor has one way down.",
             "Click where a chest stands.",
-            "Click where creatures wait. A room has one group, chosen for its look and for the visitors' level.",
+            "Click where creatures wait. A room has one group, chosen for its kind and for the visitors' level.",
             "Click where a captive waits for someone to free them.",
             "Click where an explorer rests.",
+            "Click a hall to close it with a gate, up to three cells wide. The gates around the same part open together.",
+            "Click a room to hide a key there. Its creatures keep it, or else its chest. Any key opens any gate of the floor, once.",
+            "Click in a room, best along a wall, where a fountain stands. Its water heals the whole group, then needs some hours to fill again.",
             "Click a mark to take it away.",
+            "Click where the chosen room goes. Wheel: turn it.",
+            "Click a room to keep it under a name. Random dungeons can then have it, by the halls that are drawn to it or by any side.",
         };
         static readonly DungeonPen.Tools[] ArrayTool = Enum.GetValues<DungeonPen.Tools>();
         static readonly DungeonPenShape.Shapes[] ArrayShape = Enum.GetValues<DungeonPenShape.Shapes>();
@@ -63,7 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Layout(Rectangle Pane, DungeonDrawingTable Table, bool CanVisit)
         {
-            Scale = Math.Max(1f, Math.Min(WorldEditorUI.TextScale, Math.Min(Pane.Width / 640f, Pane.Height / 400f)));
+            Scale = Math.Max(1f, Math.Min(WorldEditorUI.TextScale, Math.Min(Pane.Width / 640f, Pane.Height / 460f)));
             Width = Convert.ToInt32(Pane.Width / Scale);
             Height = Convert.ToInt32(Pane.Height / Scale);
             Sidebar = Math.Clamp(Width / 5, 150, 250);
@@ -139,12 +146,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Top += RowHeight + Margin;
             List<DungeonTheme> ListTheme = DungeonTheme.GetThemes();
             Column = Span / ListTheme.Count;
-            bool HasTheme = Pen.Tool == DungeonPen.Tools.Room || Pen.Tool == DungeonPen.Tools.Look;
+            bool HasKind = Pen.Tool == DungeonPen.Tools.Room || Pen.Tool == DungeonPen.Tools.Kind || Pen.Tool == DungeonPen.Tools.PutRoom;
+            bool HasTheme = HasKind || Pen.Tool == DungeonPen.Tools.Look;
             for (int T = 0; T < ListTheme.Count; T++)
             {
                 Rectangle Bounds = new Rectangle(Left + T * Column, Top, Column - 2, 24);
                 AddButton(Bounds, DungeonDrawingButton.Commands.Theme, T, ListTheme[T].Name, HasTheme && ListTheme[T] == Pen.Theme, HasTheme);
             }
+
+            Top += RowHeight;
+            bool HasSeveralKinds = HasKind && Pen.GetKinds().Count > 1;
+            AddStepper(new Rectangle(Left, Top, Span, 24), DungeonDrawingButton.Commands.Kind, GetKindLabel(Pen), HasSeveralKinds, HasSeveralKinds);
+        }
+
+        static string GetKindLabel(DungeonPen Pen)
+        {
+            if (Pen.Kind != null)
+            {
+                return Pen.Kind.Name;
+            }
+
+            if (Pen.Tool == DungeonPen.Tools.PutRoom)
+            {
+                return "No room kept yet";
+            }
+
+            return "For its use";
         }
 
         // A < button, a label and a > button. The buttons send -1 and 1.
@@ -186,6 +213,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WorldEditorUI.Fill(g, View, BarColor);
             Sheet.DrawFloor(g, Table.GetFloor());
             Sheet.DrawWalls(g, Table.ListWall);
+            Sheet.DrawGates(g, Table.ListGate);
             if (IssueIndex < Table.ListIssueGroup.Count)
             {
                 Sheet.TintCells(g, Table.ListIssueGroup[IssueIndex].ListCell, new Color(255, 120, 0) * 0.65f);
@@ -216,7 +244,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             WorldEditorUI.Label(g, Heading, Margin, FloorTop + RowHeight * 4 - 22, Sidebar - Margin * 2, AccentColor);
             WorldEditorUI.Label(g, GetUnfinishedFloors(Table), 360, 11, Width - 368, Color.Silver);
-            WorldEditorUI.Label(g, GetHint(Table), Margin, Height - 24, Width - Margin * 2, Color.White);
+            WorldEditorUI.Label(g, GetHint(Table, Pointer), Margin, Height - 24, Width - Margin * 2, Color.White);
             foreach (DungeonDrawingButton ShownButton in ListButton)
             {
                 DrawButton(g, ShownButton, Pointer);
@@ -260,7 +288,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static bool HasIcon(int ToolIndex)
         {
             DungeonPen.Tools ShownTool = ArrayTool[ToolIndex];
-            return !DungeonPen.DrawsGround(ShownTool) && ShownTool != DungeonPen.Tools.EraseMark;
+            return !DungeonPen.DrawsGround(ShownTool) && ShownTool < DungeonPen.Tools.EraseMark;
         }
 
         static string GetUnfinishedFloors(DungeonDrawingTable Table)
@@ -279,11 +307,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "The dungeon stays closed until these floors are mended: " + string.Join(", ", ListFloorName);
         }
 
-        // How large the stroke is while the pen is down, and what the tool does otherwise.
-        static string GetHint(DungeonDrawingTable Table)
+        // What the room under the pointer is like, for the tools about that. Empty elsewhere.
+        string GetRoomText(DungeonDrawingTable Table, Point Pointer)
         {
+            Point Cell = Sheet.GetCell(Pointer);
+            bool IsAboutKind = Table.Pen.Tool == DungeonPen.Tools.Kind || Table.Pen.Tool == DungeonPen.Tools.KeepRoom;
+            if (!IsAboutKind || !View.Contains(Pointer) || !DungeonDrawnFloor.IsInside(Cell) || Table.GetFloor().GetRoomId(Cell) < 0)
+            {
+                return string.Empty;
+            }
+
+            DungeonDrawnRoom PointedRoom = Table.GetFloor().ListRoom[Table.GetFloor().GetRoomId(Cell)];
+            if (PointedRoom.Kind == null)
+            {
+                return PointedRoom.Theme.Name + ", furnished for its use.  ";
+            }
+
+            return PointedRoom.Theme.Name + ", " + PointedRoom.Kind.Name + ".  ";
+        }
+
+        // How large the stroke is while the pen is down, and what the tool does otherwise.
+        string GetHint(DungeonDrawingTable Table, Point Pointer)
+        {
+            if (Table.Message.Length > 0)
+            {
+                return Table.Message;
+            }
+
             if (Table.Pen.SetStrokeCell.Count <= 1)
             {
+                string RoomText = GetRoomText(Table, Pointer);
+                if (RoomText.Length > 0)
+                {
+                    return RoomText + ArrayToolHelp[Convert.ToInt32(Table.Pen.Tool)];
+                }
+
                 return ArrayToolHelp[Convert.ToInt32(Table.Pen.Tool)] + "  Right button: erase.  Wheel: width.  Ctrl+Z: undo.";
             }
 

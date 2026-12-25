@@ -248,6 +248,9 @@
     <Compile Include="Life Sim Hunt Prey Tests.cs" />
     <Compile Include="Life Sim Barbarian Feat Tests.cs" />
     <Compile Include="Life Sim Barbarian Fight.cs" />
+    <Compile Include="Life Sim Rogue AI Tests.cs" />
+    <Compile Include="Life Sim Rogue Shadow Tests.cs" />
+    <Compile Include="Life Sim Rogue Reaction Tests.cs" />
     <Compile Include="Life Sim Rogue Trick Tests.cs" />
     <Compile Include="Life Sim Rogue Blow Tests.cs" />
     <Compile Include="Life Sim Feint AI Tests.cs" />
@@ -397,6 +400,9 @@
     <Compile Include="Life Sim Dungeon Generation Tests.cs" />
     <Compile Include="Life Sim Dungeon AI Tests.cs" />
     <Compile Include="Life Sim Dungeon Population Tests.cs" />
+    <Compile Include="Life Sim Dungeon Fountain Tests.cs" />
+    <Compile Include="Life Sim Dungeon Gate Tests.cs" />
+    <Compile Include="Life Sim Dungeon Room Tests.cs" />
     <Compile Include="Life Sim Dungeon World Floor Tests.cs" />
     <Compile Include="Life Sim Drawn Dungeons.cs" />
     <Compile Include="Life Sim Dungeon Drawing Table Tests.cs" />

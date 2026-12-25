@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             switch (Kind)
             {
                 case GrantedMoveRules.Moves.Stand:
-                    return Mover.Combat.Prone && !Mover.Combat.Grabbed;
+                    return Mover.Combat.Prone && !Mover.Combat.Grabbed && !Mover.Combat.HasFlag(ConditionRules.CannotStandFlag);
 
                 case GrantedMoveRules.Moves.Step:
                     return Encounter.CanStepHere(Mover, Move.Rules.Step) && Move.GetDistanceFeet(Kind) > 0;

@@ -29,6 +29,7 @@ namespace ProjectEternity.Core.Scene
         public List<SceneCameraFollow> ListCameraFollow;
         public List<SceneCameraFocus> ListCameraFocus;
         public List<SceneColorGrade> ListColorGrade;
+        public List<SceneFilmLook> ListFilmLook;
         public List<SceneAttachment> ListAttachment;
         // The faces the scene gives its models, and what it has them say sound by sound, at their story frames.
         public List<SceneFace> ListFace;
@@ -135,6 +136,7 @@ namespace ProjectEternity.Core.Scene
             ListCameraFollow = Motion.GetOrderedFollows();
             ListCameraFocus = Motion.GetOrderedFocuses();
             ListColorGrade = Motion.GetOrderedColorGrades();
+            ListFilmLook = Motion.GetOrderedFilmLooks();
             ListAttachment = Motion.GetOrderedAttachments();
             ListFace = Motion.GetOrderedFaces();
             ListSpeech = Motion.GetOrderedSpeeches();
@@ -327,7 +329,9 @@ namespace ProjectEternity.Core.Scene
                     string PreviewModelPath = GetContentPath(WorldModel.PreviewModelPath);
                     if (File.Exists(PreviewModelPath))
                     {
-                        ListStageModel.Add(new CinematicStageModel(WorldModel.CreatePreviewPlacement(), GetPreviewModel(WorldModel, PreviewModelPath), Scene, ListOrderedClip, ListOrderedGesture, false));
+                        CinematicStageModel StandIn = new CinematicStageModel(WorldModel.CreatePreviewPlacement(), GetPreviewModel(WorldModel, PreviewModelPath), Scene, ListOrderedClip, ListOrderedGesture, false);
+                        StandIn.IsWorldStandIn = WorldModel.WorldName.Length > 0;
+                        ListStageModel.Add(StandIn);
                     }
                 }
                 else if (WorldModel.WorldName.Length > 0)

@@ -95,7 +95,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 if (Hurt.DeathCause != CreatureDeath.DeathCauses.None)
                 {
-                    HeldDeath = new EncounterDeath(Fight, new CreatureDeath(Hurt.Target, Hurt.DeathCause));
+                    HeldDeath = new EncounterDeath(Fight, new CreatureDeath(Hurt.Target.Vitality.Holder, Hurt.DeathCause));
                 }
 
                 Stage = Stages.WaitForDeath;

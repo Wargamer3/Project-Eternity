@@ -81,7 +81,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Fight.Report(new CombatLogLine().AddCombatant(User).AddText(" used ").AddAction(Capability.Name).AddText(" on ").AddCombatant(Creature).AddText("."));
             KnowledgeAttempts Attempts = Fight.Knowledge.GetAttempts(User, Creature);
-            StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(User, Creature, KnowledgeCheck.SkillPath, Natural, KnowledgeCheck.Modifier + CircumstanceBonus,
+            int KnowledgeModifier = KnowledgeCheck.Modifier + CircumstanceBonus + User.Combat.RecallKnowledgeBonus;
+            StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(User, Creature, KnowledgeCheck.SkillPath, Natural, KnowledgeModifier,
                 KnowledgeCheck.CircumstancePenalty, KnowledgeCheck.DifficultyClass + Attempts.GetDifficultyAdjustment());
             if (Attempts.IsMistaken())
             {

@@ -113,7 +113,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 CheckpointLine.AddPart(GetCheckpointIcon(), ".");
                 SystemMessage CheckpointMessage = new SystemMessage();
                 CheckpointMessage.ListLine.Add(CheckpointLine);
-                CheckpointMessage.AddLine("Earned fort bonus of " + CheckpointBonus + "G.");
+                if (CheckpointBonus > 0)
+                {
+                    CheckpointMessage.AddLine("Earned fort bonus of " + CheckpointBonus + "G.");
+                }
                 CheckpointMessage.Draw(g, Map.fntMenuText, new Vector2(Constants.Width * 639f / 1280, Constants.Height * 359f / 720));
             }
         }

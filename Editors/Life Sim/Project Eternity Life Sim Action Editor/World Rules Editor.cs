@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.IO;
 using System.Windows.Forms;
 using ProjectEternity.Core.Editor;
@@ -8,16 +7,12 @@ using ProjectEternity.GameScreens.LifeSimScreen;
 
 namespace ProjectEternity.Editors.LifeSimCharacterEditor
 {
-    // Edits the rules of a world. Every row of the table is something each character gains at a level: the level can be typed in the table, past 20 as well.
+    // Edits the rules of a world: its numbers and names, the feats and spells it has or reads from other files, and what every character gains by level.
     public partial class WorldRulesEditor : BaseEditor
     {
-        private const int LevelColumn = 0;
-        private const int GainColumn = 1;
-        private const int DetailsColumn = 2;
-        private const string NewGainTypeName = "Automatic Bonus";
+        private const string ContentFolderPath = "Content/Life Sim/";
 
         private WorldRules EditedRules;
-        private bool AllowEvents = true;
 
         public WorldRulesEditor()
         {
@@ -40,13 +35,6 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 EditedRules = new WorldRules(GetContentItemName(FilePath));
             }
 
-            List<string> ListGainTypeName = new List<string>(LifeSimCharacterParams.DicUnlockableItemTypeByName.Keys);
-            ListGainTypeName.Sort(StringComparer.OrdinalIgnoreCase);
-            foreach (string GainTypeName in ListGainTypeName)
-            {
-                cbGainType.Items.Add(GainTypeName);
-            }
-
             Text = EditedRules.Name + " - World Rules Editor";
             pgRules.SelectedObject = EditedRules;
             foreach (string IgnoredTraitPath in EditedRules.ListIgnoredWeaponTraitPath)
@@ -54,7 +42,13 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
                 lsIgnoredTraits.Items.Add(IgnoredTraitPath);
             }
 
-            ShowLevelGains(0);
+            ShowContentFolders();
+            foreach (ContentReplacement ActiveReplacement in EditedRules.ListContentReplacement)
+            {
+                dgvReplacements.Rows.Add(ActiveReplacement.PrintedPath, ActiveReplacement.ReplacementPath);
+            }
+
+            tblLevelGains.ShowGains(EditedRules.ListLevelGain);
         }
 
         public override EditorInfo[] LoadEditors()
@@ -69,202 +63,53 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
         public void SaveItem(string ItemPath, string ItemName, bool ForceOverwrite = false)
         {
-            SortLevelGains();
             using FileStream FS = new FileStream(ItemPath, FileMode.Create, FileAccess.Write);
             using BinaryWriter BW = new BinaryWriter(FS);
             EditedRules.Write(BW);
             Text = ItemName + " - World Rules Editor";
         }
 
-        // The gains of a level keep their order: a choice can depend on the one before it.
-        private void SortLevelGains()
-        {
-            for (int G = 1; G < EditedRules.ListLevelGain.Count; G++)
-            {
-                LevelGain MovedGain = EditedRules.ListLevelGain[G];
-                int Position = G;
-                while (Position > 0 && EditedRules.ListLevelGain[Position - 1].Level > MovedGain.Level)
-                {
-                    --Position;
-                }
-
-                EditedRules.ListLevelGain.RemoveAt(G);
-                EditedRules.ListLevelGain.Insert(Position, MovedGain);
-            }
-        }
-
-        private void ShowLevelGains(int SelectedIndex)
-        {
-            AllowEvents = false;
-            dgvLevelGains.Rows.Clear();
-            foreach (LevelGain ActiveGain in EditedRules.ListLevelGain)
-            {
-                dgvLevelGains.Rows.Add(ActiveGain.Level, ActiveGain.Gain.UnlcokableTypeName, GetDetails(ActiveGain.Gain));
-            }
-
-            if (SelectedIndex >= 0 && SelectedIndex < dgvLevelGains.Rows.Count)
-            {
-                dgvLevelGains.CurrentCell = dgvLevelGains.Rows[SelectedIndex].Cells[LevelColumn];
-            }
-
-            AllowEvents = true;
-            ShowSelectedGain();
-        }
-
-        // The settings of a gain as text, without those left empty or off.
-        private static string GetDetails(UnlcokableItemType Gain)
-        {
-            List<string> ListDetail = new List<string>();
-            foreach (PropertyDescriptor Setting in TypeDescriptor.GetProperties(Gain))
-            {
-                string SettingText = Setting.Converter.ConvertToString(Setting.GetValue(Gain));
-                if (!string.IsNullOrEmpty(SettingText) && SettingText != bool.FalseString)
-                {
-                    ListDetail.Add(Setting.Name + ": " + SettingText);
-                }
-            }
-
-            return string.Join(", ", ListDetail);
-        }
-
-        private int GetSelectedIndex()
-        {
-            if (dgvLevelGains.CurrentCell == null)
-            {
-                return -1;
-            }
-
-            return dgvLevelGains.CurrentCell.RowIndex;
-        }
-
-        private void ShowSelectedGain()
-        {
-            int SelectedIndex = GetSelectedIndex();
-            bool HasSelection = SelectedIndex >= 0;
-            AllowEvents = false;
-            cbGainType.Enabled = HasSelection;
-            btnCopyGain.Enabled = HasSelection;
-            btnRemoveGain.Enabled = HasSelection;
-            if (HasSelection)
-            {
-                UnlcokableItemType SelectedGain = EditedRules.ListLevelGain[SelectedIndex].Gain;
-                cbGainType.SelectedItem = SelectedGain.UnlcokableTypeName;
-                pgGain.SelectedObject = SelectedGain;
-            }
-            else
-            {
-                cbGainType.SelectedIndex = -1;
-                pgGain.SelectedObject = null;
-            }
-
-            AllowEvents = true;
-        }
-
-        private void AddLevelGain(int Level, UnlcokableItemType Gain)
-        {
-            int Position = GetSelectedIndex() + 1;
-            EditedRules.ListLevelGain.Insert(Position, new LevelGain(Level, Gain));
-            ShowLevelGains(Position);
-        }
-
         private void tsmSave_Click(object sender, EventArgs e)
         {
-            dgvLevelGains.EndEdit();
+            tblLevelGains.FinishEditing();
             SaveItem(FilePath, Path.GetFileNameWithoutExtension(FilePath));
-            ShowLevelGains(GetSelectedIndex());
         }
 
-        private void btnAddGain_Click(object sender, EventArgs e)
+        // The folders that exist, and those the rules name whose files are gone.
+        private void ShowContentFolders()
         {
-            int Level = 1;
-            int SelectedIndex = GetSelectedIndex();
-            if (SelectedIndex >= 0)
+            List<string> ListFolder = RuleContent.GetFolders();
+            foreach (string ContentFolder in EditedRules.ListContentFolder)
             {
-                Level = EditedRules.ListLevelGain[SelectedIndex].Level;
+                if (!ListFolder.Contains(ContentFolder))
+                {
+                    ListFolder.Add(ContentFolder);
+                }
             }
 
-            AddLevelGain(Level, LifeSimCharacterParams.DicUnlockableItemTypeByName[NewGainTypeName].Copy());
-        }
-
-        private void btnCopyGain_Click(object sender, EventArgs e)
-        {
-            LevelGain CopiedGain = EditedRules.ListLevelGain[GetSelectedIndex()];
-            AddLevelGain(CopiedGain.Level + 1, CopiedGain.Gain.Copy());
-        }
-
-        private void btnRemoveGain_Click(object sender, EventArgs e)
-        {
-            int SelectedIndex = GetSelectedIndex();
-            EditedRules.ListLevelGain.RemoveAt(SelectedIndex);
-            ShowLevelGains(Math.Min(SelectedIndex, EditedRules.ListLevelGain.Count - 1));
-        }
-
-        private void dgvLevelGains_SelectionChanged(object sender, EventArgs e)
-        {
-            if (AllowEvents)
+            foreach (string ShownFolder in ListFolder)
             {
-                ShowSelectedGain();
+                lsContentFolders.Items.Add(ShownFolder, EditedRules.ListContentFolder.Contains(ShownFolder));
             }
         }
 
-        // Text that is no level puts the level back.
-        private void dgvLevelGains_CellEndEdit(object sender, DataGridViewCellEventArgs e)
+        private void lsContentFolders_ItemCheck(object sender, ItemCheckEventArgs e)
         {
-            DataGridViewCell LevelCell = dgvLevelGains.Rows[e.RowIndex].Cells[LevelColumn];
-            LevelGain EditedGain = EditedRules.ListLevelGain[e.RowIndex];
-            int TypedLevel;
-            if (int.TryParse(Convert.ToString(LevelCell.Value), out TypedLevel) && TypedLevel >= 1)
+            string ChangedFolder = lsContentFolders.Items[e.Index].ToString();
+            EditedRules.ListContentFolder.Remove(ChangedFolder);
+            if (e.NewValue == CheckState.Checked)
             {
-                EditedGain.Level = TypedLevel;
+                EditedRules.ListContentFolder.Add(ChangedFolder);
             }
-
-            LevelCell.Value = EditedGain.Level;
-        }
-
-        private void cbGainType_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            int SelectedIndex = GetSelectedIndex();
-            if (!AllowEvents || SelectedIndex < 0 || cbGainType.SelectedItem == null)
-            {
-                return;
-            }
-
-            LevelGain ChangedGain = EditedRules.ListLevelGain[SelectedIndex];
-            ChangedGain.Gain = LifeSimCharacterParams.DicUnlockableItemTypeByName[cbGainType.SelectedItem.ToString()].Copy();
-            pgGain.SelectedObject = ChangedGain.Gain;
-            ShowGainText(SelectedIndex);
-        }
-
-        private void pgGain_PropertyValueChanged(object s, PropertyValueChangedEventArgs e)
-        {
-            ShowGainText(GetSelectedIndex());
-        }
-
-        private void ShowGainText(int GainIndex)
-        {
-            UnlcokableItemType ShownGain = EditedRules.ListLevelGain[GainIndex].Gain;
-            dgvLevelGains.Rows[GainIndex].Cells[GainColumn].Value = ShownGain.UnlcokableTypeName;
-            dgvLevelGains.Rows[GainIndex].Cells[DetailsColumn].Value = GetDetails(ShownGain);
         }
 
         private void btnAddIgnoredTrait_Click(object sender, EventArgs e)
         {
-            List<string> ListSelectedPath = EditorHelper.ShowContextMenuWithItem(EditorHelper.GUIRootPathLifeSimTraits);
-            if (ListSelectedPath == null)
+            foreach (string TraitPath in SelectContent(EditorHelper.GUIRootPathLifeSimTraits))
             {
-                return;
-            }
-
-            foreach (string SelectedPath in ListSelectedPath)
-            {
-                if (string.IsNullOrEmpty(SelectedPath))
-                {
-                    continue;
-                }
-
-                string TraitPath = Path.ChangeExtension(SelectedPath, null).Substring("Content/Life Sim/Traits/".Length).Replace('\\', '/');
-                EditedRules.ListIgnoredWeaponTraitPath.Add(TraitPath);
-                lsIgnoredTraits.Items.Add(TraitPath);
+                string IgnoredTraitPath = TraitPath.Substring("Traits/".Length);
+                EditedRules.ListIgnoredWeaponTraitPath.Add(IgnoredTraitPath);
+                lsIgnoredTraits.Items.Add(IgnoredTraitPath);
             }
         }
 
@@ -277,6 +122,87 @@ namespace ProjectEternity.Editors.LifeSimCharacterEditor
 
             EditedRules.ListIgnoredWeaponTraitPath.RemoveAt(lsIgnoredTraits.SelectedIndex);
             lsIgnoredTraits.Items.RemoveAt(lsIgnoredTraits.SelectedIndex);
+        }
+
+        private void btnReplaceFeat_Click(object sender, EventArgs e)
+        {
+            AddReplacement(EditorHelper.GUIRootPathLifeSimFeats);
+        }
+
+        private void btnReplaceSpell_Click(object sender, EventArgs e)
+        {
+            AddReplacement(EditorHelper.GUIRootPathLifeSimSpells);
+        }
+
+        private void btnReplaceTrait_Click(object sender, EventArgs e)
+        {
+            AddReplacement(EditorHelper.GUIRootPathLifeSimTraits);
+        }
+
+        // Asks for the printed one, then for the one that takes its place.
+        private void AddReplacement(string RootPath)
+        {
+            List<string> ListPrintedPath = SelectContent(RootPath);
+            if (ListPrintedPath.Count == 0)
+            {
+                return;
+            }
+
+            List<string> ListReplacementPath = SelectContent(RootPath);
+            if (ListReplacementPath.Count > 0)
+            {
+                AddReplacement(new ContentReplacement(ListPrintedPath[0], ListReplacementPath[0]));
+            }
+        }
+
+        // A printed one has a single replacement: the new one takes the place of the last.
+        private void AddReplacement(ContentReplacement NewReplacement)
+        {
+            for (int R = EditedRules.ListContentReplacement.Count - 1; R >= 0; R--)
+            {
+                if (EditedRules.ListContentReplacement[R].PrintedPath == NewReplacement.PrintedPath)
+                {
+                    RemoveReplacement(R);
+                }
+            }
+
+            EditedRules.ListContentReplacement.Add(NewReplacement);
+            dgvReplacements.Rows.Add(NewReplacement.PrintedPath, NewReplacement.ReplacementPath);
+        }
+
+        private void RemoveReplacement(int ReplacementIndex)
+        {
+            EditedRules.ListContentReplacement.RemoveAt(ReplacementIndex);
+            dgvReplacements.Rows.RemoveAt(ReplacementIndex);
+        }
+
+        private void btnRemoveReplacement_Click(object sender, EventArgs e)
+        {
+            if (dgvReplacements.CurrentCell != null)
+            {
+                RemoveReplacement(dgvReplacements.CurrentCell.RowIndex);
+            }
+        }
+
+        // The paths chosen in the list of the editor, from the folder of their kind and without extension, such as Feats/Pathfinder 2e/Toughness.
+        private static List<string> SelectContent(string RootPath)
+        {
+            List<string> ListContentPath = new List<string>();
+            List<string> ListSelectedPath = EditorHelper.ShowContextMenuWithItem(RootPath);
+            if (ListSelectedPath == null)
+            {
+                return ListContentPath;
+            }
+
+            foreach (string SelectedPath in ListSelectedPath)
+            {
+                if (!string.IsNullOrEmpty(SelectedPath))
+                {
+                    ListContentPath.Add(Path.ChangeExtension(SelectedPath, null).Replace('\\', '/').Substring(ContentFolderPath.Length));
+                }
+            }
+
+            return ListContentPath;
         }
 
         private static string GetContentItemName(string ItemPath)

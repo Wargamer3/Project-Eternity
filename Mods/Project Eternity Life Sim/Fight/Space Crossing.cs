@@ -25,6 +25,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Dictionary<PlayerCharacter, StrikeDegree> DicDegreeByCreature;
         // The check is an Acrobatics one against Reflex, to slip past the creature, instead of an Athletics one against Fortitude, to move it aside.
         private readonly bool IsTumbling;
+        // The spell whose move goes through every creature, which acts on each of them. Null for any other move.
+        private readonly ActiveSpell PassingSpell;
         // Those whose space the mover went into.
         private readonly List<PlayerCharacter> ListEnteredCreature;
         // The first creature that stood its ground against the check, which stops the move. Null when none did.
@@ -39,12 +41,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // A move that passes through nothing.
         public SpaceCrossing(PlayerCharacter Mover)
-            : this(Mover, new List<PlayerCharacter>(), null, null, false)
+            : this(Mover, new List<PlayerCharacter>(), null, null, null, false)
         {
         }
 
-        private SpaceCrossing(PlayerCharacter Mover, List<PlayerCharacter> ListCrossedCreature, ActiveSpell CrossingSpell, ActiveSpell ShoulderingSpell, bool IsTumbling)
+        private SpaceCrossing(PlayerCharacter Mover, List<PlayerCharacter> ListCrossedCreature, ActiveSpell CrossingSpell, ActiveSpell PassingSpell, ActiveSpell ShoulderingSpell,
+            bool IsTumbling)
         {
+            this.PassingSpell = PassingSpell;
             this.IsTumbling = IsTumbling;
             this.Mover = Mover;
             this.ListCrossedCreature = ListCrossedCreature;
@@ -71,10 +75,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CrossingSpell = Mover.ActiveSpells.GetCrossingSpell(Fight.Round);
             }
 
+            ActiveSpell PassingSpell = null;
             ActiveSpell ShoulderingSpell = null;
             List<PlayerCharacter> ListCrossedCreature = new List<PlayerCharacter>();
             if (AllowedCrossing == GrantedMoveRules.Crossings.EveryCreature)
             {
+                PassingSpell = Move.SourceSpell;
                 ListCrossedCreature = GetCreaturesOnTheWay(Fight, Mover, Destination, false);
             }
             else if (AllowedCrossing == GrantedMoveRules.Crossings.EnemiesByAthletics)
@@ -96,7 +102,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            SpaceCrossing Crossing = new SpaceCrossing(Mover, ListCrossedCreature, CrossingSpell, ShoulderingSpell, AllowedCrossing == GrantedMoveRules.Crossings.OneEnemyByAcrobatics);
+            bool IsTumbling = AllowedCrossing == GrantedMoveRules.Crossings.OneEnemyByAcrobatics;
+            SpaceCrossing Crossing = new SpaceCrossing(Mover, ListCrossedCreature, CrossingSpell, PassingSpell, ShoulderingSpell, IsTumbling);
             if (Move != null && Move.Rules.CrossesClearBarriers)
             {
                 Crossing.AddClearBarriers(Fight);
@@ -355,6 +362,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 CrossingSpell.CrossedRound = Fight.Round;
                 CrossingSpell.SourceCastableSpell.ApplyMoment(Fight, CrossingSpell, GetFirstCreature(), LifeSimRequirement.SpellSpaceCrossedRequirementName, false);
+            }
+
+            if (PassingSpell != null)
+            {
+                foreach (PlayerCharacter PassedCreature in ListEnteredCreature)
+                {
+                    PassingSpell.SourceCastableSpell.ApplyMoment(Fight, PassingSpell, PassedCreature, LifeSimRequirement.SpellSpaceCrossedRequirementName, false);
+                }
             }
 
             if (ShoulderingSpell != null)

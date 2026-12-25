@@ -6,18 +6,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter SpellUser;
         private readonly string SpellUserSkillNames;
         private readonly string CooldownKey;
+        private readonly bool IsFreeAction;
 
-        public SpellEscapeChoice(Skirmish Fight, SpellTargetChoice Choice, string SpellUserSkillNames, string CooldownKey)
+        public SpellEscapeChoice(Skirmish Fight, SpellTargetChoice Choice, string SpellUserSkillNames, string CooldownKey, bool IsFreeAction)
             : base(Fight, Choice)
         {
             SpellUser = Choice.Chooser;
             this.SpellUserSkillNames = SpellUserSkillNames;
             this.CooldownKey = CooldownKey;
+            this.IsFreeAction = IsFreeAction;
         }
 
         protected override EncounterSequence CreateSequenceFor(PlayerCharacter ChosenCreature)
         {
-            return new GrantedEscape(SpellUser.Combat.CombatEncounter, ChosenCreature, SpellUser, SpellUserSkillNames, CooldownKey);
+            return new GrantedEscape(SpellUser.Combat.CombatEncounter, ChosenCreature, SpellUser, SpellUserSkillNames, CooldownKey, IsFreeAction);
         }
     }
 }

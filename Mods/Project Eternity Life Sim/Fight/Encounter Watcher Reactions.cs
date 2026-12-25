@@ -11,7 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterWatcherReactions : EncounterSequence
     {
-        public enum Openings : byte { Movement, ManipulateAction, RangedAttack, ConcentrateAction }
+        public enum Openings : byte { Movement, ManipulateAction, RangedAttack, ConcentrateAction, Maneuver }
         public enum Stages { BeginReactions, OfferReactions, WaitForAnswer, WaitForStrike, WaitForReaction }
 
         public bool IsInterrupted;
@@ -21,10 +21,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly HashSet<PlayerCharacter> Reacted;
         // The one whose blow gives the opening, to only one of its allies. Null for the openings the creature gives by itself.
         private PlayerCharacter OpeningAttacker;
+        // The maneuver that gives the opening, which a reaction can waste. Null for the other openings.
+        public CreatureAction WatchedAction;
         private readonly bool StartsMoveAction;
         private readonly bool IsStride;
         private readonly bool IsLeap;
-        // Opponent Movement as a move starts and as the creature leaves a space, Opponent Enters Space as it enters one, Opponent Opening for the other openings.
+        // Opponent Movement as a move starts and as the creature leaves a space, Opponent Enters Space as it enters one, Opponent Maneuver for a maneuver that gives no other
+        // opening, as an Escape, and Opponent Opening for the other openings.
         private readonly string MomentRequirementName;
         private readonly List<PlayerCharacter> ListReactor;
         private readonly List<CharacterReaction> ListReactorReaction;
@@ -52,6 +55,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterWatcherReactions(OverworldEncounter Encounter, PlayerCharacter WatchedCreature, Openings Opening)
             : this(Encounter, WatchedCreature, Opening, new HashSet<PlayerCharacter>(), false, false, false, LifeSimRequirement.OpponentOpeningRequirementName)
         {
+        }
+
+        // The reactions to a maneuver that is neither a move action nor a manipulate action.
+        public EncounterWatcherReactions(OverworldEncounter Encounter, CreatureAction WatchedAction)
+            : this(Encounter, WatchedAction.ActingCreature, Openings.Maneuver, new HashSet<PlayerCharacter>(), false, false, false, LifeSimRequirement.OpponentManeuverRequirementName)
+        {
+            this.WatchedAction = WatchedAction;
         }
 
         // The reaction of one ally of the attacker to a creature its blow left open, as if the creature did something that gives that opening.
@@ -121,7 +131,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         return;
                     }
 
-                    if (WatchedCreature.CurrentHP <= 0 || ReactionStrikeInterrupts())
+                    bool IsStopped = ReactionStrikeInterrupts() || WatchedCreature.CurrentHP <= 0;
+                    if (OpeningAttacker != null)
+                    {
+                        // The creature was doing nothing the reaction could stop.
+                        EndReactions(false);
+                    }
+                    else if (IsStopped)
                     {
                         ReportInterruption();
                         EndReactions(true);
@@ -143,6 +159,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Stage = Stages.OfferReactions;
                     if (WatchedCreature.CurrentHP <= 0)
                     {
+                        EndReactions(true);
+                    }
+                    else if (WatchedAction != null && WatchedAction.IsWasted)
+                    {
+                        ReportInterruption();
                         EndReactions(true);
                     }
                 }
@@ -189,7 +210,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private void ReportInterruption()
         {
             string InterruptionText = "'s action is disrupted.";
-            if (Opening == Openings.Movement)
+            if (Opening == Openings.Movement && WatchedAction == null)
             {
                 InterruptionText = "'s movement is interrupted.";
             }
@@ -202,6 +223,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (OpeningAttacker != null)
             {
                 return OpeningAttacker.Name + " leaves " + WatchedCreature.Name + " open.";
+            }
+
+            if (WatchedAction != null)
+            {
+                return WatchedCreature.Name + " uses " + WatchedAction.Name + ".";
             }
 
             switch (Opening)
@@ -346,6 +372,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BattleContext.Opponent = WatchedCreature;
             BattleContext.Roll = null;
             BattleContext.Fight = Encounter.Fight;
+            BattleContext.TriggeringAction = WatchedAction;
             LifeSimWatcherReactionContext ReactionContext = LifeSimCharacterParams.GlobalParams.WatcherReactionContext;
             ReactionContext.Opening = Opening;
             ReactionContext.StartsMoveAction = StartsMoveAction;

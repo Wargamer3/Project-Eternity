@@ -158,7 +158,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return OfferedSpell.Name;
             }
 
-            return OfferedSpell.Name + " (rank " + OfferedSpell.Rank + ")";
+            return OfferedSpell.Name + " (" + LifeSimCharacterParams.Rules.GetSpellRankText(OfferedSpell.Rank) + ")";
         }
 
         private Spell GetLearnedSpell(string SpellPath)

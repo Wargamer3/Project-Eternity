@@ -237,6 +237,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public float StartHeight;
         // Set by an effect at the Spell Cast Check moment. A spell with skills for that moment is cast only once one of them allows it.
         public bool CastAllowed;
+        // Set by an effect of the traits and feats of its user at the same moment: the spell can't be cast now.
+        public bool CastForbidden;
         // Set by an effect at the Spell Target Check moment, run for each creature the spell could affect. A spell with skills for that moment affects a creature only once one of them allows it.
         public bool TargetAllowed;
         // Set with TargetAllowed by an effect that also lets a spell for willing creatures or allies affect a hostile one, such as a heal on an undead foe.
@@ -267,6 +269,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool AddsPrecisionOnce;
         // The creatures those Strikes hit save against what the spell does, instead of taking it by the degree of the Strike.
         public bool SavesAfterStrike;
+        // How the Strikes of the action that shapes the spell deliver it.
+        public readonly SpellStrikeDelivery StrikeDelivery;
+        // How many of the last attacks of its user the multiple attack penalty of the spell attack leaves out.
+        public int IgnoredAttacks;
+        // The action its user shapes the spell with does something to it.
+        public bool IsShaped;
         // The enemies it also catches around its target.
         public readonly SpellSpreadRules Spread;
         // What it leaves its user with once it is over.
@@ -310,6 +318,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<string> ListCastChoice;
         // The options one of which is drawn at random as the cast takes effect, as the fish a spell catches. Empty for a spell that draws none.
         public readonly List<string> ListDrawnChoice;
+        // The option its user took for the action that shapes the spell, such as an energy. Empty for a spell cast as it is.
+        public string SpellshapeChoice;
         // The option the spell user Sustains the spell with, at its Spell Sustain moment, and the last one it used at the others.
         public string SustainChoice;
         // The cast spends a Focus Point for the spell's amp. PsiCantrip is true when the spell user knows the spell as a psi cantrip.
@@ -373,6 +383,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListStrike = new List<SpellStrikeRules>();
             StrikeGroup = new SpellStrikeGroupRules();
             Spread = new SpellSpreadRules();
+            StrikeDelivery = new SpellStrikeDelivery();
             Aftermath = new SpellUserAftermath();
             ListManeuver = new List<EncounterManeuver>();
             ListMissManeuver = new List<EncounterManeuver>();
@@ -386,6 +397,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SustainChoice = string.Empty;
             ListCastChoice = new List<string>();
             ListDrawnChoice = new List<string>();
+            SpellshapeChoice = string.Empty;
         }
 
         // True for a spell that is itself an attack against its target, not one whose user makes Strikes.
@@ -746,6 +758,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Characters read the rules when their stats are updated: the world sets them before it loads any. An empty path is for the printed rules.
         public static void UseRules(string RulesPath)
         {
+            WorldRules PreviousRules = Rules;
             if (RulesPath.Length == 0)
             {
                 Rules = new WorldRules();
@@ -754,6 +767,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Rules = new WorldRules(RulesPath);
             }
+
+            RuleContent.Refresh(PreviousRules, Rules);
         }
 
         public static void Init()
@@ -960,7 +975,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (string ActivePath in ListFeatPath)
             {
                 string RelativePath = Path.ChangeExtension(Path.GetRelativePath(FeatFolder, ActivePath), null);
-                ListFeat.Add(new Feat(RelativePath));
+                if (!RuleContent.IsRuleContent(RelativePath))
+                {
+                    ListFeat.Add(new Feat(RelativePath));
+                }
             }
         }
 
@@ -975,6 +993,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<string> ListSpellPath = new List<string>(Directory.EnumerateFiles(SpellFolder, "*.pesp"));
             foreach (string RulesetFolder in Directory.EnumerateDirectories(SpellFolder))
             {
+                if (Path.GetFileName(RulesetFolder) == RuleContent.FolderName)
+                {
+                    continue;
+                }
+
                 ListSpellPath.AddRange(Directory.EnumerateFiles(RulesetFolder, "*.pesp"));
                 foreach (string RulesetSubfolder in Directory.EnumerateDirectories(RulesetFolder))
                 {

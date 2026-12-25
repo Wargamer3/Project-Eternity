@@ -35,6 +35,10 @@
     <Compile Include="Character Editor.Designer.cs" DependentUpon="Character Editor.cs" />
     <Compile Include="Level Up Choices Editor.cs" SubType="Form" />
     <Compile Include="Level Up Choices Editor.Designer.cs" DependentUpon="Level Up Choices Editor.cs" />
+    <Compile Include="Character Level Gains Editor.cs" SubType="Form" />
+    <Compile Include="Character Level Gains Editor.Designer.cs" DependentUpon="Character Level Gains Editor.cs" />
+    <Compile Include="..\Project Eternity Life Sim Action Editor\Level Gain Table.cs" Link="Level Gain Table.cs" SubType="UserControl" />
+    <Compile Include="..\Project Eternity Life Sim Action Editor\Level Gain Table.Designer.cs" Link="Level Gain Table.Designer.cs" DependentUpon="Level Gain Table.cs" />
     <Compile Include="Character Details Editor.cs" />
     <Compile Include="Character Details Editor.Designer.cs" DependentUpon="Character Details Editor.cs" />
     <Compile Include="Bestiary Editor.cs" SubType="Form" />

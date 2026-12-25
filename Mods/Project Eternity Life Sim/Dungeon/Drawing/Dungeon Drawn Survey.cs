@@ -9,12 +9,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public readonly List<DungeonIssue> ListIssue;
         public readonly List<DungeonWallRun> ListWall;
+        public readonly List<DungeonGate> ListGate;
 
         public DungeonDrawnSurvey(DungeonDrawnFloor Drawn)
         {
             ListIssue = new List<DungeonIssue>();
             ListWall = new List<DungeonWallRun>();
-            if (Drawn.ListRoomTheme.Count == 0 || !Drawn.HasMark(DungeonDrawnMark.Kinds.StairsUp))
+            ListGate = new List<DungeonGate>();
+            if (Drawn.ListRoom.Count == 0 || !Drawn.HasMark(DungeonDrawnMark.Kinds.StairsUp))
             {
                 return;
             }
@@ -26,6 +28,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DungeonFloorPlan Plan = new DungeonFloorPlan(Floor);
                 CheckWays(Plan);
                 ListWall.AddRange(Plan.Ground.GetWallRuns());
+                foreach (DungeonLock FloorLock in Floor.ListLock)
+                {
+                    ListGate.AddRange(FloorLock.ListGate);
+                }
+
+                CheckGates(Drawn, Floor);
+            }
+        }
+
+        void CheckGates(DungeonDrawnFloor Drawn, DungeonFloor Floor)
+        {
+            foreach (DungeonDrawnMark FloorMark in Drawn.ListMark)
+            {
+                DungeonCell MarkedCell = Floor.At(FloorMark.Cell.X, FloorMark.Cell.Y);
+                if (FloorMark.Kind == DungeonDrawnMark.Kinds.Gate && !Floor.HasGate(MarkedCell))
+                {
+                    AddIssue("The hall is too wide for a gate here", MarkedCell);
+                }
+            }
+
+            DungeonDrawnKeys Keys = new DungeonDrawnKeys(Drawn);
+            foreach (Point LostKeyCell in Keys.ListLostKeyCell)
+            {
+                ListIssue.Add(new DungeonIssue("No creature and no chest for this key", LostKeyCell));
+            }
+
+            foreach (DungeonGate KeylessGate in new DungeonKeySurvey(Floor, Keys).FindKeylessGates())
+            {
+                foreach (Point GateCell in KeylessGate.GetCells())
+                {
+                    ListIssue.Add(new DungeonIssue("No key left for this gate", GateCell));
+                }
             }
         }
 
@@ -94,6 +128,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (DungeonObject FloorChest in Floor.Objects)
             {
                 SetFurnished.Add(Floor.At(FloorChest.X, FloorChest.Y));
+            }
+
+            foreach (DungeonFountain FloorFountain in Floor.ListFountain)
+            {
+                SetFurnished.Add(Floor.At(FloorFountain.X, FloorFountain.Y));
             }
 
             return SetFurnished;

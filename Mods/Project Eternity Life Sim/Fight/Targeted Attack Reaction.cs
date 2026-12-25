@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int CircumstanceArmor;
         // The creature the attack is resolved against instead, once the reaction swapped it into the attack's way, as a transposition. Null when it stays on its target.
         public PlayerCharacter RedirectedTarget;
+        // The attack that would be a critical hit is only a hit, as when its target changes its shape under the blow.
+        public bool LowersCriticalHit;
         // Once the attack missed, it is sent back at its attacker, who compares the attack roll to its own Armor Class, as a repelling field does to a Strike.
         public bool ReflectsMissedAttack;
         // The attacker's weapon is loaded again once the attack is made, as an ally's quick reload.

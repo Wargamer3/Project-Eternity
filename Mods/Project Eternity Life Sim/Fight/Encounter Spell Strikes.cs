@@ -10,7 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class EncounterSpellStrikes : EncounterSequence
     {
-        private enum Stages { RaiseShield, WaitForShield, MakeStrikes, ApplyEffects, WaitForEffects }
+        private enum Stages { RaiseShield, WaitForShield, MakeStrikes, ApplyEffects, WaitForEffects, ChooseChainedCreature, WaitForChain }
 
         private readonly Skirmish Fight;
         private readonly CastableSpell StrikingSpell;
@@ -37,7 +37,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Weapon JoinedWeapon;
         // The cast of the spell of its shield. Null when there is none to wait for.
         private EncounterSpellCast ShieldCast;
+        // The action it takes on the target before a Strike that delivers a spell. Null for none.
+        private EncounterFollowUpAction OpeningAction;
         private Stages Stage;
+        // The spell going on to another creature. Null while there is none.
+        private EncounterSpellStrikes ChainedDelivery;
 
         public EncounterSpellStrikes(Skirmish Fight, CastableSpell StrikingSpell, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListTarget, int Natural, bool IsCast)
         {
@@ -61,6 +65,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Strikes that were made for another spell deliver this one: it takes effect on their results.
+        public EncounterSpellStrikes(Skirmish Fight, CastableSpell StrikingSpell, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListTarget, List<SpellStrikeResult> ListMadeResult)
+            : this(Fight, StrikingSpell, SpellCastContext, ListTarget, 0, true)
+        {
+            ListResult.AddRange(ListMadeResult);
+            Stage = Stages.ApplyEffects;
+        }
+
         public override void PlayStages()
         {
             LifeSimSpellCasts SpellCasts = LifeSimCharacterParams.GlobalParams.SpellCasts;
@@ -79,6 +91,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 SpellCastContext.WeaponHandling.DrawWeapon(Fight, StrikingSpell.SpellUser);
+                string OpeningActionPath = SpellCastContext.StrikeDelivery.OpeningActionPath;
+                if (OpeningActionPath.Length > 0 && ListTarget.Count > 0)
+                {
+                    OpeningAction = new EncounterFollowUpAction(Fight, new CastableSpell(StrikingSpell.SpellUser, new Spell(OpeningActionPath)), ListTarget[0]);
+                }
+
                 Stage = Stages.WaitForShield;
             }
 
@@ -87,6 +105,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (ShieldCast != null && !ShieldCast.IsComplete)
                 {
                     return;
+                }
+
+                if (OpeningAction != null && !OpeningAction.IsComplete)
+                {
+                    OpeningAction.PlayStages();
+                    if (!OpeningAction.IsComplete)
+                    {
+                        return;
+                    }
                 }
 
                 Stage = Stages.MakeStrikes;
@@ -130,16 +157,84 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Stage = Stages.WaitForEffects;
             }
 
-            foreach (EncounterSequence StartedSequence in ListStartedSequence)
+            if (Stage == Stages.WaitForEffects)
             {
-                if (!StartedSequence.IsComplete)
+                foreach (EncounterSequence StartedSequence in ListStartedSequence)
+                {
+                    if (!StartedSequence.IsComplete)
+                    {
+                        return;
+                    }
+                }
+
+                NoteStrikePair();
+                Stage = Stages.ChooseChainedCreature;
+            }
+
+            if (Stage == Stages.ChooseChainedCreature)
+            {
+                if (TargetChoice == null)
+                {
+                    TargetChoice = ChooseChainedCreature();
+                }
+
+                if (!TargetChoice.Answered)
                 {
                     return;
                 }
+
+                StartChainedDelivery(TargetChoice.ChosenTarget);
+                Stage = Stages.WaitForChain;
             }
 
-            NoteStrikePair();
-            IsComplete = true;
+            IsComplete = ChainedDelivery == null || ChainedDelivery.IsComplete;
+        }
+
+        // The spell goes on from a creature it brought down to another one near it, which its user chooses.
+        private SpellTargetChoice ChooseChainedCreature()
+        {
+            List<PlayerCharacter> ListNearCreature = new List<PlayerCharacter>();
+            SpellStrikeDelivery Delivery = SpellCastContext.StrikeDelivery;
+            if (Delivery.ChainFeet > 0 && ListResult.Count > 0 && ListResult[0].StruckCreature.CurrentHP <= 0)
+            {
+                PlayerCharacter FallenCreature = ListResult[0].StruckCreature;
+                List<PlayerCharacter> ListAffectedCreature = StrikingSpell.GetAffectedCreatures(Fight, ListTarget, SpellCastContext);
+                foreach (PlayerCharacter Combatant in Fight.Bodies)
+                {
+                    if (Combatant.CurrentHP > 0 && Fight.Relations.IsHostile(StrikingSpell.SpellUser, Combatant) && !ListAffectedCreature.Contains(Combatant)
+                        && OverworldEncounter.IsWithinRange(FallenCreature, Combatant, Delivery.ChainFeet))
+                    {
+                        ListNearCreature.Add(Combatant);
+                    }
+                }
+            }
+
+            SpellTargetChoice ChainChoice = new SpellTargetChoice(StrikingSpell.SpellUser, StrikingSpell.CastSpell.Name + ": choose the creature it goes on to", ListNearCreature);
+            if (ListNearCreature.Count == 0)
+            {
+                ChainChoice.Answer(null);
+                return ChainChoice;
+            }
+
+            if (ListNearCreature.Count == 1)
+            {
+                ChainChoice.Answer(ListNearCreature[0]);
+                return ChainChoice;
+            }
+
+            return Fight.AskTarget(ChainChoice);
+        }
+
+        private void StartChainedDelivery(PlayerCharacter ChainedCreature)
+        {
+            if (ChainedCreature == null)
+            {
+                return;
+            }
+
+            List<SpellStrikeResult> ListChainedResult = new List<SpellStrikeResult>();
+            ListChainedResult.Add(new SpellStrikeResult(ListResult[0], ChainedCreature));
+            ChainedDelivery = StrikingSpell.DeliverOnward(Fight, ListChainedResult, SpellCastContext.CastRank, SpellCastContext.ActionsSpent);
         }
 
         // Strikes that go together against one creature count as a pair for what the feats of the spell user add to one, as a blow that stuns.

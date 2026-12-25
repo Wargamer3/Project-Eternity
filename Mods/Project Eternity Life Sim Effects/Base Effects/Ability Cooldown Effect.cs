@@ -49,6 +49,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return "Cooldown of " + _CooldownKey;
         }
 
+        // What the ability does decides whether the AI uses it, not the wait that follows.
+        public override bool PreviewForAI()
+        {
+            return true;
+        }
+
         protected override BaseEffect DoCopy()
         {
             AbilityCooldownEffect NewEffect = new AbilityCooldownEffect(Params);

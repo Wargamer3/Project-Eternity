@@ -97,6 +97,25 @@ namespace ProjectEternity.Editors.SceneEditor
             return SetOverlayName;
         }
 
+        /// <summary>
+        /// Whether the scene has the sounds of what a model says, written one by one.
+        /// </summary>
+        public static bool HasSpeech(CinematicScene Scene, string ModelName)
+        {
+            foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
+            {
+                foreach (SceneSpeech SpeechCue in SceneTimeline.ListSpeech)
+                {
+                    if (SpeechCue.ModelName == ModelName)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         public static HashSet<string> GetOpacityTargetNames(CinematicScene Scene)
         {
             HashSet<string> SetOpacityTargetName = new HashSet<string>(StringComparer.Ordinal);
@@ -245,6 +264,16 @@ namespace ProjectEternity.Editors.SceneEditor
             foreach (SceneAttachment Attachment in NamedScene.ListAttachment)
             {
                 SetModelName.Add(Attachment.ObjectName);
+            }
+
+            foreach (SceneFace FaceCue in NamedScene.ListFace)
+            {
+                SetModelName.Add(FaceCue.ModelName);
+            }
+
+            foreach (SceneSpeech SpeechCue in NamedScene.ListSpeech)
+            {
+                SetModelName.Add(SpeechCue.ModelName);
             }
 
             foreach (SceneObjectFog ObjectFogKey in NamedScene.ListObjectFog)

@@ -29,7 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         static void CheckStairs(DungeonDrawnFloor Drawn, bool IsLastFloor, List<DungeonIssue> ListIssue)
         {
-            if (Drawn.ListRoomTheme.Count == 0)
+            if (Drawn.ListRoom.Count == 0)
             {
                 ListIssue.Add(new DungeonIssue("Draw a room first", Point.Zero));
                 return;

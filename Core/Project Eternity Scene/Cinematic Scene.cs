@@ -51,6 +51,7 @@ namespace ProjectEternity.Core.Scene
         public readonly List<SceneTransparency> ListTransparency;
         public readonly List<SceneFade> ListFade;
         public readonly List<SceneColorGrade> ListColorGrade;
+        public readonly List<SceneFilmLook> ListFilmLook;
         public readonly List<SceneAttachment> ListAttachment;
         public readonly List<SceneFace> ListFace;
         public readonly List<SceneSpeech> ListSpeech;
@@ -100,6 +101,7 @@ namespace ProjectEternity.Core.Scene
             ListTransparency = new List<SceneTransparency>();
             ListFade = new List<SceneFade>();
             ListColorGrade = new List<SceneColorGrade>();
+            ListFilmLook = new List<SceneFilmLook>();
             ListAttachment = new List<SceneAttachment>();
             ListFace = new List<SceneFace>();
             ListSpeech = new List<SceneSpeech>();
@@ -189,6 +191,7 @@ namespace ProjectEternity.Core.Scene
             ListSceneEvent.AddRange(ListTransparency);
             ListSceneEvent.AddRange(ListFade);
             ListSceneEvent.AddRange(ListColorGrade);
+            ListSceneEvent.AddRange(ListFilmLook);
             ListSceneEvent.AddRange(ListAttachment);
             ListSceneEvent.AddRange(ListFace);
             ListSceneEvent.AddRange(ListSpeech);
@@ -203,6 +206,7 @@ namespace ProjectEternity.Core.Scene
             ListSceneEvent.AddRange(ListAudio);
             ListSceneEvent.AddRange(ListDialogue);
             ListSceneEvent.AddRange(GetCameraDissolves());
+            ListSceneEvent.AddRange(GetLightTimings());
             ListSceneEvent.AddRange(GetKeySettings());
             ListSceneEvent.AddRange(GetClipTimings());
             AddPageEvents(ListSceneEvent);
@@ -427,6 +431,39 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
+        /// What a file stores beside the lights, for those that change little by little or are only for some hours.
+        /// </summary>
+        public List<SceneEvent> GetLightTimings()
+        {
+            List<SceneEvent> ListTiming = new List<SceneEvent>();
+            Dictionary<int, int> DicLightCountByFrame = new Dictionary<int, int>();
+            foreach (SceneLight Light in ListLight)
+            {
+                int LightIndex;
+                DicLightCountByFrame.TryGetValue(Light.Frame, out LightIndex);
+                DicLightCountByFrame[Light.Frame] = LightIndex + 1;
+                if (Light.BlendFrames > 0 || Light.Hour != SceneLight.Hours.Always)
+                {
+                    ListTiming.Add(new SceneLightTiming(Light, LightIndex));
+                }
+            }
+
+            Dictionary<int, int> DicPointLightCountByFrame = new Dictionary<int, int>();
+            foreach (ScenePointLight PointLight in ListPointLight)
+            {
+                int PointLightIndex;
+                DicPointLightCountByFrame.TryGetValue(PointLight.Frame, out PointLightIndex);
+                DicPointLightCountByFrame[PointLight.Frame] = PointLightIndex + 1;
+                if (PointLight.Hour != SceneLight.Hours.Always)
+                {
+                    ListTiming.Add(new ScenePointLightHour(PointLight, PointLightIndex));
+                }
+            }
+
+            return ListTiming;
+        }
+
+        /// <summary>
         /// The easings and speeds a file stores beside the keys, for the keys that have one.
         /// </summary>
         public List<SceneEvent> GetKeySettings()
@@ -582,6 +619,7 @@ namespace ProjectEternity.Core.Scene
             ListMotionEvent.AddRange(ListCameraFollow);
             ListMotionEvent.AddRange(ListCameraFocus);
             ListMotionEvent.AddRange(ListColorGrade);
+            ListMotionEvent.AddRange(ListFilmLook);
             ListMotionEvent.AddRange(ListAttachment);
             ListMotionEvent.AddRange(ListFace);
             ListMotionEvent.AddRange(ListSpeech);
@@ -618,6 +656,7 @@ namespace ProjectEternity.Core.Scene
             ListSimpleCue.AddRange(ListTransparency);
             ListSimpleCue.AddRange(ListFade);
             ListSimpleCue.AddRange(ListColorGrade);
+            ListSimpleCue.AddRange(ListFilmLook);
             ListSimpleCue.AddRange(ListAttachment);
             ListSimpleCue.AddRange(ListFace);
             ListSimpleCue.AddRange(ListSpeech);
@@ -956,6 +995,11 @@ namespace ProjectEternity.Core.Scene
                 MotionLength = Math.Max(MotionLength, ColorCue.Frame + ColorCue.BlendFrames);
             }
 
+            foreach (SceneFilmLook LookCue in ListFilmLook)
+            {
+                MotionLength = Math.Max(MotionLength, LookCue.Frame + LookCue.BlendFrames);
+            }
+
             foreach (SceneFace FaceCue in ListFace)
             {
                 MotionLength = Math.Max(MotionLength, FaceCue.Frame + FaceCue.BlendFrames);
@@ -1242,6 +1286,14 @@ namespace ProjectEternity.Core.Scene
             foreach (SceneColorGrade ColorCue in ListColorGrade)
             {
                 if (!CueFitsLength(ColorCue.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneFilmLook LookCue in ListFilmLook)
+            {
+                if (!CueFitsLength(LookCue.Frame, -1))
                 {
                     return false;
                 }
@@ -3105,6 +3157,13 @@ namespace ProjectEternity.Core.Scene
 
     public sealed class SceneLight : SceneEvent
     {
+        public enum Hours { Always, Day, Night }
+
+        // The group of the characters a game world lends to the scene. Without a light for it, or for their own name, they keep those of their world.
+        public const string WorldCharactersGroup = "World Characters";
+        // The group of the scenery and the sky of the game world.
+        public const string WorldGroup = "World";
+
         private int _Frame = 0;
         private string _LightingGroup = "Characters";
         private bool _Enabled = true;
@@ -3114,6 +3173,8 @@ namespace ProjectEternity.Core.Scene
 
         private string _FillDirection = "0, 1, 0";
         private string _FillColor = "0, 0, 0";
+        private int _BlendFrames;
+        private Hours _Hour = Hours.Always;
 
         public SceneLight()
             : base("Light")
@@ -3144,7 +3205,23 @@ namespace ProjectEternity.Core.Scene
 
         public override SceneEvent Copy()
         {
-            return new SceneLight();
+            SceneLight CopiedLight = new SceneLight();
+            CopiedLight._BlendFrames = _BlendFrames;
+            CopiedLight._Hour = _Hour;
+            return CopiedLight;
+        }
+
+        /// <summary>
+        /// Lights as another cue does, on its own frame and for its own group.
+        /// </summary>
+        public void TakeLight(SceneLight OtherLight)
+        {
+            _Enabled = OtherLight._Enabled;
+            _Ambient = OtherLight._Ambient;
+            _Direction = OtherLight._Direction;
+            _Color = OtherLight._Color;
+            _FillDirection = OtherLight._FillDirection;
+            _FillColor = OtherLight._FillColor;
         }
 
         public override void AddToScene(CinematicScene Scene)
@@ -3170,7 +3247,7 @@ namespace ProjectEternity.Core.Scene
         }
 
         [Category("Scene")]
-        [Description("Lighting group such as Map or Characters. Use Effects for models inside .pea clips.")]
+        [Description("Lighting group such as Map or Characters. Use Effects for models inside .pea clips. In a game world, use World Characters, the name one of them has in the scene, or World for the scenery and the sky.")]
         [DefaultValue("Characters")]
         public string LightingGroup
         {
@@ -3185,6 +3262,36 @@ namespace ProjectEternity.Core.Scene
                 {
                     _LightingGroup = value;
                 }
+            }
+        }
+
+        [Category("Scene")]
+        [Description("Frames the light takes to change from the one before it in its group. 0 changes it at once.")]
+        [DefaultValue(0)]
+        public int BlendFrames
+        {
+            get
+            {
+                return _BlendFrames;
+            }
+            set
+            {
+                _BlendFrames = Math.Max(0, value);
+            }
+        }
+
+        [Category("Scene")]
+        [Description("When the light counts: always, or only by day or at night. With one of each on the same frame, the game goes from one to the other as its sun rises and sets.")]
+        [DefaultValue(Hours.Always)]
+        public Hours Hour
+        {
+            get
+            {
+                return _Hour;
+            }
+            set
+            {
+                _Hour = value;
             }
         }
 

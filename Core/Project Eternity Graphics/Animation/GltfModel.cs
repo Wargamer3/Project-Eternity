@@ -1283,6 +1283,7 @@ namespace ProjectEternity.Core.Graphics
 
                         ApplyMaterialParameters(Part.BoneEffect.MaterialEffect);
                         ApplyPartLightmap(Part.BoneEffect.MaterialEffect, Part.LightmapTriangleStart);
+                        ApplyPartMaterial(Part.BoneEffect.MaterialEffect, Part);
                         Part.BoneEffect.SetUvOffset(UvOffset);
                         Part.BoneEffect.SetDiffuseTexture(Part.ColorMap);
                         Part.BoneEffect.SetEmission(Part.EmissiveMap, Part.EmissiveRadiance);
@@ -1577,6 +1578,11 @@ namespace ProjectEternity.Core.Graphics
         // TriangleStart is the part's first triangle in CopyLightmapMesh's order, or -1 for a part without a lightmap,
         // such as a lower level of detail or a skinned part.
         protected virtual void ApplyPartLightmap(Effect MaterialEffect, int TriangleStart)
+        {
+        }
+
+        // For a shader that reads more of a part's material than its colors, such as its normal map.
+        protected virtual void ApplyPartMaterial(Effect MaterialEffect, MeshPart Part)
         {
         }
 

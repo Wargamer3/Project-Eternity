@@ -8,6 +8,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         // No side of a fight: the captives and the explorers stay out of those around them.
         const string BystanderFaction = "Dungeon Bystander";
+        // How long a way a creature goes for a noise.
+        const float HearingDistance = 36f * PracticeMath.UnitsPerMeter;
 
         static readonly string[] ArrayModel = new string[]
         {
@@ -100,8 +102,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     FallenSpawn.HP = WaitingDweller.Key.CurrentHP;
                     DungeonPay.Claim(Home, FallenSpawn);
                     Finder.Logs.AddLog("Found " + FallenSpawn.Purse + " gold on " + FallenSpawn.Name + ".");
+                    if (FallenSpawn.HoldsKey)
+                    {
+                        Floor.KeyCount++;
+                        Finder.Logs.AddLog("Found an iron key on " + FallenSpawn.Name + ": it opens a gate of this floor.");
+                    }
                 }
             }
+        }
+
+        // The creatures that hear someone and can get to them come and look.
+        public void HearNoise(DungeonPlace Place, PlayerCharacter NoiseMaker)
+        {
+            Vector3 NoisePoint = ArenaGround.GetWorldPosition(NoiseMaker);
+            foreach (KeyValuePair<PlayerCharacter, DungeonSpawn> WaitingDweller in DicSpawnByBody)
+            {
+                PlayerCharacter Listener = WaitingDweller.Key;
+                if (WaitingDweller.Value.Kind != DungeonPersonKind.Monster || Listener.CurrentHP <= 0 || Listener.Combat.CombatEncounter != null)
+                {
+                    continue;
+                }
+
+                List<Vector3> ListWay = Place.GetWay(ArenaGround.GetWorldPosition(Listener), NoisePoint);
+                if (ListWay.Count > 0 && GetLength(ListWay) <= HearingDistance)
+                {
+                    CharacterJourney.QueueWalk(Listener, NoiseMaker.Position, NoiseMaker.SharedMapContex.CurrentMapInfo);
+                }
+            }
+        }
+
+        static float GetLength(List<Vector3> ListWay)
+        {
+            float Length = 0f;
+            for (int W = 1; W < ListWay.Count; W++)
+            {
+                Length += Vector3.Distance(ListWay[W - 1], ListWay[W]);
+            }
+
+            return Length;
         }
 
         // Whether the character is a captive who waits here.

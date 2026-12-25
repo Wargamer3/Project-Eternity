@@ -47,6 +47,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Opens the world at StartHour instead of the hour its map begins at.
+        public void StartAt(double StartHour)
+        {
+            Hour = StartHour;
+            Ready = true;
+        }
+
         public void Read(EnvironmentManager Source)
         {
             if (Source == null)

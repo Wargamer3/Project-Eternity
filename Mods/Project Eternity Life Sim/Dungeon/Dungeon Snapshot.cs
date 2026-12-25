@@ -9,11 +9,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // preserves authored/generated layouts across future generator changes.
     public static class DungeonSnapshot
     {
+        const int Format = 5;
+        // The first one with what each room is like.
+        const int RoomKindFormat = 2;
+        // The first one with the theme of the dungeon.
+        const int ThemeFormat = 3;
+        // The first one with the gates and their keys.
+        const int GateFormat = 4;
+        // The first one with the fountains.
+        const int FountainFormat = 5;
+
         public static byte[] Write(DungeonRun Run, bool IncludeOccupants = true)
         {
             using MemoryStream Stream = new MemoryStream();
             using BinaryWriter W = new BinaryWriter(Stream);
-            W.Write(1);
+            W.Write(Format);
+            W.Write(Run.Theme.Name);
             W.Write(Run.GenerationVersion);
             W.Write(Run.Width);
             W.Write(Run.Height);
@@ -114,6 +125,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     W.Write((byte)D.Purpose);
                     W.Write(D.TileStyle);
                     W.Write(D.Elevation);
+                    string KindPath = string.Empty;
+                    if (D.Kind != null)
+                    {
+                        KindPath = D.Kind.RelativePath;
+                    }
+
+                    W.Write(KindPath);
                 }
         
                 W.Write(F.Connections.Count);
@@ -272,6 +290,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     W.Write(P.Y);
                     W.Write(P.Z);
                 }
+
+                WriteLocks(F, W);
+                WriteFountains(F, W);
             }
         
             List<string> ListCharacterId = new List<string>();
@@ -308,11 +329,75 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             W.Flush();
             return Stream.ToArray();
         }
+
+        static void WriteLocks(DungeonFloor Floor, BinaryWriter Writer)
+        {
+            Writer.Write(Floor.KeyCount);
+            Writer.Write(Floor.ListLock.Count);
+            foreach (DungeonLock FloorLock in Floor.ListLock)
+            {
+                FloorLock.Write(Writer);
+            }
+
+            foreach (DungeonObject FloorChest in Floor.Objects)
+            {
+                Writer.Write(FloorChest.HoldsKey);
+            }
+
+            foreach (DungeonSpawn WaitingSpawn in Floor.Spawns)
+            {
+                Writer.Write(WaitingSpawn.HoldsKey);
+            }
+        }
+
+        static void WriteFountains(DungeonFloor Floor, BinaryWriter Writer)
+        {
+            Writer.Write(Floor.ListFountain.Count);
+            foreach (DungeonFountain FloorFountain in Floor.ListFountain)
+            {
+                FloorFountain.Write(Writer);
+            }
+        }
+
+        static void ReadFountains(BinaryReader Reader, DungeonFloor Floor)
+        {
+            int FountainCount = Reader.ReadInt32();
+            for (int F = 0; F < FountainCount; F++)
+            {
+                Floor.ListFountain.Add(new DungeonFountain(Reader));
+            }
+        }
+
+        static void ReadLocks(BinaryReader Reader, DungeonFloor Floor)
+        {
+            Floor.KeyCount = Reader.ReadInt32();
+            int LockCount = Reader.ReadInt32();
+            for (int L = 0; L < LockCount; L++)
+            {
+                Floor.ListLock.Add(new DungeonLock(Reader));
+            }
+
+            foreach (DungeonObject FloorChest in Floor.Objects)
+            {
+                FloorChest.HoldsKey = Reader.ReadBoolean();
+            }
+
+            foreach (DungeonSpawn WaitingSpawn in Floor.Spawns)
+            {
+                WaitingSpawn.HoldsKey = Reader.ReadBoolean();
+            }
+        }
+
         public static void Read(byte[] Data, DungeonRun Run)
         {
             using BinaryReader R = new BinaryReader(new MemoryStream(Data, false));
-            // The snapshot format number Write puts first. There is only one format.
-            R.ReadInt32();
+            int SnapshotFormat = R.ReadInt32();
+            Run.Theme = DungeonTheme.GetFormerTheme(Run.Seed);
+            if (SnapshotFormat >= ThemeFormat)
+            {
+                Run.Theme = DungeonTheme.GetNamedTheme(R.ReadString());
+            }
+
             Run.GenerationVersion = R.ReadInt32();
             Run.Width = R.ReadInt32();
             Run.Height = R.ReadInt32();
@@ -348,12 +433,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
         
+                List<string> ListRoomKindPath = new List<string>();
                 int Rooms = R.ReadInt32();
                 for (int I = 0; I < Rooms; I++)
                 {
                     Rectangle B = new Rectangle(R.ReadInt32(), R.ReadInt32(), R.ReadInt32(), R.ReadInt32());
                     F.Rooms.Add(B);
                     F.RoomDetails.Add(new DungeonRoom { Bounds = B, Purpose = (DungeonPurpose)R.ReadByte(), TileStyle = R.ReadInt32(), Elevation = R.ReadInt32() });
+                    if (SnapshotFormat >= RoomKindFormat)
+                    {
+                        ListRoomKindPath.Add(R.ReadString());
+                    }
                 }
         
                 int Links = R.ReadInt32();
@@ -386,7 +476,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     F.Spawns.Add(S);
                 }
         
+                if (SnapshotFormat >= GateFormat)
+                {
+                    ReadLocks(R, F);
+                }
+
+                if (SnapshotFormat >= FountainFormat)
+                {
+                    ReadFountains(R, F);
+                }
+
                 Run.GiveThemes(F);
+                // A room whose file is gone becomes another one with the same use.
+                for (int K = 0; K < ListRoomKindPath.Count; K++)
+                {
+                    F.RoomDetails[K].Kind = F.RoomDetails[K].Theme.GetNamedRoomKind(ListRoomKindPath[K]);
+                }
+
+                F.ChooseRoomKinds();
                 Run.Floors.Add(F.Index, F);
             }
         

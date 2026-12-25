@@ -32,6 +32,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // False when the Strike can also be made with an unarmed attack.
         public bool NeedsHeldWeapon;
         public Grips Grip;
+        // The only group its weapon can be from when it is a ranged one, for a Strike that can also be a melee one. Empty for any.
+        public string RangedWeaponGroup;
         // The only group its weapon can be from, as Firearm, and the only base weapon it can be, as a staff. Empty for any.
         public string WeaponGroup;
         public string BaseWeaponPath;
@@ -86,6 +88,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public SpellStrikeRules()
         {
             GivenAttackName = string.Empty;
+            RangedWeaponGroup = string.Empty;
             WeaponGroup = string.Empty;
             BaseWeaponPath = string.Empty;
             WeaponNeeded = string.Empty;
@@ -306,6 +309,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAttack.AddRange(Striker.Combat.GetHeldWeapons());
             ListAttack.AddRange(Striker.Combat.GetStanceWeapons());
             ListAttack.AddRange(Striker.UnarmedAttacks.GetWeapons());
+            // The attacks of a companion's body are in its hands, but aren't weapons it holds.
+            foreach (NaturalAttack OwnedAttack in Striker.ListNaturalAttack)
+            {
+                if (!ListAttack.Contains(OwnedAttack.GetWeapon()))
+                {
+                    ListAttack.Add(OwnedAttack.GetWeapon());
+                }
+            }
+
             return ListAttack;
         }
 
@@ -388,6 +400,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            if (RangedWeaponGroup.Length > 0 && StrikeAttack.WeaponType == Weapon.WeaponTypes.Range && StrikeAttack.WeaponGroup.ToString() != RangedWeaponGroup)
+            {
+                return false;
+            }
+
             if (WeaponGroup.Length > 0 && StrikeAttack.WeaponGroup.ToString() != WeaponGroup)
             {
                 return false;
@@ -443,6 +460,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (IsAnyPair)
             {
                 ListPairedWeapon = WeaponGrip.GetHeldPair(Striker);
+            }
+
+            if (ListPairedWeapon.Count == 0 && Striker.Combat.Owner != null && Striker.ListNaturalAttack.Count > 1)
+            {
+                ListPairedWeapon.Add(Striker.ListNaturalAttack[0].GetWeapon());
+                ListPairedWeapon.Add(Striker.ListNaturalAttack[1].GetWeapon());
             }
 
             if (ListPairedWeapon.Count == 0)

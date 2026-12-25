@@ -44,7 +44,17 @@
     <Compile Include="Scene Camera Drag.cs" />
     <Compile Include="Scene Camera Menu.cs" />
     <Compile Include="Scene Camera Outline.cs" />
+    <Compile Include="Scene Film Panel.cs" />
+    <Compile Include="Scene Light Ball.cs" />
+    <Compile Include="Scene Light Color.cs" />
+    <Compile Include="Scene Light Edit.cs" />
+    <Compile Include="Scene Light Panel.cs" />
+    <Compile Include="Scene Light Row.cs" />
     <Compile Include="Scene Line View.cs" />
+    <Compile Include="Scene Ready Film.cs" />
+    <Compile Include="Scene Ready Light.cs" />
+    <Compile Include="Scene Slider Row.cs" />
+    <Compile Include="Scene Face Edit.cs" />
     <Compile Include="Scene Game Body.cs" />
     <Compile Include="Scene Game Link.cs" />
     <Compile Include="Scene Game View.cs" />

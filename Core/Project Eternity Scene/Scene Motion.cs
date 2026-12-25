@@ -480,6 +480,32 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
+        /// The film cues of the scene and of its pages at their story frames, in the order they start.
+        /// </summary>
+        public List<SceneFilmLook> GetOrderedFilmLooks()
+        {
+            List<SceneFilmLook> ListOrderedLook = new List<SceneFilmLook>();
+            foreach (SceneFilmLook SceneLook in Scene.ListFilmLook)
+            {
+                ListOrderedLook.Add(SceneLook.CopyTo(SceneLook.Frame + GetStoryOffset(SceneLook.Frame)));
+            }
+
+            foreach (SceneMotionSegment Segment in ListSegment)
+            {
+                if (Segment.Page != null)
+                {
+                    foreach (SceneFilmLook PageLook in Segment.Timeline.ListFilmLook)
+                    {
+                        ListOrderedLook.Add(PageLook.CopyTo(PageLook.Frame + Segment.StoryStart));
+                    }
+                }
+            }
+
+            ListOrderedLook.Sort(CompareLookFrames);
+            return ListOrderedLook;
+        }
+
+        /// <summary>
         /// The audio cues of the scene and of its pages at their story frames.
         /// </summary>
         public List<SceneAudio> GetStoryAudio()
@@ -549,6 +575,11 @@ namespace ProjectEternity.Core.Scene
         private static int CompareFocusFrames(SceneCameraFocus FirstFocus, SceneCameraFocus SecondFocus)
         {
             return FirstFocus.Frame.CompareTo(SecondFocus.Frame);
+        }
+
+        private static int CompareLookFrames(SceneFilmLook FirstLook, SceneFilmLook SecondLook)
+        {
+            return FirstLook.Frame.CompareTo(SecondLook.Frame);
         }
 
         private static int CompareGradeFrames(SceneColorGrade FirstGrade, SceneColorGrade SecondGrade)

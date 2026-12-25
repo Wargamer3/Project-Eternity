@@ -330,8 +330,10 @@ namespace ProjectEternity.GUI
 
                             //Asign the EditorInfo the the final container node.
                             EditorInfo NewEditor = new EditorInfo(Info);
-                            for (int i = 0; i < ItemSubPaths.Length - 1; i++)
-                                NewEditor.FolderPath += ItemSubPaths[i] + PathSeprator;
+                            for (int S = 0; S <= SubPathIndex; S++)
+                            {
+                                NewEditor.FolderPath += ItemSubPaths[S] + PathSeprator;
+                            }
 
                             NewEditor.IsFolder = true;
 

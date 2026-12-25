@@ -184,9 +184,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The combatants that enter a stance or use an action for free as they roll initiative, and the one that chooses now.
         private readonly List<PlayerCharacter> ListInitiativeChooser;
         private readonly InitiativeActions FreeInitiativeActions;
+        // The companions that just joined the fight: each takes what its body gives it (UseArrivalAction).
+        private readonly InitiativeActions ArrivalActions;
+        private readonly List<PlayerCharacter> ListArrivingCompanion;
         private readonly Queue<AreaDamageStepChoice> PendingAreaDamage;
         // The moves made without their cost that something waits for, as a Stride that is part of a spell or a Step a reaction gives.
         public readonly GrantedMoveQueue GrantedMoves;
+        private readonly EncounterCover Cover;
         private readonly Queue<DefensiveRollChoice> PendingDefensiveRoll;
         private readonly List<EncounterSequence> ListActiveSequence;
         // The swings of the Strikes waiting to reach their targets and the spells waiting to leave the hands, counted down each frame.
@@ -213,6 +217,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Vector3 FollowDisplacement;
         private bool FollowTriggersReactions;
         private EncounterActivity ActiveActivity;
+        private const int CompanionArrivalFeet = 10;
         private readonly Dictionary<PlayerCharacter, MovementReactionState> DicMovementReactionByMover;
         // The last walk each combatant began in real time, which its next decisions may revise while it lasts.
         private readonly Dictionary<PlayerCharacter, FollowPath> DicRealTimeWalkByWalker;
@@ -263,6 +268,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListInitiativeChooser = new List<PlayerCharacter>();
             PendingAreaDamage = new Queue<AreaDamageStepChoice>();
             GrantedMoves = new GrantedMoveQueue(this);
+            Cover = new EncounterCover();
             PendingDefensiveRoll = new Queue<DefensiveRollChoice>();
             ListActiveSequence = new List<EncounterSequence>();
             ListStrikeContact = new List<StrikeContact>();
@@ -294,6 +300,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.RealTime = RealTime;
             Fight = new Skirmish(Relations);
             FreeInitiativeActions = new InitiativeActions(Fight);
+            ArrivalActions = new InitiativeActions(Fight);
+            ListArrivingCompanion = new List<PlayerCharacter>();
             List<PlayerCharacter> ListCombatant = new List<PlayerCharacter>(Participants);
             AddMinionsOfCombatants(ListCombatant);
             int[] ArrayRolls = new int[ListCombatant.Count];
@@ -325,6 +333,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (PlayerCharacter Combatant in ListCombatant)
             {
                 Fight.Awareness.NoteInvisibleArrival(Fight, Combatant);
+                if (Combatant.LivesByMaster())
+                {
+                    ListArrivingCompanion.Add(Combatant);
+                }
             }
 
             Fight.RollInitiative(ArrayRolls);
@@ -1139,11 +1151,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CreatureAction.Scopes Scope = GetActionScope(Character);
             int ActivityAttackCount = GetActivityAttackCount(Character);
             CountActivityAction(Character);
-            EncounterManeuverStart ManeuverStart = new EncounterManeuverStart(this, Character, Capability, Maneuver, Target, ActivityAttackCount);
             // The cast of a spell has a start of its own (EncounterSpellCast).
             if (Maneuver.CastsSpell)
             {
-                Fight.StartSequence(ManeuverStart, Character);
+                Fight.StartSequence(new EncounterManeuverStart(this, Character, Capability, Maneuver, Target, ActivityAttackCount, null), Character);
                 return true;
             }
 
@@ -1154,7 +1165,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AnsweringCreature = null;
             }
 
-            Fight.StartAction(new CreatureAction(Fight, Character, CreatureAction.Kinds.Other, Scope, Capability, AnsweringCreature), ManeuverStart);
+            CreatureAction StartedAction = new CreatureAction(Fight, Character, CreatureAction.Kinds.Other, Scope, Capability, AnsweringCreature);
+            Fight.StartAction(StartedAction, new EncounterManeuverStart(this, Character, Capability, Maneuver, Target, ActivityAttackCount, StartedAction));
             return true;
         }
 
@@ -1379,6 +1391,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // True while the character can still use what its last action offers it for free, as what a rune of its weapon gives after a hit.
         private bool HasUsableFreeAction(PlayerCharacter Character)
         {
+            if (Fight.CanShareActions(Character, 1))
+            {
+                return true;
+            }
+
             foreach (CharacterCapability OwnedCapability in GetCapabilitiesInEncounter(Character))
             {
                 bool IsFree = Character.Combat.IsOfferedForFree(OwnedCapability) || Character.ActiveSpells.IsGrantedForTurn(OwnedCapability);
@@ -1389,6 +1406,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // The companion that joined the fight takes the next thing its body gives it, as a size or an aura, once the one before is over.
+        private void UseArrivalAction()
+        {
+            PlayerCharacter Companion = ListArrivingCompanion[0];
+            List<CastableSpell> ListFreeAction = new List<CastableSpell>();
+            if (Fight.Bodies.Contains(Companion))
+            {
+                ListFreeAction = ArrivalActions.GetActions(Companion);
+            }
+
+            if (ListFreeAction.Count == 0)
+            {
+                ListArrivingCompanion.RemoveAt(0);
+                ArrivalActions.Reset();
+                return;
+            }
+
+            ArrivalActions.Use(ListFreeAction[0]);
         }
 
         private static int GetActivityActionCost(EncounterActivity Activity)
@@ -2635,7 +2672,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public bool CanSustainSpell(PlayerCharacter Character, ActiveSpell SustainedSpell)
         {
-            return CanAct(Character) && Character.Combat.ActionsLeft > 0 && SustainedSpell.CanSustain();
+            return CanAct(Character) && (Character.Combat.ActionsLeft > 0 || Character.Combat.FreeSustainsLeft > 0) && SustainedSpell.CanSustain();
         }
 
         public bool CanDismissSpell(PlayerCharacter Character, ActiveSpell DismissedSpell)
@@ -2659,6 +2696,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // It joins the encounter without a place in the initiative order, as a minion acts on its master's turns.
         public void SummonCreature(PlayerCharacter SpellUser, BestiaryEntry Creature, ActiveSpell SummoningSpell, int RangeFeet)
         {
+            BringCreature(SpellUser, Creature, SummoningSpell, RangeFeet, false);
+        }
+
+        // The likeness of a creature, which only stands there.
+        public void SummonDecoy(PlayerCharacter SpellUser, BestiaryEntry Likeness, ActiveSpell SummoningSpell, int RangeFeet)
+        {
+            BringCreature(SpellUser, Likeness, SummoningSpell, RangeFeet, true);
+        }
+
+        private void BringCreature(PlayerCharacter SpellUser, BestiaryEntry Creature, ActiveSpell SummoningSpell, int RangeFeet, bool IsDecoy)
+        {
             Vector3 SummonPosition;
             if (!Fight.Spells.GetSummonPosition(SpellUser, RangeFeet, out SummonPosition))
             {
@@ -2676,9 +2724,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Summoned.Movement.Body.CanWallRun = true;
             Summoned.AI.SeedBelief();
             Summoned.Init();
+            Summoned.Combat.IsDecoy = IsDecoy;
             Summoned.ActiveSpells.SummoningSpell = SummoningSpell;
             SummoningSpell.ListSummoned.Add(Summoned);
             Fight.Spells.SummonCreature(SpellUser, Summoned, Summoned.Position);
+            AddToFight(Summoned);
+            if (Fight.CanCommandMinion(Summoned))
+            {
+                Fight.CommandMinion(Summoned, 2);
+            }
+        }
+
+        // The minion that just arrived beside its master fights with it.
+        private void AddToFight(PlayerCharacter Summoned)
+        {
             if (!Summoned.AI.HasAnyBehavior())
             {
                 Summoned.AI.InitAI();
@@ -2692,9 +2751,82 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Summoned.AI.TurnBased = true;
             Summoned.Orders.PushShortTerm(Objective);
             DicCombatObjectiveByCharacter.Add(Summoned, Objective);
-            if (Fight.CanCommandMinion(Summoned))
+        }
+
+        // The companion of the character can take the hand now (Skirmish.CanShareActions), while the character is not in the middle of an action.
+        public bool CanShareActions(PlayerCharacter Master, int AddedActions)
+        {
+            return CanAct(Master) && (ActiveActivity == null || ActiveActivity.Character != Master) && Fight.CanShareActions(Master, AddedActions);
+        }
+
+        public bool ShareActions(PlayerCharacter Master, CharacterCapability Command, int AddedActions)
+        {
+            if (!CanShareActions(Master, AddedActions))
             {
-                Fight.CommandMinion(Summoned, 2);
+                Fight.LastResult = "No companion can act with " + Master.Name + " now.";
+                return false;
+            }
+
+            PlayerCharacter Companion = Fight.GetLifeSharer(Master);
+            Fight.Report(new CombatLogLine().AddCombatant(Master).AddText(" used ").AddAction(Command.Name).AddText(" with ").AddCombatant(Companion).AddText("."));
+            Fight.StartSequence(new EncounterSharedActions(Fight, Companion, AddedActions), Master);
+            return true;
+        }
+
+        // True when the character can call its companion of the class now, or send it away.
+        public bool CanCallCompanion(PlayerCharacter Master, CharacterCapability Call, string CompanionClassPath)
+        {
+            return CanAct(Master) && (ActiveActivity == null || ActiveActivity.Character != Master) && Master.Companions.GetCompanionOfClass(CompanionClassPath) != null
+                && Master.Combat.ActionsLeft >= Master.Combat.GetDiscountedActionCost(Call) && !Master.Combat.HasAbilityCooldown(CharacterCompanion.CallCooldownKey)
+                && (!Master.BattleForm.HasForm() || Fight.GetLifeSharer(Master) != null);
+        }
+
+        // The character pays for the call, then its companion appears beside it, or goes away when it was there (EncounterCompanionCall).
+        public bool CallCompanion(PlayerCharacter Master, CharacterCapability Call, string CompanionClassPath, int ArrivalActions, string ArrivalActionPath)
+        {
+            if (!CanCallCompanion(Master, Call, CompanionClassPath))
+            {
+                Fight.LastResult = "No companion to call now.";
+                return false;
+            }
+
+            Master.Combat.SpendEncounterActions(Master.Combat.GetDiscountedActionCost(Call));
+            Fight.Report(new CombatLogLine().AddCombatant(Master).AddText(" used ").AddAction(Call.Name).AddText("."));
+            Fight.StartAction(new CreatureAction(Fight, Master, CreatureAction.Kinds.Other, CreatureAction.Scopes.Whole, Call, null),
+                new EncounterCompanionCall(this, Master.Companions.GetCompanionOfClass(CompanionClassPath), ArrivalActions, ArrivalActionPath));
+            return true;
+        }
+
+        // The companion appears in a free space beside its master, joins the fight, and can act at once.
+        public void BringCompanion(CharacterCompanion Companion, int ArrivalActions, string ArrivalActionPath)
+        {
+            PlayerCharacter Creature = Companion.Creature;
+            PlayerCharacter Master = Creature.Combat.Owner;
+            Vector3 ArrivalPosition;
+            if (!Fight.Spells.GetSummonPosition(Master, CompanionArrivalFeet, out ArrivalPosition))
+            {
+                Fight.ReportOutcome(new CombatLogLine().AddText("There is no free space for ").AddCombatant(Creature).AddText("."));
+                return;
+            }
+
+            if (!Companion.IsInWorld())
+            {
+                Companion.EnterWorld(Master);
+            }
+
+            Creature.Movement.PlaceAt(ArrivalPosition);
+            Fight.Add(Creature);
+            AddToFight(Creature);
+            ListArrivingCompanion.Add(Creature);
+            Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText(" appears beside ").AddCombatant(Master).AddText("."));
+            if (ArrivalActionPath.Length > 0)
+            {
+                new CastableSpell(Creature, new Spell(ArrivalActionPath)).Cast(Fight, (PlayerCharacter)null, 0, RandomHelper.Next(20) + 1);
+            }
+
+            if (ArrivalActions > 0 && Master == Fight.Active && Fight.CommandedMinion == null)
+            {
+                Fight.LendActions(Creature, ArrivalActions, false);
             }
         }
 
@@ -2716,6 +2848,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (SummoningSpell != null && Body.CurrentHP <= 0)
                 {
                     SummoningSpell.SpellUser.ActiveSpells.EndSpell(SummoningSpell);
+                }
+            }
+
+            foreach (PlayerCharacter Body in Fight.Bodies)
+            {
+                if (Body.LivesByMaster() && (Body.CurrentHP <= 0 || IsPastTether(Body)))
+                {
+                    Banish(Body);
                 }
             }
 
@@ -2742,10 +2882,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Summoned.Movement.BodyPhysics.Release(Summoned);
                 }
 
+                if (Summoned.LivesByMaster())
+                {
+                    Summoned.Combat.Owner.Companions.ForgetOrdersOf(Summoned);
+                    Fight.Report(new CombatLogLine().AddCombatant(Summoned).AddText(" goes away."));
+                    continue;
+                }
+
                 Fight.Report(new CombatLogLine().AddCombatant(Summoned).AddText(" is banished."));
             }
 
             ListPendingBanishment.Clear();
+        }
+
+        // True for a companion farther from the master it lives by than its tether reaches.
+        private static bool IsPastTether(PlayerCharacter Companion)
+        {
+            return Companion.Combat.MasterTetherFeet > 0 && CombatFrame.Distance(Companion, Companion.Combat.Owner) > PracticeMath.ToUnits(Companion.Combat.MasterTetherFeet)
+                && !Companion.ActiveSpells.IsUntethered();
         }
 
         // Spends an action to Sustain one of the spells the character cast as it chose to: its zone and its blocks move, and its skills act again (EncounterSustain).
@@ -2765,7 +2919,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            Character.Combat.SpendEncounterActions(1);
+            int SustainCost = 1;
+            if (Character.Combat.FreeSustainsLeft > 0)
+            {
+                --Character.Combat.FreeSustainsLeft;
+                SustainCost = 0;
+            }
+
+            Character.Combat.SpendEncounterActions(SustainCost);
             CreatureAction SustainAction = CreatureAction.CreateConcentration(Character, "Sustain");
             if (SustainedSpell.SustainRules.ChangesOption)
             {
@@ -2976,6 +3137,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Mover.Combat.TookMoveAction = true;
             Mover.Combat.NotePlainMove(IsStride, IsLeap);
             Mover.Combat.MoveActionsStarted++;
+            if (IsLeap && Mover.Combat.JumpsWithoutOpening)
+            {
+                ProvokesReactions = false;
+            }
+
             Mover.Combat.MovesCarefully = !ProvokesReactions && !IsStride && !IsLeap;
             DicMovementReactionByMover.Remove(Mover);
             OpeningReactions = null;
@@ -3045,6 +3211,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicMovementReactionByMover.Remove(Mover);
             Mover.Combat.ActionHistory.UnitsMovedThisRound += State.UnitsMoved;
             CreatureMove FinishedMove = new CreatureMove(Mover, State.Start, FramedPoint.GetPlaceOf(Mover), Mover.Combat.ActionHistory.UnitsMovedThisRound);
+            FinishedMove.IsLeap = State.IsLeap;
+            FinishedMove.IsStep = !State.ProvokesReactions && !State.IsLeap;
             if (State.WatchesOwnEnd)
             {
                 Fight.StartSequence(new EncounterCreatureReactionOffer(Fight, EncounterCreatureReactionOffer.CreatureMoments.FinishesOwnMove, FinishedMove), Mover);
@@ -5516,6 +5684,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             CompanionShelter.MoveCarriedCompanions(Fight);
+            Cover.Update(this);
             Fight.Awareness.ExposeUncovered(Fight);
             FreedWeapons.Update(gameTime.ElapsedGameTime.TotalSeconds);
             LodgedWeapons.Update();
@@ -5615,6 +5784,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (GetInitiativeChooser() != null)
             {
                 ContinueInitiative();
+                return;
+            }
+            if (ListArrivingCompanion.Count > 0)
+            {
+                UseArrivalAction();
                 return;
             }
             if (TurnEndConditionChooser != null)

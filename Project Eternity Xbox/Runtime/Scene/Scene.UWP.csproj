@@ -65,6 +65,30 @@
     <Compile Include="$(RuntimeSource)Scene Stage Picture.cs"><Link>Shared\Scene Stage Picture.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Scene Camera Pose.cs"><Link>Shared\Scene Camera Pose.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cinematic Scene Cues.cs"><Link>Shared\Cinematic Scene Cues.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cinematic World Light.cs"><Link>Shared\Cinematic World Light.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Attachment.cs"><Link>Shared\Scene Attachment.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Button Prompt.cs"><Link>Shared\Scene Button Prompt.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Button Reader.cs"><Link>Shared\Scene Button Reader.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Camera Dissolve.cs"><Link>Shared\Scene Camera Dissolve.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Choice.cs"><Link>Shared\Scene Choice.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Dissolve.cs"><Link>Shared\Scene Dissolve.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Expression Part.cs"><Link>Shared\Scene Expression Part.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Face Pose.cs"><Link>Shared\Scene Face Pose.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Face.cs"><Link>Shared\Scene Face.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Film Filter.cs"><Link>Shared\Scene Film Filter.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Film Look.cs"><Link>Shared\Scene Film Look.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Film.cs"><Link>Shared\Scene Film.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Light State.cs"><Link>Shared\Scene Light State.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Light Timing.cs"><Link>Shared\Scene Light Timing.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Line Speech.cs"><Link>Shared\Scene Line Speech.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Point Light Hour.cs"><Link>Shared\Scene Point Light Hour.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Prompt Display.cs"><Link>Shared\Scene Prompt Display.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Said Page.cs"><Link>Shared\Scene Said Page.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Snapshot.cs"><Link>Shared\Scene Snapshot.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Sound Part.cs"><Link>Shared\Scene Sound Part.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Speech.cs"><Link>Shared\Scene Speech.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Scene Spoken Sound.cs"><Link>Shared\Scene Spoken Sound.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Text Syllable.cs"><Link>Shared\Text Syllable.cs</Link></Compile>
   </ItemGroup>
 
   <ItemGroup>
@@ -88,6 +112,18 @@
     </EmbeddedResource>
     <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Colors.cso">
       <LogicalName>Scene Colors.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Film Keep Bright.cso">
+      <LogicalName>Scene Film Keep Bright.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Film Shrink.cso">
+      <LogicalName>Scene Film Shrink.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Film Grow.cso">
+      <LogicalName>Scene Film Grow.cso</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="$(RuntimeSource)Shaders\Scene Film Combine.cso">
+      <LogicalName>Scene Film Combine.cso</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="..\UwpLibrary.targets" />

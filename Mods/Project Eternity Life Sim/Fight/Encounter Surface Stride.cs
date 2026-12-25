@@ -43,8 +43,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Point.Z = Previous.Z;
                 if (!TraversalSurfaces.GetGround(Character, CombatFrame.ChunksToward(Character, Point), Point, out Vector3 Ground, out bool Temporary, out _))
                 {
-                    return null;
+                    // It walks on thin air to the other side, where the ground is.
+                    if (!Character.Combat.StridesOverAir || S == Segments)
+                    {
+                        return null;
+                    }
+
+                    Ground = Point;
+                    Temporary = true;
                 }
+
                 float SegmentDistance = Vector3.Distance(Previous, Ground);
                 if (Budget.Advance(Previous, Ground, true) < SegmentDistance - .001f || !Character.Movement.Physics.IsTraversalStepClear(Character, Previous, Ground))
                 {
@@ -92,7 +100,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Vector3 Goal = ListPoint[PointIndex];
                 Vector3 OwnerGoal = CombatFrame.PointForCreature(Owner, Goal, Frame);
-                if (!TraversalSurfaces.GetGround(Owner, CombatFrame.ChunksToward(Owner, OwnerGoal), OwnerGoal, out Vector3 Ground, out _, out _) || Math.Abs(Goal.Z - Ground.Z) > 1f)
+                bool HasGround = TraversalSurfaces.GetGround(Owner, CombatFrame.ChunksToward(Owner, OwnerGoal), OwnerGoal, out Vector3 Ground, out _, out _) && Math.Abs(Goal.Z - Ground.Z) <= 1f;
+                if (!HasGround && !Owner.Combat.StridesOverAir)
                 {
                     OnCancel();
                     return false;

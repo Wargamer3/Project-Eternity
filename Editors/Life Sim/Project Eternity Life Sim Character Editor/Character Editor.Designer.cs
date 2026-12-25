@@ -38,6 +38,7 @@
             this.tsmQuotes = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmRelationships = new System.Windows.Forms.ToolStripMenuItem();
             this.progressionToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            this.tsmUniqueTraits = new System.Windows.Forms.ToolStripMenuItem();
             this.inventoryToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmAIProfile = new System.Windows.Forms.ToolStripMenuItem();
             this.tsmSetAIProfile = new System.Windows.Forms.ToolStripMenuItem();
@@ -184,6 +185,7 @@
             this.tsmQuotes,
             this.tsmRelationships,
             this.progressionToolStripMenuItem,
+            this.tsmUniqueTraits,
             this.inventoryToolStripMenuItem,
             this.tsmAIProfile,
             this.tsmStartingCombat});
@@ -227,6 +229,13 @@
             this.progressionToolStripMenuItem.Size = new System.Drawing.Size(81, 20);
             this.progressionToolStripMenuItem.Text = "Progression";
             this.progressionToolStripMenuItem.Click += new System.EventHandler(this.progressionToolStripMenuItem_Click);
+            //
+            // tsmUniqueTraits
+            //
+            this.tsmUniqueTraits.Name = "tsmUniqueTraits";
+            this.tsmUniqueTraits.Size = new System.Drawing.Size(87, 20);
+            this.tsmUniqueTraits.Text = "Unique Traits";
+            this.tsmUniqueTraits.Click += new System.EventHandler(this.tsmUniqueTraits_Click);
             //
             // inventoryToolStripMenuItem
             //
@@ -1119,6 +1128,7 @@
         private System.Windows.Forms.ComboBox cbKeyAttribute;
         private System.Windows.Forms.Label lblKeyAttribute;
         private System.Windows.Forms.ToolStripMenuItem progressionToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem tsmUniqueTraits;
         private System.Windows.Forms.GroupBox gbLanguages;
         private System.Windows.Forms.Button btnRemoveLanguage;
         private System.Windows.Forms.Button btnAddLanguage;

@@ -1,4 +1,3 @@
-using System.IO;
 using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -31,12 +30,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // A subject the character does not have the feat for yet, and is trained in when the feat asks for it, as Assurance does.
+        // A subject the character does not have the feat for yet, that every prerequisite of the feat allows, and is trained in when the feat asks for it, as Assurance does.
         private static bool IsSubjectAvailable(PlayerCharacter FeatOwner, Feat OfferedFeat, string Subject)
         {
             if (FeatOwner.HasFeat(OfferedFeat.RelativePath, Subject))
             {
                 return false;
+            }
+
+            foreach (UnlockRequirementEvaluator ActivePrerequisite in OfferedFeat.ListPrerequisite)
+            {
+                ActivePrerequisite.Init(FeatOwner.SharedMapContex);
+                if (!ActivePrerequisite.AllowsSubject(Subject))
+                {
+                    return false;
+                }
             }
 
             if (!OfferedFeat.SubjectMustBeTrained)
@@ -62,7 +70,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 if (IsSubjectAvailable(FeatOwner, OfferedFeat, Subject))
                 {
-                    SubjectChoice.ListOption.Add(new LevelUpChoiceOption(Subject, Path.GetFileName(Subject)));
+                    SubjectChoice.ListOption.Add(new LevelUpChoiceOption(Subject, Feat.GetSubjectLabel(Subject)));
                 }
             }
 

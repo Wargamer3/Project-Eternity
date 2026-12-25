@@ -73,9 +73,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (ListWeaponTraitPath.Count == 0 || (ListBaseWeaponPath != null && ListBaseWeaponPath.Contains(TrainedWeapon.GetBaseWeaponPath())))
+            if (ListBaseWeaponPath != null && ListBaseWeaponPath.Contains(TrainedWeapon.GetBaseWeaponPath()))
             {
                 return true;
+            }
+
+            if (ListWeaponTraitPath.Count == 0)
+            {
+                return ListBaseWeaponPath == null;
             }
 
             foreach (string WeaponTraitPath in ListWeaponTraitPath)

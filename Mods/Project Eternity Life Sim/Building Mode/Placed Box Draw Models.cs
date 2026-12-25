@@ -349,7 +349,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 GltfModelImportOptions Options = Resources.PlacedModelOptions;
                 if (PreparedModel != null)
                 {
-                    Options = new GltfModelImportOptions { UseRigidLighting = true, UseAuthoredLods = Options.UseAuthoredLods, SkinnedEffectAsset = Options.SkinnedEffectAsset, SharedImages = Options.SharedImages, ColorProcessing = Options.ColorProcessing, PreparedModel = PreparedModel };
+                    Options = new GltfModelImportOptions
+                    {
+                        UseRigidLighting = true,
+                        UseAuthoredLods = Options.UseAuthoredLods,
+                        SkinnedEffectAsset = Options.SkinnedEffectAsset,
+                        SharedImages = Options.SharedImages,
+                        ColorProcessing = Options.ColorProcessing,
+                        PreparedModel = PreparedModel,
+                        LoadNormalMaps = Options.LoadNormalMaps,
+                    };
                 }
                 LifeSimModel Placed = new LifeSimModel(Resources.Device, Resources.Content, ModelPath, Options);
                 Placed.PlayCandleFlames();

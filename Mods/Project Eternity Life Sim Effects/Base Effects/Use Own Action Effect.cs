@@ -50,10 +50,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CanUse;
         }
 
+        // The AI uses a reaction that gives this whenever its trigger is met.
+        public override bool PreviewForAI()
+        {
+            return true;
+        }
+
         protected override string DoExecuteEffect()
         {
+            LifeSimBattleContext BattleContext = Params.BattleContext;
+            PlayerCharacter MomentSelf = BattleContext.Self;
+            PlayerCharacter MomentOpponent = BattleContext.Opponent;
+            StrikeRoll MomentRoll = BattleContext.Roll;
+            Params.SpellCasts.BeginNestedCast();
             CastableSpell OwnAction = CreateAction();
-            OwnAction.Cast(Params.BattleContext.Fight, (PlayerCharacter)null, 0, RandomHelper.Next(20) + 1);
+            OwnAction.Cast(BattleContext.Fight, (PlayerCharacter)null, 0, RandomHelper.Next(20) + 1);
+            Params.SpellCasts.EndNestedCast();
+            BattleContext.Self = MomentSelf;
+            BattleContext.Opponent = MomentOpponent;
+            BattleContext.Roll = MomentRoll;
             return "Uses " + OwnAction.CastSpell.Name;
         }
 

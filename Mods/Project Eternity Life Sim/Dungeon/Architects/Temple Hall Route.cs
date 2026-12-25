@@ -57,10 +57,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int H = 0; H < HeadingCount; H += 2)
             {
                 // It leaves the first room the way it faces, and enters the other one against it.
-                int StartState = GetState(GetDoor(Floor.Rooms[StartRoomId], H), H);
-                ArrayCost[StartState] = 0f;
-                ListReached.Enqueue(StartState, 0f);
-                SetEnd.Add(GetState(GetDoor(Floor.Rooms[EndRoomId], H), (H + HeadingCount / 2) % HeadingCount));
+                foreach (Point StartDoor in GetDoors(StartRoomId, H))
+                {
+                    int StartState = GetState(StartDoor, H);
+                    ArrayCost[StartState] = 0f;
+                    ListReached.Enqueue(StartState, 0f);
+                }
+
+                foreach (Point EndDoor in GetDoors(EndRoomId, H))
+                {
+                    SetEnd.Add(GetState(EndDoor, (H + HeadingCount / 2) % HeadingCount));
+                }
             }
 
             while (ListReached.TryDequeue(out int State, out float Cost))
@@ -124,6 +131,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListCell;
         }
 
+        // The first cells of the pairs outside the room that a hall can leave it by on that side: before each way in of a room drawn by hand.
+        List<Point> GetDoors(int RoomId, int Heading)
+        {
+            List<Point> ListDoor = new List<Point>();
+            if (!Floor.RoomDetails[RoomId].IsDrawn)
+            {
+                ListDoor.Add(GetDoor(Floor.Rooms[RoomId], Heading));
+                return ListDoor;
+            }
+
+            foreach (DungeonWayIn WayIn in Floor.RoomDetails[RoomId].ListWayIn)
+            {
+                if (WayIn.Outward == ArrayStep[Heading])
+                {
+                    ListDoor.Add(WayIn.GetHallEnd());
+                }
+            }
+
+            return ListDoor;
+        }
+
         // The first cell of the pair outside the room, in the middle of the side it leaves by.
         static Point GetDoor(Rectangle Room, int Heading)
         {
@@ -180,6 +208,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         float GetCellCost(DungeonCell Cell)
         {
             if (Cell.X < EdgeCells || Cell.Y < EdgeCells || Cell.X >= Floor.Width - EdgeCells || Cell.Y >= Floor.Height - EdgeCells)
+            {
+                return -1f;
+            }
+
+            if (Floor.SetKeptCell.Contains(Cell))
             {
                 return -1f;
             }

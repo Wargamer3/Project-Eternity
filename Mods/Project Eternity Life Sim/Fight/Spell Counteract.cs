@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool FollowsSneakAttack;
         // Added to the rank of the spell for its counteract rank, such as a spell that counteracts as a spell 1 rank lower.
         public int RankOffset;
+        // The check is rolled twice, and the better result counts.
+        public bool RollsTwice;
 
         public SpellCounteract()
         {
@@ -48,6 +50,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListConditionName.Clear();
             ListTraitPath.Clear();
             RankOffset = 0;
+            RollsTwice = false;
         }
     }
 }

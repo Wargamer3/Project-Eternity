@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The AI profile a companion lives by in the world: it follows its master and fights beside it.
         public const string AIProfilePath = "Companion";
         public const string FollowMasterGoal = "Follow Master";
+        // While it is on, the companion can't be called in a fight, as after it was sent away in haste.
+        public const string CallCooldownKey = "Call Companion";
         private const float BesideMasterFeet = 5f;
 
         public readonly string CompanionName;
@@ -121,10 +123,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // Not Init: a companion has no life of its own to plan, only its statistics.
             Creature.Level = Master.Level;
             Creature.UpdateStats();
-            if (IsNewCreature)
+            if (IsNewCreature && !Creature.LivesByMaster())
             {
                 Creature.CurrentHP = Creature.MaxHP;
-                EquipNaturalAttacks();
+            }
+
+            EquipNaturalAttacks();
+            // Afterwards it prepares them with its master, each day.
+            if (IsNewCreature)
+            {
+                Creature.Combat.PrepareSpellSlots();
             }
         }
 
@@ -150,11 +158,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Creature.Movement.ResidentChunk != null;
         }
 
+        // A companion that lives by its master's life is there while the master stands, except in a fight, where it only comes and goes when it is called or falls.
+        public bool CanStandBeside(PlayerCharacter Master)
+        {
+            if (!Creature.LivesByMaster())
+            {
+                return true;
+            }
+
+            if (Master.Combat.CombatEncounter != null)
+            {
+                return IsInWorld();
+            }
+
+            return Master.CurrentHP > 0;
+        }
+
         // Places the creature beside its master, in the chunk the master stands in, and gives it the standing order to follow the master.
         public void EnterWorld(PlayerCharacter Master)
         {
             MapInfo MasterChunk = Master.Movement.ResidentChunk;
             Creature.SharedMapContex.RootMapContainer = Master.SharedMapContex.RootMapContainer;
+            Creature.Combat.Side = Master.Combat.Side;
             MasterChunk.Adopt(Creature);
 
             Vector3 BesideMaster = Master.Position + new Vector3(PracticeMath.ToUnits(BesideMasterFeet), 0f, 0f);
@@ -191,12 +216,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Takes the creature out of the world with its orders, such as when the master leaves the world or makes another companion active.
         public void LeaveWorld()
         {
+            ForgetOrders();
+            Creature.Movement.ResidentChunk.Drop(Creature);
+        }
+
+        public void ForgetOrders()
+        {
             while (Creature.Orders.TopObjective() != null)
             {
                 Creature.Orders.PopTopObjective();
             }
-
-            Creature.Movement.ResidentChunk.Drop(Creature);
         }
 
         // The creature's own choices, offered to the master under the companion's name.

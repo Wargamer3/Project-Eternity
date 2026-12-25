@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int HeavyLineSpacing = 8;
         const int StepStripeCount = 3;
         const float WallLineShare = 0.2f;
+        const float GateLineShare = 0.3f;
 
         static readonly Color RockColor = new Color(21, 26, 30);
         static readonly Color EdgeColor = new Color(14, 18, 21);
@@ -23,6 +24,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static readonly Color HeavyRockGridColor = Color.White * 0.11f;
         static readonly Color HallColor = new Color(92, 98, 104);
         static readonly Color WallColor = new Color(232, 236, 230);
+        static readonly Color GateColor = new Color(150, 176, 206);
+        static readonly Color KeyColor = new Color(250, 214, 90);
+        static readonly Color BasinColor = new Color(206, 212, 216);
+        static readonly Color WaterColor = new Color(70, 200, 236);
 
         // In pixels.
         readonly int CellSize;
@@ -75,7 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int RoomId = Drawn.GetRoomId(Cell);
             if (RoomId >= 0)
             {
-                GroundColor = Drawn.ListRoomTheme[RoomId].SheetColor;
+                GroundColor = Drawn.ListRoom[RoomId].Theme.SheetColor;
             }
 
             Rectangle Bounds = GetBounds(Cell);
@@ -137,6 +142,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Each one across its hall, on the side it closes off.
+        public void DrawGates(CustomSpriteBatch g, List<DungeonGate> ListGate)
+        {
+            float Thickness = Math.Max(2f, CellSize * GateLineShare);
+            foreach (DungeonGate HungGate in ListGate)
+            {
+                Vector2 Outward = DungeonSides.GetOutward(HungGate.ClosedSide).ToVector2();
+                Vector2 Along = DungeonGate.GetAlong(HungGate.ClosedSide).ToVector2();
+                Vector2 Middle = Corner.ToVector2() + (HungGate.GetMiddle() / DungeonKit.CellSize + Outward * 0.5f) * CellSize;
+                Vector2 Size = Along * HungGate.CellCount * CellSize + new Vector2(MathF.Abs(Outward.X), MathF.Abs(Outward.Y)) * Thickness;
+                g.Draw(GameScreen.sprPixel, Middle, null, GateColor, 0f, new Vector2(0.5f), Size, SpriteEffects.None, 0f);
+            }
+        }
+
         // The walls the way they will stand, rounded and slanted.
         public void DrawWalls(CustomSpriteBatch g, List<DungeonWallRun> ListWall)
         {
@@ -189,6 +208,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     DrawPerson(g, Bounds, 0.3f, Color.Cyan);
                     DrawMarkPart(g, Bounds, 0.05f, 0.05f, 0.12f, 0.9f, Color.Cyan);
                     DrawMarkPart(g, Bounds, 0.83f, 0.05f, 0.12f, 0.9f, Color.Cyan);
+                    break;
+
+                case DungeonDrawnMark.Kinds.Gate:
+                    DrawMarkPart(g, Bounds, 0.12f, 0.1f, 0.12f, 0.8f, GateColor);
+                    DrawMarkPart(g, Bounds, 0.44f, 0.1f, 0.12f, 0.8f, GateColor);
+                    DrawMarkPart(g, Bounds, 0.76f, 0.1f, 0.12f, 0.8f, GateColor);
+                    DrawMarkPart(g, Bounds, 0.05f, 0.25f, 0.9f, 0.12f, GateColor);
+                    DrawMarkPart(g, Bounds, 0.05f, 0.6f, 0.9f, 0.12f, GateColor);
+                    break;
+
+                case DungeonDrawnMark.Kinds.Key:
+                    DrawMarkPart(g, Bounds, 0.05f, 0.3f, 0.35f, 0.4f, KeyColor);
+                    DrawMarkPart(g, Bounds, 0.4f, 0.43f, 0.55f, 0.14f, KeyColor);
+                    DrawMarkPart(g, Bounds, 0.62f, 0.57f, 0.1f, 0.18f, KeyColor);
+                    DrawMarkPart(g, Bounds, 0.83f, 0.57f, 0.12f, 0.22f, KeyColor);
+                    break;
+
+                case DungeonDrawnMark.Kinds.Fountain:
+                    DrawMarkPart(g, Bounds, 0.05f, 0.6f, 0.9f, 0.32f, BasinColor);
+                    DrawMarkPart(g, Bounds, 0.17f, 0.6f, 0.66f, 0.18f, WaterColor);
+                    DrawMarkPart(g, Bounds, 0.42f, 0.08f, 0.16f, 0.52f, WaterColor);
+                    DrawMarkPart(g, Bounds, 0.22f, 0.2f, 0.12f, 0.24f, WaterColor);
+                    DrawMarkPart(g, Bounds, 0.66f, 0.2f, 0.12f, 0.24f, WaterColor);
                     break;
 
                 default:

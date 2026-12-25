@@ -29,6 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int DifficultyClass;
         // The DC an effect of the spell gave it, which holds at every moment of the spell. Null for a spell with the DC of its user.
         public FixedDifficulty FixedDifficulty;
+        // The spellcasting of its user an action takes its DC from. Empty for its class DC.
+        public string DifficultySourceName;
         // The option chosen when the spell was cast, such as a damage type. Empty for a spell without options.
         // Sustaining the spell with another one can replace it (SpellSustainRules.ListKeptChoice).
         public string Choice;
@@ -151,6 +153,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Dictionary<PlayerCharacter, StrikeDegree> DicSaveDegreeByCreature;
         // The marks the spell keeps on creatures for its own skills to read, as one that its flash can't blind again this turn.
         private readonly List<CreatureMark> ListMark;
+        // The marks a success of the cast would keep on its target, written by the AI that weighs it.
+        public readonly List<string> ListAIExpectedMark;
         // The spell user can Dismiss the spell, ending it.
         public bool CanBeDismissed;
         // The spell summons a creature, and the creatures it summoned. They are banished when it ends.
@@ -244,6 +248,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The spell user's companion that rides on the creature the spell affects while it lasts, sheltering it, and where that creature stood when last seen,
         // which the companion follows. Null for a spell without one.
         public PlayerCharacter CarriedCompanion;
+        // The creatures it affects are no bigger than its size (Size).
+        public bool ShrinksSize;
+        // The companion it affects can go as far as it wants from its master.
+        public bool FreesFromTether;
         public PlayerCharacter Carrier;
         public Vector3 CarrierPosition;
         // The chunk whose frame that position is in.
@@ -311,6 +319,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<FallenWeapon> ListFallenWeapon;
         // The spell ends once its user falls unconscious, as fire it ate (CharacterActiveSpells.EndSpellsOnUnconscious).
         public bool EndsWhenUserUnconscious;
+        // Damage that takes the last temporary Hit Points of its user ends it.
+        public bool EndsWithoutTemporaryHitPoints;
         // The spell ends with the fight, even with time left, as a rage.
         public bool EndsWithFight;
         // The spell ends once the last cast of this other one by its user does, as what a creature does only in its rage. Empty for none.
@@ -344,6 +354,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EnchantedWeapon = SourceCastableSpell.ChosenWeapon;
             Choice = SourceCastableSpell.Choice;
             LastChoice = Choice;
+            DifficultySourceName = string.Empty;
             SustainRules = new SpellSustainRules();
             Amped = SourceCastableSpell.Amped;
             Naming = SourceCastableSpell.Naming;
@@ -391,6 +402,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAnchored = new List<PlayerCharacter>();
             DicSaveDegreeByCreature = new Dictionary<PlayerCharacter, StrikeDegree>();
             ListMark = new List<CreatureMark>();
+            ListAIExpectedMark = new List<string>();
             ListGrantedFeat = new List<Feat>();
             AttackSource = string.Empty;
             GrantedSpellPath = string.Empty;

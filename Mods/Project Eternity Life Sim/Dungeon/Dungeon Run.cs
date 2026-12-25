@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public string Drop;
         public bool Paid;
         public bool Freed;
+        // Whether it carries a key of the floor.
+        public bool HoldsKey;
         public LifeSkill Trade;
         public PlayerCharacter Body;
     }
@@ -27,6 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public int GenerationVersion = DungeonGenerator.Version;
         internal Guid EntranceId;
+        // What every generated floor is like. Each room of a drawn one has its own.
+        public DungeonTheme Theme;
         public int Seed = 1;
         readonly Dictionary<int, PreparedFloor> Prepared;
         const int GeneratedFloorCount = 8;
@@ -48,6 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Dictionary<string, float> Lift;
         sealed class PreparedFloor
         {
+            public DungeonTheme Theme;
             public int Seed, Width, Height, Count, Version, X, Y;
             public System.Threading.Tasks.Task<DungeonFloor> Job;
         }
@@ -88,8 +93,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 LinkY = Below.DownY;
             }
 
-            if (Prepared.TryGetValue(Index, out PreparedFloor Pending) && Pending.Seed == Seed && Pending.Width == Width && Pending.Height == Height && Pending.Count == FloorCount
-                && Pending.Version == GenerationVersion && Pending.X == LinkX && Pending.Y == LinkY)
+            if (Prepared.TryGetValue(Index, out PreparedFloor Pending) && Pending.Theme == Theme && Pending.Seed == Seed && Pending.Width == Width && Pending.Height == Height
+                && Pending.Count == FloorCount && Pending.Version == GenerationVersion && Pending.X == LinkX && Pending.Y == LinkY)
             {
                 Prepared.Remove(Index); Floor = Pending.Job.GetAwaiter().GetResult();
             }
@@ -102,12 +107,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    Floor = DungeonGenerator.Build(Seed, Index, FloorCount, Width, Height, LinkX, LinkY);
+                    Floor = DungeonGenerator.Build(Theme, Seed, Index, FloorCount, Width, Height, LinkX, LinkY);
                 }
             }
             Floor.EntranceId = EntranceId;
             GiveThemes(Floor);
+            Floor.ChooseRoomKinds();
             DungeonDress.Fill(Floor, Seed + Index * 13, Wing);
+            if (GenerationVersion != 0)
+            {
+                new DungeonFountainRooms(Floor, Floor.VisualSeed).SetFountains();
+                new DungeonLocksmith(Floor, Floor.VisualSeed).Close();
+            }
+
             Floors[Index] = Floor;
             PrepareNext(Floor);
             return Floor;
@@ -122,9 +134,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         
             PreparedFloor P = new PreparedFloor
-            { Seed = Seed, Width = Width, Height = Height, Count = FloorCount, Version = GenerationVersion, X = Floor.DownX, Y = Floor.DownY };
+            { Theme = Theme, Seed = Seed, Width = Width, Height = Height, Count = FloorCount, Version = GenerationVersion, X = Floor.DownX, Y = Floor.DownY };
             // Worker owns only a CPU layout snapshot. Characters, loot and GPU resources stay on the main thread.
-            P.Job = System.Threading.Tasks.Task.Run(() => DungeonGenerator.Build(P.Seed, Next, P.Count, P.Width, P.Height, P.X, P.Y));
+            P.Job = System.Threading.Tasks.Task.Run(() => DungeonGenerator.Build(P.Theme, P.Seed, Next, P.Count, P.Width, P.Height, P.X, P.Y));
             Prepared[Next] = P;
         }
 
@@ -149,15 +161,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Awake;
         }
 
-        // Each room is built like the seed says, or like it was drawn.
+        // Each room is built like the whole dungeon, or like it was drawn.
         public void GiveThemes(DungeonFloor Floor)
         {
             for (int R = 0; R < Floor.RoomDetails.Count; R++)
             {
-                Floor.RoomDetails[R].Theme = DungeonTheme.GetTheme(Seed);
+                Floor.RoomDetails[R].Theme = Theme;
                 if (Drawing != null)
                 {
-                    Floor.RoomDetails[R].Theme = Drawing.ListFloor[Floor.Index].ListRoomTheme[R];
+                    Floor.RoomDetails[R].Theme = Drawing.ListFloor[Floor.Index].ListRoom[R].Theme;
                 }
             }
         }
@@ -182,22 +194,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The seed says what the dungeon is like, and with it how large its floors are.
+        // The seed says what the dungeon is like.
         public void ChooseLayout(int NewSeed)
         {
-            Seed = NewSeed;
-            DungeonArchitect Architect = DungeonTheme.GetTheme(NewSeed).Architect;
-            Width = Architect.FloorWidth;
-            Height = Architect.FloorHeight;
+            ChooseLayout(DungeonTheme.GetTheme(NewSeed), NewSeed);
         }
 
-        internal void Regenerate(int NewSeed)
+        // The theme says how large the floors are.
+        public void ChooseLayout(DungeonTheme NewTheme, int NewSeed)
+        {
+            Theme = NewTheme;
+            Seed = NewSeed;
+            Width = Theme.Architect.FloorWidth;
+            Height = Theme.Architect.FloorHeight;
+        }
+
+        internal void Regenerate(DungeonTheme NewTheme, int NewSeed)
         {
             List<string> ListOccupants = new List<string>(FloorOf.Keys);
             ReleaseCharacters();
             Prepared.Clear();
             Floors.Clear();
-            ChooseLayout(NewSeed);
+            ChooseLayout(NewTheme, NewSeed);
             GenerationVersion = DungeonGenerator.Version;
             DungeonFloor Entrance = Visit(0);
             foreach (string Id in ListOccupants)

@@ -15,6 +15,15 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         private const float StoneSkyBlock = 0.3f;
         // The castle and its cliff are seen from all over the city, much farther than a Life Sim town.
         private const int FarTextureSize = 512;
+        // The woods are seen from the ground and from the castle, where each tree has to stand on its own.
+        private const float FarRoofStart = 40000f;
+        private const float FarRoofEnd = 52000f;
+        // The sun stands low enough in the morning for the walls and the houses to cast long shadows. At noon the city looks flat.
+        private const double ArrivalHour = 10.25d;
+        // The cape of a sorcerer streams behind them at a run and hangs again when they stop.
+        private const float CapeAirDrag = 2f;
+        // Past this distance from the sorcerer, the camera of a scene shows a place whose sounds they do not hear.
+        private const float HearingDistance = 640f;
 
         private readonly Sorcerer PlayedSorcerer;
         // What the player chose for Life Sim, given back when they leave.
@@ -28,11 +37,16 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             HadBakedLight = PictureOptions.BakedLight;
             PictureOptions.BakedLight = false;
             TownTexture.Size = FarTextureSize;
+            ForestCanopy.RoofStart = FarRoofStart;
+            ForestCanopy.RoofEnd = FarRoofEnd;
+            // The camera follows close behind the sorcerer, so nothing has to leave its way.
+            HidesViewBlockers = false;
         }
 
         // Puts the sorcerer in the world where they were last saved, or at the start of the world when they never were.
         public void EnterSorcerer()
         {
+            Clock.StartAt(ArrivalHour);
             PlayerOverseer SorcererPlayer = ListLocalPlayer[0];
             CharacterSave LastBody = null;
             foreach (CharacterSave SavedBody in CharacterSave.GetCharacters(CharacterSave.GetWorldName(WorldStream.Slot)))
@@ -61,13 +75,19 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             PlayedSorcerer.Body = SorcererPlayer.Session.Controlled;
             PlayedSorcerer.Body.CharacterSaveId = PlayedSorcerer.BodySaveId;
             PlayingSorcerers.Add(PlayedSorcerer);
-            LifeSimRenderResources.Get(GraphicsDevice).Shadows.SkyBlock = StoneSkyBlock;
+            LifeSimRenderResources RenderResources = LifeSimRenderResources.Get(GraphicsDevice);
+            RenderResources.Shadows.SkyBlock = StoneSkyBlock;
+            // The city is seen whole from the castle and in the scenes that fly over it.
+            RenderResources.Shadows.CoversCity = true;
+            RenderResources.ReadPlacedNormalMaps(true);
             if (LastBody == null)
             {
                 FaceNearestBoard();
                 // The camera stood behind the body as it was when they took control of it.
                 SorcererPlayer.ActionHolder.Remove(SorcererPlayer.ActionHolder.Last());
                 SorcererPlayer.ControlCharacter(PlayedSorcerer.Body);
+                // The town files the body as soon as it stands there. Without its own save, a game closed during the introduction would find it twice.
+                SorcererPlayer.UpdateCharacterSave(true, false);
             }
         }
 
@@ -96,6 +116,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
         public override void Update(GameTime gameTime)
         {
+            Vector3 BodyPosition = ArenaGround.GetWorldPosition(PlayedSorcerer.Body);
+            Ambience.Silent = Vector3.Distance(new Vector3(BodyPosition.X, BodyPosition.Z, BodyPosition.Y), ViewedFrom) > HearingDistance;
+            if (PlayedSorcerer.Body.Animation.BodySprings != null)
+            {
+                PlayedSorcerer.Body.Animation.BodySprings.AirDrag = CapeAirDrag;
+            }
+
             base.Update(gameTime);
             if (PlayedSorcerer.HasReadyMatch())
             {
@@ -110,7 +137,12 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
             PlayingSorcerers.Remove(PlayedSorcerer);
             PictureOptions.BakedLight = HadBakedLight;
             TownTexture.Size = TownTexture.DefaultSize;
-            LifeSimRenderResources.Get(GraphicsDevice).Shadows.SkyBlock = CharacterShadow.DefaultSkyBlock;
+            ForestCanopy.RoofStart = ForestCanopy.DefaultRoofStart;
+            ForestCanopy.RoofEnd = ForestCanopy.DefaultRoofEnd;
+            LifeSimRenderResources RenderResources = LifeSimRenderResources.Get(GraphicsDevice);
+            RenderResources.Shadows.SkyBlock = CharacterShadow.DefaultSkyBlock;
+            RenderResources.Shadows.CoversCity = false;
+            RenderResources.ReadPlacedNormalMaps(false);
             base.Unload();
         }
     }

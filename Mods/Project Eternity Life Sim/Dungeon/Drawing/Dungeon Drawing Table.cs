@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<DungeonIssueGroup> ListIssueGroup;
         // The walls the way they will stand. None while people can't walk all over the floor.
         public readonly List<DungeonWallRun> ListWall;
+        public readonly List<DungeonGate> ListGate;
         // The floors with something left to mend.
         public readonly List<int> ListUnfinishedFloor;
         // Those of the floors of the version on the table: the ones that stay the same are looked at once.
@@ -22,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         int VersionIndex;
         // The floor on the table. ShowFloor changes it.
         public int FloorIndex;
+        // What came of the last room to keep, until the next stroke.
+        public string Message;
 
         public DungeonDrawingTable(DungeonRun Run)
         {
@@ -29,10 +32,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Pen = new DungeonPen();
             ListIssueGroup = new List<DungeonIssueGroup>();
             ListWall = new List<DungeonWallRun>();
+            ListGate = new List<DungeonGate>();
             ListUnfinishedFloor = new List<int>();
             DicSurveyByFloor = new Dictionary<DungeonDrawnFloor, DungeonDrawnSurvey>();
             ListVersion = new List<DungeonDrawing>();
             ListVersion.Add(Run.Drawing);
+            Message = string.Empty;
             SurveyFloors();
             FindIssues();
         }
@@ -57,6 +62,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ReplaceFloor(DrawnFloor);
             }
+        }
+
+        // Writes the room to a file of its own, for this dungeon and all the others. The room of the sheet becomes one of that kind.
+        public void KeepRoom(int RoomId, string Name)
+        {
+            DungeonDrawnRoom SourceRoom = GetFloor().ListRoom[RoomId];
+            DungeonRoomKeeper Keeper = new DungeonRoomKeeper(SourceRoom, DungeonRoomDrawing.CutOut(GetFloor(), RoomId));
+            Message = Keeper.FindIssue(Name);
+            if (Message.Length > 0)
+            {
+                return;
+            }
+
+            DungeonRoomKind KeptKind = Keeper.Keep(Name);
+            DungeonDrawnFloor DrawnFloor = new DungeonDrawnFloor(GetFloor());
+            DrawnFloor.ListRoom[RoomId] = new DungeonDrawnRoom(SourceRoom.Theme, KeptKind);
+            ReplaceFloor(DrawnFloor);
+            Message = Keeper.GetResult(KeptKind);
         }
 
         public void ClearFloor()
@@ -173,6 +196,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListIssueGroup.Clear();
             ListWall.Clear();
+            ListGate.Clear();
             ListUnfinishedFloor.Clear();
             for (int F = 0; F < Run.Drawing.ListFloor.Count; F++)
             {
@@ -189,6 +213,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ListWall.AddRange(DicSurveyByFloor[GetFloor()].ListWall);
+            ListGate.AddRange(DicSurveyByFloor[GetFloor()].ListGate);
         }
     }
 }
