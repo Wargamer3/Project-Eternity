@@ -45,7 +45,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             long DuplicateValue = 0;
             foreach (Card DuplicateCard in GetDuplicateCards(SpellContext.Target, SpellContext.CastingCard))
             {
-                DuplicateValue += SpellBoardValue.GetCardValueForAI(DuplicateCard);
+                if (!SpellBoardValue.IsUnknownToAI(DuplicateCard, SpellContext.Target, SpellContext.SpellUser))
+                {
+                    DuplicateValue += SpellBoardValue.GetCardValueForAI(DuplicateCard);
+                }
             }
 
             Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, -DuplicateValue));

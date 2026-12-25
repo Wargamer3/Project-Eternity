@@ -29,12 +29,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (!StanceAction.IsWasted)
             {
-                StanceUser.Combat.EnterStance(StanceUser.Combat.GetKnownStance(StanceCapability), StanceCapability.RelativePath);
+                CombatStance EnteredStance = StanceUser.Combat.GetKnownStance(StanceCapability);
+                StanceUser.Combat.EnterStance(EnteredStance, StanceCapability.RelativePath);
                 Encounter.Fight.Report(new CombatLogLine().AddCombatant(StanceUser).AddText(" enters ").AddAction(StanceCapability.Name).AddText("."));
+                ApplySheets(EnteredStance);
             }
 
             Encounter.ActivateStanceUseSkills(StanceUser, StanceCapability);
             IsComplete = true;
+        }
+
+        // The sheet of the stance, or those of the stances it fuses.
+        private void ApplySheets(CombatStance EnteredStance)
+        {
+            if (EnteredStance.ListComponent == null)
+            {
+                ApplySheet(EnteredStance);
+                return;
+            }
+
+            foreach (CharacterCapability FusedCapability in EnteredStance.ListComponent)
+            {
+                ApplySheet(StanceUser.Combat.GetKnownStance(FusedCapability));
+            }
+        }
+
+        private void ApplySheet(CombatStance GivingStance)
+        {
+            if (GivingStance.StanceSpell != null && GivingStance.StanceSpell.CastSpell.IsAction())
+            {
+                GivingStance.StanceSpell.ApplyStance(Encounter.Fight);
+            }
         }
     }
 }

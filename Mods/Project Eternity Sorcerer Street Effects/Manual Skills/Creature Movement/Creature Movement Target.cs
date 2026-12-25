@@ -168,7 +168,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CreatureOwnerSpellContext.Target = SourceTerritory.PlayerOwner;
             CreatureOwnerSpellContext.Terrain = SourceTerritory;
             CreatureOwnerSpellContext.SecondaryTerrain = null;
-            if (!MapSpellCast.AllowsTerrainSpell(Spell, SourceTerritory, TargetSpellContext.SpellType, true) || !MapSpellCast.MeetsSpellRequirements(Map, Spell, CreatureOwnerSpellContext))
+            if (!MapSpellCast.AllowsTerrainSpell(Map, Spell, SourceTerritory, TargetSpellContext.SpellType, true) || !MapSpellCast.MeetsSpellRequirements(Map, Spell, CreatureOwnerSpellContext))
             {
                 return false;
             }
@@ -194,7 +194,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                if (DestinationTerritory.DefendingCreature != null && !DestinationTerritory.CanBeInvadedBy(CreatureOwner))
+                if (DestinationTerritory.DefendingCreature != null && !DestinationTerritory.CanBeInvadedBy(Map, CreatureOwner))
                 {
                     continue;
                 }
@@ -204,7 +204,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                if (MapSpellCast.AllowsTerrainSpell(Spell, DestinationTerritory, SpellType, true))
+                if (MapSpellCast.AllowsTerrainSpell(Map, Spell, DestinationTerritory, SpellType, true))
                 {
                     ListDestinationTerritory.Add(DestinationTerritory);
                 }
@@ -216,7 +216,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
-            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, TargetSpellContext.HandSpell);
+            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, TargetSpellContext);
             List<Card> ListDiscardedCard = new List<Card>(DiscardCost);
             if (DiscardCost == 0)
             {

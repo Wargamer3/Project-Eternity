@@ -24,14 +24,25 @@ namespace ProjectEternity.Core.Scene
         {
             DicCameraPositionTrackByCamera = CreateVectorTracks(Scene.ListCameraPosition);
             DicCameraTargetTrackByCamera = CreateVectorTracks(Scene.ListCameraTarget);
-            DicPositionTrackByObject = CreateVectorTracks(Scene.ListPosition);
-            DicScaleTrackByObject = CreateVectorTracks(Scene.ListScale);
+            // The keys of the attachments come last: they place the object whatever else is on their frame.
+            List<SceneVectorKey> ListPositionKey = new List<SceneVectorKey>(Scene.ListPosition);
+            List<SceneVectorKey> ListScaleKey = new List<SceneVectorKey>(Scene.ListScale);
+            List<SceneRotation> ListRotationKey = new List<SceneRotation>(Scene.ListRotation);
+            foreach (SceneAttachment Attachment in Scene.ListAttachment)
+            {
+                ListPositionKey.Add(Attachment.GetPositionKey());
+                ListScaleKey.Add(Attachment.GetScaleKey());
+                ListRotationKey.Add(Attachment.GetRotationKey());
+            }
+
+            DicPositionTrackByObject = CreateVectorTracks(ListPositionKey);
+            DicScaleTrackByObject = CreateVectorTracks(ListScaleKey);
 
             DicFieldOfViewTrackByCamera = CreateCameraValueTracks(new List<SceneCameraValueKey>(Scene.ListCameraLens));
             DicRollTrackByCamera = CreateCameraValueTracks(new List<SceneCameraValueKey>(Scene.ListCameraRoll));
 
             Dictionary<string, List<SceneRotation>> DicRotationKeyByObject = new Dictionary<string, List<SceneRotation>>();
-            foreach (SceneRotation RotationKey in Scene.ListRotation)
+            foreach (SceneRotation RotationKey in ListRotationKey)
             {
                 List<SceneRotation> ListObjectKey;
                 if (!DicRotationKeyByObject.TryGetValue(RotationKey.ObjectName, out ListObjectKey))

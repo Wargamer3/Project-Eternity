@@ -5,7 +5,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// What a spell or an action leaves its user with once everything it did is over, as a last blow that spends a rage: the lasting spells that end, the conditions it
-    /// gets, and the end of its turn.
+    /// gets, the actions it saves on its next one, and the end of its turn.
     /// </summary>
     public sealed class SpellUserAftermath
     {
@@ -13,11 +13,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly List<RollCondition> ListCondition;
         // It has no action left for its turn.
         public bool EndsTurn;
+        // The next capability it uses that has all these traits costs that many fewer actions.
+        public readonly List<string> ListDiscountedTraitPath;
+        public int DiscountedActions;
 
         public SpellUserAftermath()
         {
             ListEndedSpellPath = new List<string>();
             ListCondition = new List<RollCondition>();
+            ListDiscountedTraitPath = new List<string>();
         }
 
         public void Clear()
@@ -25,6 +29,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListEndedSpellPath.Clear();
             ListCondition.Clear();
             EndsTurn = false;
+            ListDiscountedTraitPath.Clear();
+            DiscountedActions = 0;
         }
 
         public void Apply(PlayerCharacter SpellUser)
@@ -32,6 +38,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (EndsTurn)
             {
                 SpellUser.Combat.LoseRemainingActions();
+            }
+
+            if (DiscountedActions > 0)
+            {
+                SpellUser.Combat.PrepareCapabilityActionDiscount(ListDiscountedTraitPath, DiscountedActions);
             }
 
             foreach (RollCondition LeftCondition in ListCondition)

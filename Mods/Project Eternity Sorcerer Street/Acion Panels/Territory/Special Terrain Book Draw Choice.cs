@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
 using ProjectEternity.Core.Online;
@@ -238,7 +239,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
 
                 float CardY = Constants.Height * 260f / 720;
-                Card.DrawCardMiniatureCentered(g, RevealedCard.sprCard, MenuHelper.sprCardBack, Color.White, Constants.Width / 2f, CardY, Scale.X, Scale.Y, Scale.X > 0f);
+                Texture2D sprRevealedCard = HandCardDisplay.GetImage(Map, RevealedCard, ActivePlayer, ActivePlayer);
+                Card.DrawCardMiniatureCentered(g, sprRevealedCard, MenuHelper.sprCardBack, Color.White, Constants.Width / 2f, CardY, Scale.X, Scale.Y, Scale.X > 0f);
             }
 
             SystemMessage ResultMessage = new SystemMessage(DrawResultMessage, Map.Symbols);

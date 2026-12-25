@@ -26,18 +26,24 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly ToolStripMenuItem CutMenuItem;
         private readonly ToolStripMenuItem JoinMenuItem;
         private readonly ToolStripMenuItem AddLineMenuItem;
+        private readonly ToolStripMenuItem AddPromptMenuItem;
         private readonly ToolStripMenuItem FixStartMenuItem;
         private readonly ToolStripMenuItem AddAnswerMenuItem;
+        private readonly ToolStripMenuItem DeleteMenuItem;
         private readonly Button OpenButton;
         private readonly Button CutButton;
         private readonly Button JoinButton;
         private readonly Button AddLineButton;
+        private readonly Button AddPromptButton;
         private readonly Button FixStartButton;
         private readonly Button AddAnswerButton;
         private readonly Button CopyButton;
         private readonly Button DeleteButton;
         private readonly Panel AnswerScroll;
         private readonly TableLayoutPanel AnswerPanel;
+        private readonly FlowLayoutPanel AnswerCommands;
+        private readonly Label TextCaption;
+        private readonly Label ConditionCaption;
         private readonly TextBox AnswerText;
         private readonly ComboBox AnswerDestination;
         private readonly Button ChooseSceneButton;
@@ -73,6 +79,7 @@ namespace ProjectEternity.Editors.SceneEditor
         public event EventHandler CueOpened;
         public event EventHandler DeleteRequested;
         public event EventHandler LineRequested;
+        public event EventHandler PromptRequested;
         public event EventHandler StartFixRequested;
         public event EventHandler AnswerRequested;
         public event EventHandler SceneRequested;
@@ -98,7 +105,16 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
-        // The sound or the line whose bar was pressed.
+        // Whether that answer is the success or the failure of a button, which always has both.
+        public bool IsButtonAnswerSelected
+        {
+            get
+            {
+                return SelectedAnswer != null && ShownPath.Holds(SelectedAnswer) && ShownPath.GetQuestion(SelectedAnswer).Prompt != null;
+            }
+        }
+
+        // The sound, the line or the button whose bar was pressed.
         public SceneLastingCue PressedCue
         {
             get
@@ -150,7 +166,7 @@ namespace ProjectEternity.Editors.SceneEditor
             OtherSceneNames = new SceneAnswerNames();
             ListStoryName = new List<string>();
             ListStoryBox = new List<CheckBox>();
-            Panel BoxScroll = SceneWorkbench.CreateTimelineScroll();
+            Panel BoxScroll = SceneWorkbenchControls.CreateTimelineScroll();
             BoxScroll.BackColor = Color.FromArgb(25, 33, 39);
             BoxView = new SceneBoxView(ShownPath, BoxScroll);
             BoxView.SelectionChanged += ChangeSelection;
@@ -176,8 +192,9 @@ namespace ProjectEternity.Editors.SceneEditor
             AddMenuItem("Add box after", AddBox);
             AddMenuItem("Add dialogue after", AddDialogue);
             AddLineMenuItem = AddMenuItem(string.Empty, RequestLine);
+            AddPromptMenuItem = AddMenuItem(string.Empty, RequestPrompt);
             AddAnswerMenuItem = AddMenuItem("Add answer", RequestAnswer);
-            AddMenuItem("Delete", RequestDelete);
+            DeleteMenuItem = AddMenuItem("Delete", RequestDelete);
 
             StartWarning = new Label();
             StartWarning.Dock = DockStyle.Bottom;
@@ -189,22 +206,23 @@ namespace ProjectEternity.Editors.SceneEditor
             StartWarning.Padding = new Padding(4);
             Controls.Add(StartWarning);
 
-            StoryBar = SceneWorkbench.CreateCommandBar();
+            StoryBar = SceneWorkbenchControls.CreateCommandBar();
             StoryBar.Visible = false;
             Controls.Add(StoryBar);
 
-            FlowLayoutPanel BoxCommands = SceneWorkbench.CreateCommandBar();
-            OpenButton = SceneWorkbench.AddButton(BoxCommands, "Open", OpenSelection);
-            CutButton = SceneWorkbench.AddButton(BoxCommands, "Cut here", CutBox);
-            JoinButton = SceneWorkbench.AddButton(BoxCommands, "Join with next", JoinNextBox);
-            SceneWorkbench.AddButton(BoxCommands, "Add box", AddBox);
-            SceneWorkbench.AddButton(BoxCommands, "Add dialogue", AddDialogue);
-            AddLineButton = SceneWorkbench.AddButton(BoxCommands, "Add line here", RequestLine);
-            AddAnswerButton = SceneWorkbench.AddButton(BoxCommands, "Add answer", RequestAnswer);
-            FixStartButton = SceneWorkbench.AddButton(BoxCommands, "Fix starting places", RequestStartFix);
-            CopyButton = SceneWorkbench.AddButton(BoxCommands, "Copy", RequestCopy);
-            SceneWorkbench.AddButton(BoxCommands, "Paste", RequestPaste);
-            DeleteButton = SceneWorkbench.AddButton(BoxCommands, "Delete", RequestDelete);
+            FlowLayoutPanel BoxCommands = SceneWorkbenchControls.CreateCommandBar();
+            OpenButton = SceneWorkbenchControls.AddButton(BoxCommands, "Open", OpenSelection);
+            CutButton = SceneWorkbenchControls.AddButton(BoxCommands, "Cut here", CutBox);
+            JoinButton = SceneWorkbenchControls.AddButton(BoxCommands, "Join with next", JoinNextBox);
+            SceneWorkbenchControls.AddButton(BoxCommands, "Add box", AddBox);
+            SceneWorkbenchControls.AddButton(BoxCommands, "Add dialogue", AddDialogue);
+            AddLineButton = SceneWorkbenchControls.AddButton(BoxCommands, "Add line here", RequestLine);
+            AddPromptButton = SceneWorkbenchControls.AddButton(BoxCommands, "Add button here", RequestPrompt);
+            AddAnswerButton = SceneWorkbenchControls.AddButton(BoxCommands, "Add answer", RequestAnswer);
+            FixStartButton = SceneWorkbenchControls.AddButton(BoxCommands, "Fix starting places", RequestStartFix);
+            CopyButton = SceneWorkbenchControls.AddButton(BoxCommands, "Copy", RequestCopy);
+            SceneWorkbenchControls.AddButton(BoxCommands, "Paste", RequestPaste);
+            DeleteButton = SceneWorkbenchControls.AddButton(BoxCommands, "Delete", RequestDelete);
             Controls.Add(BoxCommands);
 
             AnswerScroll = new Panel();
@@ -219,12 +237,12 @@ namespace ProjectEternity.Editors.SceneEditor
             AnswerPanel.ColumnCount = 2;
             AnswerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, CaptionWidth));
             AnswerPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            FlowLayoutPanel AnswerCommands = SceneWorkbench.CreateCommandBar();
-            MoveUpButton = SceneWorkbench.AddButton(AnswerCommands, "Move up", MoveAnswerUp);
-            MoveDownButton = SceneWorkbench.AddButton(AnswerCommands, "Move down", MoveAnswerDown);
+            AnswerCommands = SceneWorkbenchControls.CreateCommandBar();
+            MoveUpButton = SceneWorkbenchControls.AddButton(AnswerCommands, "Move up", MoveAnswerUp);
+            MoveDownButton = SceneWorkbenchControls.AddButton(AnswerCommands, "Move down", MoveAnswerDown);
             AnswerText = new TextBox();
             AnswerText.TextChanged += TypeText;
-            AddRow("Text shown", AnswerText);
+            TextCaption = AddRow("Text shown", AnswerText);
             AnswerDestination = CreateList(new string[] { "The rest of the scene", "Another scene", "The end" }, ChangeDestination);
             AddRow("Leads to", AnswerDestination);
             ChooseSceneButton = new Button();
@@ -232,7 +250,7 @@ namespace ProjectEternity.Editors.SceneEditor
             ChooseSceneButton.Click += RequestScene;
             AddRow(string.Empty, ChooseSceneButton);
             AnswerCondition = CreateList(new string[] { "Always", "Only after an earlier answer", "Only without an earlier answer" }, ChangeCondition);
-            AddRow("Offered", AnswerCondition);
+            ConditionCaption = AddRow("Offered", AnswerCondition);
             ConditionAnswer = CreateList(Array.Empty<string>(), ChangeConditionAnswer);
             AddRow(string.Empty, ConditionAnswer);
             AutomaticAnswer = new CheckBox();
@@ -287,15 +305,16 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Adds a setting under the others, with its caption on the left. A hidden one keeps its row, without any height.
+        /// Adds a setting under the others, with its caption on the left, and gives back that caption; null without any. A hidden setting keeps its row, without any height.
         /// </summary>
-        private void AddRow(string Caption, Control Setting)
+        private Label AddRow(string Caption, Control Setting)
         {
+            Label CaptionLabel = null;
             int Row = AnswerPanel.RowStyles.Count;
             AnswerPanel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             if (Caption.Length > 0)
             {
-                Label CaptionLabel = CreateRowLabel();
+                CaptionLabel = CreateRowLabel();
                 CaptionLabel.Text = Caption;
                 AnswerPanel.Controls.Add(CaptionLabel, 0, Row);
             }
@@ -303,6 +322,7 @@ namespace ProjectEternity.Editors.SceneEditor
             Setting.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             Setting.Margin = new Padding(3, 2, 3, 2);
             AnswerPanel.Controls.Add(Setting, 1, Row);
+            return CaptionLabel;
         }
 
         private Label AddTextRow(string Caption)
@@ -377,7 +397,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
             ListStoryName.Clear();
             ListStoryBox.Clear();
-            StoryBar.Controls.Add(SceneWorkbench.CreateBarLabel("Preview as if already given:", 0));
+            StoryBar.Controls.Add(SceneWorkbenchControls.CreateBarLabel("Preview as if already given:", 0));
             foreach (SceneAnswer StoryCondition in ListStoryCondition)
             {
                 CheckBox StoryBox = new CheckBox();
@@ -460,6 +480,18 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
+            // The player never reads those of a button, and only pressing it decides between them.
+            bool AnswersDialogue = !IsButtonAnswerSelected;
+            AnswerCommands.Visible = AnswersDialogue;
+            ConditionCaption.Visible = AnswersDialogue;
+            AnswerCondition.Visible = AnswersDialogue;
+            AutomaticAnswer.Visible = AnswersDialogue;
+            TextCaption.Text = "Label";
+            if (AnswersDialogue)
+            {
+                TextCaption.Text = "Text shown";
+            }
+
             List<SceneAnswer> ListQuestionAnswer = ShownPath.GetQuestion(ShownAnswer).ListAnswer;
             MoveUpButton.Enabled = ListQuestionAnswer.IndexOf(ShownAnswer) > 0;
             MoveDownButton.Enabled = ListQuestionAnswer.IndexOf(ShownAnswer) < ListQuestionAnswer.Count - 1;
@@ -501,7 +533,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
 
                 ListConditionAnswer.Add(EarlierAnswer);
-                ConditionAnswer.Items.Add("“" + EarlierAnswer.Text + "”, asked at frame " + ShownPath.GetHolderFrame(ShownPath.GetQuestion(EarlierAnswer)));
+                ConditionAnswer.Items.Add("“" + EarlierAnswer.Text + "”, asked at frame " + ShownPath.GetAskedFrame(EarlierAnswer));
             }
 
             foreach (SceneAnswer StoryCondition in ListStoryCondition)
@@ -538,15 +570,17 @@ namespace ProjectEternity.Editors.SceneEditor
                 CanJoin = NextIndex < ListHoldingBox.Count && SceneBoxEdit.GetStop(ListHoldingBox[NextIndex]) == null;
             }
 
-            bool CanAnswer = SelectedAnswer != null || (Box != null && SceneBoxEdit.GetStop(Box) is SceneDialogue);
+            bool ChangesAnswer = SelectedAnswer != null && !IsButtonAnswerSelected;
+            bool CanAnswer = ChangesAnswer || (Box != null && SceneBoxEdit.GetStop(Box) is SceneDialogue);
             OpenButton.Enabled = Box != null || SelectedAnswer != null;
             CutButton.Enabled = CanCut;
             JoinButton.Enabled = CanJoin;
             AddLineButton.Enabled = PlaysBox && BoxView.IsSelectedBoxShown;
+            AddPromptButton.Enabled = AddLineButton.Enabled;
             AddAnswerButton.Enabled = CanAnswer;
             FixStartButton.Enabled = Box != null;
             CopyButton.Enabled = Box != null;
-            DeleteButton.Enabled = Box != null || SelectedAnswer != null;
+            DeleteButton.Enabled = Box != null || ChangesAnswer;
             OpenMenuItem.Visible = Box == null || !(SceneBoxEdit.GetStop(Box) is SceneSignalWait);
             OpenTracksMenuItem.Visible = Box != null && !PlaysBox;
             CutMenuItem.Visible = CanCut;
@@ -554,8 +588,11 @@ namespace ProjectEternity.Editors.SceneEditor
             JoinMenuItem.Visible = CanJoin;
             AddLineMenuItem.Visible = PlaysBox && BoxView.IsSelectedBoxShown;
             AddLineMenuItem.Text = "Add line at frame " + BoxView.Frame;
+            AddPromptMenuItem.Visible = PlaysBox && BoxView.IsSelectedBoxShown;
+            AddPromptMenuItem.Text = "Add button to press at frame " + BoxView.Frame;
             FixStartMenuItem.Visible = Box != null;
             AddAnswerMenuItem.Visible = CanAnswer;
+            DeleteMenuItem.Visible = Box != null || ChangesAnswer;
         }
 
         private void ShowMenu(object sender, MouseEventArgs e)
@@ -782,6 +819,11 @@ namespace ProjectEternity.Editors.SceneEditor
             LineRequested(this, e);
         }
 
+        private void RequestPrompt(object sender, EventArgs e)
+        {
+            PromptRequested(this, e);
+        }
+
         private void RequestStartFix(object sender, EventArgs e)
         {
             StartFixRequested(this, e);
@@ -920,14 +962,14 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         private void RemoveAnswer()
         {
-            SceneDialogue Question = ShownPath.GetQuestion(SelectedAnswer);
-            SceneBox QuestionBox = ShownPath.GetBox(ShownPath.GetTimeline(Question));
-            int AnswerIndex = Question.ListAnswer.IndexOf(SelectedAnswer);
-            Question.ListAnswer.RemoveAt(AnswerIndex);
+            List<SceneAnswer> ListQuestionAnswer = ShownPath.GetQuestion(SelectedAnswer).ListAnswer;
+            SceneBox QuestionBox = ShownPath.GetBox(ShownPath.GetAskingTimeline(SelectedAnswer));
+            int AnswerIndex = ListQuestionAnswer.IndexOf(SelectedAnswer);
+            ListQuestionAnswer.RemoveAt(AnswerIndex);
             BoxView.Select(QuestionBox, null);
-            if (Question.ListAnswer.Count > 0)
+            if (ListQuestionAnswer.Count > 0)
             {
-                BoxView.Select(null, Question.ListAnswer[Math.Min(AnswerIndex, Question.ListAnswer.Count - 1)]);
+                BoxView.Select(null, ListQuestionAnswer[Math.Min(AnswerIndex, ListQuestionAnswer.Count - 1)]);
             }
 
             AnswersEdited(this, EventArgs.Empty);

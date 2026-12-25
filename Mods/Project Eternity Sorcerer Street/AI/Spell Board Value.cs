@@ -6,9 +6,83 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public static class SpellBoardValue
     {
+        private const int WorldEnchantRoundValue = 25;
+        public const int UnknownCardCost = 60;//Average cost of a card
+        private const int UnknownCardValue = 25 + UnknownCardCost / 2;
+
         public static int GetCardValueForAI(Card Card)
         {
             return 25 + Card.MagicCost / 2;
+        }
+
+        /// <summary>
+        /// The computer cannot read the hidden cards of the other players.
+        /// </summary>
+        public static bool IsUnknownToAI(Card HandCard, Player HandOwner, Player SpellUser)
+        {
+            return HandCard.IsHidden && HandOwner != SpellUser;
+        }
+
+        public static int GetHandCardValueForAI(Card HandCard, Player HandOwner, Player SpellUser)
+        {
+            if (IsUnknownToAI(HandCard, HandOwner, SpellUser))
+            {
+                return UnknownCardValue;
+            }
+
+            return GetCardValueForAI(HandCard);
+        }
+
+        public static long GetExpectedHandCardValueForAI(Player HandOwner, Player SpellUser)
+        {
+            if (HandOwner.ListCardInHand.Count == 0)
+            {
+                return 0;
+            }
+
+            long HandValue = 0;
+            foreach (Card HandCard in HandOwner.ListCardInHand)
+            {
+                HandValue += GetHandCardValueForAI(HandCard, HandOwner, SpellUser);
+            }
+
+            return HandValue / HandOwner.ListCardInHand.Count;
+        }
+
+        public static int GetSelectedCardValueForAI(SpellActivationContext SpellContext)
+        {
+            if (SpellContext.Location == SpellActivationContext.CardLocations.Hand)
+            {
+                return GetHandCardValueForAI(SpellContext.SelectedCard, SpellContext.Target, SpellContext.SpellUser);
+            }
+
+            return GetCardValueForAI(SpellContext.SelectedCard);
+        }
+
+        /// <summary>
+        /// Average cost of the spells that the hand owner can cast, without the hidden ones that the spell user cannot read.
+        /// </summary>
+        public static long GetSpellHandCostForAI(Player HandOwner, Player SpellUser, Card CastingCard)
+        {
+            long TotalCost = 0;
+            int SpellCount = 0;
+            foreach (Card HandCard in HandOwner.ListCardInHand)
+            {
+                if (HandCard == CastingCard || HandCard.CardType != SpellCard.SpellCardType || IsUnknownToAI(HandCard, HandOwner, SpellUser) || HandCard.MagicCost > HandOwner.Gold)
+                {
+                    continue;
+                }
+
+                TotalCost += HandCard.MagicCost;
+                SpellCount++;
+            }
+
+            if (SpellCount == 0)
+            {
+                return 0;
+            }
+
+            return TotalCost / SpellCount;
         }
 
         public static long GetTargetGoldEstimateForSpellUser(SpellActivationContext SpellContext, long TargetGoldEstimate)
@@ -18,6 +92,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return -TargetGoldEstimate;
             }
             return TargetGoldEstimate;
+        }
+
+        /// <summary>
+        /// Value of placing an enchantment on the board, which removes the one it already has.
+        /// </summary>
+        public static long GetWorldEnchantValueForAI(SorcererStreetMap Map, SpellActivationContext SpellContext, long EnchantValue)
+        {
+            if (Map.ActiveWorldEnchant == null)
+            {
+                return EnchantValue;
+            }
+
+            if (Map.ActiveWorldEnchant.SourceName == SpellContext.CastingCard.Name)
+            {
+                return 0;
+            }
+
+            return EnchantValue + GetWorldEnchantRemovalValueForAI(Map, SpellContext.SpellUser);
+        }
+
+        /// <summary>
+        /// A team keeps its own enchantment on the board and removes the one of an opponent.
+        /// </summary>
+        public static long GetWorldEnchantRemovalValueForAI(SorcererStreetMap Map, Player SpellUser)
+        {
+            long RemainingValue = Map.ActiveWorldEnchant.RemainingRounds * WorldEnchantRoundValue;
+            if (Map.ListPlayer[Map.ActiveWorldEnchant.SourcePlayerIndex].TeamIndex == SpellUser.TeamIndex)
+            {
+                return -RemainingValue;
+            }
+
+            return RemainingValue;
         }
 
         public static long GetPlayerEnchantValue(SorcererStreetMap Map, SpellActivationContext SpellContext)
@@ -113,7 +219,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Missing++;
                 }
             }
-            return GetNextLapBonus(Map, Owner) * Missing / (Map.ListCheckpoint.Count + 1);
+
+            //Without a castle, the lap still ends on one more fort.
+            if (!Map.HasCastle)
+            {
+                Missing--;
+            }
+
+            if (Missing <= 0)
+            {
+                return 0;
+            }
+
+            return GetNextLapBonus(Map, Owner) * Missing / Map.GetLapStopCount();
         }
 
         public static long GetExpectedDrawValue(List<Card> ListCardToValue)
@@ -186,7 +304,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
                 foreach (Card EnemyHandCard in OpposingPlayer.ListCardInHand)
                 {
-                    if (EnemyHandCard.CardType == SpellCard.SpellCardType && EnemyHandCard.MagicCost <= OpposingPlayer.Gold)
+                    if (IsUnknownToAI(EnemyHandCard, OpposingPlayer, Owner))
+                    {
+                        HighestAffordableEnemySpellValue = Math.Max(HighestAffordableEnemySpellValue, UnknownCardValue);
+                    }
+                    else if (EnemyHandCard.CardType == SpellCard.SpellCardType && EnemyHandCard.MagicCost <= OpposingPlayer.Gold)
                     {
                         HighestAffordableEnemySpellValue = Math.Max(HighestAffordableEnemySpellValue, GetCardValueForAI(EnemyHandCard));
                     }

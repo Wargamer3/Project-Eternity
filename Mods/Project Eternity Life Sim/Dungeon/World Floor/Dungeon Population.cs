@@ -24,6 +24,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly Dictionary<DungeonTheme, DungeonMonsters> DicMonstersByTheme;
         readonly DungeonTreasure Treasure;
         readonly DungeonSight Sight;
+        // The ground under what stands in the open: no creature waits there.
+        readonly HashSet<DungeonCell> SetCenterpieceCell;
 
         public DungeonPopulation(DungeonRun Run, DungeonFloor Floor, int CharacterLevel, int CharacterCount)
         {
@@ -37,6 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicMonstersByTheme = new Dictionary<DungeonTheme, DungeonMonsters>();
             Treasure = new DungeonTreasure(CharacterLevel, Dice);
             Sight = new DungeonSight(Plan);
+            SetCenterpieceCell = new DungeonCenterpieceLayout(Plan, new DungeonClearance(Plan, new DungeonFurnishing(Plan))).SetCell;
         }
 
         public static bool IsNeeded(DungeonFloor Floor)
@@ -63,16 +66,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void Populate()
         {
             List<int> ListGuardedRoom = GetGuardedRooms();
+            int ChiefRoom = GetChiefRoom(ListGuardedRoom);
             foreach (int GuardedRoom in ListGuardedRoom)
             {
-                ReplaceGuards(GuardedRoom, GetThreat(GuardedRoom == ListGuardedRoom[0]));
+                ReplaceGuards(GuardedRoom, GuardedRoom == ChiefRoom);
             }
 
             foreach (DungeonObject FloorChest in Floor.Objects)
             {
                 if (HoldsPlainGoods(FloorChest))
                 {
-                    FloorChest.Item = Treasure.Choose();
+                    DungeonCell ChestCell = Floor.At(FloorChest.X, FloorChest.Y);
+                    FloorChest.Item = Treasure.Choose(GetRoomKind(ChestCell), ChiefRoom >= 0 && ChestCell.RoomId == ChiefRoom);
                     FloorChest.Amount = 1;
                 }
             }
@@ -118,6 +123,72 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListRoom;
         }
 
+        // The room where the chief of the dungeon waits, on its last floor: the lair, or in a drawn dungeon the guarded room furthest from the stairs, one with a chest first.
+        // -1 on the other floors.
+        int GetChiefRoom(List<int> ListGuardedRoom)
+        {
+            int ChiefRoom = -1;
+            if (Floor.Index != Run.FloorCount - 1)
+            {
+                return ChiefRoom;
+            }
+
+            int[] ArrayDistance = DungeonGenerator.Distances(Floor);
+            int HighestScore = -1;
+            foreach (int GuardedRoom in ListGuardedRoom)
+            {
+                // The halls between the rooms hold no chief.
+                if (GuardedRoom < 0)
+                {
+                    continue;
+                }
+
+                Point Center = Floor.Rooms[GuardedRoom].Center;
+                int Score = Math.Max(0, ArrayDistance[Center.Y * Floor.Width + Center.X]);
+                if (HasChest(GuardedRoom))
+                {
+                    Score += ArrayDistance.Length;
+                }
+
+                if (Floor.RoomDetails[GuardedRoom].Purpose == DungeonPurpose.Lair)
+                {
+                    Score += ArrayDistance.Length * 2;
+                }
+
+                if (Score > HighestScore)
+                {
+                    HighestScore = Score;
+                    ChiefRoom = GuardedRoom;
+                }
+            }
+
+            return ChiefRoom;
+        }
+
+        bool HasChest(int Room)
+        {
+            foreach (DungeonObject FloorChest in Floor.Objects)
+            {
+                if (Floor.At(FloorChest.X, FloorChest.Y).RoomId == Room)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // What the room of the cell is like. The halls are like no room.
+        DungeonRoomKind GetRoomKind(DungeonCell Cell)
+        {
+            if (Cell.RoomId < 0)
+            {
+                return Plan.GetTheme(Cell).PlainRoom;
+            }
+
+            return Floor.GetRoomKind(Cell.RoomId);
+        }
+
         int GetArea(int Room)
         {
             // The halls between the rooms.
@@ -129,17 +200,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Floor.Rooms[Room].Width * Floor.Rooms[Room].Height;
         }
 
-        // Easy fights on the first floor, and the hardest one in the largest room of the last. The deeper wings are a step above.
-        EncounterBudget.Threats GetThreat(bool IsLargestRoom)
+        // Easy fights on the first floor, and the hardest one with the chief. The deeper wings are a step above.
+        EncounterBudget.Threats GetThreat(bool HasChief)
         {
             EncounterBudget.Threats Threat = EncounterBudget.Threats.Moderate;
-            if (Floor.Index == 0)
-            {
-                Threat = EncounterBudget.Threats.Low;
-            }
-            else if (Floor.Index == Run.FloorCount - 1 && IsLargestRoom)
+            if (HasChief && Run.FloorCount > 1)
             {
                 Threat = EncounterBudget.Threats.Severe;
+            }
+            else if (Floor.Index == 0 && !HasChief)
+            {
+                Threat = EncounterBudget.Threats.Low;
             }
 
             if (Run.Wing > 0)
@@ -161,7 +232,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return DicMonstersByTheme[Theme];
         }
 
-        void ReplaceGuards(int GuardedRoom, EncounterBudget.Threats Threat)
+        void ReplaceGuards(int GuardedRoom, bool HasChief)
         {
             DungeonSpawn FirstGuard = null;
             for (int S = Floor.Spawns.Count - 1; S >= 0; S--)
@@ -173,8 +244,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            List<DungeonCell> ListPost = GetPosts(GetWaitingCell(Floor.At(FirstGuard.X, FirstGuard.Y)));
-            List<BestiaryEntry> ListCreature = GetMonsters(Plan.GetTheme(ListPost[0])).ChooseGroup(Threat, ListPost.Count);
+            List<DungeonCell> ListPost = GetPosts(GetWaitingCell(Floor.At(FirstGuard.X, FirstGuard.Y)), HasChief);
+            DungeonMonsters Monsters = GetMonsters(Plan.GetTheme(ListPost[0]));
+            List<BestiaryEntry> ListCreature = Monsters.ChooseGroup(GetThreat(HasChief), ListPost.Count, GetRoomKind(ListPost[0]), HasChief);
             for (int C = 0; C < ListCreature.Count; C++)
             {
                 Floor.Spawns.Add(CreateSpawn(ListCreature[C], ListPost[C], FirstGuard.Purse));
@@ -219,7 +291,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // The cells for the largest group the room of the guard holds, the others around the first. Out of sight of the stairs when there are such cells,
         // unless the drawing itself puts the guard in sight of them.
-        List<DungeonCell> GetPosts(DungeonCell GuardCell)
+        List<DungeonCell> GetPosts(DungeonCell GuardCell, bool HasChief)
         {
             bool IsDrawnInSight = IsDrawn && Sight.IsSeenFromStairs(GuardCell);
             List<DungeonCell> ListChoice = GetHiddenCells(GetFreeCells(GuardCell));
@@ -229,7 +301,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             List<DungeonCell> ListPost = new List<DungeonCell>();
-            if (IsDrawn || ListChoice.Count == 0 || ListChoice.Contains(GuardCell))
+            if (HasChief && !IsDrawn && ListChoice.Count > 0)
+            {
+                ListPost.Add(GetChiefPost(ListChoice));
+            }
+            else if (IsDrawn || ListChoice.Count == 0 || ListChoice.Contains(GuardCell))
             {
                 ListPost.Add(GuardCell);
             }
@@ -249,6 +325,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return ListPost;
+        }
+
+        // The cell with the most room around it, the nearest to the middle of its room among them.
+        DungeonCell GetChiefPost(List<DungeonCell> ListChoice)
+        {
+            Point Middle = Floor.Rooms[ListChoice[0].RoomId].Center;
+            DungeonCell ChiefPost = ListChoice[0];
+            int MostOpenCells = -1;
+            int NearestDistance = int.MaxValue;
+            foreach (DungeonCell FreeCell in ListChoice)
+            {
+                int OpenCellCount = CountOpenCells(FreeCell);
+                int Distance = GetDistance(FreeCell, Middle.X, Middle.Y);
+                if (OpenCellCount > MostOpenCells || (OpenCellCount == MostOpenCells && Distance < NearestDistance))
+                {
+                    ChiefPost = FreeCell;
+                    MostOpenCells = OpenCellCount;
+                    NearestDistance = Distance;
+                }
+            }
+
+            return ChiefPost;
+        }
+
+        // How many of the cells around this one have neither a wall nor furniture.
+        int CountOpenCells(DungeonCell Cell)
+        {
+            int OpenCellCount = 0;
+            for (int Y = Cell.Y - 1; Y <= Cell.Y + 1; Y++)
+            {
+                for (int X = Cell.X - 1; X <= Cell.X + 1; X++)
+                {
+                    if (!Floor.IsSolid(X, Y) && !SetCenterpieceCell.Contains(Floor.At(X, Y)))
+                    {
+                        OpenCellCount++;
+                    }
+                }
+            }
+
+            return OpenCellCount;
         }
 
         // Where creatures can wait in the room of the guard.
@@ -284,7 +400,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Whether a creature can wait on the cell.
         bool IsPost(DungeonCell Cell)
         {
-            return Cell.Role == DungeonRole.Floor && !Cell.Reserved && IsFree(Cell);
+            return Cell.Role == DungeonRole.Floor && !Cell.Reserved && !SetCenterpieceCell.Contains(Cell) && IsFree(Cell);
         }
 
         bool IsFree(DungeonCell Cell)

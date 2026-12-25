@@ -151,6 +151,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// The place among the script's calls of the one under way, for the host of a function without arguments.
+        /// </summary>
+        public int GetCallNumber(int ExternalFunction)
+        {
+            return Script.GetCallNumber(ExternalFunction, ProgramCounter);
+        }
+
+        /// <summary>
         /// CRunScript::run: starts a program from an empty stack and runs it to its first WAIT or its end.
         /// When the script has no such program nothing runs, as in the game. The global slots below the stack keep their values.
         /// </summary>

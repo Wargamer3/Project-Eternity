@@ -230,7 +230,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int R = 0; R < ListRoom.Count; R++)
             {
                 List<DungeonLamp> ListLamp = Plan.GetTheme(R).ListLamp;
-                ListLampLayout.Add(new DungeonLampLayout(Plan, ListRoom[R], ListLamp[Plan.Floor.VisualHash(R, 0) % ListLamp.Count], ListLampPoint));
+                DungeonLamp Lamp = ListLamp[Plan.Floor.VisualHash(R, 0) % ListLamp.Count];
+                ListLampLayout.Add(new DungeonLampLayout(Plan, ListRoom[R], Lamp, ListLampPoint, new DungeonRoomFacing(Plan, R), Plan.Floor.GetRoomKind(R).HasFacedOrnament()));
             }
 
             foreach (DungeonWallRun WallRun in Plan.Ground.GetWallRuns())
@@ -269,7 +270,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 GetRoom(Plan.Floor.At(Plan.Floor.DownX, Plan.Floor.DownY)).ListFurniture.Add(Furnishing.StairsDown);
             }
 
-            DungeonOrnamentLayout OrnamentLayout = new DungeonOrnamentLayout(Plan, Furnishing, ListLampPoint);
+            DungeonClearance Clearance = new DungeonClearance(Plan, Furnishing);
+            DungeonCenterpieceLayout CenterpieceLayout = new DungeonCenterpieceLayout(Plan, Clearance);
+            for (int C = 0; C < CenterpieceLayout.ListCenterpiece.Count; C++)
+            {
+                GetRoom(CenterpieceLayout.ListCenterpieceCell[C]).ListFurniture.Add(CenterpieceLayout.ListCenterpiece[C]);
+            }
+
+            DungeonOrnamentLayout OrnamentLayout = new DungeonOrnamentLayout(Plan, Clearance, ListLampPoint);
             for (int O = 0; O < OrnamentLayout.ListOrnament.Count; O++)
             {
                 GetRoom(OrnamentLayout.ListOrnamentCell[O]).ListFurniture.Add(OrnamentLayout.ListOrnament[O]);

@@ -99,7 +99,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map.PendingAISpellContext = AISelectedSpellContext;
             }
 
+            if (HandCardDisplay.IsFaceDown(Map, CardSelected, ActivePlayer, ActivePlayer))
+            {
+                AddToPanelListAndSelect(new ActionPanelHiddenCardReveal(Map, this, ActivePlayer, CardSelected));
+                return;
+            }
+
             base.OnCardSelected(CardSelected);
+        }
+
+        public void UseRevealedCard(Card RevealedCard)
+        {
+            base.OnCardSelected(RevealedCard);
         }
 
         protected override void HandleCardSelectionAI(GameTime gameTime)

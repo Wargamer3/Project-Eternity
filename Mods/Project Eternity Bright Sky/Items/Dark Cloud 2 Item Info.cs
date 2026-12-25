@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int TypeMaxHat = 6;
         public const int TypeMonicaBoots = 10;
         public const int TypeRidepodCore = 11;
+        public const int TypeRidepodArm = 13;
+        public const int TypeRidepodLeg = 14;
         public const int TypeRidepodEnergyPack = 15;
         public const int TypeCrystal = 16;
         public const int TypeSpectrum = 17;

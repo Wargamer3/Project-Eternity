@@ -58,15 +58,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CombatTaste.Close;
         }
 
-        // The point at the distance from the target, on the side of the mover or as close to it as no other creature's space covers and the target sees, so no wall
-        // stands between them. When every such point around the target is taken, as in a narrow street, the mover takes the next ring out, behind the others.
+        // The point at the distance from the target, on the side of the mover or as close to it as no other creature's space covers, nothing of a dungeon stands and the
+        // target sees, so no wall is between them. When every such point around the target is taken, as in a narrow street, the mover takes the next ring out, behind the others.
         // The point is in the frame of the mover's chunk.
         public static Vector3 FreePoint(PlayerCharacter Self, PlayerCharacter Target, float Distance)
         {
             Vector3 TargetPosition = CombatFrame.PositionSeenBy(Self, Target);
             Vector3 Ideal = Point(Self, TargetPosition, Distance);
             OverworldEncounter Encounter = Self.Combat.CombatEncounter;
-            if (Encounter == null || (!Encounter.IsInOtherSpace(Self, Ideal) && !WorldStream.DungeonPlaces.IsHidden(Target, CombatFrame.FrameOf(Self), Ideal)))
+            MapInfo Frame = CombatFrame.FrameOf(Self);
+            if (Encounter == null || (!Encounter.IsInOtherSpace(Self, Ideal) && !WorldStream.DungeonPlaces.IsFurnished(Frame, Ideal) && !WorldStream.DungeonPlaces.IsHidden(Target, Frame, Ideal)))
             {
                 return Ideal;
             }
@@ -84,7 +85,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         float Cosine = (float)Math.Cos(Angle);
                         float Sine = (float)Math.Sin(Angle);
                         Vector3 TurnedPoint = TargetPosition + new Vector3(Offset.X * Cosine - Offset.Y * Sine, Offset.X * Sine + Offset.Y * Cosine, 0f);
-                        if (!Encounter.IsInOtherSpace(Self, TurnedPoint) && RangedCover.HasClearSight(Target, CombatFrame.PointForCreature(Target, TurnedPoint, CombatFrame.FrameOf(Self))))
+                        if (!Encounter.IsInOtherSpace(Self, TurnedPoint) && !WorldStream.DungeonPlaces.IsFurnished(Frame, TurnedPoint)
+                            && RangedCover.HasClearSight(Target, CombatFrame.PointForCreature(Target, TurnedPoint, Frame)))
                         {
                             return TurnedPoint;
                         }

@@ -735,6 +735,11 @@
             // txtLevel
             //
             this.txtLevel.Location = new System.Drawing.Point(172, 19);
+            this.txtLevel.Maximum = new decimal(new int[] {
+            2147483647,
+            0,
+            0,
+            0});
             this.txtLevel.Minimum = new decimal(new int[] {
             1,
             0,

@@ -148,7 +148,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     }
 
                     UseReturnedResult = true;
-                    return SpellBoardValue.GetExpectedDrawValue(GetDrawBook(SpellContext.Target)) - SpellBoardValue.GetCardValueForAI(SpellContext.SelectedCard);
+                    return SpellBoardValue.GetExpectedDrawValue(GetDrawBook(SpellContext.Target)) - SpellBoardValue.GetSelectedCardValueForAI(SpellContext);
                 }
 
                 if (_CardLocation != CardLocations.Hand || _CardDestroyType != CardDestroyTypes.All)
@@ -161,9 +161,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 foreach (Card HandCard in SpellContext.Target.ListCardInHand)
                 {
-                    if (HandCard != SpellContext.CastingCard && IsEligibleCardToDestroy(HandCard))
+                    if (HandCard != SpellContext.CastingCard && IsEligibleHandCardAI(HandCard, SpellContext))
                     {
-                        ExistingValue += SpellBoardValue.GetCardValueForAI(HandCard);
+                        ExistingValue += SpellBoardValue.GetHandCardValueForAI(HandCard, SpellContext.Target, SpellContext.SpellUser);
                         CardCount++;
                     }
                 }
@@ -180,7 +180,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return 0;
                 }
 
-                long SelectedCardValueChange = -SpellBoardValue.GetCardValueForAI(SpellContext.SelectedCard);
+                long SelectedCardValueChange = -SpellBoardValue.GetSelectedCardValueForAI(SpellContext);
 
                 if (SpellContext.Location == SpellActivationContext.CardLocations.Book)
                 {
@@ -201,9 +201,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             foreach (Card TargetCard in SpellContext.Target.ListCardInHand)
             {
-                if (TargetCard != SpellContext.CastingCard && IsEligibleCardToDestroy(TargetCard))
+                if (TargetCard != SpellContext.CastingCard && IsEligibleHandCardAI(TargetCard, SpellContext))
                 {
-                    EstimatedCardValueChange -= SpellBoardValue.GetCardValueForAI(TargetCard);
+                    EstimatedCardValueChange -= SpellBoardValue.GetHandCardValueForAI(TargetCard, SpellContext.Target, SpellContext.SpellUser);
                     EligibleCount++;
                 }
             }
@@ -242,7 +242,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     long OwnerLoss = 0;
                     if (_CardLocation != CardLocations.Book)
                     {
-                        OwnerLoss += GetCopiesValue(Owner.ListCardInHand, SpellContext.CastingCard, SpellContext.SelectedCard);
+                        OwnerLoss += GetCopiesValue(GetKnownHandCardsAI(Owner, SpellContext.SpellUser), SpellContext.CastingCard, SpellContext.SelectedCard);
                     }
                     if (_CardLocation != CardLocations.Hand)
                     {
@@ -285,6 +285,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
+        private static List<Card> GetKnownHandCardsAI(Player HandOwner, Player SpellUser)
+        {
+            List<Card> ListKnownCard = new List<Card>();
+            foreach (Card HandCard in HandOwner.ListCardInHand)
+            {
+                if (!SpellBoardValue.IsUnknownToAI(HandCard, HandOwner, SpellUser))
+                {
+                    ListKnownCard.Add(HandCard);
+                }
+            }
+
+            return ListKnownCard;
+        }
+
         private static long GetCopiesValue(List<Card> ListCardToCompare, Card CastingCard, Card SelectedCard)
         {
             long MatchingCardGoldEstimate = 0;
@@ -308,7 +322,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                foreach (Card HandCard in ActivePlayer.ListCardInHand)
+                foreach (Card HandCard in GetKnownHandCardsAI(ActivePlayer, SpellContext.SpellUser))
                 {
                     if (HandCard != SpellContext.CastingCard)
                     {
@@ -326,7 +340,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                foreach (Card HandCard in ActivePlayer.ListCardInHand)
+                foreach (Card HandCard in GetKnownHandCardsAI(ActivePlayer, SpellContext.SpellUser))
                 {
                     if (HandCard == SpellContext.CastingCard || DicCardCount[HandCard.Path] < 2)
                     {
@@ -586,6 +600,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
             return CardsDestroyed;
+        }
+
+        /// <summary>
+        /// The computer does not know the cost of a hidden card.
+        /// </summary>
+        private bool IsEligibleHandCardAI(Card HandCard, SpellActivationContext SpellContext)
+        {
+            if (_MagicCost > 0 && SpellBoardValue.IsUnknownToAI(HandCard, SpellContext.Target, SpellContext.SpellUser))
+            {
+                return false;
+            }
+
+            return IsEligibleCardToDestroy(HandCard);
         }
 
         private bool IsEligibleCardToDestroy(Card CardToDestroy)

@@ -62,6 +62,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Pitch = Pitch;
         }
 
+        /// <summary>
+        /// One tick of waves that stay as they are, or none with no amplitude.
+        /// </summary>
+        public void Show(float Amplitude, float Speed, float Pitch)
+        {
+            SetWave(Amplitude, Speed, Pitch);
+            RasterMode = RasterModes.None;
+            if (Amplitude > 0f)
+            {
+                RasterMode = RasterModes.Shown;
+                Step();
+            }
+        }
+
         public void Start(float WantedAmplitude, float WantedSpeed, float WantedPitch, int TickCount)
         {
             ChangeWave(WantedAmplitude, WantedSpeed, WantedPitch, TickCount, RasterModes.Starting, RasterModes.Shown);

@@ -17,6 +17,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int SpacingFeet;
         // How many attacks they count as for the multiple attack penalty. 0 for as many as there are Strikes.
         public int CountedAttacks;
+        // Their attack rolls already used good fortune: nothing rerolls them.
+        public bool UsesFortune;
 
         public void Clear()
         {
@@ -26,6 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SharesProjectile = false;
             SpacingFeet = 0;
             CountedAttacks = 0;
+            UsesFortune = false;
         }
     }
 }

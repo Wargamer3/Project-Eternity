@@ -45,6 +45,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int HitNoStagger = 4;
         public const int HitIgnoreGuard = 8;
 
+        /// <summary>
+        /// Status bits: the conditions a hit leaves on who it hurts, damage counted from its highest life or halving its life, holy water (which only hurts
+        /// ghosts) and what frees the badge of some monsters.
+        /// </summary>
+        public const int StatusPoison = 0x4;
+        public const int StatusStop = 0x8;
+        public const int StatusLifeShare = 0x1000;
+        public const int StatusHalfLife = 0x2000;
+        public const int StatusStone = 0x8000;
+        public const int StatusSlow = 0x10000;
+        public const int StatusCurse = 0x20000;
+        public const int StatusHolyWater = 0x40000;
+        public const int StatusBadgeDrop = 0x80000;
+        public const int StatusDry = 0x100000;
+
         public const int ElementCount = 8;
 
         /// <summary>
@@ -310,7 +325,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         [Category("Damage"),
-        Description("Special status flags the hit inflicts (WEAPON_SPECIAL bits)."),
+        Description("The conditions the hit leaves on who it hurts (poison, stop, goo...) and how it counts its damage."),
         DefaultValue(0)]
         public int Status
         {

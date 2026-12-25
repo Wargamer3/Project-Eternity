@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
     {
         private readonly Texture[] ArraySurroundings;
         private readonly Texture Ambient;
+        // Null where it doesn't rain.
+        public readonly StageWeather Weather;
         // Null when the place leaves the picture as it is.
         private readonly Texture Colors;
         private readonly Vector4 GlowSettings;
@@ -25,6 +27,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // Frames of the scene where the glow changes, each followed by its new strength and its new kind. Empty when it stays the same.
         private readonly float[] ArrayGlowChange;
         private readonly float[] ArrayPictureChange;
+        // Frames where the colours of the picture start to go away in another way, each followed by how much of them does.
+        private readonly float[] ArrayColorChange;
         // How the fog of the scene thickens between its two distances, and the most it ever hides.
         public readonly Vector4 FogCurve;
         // The fog on one side of the world: start, end, the most it hides and how it thickens; its colour, then how wide it is (0 without it); its side.
@@ -55,6 +59,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             JsonNode Values = ModelFile.DefaultScene.Extras["Values"];
             ArrayGlowChange = ReadNumbers(Values, "GlowChanges");
             ArrayPictureChange = ReadNumbers(Values, "PictureChanges");
+            ArrayColorChange = ReadNumbers(Values, "ColorChanges");
             ArrayFogChange = ReadNumbers(Values, "FogChanges");
             ArrayLampFade = ReadNumbers(Values, "LampFades");
             ArrayLampShadow = ReadNumbers(Values, "LampShadows");
@@ -69,6 +74,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 SecondFog = ReadSetting(Values["SecondFog"]);
                 SecondFogColor = ReadSetting(Values["SecondFogColor"]);
                 SecondFogDirection = ReadSetting(Values["SecondFogDirection"]);
+            }
+
+            if (Textures["Ripples"] != null)
+            {
+                Weather = new StageWeather(Textures, Values, FolderPath, Pictures);
             }
 
             if (Textures["Colors"] != null)
@@ -94,7 +104,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             return PlaceSettings != null && PlaceSettings["Textures"] != null;
         }
 
-        private static Vector4 ReadSetting(JsonNode Setting)
+        public static Vector4 ReadSetting(JsonNode Setting)
         {
             float[] ArrayValue = new float[4];
             JsonArray ListValue = Setting.AsArray();
@@ -107,7 +117,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         // Empty when the place doesn't have them.
-        private static float[] ReadNumbers(JsonNode Values, string Name)
+        public static float[] ReadNumbers(JsonNode Values, string Name)
         {
             if (Values == null || Values[Name] == null)
             {
@@ -126,7 +136,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
         public void ApplyTo(StagePictures Pictures, StageFinish Finish)
         {
-            Pictures.SetSurroundings(ArraySurroundings, Ambient);
+            Pictures.SetSurroundings(ArraySurroundings, Ambient, Weather);
             if (Colors != null)
             {
                 Finish.SetPlace(Colors, GlowSettings, GlowCurves, EdgeSettings);
@@ -152,7 +162,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// <summary>
         /// The changes are written as a frame, then the value from this frame on.
         /// </summary>
-        private static float ReadChange(float[] ArrayChange, int Frame, float FirstValue)
+        public static float ReadChange(float[] ArrayChange, int Frame, float FirstValue)
         {
             float ActiveValue = FirstValue;
             for (int C = 0; C < ArrayChange.Length && ArrayChange[C] <= Frame; C += 2)
@@ -191,6 +201,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         public void ApplyFrame(int Frame, StageFinish Finish)
         {
             ApplyPicture(Frame, Finish);
+            Finish.SetColorLoss(ReadChange(ArrayColorChange, Frame, 0));
             if (ArrayGlowChange.Length == 0)
             {
                 return;

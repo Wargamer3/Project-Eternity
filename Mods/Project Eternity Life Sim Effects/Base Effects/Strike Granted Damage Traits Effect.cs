@@ -6,8 +6,8 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // The Strike gets the damage effects of the granted traits.
-    // When its weapon already has one of the traits listed for the die increase, its damage die grows one step instead.
+    // The Strike gets the damage effects of the granted traits its weapon has not.
+    // When its weapon already has one of the traits listed for the die increase, its damage die grows one step.
     public sealed class StrikeGrantedDamageTraitsEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Strike Granted Damage Traits";
@@ -49,14 +49,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             StrikeRoll Roll = Params.BattleContext.Roll;
+            bool HadOneTrait = false;
             foreach (string DieIncreaseTraitPath in _DieIncreaseTraits.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
                 if (Roll.Weapon.HasTraitAsset(DieIncreaseTraitPath))
                 {
-                    Roll.DiceFaces = PracticeMath.GetLargerDieFaces(Roll.DiceFaces, 1);
-
-                    return "Damage die d" + Roll.DiceFaces;
+                    HadOneTrait = true;
                 }
+            }
+
+            if (HadOneTrait)
+            {
+                Roll.DiceFaces = PracticeMath.GetLargerDieFaces(Roll.DiceFaces, 1);
             }
 
             if (ListGrantedTrait.Count == 0)
@@ -69,7 +73,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (Trait GrantedTrait in ListGrantedTrait)
             {
-                LifeSimCombatOperations.RunDamage(GrantedTrait, Roll);
+                if (!Roll.Weapon.HasTraitAsset(GrantedTrait.AssetPath))
+                {
+                    LifeSimCombatOperations.RunDamage(GrantedTrait, Roll);
+                }
             }
 
             return "Granted damage traits";
@@ -98,7 +105,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         #region Properties
 
         [Category("Strike")]
-        [Description("Trait asset paths separated by |. Their damage effects apply to the Strike.")]
+        [Description("Trait asset paths separated by |. Their damage effects apply to the Strike, except those its weapon already has.")]
         [DefaultValue("")]
         public string GrantedTraits
         {
@@ -114,7 +121,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("Strike")]
-        [Description("Trait asset paths separated by |. If the weapon of the Strike already has one of these, increase the main damage die instead.")]
+        [Description("Trait asset paths separated by |. If the weapon of the Strike already has one of these, increase the main damage die.")]
         [DefaultValue("")]
         public string DieIncreaseTraits
         {

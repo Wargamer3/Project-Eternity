@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.ComponentModel;
@@ -6,13 +7,14 @@ using ProjectEternity.Core.Item;
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     // Melee weapons with the trait stand in for the unarmed attack an ability asks for, and the character is trained with the simple and martial weapons with the trait.
-    // The training starts at Trained and follows the proficiency source up to Master.
+    // The training starts at Trained and follows the proficiency source up to Master. Base weapons that lack the trait can count as if they had it, as in a stance.
     public sealed class PassiveMonasticWeaponryEffect : LifeSimEffect
     {
         public const string Name = "Life Sim Passive Monastic Weaponry";
 
         private string _WeaponTraitPath = "";
         private string _ProficiencySource = "";
+        private string _BaseWeaponPaths = "";
 
         public PassiveMonasticWeaponryEffect()
             : base(Name, false)
@@ -28,12 +30,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             _WeaponTraitPath = BR.ReadString();
             _ProficiencySource = BR.ReadString();
+            _BaseWeaponPaths = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_WeaponTraitPath);
             BW.Write(_ProficiencySource);
+            BW.Write(_BaseWeaponPaths);
         }
 
         public override bool CanActivate()
@@ -44,7 +48,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override string DoExecuteEffect()
         {
             PlayerCharacter TraitOwner = Params.BattleContext.Self;
-            TraitOwner.Combat.AllowMeleeStrikeSubstitution(_WeaponTraitPath);
+            List<string> ListBaseWeaponPath = new List<string>(_BaseWeaponPaths.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+            TraitOwner.Combat.AllowMeleeStrikeSubstitution(_WeaponTraitPath, ListBaseWeaponPath);
 
             Proficiency.ProficiencyRanks TrainingRank = Proficiency.ProficiencyRanks.Trained;
             if (TraitOwner.DicProficiencyLevelByName.TryGetValue(_ProficiencySource, out ProficiencyLink SourceProficiency))
@@ -64,7 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListWeaponCategory.Add(Weapon.WeaponCategories.Martial);
             List<string> ListWeaponTraitPath = new List<string>();
             ListWeaponTraitPath.Add(_WeaponTraitPath);
-            TraitOwner.Combat.AddWeaponTraining(new WeaponTraining(ListWeaponCategory, ListWeaponTraitPath, TrainingRank));
+            TraitOwner.Combat.AddWeaponTraining(new WeaponTraining(ListWeaponCategory, ListWeaponTraitPath, ListBaseWeaponPath, TrainingRank));
 
             return "Monastic weapon training " + TrainingRank;
         }
@@ -75,6 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             NewEffect._WeaponTraitPath = _WeaponTraitPath;
             NewEffect._ProficiencySource = _ProficiencySource;
+            NewEffect._BaseWeaponPaths = _BaseWeaponPaths;
 
             return NewEffect;
         }
@@ -85,6 +91,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             _WeaponTraitPath = CopyEffect._WeaponTraitPath;
             _ProficiencySource = CopyEffect._ProficiencySource;
+            _BaseWeaponPaths = CopyEffect._BaseWeaponPaths;
         }
 
         #region Properties
@@ -118,6 +125,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _ProficiencySource = value;
+            }
+        }
+
+        [Category("Weapon Training")]
+        [Description("Paths under Life Sim/Weapons of base weapons that count as if they had the trait, separated by |.")]
+        [DefaultValue("")]
+        public string BaseWeaponPaths
+        {
+            get
+            {
+                return _BaseWeaponPaths;
+            }
+
+            set
+            {
+                _BaseWeaponPaths = value;
             }
         }
 

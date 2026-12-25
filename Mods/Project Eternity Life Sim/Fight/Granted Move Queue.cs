@@ -6,38 +6,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// The moves granted to the combatants of an encounter (GrantedMove), made one after the other while what gave them waits. Each waits for its mover's choice, unless its
-    /// destination is set, then for its movement and the reactions to it. Once a move its spell needs is missed, the next ones of that spell aren't made.
+    /// destination is set, then for its movement and the reactions to it. The moves such a reaction gives are made before the move goes on. Once a move its spell needs is
+    /// missed, the next ones of that spell aren't made.
     /// </summary>
     public sealed class GrantedMoveQueue
     {
         private readonly OverworldEncounter Encounter;
-        private readonly Queue<GrantedMove> PendingMove;
+        // The first one is being chosen or made.
+        private readonly List<GrantedMove> ListPendingMove;
 
         public GrantedMoveQueue(OverworldEncounter Encounter)
         {
             this.Encounter = Encounter;
-            PendingMove = new Queue<GrantedMove>();
+            ListPendingMove = new List<GrantedMove>();
         }
 
-        public void Offer(GrantedMove Move)
+        public void Offer(List<GrantedMove> ListOfferedMove)
         {
-            if (Move.Rules.GivesFlight)
+            foreach (GrantedMove OfferedMove in ListOfferedMove)
             {
-                GrantedFlight.Give(Move);
+                if (OfferedMove.Rules.GivesFlight)
+                {
+                    GrantedFlight.Give(OfferedMove);
+                }
             }
 
-            PendingMove.Enqueue(Move);
+            // A move already under way waits for the reactions to it, and so for the moves they give.
+            int FirstIndex = ListPendingMove.Count;
+            if (FirstIndex > 0 && ListPendingMove[0].HasStarted())
+            {
+                FirstIndex = 0;
+            }
+
+            ListPendingMove.InsertRange(FirstIndex, ListOfferedMove);
         }
 
         // The move being chosen or made. Null when there is none.
         public GrantedMove GetCurrent()
         {
-            if (Encounter.Ended || PendingMove.Count == 0)
+            if (Encounter.Ended || ListPendingMove.Count == 0)
             {
                 return null;
             }
 
-            return PendingMove.Peek();
+            return ListPendingMove[0];
         }
 
         // The granted move the creature is making or choosing in its encounter, whose rules its Speed and the ground follow. Null when there is none.
@@ -151,7 +163,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            while (PendingMove.Count > 0 && PendingMove.Peek().Mover == Character && PendingMove.Peek().SourceName == Move.SourceName)
+            while (ListPendingMove.Count > 0 && ListPendingMove[0].Mover == Character && ListPendingMove[0].SourceName == Move.SourceName)
             {
                 Complete();
             }
@@ -159,7 +171,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void Update(GameTime Time)
         {
-            GrantedMove Move = PendingMove.Peek();
+            GrantedMove Move = ListPendingMove[0];
             if (Move.HasStarted())
             {
                 if (Encounter.HasMovementContest())
@@ -206,18 +218,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private void Complete()
         {
-            GrantedMove Move = PendingMove.Dequeue();
+            GrantedMove Move = RemoveFirst();
             Move.Complete(Encounter);
-            while (Move.IsMissed && PendingMove.Count > 0 && PendingMove.Peek().SourceSpell == Move.SourceSpell)
+            while (Move.IsMissed && ListPendingMove.Count > 0 && ListPendingMove[0].SourceSpell == Move.SourceSpell)
             {
-                PendingMove.Dequeue().Complete(Encounter);
+                RemoveFirst().Complete(Encounter);
             }
+        }
+
+        private GrantedMove RemoveFirst()
+        {
+            GrantedMove FirstMove = ListPendingMove[0];
+            ListPendingMove.RemoveAt(0);
+            return FirstMove;
         }
 
         /// <summary>The encounter ends: nothing waits for the moves anymore.</summary>
         public void CompleteAll()
         {
-            while (PendingMove.Count > 0)
+            while (ListPendingMove.Count > 0)
             {
                 Complete();
             }

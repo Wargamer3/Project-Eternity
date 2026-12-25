@@ -37,7 +37,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void ActivateSkillFromMenu(ManualSkill Spell)
         {
-            Params.Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelNoTargetSpellConfirm(Params.Map, Params.GlobalSpellContext, Spell));
+            SorcererStreetMap Map = Params.Map;
+            SpellActivationContext SpellContext = Params.GlobalSpellContext;
+            if (CanActivateOnTarget(Spell))
+            {
+                Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelNoTargetSpellConfirm(Map, SpellContext, Spell));
+            }
+            else
+            {
+                Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSpellChoiceMessage(Map, SpellContext.SpellUser, SpellContext.CastingCard, "No eligible targets for this spell."));
+            }
         }
 
         public override bool PreviewForAI(ManualSkill Spell)

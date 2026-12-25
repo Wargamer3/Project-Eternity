@@ -136,7 +136,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 if (ActiveRotation.RotationSoundPath.Length > 0)
                 {
-                    SorcererStreetAudio.PlayBoardRotation(Map, ActiveRotation.RotationSoundPath);
+                    SorcererStreetAudio.PlayBoardSound(Map, ActiveRotation.RotationSoundPath);
                 }
             }
         }

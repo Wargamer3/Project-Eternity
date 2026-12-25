@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int DrawnRippleCount = 100;
         private const int StrokeCount = 50;
         private const int GroundSplashCount = 3;
-        private const int NoCharacter = -1;
+        public const int NoCharacter = -1;
 
         /// <summary>
         /// RandXYinViewArea: how far from the camera the drops start, within 45 degrees of its sight and as high as it sees.

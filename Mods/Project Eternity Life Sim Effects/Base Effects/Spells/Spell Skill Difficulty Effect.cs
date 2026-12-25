@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Name = "Life Sim Spell Skill Difficulty";
 
         private string _SkillName = "";
+        private bool _KeepsHigherDifficulty = false;
 
         public SpellSkillDifficultyEffect()
             : base(Name, false)
@@ -24,11 +25,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _SkillName = BR.ReadString();
+            _KeepsHigherDifficulty = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_SkillName);
+            BW.Write(_KeepsHigherDifficulty);
         }
 
         public override bool CanActivate()
@@ -38,7 +41,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.SpellCastContext.DifficultyClass = 10 + Params.BattleContext.Self.Combat.GetSkillCheckModifier(_SkillName);
+            int SkillDifficulty = 10 + Params.BattleContext.Self.Combat.GetSkillCheckModifier(_SkillName);
+            if (!_KeepsHigherDifficulty || SkillDifficulty > Params.SpellCastContext.DifficultyClass)
+            {
+                Params.SpellCastContext.DifficultyClass = SkillDifficulty;
+            }
+
             return _SkillName + " DC";
         }
 
@@ -46,6 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SpellSkillDifficultyEffect NewEffect = new SpellSkillDifficultyEffect(Params);
             NewEffect._SkillName = _SkillName;
+            NewEffect._KeepsHigherDifficulty = _KeepsHigherDifficulty;
             return NewEffect;
         }
 
@@ -53,6 +62,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             SpellSkillDifficultyEffect CopyEffect = (SpellSkillDifficultyEffect)Copy;
             _SkillName = CopyEffect._SkillName;
+            _KeepsHigherDifficulty = CopyEffect._KeepsHigherDifficulty;
         }
 
         #region Properties
@@ -69,6 +79,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _SkillName = value;
+            }
+        }
+
+        [Category("Defense")]
+        [Description("The DC the spell already has stays when it is higher than that of the skill.")]
+        [DefaultValue(false)]
+        public bool KeepsHigherDifficulty
+        {
+            get
+            {
+                return _KeepsHigherDifficulty;
+            }
+            set
+            {
+                _KeepsHigherDifficulty = value;
             }
         }
 

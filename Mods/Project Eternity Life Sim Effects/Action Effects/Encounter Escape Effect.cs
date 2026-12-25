@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
         }
 
-        private EncounterManeuver CreateManeuver()
+        private EscapeManeuver CreateManeuver()
         {
             if (!string.IsNullOrWhiteSpace(_UnarmedAttackPath) && _UnarmedAttackPath != LoadedAttackPath)
             {
@@ -60,7 +60,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool PreviewForAI()
         {
-            return EncounterManeuverAI.PreviewAIManeuver(Params, CreateManeuver());
+            PlayerCharacter ManeuverUser = Params.Owner;
+            EscapeManeuver Escape = CreateManeuver();
+            PlayerCharacter Obstacle = Params.ActivationContext.Target;
+            if (Escape.CanUse(ManeuverUser) && Obstacle != null && Escape.CanTarget(ManeuverUser.Combat.CombatEncounter.Fight, ManeuverUser, Obstacle))
+            {
+                Params.AIActionPreview.ExpectedEscapePercent = Escape.GetAIEscapePercent(ManeuverUser, Obstacle);
+            }
+
+            return true;
         }
 
         public override void OnEquip()

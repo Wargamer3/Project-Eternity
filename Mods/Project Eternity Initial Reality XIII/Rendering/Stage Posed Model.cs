@@ -13,6 +13,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly Animated3DModel Skeleton;
         private readonly Dictionary<int, ModelMaterialSample> DicMaterialSample;
         private readonly Dictionary<int, Texture2D> DicMaterialTexture;
+        // The gestures of the scene, then the shapes of the face over them.
+        private readonly List<ModelAnimationLayer> ListLayer;
+        private int GestureCount;
 
         public IReadOnlyList<string> AnimationNames => Skeleton.AnimationNames;
         public int SelectedAnimationIndex => Skeleton.SelectedAnimationIndex;
@@ -24,6 +27,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             this.Skeleton = Skeleton;
             DicMaterialSample = new Dictionary<int, ModelMaterialSample>();
             DicMaterialTexture = new Dictionary<int, Texture2D>();
+            ListLayer = new List<ModelAnimationLayer>();
         }
 
         /// <summary>
@@ -31,7 +35,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// </summary>
         public void Rest()
         {
-            Skeleton.SetAnimationLayers(null);
+            SetAnimationLayers(null);
             Skeleton.StopAnimation();
             DicMaterialSample.Clear();
             DicMaterialTexture.Clear();
@@ -67,8 +71,26 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             return Skeleton.CreateAnimationLayer(AnimationName, ListNodeIndex);
         }
 
-        public void SetAnimationLayers(List<ModelAnimationLayer> ListLayer)
+        public void SetAnimationLayers(List<ModelAnimationLayer> ListGestureLayer)
         {
+            ListLayer.Clear();
+            GestureCount = 0;
+            if (ListGestureLayer != null)
+            {
+                ListLayer.AddRange(ListGestureLayer);
+                GestureCount = ListGestureLayer.Count;
+            }
+
+            Skeleton.SetAnimationLayers(ListLayer);
+        }
+
+        /// <summary>
+        /// Shows the shapes of a face over the pose of the body and the gestures of the scene.
+        /// </summary>
+        public void ShowFaceLayers(List<ModelAnimationLayer> ListFaceLayer)
+        {
+            ListLayer.RemoveRange(GestureCount, ListLayer.Count - GestureCount);
+            ListLayer.AddRange(ListFaceLayer);
             Skeleton.SetAnimationLayers(ListLayer);
         }
 

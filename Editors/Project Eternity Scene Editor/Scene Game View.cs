@@ -144,6 +144,17 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// Presses the button the scene asks for.
+        /// </summary>
+        public void PressButton()
+        {
+            if (FollowsPlay)
+            {
+                AskedView.Order = SceneViewRequest.Orders.PressButton;
+            }
+        }
+
+        /// <summary>
         /// Asks for the next picture, once it is due.
         /// </summary>
         public void Ask()
@@ -243,6 +254,22 @@ namespace ProjectEternity.Editors.SceneEditor
         public SceneAnswer GetChosenAnswer()
         {
             return SentView.GetChosenAnswer(GameAnswer);
+        }
+
+        /// <summary>
+        /// The button the player has to press in the last answer; null when there is none.
+        /// </summary>
+        public SceneButtonPrompt GetAskedPrompt()
+        {
+            return SentView.GetAskedPrompt(GameAnswer);
+        }
+
+        /// <summary>
+        /// The frame the game is on, counted along a route of the scene; -1 when that route doesn't go through it.
+        /// </summary>
+        public int GetRouteFrame(CinematicScene Route)
+        {
+            return SentView.GetRouteFrame(GameAnswer, Route);
         }
 
         public void Dispose()

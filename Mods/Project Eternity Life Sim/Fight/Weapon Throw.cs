@@ -15,7 +15,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The range increment of the weapon in the hand of the thrower, in feet.
         public static float GetRangeFeet(PlayerCharacter Thrower, Weapon ThrownWeapon)
         {
-            return Math.Max(ThrownWeapon.ThrownRangeFeet, GetReturningRangeFeet(Thrower, ThrownWeapon));
+            return Math.Max(ThrownWeapon.ThrownRangeFeet, GetReturningRangeFeet(Thrower, ThrownWeapon)) + Thrower.Combat.ThrownRangeBonusFeet;
+        }
+
+        // The penalty of an attack of the character for each range increment beyond the first.
+        public static int GetIncrementPenalty(PlayerCharacter Attacker, bool IsThrown)
+        {
+            if (IsThrown)
+            {
+                return Attacker.Combat.ThrownIncrementPenalty;
+            }
+
+            return PracticeMath.IncrementPenalty;
         }
 
         public static EncounterWeaponFlight CreateFlight(PlayerCharacter Thrower, Weapon ThrownWeapon)

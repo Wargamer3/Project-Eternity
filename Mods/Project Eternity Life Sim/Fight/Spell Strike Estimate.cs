@@ -240,13 +240,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static double GetAverageDamage(StrikeRoll Roll)
         {
-            double AverageDamage = GetAverageDice(Roll.DiceCount, Roll.DiceFaces) + GetAverageDice(Roll.PrecisionDiceCount, Roll.PrecisionFaces);
+            return GetAIHitDamage(Roll) * (1.0 + Roll.Potency * DamagePerAttackBonus);
+        }
+
+        // The average damage of the prepared Strike when it hits.
+        public static double GetAIHitDamage(StrikeRoll Roll)
+        {
+            double AverageDamage = GetAverageDice(Roll.DiceCount, Roll.DiceFaces);
             if (Roll.DealsMaximumDamage)
             {
-                AverageDamage = Roll.DiceCount * Roll.DiceFaces + Roll.PrecisionDiceCount * Roll.PrecisionFaces;
+                AverageDamage = Roll.DiceCount * Roll.DiceFaces;
             }
 
-            AverageDamage += Roll.DamageAbility + Roll.FlatBonus + Roll.ExtraDamage + Roll.StatusDamageBonus + Roll.CircumstanceDamageBonus;
+            foreach (AddedPrecisionDice DealtDice in Roll.GetPrecisionDice())
+            {
+                if (Roll.DealsMaximumDamage)
+                {
+                    AverageDamage += DealtDice.DiceCount * DealtDice.DiceFaces;
+                }
+                else
+                {
+                    AverageDamage += GetAverageDice(DealtDice.DiceCount, DealtDice.DiceFaces);
+                }
+            }
+
+            AverageDamage += Roll.DamageAbility + Roll.FlatBonus + Roll.WeaponSpecializationDamage + Roll.ExtraDamage + Roll.StatusDamageBonus + Roll.CircumstanceDamageBonus;
             foreach (DamagePacket AddedDamage in Roll.Packets)
             {
                 if (AddedDamage.When == "Hit")
@@ -259,7 +277,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            return AverageDamage * (1.0 + Roll.Potency * DamagePerAttackBonus);
+            return AverageDamage;
         }
 
         private static double GetAverageDice(int Count, int Faces)

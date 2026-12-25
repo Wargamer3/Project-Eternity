@@ -8,6 +8,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class SpellUserCheck
     {
         public const string PerceptionDefense = "Perception";
+        // The hard DC of the level of the creature.
+        public const string HardLevelDefense = "Hard Level";
+        private const int HardAdjustment = 2;
 
         private readonly PlayerCharacter SpellUser;
         // The skill the user rolls, as the content names it, and the attribute that is all an untrained user adds to it. Empty for a Perception check.
@@ -23,6 +26,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private CheckAgainstEachDC SharedCheck;
         // The circumstance penalty against a creature that doesn't understand what the user says. 0 for a check without words.
         public int UnknownLanguagePenalty;
+        // A penalty to the check that adds to the others, as for a Sneak in plain sight.
+        public int UntypedPenalty;
+        // The Athletics maneuver the check is made for, as a Grapple, whose own bonuses and defenses count. Empty for any other check.
+        public string ManeuverName = "";
+        // The check of the maneuver has the multiple attack penalty, and counts for it.
+        public bool IsAttack;
+        // The maneuver takes the creature from where it stands.
+        public bool MovesCreature;
+        // The circumstance penalty to the check for each size the creature is larger than its user, up to two sizes, or the bonus for each size it is smaller.
+        public int SizeStep;
         // The circumstance bonus to the DC of the creatures the user remembers under this name, as those it already tried to divert.
         public string WarinessMemory = "";
         public int WarinessBonus;
@@ -56,7 +69,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Penalty = GetPenalty(Creature);
             int DifficultyClass = GetDifficultyClass(Creature);
             StrikeDegree Degree;
-            if (SharedCheck == null)
+            if (ManeuverName.Length > 0)
+            {
+                Degree = LifeSimCombatOperations.RollSkillCheckAgainst(SpellUser, Creature, RolledSkill, Natural, GetManeuverBonus(Creature), Penalty, DifficultyClass, ManeuverName);
+                if (IsAttack)
+                {
+                    SpellUser.Combat.CountAttack(Creature);
+                }
+            }
+            else if (SharedCheck == null)
             {
                 Degree = FightRoll.RollCheck(SpellUser, GetKind(), RolledSkill, Natural, Bonus, Penalty, DifficultyClass);
             }
@@ -90,11 +111,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The chance, in percent, that the check is a success or better against the creature: a natural 20 always succeeds and a natural 1 fails.
-        public int GetAISuccessChance(PlayerCharacter Creature)
+        public AIDegreeOdds GetAIDegreeOdds(PlayerCharacter Creature)
         {
-            int NaturalNeeded = GetDifficultyClass(Creature) - GetBonus(Creature) + GetPenalty(Creature);
-            return Math.Max(5, Math.Min(95, (21 - NaturalNeeded) * 5));
+            AIDegreeOdds Odds = new AIDegreeOdds();
+            Odds.AddRoll(GetBonus(Creature), GetPenalty(Creature), GetDifficultyClass(Creature));
+            if (FailureSucceeds)
+            {
+                int FailingNaturals = Odds.GetNaturals(StrikeDegree.Failure);
+                Odds.Add(StrikeDegree.Failure, -FailingNaturals);
+                Odds.Add(StrikeDegree.Success, FailingNaturals);
+            }
+
+            return Odds;
         }
 
         private CheckEvent.CheckKinds GetKind()
@@ -125,6 +153,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int MarkedBonus = SpellUser.ActiveSpells.GetExtraSkillBonusAgainst(RolledSkill, Creature);
+            if (ManeuverName.Length > 0)
+            {
+                return GetManeuverBonus(Creature) + MarkedBonus;
+            }
+
             if (SpellUser.DicProficiencyLevelByName.ContainsKey(RolledSkill))
             {
                 return SpellUser.Combat.GetSkillCheckModifier(RolledSkill) + MarkedBonus;
@@ -134,19 +167,59 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SpellUser.GetAttributeModifier(SkillAttribute) + SpellUser.ActiveSpells.GetSkillBonus(RolledSkill) + MarkedBonus - StatusPenalty;
         }
 
+        private int GetManeuverBonus(PlayerCharacter Creature)
+        {
+            int Bonus = AthleticsManeuverRules.GetAthleticsModifier(SpellUser, null, ManeuverName);
+            if (ManeuverName == RollNames.Grapple)
+            {
+                Bonus += SpellUser.Combat.GetStanceGrappleBonus();
+            }
+
+            int SizeDifference = Convert.ToInt32(Creature.CreatureSize.GetSize()) - Convert.ToInt32(SpellUser.CreatureSize.GetSize());
+            int SizePenalty = Math.Clamp(SizeDifference, -2, 2) * SizeStep;
+            if (SizePenalty < 0)
+            {
+                return Bonus - SizePenalty;
+            }
+
+            // The modifier has the other circumstance penalties already, and only the highest one counts.
+            return Bonus - Math.Max(0, SizePenalty - SpellUser.Combat.CircumstancePenalty(RolledSkill));
+        }
+
         private int GetPenalty(PlayerCharacter Creature)
         {
+            if (ManeuverName.Length > 0)
+            {
+                if (IsAttack)
+                {
+                    return AthleticsManeuverRules.GetMultipleAttackPenalty(SpellUser, null);
+                }
+
+                return 0;
+            }
+
             int Penalty = SpellUser.Combat.CircumstancePenalty(GetRollName());
             if (UnknownLanguagePenalty > Penalty && !SpokenLanguage.IsUnderstood(SpellUser, Creature))
             {
-                return UnknownLanguagePenalty;
+                Penalty = UnknownLanguagePenalty;
             }
 
-            return Penalty;
+            return Penalty + UntypedPenalty;
         }
 
         private int GetDifficultyClass(PlayerCharacter Creature)
         {
+            if (ManeuverName.Length > 0)
+            {
+                int ManeuverDC = SaveDifficulty.GetManeuverDC(Creature, Defense, ManeuverName);
+                if (MovesCreature)
+                {
+                    return Creature.Combat.GetForcedMovementDefenseDC(ManeuverDC);
+                }
+
+                return ManeuverDC;
+            }
+
             int DifficultyClass = GetDefenseDC(Creature);
             ProficiencyLink Training;
             if (Creature.DicProficiencyLevelByName.TryGetValue(SkillProficiency, out Training))
@@ -170,6 +243,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Defense == PerceptionDefense)
             {
                 return Creature.Combat.GetPerceptionDC() + Creature.ActiveSpells.GetExtraBonusAgainst("Status", RollNames.Perception, SpellUser);
+            }
+
+            if (Defense == HardLevelDefense)
+            {
+                return CounteractRules.GetLevelDifficulty(Creature.Level) + HardAdjustment;
             }
 
             return SaveDifficulty.GetDC(Creature, Defense);

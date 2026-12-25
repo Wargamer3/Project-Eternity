@@ -32,6 +32,7 @@ namespace ProjectEternity.Editors.CardEditor
             this.tsmSave = new System.Windows.Forms.ToolStripMenuItem();
             this.gbCardInformation = new System.Windows.Forms.GroupBox();
             this.cbDoublecast = new System.Windows.Forms.CheckBox();
+            this.cbHidden = new System.Windows.Forms.CheckBox();
             this.txtCardSacrificed = new System.Windows.Forms.NumericUpDown();
             this.lblCardSacrificed = new System.Windows.Forms.Label();
             this.cboType = new System.Windows.Forms.ComboBox();
@@ -88,6 +89,7 @@ namespace ProjectEternity.Editors.CardEditor
             // 
             this.gbCardInformation.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left)));
+            this.gbCardInformation.Controls.Add(this.cbHidden);
             this.gbCardInformation.Controls.Add(this.cbDoublecast);
             this.gbCardInformation.Controls.Add(this.txtCardSacrificed);
             this.gbCardInformation.Controls.Add(this.lblCardSacrificed);
@@ -122,6 +124,17 @@ namespace ProjectEternity.Editors.CardEditor
             this.cbDoublecast.TabIndex = 56;
             this.cbDoublecast.Text = "Doublecast";
             this.cbDoublecast.UseVisualStyleBackColor = true;
+            // 
+            // cbHidden
+            // 
+            this.cbHidden.AutoSize = true;
+            this.cbHidden.CheckAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.cbHidden.Location = new System.Drawing.Point(110, 151);
+            this.cbHidden.Name = "cbHidden";
+            this.cbHidden.Size = new System.Drawing.Size(60, 17);
+            this.cbHidden.TabIndex = 57;
+            this.cbHidden.Text = "Hidden";
+            this.cbHidden.UseVisualStyleBackColor = true;
             // 
             // txtCardSacrificed
             // 
@@ -428,6 +441,7 @@ namespace ProjectEternity.Editors.CardEditor
         private System.Windows.Forms.NumericUpDown txtCardSacrificed;
         private System.Windows.Forms.Label lblCardSacrificed;
         private System.Windows.Forms.CheckBox cbDoublecast;
+        private System.Windows.Forms.CheckBox cbHidden;
         private System.Windows.Forms.GroupBox gbFlavorText;
         public System.Windows.Forms.TextBox txtFlavorText;
         private System.Windows.Forms.GroupBox gbPresentation;

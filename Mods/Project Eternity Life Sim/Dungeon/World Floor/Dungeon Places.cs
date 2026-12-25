@@ -160,6 +160,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ViewerPlace != null && !ViewerPlace.IsInSight(ArenaGround.GetWorldPosition(Viewer), ArenaGround.GetWorldPosition(PointChunk, Point));
         }
 
+        // Whether something stands in a dungeon where someone would go. The point is in the coordinates of its chunk.
+        public bool IsFurnished(MapInfo PointChunk, Vector3 Point)
+        {
+            Vector3 WorldPoint = ArenaGround.GetWorldPosition(PointChunk, Point);
+            DungeonPlace PointPlace = GetPlaceAt(new Vector2(WorldPoint.X, WorldPoint.Y));
+            return PointPlace != null && PointPlace.IsFurnished(new Vector2(WorldPoint.X, WorldPoint.Y));
+        }
+
         // Whether a dungeon stands between the eye of a camera and what it watches, both in the frame of the world's cameras.
         public bool IsCutOff(Vector3 Eye, Vector3 Watched)
         {

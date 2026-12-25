@@ -116,6 +116,12 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             PictureSettings = new Vector4(Exposure, (1 + Light) * Spread, -0.5f * Contrast * Spread, 0);
         }
 
+        /// <param name="ColorLoss">How grey the picture gets, from zero to one.</param>
+        public void SetColorLoss(float ColorLoss)
+        {
+            PictureSettings.W = ColorLoss;
+        }
+
         /// <summary>
         /// Says that the stage draws with less light than it has, so that a picture that stops at white keeps its brightest colours. The end gives the light back.
         /// </summary>
@@ -294,7 +300,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private void BlurGlow(RenderTarget2D StagePicture)
         {
             SetPictureStates();
-            FinishEffect.SetValue("PictureSettings", new Vector4(PictureSettings.X / DrawnLight, PictureSettings.Y, PictureSettings.Z, 0));
+            FinishEffect.SetValue("PictureSettings", new Vector4(PictureSettings.X / DrawnLight, PictureSettings.Y, PictureSettings.Z, PictureSettings.W));
             FinishEffect.SetPicture("CurvePicture", GlowCurve.Picture);
             DrawPicture("Bright", StagePicture, ArrayGlow[0]);
             for (int G = 1; G < GlowCount; G++)

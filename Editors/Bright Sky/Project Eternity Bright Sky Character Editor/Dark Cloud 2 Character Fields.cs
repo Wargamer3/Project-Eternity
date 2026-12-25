@@ -100,6 +100,13 @@ namespace ProjectEternity.Editors.BrightSkyCharacterEditor
 
             FieldGroup gbElements = pnlMonster.AddGroup("Damage of elements %", NumberLabel);
             DarkCloud2Elements.AddFields(gbElements, nameof(Monster.ArrayElementResist));
+
+            pnlMonster.StartColumn(NumberColumn);
+            FieldGroup gbConditions = pnlMonster.AddGroup("Conditions", NumberLabel);
+            gbConditions.AddField("Chance %", nameof(Monster.StatusChance));
+            gbConditions.AddField("Life share %", nameof(Monster.LifeShareRate));
+            FieldGroup gbResists = pnlMonster.AddGroup("Resists", NumberLabel);
+            gbResists.AddFlagList(nameof(Monster.ConditionResists), typeof(DarkCloud2ResistedConditions));
             return pnlMonster;
         }
 
@@ -171,8 +178,8 @@ namespace ProjectEternity.Editors.BrightSkyCharacterEditor
             gbShape.AddFlagList(nameof(ActionHit.Shape), typeof(DarkCloud2HitShapes));
             FieldGroup gbTarget = pnlHit.AddGroup("Touches", FileLabel);
             gbTarget.AddFlagList(nameof(ActionHit.Target), typeof(DarkCloud2HitTargets));
-            FieldGroup gbStatus = pnlHit.AddGroup("Special abilities", FileLabel);
-            gbStatus.AddFlagList(nameof(ActionHit.Status), typeof(DarkCloud2WeaponSpecials));
+            FieldGroup gbStatus = pnlHit.AddGroup("Conditions", FileLabel);
+            gbStatus.AddFlagList(nameof(ActionHit.Status), typeof(DarkCloud2HitConditions));
             return pnlHit;
         }
 

@@ -97,6 +97,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private readonly IMonsterBoxOwner Owner;
         private readonly DarkCloud2ItemTable ItemTable;
         private readonly MonsterKillCounts KillCounts;
+        private readonly WeaponEffects Effects;
         private readonly MenuFormPainter Painter;
         private readonly BuildUpBoard Board;
         private readonly SynthesisEffect Effect;
@@ -189,8 +190,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         public WeaponSynthesisMenu(GraphicsDevice Device, BrightSky2Interface Interface, ActionItemMenu ItemMenu, ActionCommandWindow Window, MenuMessageBank Messages,
-            IMonsterBoxOwner Owner, DarkCloud2ItemTable ItemTable, DarkCloud2PartyGoods Goods, MonsterKillCounts KillCounts, CharacterModel BuildUpModel,
-            List<string> ListLoadError)
+            IMonsterBoxOwner Owner, DarkCloud2ItemTable ItemTable, DarkCloud2PartyGoods Goods, MonsterKillCounts KillCounts, WeaponEffects Effects,
+            CharacterModel BuildUpModel, List<string> ListLoadError)
         {
             this.Interface = Interface;
             this.ItemMenu = ItemMenu;
@@ -200,6 +201,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.ItemTable = ItemTable;
             this.Goods = Goods;
             this.KillCounts = KillCounts;
+            this.Effects = Effects;
             this.BuildUpModel = BuildUpModel;
             Painter = new MenuFormPainter(Interface, ItemMenu.Layout);
             Painter.AddSheet(BoardSheetName, ItemMenu.GetSheet(BoardSheetName));
@@ -344,13 +346,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
-            Fusion = new WeaponFusion(Target, SphereSlot.Attach);
+            Fusion = new WeaponFusion(Target, SphereSlot.Attach, Effects);
             int AskMessage = NothingRaisedAskMessage;
             if (Fusion.IsRaised)
             {
                 AskMessage = FusionAskMessage;
             }
-            else if (Fusion.IsSpecialChanged)
+            else if (Fusion.AreEffectsChanged)
             {
                 AskMessage = SpecialAskMessage;
             }
@@ -734,7 +736,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 DoneMessage = FusionDoneMessage;
             }
-            else if (Fusion.IsSpecialChanged)
+            else if (Fusion.AreEffectsChanged)
             {
                 DoneMessage = SpecialChangedMessage;
             }
@@ -816,7 +818,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (!IsTransformed && (IsEffectEnd || BuildUpMotion.Frame > ChangeFrame))
             {
                 IsTransformed = true;
-                WeaponSynthesis.BuildUp(ActiveWeapon, ListTarget[Choice]);
+                WeaponSynthesis.BuildUp(ActiveWeapon, ListTarget[Choice], Effects);
                 IsBagChanged = true;
                 IsWeaponBuilt = true;
             }

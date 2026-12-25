@@ -21,5 +21,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             return HighestDC;
         }
+
+        // The DC of a save against an item: its own, or the class DC or spell DC of the character using it when the rules of the world allow it and it is higher.
+        // A bestiary creature uses its items with the printed DC.
+        public static int GetItemDC(PlayerCharacter ItemUser, int ItemDC)
+        {
+            if (!LifeSimCharacterParams.Rules.ItemsUseCharacterDC || ItemUser.Combat.Creature != null)
+            {
+                return ItemDC;
+            }
+
+            return Math.Max(ItemDC, Math.Max(GetClassDC(ItemUser), ItemUser.Combat.GetBestSpellDifficultyClass()));
+        }
     }
 }

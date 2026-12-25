@@ -60,7 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(Target);
             SaveEffect HitEffect = new SaveEffect(Attacker, _EffectName, ListTraitPath, new List<string>(), false, false, ListTarget, _IncapacitationLevel, null, null, false, null);
-            DefensiveSave DeathSave = Fight.RollDefensiveSave(HitEffect, Target, _SaveType, RandomHelper.Next(20) + 1, Target.Combat.GetSaveModifier(_SaveType, 0), 0, _DC, 0);
+            DefensiveSave DeathSave = Fight.RollDefensiveSave(HitEffect, Target, _SaveType, RandomHelper.Next(20) + 1, Target.Combat.GetSaveModifier(_SaveType, 0), 0, ClassDifficulty.GetItemDC(Attacker, _DC), 0);
             Fight.StartSequence(new EncounterSaveDeath(Fight, Target, _SaveType, DeathSave), Attacker);
 
             return "Save against " + _EffectName;

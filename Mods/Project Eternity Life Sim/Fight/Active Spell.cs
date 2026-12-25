@@ -323,6 +323,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public WeaponGrip.HeldWeapons NeededWeapons;
         // It lasts only while the shield of its user is raised.
         public bool LastsWithRaisedShield;
+        // The spell ends once its user leaves the stance whose sheet it is.
+        public bool LastsWithStance;
+        // The spell acts on a creature its user tumbles past or leaps over.
+        public bool ActsOnUserPassing;
         // The condition that no longer keeps the creatures it affects from any action while the spell lasts, as a moment of calm in a rage. Empty for none.
         public string LiftedConditionName = "";
         // The light the spell sheds or takes away. Null for a spell that changes no light.
@@ -632,6 +636,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicSaveDegreeByCreature[Creature] = Degree;
         }
 
+        // Adds the creatures with a result against the spell that the list doesn't have, as one its user struck after a Stride.
+        public void AddStruckCreatures(List<PlayerCharacter> ListReachedCreature)
+        {
+            foreach (PlayerCharacter StruckCreature in DicSaveDegreeByCreature.Keys)
+            {
+                if (!ListReachedCreature.Contains(StruckCreature))
+                {
+                    ListReachedCreature.Add(StruckCreature);
+                }
+            }
+        }
+
         // True when the creature already succeeded at its save against a spell that keeps its success.
         public bool KeptSaveSuccess(PlayerCharacter Creature)
         {
@@ -752,7 +768,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 || ListCastTrait.Count > 0 || ChangesUserPassiveBonuses || ListPenaltyAgainst.Count > 0;
             bool LeavesSomething = SummonsCreature || ListZone.Count > 0 || ListBarrier.Count > 0 || PlacesZonesOnResult || PlacesBarriersOnResult || HoldsConditions;
             bool ActsLater = RepeatsOnSustain || ActsOnUserTurnEnd || ActsOnUserTurnStart || ActsOnTurns || ActsOnEnd || ActsOnDamageDealtByTarget || ActsOnDamageDealtByUser
-                || ActsOnUserCast || ActsOnDismiss || ActsOnTargetStrikes || ActsOnTargetStrikeDamage || ActsOnStrikeReceived || CanBeDismissedOnHit || ChangesPassiveBonuses || KeepsWeaponInHand;
+                || ActsOnUserCast || ActsOnUserPassing || ActsOnDismiss || ActsOnTargetStrikes || ActsOnTargetStrikeDamage || ActsOnStrikeReceived || CanBeDismissedOnHit || ChangesPassiveBonuses || KeepsWeaponInHand;
             bool ChangesCreature = ChangesSight || ChangesDefenses || ChangesBody || ChangesRecovery || ChangesActions;
             bool WaitsForItsEnd = DelaysTriggeringAttack || EndsWithTurnInProgress || EndsWithSpellPath.Length > 0;
             return ChangesCreature || ChangesFoes || LeavesSomething || ActsLater || FeignsDeath || WaitsForItsEnd;

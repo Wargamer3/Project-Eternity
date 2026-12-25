@@ -60,8 +60,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Format 18 stores the hour, day and weather each saved playtest runs in. Format 19 adds the world logic, format 20 the sea and sky looks,
         // format 21 the world's weather forecast, format 22 the sea's own colors in place of its look, format 23 the damage type a dropped weapon is set to,
         // format 24 the shape it has, format 25 the variables of the logic, format 26 how long a dropped weapon still can't be released to fight on its own,
-        // format 27 the dungeons drawn by hand.
-        public const int Format = 27;
+        // format 27 the dungeons drawn by hand, format 28 the rules the world plays with.
+        public const int Format = 28;
         internal readonly List<CatalogPlacement> CatalogPlacements;
         internal readonly List<SavedNpcPlaytest> Playtests = new List<SavedNpcPlaytest>();
         internal readonly List<CameraBookmark> ListBookmarks;
@@ -89,6 +89,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         internal string Title = string.Empty;
         internal string CharacterKey = string.Empty;
+        // The rules file the world plays with, without its folder and extension. Empty for the printed rules.
+        public string RulesPath = string.Empty;
         // The open sea's and the daytime sky's colors. Worlds saved before format 20 keep the sea and sky they were drawn with. Worlds
         // saved before format 22 start the sea from the look they saved.
         internal readonly SeaColors Sea;
@@ -458,6 +460,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         Slot.Title = BR.ReadString();
                         Slot.CharacterKey = BR.ReadString();
                     }
+                    if (Version >= 28)
+                    {
+                        Slot.RulesPath = BR.ReadString();
+                    }
                     if (HeaderOnly)
                     {
                         return Slot;
@@ -600,6 +606,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     BW.Write(ElevationScale);
                     BW.Write(Title);
                     BW.Write(CharacterKey);
+                    BW.Write(RulesPath);
                     WriteDroppedWeapons(BW);
                     Weather.Save(BW);
                     Entrances.Write(BW, false);

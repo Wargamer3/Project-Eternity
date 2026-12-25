@@ -11,12 +11,16 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     /// </summary>
     public sealed class SorcererSimLoadScreen : GameScreen
     {
+        private const string PieceModelFolder = "Content/Sorcerer Sim/Models";
+
         private readonly SorcererSimTitleScreen TitleScreen;
         private readonly string SorcererName;
         // Null to continue a saved game.
         private readonly StartingSorcerer Start;
         private SpriteFont fntNotice;
         private bool IsNoticeShown;
+        // Null until it is open, behind this screen.
+        private SorcererSimWorld World;
 
         public SorcererSimLoadScreen(SorcererSimTitleScreen TitleScreen, string SorcererName, StartingSorcerer Start)
         {
@@ -38,6 +42,19 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
                 return;
             }
 
+            if (World == null)
+            {
+                OpenWorld();
+            }
+            else if (TownMass.PrepareWorld(GraphicsDevice, World))
+            {
+                RemoveScreen(TitleScreen);
+                RemoveScreen(this);
+            }
+        }
+
+        private void OpenWorld()
+        {
             Sorcerer PlayedSorcerer;
             if (Start != null)
             {
@@ -52,11 +69,14 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
 
             OpenDisplay();
             LifeSimCharacterParams.Init();
-            SorcererSimWorld World = new SorcererSimWorld(WorldSlot.ReadFolder(PlayedSorcerer.GetWorldFolder()), PlayedSorcerer);
+            PieceModel.AddFolder(PieceModelFolder);
+            World = new SorcererSimWorld(WorldSlot.ReadFolder(PlayedSorcerer.GetWorldFolder()), PlayedSorcerer);
             PushScreen(World);
             World.EnterSorcerer();
-            RemoveScreen(TitleScreen);
-            RemoveScreen(this);
+            World.PrepareNearestMatch();
+            // The notice stays in front while the towns are read.
+            ListGameScreen.Remove(this);
+            ListGameScreen.Insert(0, this);
         }
 
         // The world draws for this size and reads its smoothing from its own options.

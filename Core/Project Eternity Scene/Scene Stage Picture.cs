@@ -11,6 +11,15 @@ namespace ProjectEternity.Core.Scene
     /// </summary>
     public sealed class SceneStagePicture : IDisposable
     {
+        // Its strength is the one the device is given. What the picture keeps as its own transparency doesn't count.
+        private static readonly BlendState LaidOver = new BlendState()
+        {
+            ColorSourceBlend = Blend.BlendFactor,
+            ColorDestinationBlend = Blend.InverseBlendFactor,
+            AlphaSourceBlend = Blend.Zero,
+            AlphaDestinationBlend = Blend.One,
+        };
+
         private readonly GraphicsDevice Device;
         private readonly SceneFocusBlur FocusBlur;
         private readonly SceneColorFilter ColorFilter;
@@ -83,6 +92,34 @@ namespace ProjectEternity.Core.Scene
 
             g.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
             g.Draw(Picture, new Rectangle(0, 0, PreviousViewport.Width, PreviousViewport.Height), Color.White);
+            g.End();
+        }
+
+        /// <summary>
+        /// Ends the drawing of the stage without showing it: it is laid later, as often as wanted, until the next one begins.
+        /// </summary>
+        public void Keep()
+        {
+            RestoreTargets();
+        }
+
+        /// <summary>
+        /// Whether the picture is as large as the current viewport.
+        /// </summary>
+        public bool FitsViewport()
+        {
+            return StageTarget != null && StageTarget.Width == Device.Viewport.Width && StageTarget.Height == Device.Viewport.Height;
+        }
+
+        /// <summary>
+        /// Lays the kept picture over the viewport. The sprite batch must be ended.
+        /// </summary>
+        public void Lay(CustomSpriteBatch g, float Opacity)
+        {
+            // In this mode the sprites are drawn at once, with the strength set after the states of the batch.
+            g.Begin(SpriteSortMode.Immediate, LaidOver, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone);
+            Device.BlendFactor = new Color(Opacity, Opacity, Opacity, Opacity);
+            g.Draw(StageTarget, new Rectangle(0, 0, Device.Viewport.Width, Device.Viewport.Height), Color.White);
             g.End();
         }
 

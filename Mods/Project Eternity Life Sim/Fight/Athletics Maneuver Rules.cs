@@ -69,21 +69,37 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListWeapon;
         }
 
-        public static int GetAthleticsModifier(PlayerCharacter Character, Weapon ManeuverWeapon)
+        // ManeuverName: the action the check is for, whose name a bonus to it alone gives (RollNames).
+        public static int GetAthleticsModifier(PlayerCharacter Character, Weapon ManeuverWeapon, string ManeuverName)
         {
             int Penalty = Math.Max(Character.Combat.CircumstancePenalty("Athletics"), Character.Combat.GetWeaponGripPenalty(ManeuverWeapon));
             List<string> ListCheckName = new List<string>();
             ListCheckName.Add(RollNames.AthleticsAttack);
+            ListCheckName.Add(ManeuverName);
             return Character.Combat.GetAthleticsModifier() + Character.ActiveSpells.GetExtraSkillBonus("Athletics", ListCheckName) - Penalty;
         }
 
         // The modifier of an Athletics check to Disarm. The bonus of a stance is a circumstance one, which doesn't stack with those of spells.
+        // True when the character disarms better with a sleight of hand than with its strength.
+        public static bool DisarmsWithThievery(PlayerCharacter Character, Weapon DisarmWeapon)
+        {
+            return Character.Combat.DisarmsWithThievery && GetThieveryDisarmModifier(Character, DisarmWeapon) >= GetDisarmModifier(Character, DisarmWeapon);
+        }
+
+        public static int GetThieveryDisarmModifier(PlayerCharacter Character, Weapon DisarmWeapon)
+        {
+            int Penalty = Math.Max(Character.Combat.CircumstancePenalty("Thievery"), Character.Combat.GetWeaponGripPenalty(DisarmWeapon));
+            List<string> ListCheckName = new List<string>();
+            ListCheckName.Add(RollNames.Disarm);
+            return Character.Combat.GetSkillCheckModifier("Thievery") + Character.ActiveSpells.GetExtraSkillBonus("Thievery", ListCheckName) - Penalty;
+        }
+
         public static int GetDisarmModifier(PlayerCharacter Character, Weapon DisarmWeapon)
         {
             CharacterActiveSpells Spells = Character.ActiveSpells;
             int SkillBonus = Math.Max(Spells.GetBonus("Circumstance", "Skill"), Spells.GetBonus("Circumstance", "Athletics"));
-            int SpellBonus = Math.Max(SkillBonus, Spells.GetBonus("Circumstance", RollNames.AthleticsAttack));
-            return GetAthleticsModifier(Character, DisarmWeapon) + Math.Max(0, Character.Combat.GetStanceDisarmBonus() - SpellBonus);
+            int SpellBonus = Math.Max(SkillBonus, Math.Max(Spells.GetBonus("Circumstance", RollNames.AthleticsAttack), Spells.GetBonus("Circumstance", RollNames.Disarm)));
+            return GetAthleticsModifier(Character, DisarmWeapon, RollNames.Disarm) + Math.Max(0, Character.Combat.GetStanceDisarmBonus() - SpellBonus);
         }
 
         // The modifier of an Athletics check to Escape, which is an attack too.
@@ -110,10 +126,44 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Roll.UntypedPenalty;
         }
 
+        // True when the AI has the creature use a hand: a character, or a creature that wields a weapon it holds. One that only fights with its body, as a wolf, may have none.
+        // It doesn't let go of its weapon with a hand for it, which would weaken its Strikes.
+        public static bool HasHandForAI(PlayerCharacter Creature)
+        {
+            if (Creature.Combat.GetFreeHandCount() <= 0)
+            {
+                return false;
+            }
+
+            List<Weapon> ListHeldWeapon = Creature.Combat.GetHeldWeapons();
+            foreach (Weapon HeldWeapon in ListHeldWeapon)
+            {
+                if (!HeldWeapon.HasPrintedAttackBonus || !string.IsNullOrEmpty(HeldWeapon.Material))
+                {
+                    return true;
+                }
+            }
+
+            return ListHeldWeapon.Count == 0;
+        }
+
+        private static int GetGrappleModifier(PlayerCharacter Character, Weapon GripWeapon)
+        {
+            return GetAthleticsModifier(Character, GripWeapon, "Grapple") + Character.Combat.GetStanceGrappleBonus();
+        }
+
+        // How likely each degree of a Grapple is, for the AI, which never rolls it.
+        public static AIDegreeOdds GetAIGrappleOdds(PlayerCharacter Character, PlayerCharacter Target, Weapon GripWeapon)
+        {
+            AIDegreeOdds Odds = new AIDegreeOdds();
+            Odds.AddRoll(GetGrappleModifier(Character, GripWeapon), GetMultipleAttackPenalty(Character, GripWeapon), SaveDifficulty.GetManeuverDC(Target, "Fortitude", "Grapple"));
+            return Odds;
+        }
+
         public static StrikeDegree GetGrappleDegree(PlayerCharacter Character, PlayerCharacter Target, Weapon GripWeapon, int Natural, int AttackPenalty)
         {
             int DC = SaveDifficulty.GetManeuverDC(Target, "Fortitude", "Grapple");
-            return LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, GetAthleticsModifier(Character, GripWeapon) + Character.Combat.GetStanceGrappleBonus(), AttackPenalty, DC);
+            return LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, GetGrappleModifier(Character, GripWeapon), AttackPenalty, DC, "Grapple");
         }
 
         // A Grapple with the attack, or with a free hand when it is null: the target is held as far as it reaches, or restrained, or the character lets go of it.
@@ -141,38 +191,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // What follows a maneuver that succeeded: what the traits and feats of its user add, as a bruise, then the touch of one made with the body, a hand or an unarmed
         // attack. One with a weapon doesn't touch its target.
-        public static void FinishManeuver(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, StrikeDegree Degree)
+        public static void FinishManeuver(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, StrikeDegree Degree, string ManeuverName)
         {
-            if (Degree < StrikeDegree.Success)
+            FinishManeuver(Fight, Character, Target, ManeuverWeapon, new CheckEvent(Character, CheckEvent.CheckKinds.Skill, "Athletics", Degree, ManeuverName));
+        }
+
+        public static void FinishManeuver(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon ManeuverWeapon, CheckEvent ManeuverCheck)
+        {
+            if (ManeuverCheck.Degree < StrikeDegree.Success)
             {
                 return;
             }
 
-            PlaySuccessMoment(Fight, Character, Target);
+            TraitMoment.PlayCheck(Fight, Target, LifeSimRequirement.AfterManeuverSuccessRequirementName, ManeuverCheck);
             if (ManeuverWeapon == null || ManeuverWeapon.WeaponCategory == Weapon.WeaponCategories.Unarmed)
             {
                 Fight.OfferTouch(Character, Target);
             }
         }
 
-        private static void PlaySuccessMoment(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
-        {
-            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
-            foreach (BaseAutomaticSkill ActiveSkill in Character.GetTraitSkills())
-            {
-                // Written before each skill: an effect can start damage, whose reactions use the context.
-                BattleContext.Self = Character;
-                BattleContext.Opponent = Target;
-                BattleContext.Roll = null;
-                BattleContext.Fight = Fight;
-                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterManeuverSuccessRequirementName);
-            }
-        }
-
         // The same for a Grapple, which also holds its target.
         public static void OfferGrapple(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, Weapon GripWeapon, StrikeDegree Degree)
         {
-            FinishManeuver(Fight, Character, Target, GripWeapon, Degree);
+            FinishManeuver(Fight, Character, Target, GripWeapon, Degree, RollNames.Grapple);
             if (Degree >= StrikeDegree.Success)
             {
                 Fight.OfferGrab(Character, Target);

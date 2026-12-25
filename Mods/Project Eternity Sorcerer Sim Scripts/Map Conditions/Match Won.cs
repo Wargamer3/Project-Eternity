@@ -49,7 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         #region Properties
 
         [CategoryAttribute("Match"),
-        DescriptionAttribute("The board to look for, relative to Content/Sorcerer Street/Maps/Multiplayer without its extension."),
+        DescriptionAttribute("The board to look for, relative to Content/Sorcerer Sim/Boards without its extension."),
         DefaultValueAttribute("")]
         public string Board
         {

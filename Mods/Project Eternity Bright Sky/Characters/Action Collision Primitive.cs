@@ -45,6 +45,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public Vector3 HitVector;
 
         /// <summary>
+        /// The powers of the weapon the hit comes from (WeaponEffect.Name), none for the other hits.
+        /// </summary>
+        public readonly List<string> ListEffectName;
+
+        /// <summary>
         /// reversed and revers_vec: a blow of the player sent the hit back, and the way it came from.
         /// </summary>
         public bool IsSentBack;
@@ -77,6 +82,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             this.Owner = Owner;
             Damage = Hit.Damage;
             Status = Hit.Status;
+            ListEffectName = new List<string>();
             ArrayGift = new int[PartyBagSlot.GiftItemCount];
             HasGift = false;
             Attacker = -1;

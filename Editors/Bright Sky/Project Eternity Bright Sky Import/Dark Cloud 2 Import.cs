@@ -210,6 +210,14 @@ namespace ProjectEternity.Editors.BrightSkyImport
         private const int MonsterBookOffset = 0xB2;
 
         /// <summary>
+        /// The row's resist_attr, status_chance and ratio_damage_rate: the conditions that never take hold of the monster, the chance of the others, and how
+        /// much of a hit counted from its highest life it takes.
+        /// </summary>
+        private const int MonsterResistOffset = 0xA8;
+        private const int MonsterStatusChanceOffset = 0xAC;
+        private const int MonsterLifeShareOffset = 0xAE;
+
+        /// <summary>
         /// MONSTER_LIFT_FORBIDDEN of the row's lift_flags (at 0x98).
         /// </summary>
         private const uint LiftForbiddenFlag = 0x1;
@@ -553,9 +561,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
         public readonly EditedFiles Files;
 
         /// <summary>
-        /// The tables of the dungeon, item, shop and village editors, which come with the other files of the game.
+        /// The tables of the dungeon, item, shop and village editors, which, as the texts, come with the other files of the game.
         /// </summary>
         private readonly List<string> ListEditedTablePath;
+        private const string MessageExtension = ".mes";
 
         private readonly List<string> ListEffectName;
         private readonly List<int> ListEffectType;
@@ -1911,7 +1920,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     NewWeapon.TrailPalette = SpecialStatement.GetInteger(1);
                     NewWeapon.SynthPoints = (int)SpecialStatement.GetNumber(0);
                     NewWeapon.SynthPointsPerLevel = SpecialStatement.GetInteger(3);
-                    NewWeapon.Special = SpecialStatement.GetInteger(4);
+                    NewWeapon.ListEffectName = DarkCloud2WeaponPowers.GetNames(SpecialStatement.GetInteger(4));
                     if (SpecialStatement.ListArgument.Count >= 6)
                     {
                         NewWeapon.ShotType = SpecialStatement.GetInteger(5);
@@ -2093,6 +2102,9 @@ namespace ProjectEternity.Editors.BrightSkyImport
                     NewMonster.ArrayDropItem[D] = BitConverter.ToInt16(ArrayExecutable, Offset + MonsterDropItemOffset + D * 2);
                 }
 
+                NewMonster.ConditionResists = BitConverter.ToInt32(ArrayExecutable, Offset + MonsterResistOffset);
+                NewMonster.StatusChance = BitConverter.ToInt16(ArrayExecutable, Offset + MonsterStatusChanceOffset);
+                NewMonster.LifeShareRate = BitConverter.ToInt16(ArrayExecutable, Offset + MonsterLifeShareOffset);
                 NewMonster.BadgeNumber = (sbyte)ArrayExecutable[Offset + MonsterBadgeOffset];
                 NewMonster.GiftType = BitConverter.ToInt16(ArrayExecutable, Offset + MonsterGiftTypeOffset);
                 NewMonster.BookArea = (sbyte)ArrayExecutable[Offset + MonsterAreaOffset];
@@ -2602,7 +2614,10 @@ namespace ProjectEternity.Editors.BrightSkyImport
                 WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemFiles.ItemUseFile, File.ReadAllBytes(ItemUseTableFilePath));
             }
 
-            CopyFile(Path.Combine(UnpackedFolder, AttachmentTablePath), BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemFiles.AttachmentFile);
+            WriteFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + DarkCloud2ItemFiles.AttachmentFile,
+                DarkCloud2WeaponPowers.ConvertAttachmentTable(Path.Combine(UnpackedFolder, AttachmentTablePath)));
+            DarkCloud2WeaponPowers WeaponPowers = new DarkCloud2WeaponPowers();
+            WeaponPowers.Save(Files);
 
             string TownspeopleFilePath = Path.Combine(UnpackedFolder, DarkCloud2Townspeople.FileName);
             if (File.Exists(TownspeopleFilePath))
@@ -4137,7 +4152,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
             string WeaponFolder = Path.Combine(GltfFolder, BrightSky2Content.WeaponItemModelFolder);
             if (Directory.Exists(WeaponFolder))
             {
-                foreach (string ModelPath in Directory.GetFiles(WeaponFolder, "*" + BrightSky2Content.WeaponItemSuffix + ".chr__*" + BrightSky2Content.ModelExtension))
+                foreach (string ModelPath in Directory.GetFiles(WeaponFolder, "*" + BrightSky2Content.ModelExtension))
                 {
                     CopyFile(ModelPath, BrightSky2Content.ModelsPath + BrightSky2Content.WeaponItemModelFolder + Path.GetFileName(ModelPath));
                     ++ModelCount;
@@ -4177,14 +4192,11 @@ namespace ProjectEternity.Editors.BrightSkyImport
             ListEditedTablePath.Add(MenuPath + DarkCloud2ItemFiles.ItemNameFile);
             ListEditedTablePath.Add(MenuPath + DarkCloud2ItemFiles.ItemUseFile);
             ListEditedTablePath.Add(MenuPath + DarkCloud2ItemFiles.AttachmentFile);
-            ListEditedTablePath.Add(MenuPath + BrightSky2Content.MenuMessageName);
-            ListEditedTablePath.Add(MenuPath + BrightSky2Content.ShopNameFile);
             for (int C = DarkCloud2ShopFile.FirstChapter; C <= DarkCloud2ShopFile.LastChapter; ++C)
             {
                 ListEditedTablePath.Add(DarkCloud2ShopFile.GetPath(C));
             }
 
-            ListEditedTablePath.Add(MenuPath + BrightSky2Content.EventMessageName);
             for (int V = 0; V < BrightSky2Content.ArrayVillagePartPath.Length; ++V)
             {
                 ListEditedTablePath.Add(BrightSky2Content.DataPath + BrightSky2Content.ArrayVillagePartPath[V]);
@@ -4192,9 +4204,18 @@ namespace ProjectEternity.Editors.BrightSkyImport
             }
         }
 
+        /// <summary>
+        /// Whether an editor changes the file: a table of theirs, or any text of the game.
+        /// </summary>
+        private bool IsEdited(string TargetPath)
+        {
+            return ListEditedTablePath.Contains(TargetPath) || TargetPath.EndsWith(BrightSky2Content.StoryTextEnd, StringComparison.Ordinal)
+                || TargetPath.EndsWith(MessageExtension, StringComparison.Ordinal);
+        }
+
         private void CopyFile(string SourcePath, string TargetPath)
         {
-            if (ListEditedTablePath.Contains(TargetPath) && !Files.CanWrite(TargetPath))
+            if (IsEdited(TargetPath) && !Files.CanWrite(TargetPath))
             {
                 return;
             }
@@ -4205,7 +4226,7 @@ namespace ProjectEternity.Editors.BrightSkyImport
 
         private void WriteFile(string TargetPath, byte[] ArrayData)
         {
-            if (ListEditedTablePath.Contains(TargetPath) && !Files.CanWrite(TargetPath))
+            if (IsEdited(TargetPath) && !Files.CanWrite(TargetPath))
             {
                 return;
             }

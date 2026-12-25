@@ -57,7 +57,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
 
-            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetNextLapBonus(Params.Map, SpellContext.SpellUser) / (Params.Map.ListCheckpoint.Count + 1));
+            Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetNextLapBonus(Params.Map, SpellContext.SpellUser) / Params.Map.GetLapStopCount());
             return true;
         }
 

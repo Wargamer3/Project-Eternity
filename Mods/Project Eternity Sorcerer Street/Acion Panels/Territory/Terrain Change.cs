@@ -70,7 +70,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            ChangeTerrainElement(Map, PlacementTerritory, TerrainSorcererStreet.GetMorphLandElement(PlacedCreature));
+            ChangeTerrainElement(Map, PlacementTerritory, TerrainSorcererStreet.GetMorphLandElement(Map, PlacedCreature));
             Map.RelocationLandChanges.StartLandChange(PlacementTerritory);
         }
 
@@ -148,7 +148,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
             {
-                if (IsTerrainChangeAffordableAI(Decision, OwnedTerritory) && !AITerritoryCommands.IsVulnerableAI(OwnedTerritory) && IsLandElementChangedForAI(Decision, OwnedTerritory))
+                if (IsTerrainChangeAffordableAI(Decision, OwnedTerritory) && !Decision.IsVulnerableAI(OwnedTerritory) && IsLandElementChangedForAI(Decision, OwnedTerritory))
                 {
                     return true;
                 }
@@ -294,11 +294,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             string CurrentElement = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
             Player Owner = Territory.PlayerOwner;
             Area TerritoryArea = Map.GetTerrainArea(Territory);
-            int CurrentChain = Map.GetTerrainChainLevel(Territory);
+            bool ChainPairedElements = Map.GetGlobalCreatureAbilities().ChainPairedElements;
+            int CurrentChain = Map.GetTerrainChainLevel(Territory, ChainPairedElements);
             int NewChain = 1;
             foreach (TerrainSorcererStreet OtherTerritory in Map.ListSummonedCreature)
             {
-                if (OtherTerritory.PlayerOwner.TeamIndex == Owner.TeamIndex && OtherTerritory.TerrainTypeIndex == NewElementIndex && TerritoryArea.ListTerrainInArea.Contains(OtherTerritory))
+                if (OtherTerritory != Territory && OtherTerritory.PlayerOwner.TeamIndex == Owner.TeamIndex && TerritoryArea.ListTerrainInArea.Contains(OtherTerritory)
+                    && Map.HaveChainedElements(OtherTerritory.TerrainTypeIndex, Convert.ToByte(NewElementIndex), ChainPairedElements))
                 {
                     NewChain++;
                 }
@@ -316,11 +318,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                if (OtherTerritory.TerrainTypeIndex == Territory.TerrainTypeIndex)
+                bool SharesCurrentChain = Map.HaveChainedElements(OtherTerritory.TerrainTypeIndex, Territory.TerrainTypeIndex, ChainPairedElements);
+                bool SharesNewChain = Map.HaveChainedElements(OtherTerritory.TerrainTypeIndex, Convert.ToByte(NewElementIndex), ChainPairedElements);
+                if (SharesCurrentChain && !SharesNewChain)
                 {
                     Gain += Convert.ToInt64(OtherTerritory.CalculateValue(CurrentChain - 1)) - OtherTerritory.CalculateValue(CurrentChain);
                 }
-                else if (OtherTerritory.TerrainTypeIndex == NewElementIndex)
+                else if (SharesNewChain && !SharesCurrentChain)
                 {
                     Gain += Convert.ToInt64(OtherTerritory.CalculateValue(NewChain)) - OtherTerritory.CalculateValue(NewChain - 1);
                 }

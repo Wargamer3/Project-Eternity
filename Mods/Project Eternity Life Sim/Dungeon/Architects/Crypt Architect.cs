@@ -20,6 +20,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int EntryHallWidth = 2;
         // The pillars stay this far from the cell a group arrives on.
         const int EntryGap = 4;
+        // A platform in the middle of a room, with its steps, leaves this much ground along the walls. A smaller room has none.
+        const int PlatformMargin = 2;
+        const int SmallestPlatformRoom = 8;
 
         static readonly Point[] ArraySide = new Point[] { new Point(0, -1), new Point(1, 0), new Point(0, 1), new Point(-1, 0) };
 
@@ -90,6 +93,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 if (!Room.Contains(Entry) && Dice.Next(3) == 0)
                 {
                     RaiseRoom(Floor, R);
+                    if (Floor.RoomDetails[R].Elevation > 0)
+                    {
+                        continue;
+                    }
                 }
 
                 foreach (int X in new int[] { Room.Left + 1, Room.Right - 2 })
@@ -190,7 +197,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Raises a whole room, with steps at each of its ways in, or only its middle when they are too wide for that.
+        // Raises a whole room, with steps at each of its ways in, or only its middle when they are too wide for that and the room is large.
         static void RaiseRoom(DungeonFloor Floor, int RoomId)
         {
             Rectangle Room = Floor.Rooms[RoomId];
@@ -236,6 +243,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     StepCell.Role = DungeonRole.Floor;
                 }
 
+                SetHeight(Floor, Room, 0);
+                if (Room.Width < SmallestPlatformRoom || Room.Height < SmallestPlatformRoom)
+                {
+                    return;
+                }
+
                 RaiseMiddle(Floor, Room);
             }
 
@@ -245,8 +258,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void RaiseMiddle(DungeonFloor Floor, Rectangle Room)
         {
             Rectangle Platform = Room;
-            Platform.Inflate(-1, -1);
-            SetHeight(Floor, Room, 0);
+            Platform.Inflate(-PlatformMargin, -PlatformMargin);
             SetHeight(Floor, Platform, 1);
             for (int Y = Room.Top; Y < Room.Bottom; Y++)
             {

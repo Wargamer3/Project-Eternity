@@ -240,7 +240,9 @@ VSOut PlaceWater(float3 Position, float BedSlope)
     output.World = World;
     output.Flat = Point;
     output.Clip = mul(float4(World, 1), WorldViewProj);
-    output.Clip.z += DepthBias * output.Clip.w;
+    // Without the distance in it, it moves the sea back by the same share of its distance everywhere. A share that grew with the distance
+    // would put a wide world's far sea behind its own bed.
+    output.Clip.z += DepthBias;
     output.BedSlope = BedSlope;
     return output;
 }

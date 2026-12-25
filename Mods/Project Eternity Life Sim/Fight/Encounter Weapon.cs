@@ -216,6 +216,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CreatureAction.Kinds.Other;
         }
 
+        // What the AI expects it to take from the hostile creature that holds the weapon, in average damage, less what its failure would cost the character
+        // (AIActionPreview.ExpectedWeakening). 0 for one that isn't made to weaken.
+        public virtual int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, EncounterWeaponTarget Selection)
+        {
+            return 0;
+        }
+
         public abstract bool CanUse(Skirmish Fight, PlayerCharacter Character);
         public abstract bool CanSelect(Skirmish Fight, PlayerCharacter Character, EncounterWeaponTarget Selection);
         public abstract void Apply(OverworldEncounter Encounter, PlayerCharacter Character, EncounterWeaponTarget Selection);

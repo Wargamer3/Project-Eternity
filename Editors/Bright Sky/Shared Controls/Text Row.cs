@@ -9,25 +9,27 @@ namespace ProjectEternity.Editors.BrightSkyControls
     /// </summary>
     public class TextRow : FieldRow
     {
-        private const int LongTextHeight = 60;
-        private const int LongRowHeight = 66;
+        public const int UsualTextHeight = 60;
+        private const int TextSpacing = 6;
         private const int ButtonWidth = 44;
         private const int ButtonHeight = 23;
         private const int ButtonSpacing = 6;
 
         private readonly TextBox txtValue;
         private readonly ContentFile NamedFile;
+        private readonly int TextHeight;
 
         /// <summary>
-        /// The named file is null for a text that is not picked.
+        /// The named file is null for a text that is not picked, the height 0 for one on a single line.
         /// </summary>
-        public TextRow(string Title, string PropertyPath, bool IsLongText, ContentFile NamedFile)
+        public TextRow(string Title, string PropertyPath, int TextHeight, ContentFile NamedFile)
             : base(Title, PropertyPath)
         {
             this.NamedFile = NamedFile;
             txtValue = new TextBox();
-            txtValue.Multiline = IsLongText;
-            txtValue.AcceptsReturn = IsLongText;
+            this.TextHeight = TextHeight;
+            txtValue.Multiline = TextHeight > 0;
+            txtValue.AcceptsReturn = TextHeight > 0;
             txtValue.Validating += txtValue_Validating;
         }
 
@@ -49,8 +51,8 @@ namespace ProjectEternity.Editors.BrightSkyControls
             AddField(gbOwner, txtValue, FieldLeft, RowTop, FieldWidth);
             if (txtValue.Multiline)
             {
-                txtValue.Height = LongTextHeight;
-                return LongRowHeight;
+                txtValue.Height = TextHeight;
+                return TextHeight + TextSpacing;
             }
 
             return RowHeight;

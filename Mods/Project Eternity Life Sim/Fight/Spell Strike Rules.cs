@@ -43,6 +43,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How much farther than its attack a melee Strike reaches, as a lunge.
         public int ReachBonusFeet;
         public float RangeIncrementMultiplier;
+        // How many range increments away its target can be, for a ranged attack. 0 for as many as its weapon reaches.
+        public int RangeIncrements;
         // The spell hurls the weapon, whatever it is, and brings it back to the hand.
         public bool HurlsWeapon;
         // The attack is rolled with the spell attack modifier, and the spellcasting attribute adds to its damage instead of Strength.
@@ -232,15 +234,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             bool IsRanged = StrikeAttack.IsRangedStrike(Choice);
             float FixedReachFeet = GetFixedReachFeet(Striker, StrikeAttack);
+            // A bow stands in for an unarmed attack within half its first range increment. A thrown weapon does as far as it goes.
+            if (Attack == Attacks.Unarmed && StrikeAttack.WeaponType == Weapon.WeaponTypes.Range && StrikeAttack.WeaponGroup == Weapon.WeaponGroups.Bow)
+            {
+                return Encounter.Fight.GetRangeIncrement(Striker, StrikeAttack) * .5f;
+            }
+
             if (FixedReachFeet <= 0f)
             {
                 float WeaponReach = Encounter.GetStrikeReachUnits(Striker, Target, StrikeAttack, Choice);
-                if (IsRanged)
+                if (!IsRanged)
                 {
-                    return WeaponReach * RangeIncrementMultiplier;
+                    return WeaponReach;
                 }
 
-                return WeaponReach;
+                if (RangeIncrements > 0)
+                {
+                    return Math.Min(WeaponReach, Encounter.Fight.GetRangeIncrement(Striker, StrikeAttack) * RangeIncrements);
+                }
+
+                return WeaponReach * RangeIncrementMultiplier;
             }
 
             if (IsRanged)
@@ -331,7 +344,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return true;
 
                 case Attacks.Unarmed:
-                    return IsUnarmed;
+                    if (!IsUnarmed && !StandsInForUnarmed(Striker, StrikeAttack))
+                    {
+                        return false;
+                    }
+
+                    break;
 
                 case Attacks.LastWeapon:
                     StrikeContext FollowedStrike = StrikingSpell.SourceCastableSpell.FollowedStrike;
@@ -386,6 +404,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return FitsGrip(Striker, StrikeAttack);
+        }
+
+        // True for a weapon the feats of the striker let it use where an unarmed attack is asked: a melee weapon of its monastery, or the ranged one its stance is built on.
+        private static bool StandsInForUnarmed(PlayerCharacter Striker, Weapon StrikeAttack)
+        {
+            if (Striker.Combat.GetEquippedMeleeStrikeSubstitution() == StrikeAttack)
+            {
+                return true;
+            }
+
+            CombatStance Stance = Striker.Combat.GetActiveStance();
+            return Stance != null && StrikeAttack.WeaponType == Weapon.WeaponTypes.Range && Stance.GetStrikeWeapon(Striker) == StrikeAttack;
         }
 
         private bool HasNeededTraitOrGroup(Weapon StrikeAttack)

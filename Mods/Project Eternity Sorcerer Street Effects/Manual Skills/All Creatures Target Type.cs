@@ -106,7 +106,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            return MapSpellCast.AllowsTerrainSpell(Spell, TargetTerritory, TargetSpellContext.SpellType, false) && MapSpellCast.CanActivateSpellEffects(Map, Spell, TargetSpellContext)
+            return MapSpellCast.AllowsTerrainSpell(Map, Spell, TargetTerritory, TargetSpellContext.SpellType, false) && MapSpellCast.CanActivateSpellEffects(Map, Spell, TargetSpellContext)
                 && MapSpellCast.MeetsSpellRequirements(Map, Spell, TargetSpellContext);
         }
 

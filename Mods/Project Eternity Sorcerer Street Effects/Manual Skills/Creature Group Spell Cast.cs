@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             SpellActivationContext CreatureSpellContext = new SpellActivationContext(TargetSpellContext, AffectedTerritory);
 
-            return MapSpellCast.AllowsTerrainSpell(Spell, AffectedTerritory, TargetSpellContext.SpellType, false) && MapSpellCast.CanActivateSpellEffects(Map, Spell, CreatureSpellContext)
+            return MapSpellCast.AllowsTerrainSpell(Map, Spell, AffectedTerritory, TargetSpellContext.SpellType, false) && MapSpellCast.CanActivateSpellEffects(Map, Spell, CreatureSpellContext)
                 && MapSpellCast.MeetsSpellRequirements(Map, Spell, CreatureSpellContext);
         }
     }

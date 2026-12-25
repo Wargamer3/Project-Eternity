@@ -48,7 +48,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             Card Replacement = Card.LoadCard(_CardPath, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
-            int ValueChange = SpellBoardValue.GetCardValueForAI(Replacement) - SpellBoardValue.GetCardValueForAI(SpellContext.SelectedCard);
+            int ValueChange = SpellBoardValue.GetCardValueForAI(Replacement) - SpellBoardValue.GetSelectedCardValueForAI(SpellContext);
             long EstimatedValue = 0;
             foreach (Player CardOwner in Params.Map.ListPlayer)
             {

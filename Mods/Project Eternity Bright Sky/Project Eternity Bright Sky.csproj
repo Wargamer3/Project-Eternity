@@ -74,6 +74,8 @@
     <Compile Include="Events\Story Event Sprite.cs" />
     <Compile Include="Events\Story Event Stage.cs" />
     <Compile Include="Events\Story Event Texts.cs" />
+    <Compile Include="Events\Story Text File.cs" />
+    <Compile Include="Events\Story Text Line.cs" />
     <Compile Include="Events\Story Event Voice.cs" />
     <Compile Include="Dungeon\Action Event Camera Move.cs" />
     <Compile Include="Characters\Action Shadow.cs" />
@@ -104,6 +106,7 @@
     <Compile Include="Characters\Action Collision Primitives.cs" />
     <Compile Include="Characters\Action Monster.cs" />
     <Compile Include="Characters\Action Monster Base.cs" />
+    <Compile Include="Characters\Action Monster Status.cs" />
     <Compile Include="Characters\Model Moving Pictures.cs" />
     <Compile Include="Characters\Monster Spare Pictures.cs" />
     <Compile Include="Characters\Action Party Member.cs" />
@@ -383,6 +386,12 @@
     <Compile Include="Items\Dark Cloud 2 Shop File.cs" />
     <Compile Include="Items\Dark Cloud 2 Party Goods.cs" />
     <Compile Include="Interface\Bright Sky 2 Start Menu.cs" />
+    <Compile Include="Effects\Dark Cloud 2 Effect.cs" />
+    <Compile Include="Effects\Dark Cloud 2 Effect Params.cs" />
+    <Compile Include="Effects\Dark Cloud 2 Requirement.cs" />
+    <Compile Include="Effects\Weapon Effect.cs" />
+    <Compile Include="Effects\Weapon Effect Context.cs" />
+    <Compile Include="Effects\Weapon Effects.cs" />
     <Compile Include="Dungeon\Bright Sky 2 Save File.cs" />
     <Compile Include="Dungeon\Bright Sky 2 Save Data.cs" />
     <Compile Include="Dungeon\Save Point.cs" />
@@ -450,6 +459,7 @@
     <Compile Include="Dungeon\Grid Depth Blur.cs" />
     <Compile Include="Dungeon\Grid Lens Flare.cs" />
     <Compile Include="Dungeon\Grid Sky.cs" />
+    <Compile Include="Dungeon\Grid Sky Ring.cs" />
     <Compile Include="Dungeon\Grid Sky Script.cs" />
     <Compile Include="Events\Story Event Part.cs" />
     <Compile Include="Events\Train Seats.cs" />
@@ -786,6 +796,15 @@
     <Compile Include="Scenes\Edited Scene Pose.cs" />
     <Compile Include="Scenes\Edited Scene Still Model.cs" />
     <Compile Include="Scenes\Edited Scene World.cs" />
+    <Compile Include="Scenes\Story Scene.cs" />
+    <Compile Include="Scenes\Story Scene Character.cs" />
+    <Compile Include="Scenes\Story Scene Effect.cs" />
+    <Compile Include="Scenes\Story Scene Light.cs" />
+    <Compile Include="Scenes\Story Scene Music.cs" />
+    <Compile Include="Scenes\Story Scene Part.cs" />
+    <Compile Include="Scenes\Story Scene Rain.cs" />
+    <Compile Include="Scenes\Story Scene Waves.cs" />
+    <Compile Include="Scenes\Story Scene World.cs" />
     <Compile Include="Train Battle\Train Battle.cs" />
     <Compile Include="Train Battle\Train Battle Bomb.cs" />
     <Compile Include="Train Battle\Train Battle Buggy.cs" />
@@ -804,6 +823,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
     <ProjectReference Include="..\..\External\FMOD\FMOD.csproj" />
+    <ProjectReference Include="..\..\External\Roslyn\Roslyn.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Base Item\Project Eternity Base Item.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Constants\Project Eternity Constants.csproj" />
     <ProjectReference Include="..\..\Core\Project Eternity Control Helper\Project Eternity Control Helper.csproj" />

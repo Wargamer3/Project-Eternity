@@ -28,7 +28,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public static string GetAIBestDamageType(PlayerCharacter Striker, Weapon StrikeWeapon, List<string> ListDamageType, PlayerCharacter Target)
         {
             int HitDamage = WeaponStrikeEstimate.GetAverageHitDamage(Striker, StrikeWeapon, 0);
-            StrikeRoll HitRoll = WeaponStrikeEstimate.CreateHitRoll(Striker, StrikeWeapon);
+            StrikeRoll HitRoll = WeaponStrikeEstimate.GetHitRoll(Striker, StrikeWeapon);
             int BestDamage = LifeSimCombatOperations.GetDamageAfterResistance(Target, StrikeWeapon.DamageType, HitDamage, HitRoll);
             string BestType = string.Empty;
             foreach (string DamageType in ListDamageType)

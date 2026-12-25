@@ -7,6 +7,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class DungeonDress
     {
+        // How many times the gold of another chest the one of a lair holds.
+        const int LairGold = 3;
+
         public static void Fill(DungeonFloor Floor, int Seed)
         {
             Fill(Floor, Seed, 0);
@@ -80,7 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DungeonRoom Room = Floor.RoomDetails[R];
                 List<DungeonCell> ListCandidates = ListOpen.FindAll(Cell => Cell.RoomId == R && Cell.X > Room.Bounds.Left && Cell.X < Room.Bounds.Right - 1 && Cell.Y > Room.Bounds.Top
                     && Cell.Y < Room.Bounds.Bottom - 1);
-                if (Room.Purpose == DungeonPurpose.Guard)
+                if (Room.Purpose == DungeonPurpose.Guard || Room.Purpose == DungeonPurpose.Lair)
                 {
                     Place(Floor, ListCandidates, Random, DungeonPersonKind.Monster, "Guard " + R, Math.Clamp(Room.Bounds.Width * Room.Bounds.Height / 36 + Floor.Index / 3, 1, 4), Wing);
                 }
@@ -96,9 +99,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListOpen.RemoveAll(Cell => Floor.Spawns.Exists(Spawn => Math.Abs(Cell.X - Spawn.X) + Math.Abs(Cell.Y - Spawn.Y) < 2));
             }
         
+            int SearchedRoomId = GetSearchedRoomId(Floor, Random);
             for (int R = 0; R < Floor.RoomDetails.Count; R++)
             {
-                if (Floor.RoomDetails[R].Purpose != DungeonPurpose.Treasure)
+                DungeonPurpose Purpose = Floor.RoomDetails[R].Purpose;
+                if (Purpose != DungeonPurpose.Treasure && Purpose != DungeonPurpose.Lair && R != SearchedRoomId)
                 {
                     continue;
                 }
@@ -128,6 +133,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Place(Floor, ListOpen, Random, DungeonPersonKind.Explorer, "Wanderer", 1, Wing);
             }
+        }
+
+        // One of the rooms worth a search for what they are, such as a library, or -1 when the floor has none.
+        static int GetSearchedRoomId(DungeonFloor Floor, Random Dice)
+        {
+            List<int> ListRoomId = new List<int>();
+            for (int R = 0; R < Floor.RoomDetails.Count; R++)
+            {
+                if (Floor.RoomDetails[R].Purpose != DungeonPurpose.Lair && Floor.GetRoomKind(R).HoldsTreasure)
+                {
+                    ListRoomId.Add(R);
+                }
+            }
+
+            if (ListRoomId.Count == 0)
+            {
+                return -1;
+            }
+
+            return ListRoomId[Dice.Next(ListRoomId.Count)];
         }
 
         static void Place(DungeonFloor Floor, List<DungeonCell> Open, Random Rng, DungeonPersonKind Kind, string Name, int Count, int Wing)
@@ -187,6 +212,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Chest.X = Cell.X;
             Chest.Y = Cell.Y;
             Chest.Gold = 12 + Floor.Index * 5 + Dice.Next(12);
+            if (Cell.RoomId >= 0 && Floor.RoomDetails[Cell.RoomId].Purpose == DungeonPurpose.Lair)
+            {
+                Chest.Gold *= LairGold;
+            }
+
             Chest.Item = "Herb";
             if (Floor.Index % 2 == 0)
             {

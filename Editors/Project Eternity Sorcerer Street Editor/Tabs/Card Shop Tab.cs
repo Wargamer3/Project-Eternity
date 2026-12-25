@@ -26,6 +26,7 @@ namespace ProjectEternity.Editors.MapEditor
         private ListBox lsCards;
         private Button btnAddCard;
         private Button btnRemoveCard;
+        private NumericUpDown txtCardPrice;
         private CardShopStock SelectedStock;
 
         public BattleMapViewerControl BattleMapViewer
@@ -66,10 +67,12 @@ namespace ProjectEternity.Editors.MapEditor
             lsCards = ExtraTabs.lsCardShopCards;
             btnAddCard = ExtraTabs.btnAddCardShopCard;
             btnRemoveCard = ExtraTabs.btnRemoveCardShopCard;
+            txtCardPrice = ExtraTabs.txtCardShopPrice;
 
             btnAddCard.Click += btnAddCard_Click;
             btnRemoveCard.Click += btnRemoveCard_Click;
             lsCards.SelectedIndexChanged += lsCards_SelectedIndexChanged;
+            txtCardPrice.ValueChanged += txtCardPrice_ValueChanged;
             ShowSelectedStock();
 
             return ExtraTabs.tabCardShop;
@@ -155,6 +158,7 @@ namespace ProjectEternity.Editors.MapEditor
             if (SelectedStock != null)
             {
                 lblSquare.Text = "Card shop at " + SelectedStock.X + ", " + SelectedStock.Y;
+                txtCardPrice.Value = SelectedStock.CardPrice;
                 foreach (string CardPath in SelectedStock.ListCardPath)
                 {
                     lsCards.Items.Add(CardPath);
@@ -168,11 +172,17 @@ namespace ProjectEternity.Editors.MapEditor
         {
             btnAddCard.Enabled = SelectedStock != null && SelectedStock.ListCardPath.Count < CardShopStock.MaximumCardCount;
             btnRemoveCard.Enabled = SelectedStock != null && lsCards.SelectedIndex >= 0;
+            txtCardPrice.Enabled = SelectedStock != null;
         }
 
         private void lsCards_SelectedIndexChanged(object sender, EventArgs e)
         {
             UpdateButtons();
+        }
+
+        private void txtCardPrice_ValueChanged(object sender, EventArgs e)
+        {
+            SelectedStock.CardPrice = Convert.ToInt32(txtCardPrice.Value);
         }
 
         private void btnAddCard_Click(object sender, EventArgs e)

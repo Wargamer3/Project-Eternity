@@ -107,8 +107,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The steal: 12 split by the hit's count, the second drop item under 20 in 100, the stolen item thrown 2 up from 20 above the monster
         /// and set from the pickup list's third place.
         /// </summary>
-        private const int StealChance = 12;
-        private const int SecondStealChance = 20;
         private const float StolenLift = 20f;
         private const float StolenThrow = 2f;
         private const int StolenStart = 2;
@@ -132,6 +130,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private const int FirstHuntedKind = 4;
         private const int SecondHuntedKind = 9;
+
+        /// <summary>
+        /// The kind of monsters (user_mons_id) holy water hurts.
+        /// </summary>
+        private const int GhostKind = 9;
         private const float AllyDamageRate = 1.2f;
         private const float GiftMarkBob = 5f;
 
@@ -204,6 +207,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public PartyBag Bag;
         public DarkCloud2ItemTable ItemTable;
+
+        /// <summary>
+        /// The special powers of the weapons.
+        /// </summary>
+        public WeaponEffects WeaponEffects;
 
         /// <summary>
         /// Where the camera was when the monsters last thought, which the hit effects turn toward.
@@ -328,6 +336,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DamageScores = null;
             SparePictures = null;
             EventClock = null;
+            WeaponEffects = null;
             BattleSoundBank = string.Empty;
             BaseSoundBank = string.Empty;
             CameraPosition = Vector3.Zero;
@@ -607,7 +616,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// CMonsterMan::ThinkHost: for each monster, how far its target and the camera are, the view check (a monster out of sight does
+        /// CMonsterMan::ThinkHost: for each monster, its conditions, how far its target and the camera are, the view check (a monster out of sight does
         /// nothing), the dodge of a murderous attack aimed at it, its script, its move, its damage windows, its fades and its Step. Then the
         /// monsters are ranked by distance (PriorityLevelCheck).
         /// </summary>
@@ -629,6 +638,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     continue;
                 }
 
+                ActiveMonster.StepStatus();
                 ActionCharacter Target = GetTarget(ActiveMonster.TargetNumber);
                 if (Target != null)
                 {
@@ -1129,23 +1139,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// (at least 1, against the mean of two rolls), the second drop item one time in five when the monster has one (or always when it has
         /// no first); the item flies to the player from 20 above the monster, and the monster has no first two drop items left.
         /// </summary>
-        private void CheckSteal(ActionMonster ActiveMonster, int HitCount)
+        public void StealItem(ActionMonster ActiveMonster, int SecondItemChance)
         {
-            int StealRate = StealChance / Math.Max(1, HitCount);
-            if (StealRate <= 1)
-            {
-                StealRate = 1;
-            }
-
-            int Roll = (MonsterRandom.Next(100) + MonsterRandom.Next(100)) / 2;
             int[] ArrayDropItem = ActiveMonster.ArrayDropItem;
-            if (Roll > StealRate || (ArrayDropItem[0] <= 0 && ArrayDropItem[1] <= 0))
+            if (ArrayDropItem[0] <= 0 && ArrayDropItem[1] <= 0)
             {
                 return;
             }
 
             int Slot = 0;
-            if (MonsterRandom.Next(100) < SecondStealChance && ArrayDropItem[1] > 0)
+            if (MonsterRandom.Next(100) < SecondItemChance && ArrayDropItem[1] > 0)
             {
                 Slot = 1;
             }
@@ -1215,10 +1218,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// CMonsterMan::CheckDamage's drop_badge, while the party holds the Badge Box: the holy water kills the 0xB0 to 0xB4 kinds, a badge drop
-        /// weapon the 0xDC kind, with their badge. The Gift Capsule's way is CheckGiftPack.
+        /// CMonsterMan::CheckDamage's drop_badge, while the party holds the Badge Box: the holy water kills the 0xB0 to 0xB4 kinds, an explosion
+        /// the 0xDC kind, with their badge. The Gift Capsule's way is CheckGiftPack.
         /// </summary>
-        private void CheckBadgeDrop(ActionMonster ActiveMonster, int Special)
+        private void CheckBadgeDrop(ActionMonster ActiveMonster, int HitStatus)
         {
             if (Bag == null || Bag.GetCount(DarkCloud2ItemTable.ItemBadgeBox) <= 0 || ActiveMonster.Definition.BadgeNumber < 0)
             {
@@ -1226,12 +1229,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             int Number = ActiveMonster.Definition.Number;
-            if (Number >= HolyWaterFirstMonster && Number <= HolyWaterLastMonster && (Special & ActionMonster.SpecialHolyWater) != 0)
+            if (Number >= HolyWaterFirstMonster && Number <= HolyWaterLastMonster && (HitStatus & ActionHit.StatusHolyWater) != 0)
             {
                 ActiveMonster.IsBadgeDropped = true;
             }
 
-            if (Number == BadgeDropMonster && (Special & ActionMonster.SpecialBadgeDrop) != 0)
+            if (Number == BadgeDropMonster && (HitStatus & ActionHit.StatusBadgeDrop) != 0)
             {
                 ActiveMonster.IsBadgeDropped = true;
             }
@@ -1245,6 +1248,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int HitCount = Math.Max(1, Hit.Hit.HitCount);
 
             float Damage = Hit.Damage - ActiveMonster.Defense;
+            if ((Hit.Status & ActionHit.StatusLifeShare) != 0)
+            {
+                Damage = ActiveMonster.MaximumLife * (0.01f * Hit.Hit.Damage);
+                Damage *= 0.01f * Definition.LifeShareRate;
+            }
+
+            if ((Hit.Status & ActionHit.StatusHolyWater) != 0 && Definition.BadgeNumber != GhostKind)
+            {
+                Damage = 0f;
+            }
+
             Damage *= 0.01f * ActiveMonster.ArrayAttackKindRate[GetAttackKindIndex(Hit.Hit.Kind)];
 
             float ElementDamage = 0f;
@@ -1296,9 +1310,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Damage = 0f;
             }
 
-            if ((int)Damage > 0 && (Hit.Status & ActionMonster.SpecialSteal) != 0)
+            ActiveMonster.Status.ShortenHold();
+            if ((int)Damage > 0)
             {
-                CheckSteal(ActiveMonster, Hit.Hit.HitCount);
+                ActiveMonster.Status.AddFromHit(Hit.Status, Definition.ConditionResists, Definition.StatusChance / HitCount, MonsterRandom);
+                Damage = WeaponEffects.HurtMonster(this, ActiveMonster, Hit, Damage);
             }
 
             bool IsGuarded = ActiveMonster.GuardRate > MonsterRandom.Next(100);
@@ -1327,7 +1343,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             if (Player != null && (HitKind == ActionHit.KindMaxMelee || HitKind == ActionHit.KindMonicaMelee || HitKind == ActionHit.KindRidepodPunch
                 || HitKind == ActionHit.KindRidepodSword))
             {
-                Player.WearOnMeleeHit(Definition.Hardness, Hit.Status);
+                Player.WearOnMeleeHit(Definition.Hardness, Hit.ListEffectName);
             }
 
             ActiveMonster.Life -= (int)Damage;
@@ -1336,7 +1352,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 ActiveMonster.Life = 0;
                 ActiveMonster.LastHitCharacter = Hit.Attacker;
                 ActiveMonster.LastHitSource = Hit.Hit.Source;
-                ActiveMonster.LastHitSpecial = Hit.Status;
+                WeaponEffects.DefeatMonster(this, ActiveMonster, Hit);
                 CheckBadgeDrop(ActiveMonster, Hit.Status);
             }
 
@@ -1403,6 +1419,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 Reaction = ActionMonster.ProgramRunning;
             }
 
+            if (ActiveMonster.Status.IsHeld)
+            {
+                Reaction = ActionMonster.ProgramStatus;
+            }
+
             if (ActiveMonster.Life <= 0)
             {
                 Reaction = ActionMonster.ProgramDead;
@@ -1419,13 +1440,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// The reaction of CMonsterMan::CheckDamage: a guard; a stagger counted up to the monster's limit (none with the no-stagger flag or
-        /// while stunned); a knock-down unless the monster cannot be knocked down; death.
+        /// while stunned); a knock-down unless the monster cannot be knocked down; the hold of a stop or a petrification; death.
         /// </summary>
         private void React(ActionMonster ActiveMonster, ActionCollisionPrimitive Hit, int Reaction, bool IsGuarded)
         {
             Monster Definition = ActiveMonster.Definition;
             switch (Reaction)
             {
+                case ActionMonster.ProgramStatus:
+                    ActiveMonster.RequestedProgram = ActionMonster.ProgramStatus;
+                    PlaySound(Definition.SoundBank, SoundOwnDamage);
+                    break;
+
                 case ActionMonster.ProgramDamage:
                     if (IsGuarded)
                     {

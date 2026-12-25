@@ -13,18 +13,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private EncounterJumpEffect.Jumps _Jump;
         private bool _OnlyUnarmed;
         private bool _JumpsFarther;
+        private int _SpeedMultiplier;
 
         public JumpStrikeEffect()
-            : this(EncounterJumpEffect.Jumps.Leap, true, false)
+            : this(EncounterJumpEffect.Jumps.Leap, true, false, 1)
         {
         }
 
-        private JumpStrikeEffect(EncounterJumpEffect.Jumps Jump, bool OnlyUnarmed, bool JumpsFarther)
+        private JumpStrikeEffect(EncounterJumpEffect.Jumps Jump, bool OnlyUnarmed, bool JumpsFarther, int SpeedMultiplier)
             : base("Jump Strike")
         {
             _Jump = Jump;
             _OnlyUnarmed = OnlyUnarmed;
             _JumpsFarther = JumpsFarther;
+            _SpeedMultiplier = SpeedMultiplier;
         }
 
         public override bool CanActivate(CharacterCapability Capability)
@@ -40,7 +42,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Encounter != null)
             {
                 Params.User.ActionHolder.AddToPanelListAndSelect(new ActionPanelOverworldEncounterJumpStrike(Params.User, Params.RootMapContainer, Params.User.ActionHolder, Encounter, Params.Owner,
-                    Capability, new JumpRules(_Jump, _JumpsFarther), new JumpStrikeRules(_OnlyUnarmed), new JumpHeightProtection()));
+                    Capability, new JumpRules(_Jump, _JumpsFarther, _SpeedMultiplier), new JumpStrikeRules(_OnlyUnarmed), new JumpHeightProtection()));
             }
         }
 
@@ -57,11 +59,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(Convert.ToByte(_Jump));
             BW.Write(_OnlyUnarmed);
             BW.Write(_JumpsFarther);
+            BW.Write(_SpeedMultiplier);
         }
 
         public override ActionEffect LoadCopy(BinaryReader BR)
         {
-            return new JumpStrikeEffect((EncounterJumpEffect.Jumps)BR.ReadByte(), BR.ReadBoolean(), BR.ReadBoolean());
+            return new JumpStrikeEffect((EncounterJumpEffect.Jumps)BR.ReadByte(), BR.ReadBoolean(), BR.ReadBoolean(), BR.ReadInt32());
         }
 
         #region Properties
@@ -111,6 +114,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _JumpsFarther = value;
+            }
+        }
+
+
+        [Category("Jump")]
+        [Description("How many times the Speed of the jumper its jump can be long, when it jumps farther.")]
+        [DefaultValue(1)]
+        public int SpeedMultiplier
+        {
+            get
+            {
+                return _SpeedMultiplier;
+            }
+            set
+            {
+                _SpeedMultiplier = value;
             }
         }
 

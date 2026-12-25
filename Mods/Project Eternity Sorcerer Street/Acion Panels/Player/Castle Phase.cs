@@ -83,6 +83,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
+            Map.EndCreaturesFatigue(ActivePlayer);
             LapIntro = new CheckpointAnimation(Map, CastleTerrain.LapAnimationName);
             CastleTerritory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
             Map.LandEffects.StartEffect(CastleTerritory, LandEffectHelper.CastleLapAsset);
@@ -121,7 +122,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 RemoveFromPanelList(this);
                 if (MovementRemaining <= 0)
                 {
-                    ActionPanelTerritoryMenuPhase.OpenForAllTerritories(Map, ActivePlayerIndex);
+                    ActionPanelTerritoryMenuPhase.EndFatigueAndOpenAllTerritories(Map, ActivePlayerIndex);
                 }
             }
         }

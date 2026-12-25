@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string UseTag = "ITEM";
         private const string AttachmentStatusTag = "AT_ST";
         private const string AttachmentElementTag = "AT_ST2";
-        private const string AttachmentSpecialTag = "AT_ST_SP";
+        public const string AttachmentSpecialTag = "AT_ST_SP";
 
         /// <summary>
         /// _DATACOM's arguments: item_no, type, list_no, active_set, stack_num, max_num, icon_texture_no, icon_no, message_no, file_name,
@@ -141,7 +141,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// Each attachment's AT_ST (attack, durability), AT_ST2 (the 8 elements) and AT_ST_SP (special bits), which ends it.
+        /// Each attachment's AT_ST (attack, durability), AT_ST2 (the 8 elements) and AT_ST_SP (the names of its special powers), which ends it.
         /// </summary>
         private void ReadAttachments()
         {
@@ -168,7 +168,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
                 else if (ActiveStatement.Tag == AttachmentSpecialTag)
                 {
-                    NewAttachment.Special = ActiveStatement.GetInteger(0);
+                    for (int E = 0; E < ActiveStatement.ListArgument.Count; ++E)
+                    {
+                        NewAttachment.ListEffectName.Add(ActiveStatement.GetText(E));
+                    }
+
                     ListAttachment.Add(NewAttachment);
                     NewAttachment = new DarkCloud2Attachment();
                 }
@@ -319,7 +323,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
                 else if (ActiveStatement.Tag == AttachmentSpecialTag)
                 {
-                    ListArgument.Add(ActiveAttachment.Special.ToString());
+                    foreach (string EffectName in ActiveAttachment.ListEffectName)
+                    {
+                        ListArgument.Add(DarkCloud2TableText.Quote(EffectName));
+                    }
+
                     AttachmentTable.SetLine(L, AttachmentSpecialTag, ListArgument);
                     ++AttachmentIndex;
                 }

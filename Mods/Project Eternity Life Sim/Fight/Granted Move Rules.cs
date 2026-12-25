@@ -28,8 +28,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public enum Destinations { Chosen, Drawn, KeptForLater, KeptSpace, StraightUp, RandomDirection, EndOfArea }
 
         // The creatures whose space the mover can pass through, without ending its move there (SpaceCrossing). EnemiesByAthletics: the enemies on the way whose Fortitude
-        // DC its Athletics check meets, up to the first one that stands its ground, before which it stops.
-        public enum Crossings { Nothing, OneEnemy, EveryCreature, EnemiesByAthletics }
+        // DC its Athletics check meets, up to the first one that stands its ground, before which it stops. OneEnemyByAcrobatics: the first enemy on the way, if its
+        // Acrobatics check meets the Reflex DC of that enemy, whose space is difficult terrain for it.
+        public enum Crossings { Nothing, OneEnemy, EveryCreature, EnemiesByAthletics, OneEnemyByAcrobatics }
 
         public Movers Mover;
         // The move that is part of a spell comes before what the spell does, as a Stride through a creature the spell then acts on.

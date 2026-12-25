@@ -57,6 +57,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly EffectParameter SurroundingsSetting;
         private readonly int SurroundingsIndex;
         private readonly EffectParameter AmbientSetting;
+        // Those of the weather, which move.
+        private readonly List<EffectParameter> ListWeatherSetting;
+        private readonly List<string> ListWeatherRole;
 
         public readonly StageEffect DrawEffect;
         public readonly string TechniqueName;
@@ -75,6 +78,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ListSettingValue = new List<Vector4>();
             ListPictureSetting = new List<EffectParameter>();
             ListPicture = new List<Texture>();
+            ListWeatherSetting = new List<EffectParameter>();
+            ListWeatherRole = new List<string>();
             MaterialIndex = FileMaterial.LogicalIndex;
             TechniqueName = FileMaterial.Extras["Shader"].GetValue<string>();
             Coverage = GetCoverage(FileMaterial.Alpha);
@@ -99,6 +104,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                     else if (Role == "Ambient" && Textures[Role] == null)
                     {
                         AmbientSetting = ShaderSetting;
+                    }
+                    else if (StageWeather.IsWeatherPicture(Role))
+                    {
+                        ListWeatherSetting.Add(ShaderSetting);
+                        ListWeatherRole.Add(Role);
                     }
                     else if (Role != "Shadow" && Role != "Distance")
                     {
@@ -202,6 +212,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             if (AmbientSetting != null)
             {
                 AmbientSetting.SetValue(Pictures.Ambient);
+            }
+
+            for (int W = 0; W < ListWeatherSetting.Count; W++)
+            {
+                ListWeatherSetting[W].SetValue(Pictures.GetWeatherPicture(ListWeatherRole[W]));
             }
 
             if (ReplacedColorPicture != null && ColorPictureSetting != null)

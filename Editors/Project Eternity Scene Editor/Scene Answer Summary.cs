@@ -33,7 +33,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private readonly SceneShownPath ShownPath;
         private readonly SceneAnswerNames OtherSceneNames;
         private readonly SceneAnswer Answer;
-        private readonly SceneDialogue Question;
+        private readonly SceneChoice Question;
         public readonly string Length;
         public readonly string Content;
         public readonly string Next;
@@ -50,9 +50,8 @@ namespace ProjectEternity.Editors.SceneEditor
             Length = GetLengthText();
             Content = GetContentText();
             Next = GetNextText();
-            Dictionary<string, SceneObjectPlace> DicEndByObject = GetEnd(Answer, true);
-            End = GetEndText(DicEndByObject);
-            Warning = (GetConditionWarning() + " " + GetWarning(DicEndByObject)).Trim();
+            End = GetEndText(GetPlaces(Answer, true, false));
+            Warning = (GetConditionWarning() + " " + GetWarning()).Trim();
         }
 
         /// <summary>
@@ -70,6 +69,19 @@ namespace ProjectEternity.Editors.SceneEditor
 
         private string GetConditionWarning()
         {
+            if (Question.Prompt != null)
+            {
+                foreach (SceneAnswer QuestionAnswer in Question.ListAnswer)
+                {
+                    if (ShownPath.IsOnRoute(QuestionAnswer))
+                    {
+                        return string.Empty;
+                    }
+                }
+
+                return "The player never has to press this button on this path: another one is asked at that time, or an answer that shows something comes before its end.";
+            }
+
             bool HasCondition = Answer.Condition != SceneAnswer.Conditions.Always;
             if (HasCondition && Answer.ConditionAnswer.Length == 0)
             {
@@ -122,6 +134,7 @@ namespace ProjectEternity.Editors.SceneEditor
             int MovementCount = 0;
             int ClipCount = 0;
             int CameraChangeCount = 0;
+            int ButtonCount = 0;
             int SoundCount = 0;
             int EntryCount = 0;
             foreach (SceneBox AnswerBox in Answer.Timeline.ListBox)
@@ -132,6 +145,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 ClipCount += BoxTimeline.ListModelClip.Count + BoxTimeline.ListGesture.Count;
                 CameraChangeCount += BoxTimeline.ListCameraCut.Count;
                 SoundCount += BoxTimeline.ListAudio.Count;
+                ButtonCount += BoxTimeline.ListButtonPrompt.Count;
                 foreach (SceneDialogue Dialogue in BoxTimeline.ListDialogue)
                 {
                     if (Dialogue.ListAnswer.Count > 0)
@@ -149,10 +163,11 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
-            int KnownCount = DialogueCount + MovementCount + ClipCount + CameraChangeCount + SoundCount;
+            int KnownCount = DialogueCount + MovementCount + ClipCount + CameraChangeCount + SoundCount + ButtonCount;
             List<string> ListPart = new List<string>();
             AddCount(ListPart, DialogueCount, "dialogue");
             AddCount(ListPart, QuestionCount, "question");
+            AddCount(ListPart, ButtonCount, "button");
             AddCount(ListPart, MovementCount, "movement key");
             AddCount(ListPart, ClipCount, "character animation");
             AddCount(ListPart, CameraChangeCount, "camera change");
@@ -199,13 +214,14 @@ namespace ProjectEternity.Editors.SceneEditor
                 return "The scene “" + Path.GetFileNameWithoutExtension(Answer.NextScenePath) + "”.";
             }
 
-            SceneAnswer AskingAnswer = ShownPath.GetAnswer(ShownPath.GetTimeline(Question));
+            int ResumedFrame = ShownPath.GetGivenFrame(Answer) + 1;
+            SceneAnswer AskingAnswer = ShownPath.GetAnswer(ShownPath.GetAskingTimeline(Answer));
             if (AskingAnswer != null)
             {
-                return "“" + AskingAnswer.Text + "” goes on from its frame " + (ShownPath.GetHolderFrame(Question) + 1) + ".";
+                return "“" + AskingAnswer.Text + "” goes on from its frame " + ResumedFrame + ".";
             }
 
-            return "The scene goes on from its frame " + (ShownPath.GetHolderFrame(Question) + 1) + ".";
+            return "The scene goes on from its frame " + ResumedFrame + ".";
         }
 
         /// <summary>
@@ -234,9 +250,9 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Where an answer leaves the objects its question can move, or where they are when it is asked.
+        /// Where an answer leaves the objects its question can move, or where they are when it is asked. RestStarted: one frame later, once the rest of the scene had its say.
         /// </summary>
-        private Dictionary<string, SceneObjectPlace> GetEnd(SceneAnswer EndedAnswer, bool AnswerPlayed)
+        private Dictionary<string, SceneObjectPlace> GetPlaces(SceneAnswer EndedAnswer, bool AnswerPlayed, bool RestStarted)
         {
             Dictionary<string, SceneObjectPlace> DicEndByObject = new Dictionary<string, SceneObjectPlace>();
             SortedSet<string> SetObjectName = GetMovedObjectNames();
@@ -245,10 +261,16 @@ namespace ProjectEternity.Editors.SceneEditor
                 return DicEndByObject;
             }
 
-            CinematicScene Route = ShownPath.CreateRouteThrough(EndedAnswer);
-            int LastFrame = Math.Max(0, Route.GetRouteFrame(ShownPath.GetTimeline(Question), Question.Frame));
+            SceneShownPath AnswerPath = ShownPath.CreatePathThrough(EndedAnswer);
+            CinematicScene Route = AnswerPath.Route;
+            int LastFrame = Math.Max(0, AnswerPath.GetRouteFrame(EndedAnswer));
             List<CinematicScene> ListAnswerTimeline = EndedAnswer.Timeline.GetAllTimelines();
             while (AnswerPlayed && LastFrame + 1 < Route.FrameCount && ListAnswerTimeline.Contains(Route.GetRoutePart(LastFrame + 1).Timeline))
+            {
+                LastFrame++;
+            }
+
+            if (RestStarted && LastFrame + 1 < Route.FrameCount)
             {
                 LastFrame++;
             }
@@ -307,8 +329,9 @@ namespace ProjectEternity.Editors.SceneEditor
 
         /// <summary>
         /// Two answers that go on with the same rest of the scene should leave everything at the same place, or it starts from two different ones.
+        /// What the rest places by itself on its first frame doesn't matter.
         /// </summary>
-        private string GetWarning(Dictionary<string, SceneObjectPlace> DicEndByObject)
+        private string GetWarning()
         {
             List<string> ListPart = new List<string>();
             if (Answer.Destination != SceneAnswer.Destinations.ContinueScene)
@@ -316,17 +339,18 @@ namespace ProjectEternity.Editors.SceneEditor
                 return string.Empty;
             }
 
+            Dictionary<string, SceneObjectPlace> DicPlaceByObject = GetPlaces(Answer, true, true);
             foreach (SceneAnswer OtherAnswer in Question.ListAnswer)
             {
                 if (OtherAnswer != Answer && OtherAnswer.Destination == SceneAnswer.Destinations.ContinueScene)
                 {
-                    AddMovedObjects(ListPart, "“" + OtherAnswer.Text + "” leaves ", DicEndByObject, GetEnd(OtherAnswer, true));
+                    AddMovedObjects(ListPart, "“" + OtherAnswer.Text + "” leaves ", DicPlaceByObject, GetPlaces(OtherAnswer, true, true));
                 }
             }
 
-            if (Question.CanOfferNothing())
+            if (Question.Dialogue != null && Question.Dialogue.CanOfferNothing())
             {
-                AddMovedObjects(ListPart, "Without any answer, the scene goes on with ", DicEndByObject, GetEnd(Answer, false));
+                AddMovedObjects(ListPart, "Without any answer, the scene goes on with ", DicPlaceByObject, GetPlaces(Answer, false, true));
             }
 
             return string.Join(" ", ListPart);

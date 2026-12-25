@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return DifficultyClass - SpellUser.Combat.StatusPenalty(DifficultyRollName);
             }
 
-            return DifficultyClass;
+            return ClassDifficulty.GetItemDC(SpellUser, DifficultyClass);
         }
     }
 }

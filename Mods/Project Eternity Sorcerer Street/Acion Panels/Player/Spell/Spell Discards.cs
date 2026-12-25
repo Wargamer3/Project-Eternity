@@ -14,7 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly SpellSource Source;
 
         protected ActionPanelSpellDiscards(SorcererStreetMap Map, Player SpellUser, Card CastingCard, SpellSource Source, int DiscardCost, Card[] ArrayDiscardChoice, List<Card> ListDiscardedCard, Card ExcludedCard)
-            : base(Map, SpellUser, "Choose discard " + (ListDiscardedCard.Count + 1) + " of " + DiscardCost, ArrayDiscardChoice.Length)
+            : base(Map, SpellUser, SpellUser, "Choose discard " + (ListDiscardedCard.Count + 1) + " of " + DiscardCost, ArrayDiscardChoice.Length)
         {
             this.ArrayDiscardChoice = ArrayDiscardChoice;
             this.ListDiscardedCard = ListDiscardedCard;
@@ -48,9 +48,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected abstract void CastSpell(IReadOnlyList<Card> ListDiscardedCard);
 
-        public static int GetDiscardCost(SorcererStreetMap Map, SpellCard Spell)
+        /// <summary>
+        /// Number of cards still to discard, none when a Synthesis already chose them.
+        /// </summary>
+        public static int GetDiscardCost(SorcererStreetMap Map, SpellActivationContext SpellContext)
         {
-            if (Spell == null)
+            SpellCard Spell = SpellContext.HandSpell;
+            if (Spell == null || SpellContext.ListDiscardedCard != null)
             {
                 return 0;
             }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Collections.Generic;
+using ProjectEternity.Editors.BrightSkyControls;
 using ProjectEternity.GameScreens.BrightSkyScreen;
 
 namespace ProjectEternity.Editors.BrightSkyDungeonEditor
@@ -12,15 +13,13 @@ namespace ProjectEternity.Editors.BrightSkyDungeonEditor
         private readonly VillageResident Resident;
         private readonly string _Name;
         private readonly int RefusalNumber;
-        private readonly MenuMessageFile Messages;
-        private readonly MessageGlyphTable Glyphs;
+        private readonly EditedMessageFile Messages;
 
-        public VillageResidentEntry(VillageResident Resident, string Name, MenuMessageFile Messages, MessageGlyphTable Glyphs)
+        public VillageResidentEntry(VillageResident Resident, string Name, EditedMessageFile Messages)
         {
             this.Resident = Resident;
             _Name = Name;
             this.Messages = Messages;
-            this.Glyphs = Glyphs;
             RefusalNumber = DarkCloud2Townsperson.GetMessageNumber(Resident.Number, DarkCloud2Townsperson.MessageRefusal);
         }
 
@@ -80,11 +79,11 @@ namespace ProjectEternity.Editors.BrightSkyDungeonEditor
         {
             get
             {
-                return Messages.GetText(RefusalNumber, Glyphs);
+                return Messages.GetText(RefusalNumber);
             }
             set
             {
-                Messages.SetText(RefusalNumber, value, Glyphs);
+                Messages.SetText(RefusalNumber, value);
             }
         }
 

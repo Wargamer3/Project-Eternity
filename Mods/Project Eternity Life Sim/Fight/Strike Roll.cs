@@ -218,6 +218,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // How many of those dice are the weapon's own, which a striking rune raises: the dice other effects add count on top.
         public int WeaponDiceCount;
         public int DiceFaces;
+        // The die before a fatal critical hit made it larger, 0 when none did.
+        public int DiceFacesBeforeFatal;
         // How many sizes larger the die of a fatal weapon is, as when both barrels are fired.
         public int FatalDieSteps;
         public int FlatBonus;
@@ -226,6 +228,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The best status bonus to damage rolls the spells affecting the creature that deals the damage give it, as an anthem.
         public int StatusDamageBonus;
         public int WeaponSpecializationDamage;
+        // The attacker adds its Dexterity modifier to the damage instead of its Strength modifier.
+        public bool AddsDexterityToDamage;
         public int ExtraDiceCount;
         public int ExtraFaces;
         // Precision damage such as Sneak Attack, doubled with the weapon damage on a critical hit.
@@ -233,6 +237,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What the precision dice dealt once rolled, doubled on a critical hit, part of the weapon damage. A creature immune to precision damage ignores it.
         public int PrecisionDamage;
         public int PrecisionFaces;
+        public readonly List<AddedPrecisionDice> ListAddedPrecisionDice;
+        // The Strike the spell that makes this one made before it. Null for the first, or one no spell makes.
+        public StrikeContext PreviousSpellStrike;
+        // A precision die that shows less counts as this. 0 for none.
+        public int MinimumPrecisionFace;
+        // The immunity and the resistance of the target to precision damage count for nothing.
+        public bool IgnoresPrecisionDefenses;
         public bool Critical;
         // The natural d20 the attack kept, once the rerolls are over.
         public int Natural;
@@ -280,6 +291,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Damage of the weapon's type that a hit also deals to the target and to every creature within the radius of it. A critical hit does not double it.
         public int SplashDamage;
         public int SplashRadiusFeet;
+        // The attacker takes none of the splash, however close it is.
+        public bool SplashSparesAttacker;
         public List<DamagePacket> Packets;
         // The packets among them that several effects can raise under one name, as the damage of a rage that an instinct makes stronger.
         private readonly Dictionary<string, NamedDamage> DicNamedDamageByName;
@@ -293,7 +306,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HoldsPenaltyOnFailure;
         public string Save = "";
         public string Activity = "";
-        public int ActivityActionCost;
         // The spell that has the attacker make the Strike. Null for any other Strike.
         public ActiveSpell MakingSpell;
         // The damage dice it shares with the other Strikes of the same swing. Null for a Strike that rolls its own.
@@ -353,6 +365,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicNamedDamageByName = new Dictionary<string, NamedDamage>();
             DicLoweredResistanceByType = new Dictionary<string, int>();
             Conditions = new List<RollCondition>();
+            ListAddedPrecisionDice = new List<AddedPrecisionDice>();
+        }
+
+        // Every group of precision dice the Strike deals: the best of its sources, and those that add to it.
+        public List<AddedPrecisionDice> GetPrecisionDice()
+        {
+            List<AddedPrecisionDice> ListPrecisionDice = new List<AddedPrecisionDice>();
+            if (PrecisionDiceCount > 0)
+            {
+                ListPrecisionDice.Add(new AddedPrecisionDice(PrecisionDiceCount, PrecisionFaces, false));
+            }
+
+            foreach (AddedPrecisionDice AddedDice in ListAddedPrecisionDice)
+            {
+                if (PrecisionDiceCount > 0 || !AddedDice.NeedsPrecisionDice)
+                {
+                    ListPrecisionDice.Add(AddedDice);
+                }
+            }
+
+            return ListPrecisionDice;
+        }
+
+        public void ClearPrecisionDice()
+        {
+            PrecisionDiceCount = 0;
+            ListAddedPrecisionDice.Clear();
         }
 
         // Its weapon shoots, or is thrown.
@@ -594,6 +633,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FlatBonus = Prepared.FlatBonus;
         }
 
+        // The status penalty to the damage of a creature whose attribute is weakened: Strength, unless it adds its Dexterity.
+        public int GetDamagePenalty(PlayerCharacter Attacker)
+        {
+            if (AddsDexterityToDamage)
+            {
+                return Attacker.Combat.StatusPenalty("DEX");
+            }
+
+            return Attacker.Combat.StatusPenalty("STR");
+        }
+
         // DamageAttribute: what the spell adds to the damage instead of the attribute of the weapon.
         public void MakeSpellAttack(int SpellAttackBonus, int DamageAttribute)
         {
@@ -660,12 +710,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The splash of the Strike: the highest damage counts, with its radius.
-        public void RaiseSplash(int Damage, int RadiusFeet)
+        public void RaiseSplash(int Damage, int RadiusFeet, bool SparesAttacker)
         {
             if (Damage > SplashDamage)
             {
                 SplashDamage = Damage;
                 SplashRadiusFeet = RadiusFeet;
+                SplashSparesAttacker = SparesAttacker;
             }
         }
 

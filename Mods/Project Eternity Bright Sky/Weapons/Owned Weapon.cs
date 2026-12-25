@@ -71,10 +71,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int SynthPoints;
 
         /// <summary>
-        /// The 8 elements and the special bits a Dark Cloud 2 weapon has grown to.
+        /// The 8 elements and the special powers (WeaponEffect.Name) a Dark Cloud 2 weapon has grown to.
         /// </summary>
         public readonly int[] ArrayElement;
-        public int Special;
+        public readonly List<string> ListEffectName;
 
         /// <summary>
         /// rename_flag: the name the player gave the weapon in Dark Cloud 2, empty while it has its own.
@@ -154,6 +154,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             GivenName = string.Empty;
             Attributes = new WeaponAttributes();
             ListAttachment = new List<Attachment>();
+            ListEffectName = new List<string>();
             ArrayElement = new int[ActionHit.ElementCount];
             ReturnToBase();
         }
@@ -200,7 +201,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Element = GetHighestElement();
             SynthPoints = Definition.SynthPoints;
             Array.Copy(Definition.ArrayElement, ArrayElement, ArrayElement.Length);
-            Special = Definition.Special;
+            SetEffects(Definition.ListEffectName);
+        }
+
+        public void SetEffects(List<string> ListNewEffectName)
+        {
+            ListEffectName.Clear();
+            ListEffectName.AddRange(ListNewEffectName);
         }
 
         /// <summary>

@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             private readonly List<Card> ListVisibleCard;
 
             public BookView(SorcererStreetMap Map, Player SpellUser, Player BookOwner, List<Card> ListVisibleCard)
-                : base(Map, SpellUser, "Next cards of " + BookOwner.Name + "'s book", ListVisibleCard.Count)
+                : base(Map, SpellUser, null, "Next cards of " + BookOwner.Name + "'s book", ListVisibleCard.Count)
             {
                 this.ListVisibleCard = ListVisibleCard;
             }

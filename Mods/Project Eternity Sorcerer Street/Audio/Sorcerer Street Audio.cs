@@ -22,13 +22,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly FMOD.FMODSound MenuCancelSound;
         private readonly FMOD.FMODSound ShrineOpeningSound;
         private readonly FMOD.FMODSound ShrineOminousOpeningSound;
-        private readonly Dictionary<string, FMOD.FMODSound> DicBoardRotationSoundByPath;
+        private readonly Dictionary<string, FMOD.FMODSound> DicBoardSoundByPath;
 
         private SorcererStreetAudio(SorcererStreetMap Map)
         {
             Voice = new Narrator();
             this.Map = Map;
-            DicBoardRotationSoundByPath = new Dictionary<string, FMOD.FMODSound>();
+            DicBoardSoundByPath = new Dictionary<string, FMOD.FMODSound>();
             CreatureDepartureSound = LoadSound("Content/SFX/Sorcerer Street/Spells/Card Movement.wav");
             CreaturePlacementSound = LoadSound("Content/SFX/Sorcerer Street/Battle/Creature Relocation.wav");
             CreatureLandingSound = LoadSound("Content/SFX/Sorcerer Street/Battle/Creature Relocation Landing.wav");
@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Audio.ReleaseSpecialTerrainBookDrawTheme();
                 Audio.ReleaseBoardMusic();
                 Audio.ReleaseSounds();
-                Audio.ReleaseBoardRotationSounds();
+                Audio.ReleaseBoardSounds();
                 Audio.Voice.Stop();
             }
             Audio = new SorcererStreetAudio(Map);
@@ -63,7 +63,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Audio.ReleaseSpecialTerrainBookDrawTheme();
             Audio.ReleaseBoardMusic();
             Audio.ReleaseSounds();
-            Audio.ReleaseBoardRotationSounds();
+            Audio.ReleaseBoardSounds();
             Audio.Voice.Stop();
             Audio = null;
         }
@@ -236,14 +236,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Current.Voice.Play(Narrator.Single(Narrator.RouteChangedPath));
         }
 
-        public static void PlayBoardRotation(SorcererStreetMap Map, string RotationSoundPath)
+        public static void PlayBoardSound(SorcererStreetMap Map, string BoardSoundPath)
         {
             SorcererStreetAudio Current = For(Map);
             if (Current == null)
             {
                 return;
             }
-            Current.PlayBoardRotation(RotationSoundPath);
+            Current.PlayBoardSound(BoardSoundPath);
         }
 
         public static void PlayCastlePass(SorcererStreetMap Map, bool StartsNewLap, bool GoalReached)
@@ -254,6 +254,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
             Current.PlayCastlePass(StartsNewLap, GoalReached);
+        }
+
+        public static void PlayGoalReached(SorcererStreetMap Map)
+        {
+            SorcererStreetAudio Current = For(Map);
+            if (Current == null)
+            {
+                return;
+            }
+
+            Current.PlayGoalReached();
         }
 
         public static void PlayTurnStart(SorcererStreetMap Map)
@@ -508,6 +519,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Voice.Play(ListCue);
         }
 
+        public void PlayGoalReached()
+        {
+            Voice.Play(Narrator.Single(Narrator.GoalPath));
+        }
+
         public void PlayTurnStart()
         {
             List<string> ListCue = new List<string>();
@@ -530,6 +546,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
             Map.SpeakNewRound = false;
+            if (Map.HasPathSwitch && Map.PathSwitches.ChangedThisRound)
+            {
+                ListCue.Add(Narrator.RouteChangedPath);
+            }
+
             string Line = Narrator.RoundLine(Map.RoundLimit, Map.GameTurn);
             if (Line.Length == 0)
             {
@@ -664,29 +685,29 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Play(CreatureRelocationLandChangeSound, 0.75f);
         }
 
-        public void PlayBoardRotation(string RotationSoundPath)
+        public void PlayBoardSound(string BoardSoundPath)
         {
             if (Map.IsServer || Map.Content == null || GameScreen.FMODSystem == null || !FMOD.SoundSystem.AudioFound)
             {
                 return;
             }
 
-            FMOD.FMODSound RotationSound;
-            if (!DicBoardRotationSoundByPath.TryGetValue(RotationSoundPath, out RotationSound))
+            FMOD.FMODSound BoardSound;
+            if (!DicBoardSoundByPath.TryGetValue(BoardSoundPath, out BoardSound))
             {
-                RotationSound = new FMOD.FMODSound(GameScreen.FMODSystem, Path.Combine(Map.Content.RootDirectory, RotationSoundPath));
-                DicBoardRotationSoundByPath.Add(RotationSoundPath, RotationSound);
+                BoardSound = new FMOD.FMODSound(GameScreen.FMODSystem, Path.Combine(Map.Content.RootDirectory, BoardSoundPath));
+                DicBoardSoundByPath.Add(BoardSoundPath, BoardSound);
             }
-            RotationSound.Play(0.75f);
+            BoardSound.Play(0.75f);
         }
 
-        public void ReleaseBoardRotationSounds()
+        public void ReleaseBoardSounds()
         {
-            foreach (FMOD.FMODSound RotationSound in DicBoardRotationSoundByPath.Values)
+            foreach (FMOD.FMODSound BoardSound in DicBoardSoundByPath.Values)
             {
-                Release(RotationSound);
+                Release(BoardSound);
             }
-            DicBoardRotationSoundByPath.Clear();
+            DicBoardSoundByPath.Clear();
         }
 
         private FMOD.FMODSound LoadSound(string SoundPath)

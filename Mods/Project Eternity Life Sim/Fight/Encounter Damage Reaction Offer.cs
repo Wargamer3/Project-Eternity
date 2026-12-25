@@ -23,6 +23,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int NextReactionIndex;
         private PlayerCharacter ActiveReactor;
         private CharacterReaction OfferedReaction;
+        // The options of the offered reaction its player chooses among now. Empty for a reaction without options.
+        private readonly List<CharacterReaction> ListOfferedOption;
         private EncounterDecision ReactionDecision;
         private SpellTargetChoice ReactionTargetChoice;
         private SpaceChoice ReactionDestinationChoice;
@@ -38,6 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Trigger = new ReactionTrigger(Damage.Source, Damage.ListThreatenedCreature, "", Damage.GetStrikeWeapon());
             ListReactor = new List<PlayerCharacter>();
             ListReactorReaction = new List<CharacterReaction>();
+            ListOfferedOption = new List<CharacterReaction>();
             PlayerCharacter Source = Damage.Source;
             PlayerCharacter Target = Damage.Target;
             if (Moment == DamageMoments.DealtDamage)
@@ -136,11 +139,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         return;
                     }
 
-                    bool Accepted = ReactionDecision.Accepted;
+                    EncounterDecision AnsweredDecision = ReactionDecision;
                     ReactionDecision = null;
-                    if (Accepted)
+                    if (AnsweredDecision.Accepted)
                     {
-                        AskDestinationOrUse(OfferedReaction.GetCastTarget(Fight, Trigger));
+                        AcceptOfferedReaction(AnsweredDecision.AcceptedIndex);
                     }
                 }
                 else if (NextReactionIndex < ListReactorReaction.Count)
@@ -177,6 +180,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            FindOfferedOptions();
+            if (ListOfferedOption.Count > 0)
+            {
+                List<string> ListOptionLabel = new List<string>();
+                foreach (CharacterReaction OfferedOption in ListOfferedOption)
+                {
+                    ListOptionLabel.Add(OfferedOption.GetOptionName());
+                }
+
+                ReactionDecision = Fight.AskCombatDecision(ActiveReactor, GetTriggerText() + " " + OfferedReaction.ReactionSpell.CastSpell.Name + "?", ListOptionLabel, "Decline");
+                return;
+            }
+
             // One that needs no reaction acts at once, unless its user has to choose a creature.
             List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
             if (OfferedReaction.ActsWithoutReaction && ListTargetChoice.Count == 0)
@@ -193,6 +209,46 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             ReactionDecision = Fight.AskCombatDecision(ActiveReactor, TriggerText, "Use " + OfferedReaction.ReactionName, "Decline");
+        }
+
+        // The usable options of the offered reaction, when a player chooses. The AI takes the first one it finds worth it.
+        private void FindOfferedOptions()
+        {
+            ListOfferedOption.Clear();
+            if (!OfferedReaction.HasOption() || OverworldEncounter.GetManualUser(ActiveReactor) == null)
+            {
+                return;
+            }
+
+            ListOfferedOption.Add(OfferedReaction);
+            CharacterReaction FirstOption = OfferedReaction;
+            while (NextReactionIndex < ListReactorReaction.Count && ListReactorReaction[NextReactionIndex].CastsSameSpellAs(FirstOption))
+            {
+                OfferedReaction = ListReactorReaction[NextReactionIndex];
+                NextReactionIndex++;
+                if (OfferedReaction.IsAvailable(Fight) && CanUseOfferedReaction())
+                {
+                    ListOfferedOption.Add(OfferedReaction);
+                }
+            }
+
+            OfferedReaction = FirstOption;
+        }
+
+        private void AcceptOfferedReaction(int AcceptedIndex)
+        {
+            if (ListOfferedOption.Count > 0)
+            {
+                OfferedReaction = ListOfferedOption[AcceptedIndex];
+                List<PlayerCharacter> ListTargetChoice = OfferedReaction.GetTargetChoices(Fight, Trigger);
+                if (ListTargetChoice.Count > 0)
+                {
+                    ReactionTargetChoice = Fight.AskSpellTarget(ActiveReactor, GetTriggerText(), OfferedReaction.ReactionSpell, ListTargetChoice, OfferedReaction.ReactionSpell.HarmsReactionTarget(Trigger));
+                    return;
+                }
+            }
+
+            AskDestinationOrUse(OfferedReaction.GetCastTarget(Fight, Trigger));
         }
 
         private string GetTriggerText()

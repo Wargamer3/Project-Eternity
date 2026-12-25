@@ -45,6 +45,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             List<PlayerCharacter> ListAITarget = Maneuver.GetAITargets(Encounter.Fight, SpellUser, AimTarget);
             SpellToCast = SpellNamingAI.CreateNamedAI(Encounter.Fight, SpellToCast, AimTarget, ActionCost);
             LifeSimSpellCastContext SpellCastContext = SpellToCast.Prepare(SpellToCast.GetCastRank(), ActionCost, AimTarget);
+            Params.AIActionPreview.DiscountedActions = SpellCastContext.Aftermath.DiscountedActions;
+            Params.AIActionPreview.ListDiscountedTraitPath.AddRange(SpellCastContext.Aftermath.ListDiscountedTraitPath);
             if (SpellCastContext.Shield.IsRequested)
             {
                 Params.AIActionPreview.GivesShield = true;
@@ -81,7 +83,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (PreviewSpell.ListZone.Count > 0)
             {
                 // A zone hurts the creatures in it as their turns start. The estimate counts one of those turns.
+                Params.SpellCasts.BeginNestedCast();
                 AverageDamage += CastableSpell.GetAverageDamage(SpellToCast.PrepareMoment(PreviewSpell, AimTarget, LifeSimRequirement.SpellZoneTurnStartRequirementName));
+                Params.SpellCasts.EndNestedCast();
             }
 
             if (Encounter.Fight.Relations.IsHostile(SpellUser, AimTarget))
@@ -157,15 +161,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            if (AverageDamage <= 0 && GivesConditions && SpellCastContext.Outcome.UserCheck != null)
+            // A cast that only gives conditions or penalties, as a threat, is worth what it takes from its foes. The check of its user against foes it would be wasted on is worth
+            // nothing.
+            if (AverageDamage <= 0)
             {
-                PreviewWeakeningAI(Params, Encounter.Fight, SpellToCast, SpellCastContext, ListAITarget);
-                return true;
+                bool Weakens = SpellWeakeningAI.PreviewWeakeningAI(Params, Encounter.Fight, SpellToCast, ActionCost, AimTarget, ListAITarget);
+                if (Weakens || (GivesConditions && SpellCastContext.Outcome.UserCheck != null))
+                {
+                    return true;
+                }
             }
 
             if (AverageDamage <= 0 && SpellCastContext.ListManeuver.Count > 0)
             {
                 Params.AIActionPreview.ExpectedHostileTargetCount = ListAITarget.Count;
+                List<PlayerCharacter> ListManeuverTarget = ListAITarget;
+                if (CastableSpell.HasArea(SpellCastContext.Area))
+                {
+                    ListManeuverTarget = SpellToCast.GetReachedCreatures(Encounter.Fight, ListAITarget, SpellCastContext);
+                }
+
+                Params.AIActionPreview.ExpectedWeakening = GetAIManeuverWeakening(Encounter.Fight, SpellUser, SpellCastContext.ListManeuver, ListManeuverTarget);
                 Params.AIActionPreview.FollowsStrikeOnTarget = SpellToCast.FollowedStrike != null && SpellToCast.FollowedStrike.Target == AimTarget;
                 return true;
             }
@@ -183,10 +199,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         PreviewMarkAI(Params, Encounter.Fight, PreviewSpell, SpellUser, AimTarget);
                     }
 
-                    if (IsAimedAtFoe && HindersAttacksAI(PreviewSpell, AimTarget))
+                    if (IsAimedAtFoe)
                     {
-                        Params.AIActionPreview.ExpectedHostileTargetCount = 1;
-                        Params.AIActionPreview.ExpectedWeakenedPercent = 100;
+                        PreviewHinderedAttacksAI(Params, PreviewSpell, AimTarget);
                     }
 
                     // What it has an ally do with its reaction, as to Escape, is worth a little, for an action its user has no better use for.
@@ -572,55 +587,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // A cast that only gives conditions by the check of its user, as a threat, is worth its chance to weaken each foe it isn't wasted on: one that ignores it for its
-        // traits or that has one of the conditions already.
-        private static void PreviewWeakeningAI(LifeSimCharacterParams Params, Skirmish Fight, CastableSpell SpellToCast, LifeSimSpellCastContext SpellCastContext,
-            List<PlayerCharacter> ListAITarget)
+        // What the maneuvers of the cast would take from the foes they reach, less what they would take from the others.
+        private static int GetAIManeuverWeakening(Skirmish Fight, PlayerCharacter SpellUser, List<EncounterManeuver> ListManeuver, List<PlayerCharacter> ListTarget)
         {
-            foreach (PlayerCharacter ReachedCreature in SpellToCast.GetAffectedCreatures(Fight, ListAITarget, SpellCastContext))
+            int Weakening = 0;
+            foreach (EncounterManeuver MadeManeuver in ListManeuver)
             {
-                if (!Fight.Relations.IsHostile(SpellToCast.SpellUser, ReachedCreature) || SpellToCast.IsIgnoredBy(ReachedCreature, SpellCastContext)
-                    || HasGivenConditionAI(ReachedCreature, SpellCastContext))
+                foreach (PlayerCharacter ReachedCreature in ListTarget)
                 {
-                    continue;
+                    int CreatureWeakening = MadeManeuver.GetAIWeakening(Fight, SpellUser, ReachedCreature);
+                    if (Fight.Relations.IsHostile(SpellUser, ReachedCreature))
+                    {
+                        Weakening += CreatureWeakening;
+                    }
+                    else
+                    {
+                        Weakening -= CreatureWeakening;
+                    }
                 }
-
-                Params.AIActionPreview.ExpectedHostileTargetCount++;
-                Params.AIActionPreview.ExpectedWeakenedPercent += SpellCastContext.Outcome.UserCheck.GetAISuccessChance(ReachedCreature);
             }
+
+            return Math.Max(0, Weakening);
         }
 
-        // True when the foe would have a penalty to attack the creature it attacked last, as the ally of the one that challenges it. False once such a cast affects it.
-        private static bool HindersAttacksAI(ActiveSpell PreviewSpell, PlayerCharacter Foe)
+        // What a penalty the foe would have to attack the creature it attacked last is worth, as the ally of the one that challenges it. Nothing once such a cast affects it.
+        private static void PreviewHinderedAttacksAI(LifeSimCharacterParams Params, ActiveSpell PreviewSpell, PlayerCharacter Foe)
         {
             PlayerCharacter AttackedCreature = Foe.Combat.RoundStrikes.LastAttackedCreature;
             if (AttackedCreature == null || Foe.ActiveSpells.IsAffectedBy(PreviewSpell.CastSpell.RelativePath))
             {
-                return false;
+                return;
             }
 
             foreach (ActiveSpellPenaltyAgainst GivenPenalty in PreviewSpell.ListPenaltyAgainst)
             {
-                if (GivenPenalty.Hinders(PreviewSpell, Foe, AttackedCreature, "Attack"))
+                if (GivenPenalty.Hinders(PreviewSpell, Foe, AttackedCreature, RollNames.Attack))
                 {
-                    return true;
+                    WeakenedCreatureAI WeakenedFoe = new WeakenedCreatureAI(Params.Owner.Combat.CombatEncounter.Fight, Params.Owner, Foe);
+                    WeakenedFoe.AddModifier(new ActiveSpellModifier("Status", -Math.Abs(GivenPenalty.Value), RollNames.Attack), PreviewSpell.RoundsLeft);
+                    WeakenedFoe.AddDegree(AIDegreeOdds.NaturalCount);
+                    Params.AIActionPreview.ExpectedHostileTargetCount = 1;
+                    Params.AIActionPreview.ExpectedWeakening = WeakenedFoe.GetWorth();
+                    return;
                 }
             }
-
-            return false;
-        }
-
-        private static bool HasGivenConditionAI(PlayerCharacter Creature, LifeSimSpellCastContext SpellCastContext)
-        {
-            foreach (RollCondition GivenCondition in SpellCastContext.ListCondition)
-            {
-                if (Creature.Combat.FindCondition(GivenCondition.Name) != null)
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         // The average damage the creature would not take this round once unseen: two Strikes from each hostile that detects it and reaches it with a Stride,

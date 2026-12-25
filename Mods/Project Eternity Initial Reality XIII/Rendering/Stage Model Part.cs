@@ -59,11 +59,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             IList<System.Numerics.Vector2> ListFirstUv = ReadUvs(Triangles, "TEXCOORD_0");
             IList<System.Numerics.Vector2> ListSecondUv = ReadUvs(Triangles, "TEXCOORD_1");
             IList<System.Numerics.Vector2> ListThirdUv = ReadUvs(Triangles, "TEXCOORD_2");
-            IList<float> ListDirt = new float[ListPosition.Count];
-            if (Triangles.GetVertexAccessor("_DIRT") != null)
-            {
-                ListDirt = Triangles.GetVertexAccessor("_DIRT").AsScalarArray();
-            }
+            IList<System.Numerics.Vector2> ListPuddleUv = ReadUvs(Triangles, "TEXCOORD_3");
+            IList<float> ListRain = ReadNumbers(Triangles, "_RAIN", 1);
+            IList<float> ListDirt = ReadNumbers(Triangles, "_DIRT", 0);
 
             StageModelVertex[] ArrayVertex = new StageModelVertex[ListPosition.Count];
             for (int V = 0; V < ArrayVertex.Length; V++)
@@ -74,6 +72,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 ArrayVertex[V].Light = new Vector4(ListLight[V].X, ListLight[V].Y, ListLight[V].Z, ListLight[V].W);
                 ArrayVertex[V].FirstUv = new Vector4(ListFirstUv[V].X, ListFirstUv[V].Y, ListSecondUv[V].X, ListSecondUv[V].Y);
                 ArrayVertex[V].LastUv = new Vector3(ListThirdUv[V].X, ListThirdUv[V].Y, ListDirt[V]);
+                ArrayVertex[V].RainUv = new Vector3(ListPuddleUv[V].X, ListPuddleUv[V].Y, ListRain[V]);
                 ArrayVertex[V].Joints = new Byte4(ListJoint[V].X + FirstBone, ListJoint[V].Y + FirstBone, ListJoint[V].Z + FirstBone, ListJoint[V].W + FirstBone);
                 ArrayVertex[V].Weights = new Vector4(ListWeight[V].X, ListWeight[V].Y, ListWeight[V].Z, ListWeight[V].W);
             }
@@ -90,6 +89,19 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
 
             System.Numerics.Vector4[] ArrayValue = new System.Numerics.Vector4[Triangles.GetVertexAccessor("POSITION").Count];
+            System.Array.Fill(ArrayValue, MissingValue);
+            return ArrayValue;
+        }
+
+        private static IList<float> ReadNumbers(MeshPrimitive Triangles, string Name, float MissingValue)
+        {
+            Accessor VertexValues = Triangles.GetVertexAccessor(Name);
+            if (VertexValues != null)
+            {
+                return VertexValues.AsScalarArray();
+            }
+
+            float[] ArrayValue = new float[Triangles.GetVertexAccessor("POSITION").Count];
             System.Array.Fill(ArrayValue, MissingValue);
             return ArrayValue;
         }

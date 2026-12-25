@@ -47,7 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DamagePerDie = _SecondStrikeDamagePerDie;
             }
 
-            Roll.ExtraDamage += Roll.DiceCount * DamagePerDie;
+            Roll.RaiseCircumstanceDamageBonus(Roll.DiceCount * DamagePerDie);
 
             return "Forceful damage " + (Roll.DiceCount * DamagePerDie);
         }

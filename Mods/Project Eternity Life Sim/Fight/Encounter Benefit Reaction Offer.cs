@@ -103,7 +103,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (OfferedReaction.ActsWithoutReaction)
             {
-                UseOfferedReaction(null);
+                UseOfferedReaction(OfferedReaction.GetCastTarget(Fight, Trigger));
                 return;
             }
 

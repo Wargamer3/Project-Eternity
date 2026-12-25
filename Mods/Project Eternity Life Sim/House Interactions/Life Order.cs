@@ -253,10 +253,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
+            return IsOnFloor(Target, Floor) && System.Math.Abs(Cursor.X - Position.X) <= Target.InteractionWidth * 0.5f + Reach
+                && System.Math.Abs(Cursor.Y - Position.Y) <= Target.InteractionLength * 0.5f + Reach;
+        }
+
+        static bool IsOnFloor(ILifeInteractable Target, int Floor)
+        {
             bool SameFloor = Target.InteractionFloor == Floor;
             bool UpperLadder = Target.InteractionName == BuiltLadder.Name && Target.InteractionFloor + 1 == Floor;
-            return (SameFloor || UpperLadder) && System.Math.Abs(Cursor.X - Position.X) <= Target.InteractionWidth * 0.5f + Reach
-                && System.Math.Abs(Cursor.Y - Position.Y) <= Target.InteractionLength * 0.5f + Reach;
+            return SameFloor || UpperLadder;
+        }
+
+        // Furniture is reached along its own sides, whichever way it is turned.
+        static bool Near(FurnitureItem Furniture, Vector3 Position, Vector3 Cursor, int Floor)
+        {
+            if (Furniture == null || !IsOnFloor(Furniture, Floor))
+            {
+                return false;
+            }
+
+            BoxVolume Volume = Furniture.Body;
+            Volume.Position = Position;
+            Volume.MapToLocal(Cursor.X, Cursor.Y, out float Across, out float Depth);
+            return System.Math.Abs(Across) <= Volume.Width * 0.5f + Reach && System.Math.Abs(Depth) <= Volume.Length * 0.5f + Reach;
         }
 
         public static bool Near(FurnitureItem Furniture, Vector3 Cursor, int Floor)

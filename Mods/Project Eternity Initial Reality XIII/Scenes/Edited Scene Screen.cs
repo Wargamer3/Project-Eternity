@@ -29,10 +29,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private byte[] ArrayCastByte;
         // The request on screen; null before the first one.
         private SceneViewRequest AskedView;
-        private CinematicScene EditedScene;
         // Null until the scene is loaded.
-        private CinematicPlayback Playback;
-        private bool IsPlaying;
+        private SceneViewPlayer ViewPlayer;
         private bool IsLoadingShown;
         private double SilentSeconds;
 
@@ -43,7 +41,6 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             DicSceneEventByType = CinematicScene.LoadAllSceneEvents();
             Library = new ModelLibrary();
             ListWorldCharacter = new List<CinematicWorldCharacter>();
-            IsPlaying = false;
             IsLoadingShown = false;
             SilentSeconds = 0;
             RequireFocus = true;
@@ -69,18 +66,16 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 return;
             }
 
-            if (Playback == null)
+            if (ViewPlayer == null)
             {
                 if (IsLoadingShown)
                 {
                     LoadScene();
                 }
             }
-            else if (IsPlaying)
+            else
             {
-                Playback.Update(gameTime.ElapsedGameTime.TotalSeconds, false);
-                // The workbench only edits one scene: it stops where that one goes on to another.
-                IsPlaying = !Playback.Finished && Playback.PlayingScenePath.Length == 0;
+                ViewPlayer.Update(gameTime.ElapsedGameTime.TotalSeconds);
             }
         }
 
@@ -89,7 +84,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             SilentSeconds = 0;
             SceneViewRequest PreviousView = AskedView;
             AskedView = Link.AskedView;
-            if (Playback == null)
+            if (ViewPlayer == null)
             {
                 return;
             }
@@ -104,13 +99,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
             else
             {
-                Playback.FreeCamera = AskedView.FreeCamera;
-                // The same frame asked again only needs another picture, and playing from it is asked until the scene shows.
-                bool IsFrameOrder = AskedView.Order == SceneViewRequest.Orders.Show || AskedView.Order == SceneViewRequest.Orders.Play;
-                if (!Link.IsAskedAgain || !IsFrameOrder)
-                {
-                    FollowOrder();
-                }
+                ViewPlayer.Follow(AskedView, Link.IsAskedAgain);
             }
         }
 
@@ -124,102 +113,20 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 ArrayCastByte = ViewCast.Write();
             }
 
-            if (Playback != null)
+            if (ViewPlayer != null)
             {
-                Playback.Dispose();
+                ViewPlayer.Playback.Dispose();
             }
 
-            EditedScene = SceneSnapshot.Read(AskedView.ArraySceneByte, DicSceneEventByType);
-            Playback = Stage.CreatePlayback(EditedScene, Library);
+            CinematicScene EditedScene = SceneSnapshot.Read(AskedView.ArraySceneByte, DicSceneEventByType);
+            CinematicPlayback Playback = Stage.CreatePlayback(EditedScene, Library);
             Library.ForgetUnusedFiles();
-            Playback.FreeCamera = AskedView.FreeCamera;
-            IsPlaying = false;
-            if (AskedView.Order == SceneViewRequest.Orders.Play)
-            {
-                FollowOrder();
-            }
-            else
-            {
-                // What played in the version before doesn't anymore.
-                ShowAnswers();
-                ShowFrame();
-            }
-        }
-
-        private void FollowOrder()
-        {
-            switch (AskedView.Order)
-            {
-                case SceneViewRequest.Orders.Show:
-                    IsPlaying = false;
-                    ShowAnswers();
-                    ShowFrame();
-                    break;
-
-                case SceneViewRequest.Orders.Play:
-                    IsPlaying = true;
-                    ShowAnswers();
-                    PlayFromFrame();
-                    break;
-
-                case SceneViewRequest.Orders.Confirm:
-                    Confirm();
-                    break;
-
-                case SceneViewRequest.Orders.ChooseAnswer:
-                    Playback.ChooseAnswer(AskedView.GivenAnswerIndex);
-                    break;
-            }
-        }
-
-        private void ShowAnswers()
-        {
-            Playback.ListStoryAnswer.Clear();
-            Playback.ListStoryAnswer.AddRange(AskedView.ListStoryAnswer);
-            Playback.ShowAnswers(AskedView.GetShownAnswers(EditedScene), AskedView.GetOpenAnswer(EditedScene));
-        }
-
-        private void ShowFrame()
-        {
-            SceneDialogue PageDialogue = AskedView.GetDialogue(EditedScene);
-            if (PageDialogue == null)
-            {
-                Playback.ScrubTo(AskedView.Frame);
-            }
-            else
-            {
-                Playback.ScrubToPage(PageDialogue, AskedView.PageIndex, AskedView.Frame);
-            }
-        }
-
-        private void PlayFromFrame()
-        {
-            SceneDialogue PageDialogue = AskedView.GetDialogue(EditedScene);
-            if (PageDialogue == null)
-            {
-                Playback.PlayFrom(AskedView.Frame);
-            }
-            else
-            {
-                Playback.PlayFromPage(PageDialogue, AskedView.PageIndex, AskedView.Frame);
-            }
-        }
-
-        private void Confirm()
-        {
-            if (Playback.PendingSignal.Length > 0)
-            {
-                Playback.CompleteSignal(Playback.PendingSignal);
-            }
-            else if (IsPlaying)
-            {
-                Playback.Update(0, true);
-            }
+            ViewPlayer = new SceneViewPlayer(Playback, EditedScene, AskedView);
         }
 
         public override void Draw(CustomSpriteBatch g)
         {
-            if (Playback == null)
+            if (ViewPlayer == null)
             {
                 // The workbench hears that the scene gets ready before the loading, which keeps the game busy.
                 if (AskedView != null)
@@ -243,7 +150,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 return;
             }
 
-            if (Playback == null)
+            if (ViewPlayer == null)
             {
                 Link.Answer(SceneViewAnswer.States.GettingReady, PlaceName);
                 return;
@@ -251,16 +158,16 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
             // The texts of the scene are still in the batch the game began: it is ended for the picture, and begun again the same way.
             g.End();
-            Link.AnswerWithScreen(new SceneViewAnswer(PlaceName, ArrayCastByte, ListWorldCharacter, Playback, EditedScene, IsPlaying), GraphicsDevice);
+            Link.AnswerWithScreen(ViewPlayer.CreateAnswer(PlaceName, ArrayCastByte, ListWorldCharacter), GraphicsDevice);
             g.Begin(SpriteSortMode.BackToFront, BlendState.AlphaBlend);
         }
 
         private void CloseScene()
         {
-            if (Playback != null)
+            if (ViewPlayer != null)
             {
-                Playback.Dispose();
-                Playback = null;
+                ViewPlayer.Playback.Dispose();
+                ViewPlayer = null;
             }
 
             if (Stage != null)

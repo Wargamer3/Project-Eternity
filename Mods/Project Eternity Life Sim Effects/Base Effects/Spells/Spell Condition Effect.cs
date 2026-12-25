@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
 
@@ -130,7 +131,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCondition.Flag = _Flag;
             SpellCondition.Speed = _Speed;
             SpellCondition.Clock = _Clock;
-            SpellCondition.Rounds = _Rounds;
+            SpellCondition.Rounds = GetCountedRounds(_Clock, _Rounds, SpellCastContext.LastingSpell.SpellUser);
             SpellCondition.EndsOnDamage = _EndsOnDamage;
             SpellCondition.InteractionsToEnd = _InteractionsToEnd;
             SpellCondition.LastsWithCondition = _LastsWithCondition;
@@ -173,6 +174,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             SpellCastContext.ListCondition.Add(SpellCondition);
             return _ConditionName;
+        }
+
+        // The rounds of a duration until the end of a turn of the spell user count the turn the spell is cast in: one cast outside of it has one fewer to wait for.
+        public static int GetCountedRounds(string Clock, int Rounds, PlayerCharacter SpellUser)
+        {
+            if (Clock != "SourceEnd" || SpellUser.Combat.CombatEncounter == null || SpellUser.Combat.CombatEncounter.Fight.Acting == SpellUser)
+            {
+                return Rounds;
+            }
+
+            return Math.Max(1, Rounds - 1);
         }
 
         protected override BaseEffect DoCopy()

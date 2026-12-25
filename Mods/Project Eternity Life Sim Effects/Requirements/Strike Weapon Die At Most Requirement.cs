@@ -4,7 +4,7 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // Valid when the damage die of the weapon has at most this many faces, once its size changed for the Strike.
+    // Valid when the damage die of the weapon has at most this many faces, once its size changed for the Strike. What a fatal critical hit adds to it doesn't count.
     public sealed class StrikeWeaponDieAtMostRequirement : LifeSimRequirement
     {
         private int _DieFaces = 6;
@@ -31,7 +31,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override bool CanActivatePassive()
         {
-            return Params.BattleContext.Roll.DiceFaces <= _DieFaces;
+            StrikeRoll Roll = Params.BattleContext.Roll;
+            if (Roll.DiceFacesBeforeFatal > 0)
+            {
+                return Roll.DiceFacesBeforeFatal <= _DieFaces;
+            }
+
+            return Roll.DiceFaces <= _DieFaces;
         }
 
         public override BaseSkillRequirement Copy()

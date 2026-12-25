@@ -41,6 +41,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public List<ItemCard.ItemTypes> ListItemTypeLimit;//Types of items that cannot be used while the ability lasts, on top of the ones of the card
         public bool ItemCreature;//Can be used as an item
         public bool UsesSupportAbilities;//Gains the abilities of the creature it uses as an item
+        public bool Vigorous;//The creature never becomes fatigued.
         public bool Immediate;//Allow all territory command after taking a land (either vacant or after a battle)
         public bool ForceStop;//Forces any Player that steps onto target territory to stop.
         public bool ForceStopOnce;
@@ -108,6 +109,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SupportCreature = false;
             ItemCreature = false;
             UsesSupportAbilities = false;
+            Vigorous = false;
             Immediate = false;
             ForceStop = false;
             ForceStopOnce = false;
@@ -173,6 +175,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListItemTypeLimit = new List<ItemCard.ItemTypes>(Other.ListItemTypeLimit);
             ItemCreature = Other.ItemCreature;
             UsesSupportAbilities = Other.UsesSupportAbilities;
+            Vigorous = Other.Vigorous;
             Immediate = Other.Immediate;
             ForceStop = Other.ForceStop;
             ForceStopOnce = Other.ForceStopOnce;
@@ -544,6 +547,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public string FlavorText = string.Empty;
         public CardRarities Rarity;
         public int MagicCost;
+        public bool IsHidden;//Shown face down to the other players while it is in a hand.
 
         public string Tags = string.Empty;//Used to categorize Characters
         public TagSystem TeamTags;
@@ -694,6 +698,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             NewCopy.Description = Description;
             NewCopy.Rarity = Rarity;
             NewCopy.MagicCost = MagicCost;
+            NewCopy.IsHidden = IsHidden;
 
             return NewCopy;
         }
@@ -739,6 +744,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public void DrawCard(CustomSpriteBatch g)
+        {
+            DrawPresentedCard(g, sprCard);
+        }
+
+        public static void DrawPresentedCard(CustomSpriteBatch g, Texture2D sprCard)
         {
             float Ratio = Constants.Height / 720f;
             //Draw Card on left
@@ -844,11 +854,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public static int MiniatureWidth
+        {
+            get
+            {
+                return (int)(Constants.Width / 4.70588255);
+            }
+        }
+
+        public static int MiniatureHeight
+        {
+            get
+            {
+                return (int)(Constants.Height / 2.11764717);
+            }
+        }
+
         public static void DrawCardMiniatureCentered(CustomSpriteBatch g, Texture2D sprCardFront, Texture2D sprCardBack, Color CardFrontColor, float X, float Y, float ScaleX, float ScaleY,
             bool IsFaceDown)
         {
-            int FinalCardWidth = (int)(Constants.Width / 4.70588255);
-            int FinalCardHeight = (int)(Constants.Height / 2.11764717);
+            int FinalCardWidth = MiniatureWidth;
+            int FinalCardHeight = MiniatureHeight;
 
             if (IsFaceDown)
             {
@@ -864,6 +890,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public virtual ActionPanelSorcererStreet ActivateOnMap(SorcererStreetMap Map, int ActivePlayerIndex)
         {
             return null;
+        }
+
+        /// <summary>
+        /// Whether discarding the right kind of card makes this one stronger.
+        /// </summary>
+        public virtual bool HasSynthesis()
+        {
+            return false;
+        }
+
+        public virtual bool HasElement(ElementalAffinity Element)
+        {
+            return false;
         }
 
         public virtual bool IsItemOfType(ItemCard.ItemTypes ItemType)

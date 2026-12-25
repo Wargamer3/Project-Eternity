@@ -8,6 +8,8 @@ float3 SunColor;
 float3 TowardFill;
 float3 FillColor;
 float3 Tint;
+// How far the texture of moving water has drifted.
+float2 UvShift;
 float2 FogRange;
 float3 FogTint;
 float AlphaCut;
@@ -51,7 +53,7 @@ SurfacePixel VS(SurfaceVertex vertex)
     output.Position = mul(position, ViewProjection);
     output.Color = float4(vertex.Color.rgb * Tint * light, vertex.Color.a);
     output.Sun = vertex.Color.rgb * Tint * saturate(dot(normal, TowardSun)) * SunColor;
-    output.Uv = vertex.Uv;
+    output.Uv = vertex.Uv + UvShift;
     output.ToEye = Eye - position.xyz;
     output.Place = position.xyz;
     output.Normal = normal;

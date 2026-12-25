@@ -118,12 +118,15 @@
     <Compile Include="Spells\Territory Ability Source.cs" />
     <Compile Include="Spells\Spell Source.cs" />
     <Compile Include="Spells\Hand Spell Source.cs" />
+    <Compile Include="Spells\Spell Circle Source.cs" />
     <Compile Include="Spells\Spell Visual Playback.cs" />
     <Compile Include="Spells\Spell Visuals.cs" />
     <Compile Include="Effects\Spell Activation Context.cs" />
     <Compile Include="AI\Spell Board Value.cs" />
 
     <Compile Include="AI\AI Spell Forecast.cs" />
+    <Compile Include="AI\AI Summon Payment.cs" />
+    <Compile Include="AI\AI Team Values.cs" />
     <Compile Include="AI\Target Scoring\AI Spell Target Scoring.cs" />
     <Compile Include="AI\Target Scoring\AI Best Target Scoring.cs" />
     <Compile Include="AI\Target Scoring\AI All Targets Scoring.cs" />
@@ -143,6 +146,8 @@
     <Compile Include="Acion Panels\Player\Spell\Spell Confirmation Discards.cs" />
     <Compile Include="Spells\Spell Cast Follow Up.cs" />
     <Compile Include="Acion Panels\Player\Spell\Spell Discards.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Synthesis Discard.cs" />
+    <Compile Include="Acion Panels\Player\Spell\Hidden Card Reveal.cs" />
     <Compile Include="Acion Panels\Player\Summon Sacrifices.cs" />
     <Compile Include="Audio\Narrator.cs" />
     <Compile Include="Audio\Sorcerer Street Audio.cs" />
@@ -173,6 +178,10 @@
     <Compile Include="Acion Panels\Player\Draw Card Phase.cs" />
     <Compile Include="Acion Panels\Territory\Special Terrain Book Draw Choice.cs" />
     <Compile Include="Acion Panels\Territory\Card Shop.cs" />
+    <Compile Include="Acion Panels\Territory\Path Switch.cs" />
+    <Compile Include="Acion Panels\Territory\Spell Circle.cs" />
+    <Compile Include="Acion Panels\Territory\Siege Tower.cs" />
+    <Compile Include="Acion Panels\Territory\Siege Tower Creature.cs" />
     <Compile Include="Acion Panels\Player\Castle Phase.cs" />
     <Compile Include="Rendering\Checkpoint Animation.cs" />
     <Compile Include="Rendering\Board Rumble.cs" />
@@ -206,6 +215,7 @@
     <Compile Include="Rendering\Battle Draw Message.cs" />
     <Compile Include="Rendering\Battle Message Banner.cs" />
     <Compile Include="Rendering\Dialog Box.cs" />
+    <Compile Include="Rendering\Hand Card Display.cs" />
     <Compile Include="Rendering\Mini Map.cs" />
     <Compile Include="Rendering\System Message.cs" />
     <Compile Include="Rendering\System Message Line.cs" />
@@ -362,6 +372,7 @@
     <Compile Include="Team.cs" />
     <Compile Include="Player Character.cs" />
     <Compile Include="Effects\Enchant.cs" />
+    <Compile Include="Effects\World Enchant.cs" />
     <Compile Include="Effects\Sorceret Street Manual Skill Target.cs" />
     <Compile Include="Lobby\Battle Tester.cs" />
     <Compile Include="Lobby\Battle Tester\Battle Tester Battle Screen.cs" />
@@ -377,6 +388,7 @@
     <Compile Include="Cards\Damage Neutralization.cs" />
     <Compile Include="Cards\Damage Reflection.cs" />
     <Compile Include="Cards\Creature Card.cs" />
+    <Compile Include="Cards\Creature Synthesis.cs" />
     <Compile Include="Cards\Item Card.cs" />
     <Compile Include="Cards\Spell Card.cs" />
     <Compile Include="Cards\Rewards\Board Card Reward.cs" />
@@ -432,6 +444,13 @@
     <Compile Include="Terrain\Tileset Models.cs" />
     <Compile Include="Terrain\Card Shop Stock.cs" />
     <Compile Include="Terrain\Card Shop Terrain.cs" />
+    <Compile Include="Terrain\Path Switch Exits.cs" />
+    <Compile Include="Terrain\Path Switches.cs" />
+    <Compile Include="Terrain\Path Switch Terrain.cs" />
+    <Compile Include="Terrain\Magic Trap Terrain.cs" />
+    <Compile Include="Terrain\Spell Circle Stock.cs" />
+    <Compile Include="Terrain\Spell Circle Terrain.cs" />
+    <Compile Include="Terrain\Siege Tower Terrain.cs" />
     <Compile Include="Terrain\Linked Transport Terrain.cs" />
     <Compile Include="Terrain\Shrine\Shrine Event Draw.cs" />
     <Compile Include="Terrain\Shrine\Shrine Event.cs" />

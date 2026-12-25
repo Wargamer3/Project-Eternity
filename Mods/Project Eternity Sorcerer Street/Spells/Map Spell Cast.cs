@@ -47,6 +47,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Source = TargetSpellContext.Source;
             FollowUp = new SpellCastFollowUp(Map);
             TargetSpellContext.FollowUp = FollowUp;
+            if (TargetSpellContext.ListDiscardedCard != null)
+            {
+                ListDiscardedCard = TargetSpellContext.ListDiscardedCard;
+            }
+
             ArrayCardToDiscard = new Card[ListDiscardedCard.Count];
             for (int C = 0; C < ListDiscardedCard.Count; C++)
             {
@@ -110,7 +115,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        public static bool AllowsTerrainSpell(ManualSkill Spell, TerrainSorcererStreet TargetTerritory, SpellCard.SpellTypes SpellType, bool IsSingleTarget)
+        public static bool AllowsTerrainSpell(SorcererStreetMap Map, ManualSkill Spell, TerrainSorcererStreet TargetTerritory, SpellCard.SpellTypes SpellType, bool IsSingleTarget)
         {
             if (Spell == null || TargetTerritory == null || TargetTerritory.DefendingCreature == null || EnchantHelper.RemovesEnchantments(Spell))
             {
@@ -119,7 +124,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CreatureCard TargetCreature = TargetTerritory.DefendingCreature;
             CardAbilities TargetAbilities = TargetCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
-            if (IsSingleTarget && IsProtectedFromSingleTargetSpells(TargetCreature, TargetTerritory.PlayerOwner))
+            if (IsSingleTarget && IsProtectedFromSingleTargetSpells(Map, TargetCreature, TargetTerritory.PlayerOwner))
             {
                 return false;
             }
@@ -136,8 +141,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return !TargetAbilities.TargetEnchantProtection && !HasOwnerProtection;
         }
 
-        public static bool IsProtectedFromSingleTargetSpells(CreatureCard TargetCreature, Player CreatureOwner)
+        public static bool IsProtectedFromSingleTargetSpells(SorcererStreetMap Map, CreatureCard TargetCreature, Player CreatureOwner)
         {
+            if (TargetCreature.Enchant != null && Map.GetGlobalCreatureAbilities().ProtectEnchantedCreatures)
+            {
+                return true;
+            }
+
             if (CreatureOwner != null && CreatureOwner.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TerritoryTargetProtection)
             {
                 return true;
@@ -147,9 +157,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 && !TargetCreature.IsParalyzed(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
         }
 
-        public static bool IsProtectedFromTargetingSpells(Player TargetPlayer, ManualSkill Spell)
+        public static bool IsProtectedFromTargetingSpells(SorcererStreetMap Map, Player TargetPlayer, ManualSkill Spell)
         {
-            return TargetPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TargetProtection && !EnchantHelper.RemovesEnchantments(Spell);
+            if (EnchantHelper.RemovesEnchantments(Spell))
+            {
+                return false;
+            }
+
+            return TargetPlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).TargetProtection || Map.GetGlobalCreatureAbilities().ProtectPlayersFromSpells;
         }
 
         public static bool MeetsSpellRequirements(SorcererStreetMap Map, ManualSkill Spell, SpellActivationContext SpellContext)

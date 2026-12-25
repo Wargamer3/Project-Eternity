@@ -44,6 +44,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly StageShadowMap ShadowMap;
         private readonly StageFinish Finish;
         private readonly StageVfxPainter VfxPainter;
+        // Made for the first scene where it rains.
+        private StageDownpour Downpour;
         private readonly StagePictures Pictures;
         private readonly List<StageModel> ListModel;
         private readonly List<StageModel> ListVisibleModel;
@@ -57,6 +59,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private bool HasEngineModel;
         private bool HasSmoothEdges;
         private int ScreenSampleCount;
+        private float DrawnLight;
 
         public Matrix View => Matrix.Identity;
         public Matrix Projection => Matrix.CreatePerspectiveFieldOfView(MathHelper.PiOver4, Device.Viewport.AspectRatio, NearPlane, FarPlane);
@@ -73,6 +76,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 new StageEffect(Device, Content, "StageCreature"),
                 new StageEffect(Device, Content, "StageScenery"),
                 new StageEffect(Device, Content, "StageLayers"),
+                new StageEffect(Device, Content, "StageRain"),
             };
             ShadowMap = new StageShadowMap(Device, Content);
             Finish = new StageFinish(Device, Content);
@@ -106,7 +110,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                     StageModel LentModel = GetStageModel(ModelPath, ListFormerModel);
                     if (LentModel != null)
                     {
-                        LendModel(Scene, Placement, LentModel, Holder);
+                        LendModel(Scene, Placement, LentModel);
                     }
                 }
             }
@@ -139,9 +143,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             return new StageModel(Device, Content, ModelPath, ModelFile, Pictures, ArrayEffect);
         }
 
-        private void LendModel(CinematicScene Scene, SceneModel Placement, StageModel LentModel, StageModel Holder)
+        private void LendModel(CinematicScene Scene, SceneModel Placement, StageModel LentModel)
         {
-            LentModel.PlaceInScene(Placement, Holder);
+            LentModel.PlaceInScene(Placement);
             ListModel.Add(LentModel);
             if (LentModel.Place != null)
             {
@@ -154,6 +158,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             WorldModel.Name = Placement.Name;
             WorldModel.WorldName = Placement.Name;
             WorldModel.IdleClip = Placement.IdleClip;
+            WorldModel.SetHolder(Placement.ParentModelName, Placement.ParentNodeIndex);
             Scene.ListWorldModel.Add(WorldModel);
         }
 
@@ -201,15 +206,36 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         /// <summary>
-        /// Draws the scene with the glow and the colours of its place. Its texts and fades, which the playback leaves in the batch, are drawn over it by the end of the batch.
+        /// Draws the scene with the glow and the colours of its place, and its texts and fades over them.
         /// </summary>
         public void DrawScene(CustomSpriteBatch g, Rectangle Canvas)
+        {
+            g.End();
+            // A camera that fades out keeps the glow and the colours it had: its picture is laid over the finished stage.
+            float LeavingOpacity = Playback.GetLeavingOpacity();
+            if (LeavingOpacity > 0 && !Playback.HasLeavingPicture())
+            {
+                Playback.BeginLeavingPicture();
+                DrawFinishedShot(g, Canvas);
+                Playback.KeepLeavingPicture();
+            }
+
+            DrawFinishedShot(g, Canvas);
+            if (LeavingOpacity > 0)
+            {
+                Playback.LayLeavingPicture(g, LeavingOpacity);
+            }
+
+            Playback.DrawOverShot(g, Canvas);
+        }
+
+        private void DrawFinishedShot(CustomSpriteBatch g, Rectangle Canvas)
         {
             // A video already has its own colours.
             bool IsFinished = Finish.HasColors && !Playback.IsPlayingVideo;
             if (IsFinished)
             {
-                Place.ApplyFrame(Playback.Frame, Finish);
+                Place.ApplyFrame(GetWrittenFrame(), Finish);
                 Finish.Begin();
             }
 
@@ -218,7 +244,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             AskSmoothEdges();
             try
             {
-                Playback.Draw(g, Canvas);
+                Playback.DrawShot(g, Canvas);
             }
             finally
             {
@@ -233,6 +259,53 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 Finish.End();
             }
+        }
+
+        /// <summary>
+        /// The shown frame, counted in the scene as it was written: the changes of the place are told by its frames. An answer adds some of its own: it keeps the one it was given on.
+        /// </summary>
+        private int GetWrittenFrame()
+        {
+            List<SceneRoutePart> ListPart = Playback.PlayingRoute.GetRouteParts();
+            int WrittenFrame = 0;
+            for (int P = 0; P < ListPart.Count && ListPart[P].Frame <= Playback.Frame; P++)
+            {
+                int LastFrame = Playback.Frame;
+                if (P + 1 < ListPart.Count)
+                {
+                    LastFrame = Math.Min(LastFrame, ListPart[P + 1].Frame - 1);
+                }
+
+                int BoxStart = GetBoxStart(ListPart[P].Timeline);
+                if (BoxStart >= 0)
+                {
+                    WrittenFrame = BoxStart + ListPart[P].GetTimelineFrame(LastFrame);
+                }
+            }
+
+            return WrittenFrame;
+        }
+
+        // The frame of the scene on which one of its boxes starts; -1 for the timeline of an answer.
+        private int GetBoxStart(CinematicScene Timeline)
+        {
+            if (Timeline == Playback.PlayingScene)
+            {
+                return 0;
+            }
+
+            int BoxStart = 0;
+            foreach (SceneBox PlayedBox in Playback.PlayingScene.ListBox)
+            {
+                if (PlayedBox.Timeline == Timeline)
+                {
+                    return BoxStart;
+                }
+
+                BoxStart += PlayedBox.Timeline.FrameCount;
+            }
+
+            return -1;
         }
 
         public CinematicWorldCharacter GetCharacter(string CharacterName)
@@ -269,7 +342,13 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 if (LentModel.LentCharacter.Opacity > 0)
                 {
-                    LentModel.ReadPose();
+                    StageModel Holder = null;
+                    if (LentModel.LentCharacter.Holder != null)
+                    {
+                        Holder = GetLentModel(LentModel.LentCharacter.Holder.Name);
+                    }
+
+                    LentModel.ReadPose(Holder);
                     ListVisibleModel.Add(LentModel);
                 }
             }
@@ -290,7 +369,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             ApplyDrawnLight(IsDrawnDarker);
             Device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer, Color.Black, 1, 0);
             Matrix ViewProjection = View * Projection;
-            Fog.Read(Route, Frame, View, Place);
+            int WrittenFrame = GetWrittenFrame();
+            Fog.Read(Route, WrittenFrame, View, Place);
             foreach (StageEffect DrawEffect in ArrayEffect)
             {
                 ApplyFrame(DrawEffect, ViewProjection, CameraPosition);
@@ -300,8 +380,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             bool HasLampShadow = false;
             if (Place != null)
             {
-                LampFade = Place.GetLampFade(Frame);
-                HasLampShadow = Place.HasLampShadow(Frame);
+                LampFade = Place.GetLampFade(WrittenFrame);
+                HasLampShadow = Place.HasLampShadow(WrittenFrame);
+                ReadWeather(WrittenFrame);
             }
 
             VfxPainter.Read(Route, Frame, View, Projection, ListVisibleModel);
@@ -361,6 +442,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 VfxPainter.Draw(Fog, Distances);
             }
 
+            if (Place != null && Place.Weather != null)
+            {
+                DrawRain(WrittenFrame, View, Projection, CameraPosition);
+            }
+
             if (IsDrawnDarker)
             {
                 Finish.MakeGlow();
@@ -373,6 +459,28 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             {
                 Device.Textures[S] = null;
             }
+        }
+
+        private void ReadWeather(int WrittenFrame)
+        {
+            if (Place.Weather != null)
+            {
+                Place.Weather.Read(WrittenFrame);
+                foreach (StageEffect DrawEffect in ArrayEffect)
+                {
+                    DrawEffect.SetValue("WeatherMove", Place.Weather.Move);
+                }
+            }
+        }
+
+        private void DrawRain(int WrittenFrame, Matrix SceneView, Matrix SceneProjection, Vector3 CameraPosition)
+        {
+            if (Downpour == null)
+            {
+                Downpour = new StageDownpour(Device, Content);
+            }
+
+            Downpour.Draw(Place.Weather, WrittenFrame, SceneView, SceneProjection, CameraPosition, DrawnLight, VfxPainter.GetPlaceBrightness());
         }
 
         /// <summary>
@@ -390,7 +498,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
 
         private void ApplyDrawnLight(bool IsDrawnDarker)
         {
-            float DrawnLight = 1;
+            DrawnLight = 1;
             if (IsDrawnDarker)
             {
                 DrawnLight = 1 / Finish.BrightestColor;
@@ -542,6 +650,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             VfxPainter.Dispose();
             Pictures.Dispose();
             ShadowMap.Dispose();
+            if (Downpour != null)
+            {
+                Downpour.Dispose();
+            }
+
             foreach (StageEffect DrawEffect in ArrayEffect)
             {
                 DrawEffect.Dispose();

@@ -151,6 +151,7 @@ namespace ProjectEternity.Core.Editor
         public const string GUIRootPathLifeSimCharacterModels = "LifeSim/Models/Characters";
         public const string GUIRootPathLifeSimCombatRelations = "LifeSim/Combat Relations";
         public const string GUIRootPathLifeSimBestiary = "LifeSim/Bestiary";
+        public const string GUIRootPathLifeSimWorldRules = "LifeSim/Rules";
         public const string GUIRootPathBrightSkyWeapons = "Bright Sky/Weapons";
         public const string GUIRootPathBrightSkyAttachments = "Bright Sky/Attachments";
         public const string GUIRootPathBrightSkyItems = "Bright Sky/Items";

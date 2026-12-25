@@ -85,6 +85,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Map.ListActionMenuChoice.Add(FollowUp.ListReturnAnimation[R]);
             }
+
+            if (FollowUp.EndMessage != null)
+            {
+                Map.ListActionMenuChoice.Add(FollowUp.EndMessage);
+            }
         }
 
         private void ResumeCardSelection(ActionPanel Root)

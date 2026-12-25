@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public TerrainSorcererStreet[,] ArrayTerrain;//Array of every tile on the map.
 
         public readonly List<CardShopStock> ListCardShopStock;
+        public readonly List<SpellCircleStock> ListSpellCircleStock;
+        public readonly List<PathSwitchExits> ListPathSwitchExits;
 
         public bool IsVisible;
         private int ToggleTimer;
@@ -42,6 +44,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ListSubLayer = new List<SubMapLayer>();
             ListCardShopStock = new List<CardShopStock>();
+            ListSpellCircleStock = new List<SpellCircleStock>();
+            ListPathSwitchExits = new List<PathSwitchExits>();
             ListProp = new List<InteractiveProp>();
             ListHoldableItem = new List<Core.Units.HoldableItem>();
             ListAttackPickup = new List<Core.Attacks.TemporaryAttackPickup>();
@@ -81,6 +85,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             ListSubLayer = new List<SubMapLayer>();
             ListCardShopStock = new List<CardShopStock>();
+            ListSpellCircleStock = new List<SpellCircleStock>();
+            ListPathSwitchExits = new List<PathSwitchExits>();
             ListProp = new List<InteractiveProp>();
             ListHoldableItem = new List<Core.Units.HoldableItem>();
             ListAttackPickup = new List<Core.Attacks.TemporaryAttackPickup>();
@@ -114,6 +120,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         case TerrainSorcererStreet.Castle:
                             ArrayTerrain[X, Y] = new CastleTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
+                            Map.HasCastle = true;
                             break;
 
                         case TerrainSorcererStreet.FireElement:
@@ -147,7 +154,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             break;
 
                         case TerrainSorcererStreet.Temple:
-                            ArrayTerrain[X, Y] = new TempleTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
+                        case TerrainSorcererStreet.GemStore:
+                            bool AllowsTheft = Map.TerrainHolder.ListTerrainType[TerrainTypeIndex] == TerrainSorcererStreet.GemStore;
+                            ArrayTerrain[X, Y] = new TempleTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex, AllowsTheft);
                             break;
 
                         case TerrainSorcererStreet.FortuneTeller:
@@ -162,6 +171,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             CardShopStock LoadedStock = new CardShopStock(X, Y, BR);
                             ListCardShopStock.Add(LoadedStock);
                             ArrayTerrain[X, Y] = new CardShopTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex, LoadedStock);
+                            break;
+
+                        case TerrainSorcererStreet.SpellCircle:
+                            SpellCircleStock LoadedSpellStock = new SpellCircleStock(X, Y, BR);
+                            ListSpellCircleStock.Add(LoadedSpellStock);
+                            ArrayTerrain[X, Y] = new SpellCircleTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex, LoadedSpellStock);
+                            break;
+
+                        case TerrainSorcererStreet.PathSwitch:
+                            PathSwitchExits LoadedExits = new PathSwitchExits(X, Y, BR);
+                            ListPathSwitchExits.Add(LoadedExits);
+                            ArrayTerrain[X, Y] = new PathSwitchTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex, LoadedExits);
+                            Map.HasPathSwitch = true;
+                            break;
+
+                        case TerrainSorcererStreet.MagicTrap:
+                            ArrayTerrain[X, Y] = new MagicTrapTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
+                            break;
+
+                        case TerrainSorcererStreet.SiegeTower:
+                            ArrayTerrain[X, Y] = new SiegeTowerTerrain(X, Y, Map.TileSize.X, Map.TileSize.Y, LayerIndex, Map.LayerHeight, Depth, TerrainTypeIndex);
                             break;
 
                         case TerrainSorcererStreet.Warp:
@@ -290,9 +320,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     ArrayTerrain[X, Y].Save(BW);
                     BW.Write(ArrayTerrain[X, Y].BaseValue);
-                    if (Map.TerrainHolder.ListTerrainType[ArrayTerrain[X, Y].TerrainTypeIndex] == TerrainSorcererStreet.CardShop)
+                    switch (Map.TerrainHolder.ListTerrainType[ArrayTerrain[X, Y].TerrainTypeIndex])
                     {
-                        GetCardShopStock(X, Y).Save(BW);
+                        case TerrainSorcererStreet.CardShop:
+                            GetCardShopStock(X, Y).Save(BW);
+                            break;
+
+                        case TerrainSorcererStreet.SpellCircle:
+                            GetSpellCircleStock(X, Y).Save(BW);
+                            break;
+
+                        case TerrainSorcererStreet.PathSwitch:
+                            GetPathSwitchExits(X, Y).Save(BW);
+                            break;
                     }
                 }
             }
@@ -355,6 +395,39 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             CardShopStock NewStock = new CardShopStock(X, Y);
             ListCardShopStock.Add(NewStock);
             return NewStock;
+        }
+
+        /// <summary>
+        /// The spell circle of a square that was just painted starts without spells.
+        /// </summary>
+        public SpellCircleStock GetSpellCircleStock(int X, int Y)
+        {
+            foreach (SpellCircleStock ExistingStock in ListSpellCircleStock)
+            {
+                if (ExistingStock.X == X && ExistingStock.Y == Y)
+                {
+                    return ExistingStock;
+                }
+            }
+
+            SpellCircleStock NewStock = new SpellCircleStock(X, Y);
+            ListSpellCircleStock.Add(NewStock);
+            return NewStock;
+        }
+
+        public PathSwitchExits GetPathSwitchExits(int X, int Y)
+        {
+            foreach (PathSwitchExits ExistingExits in ListPathSwitchExits)
+            {
+                if (ExistingExits.X == X && ExistingExits.Y == Y)
+                {
+                    return ExistingExits;
+                }
+            }
+
+            PathSwitchExits NewExits = new PathSwitchExits(X, Y);
+            ListPathSwitchExits.Add(NewExits);
+            return NewExits;
         }
 
         public void Unload()

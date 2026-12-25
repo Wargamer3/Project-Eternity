@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Those the ground of the world alone doesn't cost it, in the terrain it favors.
         private readonly int IgnoredGroundCost;
         private readonly bool RequiresClearTerrain;
+        // The creatures whose space is difficult terrain for the move, as it tumbles through one of them.
+        private readonly List<PlayerCharacter> ListHinderingCreature;
         private readonly Vector3 Start;
         private bool LeftStartingTile;
         private readonly float Distance;
@@ -57,6 +59,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             IgnoredGroundCost = Mover.Combat.WildSkills.GetIgnoredMoveCost();
             this.RequiresClearTerrain = RequiresClearTerrain;
             this.Start = Start;
+            ListHinderingCreature = SpaceCrossing.GetHinderingCreatures(Mover);
             ListEdgedZone = new List<SpellZone>();
             ListEnteredZone = new List<SpellZone>();
             ListBarringZone = new List<SpellZone>();
@@ -166,7 +169,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // Off a grid, only spells make the ground difficult. The move is measured foot by foot while there are zones, or while every ground is difficult for the mover.
         private float AdvanceOffGrid(Vector3 From, Vector3 Offset, float Length)
         {
-            if (ListZone.Count == 0 && !Mover.Combat.HasFlag(ConditionRules.DifficultGroundFlag))
+            if (ListZone.Count == 0 && ListHinderingCreature.Count == 0 && !Mover.Combat.HasFlag(ConditionRules.DifficultGroundFlag))
             {
                 return Spend(Length, 0);
             }
@@ -226,11 +229,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Surcharge = Math.Max(Surcharge, GridNavGeometry.GetExtraStrideCost(Grid, Point) - IgnoredGroundCost);
             }
 
+            int WorseningCost = 0;
             foreach (SpellZone ActiveZone in ListZone)
             {
                 if (ActiveZone.SlowsMovement() && !IsLeveled(ListLeveling, ActiveZone.SourceSpell))
                 {
-                    Surcharge = Math.Max(Surcharge, ActiveZone.GetExtraMoveCost(Mover, false, Point, Frame));
+                    int ZoneCost = ActiveZone.GetExtraMoveCost(Mover, false, Point, Frame);
+                    if (ActiveZone.WorsensTerrain)
+                    {
+                        WorseningCost = Math.Max(WorseningCost, ZoneCost);
+                    }
+                    else
+                    {
+                        Surcharge = Math.Max(Surcharge, ZoneCost);
+                    }
+                }
+            }
+
+            // Greater difficult terrain costs two more feet per foot at most.
+            Surcharge = Math.Max(Surcharge, Math.Min(2, Surcharge + WorseningCost));
+
+            foreach (PlayerCharacter HinderingCreature in ListHinderingCreature)
+            {
+                Vector3 Offset = CombatFrame.PositionIn(HinderingCreature, Frame) - Point;
+                if (new Vector2(Offset.X, Offset.Y).Length() < HinderingCreature.CreatureSize.GetSpaceRadiusUnits())
+                {
+                    Surcharge = Math.Max(Surcharge, 1);
                 }
             }
 

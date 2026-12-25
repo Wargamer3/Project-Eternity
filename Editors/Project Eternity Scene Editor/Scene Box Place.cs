@@ -27,6 +27,8 @@ namespace ProjectEternity.Editors.SceneEditor
         // When an answer is offered, or taken by itself; empty for one always offered.
         public string Condition;
         public int AnswerCount;
+        // The buttons the player has to press during the box.
+        public int ButtonCount;
         // What starts in the box and is still playing at its end, without the sounds and the lines.
         public readonly List<string> ListRunningCue;
         // Whether the shown path goes through another answer.

@@ -421,6 +421,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             BattleCreatureInfo Invader = CopyCombatant(InvaderSource);
             BattleCreatureInfo Defender = CopyCombatant(OriginalDefender);
+            Battle.ActiveWorldEnchant = CopyWorldEnchant(Original.ActiveWorldEnchant);
             foreach (TerrainSorcererStreet Territory in Original.ListSummonedCreature)
             {
                 TerrainSorcererStreet Copy = CopyTerritory(Territory);
@@ -589,6 +590,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BaseAutomaticSkill Copy = new BaseAutomaticSkill(Skill);
             Copy.ReloadSkills(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget);
             return Copy;
+        }
+
+        private WorldEnchant CopyWorldEnchant(WorldEnchant SourceWorldEnchant)
+        {
+            if (SourceWorldEnchant == null)
+            {
+                return null;
+            }
+
+            return new WorldEnchant(SourceWorldEnchant, CopyEnchant(SourceWorldEnchant.BattleEnchant));
         }
 
         private Enchant CopyEnchant(Enchant Enchant)

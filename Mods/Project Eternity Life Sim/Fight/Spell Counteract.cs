@@ -17,6 +17,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public double AfflictionSuspensionHours;
         public readonly List<string> ListConditionName;
         public readonly List<string> ListTraitPath;
+        // The check is an Athletics check of an attack rather than one of a spell, as a hold that forces a beast back into its own shape.
+        public bool IsAthleticsAttack;
+        // Only a Strike of the action that dealt precision damage counteracts, with a check of the class DC of its user, as a blade that cuts the threads of a spell.
+        public bool FollowsSneakAttack;
         // Added to the rank of the spell for its counteract rank, such as a spell that counteracts as a spell 1 rank lower.
         public int RankOffset;
 
@@ -39,6 +43,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ExtraEffects = 0;
             AfflictionTypes = string.Empty;
             AfflictionSuspensionHours = 0d;
+            IsAthleticsAttack = false;
+            FollowsSneakAttack = false;
             ListConditionName.Clear();
             ListTraitPath.Clear();
             RankOffset = 0;

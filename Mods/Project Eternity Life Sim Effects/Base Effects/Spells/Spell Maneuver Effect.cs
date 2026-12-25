@@ -8,7 +8,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // at the Spell Cast moment.
     public sealed class SpellManeuverEffect : LifeSimEffect
     {
-        public enum Maneuvers : byte { Trip, Shove, Disarm, Grab, PushBack, Flatten, Grapple, DisarmAttacker, PushByStrike, DisarmByStrike, DisarmWithWeapon }
+        public enum Maneuvers : byte { Trip, Shove, Disarm, Grab, PushBack, Flatten, Grapple, DisarmAttacker, PushByStrike, DisarmByStrike, DisarmWithWeapon, Reposition, Feint }
 
         public const string Name = "Life Sim Spell Maneuver";
 
@@ -110,6 +110,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case Maneuvers.DisarmWithWeapon:
                     return new WeaponDisarmManeuver(_WeaponTraitPath, _ReachBonusFeet);
+
+                case Maneuvers.Reposition:
+                    return new DisplacementManeuver(false, _WeaponTraitPath, _ReachBonusFeet);
+
+                case Maneuvers.Feint:
+                    return new FeintManeuver("Deception", 1);
 
                 default:
                     return new TripManeuver(_WeaponTraitPath, _FlankingTraitPath, _ReachBonusFeet);

@@ -185,13 +185,27 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static CardBook LoadAllCardsBook()
         {
+            return LoadCardsBook(string.Empty);
+        }
+
+        /// <summary>
+        /// Loads every card of a folder found in Creature Cards, Item Cards and Spell Cards, such as a card series. An empty folder loads all the cards.
+        /// </summary>
+        public static CardBook LoadCardsBook(string SeriesFolder)
+        {
             CardBook AllCardsBook = new CardBook("Global Book");
 
             string CardRoot = ProjectEternity.Core.ContentPaths.GetReadPath("Content/Sorcerer Street/");
             SorcererStreetBattleParams Params = SorcererStreetBattleParams.DicParams[string.Empty];
             foreach (string CardFolder in Directory.EnumerateDirectories(CardRoot, "* Cards"))
             {
-                foreach (string CardFile in Directory.EnumerateFiles(CardFolder, "*.pec", SearchOption.AllDirectories))
+                string LoadedFolder = Path.Combine(CardFolder, SeriesFolder);
+                if (!Directory.Exists(LoadedFolder))
+                {
+                    continue;
+                }
+
+                foreach (string CardFile in Directory.EnumerateFiles(LoadedFolder, "*.pec", SearchOption.AllDirectories))
                 {
                     string CardPath = CardFile.Substring(CardRoot.Length, CardFile.Length - CardRoot.Length - 4).Replace('\\', '/');
                     Card LoadedCard = Card.LoadCard(CardPath, null, Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);

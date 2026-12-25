@@ -285,6 +285,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SucceedingCount;
         }
 
+        public AIDegreeOdds GetAIDegreeOdds()
+        {
+            AIDegreeOdds Odds = new AIDegreeOdds();
+            if (HasFixedResult)
+            {
+                Odds.Add(FixedResult.Degree, AIDegreeOdds.NaturalCount);
+                return Odds;
+            }
+
+            for (int N = 1; N <= AIDegreeOdds.NaturalCount; N++)
+            {
+                Odds.Add(GetResult(N).Degree, 1);
+            }
+
+            return Odds;
+        }
+
         // The creature that takes the outcome of the save: one a reaction put in the defender's place, or the defender.
         public PlayerCharacter GetAffectedCreature()
         {

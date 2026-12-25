@@ -20,9 +20,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The lasting spell that lets its creature pass through others, which acts on the one it passes through. Null for a move whose rules allow it.
         private readonly ActiveSpell CrossingSpell;
         private readonly List<SpellBarrier> ListCrossedBarrier;
-        // The spell whose user moves the creatures aside with an Athletics check, and the degree against each of them. Null for a move that needs no check.
+        // The spell whose user goes through the spaces with a check, and the degree against each of them. Null for a move that needs no check.
         private readonly ActiveSpell ShoulderingSpell;
         private readonly Dictionary<PlayerCharacter, StrikeDegree> DicDegreeByCreature;
+        // The check is an Acrobatics one against Reflex, to slip past the creature, instead of an Athletics one against Fortitude, to move it aside.
+        private readonly bool IsTumbling;
         // Those whose space the mover went into.
         private readonly List<PlayerCharacter> ListEnteredCreature;
         // The first creature that stood its ground against the check, which stops the move. Null when none did.
@@ -37,12 +39,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // A move that passes through nothing.
         public SpaceCrossing(PlayerCharacter Mover)
-            : this(Mover, new List<PlayerCharacter>(), null, null)
+            : this(Mover, new List<PlayerCharacter>(), null, null, false)
         {
         }
 
-        private SpaceCrossing(PlayerCharacter Mover, List<PlayerCharacter> ListCrossedCreature, ActiveSpell CrossingSpell, ActiveSpell ShoulderingSpell)
+        private SpaceCrossing(PlayerCharacter Mover, List<PlayerCharacter> ListCrossedCreature, ActiveSpell CrossingSpell, ActiveSpell ShoulderingSpell, bool IsTumbling)
         {
+            this.IsTumbling = IsTumbling;
             this.Mover = Mover;
             this.ListCrossedCreature = ListCrossedCreature;
             this.CrossingSpell = CrossingSpell;
@@ -79,8 +82,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ShoulderingSpell = Move.SourceSpell;
                 ListCrossedCreature = GetCreaturesOnTheWay(Fight, Mover, Destination, true);
             }
-            else if (AllowedCrossing == GrantedMoveRules.Crossings.OneEnemy || CrossingSpell != null)
+            else if (AllowedCrossing == GrantedMoveRules.Crossings.OneEnemy || AllowedCrossing == GrantedMoveRules.Crossings.OneEnemyByAcrobatics || CrossingSpell != null)
             {
+                if (AllowedCrossing == GrantedMoveRules.Crossings.OneEnemyByAcrobatics)
+                {
+                    ShoulderingSpell = Move.SourceSpell;
+                }
+
                 ListCrossedCreature = GetCreaturesOnTheWay(Fight, Mover, Destination, true);
                 if (ListCrossedCreature.Count > 1)
                 {
@@ -88,7 +96,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            SpaceCrossing Crossing = new SpaceCrossing(Mover, ListCrossedCreature, CrossingSpell, ShoulderingSpell);
+            SpaceCrossing Crossing = new SpaceCrossing(Mover, ListCrossedCreature, CrossingSpell, ShoulderingSpell, AllowedCrossing == GrantedMoveRules.Crossings.OneEnemyByAcrobatics);
             if (Move != null && Move.Rules.CrossesClearBarriers)
             {
                 Crossing.AddClearBarriers(Fight);
@@ -180,18 +188,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return ListCrossedCreature.Count > 0 || ListCrossedBarrier.Count > 0;
         }
 
-        // One Athletics check against the Fortitude DC of each creature on the way, up to the first one that stands its ground.
+        // One Athletics check against the Fortitude DC of each creature on the way, or an Acrobatics one against its Reflex DC, up to the first one that stands its ground.
         private void ShoulderCreatures(Skirmish Fight)
         {
             int Natural = RandomHelper.Next(20) + 1;
             int Bonus = Mover.Combat.GetAthleticsModifier() - Mover.Combat.CircumstancePenalty("Athletics");
+            string SkillName = "Athletics";
+            string Save = "Fortitude";
+            string Verb = " charges at ";
+            string ActionName = string.Empty;
+            if (IsTumbling)
+            {
+                Bonus = Mover.Combat.GetAcrobaticsModifier() - Mover.Combat.CircumstancePenalty("Acrobatics");
+                SkillName = "Acrobatics";
+                Save = "Reflex";
+                Verb = " tumbles at ";
+                ActionName = "Tumble Through";
+            }
+
             List<PlayerCharacter> ListCreatureOnTheWay = new List<PlayerCharacter>(ListCrossedCreature);
             ListCrossedCreature.Clear();
             for (int C = 0; C < ListCreatureOnTheWay.Count && BarringCreature == null; C++)
             {
                 PlayerCharacter CreatureOnTheWay = ListCreatureOnTheWay[C];
-                StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Mover, CreatureOnTheWay, "Athletics", Natural, Bonus, 0, SaveDifficulty.GetDC(CreatureOnTheWay, "Fortitude"));
-                Fight.ReportOutcome(new CombatLogLine().AddCombatant(Mover).AddText(" charges at ").AddCombatant(CreatureOnTheWay).AddText(": ").AddDegree(Degree).AddText("."));
+                StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Mover, CreatureOnTheWay, SkillName, Natural, Bonus, 0, SaveDifficulty.GetDC(CreatureOnTheWay, Save), ActionName);
+                Fight.ReportOutcome(new CombatLogLine().AddCombatant(Mover).AddText(Verb).AddCombatant(CreatureOnTheWay).AddText(": ").AddDegree(Degree).AddText("."));
                 if (Degree >= StrikeDegree.Success)
                 {
                     ListCrossedCreature.Add(CreatureOnTheWay);
@@ -345,7 +366,63 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            if (IsTumbling)
+            {
+                foreach (PlayerCharacter PassedCreature in ListEnteredCreature)
+                {
+                    Mover.ActiveSpells.PlayPassingMoments(Fight, PassedCreature);
+                }
+            }
+
             return GoesBack;
+        }
+
+        // The enemies whose space is difficult terrain for the move the mover is making, as it tumbles through one of them. Empty for any other move.
+        public static List<PlayerCharacter> GetHinderingCreatures(PlayerCharacter Mover)
+        {
+            GrantedMove Move = GrantedMoveQueue.GetMoveOf(Mover);
+            if (Move == null || Move.Rules.Crossing != GrantedMoveRules.Crossings.OneEnemyByAcrobatics)
+            {
+                return new List<PlayerCharacter>();
+            }
+
+            Skirmish Fight = Mover.Combat.CombatEncounter.Fight;
+            List<PlayerCharacter> ListHinderingCreature = new List<PlayerCharacter>();
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                if (Combatant.CurrentHP > 0 && Fight.Relations.IsHostile(Mover, Combatant))
+                {
+                    ListHinderingCreature.Add(Combatant);
+                }
+            }
+
+            return ListHinderingCreature;
+        }
+
+        // The creatures under the flat line between the two points, which are in the map of the frame: those a leap goes over.
+        public static List<PlayerCharacter> GetCreaturesLeaptOver(Skirmish Fight, PlayerCharacter Jumper, MapInfo Frame, Vector3 From, Vector3 To)
+        {
+            List<PlayerCharacter> ListCreature = new List<PlayerCharacter>();
+            Vector2 Way = new Vector2(To.X - From.X, To.Y - From.Y);
+            float LengthSquared = Way.LengthSquared();
+            if (LengthSquared < 1f)
+            {
+                return ListCreature;
+            }
+
+            foreach (PlayerCharacter Combatant in Fight.Bodies)
+            {
+                Vector3 Place = CombatFrame.PositionIn(Combatant, Frame);
+                Vector2 Offset = new Vector2(Place.X - From.X, Place.Y - From.Y);
+                float Progress = Vector2.Dot(Offset, Way) / LengthSquared;
+                bool IsUnder = Progress > 0f && Progress < 1f && (Offset - Way * Progress).Length() < Combatant.CreatureSize.GetSpaceRadiusUnits();
+                if (Combatant != Jumper && Combatant.CurrentHP > 0 && Fight.Relations.IsHostile(Jumper, Combatant) && IsUnder)
+                {
+                    ListCreature.Add(Combatant);
+                }
+            }
+
+            return ListCreature;
         }
     }
 }

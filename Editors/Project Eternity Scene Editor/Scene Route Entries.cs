@@ -63,6 +63,7 @@ namespace ProjectEternity.Editors.SceneEditor
             List<IList> ListTimelineList = new List<IList>();
             ListTimelineList.Add(Timeline.ListCameraCut);
             ListTimelineList.Add(Timeline.ListDialogue);
+            ListTimelineList.Add(Timeline.ListButtonPrompt);
             ListTimelineList.Add(Timeline.ListAudio);
             ListTimelineList.Add(Timeline.ListVideo);
             ListTimelineList.Add(Timeline.ListAnimation);
@@ -92,6 +93,7 @@ namespace ProjectEternity.Editors.SceneEditor
             ListTimelineList.Add(Timeline.ListLightingTransition);
             ListTimelineList.Add(Timeline.ListSignalWait);
             ListTimelineList.Add(Timeline.ListTransparency);
+            ListTimelineList.Add(Timeline.ListAttachment);
             return ListTimelineList;
         }
 

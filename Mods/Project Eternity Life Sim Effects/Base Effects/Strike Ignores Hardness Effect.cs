@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.ComponentModel;
 using ProjectEternity.Core.Item;
@@ -10,6 +11,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string Name = "Life Sim Strike Ignores Hardness";
 
         private int _Hardness = 5;
+        private int _Divisor = 1;
 
         public StrikeIgnoresHardnessEffect()
             : base(Name, false)
@@ -24,11 +26,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected override void Load(BinaryReader BR)
         {
             _Hardness = BR.ReadInt32();
+            _Divisor = BR.ReadInt32();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_Hardness);
+            BW.Write(_Divisor);
         }
 
         public override bool CanActivate()
@@ -38,7 +42,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.BattleContext.Roll.RaiseIgnoredObjectHardness(_Hardness);
+            StrikeRoll Roll = Params.BattleContext.Roll;
+            Roll.RaiseIgnoredObjectHardness(_Hardness);
+            Roll.HardnessDivisor = Math.Max(Roll.HardnessDivisor, _Divisor);
             return "Ignores " + _Hardness + " Hardness";
         }
 
@@ -46,6 +52,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             StrikeIgnoresHardnessEffect NewEffect = new StrikeIgnoresHardnessEffect(Params);
             NewEffect._Hardness = _Hardness;
+            NewEffect._Divisor = _Divisor;
             return NewEffect;
         }
 
@@ -53,6 +60,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             StrikeIgnoresHardnessEffect CopyEffect = (StrikeIgnoresHardnessEffect)Copy;
             _Hardness = CopyEffect._Hardness;
+            _Divisor = CopyEffect._Divisor;
         }
 
         #region Properties
@@ -69,6 +77,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _Hardness = value;
+            }
+        }
+
+        [Category("Strike")]
+        [Description("The Hardness of the creature the Strike hits is divided by it, as 2 for half its Hardness. 1 for all of it.")]
+        [DefaultValue(1)]
+        public int Divisor
+        {
+            get
+            {
+                return _Divisor;
+            }
+            set
+            {
+                _Divisor = value;
             }
         }
 

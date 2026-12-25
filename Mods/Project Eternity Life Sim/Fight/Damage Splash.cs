@@ -18,7 +18,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (PlayerCharacter SplashedCreature in GetSplashedCreatures(Fight, StruckCreature, Roll.SplashRadiusFeet))
             {
-                if (SplashedCreature != StruckCreature)
+                if (SplashedCreature != StruckCreature && (SplashedCreature != Context.Attacker || !Roll.SplashSparesAttacker))
                 {
                     StrikeRoll SplashRoll = new StrikeRoll();
                     SplashRoll.ListIgnoredResistanceType.AddRange(Roll.ListIgnoredResistanceType);

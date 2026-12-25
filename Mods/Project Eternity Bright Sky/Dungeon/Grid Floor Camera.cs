@@ -271,6 +271,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The picture of a story event's camera; where the dungeon's camera was heading is kept.
         /// </summary>
+        /// <summary>
+        /// The view of a scene of the scene editor, whose lens the game's own frame shows.
+        /// </summary>
+        public void ShowScene(Matrix SceneView, Matrix SceneProjection)
+        {
+            Matrix Eye = Matrix.Invert(SceneView);
+            Position = Eye.Translation;
+            Target = Eye.Translation + Eye.Forward;
+            View = SceneView;
+            SetProjection(HalfFrameHeight * SceneProjection.M22);
+        }
+
         public void ShowEvent(Vector3 EventPosition, Vector3 EventReference, float Scale)
         {
             Position = EventPosition;

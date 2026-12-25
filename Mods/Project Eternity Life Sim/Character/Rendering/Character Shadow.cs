@@ -63,6 +63,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // leaves the share HeldMargin of it and redrawn every SkyRedrawFrames frames in between.
         const int SkyMapSize = 2048;
         const float SkyRadius = 96f * 32f;
+        // The share of the hidden sky that cover takes away, for a world of houses and trees.
+        public const float DefaultSkyBlock = 0.8f;
+        public float SkyBlock = DefaultSkyBlock;
         const int SkyRedrawFrames = 4;
         // How far below the eye and the ground the view from above reaches, in world units.
         const float SkyDepthBelow = 64f * 32f;
@@ -628,6 +631,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Set(Shade, "SkyView", SkyViewProj);
             Set(Shade, "SkyDepthRange", SkyDepthRange);
             Set(Shade, "SkyRadius", SkyRadius);
+            Set(Shade, "SkyBlock", SkyBlock);
             EffectParameter Heights = Shade.Parameters["SkyMap"];
             if (Heights != null && SkyMap != null)
             {

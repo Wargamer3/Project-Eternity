@@ -49,6 +49,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.DicTeam[ActivePlayer.TeamIndex].TotalMagic += CheckpointBonus;
             Map.UpdatePlayersRank();
             CheckpointIntro = new CheckpointAnimation(Map, TowerTerrain.CheckpointAnimationName);
+            CheckpointAnnounced = TowerTerrain.FinishMatchWithoutCastle(Map, ActivePlayer);
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -72,7 +73,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 RemoveFromPanelList(this);
                 if (MovementRemaining <= 0)
                 {
-                    ActionPanelTerritoryMenuPhase.OpenForAllTerritories(Map, ActivePlayerIndex);
+                    ActionPanelTerritoryMenuPhase.EndFatigueAndOpenAllTerritories(Map, ActivePlayerIndex);
                 }
             }
         }

@@ -46,6 +46,7 @@ namespace ProjectEternity.Core.Scene
             ListBoxStart.Add(0);
             AddWaits();
             AddTracksAnsweredBefore();
+            AddTracksMovedByPrompts();
         }
 
         /// <summary>
@@ -180,15 +181,10 @@ namespace ProjectEternity.Core.Scene
         // An answer given earlier can have left an object somewhere else than the scene that plays through the timeline.
         private void AddTracksAnsweredBefore()
         {
-            HashSet<CinematicScene> SetPlayedTimeline = new HashSet<CinematicScene>();
-            foreach (SceneRoutePart PlayedPart in Route.GetRouteParts())
-            {
-                SetPlayedTimeline.Add(PlayedPart.Timeline);
-            }
-
+            HashSet<CinematicScene> SetPlayedTimeline = GetPlayedTimelines();
             foreach (SceneDialogue Dialogue in Route.GetShownDialogues())
             {
-                if (Dialogue.Frame >= RouteFrame || !Dialogue.WaitForConfirm || HasPlayedAnswer(Dialogue, SetPlayedTimeline))
+                if (Dialogue.Frame >= RouteFrame || !Dialogue.WaitForConfirm || HasPlayedAnswer(Dialogue.ListAnswer, SetPlayedTimeline))
                 {
                     continue;
                 }
@@ -203,11 +199,44 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
-        private static bool HasPlayedAnswer(SceneDialogue Dialogue, HashSet<CinematicScene> SetPlayedTimeline)
+        // The time of a button can end in this timeline or before it. The scene goes on from where the success or the failure left the objects.
+        private void AddTracksMovedByPrompts()
         {
-            foreach (SceneAnswer DialogueAnswer in Dialogue.ListAnswer)
+            HashSet<CinematicScene> SetPlayedTimeline = GetPlayedTimelines();
+            foreach (SceneChoice PromptChoice in Route.GetPromptChoices())
             {
-                if (SetPlayedTimeline.Overlaps(DialogueAnswer.Timeline.GetAllTimelines()))
+                int LeftFrame = Math.Max(PromptChoice.Frame - RouteFrame, FrameBeforeTimeline);
+                if (LeftFrame >= Timeline.FrameCount || HasPlayedAnswer(PromptChoice.ListAnswer, SetPlayedTimeline))
+                {
+                    continue;
+                }
+
+                foreach (SceneAnswer PromptAnswer in PromptChoice.ListAnswer)
+                {
+                    if (PromptAnswer.Destination == SceneAnswer.Destinations.ContinueScene)
+                    {
+                        AddMovedTracks(DicAnswerTrackByFrame, LeftFrame, PromptAnswer.Timeline);
+                    }
+                }
+            }
+        }
+
+        private HashSet<CinematicScene> GetPlayedTimelines()
+        {
+            HashSet<CinematicScene> SetPlayedTimeline = new HashSet<CinematicScene>();
+            foreach (SceneRoutePart PlayedPart in Route.GetRouteParts())
+            {
+                SetPlayedTimeline.Add(PlayedPart.Timeline);
+            }
+
+            return SetPlayedTimeline;
+        }
+
+        private static bool HasPlayedAnswer(List<SceneAnswer> ListAnswer, HashSet<CinematicScene> SetPlayedTimeline)
+        {
+            foreach (SceneAnswer GivenAnswer in ListAnswer)
+            {
+                if (SetPlayedTimeline.Overlaps(GivenAnswer.Timeline.GetAllTimelines()))
                 {
                     return true;
                 }
@@ -277,12 +306,20 @@ namespace ProjectEternity.Core.Scene
             AddBoxStarts();
             BoxedTimeline.FrameCount = Timeline.FrameCount;
             CinematicScene CopiedTimeline = CreateCopy(Timeline, DicSceneEventByType);
-            // The boxes take the dialogues.
+            // The boxes take the dialogues and the buttons.
             List<SceneDialogue> ListCopiedDialogue = new List<SceneDialogue>(CopiedTimeline.ListDialogue);
+            List<SceneButtonPrompt> ListCopiedPrompt = new List<SceneButtonPrompt>(CopiedTimeline.ListButtonPrompt);
             AddBoxes(CopiedTimeline, BoxedTimeline);
             for (int D = 0; D < Timeline.ListDialogue.Count; D++)
             {
-                SplitAnswers(Timeline.ListDialogue[D], ListCopiedDialogue[D]);
+                SceneDialogue AskingDialogue = Timeline.ListDialogue[D];
+                SplitAnswers(new SceneChoice(AskingDialogue.CopyTo(RouteFrame + AskingDialogue.Frame)), ListCopiedDialogue[D].ListAnswer);
+            }
+
+            for (int P = 0; P < Timeline.ListButtonPrompt.Count; P++)
+            {
+                SceneButtonPrompt AskingPrompt = Timeline.ListButtonPrompt[P];
+                SplitAnswers(Route.GetPromptChoice(AskingPrompt.CopyTo(RouteFrame + AskingPrompt.Frame, AskingPrompt.Duration)), ListCopiedPrompt[P].ListAnswer);
             }
         }
 
@@ -330,9 +367,10 @@ namespace ProjectEternity.Core.Scene
         /// </summary>
         private static List<SceneEvent> GetCues(CinematicScene CueTimeline)
         {
-            List<SceneEvent> ListCue = new List<SceneEvent>(CueTimeline.GetMovingKeys());
+            List<SceneEvent> ListCue = new List<SceneEvent>(CueTimeline.GetOwnMovingKeys());
             ListCue.AddRange(CueTimeline.ListCameraCut);
             ListCue.AddRange(CueTimeline.ListDialogue);
+            ListCue.AddRange(CueTimeline.ListButtonPrompt);
             ListCue.AddRange(CueTimeline.GetSimpleCues());
             ListCue.AddRange(CueTimeline.ListModelClip);
             ListCue.AddRange(CueTimeline.ListAnimation);
@@ -357,17 +395,16 @@ namespace ProjectEternity.Core.Scene
             MovedCue.Frame += FrameOffset;
         }
 
-        private void SplitAnswers(SceneDialogue Dialogue, SceneDialogue SplitDialogue)
+        private void SplitAnswers(SceneChoice RouteChoice, List<SceneAnswer> ListSplitAnswer)
         {
-            for (int A = 0; A < Dialogue.ListAnswer.Count; A++)
+            for (int A = 0; A < RouteChoice.ListAnswer.Count; A++)
             {
-                SceneAnswer DialogueAnswer = Dialogue.ListAnswer[A];
-                int DialogueRouteFrame = RouteFrame + Dialogue.Frame;
-                CinematicScene AnswerRoute = SceneRoute.CreateAnsweredScene(Route, Dialogue.CopyTo(DialogueRouteFrame), DialogueAnswer, DialogueAnswer);
-                SceneBoxSplitter AnswerSplitter = new SceneBoxSplitter(DialogueAnswer.Timeline, AnswerRoute, DialogueRouteFrame + 1, DicSceneEventByType);
+                SceneAnswer ChoiceAnswer = RouteChoice.ListAnswer[A];
+                CinematicScene AnswerRoute = SceneRoute.CreateAnsweredScene(Route, RouteChoice, RouteChoice.Frame, ChoiceAnswer, ChoiceAnswer);
+                SceneBoxSplitter AnswerSplitter = new SceneBoxSplitter(ChoiceAnswer.Timeline, AnswerRoute, RouteChoice.Frame + 1, DicSceneEventByType);
                 CinematicScene BoxedAnswer = new CinematicScene();
                 AnswerSplitter.SplitTimeline(BoxedAnswer);
-                SplitDialogue.ListAnswer[A].Timeline = BoxedAnswer;
+                ListSplitAnswer[A].Timeline = BoxedAnswer;
             }
         }
 

@@ -1,5 +1,6 @@
 ﻿using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 using ProjectEternity.Core.Online;
@@ -241,7 +242,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float Y = Constants.Height / 10;
             float FinalScale = (float)Math.Sin(RealRotationTimer) * MaxScale;
 
-            Card.DrawCardMiniature(g, DrawnCard.sprCard, MenuHelper.sprCardBack, Color.White, X, Y, FinalScale, MaxScale, RealRotationTimer < MathHelper.Pi);
+            Texture2D sprDrawnCard = HandCardDisplay.GetImage(Map, DrawnCard, ActivePlayer, ActivePlayer);
+            Card.DrawCardMiniature(g, sprDrawnCard, MenuHelper.sprCardBack, Color.White, X, Y, FinalScale, MaxScale, RealRotationTimer < MathHelper.Pi);
         }
 
         private void DrawOutro(CustomSpriteBatch g)
@@ -260,7 +262,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float RealRotationTimer = MathHelper.Min(RotationTimer, AnimationTime) % MathHelper.TwoPi;
             float FinalScale = (float)Math.Sin(RealRotationTimer) * ComputedScale;
 
-            Card.DrawCardMiniatureCentered(g, DrawnCard.sprCard, MenuHelper.sprCardBack, Color.White, Position.X, Position.Y, FinalScale, ComputedScale, RealRotationTimer < MathHelper.Pi);
+            Texture2D sprDrawnCard = HandCardDisplay.GetImage(Map, DrawnCard, ActivePlayer, ActivePlayer);
+            Card.DrawCardMiniatureCentered(g, sprDrawnCard, MenuHelper.sprCardBack, Color.White, Position.X, Position.Y, FinalScale, ComputedScale, RealRotationTimer < MathHelper.Pi);
         }
 
         public override void Draw(CustomSpriteBatch g)
@@ -275,8 +278,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             else
             {
-                DrawnCard.DrawCard(g);
-                DrawnCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
+                Card.DrawPresentedCard(g, HandCardDisplay.GetImage(Map, DrawnCard, ActivePlayer, ActivePlayer));
+                HandCardDisplay.DrawInfo(g, Map, DrawnCard, ActivePlayer, ActivePlayer);
 
                 string DrawText = "Drew 1 card";
                 if (IsDrawnCardDiscarded)

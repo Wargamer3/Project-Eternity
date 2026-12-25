@@ -1,4 +1,6 @@
-﻿namespace ProjectEternity.GameScreens.LifeSimScreen
+﻿using System;
+
+namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     /// <summary>
     /// The average damage of a weapon Strike that hits, for the AI previews of activities built on one Strike.
@@ -7,16 +9,25 @@
     {
         public static int GetAverageHitDamage(PlayerCharacter Attacker, Weapon StrikeWeapon, int ExtraWeaponDice)
         {
-            StrikeRoll Roll = CreateHitRoll(Attacker, StrikeWeapon);
-            return (Roll.DiceCount + ExtraWeaponDice) * (Roll.DiceFaces + 1) / 2 + Roll.DamageAbility + Roll.FlatBonus;
+            StrikeRoll Roll = GetHitRoll(Attacker, StrikeWeapon);
+            return Convert.ToInt32(SpellStrikeEstimate.GetAIHitDamage(Roll)) + ExtraWeaponDice * (Roll.DiceFaces + 1) / 2;
         }
 
-        // The roll of a Strike with the weapon, its traits and what it is made of, which the defenses of a target can count against.
-        public static StrikeRoll CreateHitRoll(PlayerCharacter Attacker, Weapon StrikeWeapon)
+        // The roll of a Strike with the weapon, its traits, the features of the attacker and what it is made of, which the defenses of a target can count against.
+        public static StrikeRoll GetHitRoll(PlayerCharacter Attacker, Weapon StrikeWeapon)
         {
+            Skirmish Fight = Attacker.Combat.CombatEncounter.Fight;
+            StrikeRoll KeptRoll = Fight.AIHitRolls.GetRoll(Attacker, StrikeWeapon);
+            if (KeptRoll != null)
+            {
+                return KeptRoll;
+            }
+
             StrikeRoll Roll = PracticeMath.Prepare(Attacker, StrikeWeapon, 0, 0, false, 0f);
             Roll.AddStrikeMaterial(StrikeWeapon.Material);
-            LifeSimCombatOperations.RunTraits(StrikeWeapon.ListTraits, Roll);
+            Roll.Attacker = Attacker;
+            LifeSimCombatOperations.PlayStrikeMoment(Fight, null, Roll, LifeSimRequirement.BeforeStrikeRollRequirementName);
+            Fight.AIHitRolls.Keep(Attacker, StrikeWeapon, Roll);
             return Roll;
         }
 

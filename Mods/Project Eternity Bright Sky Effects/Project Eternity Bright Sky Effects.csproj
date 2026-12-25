@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>ProjectEternity.GameScreens.BrightSkyScreen</RootNamespace>
+    <AssemblyName>Project Eternity Bright Sky Effects</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\..\Project Eternity\Project Eternity\bin\$(Configuration)\Effects\Bright Sky\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\External\MonoGame\MonoGame.Framework\MonoGame.Framework.WindowsDX.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\Project Eternity Base Item\Project Eternity Base Item.csproj" />
+    <ProjectReference Include="..\Project Eternity Bright Sky\Project Eternity Bright Sky.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Effects\Cancel Out Effect.cs" />
+    <Compile Include="Effects\Change ABS Effect.cs" />
+    <Compile Include="Effects\Change Damage Effect.cs" />
+    <Compile Include="Effects\Change Money Effect.cs" />
+    <Compile Include="Effects\Change Wear Effect.cs" />
+    <Compile Include="Effects\Drain Life Effect.cs" />
+    <Compile Include="Effects\Hit Chance.cs" />
+    <Compile Include="Effects\Hit Condition Effect.cs" />
+    <Compile Include="Effects\Hit Conditions.cs" />
+    <Compile Include="Effects\Lose Life Effect.cs" />
+    <Compile Include="Effects\Recover Life Effect.cs" />
+    <Compile Include="Effects\Steal Item Effect.cs" />
+    <Compile Include="Effects\Weapon Icon Effect.cs" />
+    <Compile Include="Requirements\Attack Requirement.cs" />
+    <Compile Include="Requirements\Damage Dealt Requirement.cs" />
+    <Compile Include="Requirements\Description Requirement.cs" />
+    <Compile Include="Requirements\Held Requirement.cs" />
+    <Compile Include="Requirements\Hit Requirement.cs" />
+    <Compile Include="Requirements\Monster Defeated Requirement.cs" />
+    <Compile Include="Requirements\Wear Requirement.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+
+</Project>

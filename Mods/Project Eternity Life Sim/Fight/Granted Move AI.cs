@@ -109,6 +109,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector3 Destination = ApproachAI.GetDestination(Mover, Target);
+            if (!GrantedMoveEnding.IsAllowed(Encounter, Move, Destination))
+            {
+                // Where it would rather strike from isn't a place the move can end at, as for a charge by a creature that also shoots: it goes beside its target.
+                List<Vector3> ListSpace = GetSpacesBeside(Encounter.Fight, Mover, Target);
+                if (ListSpace.Count > 0)
+                {
+                    Destination = ListSpace[0];
+                }
+            }
+
             if (ApproachAI.IsAt(Mover, Destination))
             {
                 return false;

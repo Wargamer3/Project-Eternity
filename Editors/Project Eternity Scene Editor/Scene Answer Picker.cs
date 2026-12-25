@@ -45,7 +45,7 @@ namespace ProjectEternity.Editors.SceneEditor
             ShowInTaskbar = false;
             MinimizeBox = false;
 
-            Panel TreeScroll = SceneWorkbench.CreateTimelineScroll();
+            Panel TreeScroll = SceneWorkbenchControls.CreateTimelineScroll();
             TreeScroll.BackColor = Color.FromArgb(25, 33, 39);
             ChoiceView = new SceneChoiceView(ShownPath);
             ChoiceView.SelectionChanged += ShowSelection;
@@ -53,16 +53,16 @@ namespace ProjectEternity.Editors.SceneEditor
             TreeScroll.Controls.Add(ChoiceView);
             Controls.Add(TreeScroll);
 
-            FlowLayoutPanel Commands = SceneWorkbench.CreateCommandBar();
+            FlowLayoutPanel Commands = SceneWorkbenchControls.CreateCommandBar();
             Commands.Dock = DockStyle.Bottom;
-            UseButton = SceneWorkbench.AddButton(Commands, "Use this answer", UseSelection);
+            UseButton = SceneWorkbenchControls.AddButton(Commands, "Use this answer", UseSelection);
             Button CancelCommand = new Button();
             CancelCommand.Text = "Cancel";
             CancelCommand.AutoSize = true;
             CancelCommand.DialogResult = DialogResult.Cancel;
             Commands.Controls.Add(CancelCommand);
             CancelButton = CancelCommand;
-            NameText = SceneWorkbench.CreateBarLabel(string.Empty, 8);
+            NameText = SceneWorkbenchControls.CreateBarLabel(string.Empty, 8);
             NameText.UseMnemonic = false;
             Commands.Controls.Add(NameText);
             Controls.Add(Commands);

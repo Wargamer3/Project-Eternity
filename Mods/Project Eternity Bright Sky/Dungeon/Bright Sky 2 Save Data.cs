@@ -13,7 +13,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The weapons and parts a member holds, and the whole numbers of a weapon after its WHP.
         /// </summary>
         private const int HeldWeaponCount = 4;
-        private const int WeaponValueCount = 7 + ActionHit.ElementCount;
+        private const int WeaponValueCount = 6;
 
         private static void WriteWeapon(BinaryWriter BW, OwnedWeapon SavedWeapon)
         {
@@ -35,7 +35,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(SavedWeapon.Speed);
             BW.Write(SavedWeapon.Magic);
             BW.Write(SavedWeapon.SynthPoints);
-            BW.Write(SavedWeapon.Special);
+            BW.Write(SavedWeapon.ListEffectName.Count);
+            foreach (string EffectName in SavedWeapon.ListEffectName)
+            {
+                BW.Write(EffectName);
+            }
+
             foreach (int ActiveElement in SavedWeapon.ArrayElement)
             {
                 BW.Write(ActiveElement);
@@ -66,7 +71,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             int Speed = BR.ReadInt32();
             int Magic = BR.ReadInt32();
             int SynthPoints = BR.ReadInt32();
-            int Special = BR.ReadInt32();
+            List<string> ListEffectName = ReadEffectNames(BR);
             int[] ArrayElement = new int[ActionHit.ElementCount];
             for (int E = 0; E < ActionHit.ElementCount; ++E)
             {
@@ -92,7 +97,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LoadedWeapon.Speed = Speed;
             LoadedWeapon.Magic = Magic;
             LoadedWeapon.SynthPoints = SynthPoints;
-            LoadedWeapon.Special = Special;
+            LoadedWeapon.SetEffects(ListEffectName);
             ArrayElement.CopyTo(LoadedWeapon.ArrayElement, 0);
             LoadedWeapon.Attributes.CopyFrom(Attributes);
             return LoadedWeapon;
@@ -173,6 +178,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        private static List<string> ReadEffectNames(BinaryReader BR)
+        {
+            int ListEffectNameCount = BR.ReadInt32();
+            List<string> ListEffectName = new List<string>(ListEffectNameCount);
+            for (int E = 0; E < ListEffectNameCount; ++E)
+            {
+                ListEffectName.Add(BR.ReadString());
+            }
+
+            return ListEffectName;
+        }
+
         private static void SkipWeapon(BinaryReader BR)
         {
             if (!BR.ReadBoolean())
@@ -187,6 +204,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BR.ReadSingle();
             BR.ReadSingle();
             for (int V = 0; V < WeaponValueCount; ++V)
+            {
+                BR.ReadInt32();
+            }
+
+            ReadEffectNames(BR);
+            for (int E = 0; E < ActionHit.ElementCount; ++E)
             {
                 BR.ReadInt32();
             }

@@ -23,6 +23,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // What the place shows around the characters, as the light that comes from everywhere.
         public Texture Ambient { get; private set; }
 
+        // The rain of the place; null where it doesn't rain.
+        public StageWeather Weather { get; private set; }
+
         public StagePictures(GraphicsDevice Device)
         {
             this.Device = Device;
@@ -59,16 +62,18 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             return Picture;
         }
 
-        public void SetSurroundings(Texture[] ArraySurroundings, Texture Ambient)
+        public void SetSurroundings(Texture[] ArraySurroundings, Texture Ambient, StageWeather Weather)
         {
             this.ArraySurroundings = ArraySurroundings;
             this.Ambient = Ambient;
+            this.Weather = Weather;
         }
 
         public void ClearSurroundings()
         {
             ArraySurroundings = new Texture[0];
             Ambient = PlainSurroundings;
+            Weather = null;
         }
 
         public Texture GetSurroundings(int SurroundingsIndex)
@@ -81,6 +86,16 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             return PlainSurroundings;
         }
 
+        public Texture GetWeatherPicture(string Role)
+        {
+            if (Weather == null)
+            {
+                return GetPlainPicture(Role);
+            }
+
+            return Weather.GetPicture(Role);
+        }
+
         /// <summary>
         /// The picture that changes nothing, for a role the material doesn't fill.
         /// </summary>
@@ -91,6 +106,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 case "Normal":
                 case "DetailNormal":
                 case "LayerNormal":
+                case "Ripple":
+                case "Flow":
                     return FlatPicture;
 
                 case "LayerColor":

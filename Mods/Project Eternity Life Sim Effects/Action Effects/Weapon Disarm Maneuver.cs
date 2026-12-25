@@ -26,6 +26,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 && DisarmManeuver.GetDisarmWeapon(Character, Target, DisarmTraitPath, ReachBonusFeet) != null;
         }
 
+        public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            return DisarmManeuver.GetAIWeakening(Fight, Character, Target, DisarmManeuver.GetLooseWeapon(Target),
+                DisarmManeuver.GetDisarmWeapon(Character, Target, DisarmTraitPath, ReachBonusFeet));
+        }
+
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
         {
             Weapon DisarmWeapon = DisarmManeuver.GetDisarmWeapon(Character, Target, DisarmTraitPath, ReachBonusFeet);

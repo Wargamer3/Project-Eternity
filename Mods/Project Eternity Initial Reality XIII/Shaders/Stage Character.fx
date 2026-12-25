@@ -5,6 +5,8 @@ StagePicture(LayerColor, Wrap);
 StagePicture(LayerNormal, Wrap);
 // How much of a pixel follows the plain light instead of the tone picture.
 StagePicture(ToneMask, Wrap);
+// The water that runs down in the rain.
+StagePicture(Flow, Wrap);
 
 // What is left of the tone picture in a shadow.
 static const float ShadowTone = 0.2;
@@ -46,6 +48,15 @@ cbuffer Material
     // Which channel of the mask chooses the tone picture, then the share it has everywhere.
     float4 ToneChannel;
 };
+
+cbuffer Weather
+{
+    // How far the water has run down; the last number is how much of it there is on the characters.
+    float4 WeatherMove;
+};
+
+// How many times the picture of the water is repeated in a metre.
+static const float WaterScale = 3;
 
 float4 ClothPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
 {
@@ -248,12 +259,27 @@ float4 ArmorPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
     return FinishPixel(Light * Input.Light.rgb, Alpha, Input.WorldPosition.xyz);
 }
 
-// The weapon of a hero. A picture says how much its parts shine; its lights can be softened by the tone picture, and its outline glows in the light.
-float4 WeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
+// Drops of water over a body, seen from its sides. They follow it, slide down, and what faces the sky has none.
+float3 AddWater(float3 Normal, float3 Position)
+{
+    float3 Place = (Position - World[3].xyz) * WaterScale;
+    Place.y += WeatherMove.x;
+    float2 Water = lerp(tex2D(FlowSampler, Place.xy).xy, tex2D(FlowSampler, Place.zy).xy, abs(Normal.x));
+    float3 WaterBump = ReadBump(Water, max(saturate((1 - Normal.y) * 10) * WeatherMove.w, 0.0001));
+    return AddBump(Normal, WaterBump);
+}
+
+float4 ShadeWeapon(PixelInput Input, bool IsBehind, uniform bool IsWet)
 {
     float4 Mask = tex2D(SpecularSampler, Input.FirstUv.xy);
     float4 Bump = tex2D(NormalSampler, Input.FirstUv.xy);
-    LitSurface Surface = ReadSurface(Input, TurnBump(Input, ReadBump(Bump.xy, NormalPower.x), GetSide(IsBehind)));
+    float3 Normal = TurnBump(Input, ReadBump(Bump.xy, NormalPower.x), GetSide(IsBehind));
+    if (IsWet)
+    {
+        Normal = AddWater(Normal, Input.WorldPosition.xyz);
+    }
+
+    LitSurface Surface = ReadSurface(Input, Normal);
 
     float4 Reflection = ReadReflection(Surface);
     float3 Color = tex2D(ColorSampler, Input.FirstUv.xy).rgb + (Reflection.rgb - 0.5) * Reflection.a * dot(Mask, ReflectionChannel);
@@ -262,6 +288,18 @@ float4 WeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
     float3 Light = Color * (MainLight + Surface.Ambient) + GetSpecular(Surface, ShineRange.y) * Strength;
     Light += ReadFuzz(Surface) * dot(Mask.xyz, FuzzMask.xyz) * saturate(dot(MainLight + AmbientColor.rgb, 0.33333));
     return FinishPixel(Light * Input.Light.rgb, Input.Light.a, Input.WorldPosition.xyz);
+}
+
+// The weapon of a hero. A picture says how much its parts shine; its lights can be softened by the tone picture, and its outline glows in the light.
+float4 WeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
+{
+    return ShadeWeapon(Input, IsBehind, false);
+}
+
+// The same for the skin of someone in the rain.
+float4 WetWeaponPS(PixelInput Input, bool IsBehind : SV_IsFrontFace) : SV_TARGET0
+{
+    return ShadeWeapon(Input, IsBehind, true);
 }
 
 technique Armor
@@ -279,6 +317,15 @@ technique Weapon
     {
         VertexShader = compile vs_4_0 StageVS();
         PixelShader = compile ps_4_0 WeaponPS();
+    }
+}
+
+technique WetWeapon
+{
+    pass P0
+    {
+        VertexShader = compile vs_4_0 StageVS();
+        PixelShader = compile ps_4_0 WetWeaponPS();
     }
 }
 

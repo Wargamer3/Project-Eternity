@@ -6,6 +6,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public static class PracticeMath
     {
+        // The penalty of a ranged attack for each range increment beyond the first.
+        public const int IncrementPenalty = 2;
         public const float FeetToMeters = 0.3048f;
         public const float UnitsPerMeter = 32f;
 
@@ -37,22 +39,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static int RankBonus(Proficiency.ProficiencyRanks Rank)
         {
-            switch (Rank)
-            {
-                case Proficiency.ProficiencyRanks.Trained:
-                    return 2;
-
-                case Proficiency.ProficiencyRanks.Expert:
-                    return 4;
-
-                case Proficiency.ProficiencyRanks.Master:
-                    return 6;
-
-                case Proficiency.ProficiencyRanks.Legendary:
-                    return 8;
-            }
-
-            return 0;
+            return LifeSimCharacterParams.Rules.GetRankBonus(Rank);
         }
 
         public static int LandSpeedFeet(PlayerCharacter Who)
@@ -164,10 +151,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Proficiency.ProficiencyRanks Rank = GetWeaponProficiencyRank(Who, Weapon);
             if (Rank == Proficiency.ProficiencyRanks.None)
             {
-                return Ability;
+                return Ability + Who.AutomaticBonuses.AttackBonus;
             }
 
-            return Ability + Who.Level + RankBonus(Rank);
+            return Ability + Who.Level + RankBonus(Rank) + Who.AutomaticBonuses.AttackBonus;
         }
 
         // The best modifier of the character for an attack at range, without a weapon: with the ranged weapons it is the most proficient with, or with the spells it casts.
@@ -508,6 +495,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Roll.WeaponDiceCount = Dice.Count;
             Roll.DiceFaces = Dice.Faces;
             Roll.FlatBonus = Dice.Bonus;
+            if (Who != null)
+            {
+                Roll.RaiseWeaponDice(Who.AutomaticBonuses.WeaponDiceCount);
+            }
+
             return Roll;
         }
 
@@ -563,16 +555,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 + Roll.ExtraDamage + " extra + " + Roll.WeaponSpecializationDamage + " specialization + " + Roll.CircumstanceDamageBonus + " circumstance + " + Roll.StatusDamageBonus + " status");
 
             Roll.PrecisionDamage = 0;
-            if (Roll.PrecisionDiceCount > 0)
+            foreach (AddedPrecisionDice DealtDice in Roll.GetPrecisionDice())
             {
                 ListFace.Clear();
-                for (int P = 0; P < Roll.PrecisionDiceCount; P++)
+                for (int P = 0; P < DealtDice.DiceCount; P++)
                 {
-                    ListFace.Add(RollDie(Roll, Roll.PrecisionFaces, P, null));
+                    ListFace.Add(System.Math.Max(Roll.MinimumPrecisionFace, RollDie(Roll, DealtDice.DiceFaces, P, null)));
                     Total += ListFace[P];
                     Roll.PrecisionDamage += ListFace[P];
                 }
-                Roll.ListDamageDetail.Add("  Precision: " + Roll.PrecisionDiceCount + "d" + Roll.PrecisionFaces + " " + FightRoll.FormatFaces(ListFace));
+
+                Roll.ListDamageDetail.Add("  Precision: " + DealtDice.DiceCount + "d" + DealtDice.DiceFaces + " " + FightRoll.FormatFaces(ListFace));
             }
 
             if (Roll.DoublesDamage())
@@ -604,8 +597,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Roll.ListDamageDetail.Add("  Critical hit: " + Roll.CriticalDamage + " more");
             }
 
-            // Penalties can't take the damage of a hit below 1. An attack without dice, such as a net, can deal none.
-            if (Total < 1 && Roll.DiceCount > 0)
+            // Penalties can't take the damage of a hit below 1. An attack that deals none by itself, such as a net or glue, still deals none.
+            if (Total < 1 && Roll.DiceCount * Roll.DiceFaces + Roll.FlatBonus > 0)
             {
                 return 1;
             }
@@ -694,6 +687,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // LastUnpenalizedIncrement: the range increment up to which the attack takes no penalty, the first for most attacks.
         public static int RangeCircumstancePenalty(float DistanceUnits, float IncrementFeet, bool FarShot, int LastUnpenalizedIncrement)
         {
+            return RangeCircumstancePenalty(DistanceUnits, IncrementFeet, FarShot, LastUnpenalizedIncrement, IncrementPenalty);
+        }
+
+        // PenaltyPerIncrement: the penalty for each increment beyond the first.
+        public static int RangeCircumstancePenalty(float DistanceUnits, float IncrementFeet, bool FarShot, int LastUnpenalizedIncrement, int PenaltyPerIncrement)
+        {
             if (IncrementFeet <= 0f || DistanceUnits <= 0f)
             {
                 return 0;
@@ -712,7 +711,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return 0;
             }
 
-            return Bands * 2;
+            return Bands * PenaltyPerIncrement;
         }
 
         public static float RangeIncrementUnits(float IncrementFeet, bool FarShot)

@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 
 namespace ProjectEternity.Core.Scene
@@ -42,27 +41,13 @@ namespace ProjectEternity.Core.Scene
         public override void Load(BinaryReader BR)
         {
             DialogueIndex = BR.ReadInt32();
-            Answer.Text = BR.ReadString();
-            Answer.Name = BR.ReadString();
-            Answer.Destination = Enum.Parse<SceneAnswer.Destinations>(BR.ReadString());
-            Answer.NextScenePath = BR.ReadString();
-            Answer.Condition = Enum.Parse<SceneAnswer.Conditions>(BR.ReadString());
-            Answer.ConditionAnswer = BR.ReadString();
-            Answer.Automatic = BR.ReadBoolean();
-            Answer.Timeline.ReadTimeline(BR, DicSceneEventByType);
+            Answer.Load(BR, DicSceneEventByType);
         }
 
         public override void Save(BinaryWriter BW)
         {
             BW.Write(DialogueIndex);
-            BW.Write(Answer.Text);
-            BW.Write(Answer.Name);
-            BW.Write(Answer.Destination.ToString());
-            BW.Write(Answer.NextScenePath);
-            BW.Write(Answer.Condition.ToString());
-            BW.Write(Answer.ConditionAnswer);
-            BW.Write(Answer.Automatic);
-            Answer.Timeline.WriteTimeline(BW, Answer.Timeline.GetHeldEvents());
+            Answer.Save(BW);
         }
 
         /// <summary>

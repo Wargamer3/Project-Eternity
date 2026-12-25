@@ -19,6 +19,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter WatchedCreature;
         private readonly Openings Opening;
         private readonly HashSet<PlayerCharacter> Reacted;
+        // The one whose blow gives the opening, to only one of its allies. Null for the openings the creature gives by itself.
+        private PlayerCharacter OpeningAttacker;
         private readonly bool StartsMoveAction;
         private readonly bool IsStride;
         private readonly bool IsLeap;
@@ -50,6 +52,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public EncounterWatcherReactions(OverworldEncounter Encounter, PlayerCharacter WatchedCreature, Openings Opening)
             : this(Encounter, WatchedCreature, Opening, new HashSet<PlayerCharacter>(), false, false, false, LifeSimRequirement.OpponentOpeningRequirementName)
         {
+        }
+
+        // The reaction of one ally of the attacker to a creature its blow left open, as if the creature did something that gives that opening.
+        public EncounterWatcherReactions(OverworldEncounter Encounter, PlayerCharacter WatchedCreature, Openings Opening, PlayerCharacter OpeningAttacker)
+            : this(Encounter, WatchedCreature, Opening)
+        {
+            this.OpeningAttacker = OpeningAttacker;
         }
 
         private EncounterWatcherReactions(OverworldEncounter Encounter, PlayerCharacter WatchedCreature, Openings Opening, HashSet<PlayerCharacter> Reacted, bool StartsMoveAction,
@@ -85,7 +94,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return;
                 }
 
-                ListReactor.AddRange(Encounter.Fight.Bodies);
+                foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
+                {
+                    if (OpeningAttacker == null || Encounter.Fight.Relations.IsAllied(Combatant, OpeningAttacker))
+                    {
+                        ListReactor.Add(Combatant);
+                    }
+                }
+
                 Stage = Stages.OfferReactions;
             }
 
@@ -183,6 +199,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private string GetTriggerText()
         {
+            if (OpeningAttacker != null)
+            {
+                return OpeningAttacker.Name + " leaves " + WatchedCreature.Name + " open.";
+            }
+
             switch (Opening)
             {
                 case Openings.ManipulateAction:
@@ -212,7 +233,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (OfferedReaction.ActsWithoutReaction)
             {
-                UseOfferedReaction(null);
+                UseOfferedReaction(OfferedReaction.GetCastTarget(Encounter.Fight, Trigger));
                 return;
             }
 
@@ -284,6 +305,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Reacted.Add(ActiveReactor);
                 NextReactionIndex = ListReactorReaction.Count;
+                if (OpeningAttacker != null)
+                {
+                    NextReactorIndex = ListReactor.Count;
+                }
             }
 
             LifeSimWatcherReactionContext ReactionContext = LifeSimCharacterParams.GlobalParams.WatcherReactionContext;

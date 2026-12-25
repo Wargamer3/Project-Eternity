@@ -173,6 +173,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The circumstance bonus of the shield the creature has raised. 0 without one.
         public static int GetRaisedBonus(PlayerCharacter Creature)
         {
+            if (Creature.Combat.HasFlag(ConditionRules.ExposedDefenseFlag))
+            {
+                return 0;
+            }
+
             if (Creature.Combat.RaisedShieldSpell != null)
             {
                 return Creature.Combat.RaisedShieldSpell.Shield.RaisedBonus;

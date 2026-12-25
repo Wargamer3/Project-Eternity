@@ -22,7 +22,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListManeuver.Add(Shove);
             List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
             ListTarget.Add(ChosenCreature);
-            return new EncounterSpellManeuvers(SpellUser.Combat.CombatEncounter, SpellUser, ListManeuver, ListTarget, RandomHelper.Next(20) + 1);
+            return new EncounterSpellManeuvers(SpellUser.Combat.CombatEncounter, SpellUser, ListManeuver, ListTarget, RandomHelper.Next(20) + 1, false, false, null);
         }
     }
 }

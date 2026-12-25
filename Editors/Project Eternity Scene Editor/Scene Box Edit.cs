@@ -21,6 +21,23 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// The same scene with everything it plays in boxes. An answer that shows nothing gets an empty one to be filled.
+        /// </summary>
+        public static CinematicScene CreateBoxedScene(CinematicScene Scene)
+        {
+            CinematicScene BoxedScene = SceneBoxSplitter.CreateBoxedScene(Scene);
+            foreach (SceneAnswer KnownAnswer in BoxedScene.GetAllAnswers())
+            {
+                if (KnownAnswer.Timeline.IsEmpty() && KnownAnswer.Timeline.ListBox.Count == 0)
+                {
+                    KnownAnswer.Timeline.ListBox.Add(CreateBox());
+                }
+            }
+
+            return BoxedScene;
+        }
+
+        /// <summary>
         /// The box of a new dialogue: its only frame, on which the scene waits for the player.
         /// </summary>
         public static SceneBox CreateDialogueBox()
@@ -51,6 +68,30 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             NewDialogue.WaitForConfirm = false;
             NewDialogue.ListPage.Add(new SceneDialoguePage());
+        }
+
+        /// <summary>
+        /// A button to press from a frame of an animation on.
+        /// </summary>
+        public static SceneButtonPrompt CreateButtonPrompt(int Frame)
+        {
+            SceneButtonPrompt NewPrompt = new SceneButtonPrompt();
+            NewPrompt.Frame = Frame;
+            FillButtonPrompt(NewPrompt);
+            return NewPrompt;
+        }
+
+        /// <summary>
+        /// Gives a new button what its success and its failure need to be filled: a name and a first box each.
+        /// </summary>
+        public static void FillButtonPrompt(SceneButtonPrompt NewPrompt)
+        {
+            NewPrompt.ListAnswer[0].Text = "Success";
+            NewPrompt.ListAnswer[1].Text = "Failure";
+            foreach (SceneAnswer PromptAnswer in NewPrompt.ListAnswer)
+            {
+                PromptAnswer.Timeline.ListBox.Add(CreateBox());
+            }
         }
 
         /// <summary>
@@ -97,6 +138,17 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
+            foreach (SceneButtonPrompt Prompt in SceneShownPath.GetButtonPrompts(Holder))
+            {
+                foreach (SceneAnswer PromptAnswer in Prompt.ListAnswer)
+                {
+                    if (TakeEarlierBoxAnimation(PromptAnswer.Timeline, NewDialogue, BoxAnimationPath))
+                    {
+                        return true;
+                    }
+                }
+            }
+
             return false;
         }
 
@@ -123,7 +175,8 @@ namespace ProjectEternity.Editors.SceneEditor
 
             Dictionary<string, Dictionary<string, SceneMovingKey>> DicBoxKey = new Dictionary<string, Dictionary<string, SceneMovingKey>>();
             SceneBoxStarts.AddFirstKeys(DicBoxKey, Box.Timeline);
-            SortedSet<string> SetFixedName = new SortedSet<string>();
+            HashSet<string> SetHeldName = SceneAttachmentEdit.FixStart(Motion, StoryStart, Box.Timeline);
+            SortedSet<string> SetFixedName = new SortedSet<string>(SetHeldName);
             foreach (KeyValuePair<string, Dictionary<string, SceneMovingKey>> TypeKeys in DicSceneKey)
             {
                 foreach (SceneMovingKey SceneKey in TypeKeys.Value.Values)
@@ -132,7 +185,8 @@ namespace ProjectEternity.Editors.SceneEditor
                     bool HoldsKey = SceneLastKeys.GetKeysByName(DicBoxKey, TypeKeys.Key).TryGetValue(SceneKey.GetMovedName(), out BoxKey);
                     Vector4 StartPose = SceneKey.SamplePose(Motion, StoryStart);
                     // Nothing says where a character placed by the game is.
-                    if ((!HoldsKey || BoxKey.Frame > 0) && !float.IsNaN(StartPose.X))
+                    bool IsPlaced = SetHeldName.Contains(SceneKey.GetMovedName()) && (SceneKey is ScenePositionKey || SceneKey is SceneRotation || SceneKey is SceneScaleKey);
+                    if (!IsPlaced && (!HoldsKey || BoxKey.Frame > 0) && !float.IsNaN(StartPose.X))
                     {
                         SceneMovingKey StartKey = SceneKey.CreateKeyTo(StartPose);
                         StartKey.Cut = true;

@@ -230,6 +230,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Cell == null || !Cell.Walkable();
         }
 
+        // What a room is like, for what it is used for.
+        public DungeonRoomKind GetRoomKind(int RoomId)
+        {
+            // A hash of the room's own.
+            const int KindShift = 3001;
+            return RoomDetails[RoomId].Theme.GetRoomKind(RoomDetails[RoomId].Purpose, VisualHash(RoomId, KindShift));
+        }
+
         // Picks the decoration of a cell. Drawing and baking read the same value, so the candles they place agree.
         public int VisualHash(int X, int Y)
         {

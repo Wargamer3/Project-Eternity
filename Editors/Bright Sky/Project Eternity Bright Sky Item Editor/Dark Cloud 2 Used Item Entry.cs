@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ProjectEternity.Editors.BrightSkyControls;
 using ProjectEternity.GameScreens.BrightSkyScreen;
 
 namespace ProjectEternity.Editors.BrightSkyItemEditor
@@ -8,8 +9,8 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
     /// </summary>
     public class DarkCloud2UsedItemEntry : DarkCloud2ItemEntry
     {
-        public DarkCloud2UsedItemEntry(DarkCloud2ItemInfo Info, MenuMessageFile Messages, MessageGlyphTable Glyphs)
-            : base(Info, Messages, Glyphs)
+        public DarkCloud2UsedItemEntry(DarkCloud2ItemInfo Info, EditedMessageFile Messages)
+            : base(Info, Messages)
         {
         }
 

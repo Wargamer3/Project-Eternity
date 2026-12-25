@@ -552,6 +552,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Encounter.Fight.ReportOutcome(new CombatLogLine().AddText("No clear landing within reach."));
                 }
             }
+            if (Flying)
+            {
+                foreach (PlayerCharacter PassedCreature in SpaceCrossing.GetCreaturesLeaptOver(Encounter.Fight, Owner, Frame, Start, Landing))
+                {
+                    Owner.ActiveSpells.PlayPassingMoments(Encounter.Fight, PassedCreature);
+                }
+            }
+
             Flying = false;
             WaitingForStrike = false;
         }

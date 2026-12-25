@@ -13,6 +13,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The Athletics checks of attacks, as a Trip, and those to Escape: a bonus to them alone adds to the ones for every Athletics check.
         public const string AthleticsAttack = "Athletics Attack";
         public const string Escape = "Escape";
+        // Those of one action alone.
+        public const string Disarm = "Disarm";
+        public const string Shove = "Shove";
+        public const string Trip = "Trip";
+        public const string Feint = "Feint";
+        public const string Grapple = "Grapple";
+        // The Perception DC against a Feint only.
+        public const string FeintDefense = "Feint DC";
 
         // True for a check or a DC of what a creature does, not for what it defends with nor for an attribute, whose penalty also lowers damage.
         public static bool IsOfAction(string RollName)

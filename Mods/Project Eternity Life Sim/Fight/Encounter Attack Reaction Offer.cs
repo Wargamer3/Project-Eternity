@@ -170,9 +170,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (OfferedReaction.ActsWithoutReaction)
+            bool ChoosesOption = OfferedReaction.HasOption() && OverworldEncounter.GetManualUser(ActiveReactor) != null;
+            if (OfferedReaction.ActsWithoutReaction && !ChoosesOption)
             {
-                UseOfferedReaction(null);
+                UseOfferedReaction(OfferedReaction.GetCastTarget(Fight, Trigger));
                 return;
             }
 
@@ -225,6 +226,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     NextReactionIndex = ListReactorReaction.Count;
                 }
+
+                while (NextReactionIndex < ListReactorReaction.Count && ListReactorReaction[NextReactionIndex].CastsSameSpellAs(OfferedReaction))
+                {
+                    NextReactionIndex++;
+                }
             }
         }
 
@@ -241,6 +247,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TargetedAttackContext.IsRanged = IsRanged;
             TargetedAttackContext.Degree = Degree;
             TargetedAttackContext.ArmorThatHelps = ArmorThatHelps;
+            TargetedAttackContext.Reactions = Reactions;
 
             return OfferedReaction.CanUse(Fight, MomentRequirementName, Trigger);
         }

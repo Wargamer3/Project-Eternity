@@ -9,6 +9,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly int SacrificeCost;
         private readonly List<Card> ListSacrificeChoice;
         private readonly List<Card> ListSacrifice;
+        private readonly Card AIPreferredSacrifice;
 
         public ActionPanelSummonSacrifices(SorcererStreetMap Map, Player Summoner, CreatureCard Creature, int SacrificeCost, List<Card> ListSacrifice)
             : this(Map, Summoner, Creature, SacrificeCost, ListSacrifice, GetSacrificeChoices(Summoner, Creature, ListSacrifice))
@@ -16,13 +17,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         private ActionPanelSummonSacrifices(SorcererStreetMap Map, Player Summoner, CreatureCard Creature, int SacrificeCost, List<Card> ListSacrifice, List<Card> ListSacrificeChoice)
-            : base(Map, Summoner, "Choose sacrifice " + (ListSacrifice.Count + 1) + " of " + SacrificeCost, ListSacrificeChoice.Count)
+            : base(Map, Summoner, Summoner, "Choose sacrifice " + (ListSacrifice.Count + 1) + " of " + SacrificeCost, ListSacrificeChoice.Count)
         {
             this.Summoner = Summoner;
             this.Creature = Creature;
             this.SacrificeCost = SacrificeCost;
             this.ListSacrificeChoice = ListSacrificeChoice;
             this.ListSacrifice = ListSacrifice;
+            ListSynthesisCard.AddRange(CreatureSynthesis.GetTriggeringCards(Map, Summoner, Creature, ListSacrifice, ListSacrificeChoice));
+            if (Summoner.IsAIControlled())
+            {
+                AIPreferredSacrifice = new AISummonPayment(Map, Summoner, Creature).ListSacrifice[ListSacrifice.Count];
+            }
         }
 
         private static List<Card> GetSacrificeChoices(Player Summoner, CreatureCard Creature, List<Card> ListSacrifice)
@@ -38,38 +44,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ListSacrificeChoice;
         }
 
-        public static List<Card> GetCheapestCreatureSacrifices(Player Summoner, CreatureCard Creature, int SacrificeCost)
-        {
-            List<Card> ListSacrifice = new List<Card>(SacrificeCost);
-            for (int C = 0; C < SacrificeCost; C++)
-            {
-                Card CheapestCard = null;
-                foreach (Card HandCard in Summoner.ListCardInHand)
-                {
-                    if (HandCard != Creature && !ListSacrifice.Contains(HandCard) && (CheapestCard == null || HandCard.MagicCost < CheapestCard.MagicCost))
-                    {
-                        CheapestCard = HandCard;
-                    }
-                }
-                ListSacrifice.Add(CheapestCard);
-            }
-            return ListSacrifice;
-        }
-
         protected override int GetPreferredChoiceIndex()
         {
-            int CheapestCardIndex = 0;
-            int CheapestCardCost = int.MaxValue;
-            for (int C = 0; C < ListSacrificeChoice.Count; C++)
-            {
-                int CardCost = ListSacrificeChoice[C].MagicCost;
-                if (CardCost < CheapestCardCost)
-                {
-                    CheapestCardCost = CardCost;
-                    CheapestCardIndex = C;
-                }
-            }
-            return CheapestCardIndex;
+            return ListSacrificeChoice.IndexOf(AIPreferredSacrifice);
         }
 
         protected override void Choose(int ChoiceIndex)

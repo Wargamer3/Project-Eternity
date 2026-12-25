@@ -94,6 +94,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return BitConverter.ToUInt16(ArrayData, WordIndex * 2);
         }
 
+        public bool HasMessage(int MessageNumber)
+        {
+            return ListNumber.Contains(MessageNumber);
+        }
+
         /// <summary>
         /// The text of a message as it is edited, or the empty text when the file has no such message.
         /// </summary>

@@ -58,6 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly Spellcast Spells;
         // How well each combatant detects the others, such as an invisible creature undetected by those that didn't see it turn invisible.
         public readonly EncounterAwareness Awareness;
+        public readonly KeptHitRolls AIHitRolls;
         // What the combatants recalled about the creatures in the fight.
         public readonly EncounterKnowledge Knowledge;
         public readonly CombatRelations Relations;
@@ -118,6 +119,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Actions = new Activities(this);
             Spells = new Spellcast(this);
             Awareness = new EncounterAwareness();
+            AIHitRolls = new KeptHitRolls();
             Knowledge = new EncounterKnowledge();
         }
 
@@ -321,6 +323,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (PlayerCharacter Combatant in Bodies)
             {
                 Combatant.Combat.InitiativeCircumstanceBonus = 0;
+                Combatant.Combat.ChooseInitiativeSkill();
             }
 
             foreach (PlayerCharacter Combatant in Bodies)
@@ -366,7 +369,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Roll = Rolls[B];
                 }
 
-                Body.Combat.Initiative = Roll + Body.Combat.Perception + Body.ActiveSpells.GetBonus("Status", RollNames.Initiative) + Body.Combat.InitiativeCircumstanceBonus;
+                Body.Combat.Initiative = Roll + Body.Combat.GetInitiativeModifier() + Body.ActiveSpells.GetBonus("Status", RollNames.Initiative) + Body.Combat.InitiativeCircumstanceBonus;
                 Body.ActiveSpells.EndSpellsForRoll(RollNames.Initiative);
                 Order.Add(Body);
             }
@@ -554,7 +557,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (PlayerCharacter Combatant in Bodies)
             {
                 Combatant.ActiveSpells.EndTimedEffects(Who, false);
-                Combatant.Combat.EndTurnStanceEffects(Who);
                 Combatant.Combat.TickSourceConditions(Who, "SourceEnd");
                 Combatant.Combat.TickGrappleHolds(Who);
                 Combatant.Combat.TickStrikeOpenings(Who);
@@ -670,7 +672,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Combatant.Combat.ExpireTemporaryHitPoints();
                 Combatant.Combat.CountTimedSourceConditionsOnOwnTurns(Bodies);
-                Combatant.Combat.ClearStanceEffects();
                 Combatant.Combat.ClearStrikeOpenings();
                 Combatant.Combat.ClearEncounterCooldowns();
                 Combatant.Combat.ClearNextActionEffects();
@@ -739,7 +740,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (PlayerCharacter Combatant in Bodies)
             {
                 Combatant.ActiveSpells.EndTimedEffects(Who, true);
-                Combatant.Combat.StartTurnStanceEffects(Who);
             }
 
             ApplyZoneMoments(Who, LifeSimRequirement.SpellZoneTurnStartRequirementName);
@@ -1023,6 +1023,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             bool PlayerChoosesActionLoss = Who.Combat.CombatEncounter != null && OverworldEncounter.GetManualUser(Who) != null;
             Who.Combat.StartEncounterActions(3, PlayerChoosesActionLoss);
             ResetTurnState(Who);
+            // A new turn starts for everyone: a reaction made during it can be a flourish too.
+            foreach (PlayerCharacter Combatant in Bodies)
+            {
+                Combatant.Combat.FlourishUsed = false;
+            }
 
             OverworldEncounter Encounter = Who.Combat.CombatEncounter;
             if (Encounter != null && Encounter.Fight == this)
@@ -1216,8 +1221,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return MinionActsUncommanded && CommandedMinion == Character;
         }
 
+        // Activates what the traits of the attacker add just before the first Strike of a pair activity, as a feint.
+        public void ActivateStrikePairStart(PlayerCharacter Attacker, PlayerCharacter FirstTarget, string StrikePairPath)
+        {
+            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
+            foreach (BaseAutomaticSkill ActiveSkill in Attacker.GetTraitSkills())
+            {
+                BattleContext.Self = Attacker;
+                BattleContext.Opponent = FirstTarget;
+                BattleContext.Roll = null;
+                BattleContext.Fight = this;
+                LifeSimCharacterParams.GlobalParams.StrikePairContext.StrikePairPath = StrikePairPath;
+                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.BeforeStrikePairRequirementName);
+            }
+        }
+
         // Activates what the traits of the attacker add once the two Strikes of a pair activity are made. HitDamage counts the Strikes that hit.
-        public void ActivateStrikePairSkills(PlayerCharacter Attacker, PlayerCharacter FirstTarget, PlayerCharacter SecondTarget, int HitDamage, string StrikePairPath)
+        public void ActivateStrikePairSkills(PlayerCharacter Attacker, PlayerCharacter FirstTarget, PlayerCharacter SecondTarget, int HitDamage, int HitCount, bool HasCriticalHit,
+            string StrikePairPath, Weapon Attack)
         {
             LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
             LifeSimStrikePairContext StrikePairContext = LifeSimCharacterParams.GlobalParams.StrikePairContext;
@@ -1230,8 +1251,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 BattleContext.Fight = this;
                 StrikePairContext.SecondTarget = SecondTarget;
                 StrikePairContext.HitDamage = HitDamage;
+                StrikePairContext.HitCount = HitCount;
+                StrikePairContext.HasCriticalHit = HasCriticalHit;
                 StrikePairContext.StrikePairPath = StrikePairPath;
+                StrikePairContext.Attack = Attack;
                 ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterStrikePairRequirementName);
+            }
+
+            if (FirstTarget == SecondTarget && Attacker.HasReactionForMoment(LifeSimRequirement.MadeStrikePairRequirementName))
+            {
+                StartSequence(new EncounterCreatureReactionOffer(this, Attacker, FirstTarget), Attacker);
             }
         }
 
@@ -1417,13 +1446,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public EncounterDecision AskCombatDecision(PlayerCharacter Character, string Prompt, string AcceptLabel, string DeclineLabel)
         {
+            List<string> ListAcceptLabel = new List<string>();
+            ListAcceptLabel.Add(AcceptLabel);
+            return AskCombatDecision(Character, Prompt, ListAcceptLabel, DeclineLabel);
+        }
+
+        // ListAcceptLabel: the ways to accept, as the options of a reaction.
+        public EncounterDecision AskCombatDecision(PlayerCharacter Character, string Prompt, List<string> ListAcceptLabel, string DeclineLabel)
+        {
             OverworldEncounter Encounter = Character.Combat.CombatEncounter;
             if (Encounter != null && Encounter.Fight == this)
             {
-                return Encounter.AskEncounterDecision(Character, Prompt, AcceptLabel, DeclineLabel);
+                return Encounter.AskEncounterDecision(Character, Prompt, ListAcceptLabel, DeclineLabel);
             }
 
-            EncounterDecision Decision = new EncounterDecision(Character, Prompt, AcceptLabel, DeclineLabel);
+            EncounterDecision Decision = new EncounterDecision(Character, Prompt, ListAcceptLabel, DeclineLabel);
             Decision.Answer(Character.CurrentHP > 0);
             return Decision;
         }
@@ -1863,6 +1900,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
+            if (Attacker.Combat.FindsOpeningIn(Target))
+            {
+                return true;
+            }
+
             if (Target.Combat.OffGuardMelee && !Ranged && Target.Combat.OffGuardMeleeFrom == Attacker)
             {
                 return true;
@@ -1879,13 +1921,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (Target.Combat.HasFlag(ConditionRules.NeverFlankedFlag) || Attacker.Combat.HasFlagFrom(ConditionRules.CannotFlankSourceFlag, Target))
+            if (Target.Combat.DeniesAdvantageOf(Attacker) || Target.Combat.HasFlag(ConditionRules.NeverFlankedFlag) || Attacker.Combat.HasFlagFrom(ConditionRules.CannotFlankSourceFlag, Target))
             {
                 return false;
             }
 
             // A weapon that fights on its own doesn't flank.
-            if (Attacker.Combat.FreedWeapon != null)
+            if (Attacker.Combat.FreedWeapon != null || Attacker.Combat.HasFlag(ConditionRules.CannotFlankFlag))
             {
                 return false;
             }
@@ -1901,7 +1943,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int B = 0; B < Bodies.Count; B++)
             {
                 PlayerCharacter Other = Bodies[B];
-                if (Other == Attacker || Other.CurrentHP <= 0 || !Relations.IsAllied(Other, Attacker))
+                if (Other == Attacker || Other.CurrentHP <= 0 || !Relations.IsAllied(Other, Attacker) || Other.Combat.HasFlag(ConditionRules.CannotFlankFlag))
                 {
                     continue;
                 }
@@ -1919,7 +1961,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ToOther.Normalize();
-                if (Vector3.Dot(ToAttacker, ToOther) < -0.5f)
+                if (Attacker.Combat.FlanksFromAnySide || Other.Combat.FlanksFromAnySide || Vector3.Dot(ToAttacker, ToOther) < -0.5f)
                 {
                     return true;
                 }

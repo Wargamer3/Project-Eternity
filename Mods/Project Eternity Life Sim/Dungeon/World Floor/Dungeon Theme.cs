@@ -14,6 +14,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const string ModelRoot = "Content/Life Sim/Assets/Models/";
         const int SlowestSpeedFeet = 15;
         const CharacterAncestry.CharacterSizes LargestSize = CharacterAncestry.CharacterSizes.Large;
+        // A room of no kind has one ornament for this many cells, and no more than this many of the same.
+        const int PlainCellsPerOrnament = 14;
+        const int MostAlike = 3;
 
         public readonly string Name;
         // What its rooms are on a drawn floor.
@@ -24,7 +27,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string StairsUpModel;
         // Each room and its halls have one kind.
         public readonly List<DungeonLamp> ListLamp;
-        public readonly List<DungeonOrnament> ListOrnament;
+        // The rooms used for something that has no kind of its own.
+        public readonly DungeonRoomKind PlainRoom;
+        public readonly List<DungeonRoomKind> ListRoomKind;
         readonly string[] ArrayCreatureTrait;
 
         DungeonTheme(string Name, Color SheetColor, DungeonArchitect Architect, DungeonMasonry Masonry, string StairsUpModel, string[] ArrayCreatureTrait)
@@ -36,7 +41,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.StairsUpModel = StairsUpModel;
             this.ArrayCreatureTrait = ArrayCreatureTrait;
             ListLamp = new List<DungeonLamp>();
-            ListOrnament = new List<DungeonOrnament>();
+            PlainRoom = new DungeonRoomKind("Plain", PlainCellsPerOrnament, true, false, new DungeonPurpose[0]);
+            ListRoomKind = new List<DungeonRoomKind>();
         }
 
         // Straight rooms and narrow halls of old stone, by candlelight, where the dead are laid.
@@ -47,10 +53,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 "Undead", "Spirit",
             });
             Crypt.ListLamp.Add(new DungeonLamp("Hearthvale Wall Candle", new Vector3(1f, 0.80f, 0.56f), 1.5f, 7f, 5f, 2));
-            Crypt.ListOrnament.Add(new DungeonOrnament("Crypt Tomb A", 2, true));
-            Crypt.ListOrnament.Add(new DungeonOrnament("Crypt Tomb B", 2, true));
-            Crypt.ListOrnament.Add(new DungeonOrnament("Crypt Angel", 1, true));
-            Crypt.ListOrnament.Add(new DungeonOrnament("Crypt Urn", 1, true));
+            Crypt.PlainRoom.ListOrnament.Add(new DungeonOrnament("Crypt Tomb A", 2, true, false, MostAlike));
+            Crypt.PlainRoom.ListOrnament.Add(new DungeonOrnament("Crypt Tomb B", 2, true, false, MostAlike));
+            Crypt.PlainRoom.ListOrnament.Add(new DungeonOrnament("Crypt Angel", 1, true, false, MostAlike));
+            Crypt.PlainRoom.ListOrnament.Add(new DungeonOrnament("Crypt Urn", 1, true, false, MostAlike));
+            Crypt.ListRoomKind.AddRange(CryptRooms.CreateRoomKinds());
             return Crypt;
         }
 
@@ -63,11 +70,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             });
             Cavern.ListLamp.Add(new DungeonLamp("Cavern Teal Crystals", new Vector3(0.62f, 0.95f, 0.88f), 1.05f, 8f, 5f, 1));
             Cavern.ListLamp.Add(new DungeonLamp("Cavern Violet Crystals", new Vector3(0.80f, 0.72f, 1f), 1.1f, 8f, 5f, 1));
-            Cavern.ListOrnament.Add(new DungeonOrnament("Cavern Stalagmites A", 1, false));
-            Cavern.ListOrnament.Add(new DungeonOrnament("Cavern Stalagmites B", 1, false));
-            Cavern.ListOrnament.Add(new DungeonOrnament("Cavern Boulders A", 1, false));
-            Cavern.ListOrnament.Add(new DungeonOrnament("Cavern Boulders B", 1, false));
-            Cavern.ListOrnament.Add(new DungeonOrnament("Cavern Mushrooms", 1, false));
+            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Stalagmites A", 1, false, false, MostAlike));
+            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Stalagmites B", 1, false, false, MostAlike));
+            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Boulders A", 1, false, false, MostAlike));
+            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Boulders B", 1, false, false, MostAlike));
+            Cavern.PlainRoom.ListOrnament.Add(new DungeonOrnament("Cavern Mushrooms", 1, false, false, MostAlike));
+            Cavern.ListRoomKind.AddRange(CavernRooms.CreateRoomKinds());
             return Cavern;
         }
 
@@ -79,9 +87,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 "Celestial", "Construct", "Dragon", "Fiend", "Kholo", "Monitor", "Serpentfolk",
             });
             Temple.ListLamp.Add(new DungeonLamp("Temple Fire Bowl", new Vector3(1f, 0.84f, 0.64f), 1.05f, 9f, 5.5f, 2));
-            Temple.ListOrnament.Add(new DungeonOrnament("Temple Serpent", 1, true));
-            Temple.ListOrnament.Add(new DungeonOrnament("Temple Mask", 1, true));
-            Temple.ListOrnament.Add(new DungeonOrnament("Temple Jars", 1, false));
+            Temple.PlainRoom.ListOrnament.Add(new DungeonOrnament("Temple Serpent", 1, true, false, MostAlike));
+            Temple.PlainRoom.ListOrnament.Add(new DungeonOrnament("Temple Mask", 1, true, false, MostAlike));
+            Temple.PlainRoom.ListOrnament.Add(new DungeonOrnament("Temple Jars", 1, false, false, MostAlike));
+            Temple.ListRoomKind.AddRange(TempleRooms.CreateRoomKinds());
             return Temple;
         }
 
@@ -125,6 +134,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return false;
+        }
+
+        // What a room used for this is like. The hash chooses among several.
+        public DungeonRoomKind GetRoomKind(DungeonPurpose Purpose, int Hash)
+        {
+            List<DungeonRoomKind> ListChoice = new List<DungeonRoomKind>();
+            foreach (DungeonRoomKind RoomKind in ListRoomKind)
+            {
+                if (RoomKind.Suits(Purpose))
+                {
+                    ListChoice.Add(RoomKind);
+                }
+            }
+
+            if (ListChoice.Count == 0)
+            {
+                return PlainRoom;
+            }
+
+            return ListChoice[Hash % ListChoice.Count];
         }
 
         // Whether the creature lives in dungeons of this theme.

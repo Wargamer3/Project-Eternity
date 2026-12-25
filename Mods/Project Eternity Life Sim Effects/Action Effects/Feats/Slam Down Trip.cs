@@ -40,7 +40,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!AutomaticCriticalTrip)
             {
                 int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Reflex", "Trip"));
-                int Bonus = AthleticsManeuverRules.GetAthleticsModifier(SlamUser, SlamStrike.Context.Attack);
+                int Bonus = AthleticsManeuverRules.GetAthleticsModifier(SlamUser, SlamStrike.Context.Attack, RollNames.Trip);
                 Degree = LifeSimCombatOperations.RollSkillCheckAgainst(SlamUser, Target, "Athletics", RandomHelper.Next(20) + 1, Bonus, Roll.UntypedPenalty, DC);
             }
 

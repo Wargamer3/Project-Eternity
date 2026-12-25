@@ -49,7 +49,7 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
 
             pnlFields.StartColumn(UseColumnWidth);
             FieldGroup gbSpecials = pnlFields.AddGroup("Special abilities", LabelWidth);
-            gbSpecials.AddFlagList(nameof(DarkCloud2AttachmentEntry.Specials));
+            gbSpecials.AddFileList(nameof(DarkCloud2AttachmentEntry.ListEffectName), DarkCloud2WeaponFields.CreateEffectFile());
             return pnlFields;
         }
 

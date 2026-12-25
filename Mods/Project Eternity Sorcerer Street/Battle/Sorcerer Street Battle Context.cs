@@ -30,6 +30,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public Dictionary<CreatureCard.ElementalAffinity, byte> DicCreatureCountByElementType;
         public List<TerrainSorcererStreet> ListSummonedCreature;
+        public WorldEnchant ActiveWorldEnchant;
         public List<TerrainSorcererStreet> ListBoostCreatureTerritory;
         public SorcererStreetTerrainHolder TerrainHolder;
         public TerrainSorcererStreet ActiveTerrain;
@@ -130,6 +131,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActiveSkillItem = Source.ActiveSkillItem;
             TerrainHolder = Source.TerrainHolder;
             ListSummonedCreature = Source.ListSummonedCreature;
+            ActiveWorldEnchant = Source.ActiveWorldEnchant;
             DicCreatureCountByElementType = Source.DicCreatureCountByElementType;
             TotalCreaturesDestroyed = Source.TotalCreaturesDestroyed;
             CurrentTurn = Source.CurrentTurn;
@@ -137,7 +139,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public GlobalCreatureAbilities GetGlobalAbilities()
         {
-            return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature);
+            return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature, ActiveWorldEnchant);
         }
 
         public void Reset()
@@ -190,6 +192,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TerrainHolder = Map.TerrainHolder;
             DicCreatureCountByElementType = Map.DicCreatureCountByElementType;
             ListSummonedCreature = Map.ListSummonedCreature;
+            ActiveWorldEnchant = Map.ActiveWorldEnchant;
             TotalCreaturesDestroyed = Map.TotalCreaturesDestroyed;
             CurrentTurn = Map.GameTurn;
             SetBattleTerritory(Destination);
@@ -359,6 +362,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             EffectActivationPhase = EffectActivationPhases.Enchant;
             this.DicCreatureCountByElementType = Map.DicCreatureCountByElementType;
             this.ListSummonedCreature = Map.ListSummonedCreature;
+            ActiveWorldEnchant = Map.ActiveWorldEnchant;
             this.TotalCreaturesDestroyed = Map.TotalCreaturesDestroyed;
             this.CurrentTurn = Map.GameTurn;
             this.ActiveTerrain = ActiveTerrain;

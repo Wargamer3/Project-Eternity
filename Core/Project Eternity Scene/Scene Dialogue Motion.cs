@@ -41,6 +41,7 @@ namespace ProjectEternity.Core.Scene
             BW.Write(DialogueIndex);
             BW.Write(PageIndex);
             List<SceneEvent> ListMotionEvent = Motion.GetMotionEvents();
+            ListMotionEvent.AddRange(Motion.GetCameraDissolves());
             ListMotionEvent.AddRange(Motion.GetKeySettings());
             ListMotionEvent.AddRange(Motion.GetClipTimings());
             Motion.WriteTimeline(BW, ListMotionEvent);
@@ -58,8 +59,8 @@ namespace ProjectEternity.Core.Scene
         {
             SceneEvent[] ArrayMotionEvent = new SceneEvent[]
             {
-                new SceneCameraCut(), new SceneCameraPositionKey(), new SceneCameraTargetKey(), new SceneCameraLens(), new SceneCameraRoll(), new SceneCameraFollow(),
-                new SceneCameraFocus(), new SceneColorGrade(),
+                new SceneCameraCut(), new SceneCameraDissolve(), new SceneCameraPositionKey(), new SceneCameraTargetKey(), new SceneCameraLens(), new SceneCameraRoll(), new SceneCameraFollow(),
+                new SceneCameraFocus(), new SceneColorGrade(), new SceneAttachment(), new SceneFace(), new SceneSpeech(),
                 new ScenePositionKey(), new SceneScaleKey(), new SceneRotation(), new SceneModelClip(), new SceneGesture(), new SceneAudio(), new SceneTexture(), new SceneMouthKey(),
                 new SceneKeyEasing(), new SceneKeySpeed(), new SceneClipTiming()
             };

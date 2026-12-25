@@ -26,6 +26,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private static readonly Encoding StringEncoding = CodePagesEncodingProvider.Instance.GetEncoding(932);
 
+        private const int OperationPushConstant = 3;
+        private const int ConstantInteger = 1;
+        private const int OperationExternal = 21;
+
+        /// <summary>
+        /// Instructions stand on words; those of two functions are not always a whole number of instructions apart.
+        /// </summary>
+        private const int WordSize = 4;
+
         private readonly byte[] ArrayData;
         private readonly Dictionary<int, int> DicFunctionByProgram;
 
@@ -131,6 +140,25 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int GetCalledFunction(int CodeFunctionOffset)
         {
             return CodeOffset + CodeFunctionOffset;
+        }
+
+        /// <summary>
+        /// The place of a call to an external function without arguments among all those of the script, from 1: what tells one scene of a script from the
+        /// others. Address is that of the call.
+        /// </summary>
+        public int GetCallNumber(int ExternalFunction, int Address)
+        {
+            int CallNumber = 0;
+            for (int Place = CodeOffset; Place <= CodeOffset + Address - InstructionSize; Place += WordSize)
+            {
+                if (ReadInt(Place) == OperationPushConstant && ReadInt(Place + WordSize) == ConstantInteger && ReadInt(Place + WordSize * 2) == ExternalFunction
+                    && ReadInt(Place + InstructionSize) == OperationExternal && ReadInt(Place + InstructionSize + WordSize) == 1)
+                {
+                    ++CallNumber;
+                }
+            }
+
+            return CallNumber;
         }
 
         public int GetFunctionAddress(int Function)

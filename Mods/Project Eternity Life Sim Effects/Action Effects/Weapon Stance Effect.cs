@@ -12,7 +12,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private WeaponGrip.HeldWeapons _NeededWeapons = WeaponGrip.HeldWeapons.Any;
         private bool _EndsOnMove = false;
         private AIEntries _AIEntry = AIEntries.Never;
+        private string _SheetPath = "";
+        // The sheet at SheetPath, loaded with the capability. Null for a stance without one.
+        private Spell LoadedSheet;
         private WeaponStance Stance;
+        // The character the stance was made for: its sheet acts on its owner.
+        private PlayerCharacter StanceOwner;
 
         public WeaponStanceEffect()
             : base("Weapon Stance")
@@ -76,9 +81,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public override void OnEquip()
         {
-            if (Stance == null)
+            if (Stance == null || StanceOwner != Params.Owner)
             {
-                Stance = new WeaponStance(_NeededWeapons, _EndsOnMove);
+                CastableSpell StanceSheet = null;
+                if (LoadedSheet != null)
+                {
+                    StanceSheet = new CastableSpell(Params.Owner, LoadedSheet);
+                }
+
+                Stance = new WeaponStance(_NeededWeapons, _EndsOnMove, StanceSheet);
+                StanceOwner = Params.Owner;
             }
 
             Params.Owner.Combat.AddKnownStance(Params.ActivationContext.ActivatedAction, Stance);
@@ -89,6 +101,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write((byte)_NeededWeapons);
             BW.Write(_EndsOnMove);
             BW.Write((byte)_AIEntry);
+            BW.Write(_SheetPath);
         }
 
         public override ActionEffect LoadCopy(BinaryReader BR)
@@ -97,6 +110,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LoadedEffect._NeededWeapons = (WeaponGrip.HeldWeapons)BR.ReadByte();
             LoadedEffect._EndsOnMove = BR.ReadBoolean();
             LoadedEffect._AIEntry = (AIEntries)BR.ReadByte();
+            LoadedEffect._SheetPath = BR.ReadString();
+            if (LoadedEffect._SheetPath.Length > 0)
+            {
+                LoadedEffect.LoadedSheet = new Spell(LoadedEffect._SheetPath);
+            }
+
             return LoadedEffect;
         }
 
@@ -104,8 +123,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             private readonly WeaponGrip.HeldWeapons NeededWeapons;
 
-            public WeaponStance(WeaponGrip.HeldWeapons NeededWeapons, bool EndsOnMove)
-                : base(null, false, 0, null, null, EndsOnMove)
+            public WeaponStance(WeaponGrip.HeldWeapons NeededWeapons, bool EndsOnMove, CastableSpell StanceSheet)
+                : base(null, false, 0, StanceSheet, null, EndsOnMove)
             {
                 this.NeededWeapons = NeededWeapons;
             }
@@ -165,6 +184,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _AIEntry = value;
+            }
+        }
+
+        [Category("Weapon Stance")]
+        [Description("Path of the sheet under Life Sim/Spells, without the extension, that says what the stance gives while it lasts. Empty for a stance without one.")]
+        [DefaultValue("")]
+        public string SheetPath
+        {
+            get
+            {
+                return _SheetPath;
+            }
+
+            set
+            {
+                _SheetPath = value;
+                Stance = null;
+                LoadedSheet = null;
+                if (_SheetPath.Length > 0)
+                {
+                    LoadedSheet = new Spell(_SheetPath);
+                }
             }
         }
 

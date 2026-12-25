@@ -107,7 +107,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// MenuStatusTex's signs of the twelve special powers, over the weapon's panel.
         /// </summary>
-        private const int SpecialCount = 12;
+        private const string PowerSheetName = "mtetc";
         private const int SpecialsPerRow = 6;
         private const int SpecialFirstRow = 48;
         private const int SpecialStep = 20;
@@ -220,6 +220,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private static readonly string[] ArrayStatusPart = { "st0", "st1", "el0", "el1", "el2", "el3", "el4", "el5", "el6", "el7" };
 
         private readonly BrightSky2Interface Interface;
+        private readonly WeaponEffects Effects;
         public readonly MenuLayout Layout;
         private readonly Dictionary<string, Texture2D> DicSheetByName;
         private readonly MenuMessageBank Messages;
@@ -358,9 +359,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        public ActionItemMenu(GraphicsDevice Device, BrightSky2Interface Interface, MessageWindow Window, List<string> ListLoadError)
+        public ActionItemMenu(GraphicsDevice Device, BrightSky2Interface Interface, MessageWindow Window, WeaponEffects Effects, List<string> ListLoadError)
         {
             this.Interface = Interface;
+            this.Effects = Effects;
             this.Window = Window;
             Layout = new MenuLayout();
             DicSheetByName = new Dictionary<string, Texture2D>();
@@ -390,7 +392,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            string[] ArraySheet = { "item0", "mt0", "mnmain", "menueff0", BackgroundSheetName };
+            string[] ArraySheet = { "item0", "mt0", "mnmain", "menueff0", BackgroundSheetName, PowerSheetName };
             foreach (string SheetName in ArraySheet)
             {
                 DicSheetByName[SheetName] = BrightSky2Interface.LoadSheet(Device, BrightSky2Content.GetTexturePath(BrightSky2Content.MenuTextureFolder, SheetName),
@@ -1233,7 +1235,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 {
                     SetWeaponValues(DrawnWeapon);
                     DrawForm(g, Layout.GetForm(WeaponFormName), WeaponFormPosition);
-                    DrawSpecials(g, DrawnWeapon.Special);
+                    DrawEffects(g, DrawnWeapon.ListEffectName);
                 }
             }
 
@@ -1257,21 +1259,23 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// DrawWeaponSpecial: the signs of the special powers over the weapon's panel, from the status icons' picture.
+        /// DrawWeaponSpecial: the signs of the special powers over the weapon's panel.
         /// </summary>
-        private void DrawSpecials(CustomSpriteBatch g, int Special)
+        private void DrawEffects(CustomSpriteBatch g, List<string> ListEffectName)
         {
             int X = (int)WeaponFormPosition.X + SpecialX;
             int Y = (int)WeaponFormPosition.Y + SpecialY;
-            for (int S = 0; S < SpecialCount; ++S)
+            foreach (WeaponEffect DrawnEffect in Effects.GetEffects(ListEffectName))
             {
-                if ((Special & (1 << S)) == 0)
+                if (DrawnEffect.IconIndex == WeaponEffect.NoIcon)
                 {
                     continue;
                 }
 
-                Rectangle Source = new Rectangle(SpecialStep * (S % SpecialsPerRow), SpecialFirstRow + SpecialStep * (S / SpecialsPerRow), SpecialSize, SpecialSize);
-                g.Draw(Interface.StatusIconSheet, new Rectangle(X, Y, SpecialSize, SpecialSize), Source, Color.White);
+                int Column = DrawnEffect.IconIndex % SpecialsPerRow;
+                int Row = DrawnEffect.IconIndex / SpecialsPerRow;
+                Rectangle Source = new Rectangle(SpecialStep * Column, SpecialFirstRow + SpecialStep * Row, SpecialSize, SpecialSize);
+                g.Draw(DicSheetByName[PowerSheetName], new Rectangle(X, Y, SpecialSize, SpecialSize), Source, Color.White);
                 X += SpecialGap;
             }
         }

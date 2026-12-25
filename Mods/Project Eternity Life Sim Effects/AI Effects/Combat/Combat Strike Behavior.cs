@@ -11,15 +11,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// the owner has cover or concealment, a step away from melee for a ranged attacker, or a raised shield.
     /// It protects itself with a spell when its spells allow and the estimate favors it, as an invisibility, which it keeps until its next turn when a hostile
     /// action ends it, or a wall across the way of a hostile, and Seeks a hidden target first when that beats attacking through the flat check.
+    /// It weakens its foes first, as by frightening them, when that is worth more than what the same actions would do.
     /// </summary>
     public sealed class CombatStrikeBehavior : CombatTurnBehavior
     {
         // The share of a hostile's attack rolls, in percent, that each +1 to AC turns into misses.
         private const int ArmorMissPercent = 5;
-        // A weakened hostile attacks worse, and is as much easier to hit for the others.
-        private const int WeakenedMissPercent = ArmorMissPercent * 2;
-        // Under this chance, in percent, a threat isn't worth the breath.
-        private const int LeastWeakeningChance = 30;
+        // The actions of a full turn, of which about two are Strikes and the third a step or a guard.
+        private const int ActionsPerTurn = 3;
+        private const int StrikesPerTurn = 2;
+        // The share of the damage of a turn, in percent, a hostile loses to follow an attacker that steps away from it.
+        private const int StepAwayPercent = 100 / ActionsPerTurn;
 
         public CombatStrikeBehavior()
             : base("Combat Strike", 40)
@@ -35,12 +37,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override List<AutomatedAction> GetAIExecutionPlan(NavMapGameManager Map)
         {
-            List<AutomatedAction> ListSteps = new List<AutomatedAction>();
             if (!IsInEncounter())
             {
-                return ListSteps;
+                return new List<AutomatedAction>();
             }
 
+            KeptHitRolls HitRolls = Params.Owner.Combat.CombatEncounter.Fight.AIHitRolls;
+            StartKeepingPreviews();
+            HitRolls.StartKeeping();
+            List<AutomatedAction> ListSteps = PlanAITurn();
+            HitRolls.StopKeeping();
+            StopKeepingPreviews();
+            return ListSteps;
+        }
+
+        private List<AutomatedAction> PlanAITurn()
+        {
+            List<AutomatedAction> ListSteps = new List<AutomatedAction>();
             PlayerCharacter Owner = Params.Owner;
             OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
             if (!Encounter.CanAct(Owner) || !Owner.Combat.HasStrikeAction() || Owner.Combat.Tactics.Posture == CombatTactics.Postures.Retreat)
@@ -87,7 +100,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             CombatCapabilityStep StrikeSpellStep = PlanAIStrikeSpell(AITarget, StrikeWeapon);
             if (StrikeSpellStep != null)
             {
-                ListSteps.Add(StrikeSpellStep);
+                ListSteps.Add(GetAIFirstStep(StrikeSpellStep));
                 return ListSteps;
             }
 
@@ -111,17 +124,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
+            CombatCapabilityStep WeakeningStep = PlanAIWeakeningCapability(AITarget, StrikeWeapon);
+            if (WeakeningStep != null)
+            {
+                ListSteps.Add(GetAIFirstStep(WeakeningStep));
+                return ListSteps;
+            }
+
             CombatCapabilityStep MultiTargetStep = PlanAIMultiTargetCapability();
             if (MultiTargetStep != null)
             {
-                ListSteps.Add(MultiTargetStep);
+                ListSteps.Add(GetAIFirstStep(MultiTargetStep));
                 return ListSteps;
             }
 
             CombatCapabilityStep DamageStep = PlanAIDamageCapability(0);
             if (DamageStep != null)
             {
-                ListSteps.Add(DamageStep);
+                ListSteps.Add(GetAIFirstStep(DamageStep));
                 return ListSteps;
             }
 
@@ -171,7 +191,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CombatTurnStep LastStep = PlanAIStrikeFollowUp(AITarget);
                 if (LastStep == null)
                 {
-                    LastStep = PlanAIDefensiveAction(AITarget, StrikeWeapon);
+                    LastStep = PlanAIDefensiveAction(StrikeWeapon);
                 }
 
                 if (LastStep == null && !StrikeWeapon.Load.IsReady())
@@ -394,68 +414,105 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         /// <summary>
         /// The last action of a turn that has no worthwhile Strike left: a ranged attacker within a hostile's melee reach steps away from it; otherwise a Hide
-        /// when it beats a raised shield, a parry, cover or a threat, otherwise the best of these. Null when none applies.
+        /// when it beats a raised shield, a parry or cover, otherwise the best of these. Null when none applies.
         /// Hidden, the owner makes the attacks of each hostile it hid from miss half the time on the DC 11 flat check: a Hide is worth half its chance to succeed.
         /// Each +1 to AC turns about 1 attack roll in 20 into a miss, and a raised shield gives +2.
         /// </summary>
-        private CombatTurnStep PlanAIDefensiveAction(PlayerCharacter AITarget, Weapon StrikeWeapon)
+        private CombatTurnStep PlanAIDefensiveAction(Weapon StrikeWeapon)
         {
             PlayerCharacter Owner = Params.Owner;
             OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
-            if (StrikeWeapon.WeaponType == Weapon.WeaponTypes.Range)
+            if (StepsAwayAI(StrikeWeapon))
             {
-                PlayerCharacter Threat = GetAIMeleeThreat();
-                CharacterCapability StepCapability = GetAIStepCapability();
-                if (Threat != null && StepCapability != null)
-                {
-                    return new CombatCapabilityStep(Owner, Encounter, StepCapability, Threat, null);
-                }
+                return new CombatCapabilityStep(Owner, Encounter, GetAIStepCapability(), GetAIMeleeThreat(), null);
             }
 
-            bool CanRaiseShield = Owner.Combat.HasShield && !Owner.Combat.RaisedShield;
-            int ShieldMissPercent = 0;
-            if (CanRaiseShield)
-            {
-                ShieldMissPercent = Owner.Combat.ShieldBonus * ArmorMissPercent;
-            }
-
+            int ShieldMissPercent = GetAIShieldMissPercent();
             CharacterCapability GuardCapability = GetAIGuardCapability();
-            int GuardMissPercent = 0;
-            if (GuardCapability != null)
+            int GuardMissPercent = GetAIGuardMissPercent(GuardCapability);
+            int HideMissPercent = GetAIHideMissPercent();
+            if (HideMissPercent > Math.Max(ShieldMissPercent, GuardMissPercent))
             {
-                GuardMissPercent = GetAIPreview(GuardCapability, Owner).ExpectedArmorBonus * ArmorMissPercent;
+                return new CombatCapabilityStep(Owner, Encounter, GetAICapability(EncounterHideEffect.Name), null, null);
             }
 
-            CharacterCapability WeakeningCapability = GetAIWeakeningCapability(AITarget);
-            int WeakeningMissPercent = 0;
-            if (WeakeningCapability != null)
-            {
-                WeakeningMissPercent = GetAIPreview(WeakeningCapability, AITarget).ExpectedWeakenedPercent * WeakenedMissPercent / 100;
-            }
-
-            CharacterCapability HideCapability = GetAICapability(EncounterHideEffect.Name);
-            int HideChance = GetAIHideChance();
-            if (HideCapability != null && HideChance > 0 && HideChance / 2 > Math.Max(ShieldMissPercent, Math.Max(GuardMissPercent, WeakeningMissPercent)))
-            {
-                return new CombatCapabilityStep(Owner, Encounter, HideCapability, null, null);
-            }
-
-            if (CanRaiseShield && ShieldMissPercent >= Math.Max(GuardMissPercent, WeakeningMissPercent))
+            if (CanRaiseShieldAI() && ShieldMissPercent >= GuardMissPercent)
             {
                 return new CombatRaiseShieldStep(Owner, Encounter);
             }
 
-            if (GuardCapability != null && GuardMissPercent >= WeakeningMissPercent)
+            if (GuardCapability != null)
             {
                 return new CombatCapabilityStep(Owner, Encounter, GuardCapability, Owner, null);
             }
 
-            if (WeakeningCapability != null)
+            return null;
+        }
+
+        // The damage that last action would keep away from the owner until its next turn.
+        private int GetAIDefensiveWorth(Weapon StrikeWeapon)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            int IncomingDamage = 0;
+            foreach (PlayerCharacter Combatant in Encounter.Fight.Bodies)
             {
-                return new CombatCapabilityStep(Owner, Encounter, WeakeningCapability, AITarget, null);
+                IncomingDamage += SpellSelfHelpAI.GetAIIncomingDamage(Encounter, Combatant, Owner);
             }
 
-            return null;
+            if (IncomingDamage <= 0)
+            {
+                return 0;
+            }
+
+            if (StepsAwayAI(StrikeWeapon))
+            {
+                return IncomingDamage * StepAwayPercent / 100;
+            }
+
+            // An attack that no longer critically hits counts as much as one that misses.
+            int ArmorPercent = Math.Max(GetAIShieldMissPercent(), GetAIGuardMissPercent(GetAIGuardCapability())) * 2;
+            return IncomingDamage * Math.Max(ArmorPercent, GetAIHideMissPercent()) / 100;
+        }
+
+        private bool StepsAwayAI(Weapon StrikeWeapon)
+        {
+            return StrikeWeapon.WeaponType == Weapon.WeaponTypes.Range && GetAIMeleeThreat() != null && GetAIStepCapability() != null;
+        }
+
+        private bool CanRaiseShieldAI()
+        {
+            return Params.Owner.Combat.HasShield && !Params.Owner.Combat.RaisedShield;
+        }
+
+        private int GetAIShieldMissPercent()
+        {
+            if (!CanRaiseShieldAI())
+            {
+                return 0;
+            }
+
+            return Params.Owner.Combat.ShieldBonus * ArmorMissPercent;
+        }
+
+        private int GetAIGuardMissPercent(CharacterCapability GuardCapability)
+        {
+            if (GuardCapability == null)
+            {
+                return 0;
+            }
+
+            return GetAIPreview(GuardCapability, Params.Owner).ExpectedArmorBonus * ArmorMissPercent;
+        }
+
+        private int GetAIHideMissPercent()
+        {
+            if (GetAICapability(EncounterHideEffect.Name) == null)
+            {
+                return 0;
+            }
+
+            return GetAIHideChance() / 2;
         }
 
         // The capability that raises the Armor Class of the owner the most until its next turn, as a parry or cover, its own or one the encounter shares. Null for none.
@@ -483,18 +540,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return BestGuard;
         }
 
-        // The capability the most likely to weaken the target without damage, as a threat, its own or one the encounter shares. Null when none is likely enough.
-        private CharacterCapability GetAIWeakeningCapability(PlayerCharacter AITarget)
+        /// <summary>
+        /// The capability that weakens hostiles without damage, as one that frightens or slows them, its own or one the encounter shares, that is worth the most beyond what its
+        /// actions would do otherwise. Null when none is worth more than that, or when a capability deals more damage. Used before the Strikes of the turn, it helps them too.
+        /// One the encounter shares is only aimed at the target. StrikeWeapon is null when no Strike reaches the target this turn.
+        /// </summary>
+        private CombatCapabilityStep PlanAIWeakeningCapability(PlayerCharacter AITarget, Weapon StrikeWeapon)
         {
             PlayerCharacter Owner = Params.Owner;
-            CharacterCapability BestWeakening = null;
-            int BestPercent = LeastWeakeningChance - 1;
-            if (AITarget == null || !CanAimAt(AITarget))
-            {
-                return BestWeakening;
-            }
-
-            foreach (CharacterCapability EncounterCapability in Owner.Combat.CombatEncounter.GetCapabilitiesInEncounter(Owner))
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            CombatCapabilityStep BestWeakeningStep = null;
+            Dictionary<int, int> DicWorthGivenUpByActionCost = new Dictionary<int, int>();
+            Dictionary<int, int> DicWorthGivenUpByAttackCost = new Dictionary<int, int>();
+            List<CharacterCapability> ListOwnCapability = new List<CharacterCapability>(Owner.GetEncounterCapabilities());
+            int BestGain = 0;
+            int BestWeakening = 0;
+            foreach (CharacterCapability EncounterCapability in Encounter.GetCapabilitiesInEncounter(Owner))
             {
                 EncounterCapability.Init(Params);
                 if (!CanUseNowAI(EncounterCapability))
@@ -502,15 +563,126 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                int WeakenedPercent = GetAIPreview(EncounterCapability, AITarget).ExpectedWeakenedPercent;
-                if (WeakenedPercent > BestPercent)
+                bool IsShared = !ListOwnCapability.Contains(EncounterCapability);
+                int AddedAttacks = 0;
+                Dictionary<int, int> DicWorthGivenUp = DicWorthGivenUpByActionCost;
+                if (SaveEffect.HasTraitName(EncounterCapability.ListTraitsRelativePath, RollNames.Attack))
                 {
-                    BestPercent = WeakenedPercent;
-                    BestWeakening = EncounterCapability;
+                    AddedAttacks = 1;
+                    DicWorthGivenUp = DicWorthGivenUpByAttackCost;
+                }
+
+                foreach (PlayerCharacter AimTarget in Encounter.Fight.Bodies)
+                {
+                    if ((IsShared && AimTarget != AITarget) || !CanAimAt(AimTarget))
+                    {
+                        continue;
+                    }
+
+                    int Weakening = GetAIPreview(EncounterCapability, AimTarget).ExpectedWeakening;
+                    if (Weakening <= BestGain)
+                    {
+                        continue;
+                    }
+
+                    int ActionCost = Owner.Combat.GetDiscountedActionCost(EncounterCapability);
+                    if (!DicWorthGivenUp.ContainsKey(ActionCost))
+                    {
+                        DicWorthGivenUp[ActionCost] = GetAIWorthGivenUp(AITarget, StrikeWeapon, ActionCost, AddedAttacks);
+                    }
+
+                    int Gain = Weakening - DicWorthGivenUp[ActionCost];
+                    if (Gain > BestGain)
+                    {
+                        BestGain = Gain;
+                        BestWeakening = Weakening;
+                        BestWeakeningStep = new CombatCapabilityStep(Owner, Encounter, EncounterCapability, AimTarget, null);
+                    }
                 }
             }
 
-            return BestWeakening;
+            if (BestWeakeningStep == null || PlanAIDamageCapability(BestWeakening) != null)
+            {
+                return null;
+            }
+
+            return BestWeakeningStep;
+        }
+
+        // A free action that makes the chosen capability cost fewer actions comes before it, as one that quickens the next spell.
+        private CombatCapabilityStep GetAIFirstStep(CombatCapabilityStep ChosenStep)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            if (Owner.Combat.GetDiscountedActionCost(ChosenStep.ChosenCapability) <= 1)
+            {
+                return ChosenStep;
+            }
+
+            foreach (CharacterCapability FreeCapability in Owner.GetEncounterCapabilities())
+            {
+                if (FreeCapability.ActionCost > 0)
+                {
+                    continue;
+                }
+
+                FreeCapability.Init(Params);
+                if (CanUseNowAI(FreeCapability) && GetAIPreview(FreeCapability, Owner).Discounts(ChosenStep.ChosenCapability))
+                {
+                    return new CombatCapabilityStep(Owner, Owner.Combat.CombatEncounter, FreeCapability, Owner, null);
+                }
+            }
+
+            return ChosenStep;
+        }
+
+        // What the owner would do with the actions otherwise, in average damage: walking to its target to strike it, and the defensive action that ends its turn beside it.
+        // AddedAttacks: 1 for an attack, as a Trip, which has the Strikes after it miss more often.
+        private int GetAIWorthGivenUp(PlayerCharacter AITarget, Weapon StrikeWeapon, int ActionCost, int AddedAttacks)
+        {
+            PlayerCharacter Owner = Params.Owner;
+            OverworldEncounter Encounter = Owner.Combat.CombatEncounter;
+            Weapon TurnWeapon = StrikeWeapon;
+            if (AITarget != null && TurnWeapon == null)
+            {
+                TurnWeapon = Encounter.GetAIApproachWeapon(Owner);
+            }
+
+            if (AITarget == null || TurnWeapon == null || ActionCost <= 0)
+            {
+                return 0;
+            }
+
+            int HitDamage = StrikeValueAI.GetAIHitDamage(Owner, AITarget, TurnWeapon, StrikeChoiceAI.GetAIStrikeType(Owner, TurnWeapon, AITarget));
+            if (Encounter.RealTime && Owner.Combat.StrikesThisTurn < StrikesPerTurn)
+            {
+                // Without turns, no action is to spare: each one delays the next Strike by about as long as a Strike takes.
+                return HitDamage * ActionCost;
+            }
+
+            int ActionsLeft = Owner.Combat.ActionsLeft;
+            int ActionsAfter = ActionsLeft - ActionCost;
+            int TurnWorth = StrikeValueAI.GetAIStrikesWorth(Owner, AITarget, TurnWeapon, ActionsLeft, 0);
+            if (StrikeWeapon == null)
+            {
+                bool IsApproaching = Encounter.CanUseStride(Owner) && Owner.Combat.Tactics.Posture != CombatTactics.Postures.Defensive;
+                if (TurnWorth <= 0 && IsApproaching)
+                {
+                    // Too far for this turn: the Strikes of a later one wait as much longer.
+                    return HitDamage * StrikesPerTurn * ActionCost / ActionsPerTurn;
+                }
+
+                return TurnWorth - StrikeValueAI.GetAIStrikesWorth(Owner, AITarget, TurnWeapon, ActionsAfter, AddedAttacks);
+            }
+
+            int WorthGivenUp = TurnWorth - StrikeValueAI.GetAIStrikesWorth(Owner, AITarget, StrikeWeapon, ActionsAfter, AddedAttacks);
+            bool HasDefensiveAction = ActionsLeft > StrikeValueAI.GetAIStrikeCount(Owner, StrikeWeapon, AITarget, ActionsLeft);
+            bool KeepsDefensiveAction = ActionsAfter > StrikeValueAI.GetAIStrikeCount(Owner, StrikeWeapon, AITarget, ActionsAfter, AddedAttacks);
+            if (HasDefensiveAction && (Encounter.RealTime || !KeepsDefensiveAction))
+            {
+                WorthGivenUp += GetAIDefensiveWorth(StrikeWeapon);
+            }
+
+            return WorthGivenUp;
         }
 
         // True when the owner has the actions for the capability and all its effects can take place.
@@ -653,7 +825,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// The capability whose AI preview hits the most hostile characters, or null. It must hit more than one.
+        /// The capability whose AI preview hits the most hostile characters, or null. It must hit more than one, and do more than weaken them.
         /// The step carries the capability and the hostile it is aimed at.
         /// </summary>
         private CombatCapabilityStep PlanAIMultiTargetCapability()
@@ -677,8 +849,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         continue;
                     }
 
-                    int ExpectedTargetCount = GetAIPreview(EncounterCapability, AimTarget).ExpectedHostileTargetCount;
-                    if (ExpectedTargetCount > MostTargets)
+                    AIActionPreview MultiTargetPreview = GetAIPreview(EncounterCapability, AimTarget);
+                    int ExpectedTargetCount = MultiTargetPreview.ExpectedHostileTargetCount;
+                    if (ExpectedTargetCount > MostTargets && MultiTargetPreview.ExpectedWeakening <= 0)
                     {
                         MostTargets = ExpectedTargetCount;
                         BestMultiTargetStep = new CombatCapabilityStep(Owner, Encounter, EncounterCapability, AimTarget, null);

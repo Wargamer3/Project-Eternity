@@ -20,6 +20,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int TerritoryAbilityCost;
         private readonly bool AllowExchange = true;
         private bool HasCreatureExchange;
+        private bool RefusesCommands;//The creature is fatigued
         private int AIMenuIndex = -1;
         private TerrainSorcererStreet AIDestination;
         private int AIUpgradeLevel;
@@ -90,7 +91,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 TerritoryAbilityCost = ActionPanelUseTerritoryAbility.GetTerritoryAbilityCost(ActiveTerrain);
             }
-            HasCreatureExchange = AllowExchange && ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, ActiveTerrain).Count > 0;
+            //An immediate creature gets its command even when its placement fatigued it.
+            RefusesCommands = AllowExchange && ActiveTerrain.DefendingCreature.IsFatigued;
+            HasCreatureExchange = AllowExchange && !RefusesCommands && ActionPanelCreatureExchange.GetReplacements(Map, ActivePlayer, ActiveTerrain).Count > 0;
         }
 
         public override void DoUpdate(GameTime gameTime)
@@ -129,12 +132,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            int LastActionMenuIndex = 4;
-            if (HasTerritoryAbility)
-            {
-                LastActionMenuIndex = 5;
-            }
-
+            int LastActionMenuIndex = GetReturnMenuIndex();
             if (InputHelper.InputUpPressed())
             {
                 if (--ActionMenuCursor < 0)
@@ -162,8 +160,23 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private int GetReturnMenuIndex()
+        {
+            if (HasTerritoryAbility)
+            {
+                return 5;
+            }
+
+            return 4;
+        }
+
         private void ChooseMenuEntry()
         {
+            if (RefusesCommands && ActionMenuCursor != GetReturnMenuIndex())
+            {
+                return;
+            }
+
             switch (ActionMenuCursor)
             {
                 case 0:
@@ -264,10 +277,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             MenuHelper.DrawNamedBox(g, "Menu", new Vector2(WindowX, WindowY), Convert.ToInt32(493 * Ratio), Convert.ToInt32((ReturnRowY + 53) * Ratio));
-            g.DrawString(Map.fntMenuText, "What would you like to do?", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), SorcererStreetMap.TextColor);
+            string Question = "What would you like to do?";
+            if (RefusesCommands)
+            {
+                Question = "This creature is fatigued.";
+            }
+            g.DrawString(Map.fntMenuText, Question, new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), SorcererStreetMap.TextColor);
 
             Color LevelUpColor = SorcererStreetMap.TextColor;
-            if (!ActionPanelTerrainLevelUpCommands.CanUpgrade(ActivePlayer, ActiveTerrain))
+            if (RefusesCommands || !ActionPanelTerrainLevelUpCommands.CanUpgrade(ActivePlayer, ActiveTerrain))
             {
                 LevelUpColor = Color.Gray;
                 MenuHelper.DrawIcon(g, IconHolder.Icons.sprMenuLimitLand, new Vector2(LimitIconX, WindowY + 59 * Ratio));
@@ -275,13 +293,18 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(Map.fntMenuText, "Land Level Up", new Vector2(RowX, WindowY + 60 * Ratio), LevelUpColor);
 
             Color TerrainChangeColor = Color.Gray;
-            if (ActionPanelTerrainChange.CanChangeTerrain(Map, ActivePlayer, ActiveTerrain))
+            if (!RefusesCommands && ActionPanelTerrainChange.CanChangeTerrain(Map, ActivePlayer, ActiveTerrain))
             {
                 TerrainChangeColor = SorcererStreetMap.TextColor;
             }
             g.DrawString(Map.fntMenuText, "Terrain Change", new Vector2(RowX, WindowY + 96 * Ratio), TerrainChangeColor);
 
-            g.DrawString(Map.fntMenuText, "Creature Movement", new Vector2(RowX, WindowY + 132 * Ratio), SorcererStreetMap.TextColor);
+            Color MovementColor = SorcererStreetMap.TextColor;
+            if (RefusesCommands)
+            {
+                MovementColor = Color.Gray;
+            }
+            g.DrawString(Map.fntMenuText, "Creature Movement", new Vector2(RowX, WindowY + 132 * Ratio), MovementColor);
             if (!ActiveTerrain.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).CanMove())
             {
                 g.DrawString(Map.fntMenuText, "X", new Vector2(LimitIconX + 8 * Ratio, WindowY + 132 * Ratio), SorcererStreetMap.TextColor);
@@ -297,7 +320,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (HasTerritoryAbility)
             {
                 Color AbilityTextColor = Color.Gray;
-                if (ActionPanelUseTerritoryAbility.CanUseTerritoryAbility(Map, ActivePlayer, ActiveTerrain))
+                if (!RefusesCommands && ActionPanelUseTerritoryAbility.CanUseTerritoryAbility(Map, ActivePlayer, ActiveTerrain))
                 {
                     AbilityTextColor = SorcererStreetMap.TextColor;
                 }

@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private int _AmountPerDie = 1;
         private int _RadiusFeet = 5;
+        private bool _SparesAttacker = false;
 
         public StrikeSplashDamagePerDieEffect()
             : base(Name, false)
@@ -27,12 +28,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             _AmountPerDie = BR.ReadInt32();
             _RadiusFeet = BR.ReadInt32();
+            _SparesAttacker = BR.ReadBoolean();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_AmountPerDie);
             BW.Write(_RadiusFeet);
+            BW.Write(_SparesAttacker);
         }
 
         public override bool CanActivate()
@@ -44,7 +47,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             StrikeRoll Roll = Params.BattleContext.Roll;
             int Amount = _AmountPerDie * Roll.WeaponDiceCount;
-            Roll.RaiseSplash(Amount, _RadiusFeet);
+            Roll.RaiseSplash(Amount, _RadiusFeet, _SparesAttacker);
 
             return "Splash " + Amount + " within " + _RadiusFeet + " feet";
         }
@@ -55,6 +58,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             NewEffect._AmountPerDie = _AmountPerDie;
             NewEffect._RadiusFeet = _RadiusFeet;
+            NewEffect._SparesAttacker = _SparesAttacker;
 
             return NewEffect;
         }
@@ -65,6 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             _AmountPerDie = CopyEffect._AmountPerDie;
             _RadiusFeet = CopyEffect._RadiusFeet;
+            _SparesAttacker = CopyEffect._SparesAttacker;
         }
 
         #region Properties
@@ -96,6 +101,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _RadiusFeet = value;
+            }
+        }
+
+        [Category("Splash")]
+        [Description("The attacker takes none of the splash, however close it is.")]
+        [DefaultValue(false)]
+        public bool SparesAttacker
+        {
+            get
+            {
+                return _SparesAttacker;
+            }
+            set
+            {
+                _SparesAttacker = value;
             }
         }
 

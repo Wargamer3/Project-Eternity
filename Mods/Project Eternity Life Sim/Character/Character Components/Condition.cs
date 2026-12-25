@@ -655,7 +655,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [Category("AI")]
-        [Description("How much the AI values giving the condition to a foe.")]
+        [Description("The share of its turn, in percent, the AI counts a foe to lose for each point of the condition besides what its other rules take, as 100 for one that flees. 0 when they say it all.")]
         [DefaultValue(0f)]
         public float Weight
         {

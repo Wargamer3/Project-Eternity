@@ -192,13 +192,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             CreatureCard ReturnedCreature = OutgoingCreature.CopyForHand(Map.SorcererStreetParams);
-            ActionPanelCreatureSummon.PayCreatureSummon(Map, ActivePlayer, Replacement, Territory, ListSacrifice);
+            ActionPanelCreatureSummon.PayCreatureSummon(Map, ActivePlayer, Replacement, ListSacrifice, out CreatureCard SummonedCreature);
             Map.RemoveSummonedCreature(Territory);
             ActivePlayer.ListCardInHand.Add(ReturnedCreature);
-            Replacement.ClearEnchant();
-            Map.PlaceSpellCreature(Territory, ActivePlayer, Replacement, true);
-            PlacedReplacement = Replacement;
-            CreaturePlacementAnimation.Start(Map, Territory, Replacement);
+            SummonedCreature.ClearEnchant();
+            Map.PlaceSpellCreature(Territory, ActivePlayer, SummonedCreature, true);
+            PlacedReplacement = SummonedCreature;
+            CreaturePlacementAnimation.Start(Map, Territory, SummonedCreature);
         }
 
         private void FinishExchange()
@@ -224,7 +224,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActionPanelPlayerDefault.DrawPhase(g, Map, "Creature Selection");
             if (PlacedReplacement == null && AnimationPhase == AnimationPhases.CardSelection && ActionMenuCursor < ActivePlayer.ListCardInHand.Count)
             {
-                ActivePlayer.ListCardInHand[ActionMenuCursor].DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
+                HandCardDisplay.DrawInfo(g, Map, ActivePlayer.ListCardInHand[ActionMenuCursor], ActivePlayer, ActivePlayer);
             }
         }
 
@@ -311,7 +311,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CreatureCard LandCreature = Territory.DefendingCreature;
             bool HasLandElement = AITerritoryCommands.HasLandElementAI(LandCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant), TerrainType);
-            return !HasLandElement || AITerritoryCommands.IsVulnerableAI(Territory);
+            return !HasLandElement || Decision.IsVulnerableAI(Territory);
         }
 
         private static bool IsReplacementElementKeptAI(CardAbilities ReplacementAbilities)
@@ -345,7 +345,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ExchangeScore += ReplacementOnElementScore * Territory.LandLevel;
             }
 
-            if (AITerritoryCommands.IsVulnerableAI(Territory))
+            if (Decision.IsVulnerableAI(Territory))
             {
                 ExchangeScore += VulnerableLandCreatureScore * Territory.LandLevel;
             }

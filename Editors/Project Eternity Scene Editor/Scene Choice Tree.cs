@@ -41,7 +41,7 @@ namespace ProjectEternity.Editors.SceneEditor
             ListBox.Clear();
             NextRowY = TreeMargin;
             LastColumn = GetColumnCount(Scene);
-            foreach (SceneDialogue Question in GetQuestions(Scene))
+            foreach (SceneChoice Question in ShownPath.GetQuestions(Scene))
             {
                 int FirstRowY = NextRowY;
                 ListPlaceBox.Clear();
@@ -65,27 +65,13 @@ namespace ProjectEternity.Editors.SceneEditor
             return TreeMargin + Column * (BoxWidth + ColumnGap);
         }
 
-        private static List<SceneDialogue> GetQuestions(CinematicScene Timeline)
-        {
-            List<SceneDialogue> ListQuestion = new List<SceneDialogue>();
-            foreach (SceneDialogue Dialogue in SceneShownPath.GetDialogues(Timeline))
-            {
-                if (Dialogue.ListAnswer.Count > 0)
-                {
-                    ListQuestion.Add(Dialogue);
-                }
-            }
-
-            return ListQuestion;
-        }
-
         /// <summary>
         /// The columns the questions of a timeline and their answers need: two, and as many again for a question asked by an answer.
         /// </summary>
-        private static int GetColumnCount(CinematicScene Timeline)
+        private int GetColumnCount(CinematicScene Timeline)
         {
             int ColumnCount = 0;
-            foreach (SceneDialogue Question in GetQuestions(Timeline))
+            foreach (SceneChoice Question in ShownPath.GetQuestions(Timeline))
             {
                 foreach (SceneAnswer QuestionAnswer in Question.ListAnswer)
                 {
@@ -96,21 +82,28 @@ namespace ProjectEternity.Editors.SceneEditor
             return ColumnCount;
         }
 
-        private SceneChoiceBox AddQuestion(SceneDialogue Question, int Column)
+        private SceneChoiceBox AddQuestion(SceneChoice Question, int Column)
         {
+            SceneDialogue Dialogue = Question.Dialogue;
             string Title = string.Empty;
-            string Detail = "Asked at frame " + ShownPath.GetHolderFrame(Question);
-            if (Question.ListPage.Count > 0)
+            string Detail = "Asked at frame " + ShownPath.GetAskedFrame(Question.ListAnswer[0]);
+            Color BoxColor = QuestionColor;
+            if (Dialogue == null)
             {
-                Title = Question.ListPage[Question.ListPage.Count - 1].Text.Replace("\r", string.Empty).Replace('\n', ' ');
+                Title = SceneBoxLayout.GetButtonName(Question.Prompt);
+                BoxColor = SceneBoxLayout.ButtonColor;
+            }
+            else if (Dialogue.ListPage.Count > 0)
+            {
+                Title = Dialogue.ListPage[Dialogue.ListPage.Count - 1].Text.Replace("\r", string.Empty).Replace('\n', ' ');
             }
 
-            if (!Question.AsksChoice() || Question.ListPage.Count == 0)
+            if (Dialogue != null && (!Dialogue.AsksChoice() || Dialogue.ListPage.Count == 0))
             {
                 Detail = "Never asked: doesn't wait";
             }
 
-            SceneChoiceBox QuestionBox = new SceneChoiceBox(Question, null, string.Empty, QuestionColor, Title, Detail, string.Empty);
+            SceneChoiceBox QuestionBox = new SceneChoiceBox(Question, null, string.Empty, BoxColor, Title, Detail, string.Empty);
             ListBox.Add(QuestionBox);
             foreach (SceneAnswer QuestionAnswer in Question.ListAnswer)
             {
@@ -118,11 +111,11 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             PlaceBox(QuestionBox, Column);
-            if (Question.CanOfferNothing())
+            if (Dialogue != null && Dialogue.CanOfferNothing())
             {
                 QuestionBox.PassY = NextRowY;
                 NextRowY += RowGap * 2;
-                QuestionBox.ListNextBox.Add(GetRestPlace(Question));
+                QuestionBox.ListNextBox.Add(GetRestPlace(Question.ListAnswer[0]));
             }
 
             return QuestionBox;
@@ -144,7 +137,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
             SceneChoiceBox AnswerBox = new SceneChoiceBox(null, Answer, string.Empty, BoxColor, Answer.Text, Detail, ShownPath.GetConditionText(Answer));
             ListBox.Add(AnswerBox);
-            foreach (SceneDialogue Question in GetQuestions(Answer.Timeline))
+            foreach (SceneChoice Question in ShownPath.GetQuestions(Answer.Timeline))
             {
                 AnswerBox.ListNextBox.Add(AddQuestion(Question, Column + 1));
             }
@@ -199,22 +192,22 @@ namespace ProjectEternity.Editors.SceneEditor
                     return AddPlace(new SceneChoiceBox(null, null, string.Empty, ExitColor, "End", "The scene stops there", string.Empty));
 
                 default:
-                    return GetRestPlace(ShownPath.GetQuestion(Answer));
+                    return GetRestPlace(Answer);
             }
         }
 
         /// <summary>
-        /// Where the timeline of a question leads after it.
+        /// Where the timeline that asks for an answer leads after its question.
         /// </summary>
-        private SceneChoiceBox GetRestPlace(SceneDialogue Question)
+        private SceneChoiceBox GetRestPlace(SceneAnswer Answer)
         {
-            SceneAnswer AskingAnswer = ShownPath.GetAnswer(ShownPath.GetTimeline(Question));
+            SceneAnswer AskingAnswer = ShownPath.GetAnswer(ShownPath.GetAskingTimeline(Answer));
             if (AskingAnswer != null)
             {
                 return GetPlace(AskingAnswer);
             }
 
-            return AddPlace(new SceneChoiceBox(null, null, string.Empty, SceneColor, "Scene goes on", "From frame " + (ShownPath.GetHolderFrame(Question) + 1), string.Empty));
+            return AddPlace(new SceneChoiceBox(null, null, string.Empty, SceneColor, "Scene goes on", "From frame " + (ShownPath.GetGivenFrame(Answer) + 1), string.Empty));
         }
 
         /// <summary>
@@ -288,7 +281,7 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             // The path passes a question that offers it nothing.
-            return ShownPath.Reaches(Box.Question) && ShownPath.OffersNothing(Box.Question);
+            return ShownPath.Reaches(Box.Question.Dialogue) && ShownPath.OffersNothing(Box.Question.Dialogue);
         }
 
         /// <summary>

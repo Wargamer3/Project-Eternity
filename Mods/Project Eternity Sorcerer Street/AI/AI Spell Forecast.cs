@@ -43,17 +43,90 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return 0;
             }
 
-            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            SpellActivationContext HandSpellContext = new SpellActivationContext(SpellUser, HandSpell);
-            Params.GlobalSpellContext = HandSpellContext;
-            Params.AIEffectPreview = new AIEffectPreview(HandSpellContext);
-            long SpellGoldEstimate = GetTargetSpellScore(HandSpell, HandSpellContext, SpellCost, out SpellContext);
-            Params.AIEffectPreview = null;
+            return GetHandSpellValueForAI(HandSpell, new SpellActivationContext(SpellUser, HandSpell), SpellCost, out SpellContext);
+        }
 
-            return SpellGoldEstimate;
+        /// <summary>
+        /// Value of the best way to cast the spell. With a Synthesis, the context tells which card to discard.
+        /// </summary>
+        public long GetHandSpellValueForAI(SpellCard HandSpell, SpellActivationContext HandSpellContext, int SpellCost, out SpellActivationContext BestSpellContext)
+        {
+            BestSpellContext = null;
+            if (HandSpell.ListSpell.Count == 0 || (HandSpell.SpellType != SpellCard.SpellTypes.SingleFlash && HandSpell.SpellType != SpellCard.SpellTypes.MultiFlash
+                && HandSpell.SpellType != SpellCard.SpellTypes.SingleEnchant && HandSpell.SpellType != SpellCard.SpellTypes.MultiEnchant))
+            {
+                return 0;
+            }
+
+            if (!HandSpell.HasSynthesis())
+            {
+                return GetSkillValueForAI(HandSpell.ListSpell[0], HandSpellContext, SpellCost, GetExpectedDiscardCost(HandSpell), out BestSpellContext);
+            }
+
+            long BestSpellValue = 0;
+            foreach (Card DiscardedCard in GetSynthesisDiscardsAI(HandSpell, HandSpellContext))
+            {
+                SpellActivationContext DiscardContext = new SpellActivationContext(HandSpellContext);
+                DiscardContext.ListDiscardedCard = new List<Card>() { DiscardedCard };
+                ManualSkill Spell = HandSpell.GetSpellForDiscard(Map, DiscardContext);
+                long SpellValue = GetSkillValueForAI(Spell, DiscardContext, SpellCost, DiscardedCard.MagicCost, out SpellActivationContext TargetSpellContext);
+                if (TargetSpellContext != null && (BestSpellContext == null || SpellValue > BestSpellValue))
+                {
+                    BestSpellContext = TargetSpellContext;
+                    BestSpellValue = SpellValue;
+                }
+            }
+
+            return BestSpellValue;
+        }
+
+        /// <summary>
+        /// The cheapest card that triggers the Synthesis and the cheapest one that does not.
+        /// </summary>
+        private List<Card> GetSynthesisDiscardsAI(SpellCard HandSpell, SpellActivationContext HandSpellContext)
+        {
+            Card CheapestSynthesisCard = null;
+            Card CheapestOtherCard = null;
+            foreach (Card HandCard in SpellUser.ListCardInHand)
+            {
+                if (HandCard == HandSpell)
+                {
+                    continue;
+                }
+
+                if (HandSpell.IsSynthesizedBy(Map, HandSpellContext, HandCard))
+                {
+                    if (CheapestSynthesisCard == null || HandCard.MagicCost < CheapestSynthesisCard.MagicCost)
+                    {
+                        CheapestSynthesisCard = HandCard;
+                    }
+                }
+                else if (CheapestOtherCard == null || HandCard.MagicCost < CheapestOtherCard.MagicCost)
+                {
+                    CheapestOtherCard = HandCard;
+                }
+            }
+
+            List<Card> ListDiscardedCard = new List<Card>();
+            if (CheapestSynthesisCard != null)
+            {
+                ListDiscardedCard.Add(CheapestSynthesisCard);
+            }
+
+            if (CheapestOtherCard != null)
+            {
+                ListDiscardedCard.Add(CheapestOtherCard);
+            }
+
+            return ListDiscardedCard;
         }
 
         public long GetSkillValueForAI(ManualSkill Skill, SpellActivationContext SpellContext, out SpellActivationContext BestSpellContext)
+        {
+            return GetSkillValueForAI(Skill, SpellContext, 0, 0, out BestSpellContext);
+        }
+
+        private long GetSkillValueForAI(ManualSkill Skill, SpellActivationContext SpellContext, int SpellCost, long EstimatedDiscardCost, out SpellActivationContext BestSpellContext)
         {
             BestSpellContext = null;
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
@@ -64,31 +137,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             long SkillGoldEstimate = 0;
             if (Skill.Target.PreviewForAI(Skill))
             {
-                SkillGoldEstimate = GetTargetSpellScore(Skill, SpellContext, 0, 0, out BestSpellContext);
+                SkillGoldEstimate = GetTargetSpellScore(Skill, SpellContext, SpellCost, EstimatedDiscardCost, out BestSpellContext);
             }
 
             Params.AIEffectPreview = OuterPreview;
             Params.GlobalSpellContext = OuterSpellContext;
             return SkillGoldEstimate;
-        }
-
-        private long GetTargetSpellScore(SpellCard HandSpell, SpellActivationContext HandSpellContext, int SpellCost, out SpellActivationContext BestSpellContext)
-        {
-            BestSpellContext = null;
-            if (HandSpell.ListSpell.Count != 1 || (HandSpell.SpellType != SpellCard.SpellTypes.SingleFlash && HandSpell.SpellType != SpellCard.SpellTypes.MultiFlash
-                && HandSpell.SpellType != SpellCard.SpellTypes.SingleEnchant && HandSpell.SpellType != SpellCard.SpellTypes.MultiEnchant))
-            {
-                return 0;
-            }
-
-            ManualSkill Spell = HandSpell.ListSpell[0];
-            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            if (!Spell.Target.PreviewForAI(Spell))
-            {
-                return 0;
-            }
-
-            return GetTargetSpellScore(Spell, HandSpellContext, SpellCost, GetExpectedDiscardCost(HandSpell), out BestSpellContext);
         }
 
         public SpellActivationContext GetTerritoryAbilitySpellContextForAI(TerrainSorcererStreet SourceTerritory, out long BestAbilityValue)
@@ -439,14 +493,17 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             long TotalDiscardValue = 0;
+            int DiscardChoiceCount = 0;
             foreach (Card HandCard in SpellUser.ListCardInHand)
             {
                 if (HandCard != HandSpell)
                 {
                     TotalDiscardValue += HandCard.MagicCost;
+                    DiscardChoiceCount++;
                 }
             }
-            return TotalDiscardValue * HandSpell.DiscardCost / (SpellUser.ListCardInHand.Count - 1);
+
+            return TotalDiscardValue * HandSpell.DiscardCost / Math.Max(1, DiscardChoiceCount);
         }
 
     }

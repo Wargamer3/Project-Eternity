@@ -44,6 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             PreviousCamera = Map.Camera3DOverride;
             MoveStep = MoveSteps.PanToSource;
             StartCameraPan(SourceTerritory);
+            Map.FatigueActingCreature(MovingCreature);
         }
 
         public override void DoUpdate(GameTime gameTime)

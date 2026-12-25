@@ -14,6 +14,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The hits of the earlier Strikes of the spell, whose damage is combined with that of this one against the defenses of a creature they struck. Null for a Strike whose
         // damage counts on its own.
         public readonly List<StrikeContext> ListCombinedHit;
+        // The Strike the spell made before this one. Null for the first.
+        public StrikeContext PreviousStrike;
         // The precision damage counts for one of the combined hits alone.
         private readonly bool AddsPrecisionOnce;
         // The spell attack modifier of the cast, and the spellcasting attribute of its source, for a Strike rolled as a spell attack.
@@ -43,6 +45,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // True when the attack roll already used good fortune, which nothing rerolls then.
+        public bool UsesFortune()
+        {
+            return Group != null && Group.Rules.UsesFortune;
+        }
+
         // True when the precision damage was dealt to the creature by an earlier hit its damage is combined with.
         public bool HasAddedPrecision(PlayerCharacter StruckCreature)
         {
@@ -53,7 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             foreach (StrikeContext CombinedHit in ListCombinedHit)
             {
-                if (CombinedHit.Target == StruckCreature && CombinedHit.Roll.PrecisionDiceCount > 0)
+                if (CombinedHit.Target == StruckCreature && CombinedHit.Roll.GetPrecisionDice().Count > 0)
                 {
                     return true;
                 }

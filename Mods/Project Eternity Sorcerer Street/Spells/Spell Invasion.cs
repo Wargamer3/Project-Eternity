@@ -98,6 +98,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     if (SurvivingInvader != Invader)
                     {
                         SurvivingInvader.ClearEnchant();
+                        SurvivingInvader.IsFatigued = Invader.IsFatigued;
                     }
                     Map.PlaceSpellCreature(Destination, Owner, SurvivingInvader);
                     Map.ActivateCreatureMoved(Source, Destination);

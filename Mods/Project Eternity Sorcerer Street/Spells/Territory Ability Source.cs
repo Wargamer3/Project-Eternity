@@ -60,6 +60,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             CreatureOwner.Gold -= CastingCost;
             Map.PendingTerritoryAbility = null;
+            Map.FatigueActingCreature(AbilityCreature);
         }
 
         public override void FinishCast(SorcererStreetMap Map)

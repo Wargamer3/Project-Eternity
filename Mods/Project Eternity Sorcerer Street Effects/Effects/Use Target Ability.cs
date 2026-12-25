@@ -19,7 +19,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             private readonly CreatureCard AbilityCreature;
 
             public BorrowedAbilityCast(SorcererStreetBattleParams Params, Player SpellUser, TerrainSorcererStreet AbilityTerritory)
-                : base(Params.Map, SpellUser, "Use this ability", 1)
+                : base(Params.Map, SpellUser, null, "Use this ability", 1)
             {
                 this.Params = Params;
                 this.SpellUser = SpellUser;

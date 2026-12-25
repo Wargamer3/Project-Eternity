@@ -17,8 +17,7 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
         /// The files of the chapters, from the first.
         /// </summary>
         private readonly List<DarkCloud2ShopFile> ListFile;
-        private readonly string NamePath;
-        private readonly MenuMessageFile Names;
+        private readonly EditedMessageFile Names;
 
         public DarkCloud2ShopList(List<string> ListLoadError)
         {
@@ -30,22 +29,20 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
                 ListFile.Add(new DarkCloud2ShopFile(C, ListLoadError));
             }
 
-            NamePath = BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.ShopNameFile;
-            Names = DarkCloud2MessageFiles.Load(NamePath, ListLoadError);
-            MessageGlyphTable Glyphs = new MessageGlyphTable(ListLoadError);
+            Names = new EditedMessageFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.ShopNameFile, ListLoadError);
             foreach (int ShopNumber in ListFile[0].DicItemByShop.Keys)
             {
                 // Donny's rewards are not from the list of his shop.
                 if (ShopNumber != DonnyPrizes.ShopNumber)
                 {
-                    ListShop.Add(CreateShop(ShopNumber, Glyphs));
+                    ListShop.Add(CreateShop(ShopNumber));
                 }
             }
 
             ReadPrices();
         }
 
-        private DarkCloud2ShopEntry CreateShop(int ShopNumber, MessageGlyphTable Glyphs)
+        private DarkCloud2ShopEntry CreateShop(int ShopNumber)
         {
             DarkCloud2ChapterLines Goods = new DarkCloud2ChapterLines();
             for (int F = 0; F < ListFile.Count; ++F)
@@ -63,7 +60,7 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
                 Goods.AddChapter(DarkCloud2ShopFile.FirstChapter + F, ListLine);
             }
 
-            DarkCloud2ShopEntry NewShop = new DarkCloud2ShopEntry(ShopNumber, Names, Glyphs);
+            DarkCloud2ShopEntry NewShop = new DarkCloud2ShopEntry(ShopNumber, Names);
             foreach (DarkCloud2ChapterRange ActiveRange in Goods.ListRange)
             {
                 NewShop.ListGood.Add(new DarkCloud2ShopGood(ActiveRange.ArrayValue[0], ActiveRange.FirstChapter, ActiveRange.LastChapter));
@@ -104,7 +101,7 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
                 ListFile[F].Save();
             }
 
-            Names.Save(NamePath);
+            Names.Save();
         }
 
         private void WriteChapter(DarkCloud2ShopFile ChapterFile, int Chapter)

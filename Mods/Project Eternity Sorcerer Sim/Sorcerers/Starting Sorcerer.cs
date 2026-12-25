@@ -15,11 +15,13 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
     {
         private const string FolderPath = "Content/Sorcerer Sim/Starting Sorcerers";
         private const string FileExtension = ".ini";
+        // Life Sim looks for a character from the folder of its own characters. The bodies of this game stay in its own content.
+        private const string BodiesPathFromCharacters = "../../Sorcerer Sim/Characters/";
         private const string SorcererHeader = "Sorcerer";
         private const string CardsHeader = "Cards";
 
         public readonly string Name;
-        // A character of Content/Life Sim/Characters.
+        // A character of Content/Sorcerer Sim/Characters, relative to Content/Life Sim/Characters.
         public readonly string BodyTemplate;
         // A character of Content/Sorcerer Street/Characters.
         public readonly string PiecePath;
@@ -31,7 +33,7 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         {
             this.Name = Name;
             IniStart = IniFile.ReadFromFile(FolderPath + "/" + Name + FileExtension);
-            BodyTemplate = IniStart.ReadField(SorcererHeader, "Body");
+            BodyTemplate = BodiesPathFromCharacters + IniStart.ReadField(SorcererHeader, "Body");
             PiecePath = IniStart.ReadField(SorcererHeader, "Piece");
             WorldName = IniStart.ReadField(SorcererHeader, "World");
         }

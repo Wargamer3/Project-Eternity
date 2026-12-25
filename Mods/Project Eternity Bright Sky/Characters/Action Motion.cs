@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
@@ -108,6 +109,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return NoMotion;
         }
 
+        public int MotionCount
+        {
+            get
+            {
+                return Math.Min(ListMotion.Count, ListMotionName.Count);
+            }
+        }
+
+        public string GetMotionName(int Motion)
+        {
+            return ListMotionName[Motion];
+        }
+
         public MonsterMotion GetMotion(int Motion)
         {
             return ListMotion[Motion];
@@ -203,6 +217,21 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private float GetKeyStep(int Motion)
         {
             return ListMotion[Motion].Speed * StepScale;
+        }
+
+        /// <summary>
+        /// The pose a scene of the scene editor gives: a motion on one of its frames, coming in over another one, NoMotion for none.
+        /// </summary>
+        public void SetPose(int FromMotion, float FromFrame, int Motion, float MotionFrame, float Weight)
+        {
+            NowMotion = Motion;
+            NextMotion = Motion;
+            PosedMotion = Motion;
+            PoseFromMotion = FromMotion;
+            PoseFromFrame = FromFrame;
+            Frame = MotionFrame;
+            PoseFrame = MotionFrame;
+            PoseWeight = Weight;
         }
 
         /// <summary>

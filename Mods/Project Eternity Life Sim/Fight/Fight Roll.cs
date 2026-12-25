@@ -57,8 +57,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // A creature's skill check against one opponent: a spell that marks that opponent can give it a bonus.
         public static StrikeDegree RollSkillCheckAgainst(PlayerCharacter Creature, PlayerCharacter Opponent, string SkillName, int Natural, int Bonus, int Penalty, int DC)
         {
+            return RollSkillCheckAgainst(Creature, Opponent, SkillName, Natural, Bonus, Penalty, DC, string.Empty);
+        }
+
+        // ActionName: the action the check is for, as Trip, which a feat can answer.
+        public static StrikeDegree RollSkillCheckAgainst(PlayerCharacter Creature, PlayerCharacter Opponent, string SkillName, int Natural, int Bonus, int Penalty, int DC, string ActionName)
+        {
             int MarkedBonus = Bonus + Creature.ActiveSpells.GetExtraSkillBonusAgainst(SkillName, Opponent);
-            return FightRoll.RollCheck(Creature, CheckEvent.CheckKinds.Skill, SkillName, Natural, MarkedBonus, Penalty, DC);
+            Creature.Combat.AsksAfterFailedCheck = false;
+            StrikeDegree Degree = FightRoll.RollCheck(Creature, CheckEvent.CheckKinds.Skill, SkillName, Natural, MarkedBonus, Penalty, DC, ActionName);
+            if (Degree == StrikeDegree.Success && Creature.Combat.ImprovesCheckSuccess)
+            {
+                Degree = StrikeDegree.CriticalSuccess;
+            }
+
+            Creature.Combat.LastCheckDegree = Degree;
+            if (Degree < StrikeDegree.Success && Creature.Combat.AsksAfterFailedCheck)
+            {
+                Creature.Combat.OfferFreeAction(new FreeActionOffer(Creature.Combat.AskingCapabilityPath, Opponent));
+            }
+
+            return Degree;
         }
 
         // The creatures are asked about the result of a check rolled against several DCs, its worst degree (FightRoll.OfferCheckResult).
@@ -151,7 +170,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    internal static class FightRoll
+    public static class FightRoll
     {
         // The flat check DC that ends persistent damage.
         private const int PersistentCheckDifficulty = 15;
@@ -277,7 +296,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         // True when the degree is one When names: Always, Hit, Success, Failure (with a critical failure), FailureOnly, CriticalFailure, Critical, NotCriticalFailure,
         // or several of them separated by |, as Success|Failure for every degree but a critical success.
-        internal static bool ConditionMatches(string When, StrikeDegree Degree)
+        public static bool ConditionMatches(string When, StrikeDegree Degree)
         {
             if (When.Contains("|"))
             {
@@ -1205,6 +1224,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public static StrikeDegree RollCheck(PlayerCharacter Creature, CheckEvent.CheckKinds Kind, string SkillName, int Natural, int Bonus, int Penalty, int DC)
         {
+            return RollCheck(Creature, Kind, SkillName, Natural, Bonus, Penalty, DC, string.Empty);
+        }
+
+        // ActionName: the action the check is for when it is one against a creature, as Trip (CheckEvent).
+        public static StrikeDegree RollCheck(PlayerCharacter Creature, CheckEvent.CheckKinds Kind, string SkillName, int Natural, int Bonus, int Penalty, int DC, string ActionName)
+        {
             string RollName = CheckEvent.GetRollName(Kind, SkillName);
             bool HasMisfortune = EndMisfortuneConditions(Creature, RollName);
             bool HasFortune = Creature.ActiveSpells.UseRollFortune(RollName, HasMisfortune);
@@ -1224,7 +1249,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             // A failed check without a fortune can be rolled again by a reaction of the creature.
             if (Reroll == null && !HasMisfortune && !HasFortune)
             {
-                DefensiveRollChoice OwnReroll = RerollFailedCheck(new CheckEvent(Creature, Kind, SkillName, Degree), KeptNatural);
+                DefensiveRollChoice OwnReroll = RerollFailedCheck(new CheckEvent(Creature, Kind, SkillName, Degree, ActionName), KeptNatural);
                 if (OwnReroll != null)
                 {
                     KeptNatural = OwnReroll.SelectedNatural;
@@ -1247,7 +1272,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            OfferCheckResult(new CheckEvent(Creature, Kind, SkillName, Degree));
+            OfferCheckResult(new CheckEvent(Creature, Kind, SkillName, Degree, ActionName));
             return Degree;
         }
 

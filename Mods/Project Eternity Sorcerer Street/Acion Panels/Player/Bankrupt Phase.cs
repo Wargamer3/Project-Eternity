@@ -56,7 +56,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void StartCastleReturn()
         {
             CastleReturnStarted = true;
-            TerrainSorcererStreet Castle = CastleTerrain.FindStartingCastle(Map);
+            TerrainSorcererStreet Castle = CastleTerrain.FindStartingTerrain(Map);
             Vector3 CastlePosition = Map.GetFinalPosition(Castle.WorldPosition + new Vector3(Map.TileSize.X / 2, Map.TileSize.Y / 2, 0));
             if (Map.Content != null && !Map.IsServer && !Map.IsOnlineClient && Map.OnlineServer == null)
             {

@@ -44,9 +44,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         public void Draw(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 2160f;
-            int DrawX = 90;
-            int DrawY = 26;
-            g.Draw(sprTitleHighlight, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
+            g.Draw(sprTitleHighlight, new Vector2(180, 52) * Ratio, null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
 
             Color ColorBackground = Color.FromNonPremultiplied(243, 243, 243, 255);
             Color ColorLine = Color.FromNonPremultiplied(233, 233, 233, 255);

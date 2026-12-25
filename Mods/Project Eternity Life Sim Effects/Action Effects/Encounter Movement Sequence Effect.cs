@@ -44,6 +44,26 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override void ActivateAutomatedAction()
         {
+            CharacterCapability Capability = Params.ActivationContext.ActivatedAction;
+            EncounterManeuverAI.QueueAIManeuver(Params, CreateAIManeuver(Capability), Capability.ActionCost);
+        }
+
+        // The AI stands up, then Strides. No preview value describes the other pairs of movements.
+        public override bool PreviewForAI()
+        {
+            PlayerCharacter Mover = Params.Owner;
+            if (CreateAIManeuver(Params.ActivationContext.ActivatedAction).CanUse(Mover))
+            {
+                Params.AIActionPreview.StandsUp = true;
+                Params.AIActionPreview.ExpectedMoveUnits = PracticeMath.StrideUnits(Mover);
+            }
+
+            return true;
+        }
+
+        private StandAndStrideManeuver CreateAIManeuver(CharacterCapability Capability)
+        {
+            return new StandAndStrideManeuver(Capability.Name, Capability.RelativePath, _OncePerRound);
         }
 
         public override void OnEquip()

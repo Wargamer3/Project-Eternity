@@ -33,7 +33,7 @@ cbuffer Finish
     float4 GlowSettings;
     // Where the edges begin, their curve and how dark they get.
     float4 EdgeSettings;
-    // How much brighter the picture is before its glow, then what the picture is multiplied by after it, and what is added.
+    // How much brighter the picture is before its glow, then what the picture is multiplied by after it, what is added, and how much of its colours goes away.
     float4 PictureSettings;
 };
 
@@ -148,6 +148,7 @@ float4 GetFinished(float3 Color, FinishPixel Input)
     Glow += tex2D(Glow3Sampler, Input.Uv).rgb + tex2D(Glow4Sampler, Input.Uv).rgb + tex2D(Glow5Sampler, Input.Uv).rgb;
     Glow = saturate(Glow * GlowSettings.z);
     Color = Color + Glow - Color * Glow;
+    Color += (dot(Color, float3(0.299, 0.587, 0.114)) - Color) * PictureSettings.w;
     Color = saturate(Color * PictureSettings.y + PictureSettings.z);
 
     // The picture of the colours has one pixel for each of the 256 values of a channel.

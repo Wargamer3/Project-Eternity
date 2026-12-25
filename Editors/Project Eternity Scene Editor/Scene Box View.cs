@@ -293,7 +293,7 @@ namespace ProjectEternity.Editors.SceneEditor
                     continue;
                 }
 
-                CinematicScene QuestionTimeline = ShownPath.GetTimeline(ShownPath.GetQuestion(Heading.Answer));
+                CinematicScene QuestionTimeline = ShownPath.GetAskingTimeline(Heading.Answer);
                 foreach (SceneBoxPlace QuestionPlace in BoxLayout.ListPlace)
                 {
                     if (QuestionPlace.Box != null && QuestionPlace.Box.Timeline == QuestionTimeline)
@@ -356,6 +356,14 @@ namespace ProjectEternity.Editors.SceneEditor
             else if (Place.AnswerCount > 1)
             {
                 Note = Place.AnswerCount + " answers";
+            }
+            else if (Place.ButtonCount == 1)
+            {
+                Note = "1 button";
+            }
+            else if (Place.ButtonCount > 1)
+            {
+                Note = Place.ButtonCount + " buttons";
             }
             else if (Place.ListRunningCue.Count > 0)
             {
@@ -627,7 +635,7 @@ namespace ProjectEternity.Editors.SceneEditor
             DropsAfter = DropPlace.Answer != null || (DropPlace.Box != null && Location.X > DropPlace.Bounds.X + DropPlace.Bounds.Width / 2);
             foreach (SceneAnswer HoldingAnswer in ShownPath.GetAnswersTo(DropPlace.Holder))
             {
-                if (ShownPath.GetTimeline(ShownPath.GetQuestion(HoldingAnswer)) == _SelectedBox.Timeline)
+                if (ShownPath.GetAskingTimeline(HoldingAnswer) == _SelectedBox.Timeline)
                 {
                     DropPlace = null;
                     break;

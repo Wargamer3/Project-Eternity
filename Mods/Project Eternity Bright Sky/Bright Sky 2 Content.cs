@@ -17,6 +17,11 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const string WeaponsPath = "Content/Bright Sky 2/Weapons/";
 
         /// <summary>
+        /// The special powers of the weapons and the attachments.
+        /// </summary>
+        public const string WeaponEffectsPath = "Content/Bright Sky 2/Weapon Effects/";
+
+        /// <summary>
         /// Monster files (.bsm), one to each row of base_monster_define, named after the monster's number (000.bsm for the Sewer Rat).
         /// </summary>
         public const string MonstersPath = "Content/Bright Sky 2/Monsters/";
@@ -327,7 +332,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const string WoodDoorMotionEnd = "d02gkey.chr";
 
         /// <summary>
-        /// GetItemFilePath: the folders of the items' own models, and what follows a weapon's name (wep_t/wm001_item.chr).
+        /// GetItemFilePath: the folders of the items' own models, and what follows a weapon's name (wep_t/wm001_item.chr); an arm or legs of the ridepod
+        /// are among the weapons' under their own name.
         /// </summary>
         public const string ItemModelFolder = "item/";
         public const string WeaponItemModelFolder = "wep_t/";
@@ -1012,6 +1018,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Folder = WeaponItemModelFolder;
                 FileStart = Info.FileName + WeaponItemSuffix + ".chr__";
+            }
+            else if (Info.Type == DarkCloud2ItemInfo.TypeRidepodArm || Info.Type == DarkCloud2ItemInfo.TypeRidepodLeg)
+            {
+                Folder = WeaponItemModelFolder;
             }
 
             if (Info.FileName == string.Empty || !Directory.Exists(ModelsPath + Folder))

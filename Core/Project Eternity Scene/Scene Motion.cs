@@ -328,6 +328,132 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
+        /// The attachments of the scene and of its pages at their story frames, in the order they start.
+        /// </summary>
+        public List<SceneAttachment> GetOrderedAttachments()
+        {
+            List<SceneAttachment> ListOrderedAttachment = new List<SceneAttachment>();
+            foreach (SceneAttachment StageAttachment in Scene.ListAttachment)
+            {
+                InsertAttachment(ListOrderedAttachment, StageAttachment.CopyTo(StageAttachment.Frame + GetStoryOffset(StageAttachment.Frame)));
+            }
+
+            foreach (SceneMotionSegment Segment in ListSegment)
+            {
+                if (Segment.Page != null)
+                {
+                    foreach (SceneAttachment PageAttachment in Segment.Timeline.ListAttachment)
+                    {
+                        InsertAttachment(ListOrderedAttachment, PageAttachment.CopyTo(PageAttachment.Frame + Segment.StoryStart));
+                    }
+                }
+            }
+
+            return ListOrderedAttachment;
+        }
+
+        /// <summary>
+        /// The faces of the scene and of its pages at their story frames, in the order they start. Those on the same frame keep their order.
+        /// </summary>
+        public List<SceneFace> GetOrderedFaces()
+        {
+            List<SceneFace> ListOrderedFace = new List<SceneFace>();
+            foreach (SceneFace StageFace in Scene.ListFace)
+            {
+                InsertFace(ListOrderedFace, StageFace.CopyTo(StageFace.Frame + GetStoryOffset(StageFace.Frame)));
+            }
+
+            foreach (SceneMotionSegment Segment in ListSegment)
+            {
+                if (Segment.Page != null)
+                {
+                    foreach (SceneFace PageFace in Segment.Timeline.ListFace)
+                    {
+                        InsertFace(ListOrderedFace, PageFace.CopyTo(PageFace.Frame + Segment.StoryStart));
+                    }
+                }
+            }
+
+            return ListOrderedFace;
+        }
+
+        private static void InsertFace(List<SceneFace> ListOrderedFace, SceneFace NextFace)
+        {
+            int FaceIndex = ListOrderedFace.Count;
+            while (FaceIndex > 0 && ListOrderedFace[FaceIndex - 1].Frame > NextFace.Frame)
+            {
+                FaceIndex--;
+            }
+
+            ListOrderedFace.Insert(FaceIndex, NextFace);
+        }
+
+        /// <summary>
+        /// The speeches of the scene and of its pages at their story frames, in the order they start. Those on the same frame keep their order.
+        /// </summary>
+        public List<SceneSpeech> GetOrderedSpeeches()
+        {
+            List<SceneSpeech> ListOrderedSpeech = new List<SceneSpeech>();
+            foreach (SceneSpeech StageSpeech in Scene.ListSpeech)
+            {
+                InsertSpeech(ListOrderedSpeech, StageSpeech.CopyTo(StageSpeech.Frame + GetStoryOffset(StageSpeech.Frame)));
+            }
+
+            foreach (SceneMotionSegment Segment in ListSegment)
+            {
+                if (Segment.Page != null)
+                {
+                    foreach (SceneSpeech PageSpeech in Segment.Timeline.ListSpeech)
+                    {
+                        InsertSpeech(ListOrderedSpeech, PageSpeech.CopyTo(PageSpeech.Frame + Segment.StoryStart));
+                    }
+                }
+            }
+
+            return ListOrderedSpeech;
+        }
+
+        private static void InsertSpeech(List<SceneSpeech> ListOrderedSpeech, SceneSpeech NextSpeech)
+        {
+            int SpeechIndex = ListOrderedSpeech.Count;
+            while (SpeechIndex > 0 && ListOrderedSpeech[SpeechIndex - 1].Frame > NextSpeech.Frame)
+            {
+                SpeechIndex--;
+            }
+
+            ListOrderedSpeech.Insert(SpeechIndex, NextSpeech);
+        }
+
+        /// <summary>
+        /// The attachment in effect for an object at that moment; null when its placement still says who holds it.
+        /// </summary>
+        public SceneAttachment GetAttachment(string ObjectName, float StoryFrame)
+        {
+            SceneAttachment ActiveAttachment = null;
+            foreach (SceneAttachment StoryAttachment in GetOrderedAttachments())
+            {
+                if (StoryAttachment.ObjectName == ObjectName && StoryAttachment.Frame <= StoryFrame)
+                {
+                    ActiveAttachment = StoryAttachment;
+                }
+            }
+
+            return ActiveAttachment;
+        }
+
+        // Those on the same frame keep their order: the last one holds the object, as the last key on a frame places it.
+        private static void InsertAttachment(List<SceneAttachment> ListOrderedAttachment, SceneAttachment NextAttachment)
+        {
+            int AttachmentIndex = ListOrderedAttachment.Count;
+            while (AttachmentIndex > 0 && ListOrderedAttachment[AttachmentIndex - 1].Frame > NextAttachment.Frame)
+            {
+                AttachmentIndex--;
+            }
+
+            ListOrderedAttachment.Insert(AttachmentIndex, NextAttachment);
+        }
+
+        /// <summary>
         /// The color cues of the scene and of its pages at their story frames, in the order they start.
         /// </summary>
         public List<SceneColorGrade> GetOrderedColorGrades()
@@ -442,12 +568,26 @@ namespace ProjectEternity.Core.Scene
 
         public SceneCameraCut GetCameraCut(float StoryFrame)
         {
+            return GetCameraCut(StoryFrame, out int CutStoryFrame);
+        }
+
+        /// <summary>
+        /// The camera change in effect, and the story frame it came on.
+        /// </summary>
+        public SceneCameraCut GetCameraCut(float StoryFrame, out int CutStoryFrame)
+        {
+            CutStoryFrame = 0;
             int SegmentIndex = GetSegmentIndex(StoryFrame);
             SceneCameraCut ActiveCut = ListSegment[SegmentIndex].Timeline.GetCameraCut(GetSegmentFrame(SegmentIndex, StoryFrame));
             while (ActiveCut == null && SegmentIndex > 0)
             {
                 SegmentIndex--;
                 ActiveCut = ListSegment[SegmentIndex].Timeline.GetCameraCut(GetSegmentFrame(SegmentIndex, StoryFrame));
+            }
+
+            if (ActiveCut != null)
+            {
+                CutStoryFrame = ListSegment[SegmentIndex].StoryStart + ActiveCut.Frame - ListSegment[SegmentIndex].TimelineFrame;
             }
 
             return ActiveCut;

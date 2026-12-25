@@ -87,12 +87,14 @@ namespace ProjectEternity.Editors.SceneEditor
             CinematicScene NextTimeline = NextPart.Timeline;
             int NextFrame = NextPart.GetTimelineFrame(RouteFrame);
             SceneDialogue Dialogue = Entry as SceneDialogue;
+            bool HasAnswers = Entry is SceneButtonPrompt || (Dialogue != null && Dialogue.ListAnswer.Count > 0);
             int AddedFrames = RouteFrame - GetFrame(Entry);
-            if (Dialogue != null && Dialogue.ListAnswer.Count > 0 && AddedFrames > 0)
+            if (HasAnswers && AddedFrames > 0)
             {
                 // What follows a question moves with it: it can't go into its own answers.
-                NextFrame = ShownPath.GetHolderFrame(Dialogue) + AddedFrames;
-                NextTimeline = SceneShownPath.GetBoxOnFrame(ShownPath.GetHolder(ShownPath.GetTimeline(Dialogue)), ref NextFrame).Timeline;
+                CinematicScene AskingTimeline = GetTimeline(Entry);
+                NextFrame = ShownPath.GetHolderFrame(AskingTimeline, base.GetFrame(Entry)) + AddedFrames;
+                NextTimeline = SceneShownPath.GetBoxOnFrame(ShownPath.GetHolder(AskingTimeline), ref NextFrame).Timeline;
             }
 
             RouteEntries.MoveTo(ListIndex, Entry, NextTimeline);

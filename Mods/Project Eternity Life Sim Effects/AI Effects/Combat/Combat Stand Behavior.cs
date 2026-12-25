@@ -34,21 +34,52 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return ListSteps;
             }
 
+            // One that also moves is worth it when what it would attack is out of its reach.
+            PlayerCharacter AITarget = GetAITarget();
+            bool NeedsToMove = AITarget != null && !IsInStrikeRange(AITarget);
+            CharacterCapability StandCapability = null;
+            float LongestMoveUnits = -1f;
             foreach (CharacterCapability EncounterCapability in Encounter.GetCapabilitiesInEncounter(Owner))
             {
                 EncounterCapability.Init(Params);
-                bool StandsUp = GetAIPreview(EncounterCapability, Owner).StandsUp;
-                foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
+                AIActionPreview StandPreview = GetAIPreview(EncounterCapability, Owner);
+                if (!StandPreview.StandsUp || !CanActivate(EncounterCapability))
                 {
-                    if (StandsUp && ActiveEffect.CanActivate(EncounterCapability))
-                    {
-                        ListSteps.Add(new CombatCapabilityStep(Owner, Encounter, EncounterCapability, null, null));
-                        return ListSteps;
-                    }
+                    continue;
+                }
+
+                float MoveUnits = StandPreview.ExpectedMoveUnits;
+                if (!NeedsToMove)
+                {
+                    MoveUnits = -MoveUnits;
+                }
+
+                if (StandCapability == null || MoveUnits > LongestMoveUnits)
+                {
+                    StandCapability = EncounterCapability;
+                    LongestMoveUnits = MoveUnits;
                 }
             }
 
+            if (StandCapability != null)
+            {
+                ListSteps.Add(new CombatCapabilityStep(Owner, Encounter, StandCapability, null, null));
+            }
+
             return ListSteps;
+        }
+
+        private static bool CanActivate(CharacterCapability EncounterCapability)
+        {
+            foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
+            {
+                if (ActiveEffect.CanActivate(EncounterCapability))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

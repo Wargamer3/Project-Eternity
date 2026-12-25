@@ -26,6 +26,12 @@ namespace ProjectEternity.Editors.SceneEditor
             foreach (SceneRoutePart BoxPart in Route.GetRouteParts())
             {
                 SceneBox StartedBox = ShownPath.GetBox(BoxPart.Timeline);
+                if (DicStartByBox.ContainsKey(StartedBox))
+                {
+                    // It goes on after an answer given in the middle of it.
+                    continue;
+                }
+
                 int BoxStart = BoxPart.Frame + Motion.GetStoryOffset(BoxPart.Frame);
                 Dictionary<string, Dictionary<string, SceneTrackStart>> DicStart = ReadStarts(BoxPart.Timeline, BoxStart);
                 DicStartByBox.Add(StartedBox, DicStart);

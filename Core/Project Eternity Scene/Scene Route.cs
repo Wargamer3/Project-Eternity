@@ -60,6 +60,7 @@ namespace ProjectEternity.Core.Scene
             Dictionary<CinematicScene, CinematicScene> DicHolderByTimeline = new Dictionary<CinematicScene, CinematicScene>();
             Dictionary<CinematicScene, SceneAnswer> DicAnswerByTimeline = new Dictionary<CinematicScene, SceneAnswer>();
             Dictionary<SceneAnswer, SceneDialogue> DicDialogueByAnswer = new Dictionary<SceneAnswer, SceneDialogue>();
+            Dictionary<SceneAnswer, SceneButtonPrompt> DicPromptByAnswer = new Dictionary<SceneAnswer, SceneButtonPrompt>();
             foreach (CinematicScene HoldingTimeline in Scene.GetAllTimelines())
             {
                 foreach (SceneBox HeldBox in HoldingTimeline.ListBox)
@@ -74,6 +75,16 @@ namespace ProjectEternity.Core.Scene
                         DicHolderByTimeline.Add(DialogueAnswer.Timeline, HoldingTimeline);
                         DicAnswerByTimeline.Add(DialogueAnswer.Timeline, DialogueAnswer);
                         DicDialogueByAnswer.Add(DialogueAnswer, AskingDialogue);
+                    }
+                }
+
+                foreach (SceneButtonPrompt Prompt in HoldingTimeline.ListButtonPrompt)
+                {
+                    foreach (SceneAnswer PromptAnswer in Prompt.ListAnswer)
+                    {
+                        DicHolderByTimeline.Add(PromptAnswer.Timeline, HoldingTimeline);
+                        DicAnswerByTimeline.Add(PromptAnswer.Timeline, PromptAnswer);
+                        DicPromptByAnswer.Add(PromptAnswer, Prompt);
                     }
                 }
             }
@@ -94,68 +105,74 @@ namespace ProjectEternity.Core.Scene
             CinematicScene Route = CreateJoinedScene(Scene);
             foreach (SceneAnswer GivenAnswer in ListAnswer)
             {
-                SceneDialogue AskingDialogue = DicDialogueByAnswer[GivenAnswer];
-                int ChoiceFrame = Route.GetRouteFrame(DicHolderByTimeline[GivenAnswer.Timeline], AskingDialogue.Frame);
-                Route = CreateAnsweredScene(Route, AskingDialogue.CopyTo(ChoiceFrame), GivenAnswer, GivenAnswer);
+                CinematicScene HoldingTimeline = DicHolderByTimeline[GivenAnswer.Timeline];
+                SceneChoice RouteChoice;
+                SceneButtonPrompt AskingPrompt;
+                if (DicPromptByAnswer.TryGetValue(GivenAnswer, out AskingPrompt))
+                {
+                    RouteChoice = Route.GetPromptChoice(AskingPrompt.CopyTo(Route.GetRouteFrame(HoldingTimeline, AskingPrompt.Frame), AskingPrompt.Duration));
+                }
+                else
+                {
+                    SceneDialogue AskingDialogue = DicDialogueByAnswer[GivenAnswer];
+                    RouteChoice = new SceneChoice(AskingDialogue.CopyTo(Route.GetRouteFrame(HoldingTimeline, AskingDialogue.Frame)));
+                }
+
+                Route = CreateAnsweredScene(Route, RouteChoice, RouteChoice.Frame, GivenAnswer, GivenAnswer);
             }
 
             return Route;
         }
 
         /// <summary>
-        /// The scene played through the shown answers of the dialogues before that frame, and through those it takes by itself. It fills the first list with them;
+        /// The scene played through the shown answers of the choices before that frame, and through those it takes by itself. It fills the first list with them;
         /// the second one holds the names of the answers remembered from the scenes played before.
-        /// A dialogue without either goes on with the scene.
+        /// A choice without either goes on with the scene.
         /// </summary>
         public static CinematicScene CreateShownScene(CinematicScene Scene, HashSet<SceneAnswer> SetShownAnswer, SceneAnswer OpenAnswer, int LastFrame,
             List<SceneGivenAnswer> ListGivenAnswer, List<string> ListRememberedAnswer)
         {
             ListGivenAnswer.Clear();
             CinematicScene Route = Scene;
-            SceneDialogue AskingDialogue = Route.GetNextChoice(0);
-            while (AskingDialogue != null && AskingDialogue.Frame < LastFrame)
+            SceneChoice ShownChoice = Route.GetNextChoice(0);
+            while (ShownChoice != null && ShownChoice.Frame < LastFrame)
             {
-                SceneAnswer ShownAnswer = GetShownAnswer(AskingDialogue, SetShownAnswer, ListGivenAnswer, ListRememberedAnswer);
+                SceneAnswer ShownAnswer = GetShownAnswer(ShownChoice, SetShownAnswer, ListGivenAnswer, ListRememberedAnswer);
                 if (ShownAnswer != null)
                 {
-                    ListGivenAnswer.Add(new SceneGivenAnswer(ShownAnswer, AskingDialogue.Frame));
-                    Route = CreateAnsweredScene(Route, AskingDialogue, ShownAnswer, OpenAnswer);
+                    ListGivenAnswer.Add(new SceneGivenAnswer(ShownAnswer, ShownChoice.Frame));
+                    Route = CreateAnsweredScene(Route, ShownChoice, ShownChoice.Frame, ShownAnswer, OpenAnswer);
                 }
 
-                AskingDialogue = Route.GetNextChoice(AskingDialogue.Frame + 1);
+                ShownChoice = Route.GetChoiceAfter(ShownChoice);
             }
 
             return Route;
         }
 
         /// <summary>
-        /// The answer a dialogue is shown through, even one the player couldn't give there; without one, the answer the scene takes by itself, or null.
+        /// The answer a choice is shown through, even one the player couldn't give there; without one, the answer the scene takes by itself, or null.
         /// </summary>
-        private static SceneAnswer GetShownAnswer(SceneDialogue AskingDialogue, HashSet<SceneAnswer> SetShownAnswer, List<SceneGivenAnswer> ListGivenAnswer,
+        private static SceneAnswer GetShownAnswer(SceneChoice ShownChoice, HashSet<SceneAnswer> SetShownAnswer, List<SceneGivenAnswer> ListGivenAnswer,
             List<string> ListRememberedAnswer)
         {
-            foreach (SceneAnswer DialogueAnswer in AskingDialogue.ListAnswer)
+            foreach (SceneAnswer ChoiceAnswer in ShownChoice.ListAnswer)
             {
-                if (SetShownAnswer.Contains(DialogueAnswer))
+                if (SetShownAnswer.Contains(ChoiceAnswer))
                 {
-                    return DialogueAnswer;
+                    return ChoiceAnswer;
                 }
             }
 
-            List<SceneAnswer> ListOfferedAnswer = AskingDialogue.GetOfferedAnswers(ListGivenAnswer, ListRememberedAnswer);
-            if (ListOfferedAnswer.Count > 0 && ListOfferedAnswer[0].Automatic)
-            {
-                return ListOfferedAnswer[0];
-            }
-
-            return null;
+            return ShownChoice.GetAutomaticAnswer(ListGivenAnswer, ListRememberedAnswer);
         }
 
         /// <summary>
         /// The scene once that answer is chosen. An answer that shows nothing and goes on with the scene leaves it as it is, unless it is the one an editor has open:
         /// that one takes its whole length, to be filled. A game has none open. The boxes of the scene are already joined; those of the answer are joined here.
         /// </summary>
-        public static CinematicScene CreateAnsweredScene(CinematicScene Scene, SceneDialogue AskingDialogue, SceneAnswer Answer, SceneAnswer OpenAnswer)
+        /// <param name="ChoiceFrame">Frame the answer is given on: that of the choice, or a sooner one. What the timeline of the scene had between the two isn't played then.</param>
+        public static CinematicScene CreateAnsweredScene(CinematicScene Scene, SceneChoice AnsweredChoice, int ChoiceFrame, SceneAnswer Answer, SceneAnswer OpenAnswer)
         {
             int AnswerLength = Answer.GetLength();
             if (Answer == OpenAnswer)
@@ -164,18 +181,21 @@ namespace ProjectEternity.Core.Scene
             }
 
             bool SceneContinues = Answer.Destination == SceneAnswer.Destinations.ContinueScene;
-            if (AnswerLength == 0 && SceneContinues)
+            if (AnswerLength == 0 && SceneContinues && ChoiceFrame == AnsweredChoice.Frame)
             {
                 return Scene;
             }
 
-            int ChoiceFrame = AskingDialogue.Frame;
+            // The frame the scene goes on from, and how much later than in the scene itself.
+            int LastLeftFrame = GetLastLeftFrame(Scene, ChoiceFrame, AnsweredChoice.Frame);
+            int ResumedFrame = ChoiceFrame + 1 + AnswerLength;
+            int FrameOffset = ResumedFrame - (LastLeftFrame + 1);
             CinematicScene AnswerScene = CreateJoinedScene(Answer.Timeline);
             CinematicScene Route = CreateRoute(Scene);
-            Route.FrameCount = ChoiceFrame + 1 + AnswerLength;
+            Route.FrameCount = ResumedFrame;
             if (SceneContinues)
             {
-                Route.FrameCount = Scene.FrameCount + AnswerLength;
+                Route.FrameCount = Scene.FrameCount + FrameOffset;
                 Route.NextScene = Scene.NextScene;
             }
             else if (Answer.Destination == SceneAnswer.Destinations.AnotherScene)
@@ -183,23 +203,40 @@ namespace ProjectEternity.Core.Scene
                 Route.NextScene.ScenePath = Answer.NextScenePath;
             }
 
-            AddPlayedCues(Route, Scene, ChoiceFrame, AnswerLength, SceneContinues);
+            AddPlayedCues(Route, Scene, ChoiceFrame, FrameOffset, ResumedFrame, SceneContinues);
+            AddPlayedPrompts(Route, Scene, AnsweredChoice, ChoiceFrame);
             AddMovedCues(Route, AnswerScene, 0, ChoiceFrame + 1);
             if (SceneContinues)
             {
-                AddMovedCues(Route, Scene, ChoiceFrame + 1, AnswerLength);
+                AddMovedCues(Route, Scene, LastLeftFrame + 1, FrameOffset);
             }
 
             HoldOpacities(Route, Scene, ChoiceFrame, ChoiceFrame + AnswerLength);
             HoldMaterialUvs(Route, Scene, ChoiceFrame, ChoiceFrame + AnswerLength);
-            AddParts(Route, Scene, AnswerScene, ChoiceFrame, AnswerLength, SceneContinues);
+            AddParts(Route, Scene, AnswerScene, ChoiceFrame, LastLeftFrame, AnswerLength, SceneContinues);
             return Route;
+        }
+
+        /// <summary>
+        /// The last frame of the scene before it goes on after an answer given sooner than the end of its time. The timeline that follows is played from its start.
+        /// </summary>
+        private static int GetLastLeftFrame(CinematicScene Scene, int ChoiceFrame, int EndFrame)
+        {
+            foreach (SceneRoutePart ScenePart in Scene.GetRouteParts())
+            {
+                if (ScenePart.Frame > ChoiceFrame)
+                {
+                    return Math.Min(EndFrame, ScenePart.Frame - 1);
+                }
+            }
+
+            return EndFrame;
         }
 
         /// <summary>
         /// Adds the cues the scene already played when the player answers. One that is still playing ends later, or never when the answer leaves the scene.
         /// </summary>
-        private static void AddPlayedCues(CinematicScene Route, CinematicScene Scene, int ChoiceFrame, int AnswerLength, bool SceneContinues)
+        private static void AddPlayedCues(CinematicScene Route, CinematicScene Scene, int ChoiceFrame, int FrameOffset, int ResumedFrame, bool SceneContinues)
         {
             foreach (SceneModelClip PlayedClip in Scene.ListModelClip)
             {
@@ -211,7 +248,7 @@ namespace ProjectEternity.Core.Scene
                 SceneModelClip KeptClip = PlayedClip;
                 if (PlayedClip.EndFrame > ChoiceFrame)
                 {
-                    KeptClip = PlayedClip.CopyTo(PlayedClip.Frame, GetEndFrame(PlayedClip.EndFrame, AnswerLength, SceneContinues));
+                    KeptClip = PlayedClip.CopyTo(PlayedClip.Frame, GetEndFrame(PlayedClip.EndFrame, FrameOffset, ResumedFrame, SceneContinues));
                 }
 
                 Route.ListModelClip.Add(KeptClip);
@@ -227,7 +264,7 @@ namespace ProjectEternity.Core.Scene
                 SceneAnimation KeptAnimation = PlayedAnimation;
                 if (PlayedAnimation.StopFrame > ChoiceFrame)
                 {
-                    KeptAnimation = PlayedAnimation.CopyTo(PlayedAnimation.Frame, GetEndFrame(PlayedAnimation.StopFrame, AnswerLength, SceneContinues));
+                    KeptAnimation = PlayedAnimation.CopyTo(PlayedAnimation.Frame, GetEndFrame(PlayedAnimation.StopFrame, FrameOffset, ResumedFrame, SceneContinues));
                 }
 
                 Route.ListAnimation.Add(KeptAnimation);
@@ -250,14 +287,38 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
-        private static int GetEndFrame(int EndFrame, int AnswerLength, bool SceneContinues)
+        // What would have ended in the part of the scene left out ends when the scene goes on.
+        private static int GetEndFrame(int EndFrame, int FrameOffset, int ResumedFrame, bool SceneContinues)
         {
             if (SceneContinues)
             {
-                return EndFrame + AnswerLength;
+                return Math.Max(EndFrame + FrameOffset, ResumedFrame);
             }
 
             return -1;
+        }
+
+        /// <summary>
+        /// Adds the buttons asked for until the player answers. The one that gives the answer ends with it; another one the answer interrupts isn't asked for anymore.
+        /// </summary>
+        private static void AddPlayedPrompts(CinematicScene Route, CinematicScene Scene, SceneChoice AnsweredChoice, int ChoiceFrame)
+        {
+            foreach (SceneButtonPrompt PlayedPrompt in Scene.ListButtonPrompt)
+            {
+                if (PlayedPrompt.Frame > ChoiceFrame)
+                {
+                    continue;
+                }
+
+                if (PlayedPrompt.ListAnswer == AnsweredChoice.ListAnswer)
+                {
+                    Route.ListButtonPrompt.Add(PlayedPrompt.CopyTo(PlayedPrompt.Frame, ChoiceFrame - PlayedPrompt.Frame + 1));
+                }
+                else if (Scene.GetPromptChoice(PlayedPrompt).Frame < ChoiceFrame)
+                {
+                    Route.ListButtonPrompt.Add(PlayedPrompt);
+                }
+            }
         }
 
         /// <summary>
@@ -286,6 +347,14 @@ namespace ProjectEternity.Core.Scene
                 if (TimelineDialogue.Frame >= FirstFrame)
                 {
                     Route.ListDialogue.Add(TimelineDialogue.CopyTo(TimelineDialogue.Frame + FrameOffset));
+                }
+            }
+
+            foreach (SceneButtonPrompt TimelinePrompt in Timeline.ListButtonPrompt)
+            {
+                if (TimelinePrompt.Frame >= FirstFrame)
+                {
+                    Route.ListButtonPrompt.Add(TimelinePrompt.CopyTo(TimelinePrompt.Frame + FrameOffset, TimelinePrompt.Duration));
                 }
             }
 
@@ -462,20 +531,27 @@ namespace ProjectEternity.Core.Scene
         /// <summary>
         /// Tells which timeline each frame of the answered scene follows.
         /// </summary>
-        private static void AddParts(CinematicScene Route, CinematicScene Scene, CinematicScene AnswerScene, int ChoiceFrame, int AnswerLength, bool SceneContinues)
+        /// <param name="LastLeftFrame">The last frame of the scene before it goes on: the one the answer is given on, or a later one when a part of the scene is left out.</param>
+        private static void AddParts(CinematicScene Route, CinematicScene Scene, CinematicScene AnswerScene, int ChoiceFrame, int LastLeftFrame, int AnswerLength, bool SceneContinues)
         {
+            int ResumedFrame = ChoiceFrame + 1 + AnswerLength;
             List<SceneRoutePart> ListLaterPart = new List<SceneRoutePart>();
-            SceneRoutePart AskingPart = null;
+            SceneRoutePart LeftPart = null;
             foreach (SceneRoutePart ScenePart in Scene.GetRouteParts())
             {
                 if (ScenePart.Frame <= ChoiceFrame)
                 {
-                    AskingPart = ScenePart;
                     Route.ListRoutePart.Add(ScenePart);
+                }
+
+                if (ScenePart.Frame <= LastLeftFrame)
+                {
+                    LeftPart = ScenePart;
                 }
                 else
                 {
-                    ListLaterPart.Add(new SceneRoutePart(ScenePart.Timeline, ScenePart.TimelineFrame, ScenePart.StartFrame, ScenePart.Frame + AnswerLength));
+                    int PartFrame = ScenePart.Frame + ResumedFrame - (LastLeftFrame + 1);
+                    ListLaterPart.Add(new SceneRoutePart(ScenePart.Timeline, ScenePart.TimelineFrame, ScenePart.StartFrame, PartFrame));
                 }
             }
 
@@ -487,12 +563,11 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            int ResumedFrame = ChoiceFrame + 1 + AnswerLength;
             bool AskedOnLastFrame = ResumedFrame >= Route.FrameCount || (ListLaterPart.Count > 0 && ListLaterPart[0].Frame == ResumedFrame);
             if (SceneContinues && !AskedOnLastFrame)
             {
-                int DialogueFrame = AskingPart.GetTimelineFrame(ChoiceFrame);
-                Route.ListRoutePart.Add(new SceneRoutePart(AskingPart.Timeline, DialogueFrame + 1, DialogueFrame, ResumedFrame));
+                int LeftTimelineFrame = LeftPart.GetTimelineFrame(LastLeftFrame);
+                Route.ListRoutePart.Add(new SceneRoutePart(LeftPart.Timeline, LeftTimelineFrame + 1, LeftTimelineFrame, ResumedFrame));
             }
 
             if (SceneContinues)

@@ -42,7 +42,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             AIExpectedCreatureState ExpectedCreatureState = Params.AIEffectPreview.ExpectedCreatureState;
             if (ExpectedCreatureState == null)
             {
-                return false;
+                Params.AIEffectPreview.TargetExcludedByAI = true;
+                return true;
             }
 
             CardAbilities CreatureAbilities = ExpectedCreatureState.Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);

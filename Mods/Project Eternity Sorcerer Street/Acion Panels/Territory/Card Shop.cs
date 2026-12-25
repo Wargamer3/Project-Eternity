@@ -173,7 +173,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                if (Preferences.IsWillingToBuyCard(Shop.ListSoldCard[C], ActivePlayer.Gold))
+                if (Preferences.IsWillingToBuyCard(Shop.ListSoldCard[C], Shop.GetPrice(Shop.ListSoldCard[C]), ActivePlayer.Gold))
                 {
                     AIChoiceIndex = C;
                     return;
@@ -238,18 +238,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool CanAffordCard(Card SoldCard)
         {
-            return SoldCard.MagicCost <= ActivePlayer.Gold;
+            return Shop.GetPrice(SoldCard) <= ActivePlayer.Gold;
         }
 
         private void BuyCard(Card SoldCard)
         {
             SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            ActivePlayer.Gold -= SoldCard.MagicCost;
+            int Price = Shop.GetPrice(SoldCard);
+            ActivePlayer.Gold -= Price;
             ActivePlayer.ListCardInHand.Add(SoldCard.Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget));
             Map.UpdateTotalMagic();
             HasBoughtCard = true;
 
-            string PurchaseText = ActivePlayer.Name + " has bought\n" + SoldCard.Name + " for " + SoldCard.MagicCost + "G.";
+            string PurchaseText = ActivePlayer.Name + " has bought\n" + SoldCard.Name + " for " + Price + "G.";
             AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, ActivePlayerIndex, PurchaseText, null));
         }
 
@@ -299,7 +300,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Card ChosenCard = Shop.ListSoldCard[ActionMenuCursor];
                 ChosenCard.DrawCard(g);
                 ChosenCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
-                MenuHelper.DrawConfirmationWindow(g, Map.fntMenuText, "Buy this card for " + ChosenCard.MagicCost + "G?", ConfirmationCursor);
+                MenuHelper.DrawConfirmationWindow(g, Map.fntMenuText, "Buy this card for " + Shop.GetPrice(ChosenCard) + "G?", ConfirmationCursor);
                 return;
             }
 
@@ -313,10 +314,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float Ratio = Constants.Height / 720f;
             Vector2 BoxPosition = new Vector2(95, 297) * Ratio;
             float BoxWidth = 430 * Ratio;
-            string ChoiceText = "Choose a card to buy.";
-            if (ActionMenuCursor == Shop.ListSoldCard.Count)
+            string ChoiceText = "Leave the card shop.";
+            if (ActionMenuCursor < Shop.ListSoldCard.Count)
             {
-                ChoiceText = "Leave the card shop.";
+                ChoiceText = "Buy this card for " + Shop.GetPrice(Shop.ListSoldCard[ActionMenuCursor]) + "G.";
             }
 
             MenuHelper.DrawBorderlessBox(g, BoxPosition, Convert.ToInt32(BoxWidth), Convert.ToInt32(96 * Ratio));

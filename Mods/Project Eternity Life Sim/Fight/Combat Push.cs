@@ -18,18 +18,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
     }
 
-    public abstract class CombatPushConfirmation
-    {
-        public readonly string Prompt;
-
-        protected CombatPushConfirmation(string Prompt)
-        {
-            this.Prompt = Prompt;
-        }
-
-        public abstract void Confirm(OverworldEncounter Encounter, PlayerCharacter Character, PlayerCharacter Target, int Natural);
-    }
-
     public abstract class CombatPushRule
     {
         // False when the Stride of the pushing creature after the one it pushed doesn't trigger reactions.

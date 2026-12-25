@@ -7,6 +7,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public abstract class SpellFollowUp
     {
+        // The average damage it deals the creature once the check of the spell's user, or its save, has the degree. 0 for one that deals none.
+        public virtual int GetAIDamage(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree)
+        {
+            return 0;
+        }
+
         // ListReachedCreature: the creatures the cast reached, or those the spell affects as its user Sustains it.
         public abstract EncounterSequence Create(Skirmish Fight, LifeSimSpellCastContext SpellCastContext, List<PlayerCharacter> ListReachedCreature);
     }

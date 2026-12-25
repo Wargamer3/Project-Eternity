@@ -52,6 +52,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
         }
 
+        public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            Weapon ManeuverWeapon = GetManeuverWeapon(Character, Target);
+            if (!PushAway || (ManeuverWeapon == null && !AthleticsManeuverRules.HasHandForAI(Character)))
+            {
+                return 0;
+            }
+
+            AIDegreeOdds Odds = new AIDegreeOdds();
+            Odds.AddRoll(AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon, RollNames.Shove), AthleticsManeuverRules.GetMultipleAttackPenalty(Character, ManeuverWeapon),
+                Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude", RollNames.Shove)));
+            return PushWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, 1);
+        }
+
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
         {
             ApplyGrantedCheck(Fight, Character, Target, Natural, 0);
@@ -91,10 +105,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Fortitude", ManeuverName));
-            int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon) + ExtraBonus;
-            StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, Penalty, DC);
+            int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, ManeuverWeapon, ManeuverName) + ExtraBonus;
+            StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, Penalty, DC, ManeuverName);
             Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction(ManeuverName).AddText(" on ").AddCombatant(Target).AddText(": ").AddDegree(Degree).AddText("."));
-            AthleticsManeuverRules.FinishManeuver(Fight, Character, Target, ManeuverWeapon, Degree);
+            AthleticsManeuverRules.FinishManeuver(Fight, Character, Target, ManeuverWeapon, Degree, ManeuverName);
 
             OverworldEncounter Encounter = Character.Combat.CombatEncounter;
             if (Degree == StrikeDegree.CriticalFailure)

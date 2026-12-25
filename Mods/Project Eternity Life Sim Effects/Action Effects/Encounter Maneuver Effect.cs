@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using Microsoft.Xna.Framework;
@@ -28,7 +29,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return new TripManeuver(_TripTraitPath, _FlankingTripTraitPath);
 
                 case Maneuvers.Feint:
-                    return new FeintRules(_DeceptionProficiency);
+                    return new FeintManeuver(_DeceptionProficiency, 1);
 
                 default:
                     return new StandRules();
@@ -89,69 +90,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LoadedEffect._DeceptionProficiency = BR.ReadString();
 
             return LoadedEffect;
-        }
-
-        private sealed class FeintRules : EncounterManeuver
-        {
-            private readonly string DeceptionProficiency;
-
-            internal FeintRules(string DeceptionProficiency)
-                : base(true, false, false, false, ManeuverMotion.Feint)
-            {
-                this.DeceptionProficiency = DeceptionProficiency;
-            }
-
-            public override bool CanUse(PlayerCharacter Character)
-            {
-                return IsTrained(Character) || Character.ActiveSpells.UsesSkillUntrained("Deception");
-            }
-
-            private bool IsTrained(PlayerCharacter Character)
-            {
-                return Character.DicProficiencyLevelByName.TryGetValue(DeceptionProficiency, out ProficiencyLink Deception) && Deception.ProficiencyRank >= Proficiency.ProficiencyRanks.Trained;
-            }
-
-            // An untrained creature a spell lets Feint adds its level instead of a proficiency bonus.
-            private int GetDeceptionModifier(PlayerCharacter Character)
-            {
-                if (IsTrained(Character))
-                {
-                    return Character.DicProficiencyLevelByName[DeceptionProficiency].GetValue(Character);
-                }
-
-                return Character.CHA + Character.Level;
-            }
-
-            public override bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
-            {
-                return CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetReachUnits(Character, Target, MeleeReach.GetFeet(Character));
-            }
-
-            public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
-            {
-                int Bonus = GetDeceptionModifier(Character) + Character.Combat.GetStanceFeintBonus() + Character.ActiveSpells.GetSkillBonus("Deception");
-                int Penalty = Math.Max(Character.Combat.StatusPenalty("CHA"), Character.Combat.StatusPenalty("Deception")) + Character.Combat.CircumstancePenalty("Deception");
-                int DC = Target.Combat.GetPerceptionDC();
-                StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Deception", Natural, Bonus, Penalty, DC);
-                switch (Degree)
-                {
-                    case StrikeDegree.CriticalSuccess:
-                        Target.Combat.GrantStrikeOpening(Character, Character, 2, false, null);
-                        Target.Animation.Flinch();
-                        break;
-
-                    case StrikeDegree.Success:
-                        Target.Combat.GrantStrikeOpening(Character, Character, 1, true, null);
-                        Target.Animation.Flinch();
-                        break;
-
-                    case StrikeDegree.CriticalFailure:
-                        Character.Combat.GrantStrikeOpening(Target, Character, 2, false, null);
-                        break;
-                }
-
-                Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Feint").AddText(": ").AddDegree(Degree).AddText("."));
-            }
         }
 
         private sealed class StandRules : EncounterManeuver

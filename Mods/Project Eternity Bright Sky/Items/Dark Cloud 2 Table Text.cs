@@ -113,9 +113,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return "\"" + Text.Replace('"', '\'') + "\"";
         }
 
+        public byte[] GetBytes()
+        {
+            return ShiftJis.GetBytes(string.Join(LineEnd, ListLine));
+        }
+
         public void Save()
         {
-            File.WriteAllBytes(FilePath, ShiftJis.GetBytes(string.Join(LineEnd, ListLine)));
+            File.WriteAllBytes(FilePath, GetBytes());
         }
     }
 }

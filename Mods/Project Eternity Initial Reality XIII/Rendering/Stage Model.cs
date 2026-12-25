@@ -22,6 +22,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         private readonly List<int> ListBoneNodeIndex;
         private readonly List<Matrix> ListBoneOffset;
         private readonly Matrix[] ArrayBone;
+        // Null for a model without the shapes of a face.
+        private readonly StageFace Face;
 
         public readonly List<StageModelPart> ListPart;
         // What an effect is made of, from the first layer drawn to the last; empty for the other models.
@@ -38,9 +40,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         // Those of its placement in the scene.
         public string LightingGroup { get; private set; }
         public CinematicWorldCharacter LentCharacter { get; private set; }
-        // Who holds the model, by one of its nodes; null when it stands by itself.
+        // Who holds the model on the frame being drawn; null when it stands by itself.
         public StageModel Holder { get; private set; }
-        private int HolderNodeIndex;
 
         public StageModel(GraphicsDevice Device, ContentManager Content, string ModelPath, ModelRoot ModelFile, StagePictures Pictures, StageEffect[] ArrayEffect)
         {
@@ -48,6 +49,11 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             WriteTime = File.GetLastWriteTimeUtc(ModelPath);
             string FolderPath = Path.GetDirectoryName(ModelPath);
             PosedModel = new StagePosedModel(new Animated3DModel(Device, Content, ModelFile));
+            if (StageFace.IsIn(ModelFile))
+            {
+                Face = new StageFace(ModelFile, PosedModel);
+            }
+
             ListBoneNodeIndex = new List<int>();
             ListBoneOffset = new List<Matrix>();
             ListPart = new List<StageModelPart>();
@@ -165,10 +171,9 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// <summary>
         /// Puts the model where a scene has it. One that was in another scene before starts over.
         /// </summary>
-        public void PlaceInScene(SceneModel Placement, StageModel Holder)
+        public void PlaceInScene(SceneModel Placement)
         {
-            this.Holder = Holder;
-            HolderNodeIndex = Placement.ParentNodeIndex;
+            Holder = null;
             PosedModel.Rest();
             LightingGroup = Placement.LightingGroup;
             Vector3 Position = CinematicScene.ReadVector(Placement.PositionText, Vector3.Zero);
@@ -217,13 +222,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         /// </summary>
         public Matrix GetWorldMatrix()
         {
-            Matrix World = LentCharacter.GetWorldMatrix();
-            if (Holder != null)
-            {
-                World *= Holder.PosedModel.GetNodeModelTransform(HolderNodeIndex) * Holder.GetWorldMatrix();
-            }
-
-            return World;
+            return LentCharacter.GetWorldMatrix();
         }
 
         /// <summary>
@@ -235,13 +234,25 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
         }
 
         /// <summary>
-        /// Reads the pose the scene gave to the model.
+        /// Reads the pose the scene gave to the model, and who holds it.
         /// </summary>
-        public void ReadPose()
+        public void ReadPose(StageModel Holder)
         {
+            this.Holder = Holder;
+            if (Face != null)
+            {
+                Face.Pose(LentCharacter.Face);
+            }
+
             for (int B = 0; B < ArrayBone.Length; B++)
             {
-                ArrayBone[B] = ListBoneOffset[B] * PosedModel.GetNodeModelTransform(ListBoneNodeIndex[B]);
+                Matrix BonePose = PosedModel.GetNodeModelTransform(ListBoneNodeIndex[B]);
+                if (Face != null)
+                {
+                    BonePose = Face.GetTurnedPose(LentCharacter.Face, ListBoneNodeIndex[B], BonePose, GetWorldMatrix());
+                }
+
+                ArrayBone[B] = ListBoneOffset[B] * BonePose;
             }
         }
 

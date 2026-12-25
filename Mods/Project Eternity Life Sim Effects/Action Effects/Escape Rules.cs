@@ -76,6 +76,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Degree;
         }
 
+        // The chance, in percent, that the creature frees itself, for the AI, which never rolls the check.
+        public static int GetAIEscapePercent(PlayerCharacter Creature, PlayerCharacter Obstacle, EscapeCheck Check, int Penalty)
+        {
+            ActiveCondition Binding = null;
+            if (Obstacle == Creature)
+            {
+                Binding = Creature.Combat.GetEscapableCondition();
+            }
+
+            if (EscapesFreely(Creature, Binding))
+            {
+                return 100;
+            }
+
+            AIDegreeOdds Odds = new AIDegreeOdds();
+            Odds.AddRoll(Check.Modifier, Penalty, GetDifficulty(Obstacle, Binding));
+            return (Odds.GetNaturals(StrikeDegree.Success) + Odds.GetNaturals(StrikeDegree.CriticalSuccess)) * 100 / AIDegreeOdds.NaturalCount;
+        }
+
         private static int GetDifficulty(PlayerCharacter Obstacle, ActiveCondition Binding)
         {
             if (Binding != null)

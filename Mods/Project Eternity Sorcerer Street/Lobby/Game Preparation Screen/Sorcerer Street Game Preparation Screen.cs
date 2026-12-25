@@ -225,13 +225,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     g.DrawUnstretched(Room.MapImage, (int)(3260 * Ratio), (int)(140 * Ratio), (int)(800 * Ratio), (int)(450 * Ratio), new Vector2(Room.MapImage.Width / 2, 0));
                 }
 
-                DrawY = (int)(2284 * Ratio);
-                g.DrawString(fntOxanimumBoldSmall, "Max Die Roll:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
-                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.HighestDieRoll.ToString(), new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
+                DrawY = (int)(1142 * Ratio);
+                g.DrawString(fntOxanimumBoldSmall, "Max Die Roll:", new Vector2(2816 * Ratio, DrawY), TextColorDark);
+                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.HighestDieRoll.ToString(), new Vector2(3688 * Ratio, DrawY), TextColorDark);
 
-                DrawY += (int)(148 * Ratio);
-                g.DrawString(fntOxanimumBoldSmall, "Goal:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
-                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MagicGoal.ToString(), new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
+                DrawY += (int)(74 * Ratio);
+                g.DrawString(fntOxanimumBoldSmall, "Goal:", new Vector2(2816 * Ratio, DrawY), TextColorDark);
+                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MagicGoal.ToString(), new Vector2(3688 * Ratio, DrawY), TextColorDark);
             }
 
             DrawY = BoxY;

@@ -961,17 +961,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            if (Encounter.GetCombatPushPrompt() != null)
-            {
-                if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
-                {
-                    Encounter.ConfirmCombatPush(Character, RandomHelper.Next(20) + 1);
-                    CloseChoice();
-                }
-                Owner.EndKeys();
-                return;
-            }
-
             bool Following = Encounter.IsFollowingDisplacement();
             if (!Following && PointCursor())
             {
@@ -1036,11 +1025,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public override string ToString()
         {
-            string PushPrompt = Encounter.GetCombatPushPrompt();
-            if (PushPrompt != null)
-            {
-                return PushPrompt;
-            }
             if (Encounter.IsFollowingDisplacement())
             {
                 return "Confirm to Stride after the target, or cancel.";

@@ -87,6 +87,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.CreatureEnchant);
             ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.PlayerEnchant);
             ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.Item);
+            ListSourceToVisit.Add(BattleSkillActivation.AbilitySources.World);
             AddNextSourceAbilities();
 
             return ListPendingAbility.Count > 0;

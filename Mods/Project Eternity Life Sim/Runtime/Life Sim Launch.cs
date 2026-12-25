@@ -13,11 +13,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class LifeSimLaunchScreen : GameScreen
     {
-        enum Pages { Worlds, World, Characters, SavedCharacter, DeleteCharacter, Generate, Progress, Delete, Checkpoints, Checkpoint, RestoreCheckpoint, DeleteCheckpoint }
+        enum Pages { Worlds, World, Characters, SavedCharacter, DeleteCharacter, Generate, Progress, Delete, Checkpoints, Checkpoint, RestoreCheckpoint, DeleteCheckpoint, Rules }
 
         readonly List<string> ListRows;
         readonly List<string> ListWorlds;
         readonly List<string> ListTemplates;
+        // The rules a map can play with, and the ones the next generated map gets.
+        readonly List<WorldRulesChoice> ListRulesChoice;
+        int GeneratedRulesIndex;
+        string GeneratedRulesPath = "";
         List<CharacterSave> ListSaved;
         List<WorldCheckpoint> ListCheckpoints;
         WorldCheckpoint SelectedCheckpoint;
@@ -57,6 +61,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListRows = new List<string>();
             ListWorlds = new List<string>();
             ListTemplates = new List<string>();
+            ListRulesChoice = new List<WorldRulesChoice>();
             ListArenaClassName = new List<string>();
             ListCheckpoints = new List<WorldCheckpoint>();
             TextPrompt = new EditorTextPrompt();
@@ -255,6 +260,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListRows.Add("Checkpoints");
             ListRows.Add("Regenerate as a new save");
             ListRows.Add("Rename map");
+            ListRows.Add("Rules: " + GetRulesName(World.RulesPath));
             ListRows.Add("Delete map");
             if (ArenaMatch.CanHost(World.Logic.ListArea))
             {
@@ -279,6 +285,54 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     Message = "Map preview unavailable.";
                 }
             }
+        }
+
+        void ReadRulesChoices()
+        {
+            ListRulesChoice.Clear();
+            ListRulesChoice.AddRange(WorldRulesChoice.GetChoices());
+        }
+
+        // The path itself when its file is gone.
+        string GetRulesName(string RulesPath)
+        {
+            ReadRulesChoices();
+            foreach (WorldRulesChoice RulesChoice in ListRulesChoice)
+            {
+                if (RulesChoice.RulesPath == RulesPath)
+                {
+                    return RulesChoice.Name;
+                }
+            }
+
+            return RulesPath + " (missing)";
+        }
+
+        void OpenRules()
+        {
+            OpenPage(Pages.Rules);
+            ReadRulesChoices();
+            foreach (WorldRulesChoice RulesChoice in ListRulesChoice)
+            {
+                string Label = RulesChoice.Name;
+                if (RulesChoice.RulesPath == World.RulesPath)
+                {
+                    Label += "   (current)";
+                    Row = ListRows.Count;
+                }
+
+                ListRows.Add(Label);
+            }
+
+            ListRows.Add("Back to map");
+        }
+
+        static WorldSlot SetRules(WorldSlot ChangedWorld, string RulesPath)
+        {
+            WorldSlot Updated = WorldSlot.ReadFolder(ChangedWorld.Folder, false);
+            Updated.RulesPath = RulesPath;
+            Updated.Write();
+            return Updated;
         }
 
         // The map's named copies, newest first, after the row that saves a new one.
@@ -370,6 +424,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             OpenPage(Pages.Generate);
             SeedText = Random.Shared.Next().ToString();
             ReplaceSeed = true;
+            ReadRulesChoices();
+            GeneratedRulesIndex = 0;
+            ListRows.Add("");
             ListRows.Add("");
             ListRows.Add("");
             ListRows.Add("Roll a new seed");
@@ -383,10 +440,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WorldGenerator.WorldSize Size = WorldGenerator.Sizes[SizeIndex];
             ListRows[0] = "Size    " + Size.Name + "   " + Size.Label;
             ListRows[1] = "Seed    " + SeedText;
+            ListRows[2] = "Rules    " + ListRulesChoice[GeneratedRulesIndex].Name;
         }
 
-        void StartGeneration(int Seed, WorldGenerator.WorldSize Size)
+        void StartGeneration(int Seed, WorldGenerator.WorldSize Size, string RulesPath)
         {
+            GeneratedRulesPath = RulesPath;
             Job = WorldGenerator.Begin(Seed, Size, new GenerationSettings());
             OpenPage(Pages.Progress);
             ListRows.Add("Cancel generation");
@@ -436,7 +495,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             Message = "This map is rectangular. The terrain generator creates square maps.";
                             return;
                         }
-                        StartGeneration(World.Seed, WorldGenerator.FromSlot(World));
+                        StartGeneration(World.Seed, WorldGenerator.FromSlot(World), World.RulesPath);
                     }
                     else if (Row == 3)
                     {
@@ -444,26 +503,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     else if (Row == 4)
                     {
+                        OpenRules();
+                    }
+                    else if (Row == 5)
+                    {
                         ConfirmDelete();
                     }
-                    else if (Row == 5 && Row < ListRows.Count - 1)
+                    else if (Row == 6 && Row < ListRows.Count - 1)
                     {
                         PlaysArena = true;
                         OpenCharacters();
                     }
-                    else if (Row == 6 && Row < ListRows.Count - 1)
+                    else if (Row == 7 && Row < ListRows.Count - 1)
                     {
                         ArenaTeamSizeIndex = (ArenaTeamSizeIndex + 1) % ArrayArenaTeamSize.Length;
-                        ListRows[6] = "Outpost team size: " + ArrayArenaTeamSize[ArenaTeamSizeIndex];
+                        ListRows[7] = "Outpost team size: " + ArrayArenaTeamSize[ArenaTeamSizeIndex];
                     }
-                    else if (Row == 7 && Row < ListRows.Count - 1)
+                    else if (Row == 8 && Row < ListRows.Count - 1)
                     {
                         if (ListArenaClassName.Count > 0)
                         {
                             ArenaClassIndex = (ArenaClassIndex + 1) % ListArenaClassName.Count;
                         }
 
-                        ListRows[7] = GetArenaClassRow();
+                        ListRows[8] = GetArenaClassRow();
                     }
                     else
                     {
@@ -479,6 +542,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     else
                     {
                         DeleteWorld();
+                    }
+                    break;
+
+                case Pages.Rules:
+                    if (Row < ListRulesChoice.Count)
+                    {
+                        string RulesName = ListRulesChoice[Row].Name;
+                        OpenWorld(SetRules(World, ListRulesChoice[Row].RulesPath));
+                        Message = "This map now plays with: " + RulesName + ".";
+                    }
+                    else
+                    {
+                        OpenWorld(World);
                     }
                     break;
 
@@ -611,15 +687,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                     else if (Row == 2)
                     {
+                        ChangeSetting(1);
+                    }
+                    else if (Row == 3)
+                    {
                         SeedText = Random.Shared.Next().ToString();
                         ReplaceSeed = true;
                         UpdateSettings();
                     }
-                    else if (Row == 3)
+                    else if (Row == 4)
                     {
                         if (int.TryParse(SeedText, out int Seed))
                         {
-                            StartGeneration(Seed, WorldGenerator.Sizes[SizeIndex]);
+                            StartGeneration(Seed, WorldGenerator.Sizes[SizeIndex], ListRulesChoice[GeneratedRulesIndex].RulesPath);
                         }
                         else
                         {
@@ -652,7 +732,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 OpenCharacters();
             }
-            else if (Page == Pages.Characters || Page == Pages.Delete || Page == Pages.Checkpoints)
+            else if (Page == Pages.Characters || Page == Pages.Delete || Page == Pages.Checkpoints || Page == Pages.Rules)
             {
                 OpenWorld(World);
             }
@@ -689,6 +769,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 SeedText = Math.Clamp(Convert.ToInt64(Seed) + Direction, int.MinValue, int.MaxValue).ToString();
                 ReplaceSeed = true;
+            }
+            else if (Row == 2)
+            {
+                GeneratedRulesIndex = (GeneratedRulesIndex + ListRulesChoice.Count + Direction) % ListRulesChoice.Count;
             }
             UpdateSettings();
         }
@@ -877,6 +961,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                             WorldSlot Generated = Job.Slot;
                             Job.ReleasePreview();
                             Job = null;
+                            if (GeneratedRulesPath.Length > 0)
+                            {
+                                Generated = SetRules(Generated, GeneratedRulesPath);
+                            }
+
                             OpenWorld(Generated);
                             Message = "Generated " + Generated.DisplayName + ".";
                             break;
@@ -942,6 +1031,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Title = "Delete " + World.DisplayName + "?";
                 Detail = "Move " + World.StorageName + " to the Recycle Bin? Its character saves stay on disk.";
             }
+            else if (Page == Pages.Rules)
+            {
+                Title = "Life Sim   /   " + World.DisplayName + "   /   Rules";
+                Detail = "The characters of this map follow the rules you choose the next time it opens.";
+                if (Row < ListRulesChoice.Count && ListRulesChoice[Row].Description.Length > 0)
+                {
+                    Detail = ListRulesChoice[Row].Description;
+                }
+            }
             else if (Page == Pages.Checkpoints)
             {
                 Title = "Life Sim   /   " + World.DisplayName + "   /   Checkpoints";
@@ -965,7 +1063,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             else if (Page == Pages.Generate)
             {
                 Title = "Life Sim   /   New map";
-                Detail = "Choose a size and seed. Select the seed to type a number.";
+                Detail = "Choose a size, a seed and rules. Select the seed to type a number.";
             }
             else if (Job != null)
             {

@@ -11,6 +11,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     {
         public static void Save(BinaryWriter BW, SorcererStreetMap Map)
         {
+            foreach (TerrainSorcererStreet Square in Map.GetBoardSquares())
+            {
+                Square.SaveMatchState(BW);
+            }
+
             foreach (TerrainSorcererStreet Territory in GetTerritories(Map))
             {
                 BW.Write(Territory.TerrainTypeIndex);
@@ -46,6 +51,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static void Load(BinaryReader BR, SorcererStreetMap Map)
         {
+            foreach (TerrainSorcererStreet Square in Map.GetBoardSquares())
+            {
+                Square.LoadMatchState(BR);
+            }
+
             foreach (TerrainSorcererStreet Territory in GetTerritories(Map))
             {
                 Territory.TerrainTypeIndex = BR.ReadByte();
@@ -93,6 +103,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(StationedCreature.CurrentHP);
             BW.Write(StationedCreature.CurrentST);
             BW.Write(StationedCreature.BattleCount);
+            BW.Write(StationedCreature.IsFatigued);
             BW.Write(StationedCreature.TollMultiplier);
             BW.Write(StationedCreature.Enchant != null);
             if (StationedCreature.Enchant != null)
@@ -110,6 +121,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             StationedCreature.CurrentHP = BR.ReadInt32();
             StationedCreature.CurrentST = BR.ReadInt32();
             StationedCreature.BattleCount = BR.ReadInt32();
+            StationedCreature.IsFatigued = BR.ReadBoolean();
             StationedCreature.TollMultiplier = BR.ReadSingle();
             if (BR.ReadBoolean())
             {

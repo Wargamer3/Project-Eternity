@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private const int SliceStep = 16;
         private Texture2D AlbedoArray;
         private int SliceCapacity;
+        private int SliceSize;
         // The texture copied into each slice of the array so far, null for white.
         private readonly List<TownTexture> ListUploadedTexture;
 
@@ -29,7 +30,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 Dispose();
                 SliceCapacity = (NeededSlices + SliceStep - 1) / SliceStep * SliceStep;
-                AlbedoArray = new Texture2D(Device, TownTexture.Size, TownTexture.Size, true, SurfaceFormat.Color, SliceCapacity);
+                SliceSize = TownTexture.Size;
+                AlbedoArray = new Texture2D(Device, SliceSize, SliceSize, true, SurfaceFormat.Color, SliceCapacity);
                 for (int S = 0; S < SliceCapacity; S++)
                 {
                     UploadWhite(S);
@@ -52,7 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         void UploadWhite(int Slice)
         {
-            int LevelSize = TownTexture.Size;
+            int LevelSize = SliceSize;
             for (int L = 0; L < AlbedoArray.LevelCount; L++)
             {
                 byte[] ArrayPixels = new byte[LevelSize * LevelSize * 4];

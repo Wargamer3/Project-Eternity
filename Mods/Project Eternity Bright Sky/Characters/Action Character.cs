@@ -66,18 +66,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public const int CharacterMonster = 3;
 
         /// <summary>
-        /// WEAPON_SPECIAL bits the character's own rules read, and SetDamageParam's odds of keeping poison and stop on a hit.
-        /// </summary>
-        private const int SpecialPoison = 0x4;
-        private const int SpecialStop = 0x8;
-        private const int SpecialIncreaseWear = 0x20;
-        private const int SpecialReduceWear = 0x40;
-        private const int PoisonChance = 10;
-        private const int StopChance = 20;
-        private const float IncreaseWearRate = 1.3f;
-        private const float ReduceWearRate = 0.8f;
-
-        /// <summary>
         /// UsedItemAction's glow of an item eaten or drunk.
         /// </summary>
         private const string ItemGlowEffectName = "通常回復";
@@ -91,15 +79,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ItemGlowTicks = 0x2D;
 
         /// <summary>
-        /// The hit bits (WEAPON_SPECIAL) of CheckDamage's conditions, their odds out of 100, the timers they set, the amulets that ward them
-        /// off and the battle bank's sound of each.
+        /// The amulets that ward CheckDamage's conditions off and the battle bank's sound of each.
         /// </summary>
-        private const int HitPoison = 0x4;
-        private const int HitStop = 0x8;
-        private const int HitStone = 0x8000;
-        private const int HitSlow = 0x10000;
-        private const int HitCurse = 0x20000;
-        private const int HitDry = 0x100000;
         private const int AmuletAntiPetrify = 0xFD;
         private const int AmuletNonStop = 0xFE;
         private const int AmuletAntiCurse = 0xFF;
@@ -598,6 +579,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int TargetNumber;
 
         /// <summary>
+        /// The game's life has fractions and shows them rounded up: what it has under HP, less than 1.
+        /// </summary>
+        private float MissingHP;
+
+        /// <summary>
+        /// The ticks spent on floors with the weapons in hand, which some weapon effects count.
+        /// </summary>
+        public int HeldTicks;
+
+        /// <summary>
         /// The highest life of the character's party member (with its Fruits of Eden).
         /// </summary>
         public int MaximumHP;
@@ -916,6 +907,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             IsFormSpent = false;
             FormMoveSpeed = MoveSpeed;
             HP = Character.MaximumHP;
+            MissingHP = 0f;
+            HeldTicks = 0;
             MaximumHP = Character.MaximumHP;
             Status = new ActionCharacterStatus();
             TargetNumber = -1;
@@ -1350,26 +1343,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             OwnedWeapon HeldWeapon = GetOwnedWeapon(DamageWeapon);
 
-            // GetSpecialStatus: the special bits of Max's and Monica's weapons go with their hits, poison one hit in ten, stop one in twenty.
+            // GetSpecialStatus: the special powers of Max's and Monica's weapons go with their hits.
             if (Character.Number == CharacterMax || Character.Number == CharacterMonica)
             {
-                int Special = DamageWeapon.Special;
+                List<string> ListEffectName = DamageWeapon.ListEffectName;
                 if (HeldWeapon != null)
                 {
-                    Special = HeldWeapon.Special;
+                    ListEffectName = HeldWeapon.ListEffectName;
                 }
 
-                if ((Special & SpecialPoison) != 0 && ShotRandom.Next(PoisonChance) != 1)
-                {
-                    Special &= ~SpecialPoison;
-                }
-
-                if ((Special & SpecialStop) != 0 && ShotRandom.Next(StopChance) != 1)
-                {
-                    Special &= ~SpecialStop;
-                }
-
-                Primitive.Status = Special;
+                Monsters.WeaponEffects.StartAttack(this, Primitive, ListEffectName);
             }
 
             Primitive.Damage = DamageWeapon.Attack;
@@ -1564,6 +1547,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             Damage += 1f + 2f * (float)DamageRandom.NextDouble();
+            if ((Hit.Status & ActionHit.StatusLifeShare) != 0)
+            {
+                Damage = (int)(MaximumHP * 0.01f * Hit.Damage);
+                if (HP - Damage < 0f)
+                {
+                    Damage = HP - 1;
+                }
+            }
+
+            if ((Hit.Status & ActionHit.StatusHalfLife) != 0)
+            {
+                Damage = Math.Max(1, HP / 2);
+            }
+
             if ((int)Damage <= 0)
             {
                 Damage = 0f;
@@ -1695,39 +1692,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool AddHitStatus(int HitStatus, Random StatusRandom)
         {
             bool IsHeld = false;
-            if ((HitStatus & HitPoison) != 0 && StatusRandom.Next(100) < 30 && !Status.Has(ActionCharacterStatus.Poison) && !CheckAmulet(AmuletAntidote))
+            if ((HitStatus & ActionHit.StatusPoison) != 0 && StatusRandom.Next(100) < 30 && !Status.Has(ActionCharacterStatus.Poison) && !CheckAmulet(AmuletAntidote))
             {
                 Status.Add(ActionCharacterStatus.Poison);
                 PlaySound(Monsters.BattleSoundBank, SoundPoisoned);
             }
 
-            if ((HitStatus & HitSlow) != 0 && StatusRandom.Next(100) < 30 && !Status.Has(ActionCharacterStatus.Slow) && !CheckAmulet(AmuletAntiGoo))
+            if ((HitStatus & ActionHit.StatusSlow) != 0 && StatusRandom.Next(100) < 30 && !Status.Has(ActionCharacterStatus.Slow) && !CheckAmulet(AmuletAntiGoo))
             {
                 Status.Add(ActionCharacterStatus.Slow, ActionCharacterStatus.HitSlowTicks);
                 PlaySound(Monsters.BattleSoundBank, SoundSlowed);
             }
 
-            if ((HitStatus & HitStone) != 0 && StatusRandom.Next(100) < 50 && !Status.Has(ActionCharacterStatus.Stone) && !CheckAmulet(AmuletAntiPetrify))
+            if ((HitStatus & ActionHit.StatusStone) != 0 && StatusRandom.Next(100) < 50 && !Status.Has(ActionCharacterStatus.Stone) && !CheckAmulet(AmuletAntiPetrify))
             {
                 Status.Add(ActionCharacterStatus.Stone, ActionCharacterStatus.HitStoneTicks);
                 IsHeld = true;
                 PlaySound(Monsters.BattleSoundBank, SoundPetrified);
             }
 
-            if ((HitStatus & HitStop) != 0 && StatusRandom.Next(100) < 50 && !Status.Has(ActionCharacterStatus.Stop) && !CheckAmulet(AmuletNonStop))
+            if ((HitStatus & ActionHit.StatusStop) != 0 && StatusRandom.Next(100) < 50 && !Status.Has(ActionCharacterStatus.Stop) && !CheckAmulet(AmuletNonStop))
             {
                 Status.Add(ActionCharacterStatus.Stop, ActionCharacterStatus.HitStopTicks);
                 IsHeld = true;
                 PlaySound(Monsters.BattleSoundBank, SoundStopped);
             }
 
-            if ((HitStatus & HitCurse) != 0 && StatusRandom.Next(100) < 50 && !Status.Has(ActionCharacterStatus.Curse) && !CheckAmulet(AmuletAntiCurse))
+            if ((HitStatus & ActionHit.StatusCurse) != 0 && StatusRandom.Next(100) < 50 && !Status.Has(ActionCharacterStatus.Curse) && !CheckAmulet(AmuletAntiCurse))
             {
                 Status.Add(ActionCharacterStatus.Curse);
                 PlaySound(Monsters.BattleSoundBank, SoundCursed);
             }
 
-            if ((HitStatus & HitDry) != 0 && StatusRandom.Next(100) < 50)
+            if ((HitStatus & ActionHit.StatusDry) != 0 && StatusRandom.Next(100) < 50)
             {
                 Status.Add(ActionCharacterStatus.Dry);
                 PlaySound(Monsters.BattleSoundBank, SoundSlowed);
@@ -1739,6 +1736,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool CheckAmulet(int ItemNumber)
         {
             return ActiveItems != null && ActiveItems.CheckAmuletAvoid(ItemNumber);
+        }
+
+        /// <summary>
+        /// AddHp_Point: life gained or lost by fractions, from 0 to the highest.
+        /// </summary>
+        public void AddHP(float Amount)
+        {
+            float NewLife = Math.Max(0f, Math.Min(MaximumHP, HP - MissingHP + Amount));
+            HP = (int)ActionMonsters.RoundUp(NewLife);
+            MissingHP = HP - NewLife;
         }
 
         /// <summary>
@@ -1754,6 +1761,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 return;
             }
+
+            ++HeldTicks;
+            Monsters.WeaponEffects.StepHeld(this, WornWeapon, WornSubWeapon);
 
             if (PoisonDamage > 0)
             {
@@ -3460,7 +3470,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             float Wear = 1f - ShotWearDurabilityRate * ShootingWeapon.Endurance;
             if (Character.Number != CharacterRidepod)
             {
-                Wear = GetSpecialWear(Wear, ShootingWeapon.Special);
+                Wear = Monsters.WeaponEffects.GetWear(this, ShootingWeapon.ListEffectName, Wear);
             }
 
             Wear /= Math.Max(1, Primitive.Hit.HitCount);
@@ -3605,10 +3615,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// calcWeaponParamWhp: a melee hit on a monster wears the first hand (sword, wrench, ridepod arm) by half the monster's wear (its whp),
-        /// less 0.5% of that for each point of the weapon's durability, then by the hit's wear specials. Nothing for a character without a
+        /// less 0.5% of that for each point of the weapon's durability, then by the powers of the weapon that hit. Nothing for a character without a
         /// worn weapon.
         /// </summary>
-        public void WearOnMeleeHit(int MonsterWear, int HitStatus)
+        public void WearOnMeleeHit(int MonsterWear, List<string> ListEffectName)
         {
             if (WornWeapon == null || FormBadge != null)
             {
@@ -3617,25 +3627,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             float Amount = MonsterWear * MeleeWearRate;
             Amount -= Amount * MeleeWearDurabilityRate * WornWeapon.Endurance;
-            WearWeapon(WornWeapon, GetSpecialWear(Amount, HitStatus));
-        }
-
-        /// <summary>
-        /// WEAPON_SPECIAL_INCREASE_WEAR wears 1.3 times, WEAPON_SPECIAL_REDUCE_WEAR 0.8 times.
-        /// </summary>
-        private static float GetSpecialWear(float Amount, int Special)
-        {
-            if ((Special & SpecialIncreaseWear) != 0)
-            {
-                Amount *= IncreaseWearRate;
-            }
-
-            if ((Special & SpecialReduceWear) != 0)
-            {
-                Amount *= ReduceWearRate;
-            }
-
-            return Amount;
+            WearWeapon(WornWeapon, Monsters.WeaponEffects.GetWear(this, ListEffectName, Amount));
         }
 
         /// <summary>

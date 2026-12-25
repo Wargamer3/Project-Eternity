@@ -12,6 +12,7 @@ namespace ProjectEternity.Editors.BrightSkyControls
     {
         public const string MonsterRootPath = "Bright Sky 2/Monsters";
         public const string WeaponRootPath = "Bright Sky 2/Weapons";
+        public const string WeaponEffectRootPath = "Bright Sky 2/Weapon Effects";
         public const string CharacterRootPath = "Bright Sky 2/Characters";
         private const string ContentRootPath = "Content/";
 

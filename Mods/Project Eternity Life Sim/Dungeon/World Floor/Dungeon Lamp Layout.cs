@@ -20,13 +20,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         readonly List<Vector2> ListLampPoint;
         // The same for the whole floor, which its rooms share.
         readonly List<Vector2> ListFloorLampPoint;
+        // The way the room faces, and whether it keeps the middle of that wall for something else.
+        readonly DungeonRoomFacing Facing;
+        readonly bool KeepsMiddle;
 
-        public DungeonLampLayout(DungeonFloorPlan Plan, DungeonRoomLayout Room, DungeonLamp Lamp, List<Vector2> ListFloorLampPoint)
+        public DungeonLampLayout(DungeonFloorPlan Plan, DungeonRoomLayout Room, DungeonLamp Lamp, List<Vector2> ListFloorLampPoint, DungeonRoomFacing Facing, bool KeepsMiddle)
         {
             this.Plan = Plan;
             this.Room = Room;
             this.Lamp = Lamp;
             this.ListFloorLampPoint = ListFloorLampPoint;
+            this.Facing = Facing;
+            this.KeepsMiddle = KeepsMiddle;
             ListRun = new List<DungeonWallRun>();
             ListLampPoint = new List<Vector2>();
         }
@@ -149,7 +154,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             DungeonCell LitCell = GetLitCell(Run, FrontPoint);
             bool IsOpenGround = LitCell != null && !Plan.IsStep(LitCell) && LitCell.Role != DungeonRole.Door;
-            return IsOpenGround && ListLampPoint.Count < StructureLightBaker.MaxLamps;
+            if (!IsOpenGround || ListLampPoint.Count >= StructureLightBaker.MaxLamps)
+            {
+                return false;
+            }
+
+            return !KeepsMiddle || LitCell.RoomId < 0 || !Facing.IsBeforeMiddle(LitCell);
         }
 
         void AddLamp(DungeonWallRun Run, Vector2 FrontPoint)

@@ -10,11 +10,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public abstract class CombatTurnBehavior : OverworldCombatBehavior
     {
         private readonly int PlannedWeight;
+        // The previews of the plan under way, which asks for the same ones several times while nothing changes in the fight. Empty between two plans.
+        private readonly Dictionary<CharacterCapability, Dictionary<PlayerCharacter, AIActionPreview>> DicPlanPreviewByCapability;
+        private bool KeepsPreviews;
 
         protected CombatTurnBehavior(string BehaviorName, int PlannedWeight)
             : base(BehaviorName)
         {
             this.PlannedWeight = PlannedWeight;
+            DicPlanPreviewByCapability = new Dictionary<CharacterCapability, Dictionary<PlayerCharacter, AIActionPreview>>();
+        }
+
+        protected void StartKeepingPreviews()
+        {
+            DicPlanPreviewByCapability.Clear();
+            KeepsPreviews = true;
+        }
+
+        protected void StopKeepingPreviews()
+        {
+            DicPlanPreviewByCapability.Clear();
+            KeepsPreviews = false;
         }
 
         public override void UpdatePrecondition(string Event, NavMapGameManager Map)
@@ -88,10 +104,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         protected AIActionPreview GetAIPreview(CharacterCapability EncounterCapability, PlayerCharacter AimTarget)
         {
+            if (!KeepsPreviews || AimTarget == null)
+            {
+                return CreateAIPreview(EncounterCapability, AimTarget);
+            }
+
+            if (!DicPlanPreviewByCapability.ContainsKey(EncounterCapability))
+            {
+                DicPlanPreviewByCapability[EncounterCapability] = new Dictionary<PlayerCharacter, AIActionPreview>();
+            }
+
+            Dictionary<PlayerCharacter, AIActionPreview> DicPreviewByTarget = DicPlanPreviewByCapability[EncounterCapability];
+            if (!DicPreviewByTarget.ContainsKey(AimTarget))
+            {
+                DicPreviewByTarget[AimTarget] = CreateAIPreview(EncounterCapability, AimTarget);
+            }
+
+            SetAIActivationContext(EncounterCapability, AimTarget);
+            return DicPreviewByTarget[AimTarget];
+        }
+
+        private AIActionPreview CreateAIPreview(CharacterCapability EncounterCapability, PlayerCharacter AimTarget)
+        {
             bool IsFullyPreviewed;
             AIActionPreview CapabilityPreview = GetAIPreview(EncounterCapability, AimTarget, out IsFullyPreviewed);
             LowerForAnswerAI(CapabilityPreview, EncounterCapability, AimTarget);
             return CapabilityPreview;
+        }
+
+        private void SetAIActivationContext(CharacterCapability EncounterCapability, PlayerCharacter AimTarget)
+        {
+            Params.ActivationContext.ActivatedAction = EncounterCapability;
+            Params.ActivationContext.User = Params.Owner;
+            Params.ActivationContext.Target = AimTarget;
+            Params.ActivationContext.Weapon = null;
+            Params.ActivationContext.TargetSection = null;
         }
 
         /// <summary>
@@ -101,11 +148,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         protected AIActionPreview GetAIPreview(CharacterCapability EncounterCapability, PlayerCharacter AimTarget, out bool IsFullyPreviewed)
         {
             AIActionPreview CapabilityPreview = new AIActionPreview();
-            Params.ActivationContext.ActivatedAction = EncounterCapability;
-            Params.ActivationContext.User = Params.Owner;
-            Params.ActivationContext.Target = AimTarget;
-            Params.ActivationContext.Weapon = null;
-            Params.ActivationContext.TargetSection = null;
+            SetAIActivationContext(EncounterCapability, AimTarget);
             Params.AIActionPreview = CapabilityPreview;
             IsFullyPreviewed = true;
             foreach (ActionEffect ActiveEffect in EncounterCapability.ListActionEffect)
@@ -120,7 +163,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return CapabilityPreview;
         }
 
-        // What the spells on the owner whose trigger it knows would deal it for the action counts against what it expects from it. One that only weakens isn't worth being hurt.
+        // What the spells on the owner whose trigger it knows would deal it for the action counts against what it expects from it.
         private void LowerForAnswerAI(AIActionPreview CapabilityPreview, CharacterCapability EncounterCapability, PlayerCharacter AimTarget)
         {
             PlayerCharacter Owner = Params.Owner;
@@ -132,12 +175,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            CapabilityPreview.ExpectedWeakenedPercent = 0;
+            CapabilityPreview.ExpectedWeakening = Math.Max(0, CapabilityPreview.ExpectedWeakening - AnswerDamage);
             CapabilityPreview.ExpectedDamage = Math.Max(0, CapabilityPreview.ExpectedDamage - AnswerDamage);
             CapabilityPreview.ExpectedHealing = Math.Max(0, CapabilityPreview.ExpectedHealing - AnswerDamage);
             CapabilityPreview.ExpectedDamageAvoided = Math.Max(0, CapabilityPreview.ExpectedDamageAvoided - AnswerDamage);
             CapabilityPreview.ExpectedAddedStrikeDamage = Math.Max(0, CapabilityPreview.ExpectedAddedStrikeDamage - AnswerDamage);
-            if (CapabilityPreview.ExpectedDamage <= 0)
+            if (CapabilityPreview.ExpectedDamage <= 0 && CapabilityPreview.ExpectedWeakening <= 0)
             {
                 CapabilityPreview.ExpectedHostileTargetCount = 0;
             }

@@ -97,6 +97,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string ForcedWarpCircle = "Forced Warp Circle";
         public const string Bridge = "Bridge";
         public const string MapChangeSwitch = "Map Change Switch";
+        public const string PathSwitch = "Path Switch";
+        public const string MagicTrap = "Magic Trap";
+        public const string SpellCircle = "Spell Circle";
+        public const string SiegeTower = "Siege Tower";
+        public const string GemStore = "Gem Store";
         public const int DefaultBaseValue = 100;
 
         public CreatureCard DefendingCreature;
@@ -151,12 +156,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(Height);
         }
 
+        /// <summary>Writes what this square keeps from one turn to the next, for a match that is suspended.</summary>
+        public virtual void SaveMatchState(BinaryWriter BW)
+        {
+        }
+
+        public virtual void LoadMatchState(BinaryReader BR)
+        {
+        }
+
         public static bool IsCreatureLand(string Type)
         {
             return Type == NeutralElement || Type == FireElement || Type == WaterElement || Type == EarthElement || Type == AirElement || Type == MultiElement || Type == MorphElement;
         }
 
-        public static string GetMorphLandElement(CreatureCard ArrivingCreature)
+        public static string GetMorphLandElement(SorcererStreetMap Map, CreatureCard ArrivingCreature)
         {
             CreatureCard.ElementalAffinity[] ArrayCreatureAffinity = ArrivingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity;
             if (ArrayCreatureAffinity.Length > 1)
@@ -164,16 +178,21 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return MultiElement;
             }
 
-            if (ArrayCreatureAffinity.Length == 1)
+            if (ArrayCreatureAffinity.Length == 1 && ArrayCreatureAffinity[0] != CreatureCard.ElementalAffinity.Neutral)
             {
                 return ArrayCreatureAffinity[0].ToString();
             }
 
-            return NeutralElement;
+            return Map.NeutralMorphElement;
         }
 
-        public bool CanBeInvadedBy(Player Invader)
+        public bool CanBeInvadedBy(SorcererStreetMap Map, Player Invader)
         {
+            if (DefendingCreature != null && Map.DicTeam[Invader.TeamIndex].Rank < Map.DicTeam[PlayerOwner.TeamIndex].Rank && Map.GetGlobalCreatureAbilities().ProtectLowerRankedLands)
+            {
+                return false;
+            }
+
             return DefendingCreature != null && PlayerOwner.TeamIndex != Invader.TeamIndex && !Invader.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).InvasionLimit
                 && !DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).InvasionProtection;
         }
@@ -235,6 +254,38 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Direction = ProjectEternity.Core.Units.UnitMapComponent.DirectionNone;
             return null;
+        }
+
+        /// <summary>
+        /// Direction of the arrow drawn on this square.
+        /// </summary>
+        public virtual float GetOpenDirection(SorcererStreetMap Map)
+        {
+            return ProjectEternity.Core.Units.UnitMapComponent.DirectionNone;
+        }
+
+        /// <summary>
+        /// Direction of a road next to this square that the pieces cannot take.
+        /// </summary>
+        public virtual float GetClosedDirection(SorcererStreetMap Map)
+        {
+            return ProjectEternity.Core.Units.UnitMapComponent.DirectionNone;
+        }
+
+        /// <summary>
+        /// What changes on this square during the match, shown beside its name.
+        /// </summary>
+        public virtual string GetStateText(SorcererStreetMap Map)
+        {
+            return string.Empty;
+        }
+
+        /// <summary>
+        /// Magic that the player gains or loses by reaching this square, even without stopping on it.
+        /// </summary>
+        public virtual long GetArrivalValueForAI(Player Visitor, int Roll)
+        {
+            return 0;
         }
 
         public virtual void PreloadContent(SorcererStreetMap Map, List<string> ListAnimationPath)

@@ -8,31 +8,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly CreatureCard Replacement;
         private readonly List<Card> ListSacrificeChoice;
         private readonly List<Card> ListSacrifice;
+        private readonly Card AIPreferredSacrifice;
 
         public ActionPanelCreatureExchangeSacrifice(SorcererStreetMap Map, Player Owner, ActionPanelCreatureExchange Exchange, CreatureCard Replacement, int SacrificeCount,
             List<Card> ListSacrificeChoice, List<Card> ListSacrifice)
-            : base(Map, Owner, "Choose sacrifice " + (ListSacrifice.Count + 1) + " of " + SacrificeCount, ListSacrificeChoice.Count)
+            : base(Map, Owner, Owner, "Choose sacrifice " + (ListSacrifice.Count + 1) + " of " + SacrificeCount, ListSacrificeChoice.Count)
         {
             this.Exchange = Exchange;
             this.Replacement = Replacement;
             this.ListSacrificeChoice = ListSacrificeChoice;
             this.ListSacrifice = ListSacrifice;
+            ListSynthesisCard.AddRange(CreatureSynthesis.GetTriggeringCards(Map, Owner, Replacement, ListSacrifice, ListSacrificeChoice));
+            if (Owner.IsAIControlled())
+            {
+                AIPreferredSacrifice = new AISummonPayment(Map, Owner, Replacement).ListSacrifice[ListSacrifice.Count];
+            }
         }
 
         protected override int GetPreferredChoiceIndex()
         {
-            int BestIndex = 0;
-            int BestCost = int.MaxValue;
-            for (int C = 0; C < ListSacrificeChoice.Count; C++)
-            {
-                int Cost = ListSacrificeChoice[C].MagicCost;
-                if (Cost < BestCost)
-                {
-                    BestCost = Cost;
-                    BestIndex = C;
-                }
-            }
-            return BestIndex;
+            return ListSacrificeChoice.IndexOf(AIPreferredSacrifice);
         }
 
         protected override Card GetChoiceCard(int ChoiceIndex)

@@ -14,9 +14,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public readonly string SkillName;
         // The degree of the check; against several DCs, as a Stealth check against each observer, the worst of them.
         public readonly StrikeDegree Degree;
+        // The action the check is for when it is one against a creature, as Trip. Empty for another check.
+        public readonly string ActionName;
+        // For a check against a creature, whether that creature was off-guard as it was made.
+        public bool WasOpponentOffGuard;
 
         public CheckEvent(PlayerCharacter Creature, CheckKinds Kind, string SkillName, StrikeDegree Degree)
+            : this(Creature, Kind, SkillName, Degree, string.Empty)
         {
+        }
+
+        public CheckEvent(PlayerCharacter Creature, CheckKinds Kind, string SkillName, StrikeDegree Degree, string ActionName)
+        {
+            this.ActionName = ActionName;
             this.Creature = Creature;
             this.Kind = Kind;
             this.SkillName = SkillName;

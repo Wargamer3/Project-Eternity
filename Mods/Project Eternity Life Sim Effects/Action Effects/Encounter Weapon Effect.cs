@@ -66,9 +66,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (EncounterWeaponActionAI.GetAIWeaponTarget(Encounter, WeaponUser, Params.ActivationContext.ActivatedAction, ActionRules, Target) != null)
+            EncounterWeaponTarget Selection = EncounterWeaponActionAI.GetAIWeaponTarget(Encounter, WeaponUser, Params.ActivationContext.ActivatedAction, ActionRules, Target);
+            if (Selection != null)
             {
                 Params.AIActionPreview.ExpectedHostileTargetCount = Math.Max(Params.AIActionPreview.ExpectedHostileTargetCount, 1);
+                Params.AIActionPreview.ExpectedWeakening += ActionRules.GetAIWeakening(Encounter.Fight, WeaponUser, Selection);
             }
 
             return true;

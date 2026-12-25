@@ -15,6 +15,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private CreatureCard SelectedCard;
+        private TerrainSorcererStreet InvadedTerritory;
         private double AITimer;
 
         private int CursorIndex;
@@ -27,9 +28,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListSacrifice = new List<Card>();
         }
 
-        public ActionPanelConfirmCreatureSummonBattle(SorcererStreetMap Map, int ActivePlayerIndex, CreatureCard SelectedCard)
+        public ActionPanelConfirmCreatureSummonBattle(SorcererStreetMap Map, int ActivePlayerIndex, CreatureCard SelectedCard, TerrainSorcererStreet InvadedTerritory)
             : base(PanelName, Map, false)
         {
+            this.InvadedTerritory = InvadedTerritory;
             ListSacrifice = new List<Card>();
             this.ActivePlayerIndex = ActivePlayerIndex;
             this.SelectedCard = SelectedCard;
@@ -108,9 +110,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            ActionPanelCreatureSummon.PayCreatureSummon(Map, ActivePlayer, SelectedCard, Map.GetTerrain(ActivePlayer.GamePiece.Position), ListSacrifice);
+            ActionPanelCreatureSummon.PayCreatureSummon(Map, ActivePlayer, SelectedCard, ListSacrifice, out CreatureCard InvadingCreature);
             Map.ListActionMenuChoice.RemoveAllActionPanels();
-            AddToPanelListAndSelect(new ActionPanelBattleIntroPhase(Map, ActivePlayerIndex, SelectedCard));
+            if (InvadedTerritory != Map.GetTerrain(ActivePlayer.GamePiece.Position))
+            {
+                AddToPanelListAndSelect(new ActionPanelSpellInvasion(Map, new SpellInvasion(ActivePlayer, InvadingCreature, null, InvadedTerritory, true)));
+                return;
+            }
+
+            AddToPanelListAndSelect(new ActionPanelBattleIntroPhase(Map, ActivePlayerIndex, InvadingCreature));
         }
 
         protected override void OnCancelPanel()
@@ -121,6 +129,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ActivePlayerIndex = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
+            InvadedTerritory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
             string CardType = BR.ReadString();
             string CardPath = BR.ReadString();
             foreach (Card HandCard in ActivePlayer.ListCardInHand)

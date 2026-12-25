@@ -50,7 +50,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Player.PlayerAbilities Abilities = ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant);
             GetDieRange(Map, Abilities, out MinimumDiceValue, out MaximumDiceValue);
-            DiceCount = Abilities.DiceCount;
+            DiceCount = GetDiceCount(Map, Abilities);
             ForcedDiceValue = Abilities.DiceValue;
             VisibleDiceValue = NextDiceValue();
         }
@@ -58,11 +58,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static void GetDiceRange(SorcererStreetMap Map, Player.PlayerAbilities Abilities, out int MinimumRoll, out int MaximumRoll)
         {
             GetDieRange(Map, Abilities, out MinimumRoll, out MaximumRoll);
-            if (Abilities.DiceValue < 0)
+            int RolledDiceCount = GetDiceCount(Map, Abilities);
+            MinimumRoll *= RolledDiceCount;
+            MaximumRoll *= RolledDiceCount;
+        }
+
+        private static int GetDiceCount(SorcererStreetMap Map, Player.PlayerAbilities Abilities)
+        {
+            if (Abilities.DiceValue >= 0)
             {
-                MinimumRoll *= Abilities.DiceCount;
-                MaximumRoll *= Abilities.DiceCount;
+                return 1;
             }
+
+            if (Abilities.DiceCount > 0)
+            {
+                return Abilities.DiceCount;
+            }
+
+            //These effects give the range of the whole roll.
+            if (Abilities.DiceValueMin >= 0 || Abilities.DiceValueMax >= 0 || Map.GetGlobalCreatureAbilities().RestrictNormalDieToFourThroughSix)
+            {
+                return 1;
+            }
+
+            return Map.NormalDiceCount;
         }
 
         /// <summary>
@@ -71,13 +90,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static int GetRollCombinationCount(SorcererStreetMap Map, Player.PlayerAbilities Abilities, int Roll)
         {
             GetDieRange(Map, Abilities, out int MinimumDieValue, out int MaximumDieValue);
-            int DiceCount = Abilities.DiceCount;
-            if (Abilities.DiceValue >= 0)
-            {
-                DiceCount = 1;
-            }
-
-            return GetRollCombinationCount(Roll, DiceCount, MinimumDieValue, MaximumDieValue);
+            return GetRollCombinationCount(Roll, GetDiceCount(Map, Abilities), MinimumDieValue, MaximumDieValue);
         }
 
         private static int GetRollCombinationCount(int Roll, int DiceCount, int MinimumDieValue, int MaximumDieValue)
@@ -246,6 +259,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public void RollDice()
         {
+            ActivePlayer.TurnRoll = VisibleDiceValue;
             EnchantHelper.StartNextMoveLifetimes(ActivePlayer, ActivePlayerIndex);
             Player ReleasedPlayer = ShrinePlayerEnchantment.ReleaseImprisonedPlayers(Map, VisibleDiceValue);
             Map.ActivateDiceRolled(ActivePlayerIndex, VisibleDiceValue);

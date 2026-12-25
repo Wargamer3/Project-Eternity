@@ -11,12 +11,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private readonly List<Card> ListEligibleCard;
 
         public ActionPanelCardSpellCardChoice(SorcererStreetMap Map, SorcererStreetCardSpellTarget CardSpellTarget, ManualSkill Spell, SpellActivationContext PlayerSpellContext, List<Card> ListEligibleCard, string Prompt)
-            : base(Map, PlayerSpellContext.SpellUser, Prompt, ListEligibleCard.Count)
+            : base(Map, PlayerSpellContext.SpellUser, GetHandOwner(PlayerSpellContext), Prompt, ListEligibleCard.Count)
         {
             this.CardSpellTarget = CardSpellTarget;
             this.Spell = Spell;
             this.PlayerSpellContext = PlayerSpellContext;
             this.ListEligibleCard = ListEligibleCard;
+        }
+
+        private static Player GetHandOwner(SpellActivationContext PlayerSpellContext)
+        {
+            if (PlayerSpellContext.Location == SpellActivationContext.CardLocations.Hand)
+            {
+                return PlayerSpellContext.Target;
+            }
+
+            return null;
         }
 
         protected override int GetPreferredChoiceIndex()
@@ -40,7 +50,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Card ChosenCard = ListEligibleCard[ChoiceIndex];
             SpellActivationContext TargetSpellContext = new SpellActivationContext(PlayerSpellContext);
             TargetSpellContext.SelectedCard = ChosenCard;
-            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelCardSpellConfirm(Map, CardSpellTarget, Spell, TargetSpellContext, "Cast on " + ChosenCard.Name + "?"));
+            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelCardSpellConfirm(Map, CardSpellTarget, Spell, TargetSpellContext, "Cast on " + GetChoiceLabel(ChoiceIndex) + "?"));
         }
     }
 }

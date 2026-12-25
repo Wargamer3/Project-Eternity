@@ -144,7 +144,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 UseReturnedResult = true;
 
-                return SpellBoardValue.GetCardValueForAI(SpellContext.SelectedCard);
+                return SpellBoardValue.GetSelectedCardValueForAI(SpellContext);
             }
 
             if (SpellContext.SelectedCardType == null || SpellContext.Location != SpellActivationContext.CardLocations.Book || SpellContext.Target != SpellContext.SpellUser)

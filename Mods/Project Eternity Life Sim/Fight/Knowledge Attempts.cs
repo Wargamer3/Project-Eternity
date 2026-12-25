@@ -23,6 +23,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListAskedQuestion = new List<EncounterKnowledge.Questions>();
         }
 
+        // The learner identified the creature at least once.
+        public bool HasSucceeded()
+        {
+            return SuccessCount > 0;
+        }
+
         public bool CanContinue()
         {
             return !HasFailed && SuccessCount < ArrayDifficultyAdjustment.Length;

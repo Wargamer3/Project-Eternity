@@ -55,6 +55,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The cover of a creature against an attacker, higher once it took cover.
+        // What is left of the bonus of its cover to a creature whose guard is spoiled: only greater cover, or taking cover, gives it that of standard cover.
+        public static int GetExposedBonus(PlayerCharacter Creature, int CoverBonus)
+        {
+            if (!Creature.Combat.HasFlag(ConditionRules.ExposedDefenseFlag))
+            {
+                return CoverBonus;
+            }
+
+            if (CoverBonus >= GreaterCoverBonus || IsTaken(Creature))
+            {
+                return StandardCoverBonus;
+            }
+
+            return 0;
+        }
+
         public static int GetRaisedBonus(Skirmish Fight, PlayerCharacter Creature, int CoverBonus)
         {
             if (!IsTaken(Creature))

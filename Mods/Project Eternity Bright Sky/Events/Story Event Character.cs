@@ -181,6 +181,50 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The texture animations by their places in the character's cfg, for a scene of the scene editor.
+        /// </summary>
+        public int TextureAnimationCount
+        {
+            get
+            {
+                return ListTextureGroupName.Count;
+            }
+        }
+
+        public bool IsTextureAnimationPlaying(int Group)
+        {
+            return TextureAnimator.IsEnabled(Group);
+        }
+
+        public void SetTextureAnimation(int Group, bool IsPlaying)
+        {
+            SetTextureAnimation(ListTextureGroupName[Group], IsPlaying);
+        }
+
+        /// <summary>
+        /// Its eyes and its mouth go on for a tick; a scene of the scene editor does the rest.
+        /// </summary>
+        public void StepTextures()
+        {
+            TextureAnimator.Step(ListStroke);
+            Textures.Paint(ListStroke);
+        }
+
+        /// <summary>
+        /// The parts a scene of the scene editor leaves out of the model.
+        /// </summary>
+        public void SetHiddenNodes(List<string> ListNodeName)
+        {
+            ListHiddenNode.Clear();
+            foreach (string NodeName in ListNodeName)
+            {
+                ListHiddenNode.Add(Model.FindCodedNodeName(NodeName));
+            }
+
+            Model.SetHiddenNodes(ListHiddenNode);
+        }
+
         public override void StopTextureAnimations()
         {
             for (int G = 0; G < ListTextureGroupName.Count; ++G)
@@ -257,6 +301,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         {
             this.Parent = Parent;
             this.ParentNodeName = ParentNodeName;
+        }
+
+        /// <summary>
+        /// Who held it is made anew, with more motions: it stays in the same hand.
+        /// </summary>
+        public void ReplaceParent(StoryEventObject OldParent, StoryEventObject NewParent)
+        {
+            if (Parent == OldParent)
+            {
+                Parent = NewParent;
+            }
         }
 
         public override void TurnNode(string NodeName, Vector3 NodeRotation)
@@ -347,8 +402,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             StepFade();
             SoundCues.Step(Motion, true, GetSoundPosition(), Sounds, SoundBank, BattleSoundBank, FootSoundBank, FootSound);
             Motion.NormalDrive();
-            TextureAnimator.Step(ListStroke);
-            Textures.Paint(ListStroke);
+            StepTextures();
         }
 
         private void StepFade()

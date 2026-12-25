@@ -138,12 +138,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public static List<TerrainSorcererStreet> GetAllAccessibleTerritories(SorcererStreetMap Map, Player ActivePlayer, bool AllTerritory)
         {
+            List<TerrainSorcererStreet> ListReachedTerritory = Map.ListPassedTerrain;
             if (AllTerritory)
             {
-                return ActivePlayer.ListSummonedCreature;
+                ListReachedTerritory = ActivePlayer.ListSummonedCreature;
             }
 
-            return Map.ListPassedTerrain;
+            List<TerrainSorcererStreet> ListAccessibleTerritory = new List<TerrainSorcererStreet>();
+            foreach (TerrainSorcererStreet ReachedTerritory in ListReachedTerritory)
+            {
+                if (ReachedTerritory.DefendingCreature != null && !ReachedTerritory.DefendingCreature.IsFatigued)
+                {
+                    ListAccessibleTerritory.Add(ReachedTerritory);
+                }
+            }
+
+            return ListAccessibleTerritory;
         }
 
         private void ConfirmActiveTerrain()
@@ -172,6 +182,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override string ToString()
         {
+            if (Map.HasFatigueRule)
+            {
+                return "You can level up any of your lands and change terrain, unless their creature is fatigued. When you use this command, your turn will end.";
+            }
+
             return "You can level up your land you've passed through and change terrain. When you use this command, your turn will end.";
         }
     }

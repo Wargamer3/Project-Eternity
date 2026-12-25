@@ -5,12 +5,12 @@ using ProjectEternity.Core.Scene;
 namespace ProjectEternity.Editors.SceneEditor
 {
     /// <summary>
-    /// A box of the tree of answers: a dialogue that asks something, one of its answers, or a place the answers lead to.
+    /// A box of the tree of answers: a dialogue that asks something or a button to press, one of its answers, or a place the answers lead to.
     /// </summary>
     public sealed class SceneChoiceBox
     {
         // What the box shows: a question, or an answer to one. Both are null for a place.
-        public readonly SceneDialogue Question;
+        public readonly SceneChoice Question;
         public readonly SceneAnswer Answer;
         // The other scene a place stands for; empty for any other box.
         public readonly string ScenePath;
@@ -24,7 +24,7 @@ namespace ProjectEternity.Editors.SceneEditor
         // The row under the answers of a question by which the scene goes on without any.
         public int PassY;
 
-        public SceneChoiceBox(SceneDialogue Question, SceneAnswer Answer, string ScenePath, Color Color, string Title, string Detail, string Condition)
+        public SceneChoiceBox(SceneChoice Question, SceneAnswer Answer, string ScenePath, Color Color, string Title, string Detail, string Condition)
         {
             this.Question = Question;
             this.Answer = Answer;

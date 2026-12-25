@@ -5,9 +5,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // A Trip, with a free hand or with an attack that has the trait for it.
     public sealed class TripManeuver : EncounterManeuver
     {
+        // The average of the die of damage of a critical success.
+        private const int AverageCriticalDamage = 3;
+
         private readonly string TripTraitPath;
         private readonly string FlankingTripTraitPath;
-        // How much farther than the weapon the Trip reaches, as a lunge.
+        // How much farther than the weapon or the hand the Trip reaches, as a lunge.
         private readonly int ReachBonusFeet;
 
         public TripManeuver(string TripTraitPath, string FlankingTripTraitPath)
@@ -39,8 +42,27 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return true;
             }
 
-            float Reach = OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
+            float Reach = OverworldEncounter.GetMeleeReachUnits(Character, Target, null) + PracticeMath.ToUnits(ReachBonusFeet);
             return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= Reach;
+        }
+
+        public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            Weapon TripWeapon = GetTripWeapon(Fight, Character, Target);
+            if (Target.Combat.Prone || (TripWeapon == null && !AthleticsManeuverRules.HasHandForAI(Character)))
+            {
+                return 0;
+            }
+
+            AIDegreeOdds Odds = new AIDegreeOdds();
+            int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, TripWeapon, RollNames.Trip);
+            Odds.AddRoll(Bonus, AthleticsManeuverRules.GetMultipleAttackPenalty(Character, TripWeapon), GetDifficultyClass(Target));
+            return ManeuverWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, new ManeuverHarm("Prone", 0), new ManeuverHarm("Prone", AverageCriticalDamage));
+        }
+
+        private static int GetDifficultyClass(PlayerCharacter Target)
+        {
+            return Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Reflex", "Trip"));
         }
 
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
@@ -54,9 +76,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int Penalty = AthleticsManeuverRules.GetMultipleAttackPenalty(Character, Weapon);
 
             Character.Combat.CountAttack(Target);
-            int DC = Target.Combat.GetForcedMovementDefenseDC(SaveDifficulty.GetManeuverDC(Target, "Reflex", "Trip"));
-            int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, Weapon);
-            StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, Penalty, DC);
+            int DC = GetDifficultyClass(Target);
+            int Bonus = AthleticsManeuverRules.GetAthleticsModifier(Character, Weapon, RollNames.Trip);
+            StrikeDegree Degree = LifeSimCombatOperations.RollSkillCheckAgainst(Character, Target, "Athletics", Natural, Bonus, Penalty, DC, RollNames.Trip);
+            CheckEvent TripCheck = new CheckEvent(Character, CheckEvent.CheckKinds.Skill, "Athletics", Degree, RollNames.Trip);
+            TripCheck.WasOpponentOffGuard = Fight.TargetOffGuard(Character, Target, false) || Target.Combat.HasStrikeOpening(Character, Weapon);
             if (Degree == StrikeDegree.CriticalSuccess || Degree == StrikeDegree.Success)
             {
                 KnockDown(Character, Target, Degree == StrikeDegree.CriticalSuccess);
@@ -74,7 +98,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             Fight.Report(new CombatLogLine().AddCombatant(Character).AddText(" used ").AddAction("Trip").AddText(": ").AddDegree(Degree).AddText("."));
-            AthleticsManeuverRules.FinishManeuver(Fight, Character, Target, Weapon, Degree);
+            AthleticsManeuverRules.FinishManeuver(Fight, Character, Target, Weapon, TripCheck);
         }
 
         // What a Trip that succeeded does to its target.

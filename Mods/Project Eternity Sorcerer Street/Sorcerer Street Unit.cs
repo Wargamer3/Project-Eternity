@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
@@ -11,6 +12,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public class SorcererStreetUnit : UnitMapComponent
     {
+        private static readonly Vector3 DarkenedColor = new Vector3(0.4f, 0.4f, 0.5f);
+
         public string SpriteMapPath;
         public Texture2D SpriteMap;
         public UnitMap3D Unit3DSprite;
@@ -19,6 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         internal UnitStats UnitStat;
         public Animated3DModel UnitGltfModel;
         public PlayerSpellReaction SpellReaction;
+        private readonly Dictionary<int, ModelMaterialSample> DicDarkenedSample;
         private BoardModelAnimation _BoardAnimation;
         public BoardModelAnimation BoardAnimation
         {
@@ -39,6 +43,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SorcererStreetUnit()
         {
             Direction = DirectionDown;
+            DicDarkenedSample = new Dictionary<int, ModelMaterialSample>();
         }
 
         public override int Width => 32;
@@ -80,7 +85,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (Model != null)
             {
                 _BoardAnimation = new BoardModelAnimation(Model);
+                DicDarkenedSample.Clear();
+                int MaterialCount = Model.GetMaterialNames().Count;
+                for (int M = 0; M < MaterialCount; M++)
+                {
+                    DicDarkenedSample.Add(M, new ModelMaterialSample(DarkenedColor));
+                }
             }
+        }
+
+        public void DrawDarkenedBoardModel(Matrix View, Matrix Projection, Matrix World, bool IsMirrored)
+        {
+            UnitGltfModel.SetMaterialSamples(DicDarkenedSample);
+            DrawBoardModel(View, Projection, World, IsMirrored);
+            UnitGltfModel.SetMaterialSamples(null);
         }
 
         public void DrawBoardModel(Matrix View, Matrix Projection, Matrix World, bool IsMirrored)

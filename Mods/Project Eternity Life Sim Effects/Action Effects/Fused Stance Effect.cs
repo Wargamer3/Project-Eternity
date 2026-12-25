@@ -79,11 +79,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// A fused stance is a spell when one of its two stances is: entering it casts that spell.
+        /// A fused stance is a spell when one of its two stances is: entering it casts that spell. The sheet of a stance that isn't a spell costs nothing more.
         /// </summary>
         private static CastableSpell GetStanceSpell(CombatStance First, CombatStance Second)
         {
-            if (First.StanceSpell != null)
+            if (First.StanceSpell != null && (Second.StanceSpell == null || !First.StanceSpell.CastSpell.IsAction()))
             {
                 return First.StanceSpell;
             }

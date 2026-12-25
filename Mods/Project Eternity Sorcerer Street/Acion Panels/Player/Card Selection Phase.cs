@@ -356,6 +356,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool IsCardDimmed(Card HandCard)
         {
+            if (HandCardDisplay.IsFaceDown(Map, HandCard, ActivePlayer, ActivePlayer))
+            {
+                return false;
+            }
+
             if (CardType == SpellCard.SpellCardType)
             {
                 return !ListAvailableSpell.Contains(HandCard);
@@ -383,7 +388,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     CardColor = Color.FromNonPremultiplied(100, 100, 100, 255);
                 }
 
-                DrawCardMiniature(g, ActivePlayer.ListCardInHand[C].sprCard, CardColor, false, GetHandCardCenter(C).X, HandCardScale, 0f, 0f);
+                Texture2D sprHandCard = HandCardDisplay.GetImage(Map, ActivePlayer.ListCardInHand[C], ActivePlayer, ActivePlayer);
+                DrawCardMiniature(g, sprHandCard, CardColor, false, GetHandCardCenter(C).X, HandCardScale, 0f, 0f);
             }
 
             if (EndCardText != string.Empty)
@@ -402,7 +408,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     CardColor = Color.FromNonPremultiplied(100, 100, 100, 255);
                 }
 
-                DrawCardMiniature(g, ActivePlayer.ListCardInHand[C].sprCard, CardColor, false, GetHandCardCenter(C).X, HandCardScale, 0f, 0f);
+                Texture2D sprHandCard = HandCardDisplay.GetImage(Map, ActivePlayer.ListCardInHand[C], ActivePlayer, ActivePlayer);
+                DrawCardMiniature(g, sprHandCard, CardColor, false, GetHandCardCenter(C).X, HandCardScale, 0f, 0f);
             }
 
             if (EndCardText != string.Empty)
@@ -432,12 +439,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         CardColor = Color.FromNonPremultiplied(100, 100, 100, 255);
                     }
 
-                    DrawCardMiniature(g, ActivePlayer.ListCardInHand[C].sprCard, CardColor, C == ActionMenuCursor, GetHandCardCenter(C).X, Scale, AnimationTimer, 0.02f);
+                    Texture2D sprHandCard = HandCardDisplay.GetImage(Map, ActivePlayer.ListCardInHand[C], ActivePlayer, ActivePlayer);
+                    DrawCardMiniature(g, sprHandCard, CardColor, C == ActionMenuCursor, GetHandCardCenter(C).X, Scale, AnimationTimer, 0.02f);
                 }
 
                 if (DrawDrawInfo && ActionMenuCursor < ActivePlayer.ListCardInHand.Count)
                 {
-                    ActivePlayer.ListCardInHand[ActionMenuCursor].DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
+                    HandCardDisplay.DrawInfo(g, Map, ActivePlayer.ListCardInHand[ActionMenuCursor], ActivePlayer, ActivePlayer);
                 }
 
                 if (EndCardText != string.Empty)

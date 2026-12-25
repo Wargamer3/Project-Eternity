@@ -48,7 +48,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 foreach (TerrainSorcererStreet AreaTerrain in ActiveArea.ListTerrainInArea)
                 {
                     TerrainCount++;
-                    if (AreaTerrain is CardShopTerrain || AreaTerrain is TempleTerrain || AreaTerrain is FortuneTellerTerrain)
+                    if (AreaTerrain is CardShopTerrain || AreaTerrain is TempleTerrain || AreaTerrain is FortuneTellerTerrain
+                        || AreaTerrain is SpellCircleTerrain || AreaTerrain is SiegeTowerTerrain || AreaTerrain is PathSwitchTerrain)
                     {
                         LimitedTerrainCount++;
                     }

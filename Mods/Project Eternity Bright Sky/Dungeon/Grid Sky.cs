@@ -42,17 +42,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private static readonly Vector3[] ArrayFlareColor = { Vector3.One, new Vector3(1.5f, 0.75f, 0f), Vector3.Zero, Vector3.One };
 
-        /// <summary>
-        /// sky_bg.mds: a ring of eight sides.
-        /// </summary>
-        private const int SideCount = 8;
-        private const float RingRadius = 13200f;
-        private const float RingHeight = 6000f;
-        private const float RingNearPlane = 10f;
-        private const float RingFarPlane = 40000f;
-
-        private readonly VertexPositionColor[] ArrayVertex;
-        private readonly BasicEffect RingEffect;
+        private readonly GridSkyRing Ring;
         private readonly GridSkyScript SkyScript;
 
         /// <summary>
@@ -81,28 +71,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Age = 0;
             ArrayBandShare = new float[BandCount];
             ArraySunShare = new float[BandCount];
-            RingEffect = new BasicEffect(g);
-            RingEffect.VertexColorEnabled = true;
-            RingEffect.LightingEnabled = false;
-            RingEffect.FogEnabled = false;
-            ArrayVertex = new VertexPositionColor[(SideCount + 1) * 2];
-        }
-
-        /// <summary>
-        /// The ring in the colours of the light the map has now. It has no texture, so its colours are the screen's own and its top meets the cleared
-        /// background without a seam.
-        /// </summary>
-        private void SetRing()
-        {
-            Color TopColor = Map.Light.BackColor;
-            Color FootColor = Map.Light.SkyFootColor;
-            for (int S = 0; S <= SideCount; ++S)
-            {
-                float Angle = S * MathHelper.TwoPi / SideCount;
-                Vector3 Foot = new Vector3((float)Math.Sin(Angle) * RingRadius, 0f, (float)Math.Cos(Angle) * RingRadius);
-                ArrayVertex[S * 2] = new VertexPositionColor(Foot, FootColor);
-                ArrayVertex[S * 2 + 1] = new VertexPositionColor(Foot + new Vector3(0f, RingHeight, 0f), TopColor);
-            }
+            Ring = new GridSkyRing(g);
         }
 
         public static DayBands GetDayBand(float Hour)
@@ -183,18 +152,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix CameraProjection, Vector3 CameraPosition, float Hour)
         {
-            SetRing();
-            Matrix SkyProjection = CameraProjection;
-            SkyProjection.M33 = RingFarPlane / (RingNearPlane - RingFarPlane);
-            SkyProjection.M43 = RingNearPlane * RingFarPlane / (RingNearPlane - RingFarPlane);
+            Ring.SetColors(Map.Light.BackColor, Map.Light.SkyFootColor);
+            Matrix SkyProjection = GridSkyRing.GetSkyProjection(CameraProjection);
             Vector3 Center = new Vector3(CameraPosition.X, Map.SkyHeight, CameraPosition.Z);
             Matrix Place = Matrix.CreateTranslation(Center);
             Matrix MirroredPlace = Matrix.CreateScale(1f, -1f, 1f) * Place;
             g.DepthStencilState = DepthStencilState.None;
-            RingEffect.View = View;
-            RingEffect.Projection = SkyProjection;
-            DrawRing(g, Place);
-            DrawRing(g, MirroredPlace);
+            Ring.Draw(g, View, SkyProjection, Place);
             ModelEffect.FogEnabled = false;
             float ShownHour = Map.GetShownHour(Hour);
             SetShares(ShownHour);
@@ -344,19 +308,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return new Vector3(Center.X + Offset.X, Offset.Y, Center.Z + Offset.Z);
         }
 
-        private void DrawRing(GraphicsDevice g, Matrix World)
-        {
-            RingEffect.World = World;
-            foreach (EffectPass ActivePass in RingEffect.CurrentTechnique.Passes)
-            {
-                ActivePass.Apply();
-                g.DrawUserPrimitives(PrimitiveType.TriangleStrip, ArrayVertex, 0, SideCount * 2);
-            }
-        }
-
         public void Dispose()
         {
-            RingEffect.Dispose();
+            Ring.Dispose();
         }
     }
 }

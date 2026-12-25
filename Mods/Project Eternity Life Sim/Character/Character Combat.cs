@@ -18,6 +18,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
     public sealed class CharacterCombat
     {
+        public enum PlainMoves : byte { None, Stride, Leap }
+
         private readonly PlayerCharacter Character;
         private readonly Dictionary<string, Dictionary<StrikeDegree, SavingThrowResult>> DicSaveOutcomeChange;
         private readonly Dictionary<string, int> DicSaveStatusBonus;
@@ -118,11 +120,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool TemporaryStrideSupport;
         public bool InitiativeStanceChoice;
         public bool StartTurnStanceChoice;
+        // It isn't off-guard to flanking or hidden creatures, nor to a surprise, of its level or lower.
+        public bool DeniesAdvantage;
+        // It flanks with an ally wherever they stand around their foe, as long as both reach it.
+        public bool FlanksFromAnySide;
+        // Creatures with one of these conditions are off-guard to it.
+        public readonly List<string> ListOpeningConditionName;
+        // It can Feint a creature within the range increment of a weapon it holds to throw.
+        public bool FeintsWithThrownWeapons;
+        // It can Disarm with Thievery, which leaves the creature open to its next attack.
+        public bool DisarmsWithThievery;
+        // What its thrown weapons gain to their range increment, and the penalty of a throw for each increment beyond the first.
+        public int ThrownRangeBonusFeet;
+        public int ThrownIncrementPenalty;
+        // The skills it can roll for initiative instead of Perception, and the one it rolls in this fight. Empty for Perception.
+        public readonly List<string> ListInitiativeSkill;
+        public string InitiativeSkill;
         public int AthleticsManeuverSizeLimit = 1;
         public Weapon UnarmedAttack;
         private readonly HashSet<string> SetRoundUse;
         private int RoundOfUse;
         public int ActivityAttackCount = -1;
+        // A success of the skill check the character is making against a creature is a critical one, as part of a feat.
+        public bool ImprovesCheckSuccess;
+        // If the check it is making against a creature still fails once rolled again, it can use this capability on the creature for free, as a question about it.
+        public bool AsksAfterFailedCheck;
+        public string AskingCapabilityPath = string.Empty;
+        // The degree of the last skill check it made against a creature.
+        public StrikeDegree LastCheckDegree;
         public int ManeuverAttackCount
         {
             get
@@ -141,6 +166,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly HashSet<PlayerCharacter> SetSpellWitness;
         // The last Strike of the character on its turn, hit or miss, for what follows it at once. Null once the character spends actions again.
         public StrikeContext LastStrike;
+        // The move the action in progress is, or the last one was, and the one the action before it was. None for any other action, even one a move is a part of.
+        public PlainMoves LastMove;
+        public PlainMoves PreviousMove;
         // The spell the character cast with its last action this turn, and the animal its next one can start from. Null once the character spends actions again.
         public CastableSpell LastCast;
         public PlayerCharacter SpellConduit;
@@ -232,7 +260,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private MapInfo StanceStartFrame;
         // The weapon its empty hand holds too, for one Strike only (WeaponGrip.JoinFreeHand). Null the rest of the time.
         public Weapon WeaponJoinedByFreeHand;
-        private readonly List<ActiveStanceEffect> ListStanceEffect;
         private readonly Dictionary<string, int> DicRaisedDexterityCapByStancePath;
         private readonly Dictionary<string, int> DicArmorDexterityCapByStancePath;
         private readonly Dictionary<string, CombatStance> DicKnownStanceByCapabilityPath;
@@ -242,6 +269,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HasClassActions;
         private readonly List<WeaponTraining> ListWeaponTraining;
         private readonly List<string> ListMeleeStrikeSubstitutionTraitPath;
+        private readonly List<string> ListMeleeStrikeSubstitutionWeaponPath;
         private readonly Dictionary<string, int> DicCooldownEndTurn;
         private readonly Dictionary<string, double> DicImmunityEndHour;
         // The temporary immunities that last some rounds of the encounter, by the turn of the character they end at.
@@ -525,16 +553,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             DicSpellByCapabilityPath = new Dictionary<string, Spell>(StringComparer.OrdinalIgnoreCase);
             ListWeaponTraining = new List<WeaponTraining>();
             ListMeleeStrikeSubstitutionTraitPath = new List<string>();
+            ListMeleeStrikeSubstitutionWeaponPath = new List<string>();
             ListDiscountedCapabilityTraitPath = new List<string>();
             DicCooldownEndTurn = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             DicImmunityEndHour = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             DicImmunityEndTurn = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             DicTimedCooldownEndHour = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             ListGrappleHold = new List<GrappleHold>();
-            ListStanceEffect = new List<ActiveStanceEffect>();
             SetRoundUse = new HashSet<string>(StringComparer.Ordinal);
             MissedStrikeWeapons = new HashSet<Weapon>();
             ListStrikeOpening = new List<StrikeOpening>();
+            ListInitiativeSkill = new List<string>();
+            ListOpeningConditionName = new List<string>();
+            ThrownIncrementPenalty = PracticeMath.IncrementPenalty;
+            InitiativeSkill = string.Empty;
             DicWeaponGripPenalty = new Dictionary<Weapon, int>();
             DicStrikesByWeapon = new Dictionary<Weapon, WeaponStrikeHistory>();
             RoundStrikes = new RoundStrikes();
@@ -855,12 +887,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void EnterStance(CombatStance Stance, string StancePath)
         {
             StanceResistanceFloor = 0;
+            Character.ActiveSpells.EndSpellsWithStance();
             ActiveStance = Stance;
             ActiveStancePath = StancePath;
             StanceStartPosition = Character.Position;
             StanceStartFrame = CombatFrame.FrameOf(Character);
             EnteredStanceThisTurn = true;
-            RemoveFinishedStanceEffects();
             Character.RefreshPassiveBonuses();
             if (StanceRaisesShield)
             {
@@ -868,13 +900,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        internal void EndStance()
+        public void EndStance()
         {
             StanceResistanceFloor = 0;
             ActiveStance = null;
             ActiveStancePath = null;
             ClearStanceBonuses();
-            ClearStanceEffects();
+            Character.ActiveSpells.EndSpellsWithStance();
             Character.ActiveSpells.EndSpellsWithoutNeededWeapons();
         }
 
@@ -917,78 +949,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             StanceJumpModifiers = default;
             StanceIgnoredTerrainFeet = 0;
             DicArmorDexterityCapByStancePath.Clear();
-        }
-
-        public void AddStanceEffect(ActiveStanceEffect Effect)
-        {
-            if (IsInStance(Effect.StancePath))
-            {
-                ListStanceEffect.Add(Effect);
-            }
-            else
-            {
-                Effect.End();
-            }
-        }
-
-        internal void StartTurnStanceEffects(PlayerCharacter Combatant)
-        {
-            if (ListStanceEffect.Count == 0 || GetActiveStance() == null)
-            {
-                return;
-            }
-            foreach (ActiveStanceEffect ActiveEffect in ListStanceEffect)
-            {
-                ActiveEffect.OnTurnStart(Combatant);
-            }
-        }
-
-        internal void EndTurnStanceEffects(PlayerCharacter Combatant)
-        {
-            if (ListStanceEffect.Count == 0 || GetActiveStance() == null)
-            {
-                return;
-            }
-            foreach (ActiveStanceEffect ActiveEffect in ListStanceEffect)
-            {
-                ActiveEffect.OnTurnEnd(Combatant);
-            }
-            RemoveFinishedStanceEffects();
-        }
-
-        internal void ApplyStanceHitDamage(PlayerCharacter Target, StrikeRoll Roll)
-        {
-            if (ListStanceEffect.Count == 0 || GetActiveStance() == null)
-            {
-                return;
-            }
-            foreach (ActiveStanceEffect ActiveEffect in ListStanceEffect)
-            {
-                ActiveEffect.AlterHitDamage(Target, Roll);
-            }
-        }
-
-        internal void ClearStanceEffects()
-        {
-            for (int E = ListStanceEffect.Count - 1; E >= 0; E--)
-            {
-                ActiveStanceEffect ActiveEffect = ListStanceEffect[E];
-                ListStanceEffect.RemoveAt(E);
-                ActiveEffect.End();
-            }
-        }
-
-        private void RemoveFinishedStanceEffects()
-        {
-            for (int E = ListStanceEffect.Count - 1; E >= 0; E--)
-            {
-                ActiveStanceEffect ActiveEffect = ListStanceEffect[E];
-                if (ActiveEffect.IsFinished || !IncludesStancePath(ActiveStance, ActiveEffect.StancePath))
-                {
-                    ListStanceEffect.RemoveAt(E);
-                    ActiveEffect.End();
-                }
-            }
         }
 
         public int GetStanceGrappleBonus()
@@ -1420,12 +1380,33 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal void ClearNextActionEffects()
         {
             PendingSpellResistanceBypass = null;
+            PreviousMove = LastMove;
+            LastMove = PlainMoves.None;
             LastStrike = null;
             LastCast = null;
             SpellConduit = null;
             ListFreeActionOffer.Clear();
             ListDiscountedCapabilityTraitPath.Clear();
             CapabilityActionDiscount = 0;
+        }
+
+        // The character starts to move. A move that is a part of another action, or that it is granted, is not an action of its own.
+        public void NotePlainMove(bool IsStride, bool IsLeap)
+        {
+            LastMove = PlainMoves.None;
+            if (GrantedMoveQueue.GetMoveOf(Character) != null)
+            {
+                return;
+            }
+
+            if (IsLeap)
+            {
+                LastMove = PlainMoves.Leap;
+            }
+            else if (IsStride)
+            {
+                LastMove = PlainMoves.Stride;
+            }
         }
 
         // An action other than one that keeps its user unseen, such as a Step: every combatant knows the character's space again.
@@ -1784,15 +1765,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void GrantStrikeOpening(PlayerCharacter Attacker, PlayerCharacter TurnOwner, int RemainingEnds, bool SingleUse, Weapon RequiredWeapon)
         {
+            int AttackCount = 0;
+            if (SingleUse)
+            {
+                AttackCount = 1;
+            }
+
+            GrantStrikeOpening(Attacker, TurnOwner, RemainingEnds, AttackCount, RequiredWeapon);
+        }
+
+        // AttackCount: how many attacks can use the opening. 0 for every one of them until it closes.
+        public void GrantStrikeOpening(PlayerCharacter Attacker, PlayerCharacter TurnOwner, int RemainingEnds, int AttackCount, Weapon RequiredWeapon)
+        {
             for (int O = ListStrikeOpening.Count - 1; O >= 0; O--)
             {
                 StrikeOpening Opening = ListStrikeOpening[O];
-                if (Opening.Attacker == Attacker && Opening.TurnOwner == TurnOwner && Opening.RequiredWeapon == RequiredWeapon && Opening.SingleUse == SingleUse)
+                if (Opening.Attacker == Attacker && Opening.TurnOwner == TurnOwner && Opening.RequiredWeapon == RequiredWeapon && Opening.IsLimited == (AttackCount > 0))
                 {
                     ListStrikeOpening.RemoveAt(O);
                 }
             }
-            ListStrikeOpening.Add(new StrikeOpening(Attacker, TurnOwner, RemainingEnds, SingleUse, RequiredWeapon));
+            ListStrikeOpening.Add(new StrikeOpening(Attacker, TurnOwner, RemainingEnds, AttackCount, RequiredWeapon));
+        }
+
+        // True when the next melee attack of the attacker finds it off-guard.
+        public bool HasStrikeOpening(PlayerCharacter Attacker, Weapon Attack)
+        {
+            foreach (StrikeOpening GivenOpening in ListStrikeOpening)
+            {
+                if ((GivenOpening.Attacker == null || GivenOpening.Attacker == Attacker) && (GivenOpening.RequiredWeapon == null || GivenOpening.RequiredWeapon == Attack))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         internal bool UseStrikeOpening(PlayerCharacter Attacker, Weapon Attack)
@@ -1801,10 +1808,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int O = ListStrikeOpening.Count - 1; O >= 0; O--)
             {
                 StrikeOpening Opening = ListStrikeOpening[O];
-                if (Opening.Attacker == Attacker && (Opening.RequiredWeapon == null || Opening.RequiredWeapon == Attack))
+                if ((Opening.Attacker == null || Opening.Attacker == Attacker) && (Opening.RequiredWeapon == null || Opening.RequiredWeapon == Attack))
                 {
                     Found = true;
-                    if (Opening.SingleUse)
+                    Opening.AttacksLeft--;
+                    if (Opening.IsLimited && Opening.AttacksLeft <= 0)
                     {
                         ListStrikeOpening.RemoveAt(O);
                     }
@@ -1832,18 +1840,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private sealed class StrikeOpening
         {
+            // Null when every attacker can use it.
             public readonly PlayerCharacter Attacker;
             public readonly PlayerCharacter TurnOwner;
-            public readonly bool SingleUse;
+            // Only some attacks can use it, rather than every one until it closes.
+            public readonly bool IsLimited;
             public readonly Weapon RequiredWeapon;
             public int RemainingEnds;
+            public int AttacksLeft;
 
-            public StrikeOpening(PlayerCharacter Attacker, PlayerCharacter TurnOwner, int RemainingEnds, bool SingleUse, Weapon RequiredWeapon)
+            public StrikeOpening(PlayerCharacter Attacker, PlayerCharacter TurnOwner, int RemainingEnds, int AttackCount, Weapon RequiredWeapon)
             {
                 this.Attacker = Attacker;
                 this.TurnOwner = TurnOwner;
                 this.RemainingEnds = RemainingEnds;
-                this.SingleUse = SingleUse;
+                AttacksLeft = AttackCount;
+                IsLimited = AttackCount > 0;
                 this.RequiredWeapon = RequiredWeapon;
             }
         }
@@ -2016,6 +2028,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     return true;
                 }
             }
+            return false;
+        }
+
+        // True when the creature is still held once the turn of that grappler ends: a new Grapple would add nothing.
+        public bool StaysHeldAfterTurnOf(PlayerCharacter Grappler)
+        {
+            foreach (GrappleHold ActiveHold in ListGrappleHold)
+            {
+                if (ActiveHold.Holds(Character) && (ActiveHold.Grappler != Grappler || ActiveHold.TurnEndsLeft > 1))
+                {
+                    return true;
+                }
+            }
+
             return false;
         }
 
@@ -2241,7 +2267,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     AddedItemArmor += ItemArmor;
                 }
 
-                return Math.Max(ArmorWithStance, WornSpellArmor.GetArmorClass(Character.DEX, Training("Unarmored"), AddedItemArmor, StanceDexterityCap));
+                return Math.Max(ArmorWithStance, WornSpellArmor.GetArmorClass(Character.DEX, GetArmorTraining("Unarmored"), AddedItemArmor, StanceDexterityCap));
             }
 
             return ArmorWithStance;
@@ -2344,6 +2370,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return null;
             }
 
+            if (ListMeleeStrikeSubstitutionWeaponPath.Contains(Equipped.GetBaseWeaponPath()))
+            {
+                return Equipped;
+            }
+
             foreach (string SubstitutionTraitPath in ListMeleeStrikeSubstitutionTraitPath)
             {
                 if (Equipped.HasTraitAsset(SubstitutionTraitPath))
@@ -2357,14 +2388,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void ClearMeleeStrikeSubstitutions()
         {
             ListMeleeStrikeSubstitutionTraitPath.Clear();
+            ListMeleeStrikeSubstitutionWeaponPath.Clear();
         }
 
         /// <summary>
-        /// Lets melee weapons with the trait stand in for the unarmed attack an ability asks for.
+        /// Lets melee weapons with the trait, and these base weapons, stand in for the unarmed attack an ability asks for.
         /// </summary>
-        public void AllowMeleeStrikeSubstitution(string WeaponTraitPath)
+        public void AllowMeleeStrikeSubstitution(string WeaponTraitPath, List<string> ListBaseWeaponPath)
         {
             ListMeleeStrikeSubstitutionTraitPath.Add(WeaponTraitPath);
+            ListMeleeStrikeSubstitutionWeaponPath.AddRange(ListBaseWeaponPath);
         }
 
         public void ClearWeaponTrainings()
@@ -2419,7 +2452,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Fortitude = Creature.Fortitude;
                 Reflex = Creature.Reflex;
                 Will = Creature.Will;
-                Athletics = Creature.Athletics;
+                Athletics = Score("Athletics", Character.STR);
                 return;
             }
             if (!PrintedArmor || AC <= 0)
@@ -2428,13 +2461,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ItemArmor = WornArmor.ItemBonus;
                     DexCap = WornArmor.DexCap;
-                    ArmorProficiency = Training(WornArmor.Category);
+                    ArmorProficiency = GetArmorTraining(WornArmor.Category);
                 }
                 else
                 {
                     DexCap = -1;
                     ItemArmor = 0;
-                    ArmorProficiency = Training("Unarmored");
+                    ArmorProficiency = GetArmorTraining("Unarmored");
                 }
 
                 AC = PracticeMath.GearArmorClass(Character.DEX, DexCap, ItemArmor, ArmorProficiency, 0);
@@ -2512,11 +2545,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 ItemArmor = WornArmor.ItemBonus;
                 DexCap = WornArmor.DexCap;
-                ArmorProficiency = Training(WornArmor.Category);
+                ArmorProficiency = GetArmorTraining(WornArmor.Category);
             }
             else
             {
-                ArmorProficiency = Training("Unarmored");
+                ArmorProficiency = GetArmorTraining("Unarmored");
             }
 
             AC = PracticeMath.GearArmorClass(Character.DEX, DexCap, ItemArmor, ArmorProficiency, 0);
@@ -2654,6 +2687,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             return PenaltyFeet;
+        }
+
+        // What the character adds to its armor class for its training in a kind of armor, and for its level under the rules of the world.
+        private int GetArmorTraining(string ArmorCategory)
+        {
+            return Training(ArmorCategory) + Character.AutomaticBonuses.ArmorClassBonus;
         }
 
         private int Training(string Name)
@@ -2981,6 +3020,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return BestModifier;
         }
 
+        // The best spell DC among the sources the character casts from. 0 without one.
+        public int GetBestSpellDifficultyClass()
+        {
+            int BestDifficulty = 0;
+            foreach (string SourceName in DicSpellcastingSourceByName.Keys)
+            {
+                BestDifficulty = Math.Max(BestDifficulty, SpellDifficultyClass(SourceName));
+            }
+
+            return BestDifficulty;
+        }
+
         // The DC of the spells of a source: 10 plus its attribute plus the character's Spell DC proficiency, less the status penalty its conditions give its spells.
         public int SpellDifficultyClass(string SourceName)
         {
@@ -2989,23 +3040,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private int Score(string Name, int Ability)
         {
+            int UntrainedScore = Ability + Character.AutomaticBonuses.GetProficiencyBonus(Name);
             if (Character.DicProficiencyLevelByName == null)
             {
-                return Ability;
+                return UntrainedScore;
             }
 
             ProficiencyLink Link;
             if (!Character.DicProficiencyLevelByName.TryGetValue(Name, out Link) || Link == null)
             {
-                return Ability;
+                return UntrainedScore;
             }
 
             if (Link.ProficiencyRank == Proficiency.ProficiencyRanks.None)
             {
-                return Ability;
+                return UntrainedScore;
             }
 
-            return Ability + Character.Level + PracticeMath.RankBonus(Link.ProficiencyRank);
+            if (Link.HasPrintedModifier)
+            {
+                return Link.GetValue();
+            }
+
+            return UntrainedScore + Character.Level + PracticeMath.RankBonus(Link.ProficiencyRank);
         }
 
         internal void ClearSaveOutcomeChanges()
@@ -3415,6 +3472,65 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // The modifier of a check with the skill, by its name. 0 for one the character never trained, but for Acrobatics, Athletics, Performance and Stealth.
+        // The condition of that name the creature gave to this one. Null when it didn't.
+        public ActiveCondition FindConditionFrom(string ConditionName, PlayerCharacter OriginCreature)
+        {
+            foreach (ActiveCondition HeldCondition in Conditions)
+            {
+                if (HeldCondition.Name == ConditionName && HeldCondition.OriginCreature == OriginCreature)
+                {
+                    return HeldCondition;
+                }
+            }
+
+            return null;
+        }
+
+        // True when the creature suffers from a condition this one takes advantage of.
+        public bool FindsOpeningIn(PlayerCharacter Target)
+        {
+            foreach (string OpeningConditionName in ListOpeningConditionName)
+            {
+                if (Target.Combat.FindCondition(OpeningConditionName) != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // The skill it can roll for initiative when it is as good as Perception, the best of them.
+        public void ChooseInitiativeSkill()
+        {
+            InitiativeSkill = string.Empty;
+            int BestModifier = Perception;
+            foreach (string UsableSkill in ListInitiativeSkill)
+            {
+                int SkillModifier = GetSkillCheckModifier(UsableSkill);
+                if (SkillModifier > BestModifier || (SkillModifier == BestModifier && InitiativeSkill.Length == 0))
+                {
+                    BestModifier = SkillModifier;
+                    InitiativeSkill = UsableSkill;
+                }
+            }
+        }
+
+        public int GetInitiativeModifier()
+        {
+            if (InitiativeSkill.Length == 0)
+            {
+                return Perception;
+            }
+
+            return GetSkillCheckModifier(InitiativeSkill);
+        }
+
+        public bool DeniesAdvantageOf(PlayerCharacter Attacker)
+        {
+            return DeniesAdvantage && Attacker.Level <= Character.Level;
+        }
+
         public int GetSkillCheckModifier(string SkillName)
         {
             switch (SkillName)
@@ -3552,7 +3668,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        internal bool PreventsActions()
+        public bool PreventsActions()
         {
             foreach (ActiveCondition Condition in Conditions)
             {

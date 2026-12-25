@@ -53,7 +53,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             PlayerCharacter Target = Params.BattleContext.Opponent;
             Skirmish Fight = Params.BattleContext.Fight;
             SaveEffect HitEffect = new SaveEffect(Attacker, _EffectName, new List<string>(), new List<string>(), false, Target);
-            DefensiveSave MovementSave = Fight.RollDefensiveSave(HitEffect, Target, _SaveType, RandomHelper.Next(20) + 1, Target.Combat.GetSaveModifier(_SaveType, 0), 0, _DC, 0);
+            DefensiveSave MovementSave = Fight.RollDefensiveSave(HitEffect, Target, _SaveType, RandomHelper.Next(20) + 1, Target.Combat.GetSaveModifier(_SaveType, 0), 0, ClassDifficulty.GetItemDC(Attacker, _DC), 0);
             Fight.StartSequence(new EncounterSaveMovement(Fight, Attacker, Target, _SaveType, MovementSave, _DistanceFeet), Attacker);
 
             return "Save against " + _EffectName;

@@ -51,10 +51,14 @@ namespace ProjectEternity.Core.Scene
         public readonly List<SceneTransparency> ListTransparency;
         public readonly List<SceneFade> ListFade;
         public readonly List<SceneColorGrade> ListColorGrade;
+        public readonly List<SceneAttachment> ListAttachment;
+        public readonly List<SceneFace> ListFace;
+        public readonly List<SceneSpeech> ListSpeech;
         public readonly List<SceneShake> ListShake;
         public readonly List<SceneLightingTransition> ListLightingTransition;
         public readonly List<SceneSignalWait> ListSignalWait;
         public readonly List<SceneDialogue> ListDialogue;
+        public readonly List<SceneButtonPrompt> ListButtonPrompt;
         public readonly List<SceneEvent> ListCustomEvent;
         // The boxes the scene is made of, in the order they play; empty for a scene written on a single timeline. With boxes, everything but the stage is in them.
         public readonly List<SceneBox> ListBox;
@@ -96,10 +100,14 @@ namespace ProjectEternity.Core.Scene
             ListTransparency = new List<SceneTransparency>();
             ListFade = new List<SceneFade>();
             ListColorGrade = new List<SceneColorGrade>();
+            ListAttachment = new List<SceneAttachment>();
+            ListFace = new List<SceneFace>();
+            ListSpeech = new List<SceneSpeech>();
             ListShake = new List<SceneShake>();
             ListLightingTransition = new List<SceneLightingTransition>();
             ListSignalWait = new List<SceneSignalWait>();
             ListDialogue = new List<SceneDialogue>();
+            ListButtonPrompt = new List<SceneButtonPrompt>();
             ListAudio = new List<SceneAudio>();
             ListCustomEvent = new List<SceneEvent>();
             ListBox = new List<SceneBox>();
@@ -120,8 +128,9 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            // An answer and a box hold events of every type.
+            // An answer, a button and a box hold events of every type.
             DicSceneEventByType[SceneDialogueAnswer.EventType] = new SceneDialogueAnswer(DicSceneEventByType);
+            DicSceneEventByType[SceneButtonPrompt.EventType] = new SceneButtonPrompt(DicSceneEventByType);
             DicSceneEventByType[SceneBox.EventType] = new SceneBox(DicSceneEventByType);
             return DicSceneEventByType;
         }
@@ -180,6 +189,9 @@ namespace ProjectEternity.Core.Scene
             ListSceneEvent.AddRange(ListTransparency);
             ListSceneEvent.AddRange(ListFade);
             ListSceneEvent.AddRange(ListColorGrade);
+            ListSceneEvent.AddRange(ListAttachment);
+            ListSceneEvent.AddRange(ListFace);
+            ListSceneEvent.AddRange(ListSpeech);
             ListSceneEvent.AddRange(ListShake);
             ListSceneEvent.AddRange(ListLightingTransition);
             ListSceneEvent.AddRange(ListSignalWait);
@@ -190,10 +202,12 @@ namespace ProjectEternity.Core.Scene
 
             ListSceneEvent.AddRange(ListAudio);
             ListSceneEvent.AddRange(ListDialogue);
+            ListSceneEvent.AddRange(GetCameraDissolves());
             ListSceneEvent.AddRange(GetKeySettings());
             ListSceneEvent.AddRange(GetClipTimings());
             AddPageEvents(ListSceneEvent);
             AddDialogueAnswers(ListSceneEvent);
+            ListSceneEvent.AddRange(ListButtonPrompt);
             ListSceneEvent.AddRange(ListBox);
             ListSceneEvent.AddRange(ListCustomEvent);
             return ListSceneEvent;
@@ -324,7 +338,24 @@ namespace ProjectEternity.Core.Scene
             }
         }
 
+        /// <summary>
+        /// Every key that moves something, those that put an object in the hand of its holder included. Those come last: they place the object whatever else is on their frame.
+        /// </summary>
         public List<SceneMovingKey> GetMovingKeys()
+        {
+            List<SceneMovingKey> ListMovingKey = GetOwnMovingKeys();
+            foreach (SceneAttachment Attachment in ListAttachment)
+            {
+                ListMovingKey.AddRange(Attachment.GetKeys());
+            }
+
+            return ListMovingKey;
+        }
+
+        /// <summary>
+        /// The keys the timeline holds itself.
+        /// </summary>
+        public List<SceneMovingKey> GetOwnMovingKeys()
         {
             List<SceneMovingKey> ListMovingKey = new List<SceneMovingKey>();
             ListMovingKey.AddRange(ListCameraPosition);
@@ -372,6 +403,27 @@ namespace ProjectEternity.Core.Scene
             }
 
             ListReadKeySetting.Clear();
+        }
+
+        /// <summary>
+        /// What a file stores beside the camera changes, for those that dissolve.
+        /// </summary>
+        public List<SceneEvent> GetCameraDissolves()
+        {
+            List<SceneEvent> ListDissolve = new List<SceneEvent>();
+            Dictionary<int, int> DicCutCountByFrame = new Dictionary<int, int>();
+            foreach (SceneCameraCut CameraCut in ListCameraCut)
+            {
+                int CutIndex;
+                DicCutCountByFrame.TryGetValue(CameraCut.Frame, out CutIndex);
+                DicCutCountByFrame[CameraCut.Frame] = CutIndex + 1;
+                if (CameraCut.DissolveFrames > 0)
+                {
+                    ListDissolve.Add(new SceneCameraDissolve(CameraCut.Frame, CutIndex, CameraCut.DissolveFrames));
+                }
+            }
+
+            return ListDissolve;
         }
 
         /// <summary>
@@ -530,6 +582,9 @@ namespace ProjectEternity.Core.Scene
             ListMotionEvent.AddRange(ListCameraFollow);
             ListMotionEvent.AddRange(ListCameraFocus);
             ListMotionEvent.AddRange(ListColorGrade);
+            ListMotionEvent.AddRange(ListAttachment);
+            ListMotionEvent.AddRange(ListFace);
+            ListMotionEvent.AddRange(ListSpeech);
             ListMotionEvent.AddRange(ListPosition);
             ListMotionEvent.AddRange(ListScale);
             ListMotionEvent.AddRange(ListRotation);
@@ -563,6 +618,9 @@ namespace ProjectEternity.Core.Scene
             ListSimpleCue.AddRange(ListTransparency);
             ListSimpleCue.AddRange(ListFade);
             ListSimpleCue.AddRange(ListColorGrade);
+            ListSimpleCue.AddRange(ListAttachment);
+            ListSimpleCue.AddRange(ListFace);
+            ListSimpleCue.AddRange(ListSpeech);
             ListSimpleCue.AddRange(ListShake);
             ListSimpleCue.AddRange(ListLightingTransition);
             ListSimpleCue.AddRange(ListSignalWait);
@@ -584,7 +642,8 @@ namespace ProjectEternity.Core.Scene
                 }
             }
 
-            return ListDialogue.Count == 0 && ListAnimation.Count == 0 && GetMotionEvents().Count == 0 && GetSimpleCues().Count == 0;
+            bool HasCue = ListAnimation.Count > 0 || GetMotionEvents().Count > 0 || GetSimpleCues().Count > 0;
+            return !HasCue && ListDialogue.Count == 0 && ListButtonPrompt.Count == 0;
         }
 
         /// <summary>
@@ -616,6 +675,14 @@ namespace ProjectEternity.Core.Scene
                         ListTimeline.Add(DialogueAnswer.Timeline);
                     }
                 }
+
+                foreach (SceneButtonPrompt Prompt in ListTimeline[T].ListButtonPrompt)
+                {
+                    foreach (SceneAnswer PromptAnswer in Prompt.ListAnswer)
+                    {
+                        ListTimeline.Add(PromptAnswer.Timeline);
+                    }
+                }
             }
 
             return ListTimeline;
@@ -636,7 +703,21 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// Every answer of the scene, those asked while another answer plays included.
+        /// Every button the scene asks for, those of its boxes and answers included.
+        /// </summary>
+        public List<SceneButtonPrompt> GetAllButtonPrompts()
+        {
+            List<SceneButtonPrompt> ListAllPrompt = new List<SceneButtonPrompt>();
+            foreach (CinematicScene SceneTimeline in GetAllTimelines())
+            {
+                ListAllPrompt.AddRange(SceneTimeline.ListButtonPrompt);
+            }
+
+            return ListAllPrompt;
+        }
+
+        /// <summary>
+        /// Every answer of the scene, those asked while another answer plays and those given by pressing a button included.
         /// </summary>
         public List<SceneAnswer> GetAllAnswers()
         {
@@ -646,6 +727,11 @@ namespace ProjectEternity.Core.Scene
                 foreach (SceneDialogue Dialogue in SceneTimeline.ListDialogue)
                 {
                     ListAnswer.AddRange(Dialogue.ListAnswer);
+                }
+
+                foreach (SceneButtonPrompt Prompt in SceneTimeline.ListButtonPrompt)
+                {
+                    ListAnswer.AddRange(Prompt.ListAnswer);
                 }
             }
 
@@ -671,20 +757,106 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// The first dialogue from that frame on that asks the player something; null when there is none.
+        /// The buttons the scene asks for, in order: one at a time, each on the last frame of its time.
         /// </summary>
-        public SceneDialogue GetNextChoice(int FirstFrame)
+        public List<SceneChoice> GetPromptChoices()
         {
-            SceneDialogue NextDialogue = null;
-            foreach (SceneDialogue Dialogue in GetShownDialogues())
+            List<SceneButtonPrompt> ListOrderedPrompt = new List<SceneButtonPrompt>();
+            foreach (SceneButtonPrompt Prompt in ListButtonPrompt)
             {
-                if (Dialogue.Frame >= FirstFrame && Dialogue.AsksChoice() && (NextDialogue == null || Dialogue.Frame < NextDialogue.Frame))
+                int InsertIndex = ListOrderedPrompt.Count;
+                while (InsertIndex > 0 && ListOrderedPrompt[InsertIndex - 1].Frame > Prompt.Frame)
                 {
-                    NextDialogue = Dialogue;
+                    InsertIndex--;
+                }
+
+                ListOrderedPrompt.Insert(InsertIndex, Prompt);
+            }
+
+            List<SceneChoice> ListPromptChoice = new List<SceneChoice>();
+            int LastAskedFrame = -1;
+            foreach (SceneButtonPrompt Prompt in ListOrderedPrompt)
+            {
+                if (Prompt.Frame > LastAskedFrame && Prompt.Frame < FrameCount)
+                {
+                    SceneChoice PromptChoice = GetPromptChoice(Prompt);
+                    ListPromptChoice.Add(PromptChoice);
+                    LastAskedFrame = PromptChoice.Frame;
                 }
             }
 
-            return NextDialogue;
+            return ListPromptChoice;
+        }
+
+        /// <summary>
+        /// The choice a button gives this scene. Its time ends with the scene.
+        /// </summary>
+        public SceneChoice GetPromptChoice(SceneButtonPrompt Prompt)
+        {
+            return new SceneChoice(Prompt, FrameCount);
+        }
+
+        /// <summary>
+        /// The button asked for on that frame; null when there is none.
+        /// </summary>
+        public SceneChoice GetPromptChoiceOnFrame(int Frame)
+        {
+            if (ListButtonPrompt.Count > 0)
+            {
+                foreach (SceneChoice PromptChoice in GetPromptChoices())
+                {
+                    if (PromptChoice.AskedFrame <= Frame && PromptChoice.Frame >= Frame)
+                    {
+                        return PromptChoice;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The first dialogue or button from that frame on that gives the scene several ways to go on; null when there is none.
+        /// </summary>
+        public SceneChoice GetNextChoice(int FirstFrame)
+        {
+            List<SceneChoice> ListChoice = new List<SceneChoice>();
+            foreach (SceneDialogue Dialogue in GetShownDialogues())
+            {
+                if (Dialogue.AsksChoice())
+                {
+                    ListChoice.Add(new SceneChoice(Dialogue));
+                }
+            }
+
+            ListChoice.AddRange(GetPromptChoices());
+            SceneChoice NextChoice = null;
+            foreach (SceneChoice LaterChoice in ListChoice)
+            {
+                if (LaterChoice.Frame >= FirstFrame && (NextChoice == null || LaterChoice.Frame < NextChoice.Frame))
+                {
+                    NextChoice = LaterChoice;
+                }
+            }
+
+            return NextChoice;
+        }
+
+        /// <summary>
+        /// The choice that comes after another one of the scene; null when there is none. A button whose time ends on the frame of a dialogue comes after it.
+        /// </summary>
+        public SceneChoice GetChoiceAfter(SceneChoice GivenChoice)
+        {
+            if (GivenChoice.Dialogue != null)
+            {
+                SceneChoice PromptChoice = GetPromptChoiceOnFrame(GivenChoice.Frame);
+                if (PromptChoice != null && PromptChoice.Frame == GivenChoice.Frame)
+                {
+                    return PromptChoice;
+                }
+            }
+
+            return GetNextChoice(GivenChoice.Frame + 1);
         }
 
         /// <summary>
@@ -754,6 +926,11 @@ namespace ProjectEternity.Core.Scene
                 MotionLength = Math.Max(MotionLength, MotionEvent.Frame);
             }
 
+            foreach (SceneCameraCut CameraCut in ListCameraCut)
+            {
+                MotionLength = Math.Max(MotionLength, CameraCut.Frame + CameraCut.DissolveFrames);
+            }
+
             foreach (SceneModelClip ModelClip in ListModelClip)
             {
                 MotionLength = Math.Max(MotionLength, ModelClip.EndFrame);
@@ -777,6 +954,16 @@ namespace ProjectEternity.Core.Scene
             foreach (SceneColorGrade ColorCue in ListColorGrade)
             {
                 MotionLength = Math.Max(MotionLength, ColorCue.Frame + ColorCue.BlendFrames);
+            }
+
+            foreach (SceneFace FaceCue in ListFace)
+            {
+                MotionLength = Math.Max(MotionLength, FaceCue.Frame + FaceCue.BlendFrames);
+            }
+
+            foreach (SceneSpeech SpeechCue in ListSpeech)
+            {
+                MotionLength = Math.Max(MotionLength, SpeechCue.Frame + SpeechCue.GetLength());
             }
 
             return MotionLength;
@@ -890,6 +1077,30 @@ namespace ProjectEternity.Core.Scene
             foreach (SceneCameraFocus FocusCue in ListCameraFocus)
             {
                 if (!CueFitsLength(FocusCue.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneAttachment Attachment in ListAttachment)
+            {
+                if (!CueFitsLength(Attachment.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneFace FaceCue in ListFace)
+            {
+                if (!CueFitsLength(FaceCue.Frame, -1))
+                {
+                    return false;
+                }
+            }
+
+            foreach (SceneSpeech SpeechCue in ListSpeech)
+            {
+                if (!CueFitsLength(SpeechCue.Frame, -1))
                 {
                     return false;
                 }
@@ -1094,6 +1305,22 @@ namespace ProjectEternity.Core.Scene
                 foreach (SceneAnswer DialogueAnswer in DialogueCue.ListAnswer)
                 {
                     if (!DialogueAnswer.Timeline.CuesFitLength())
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            foreach (SceneButtonPrompt Prompt in ListButtonPrompt)
+            {
+                if (!CueFitsLength(Prompt.Frame, -1))
+                {
+                    return false;
+                }
+
+                foreach (SceneAnswer PromptAnswer in Prompt.ListAnswer)
+                {
+                    if (!PromptAnswer.Timeline.CuesFitLength())
                     {
                         return false;
                     }
@@ -1707,6 +1934,8 @@ namespace ProjectEternity.Core.Scene
     {
         private int _Frame;
         private string _CameraName = "Camera 1";
+        // Saved beside the change, see SceneCameraDissolve.
+        private int _DissolveFrames;
 
         public SceneCameraCut()
             : base("CameraCut")
@@ -1766,6 +1995,21 @@ namespace ProjectEternity.Core.Scene
                 {
                     _CameraName = string.Empty;
                 }
+            }
+        }
+
+        [Category("Scene")]
+        [Description("Frames the last picture of the previous camera takes to fade out over this one. 0 cuts straight to this camera.")]
+        [DefaultValue(0)]
+        public int DissolveFrames
+        {
+            get
+            {
+                return _DissolveFrames;
+            }
+            set
+            {
+                _DissolveFrames = Math.Max(0, value);
             }
         }
 
@@ -2372,7 +2616,7 @@ namespace ProjectEternity.Core.Scene
             return Quaternion.CreateFromYawPitchRoll(MathHelper.ToRadians(_Yaw), MathHelper.ToRadians(_Pitch), MathHelper.ToRadians(_Roll));
         }
 
-        private void SetOrientation(Quaternion Orientation)
+        public void SetOrientation(Quaternion Orientation)
         {
             Matrix Axes = Matrix.CreateFromQuaternion(Orientation);
             double FrontLength = Math.Sqrt(Axes.M31 * Axes.M31 + Axes.M33 * Axes.M33);
@@ -3357,7 +3601,29 @@ namespace ProjectEternity.Core.Scene
     public sealed class SceneDialoguePage
     {
         public enum SpeakerSources { FixedName, StoryPlayer }
-        public enum Expressions { Neutral, Smiling, Happy, Sad, Worried, Angry, Surprised }
+        public enum Expressions
+        {
+            Neutral,
+            Smiling,
+            Happy,
+            Sad,
+            Worried,
+            Angry,
+            Surprised,
+            Serious,
+            Gentle,
+            Laughing,
+            Delighted,
+            Annoyed,
+            Furious,
+            Tense,
+            Scared,
+            Weary,
+            Disappointed,
+            Crying,
+            Hurt,
+            Asleep
+        }
 
         private SpeakerSources _SpeakerSource;
         private Expressions _Expression;

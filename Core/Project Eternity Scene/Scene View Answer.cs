@@ -23,6 +23,10 @@ namespace ProjectEternity.Core.Scene
         // The scene it went on to at its end, which stops it; empty while it is in the asked one. The frame below is then one of that other scene.
         public readonly string NextScenePath;
         public readonly int Frame;
+        // The timeline of the asked scene this frame belongs to, counted as in the request, which finds it again, and its own frame there; -1 in another scene.
+        // The way the game went can be shorter than the one the workbench shows: a button pressed at once ends its time.
+        public readonly int TimelineIndex;
+        public readonly int TimelineFrame;
         public readonly int PageIndex;
         public readonly int PageFrame;
         public readonly bool WaitingForConfirm;
@@ -31,6 +35,9 @@ namespace ProjectEternity.Core.Scene
         // The dialogue whose page waits for the player and the last answer given, counted as in the request, which finds them again; -1 for none.
         public readonly int DialogueIndex;
         public readonly int ChosenAnswerIndex;
+        // The button the player has to press, counted in the same way, and how many times it was; -1 when there is none.
+        public readonly int PromptIndex;
+        public readonly int PromptPressCount;
         // The nodes of each character of the cast, as its body stands now.
         public readonly List<Matrix[]> ListBodyPose;
 
@@ -41,8 +48,10 @@ namespace ProjectEternity.Core.Scene
             ArrayCastByte = Array.Empty<byte>();
             NextScenePath = string.Empty;
             PendingSignal = string.Empty;
+            TimelineIndex = -1;
             DialogueIndex = -1;
             ChosenAnswerIndex = -1;
+            PromptIndex = -1;
             ListBodyPose = new List<Matrix[]>();
         }
 
@@ -55,6 +64,9 @@ namespace ProjectEternity.Core.Scene
             this.IsPlaying = IsPlaying;
             NextScenePath = Playback.PlayingScenePath;
             Frame = Playback.Frame;
+            SceneRoutePart PlayedPart = Playback.PlayingRoute.GetRoutePart(Frame);
+            TimelineIndex = AskedScene.GetAllTimelines().IndexOf(PlayedPart.Timeline);
+            TimelineFrame = PlayedPart.GetTimelineFrame(Frame);
             PageFrame = Playback.PageFrame;
             WaitingForConfirm = Playback.WaitingForConfirm;
             ChoosingAnswer = Playback.ChoosingAnswer;
@@ -75,6 +87,21 @@ namespace ProjectEternity.Core.Scene
             }
 
             ChosenAnswerIndex = AskedScene.GetAllAnswers().IndexOf(Playback.ChosenAnswer);
+            PromptIndex = -1;
+            PromptPressCount = Playback.PromptPressCount;
+            if (Playback.AskedPrompt != null)
+            {
+                // The played one is on another frame, but has the same answers.
+                List<SceneButtonPrompt> ListPrompt = AskedScene.GetAllButtonPrompts();
+                for (int P = 0; P < ListPrompt.Count; P++)
+                {
+                    if (ListPrompt[P].ListAnswer == Playback.AskedPrompt.ListAnswer)
+                    {
+                        PromptIndex = P;
+                    }
+                }
+            }
+
             ListBodyPose = new List<Matrix[]>();
             foreach (CinematicWorldCharacter LentCharacter in ListCharacter)
             {
@@ -97,6 +124,8 @@ namespace ProjectEternity.Core.Scene
             IsPlaying = BR.ReadBoolean();
             NextScenePath = BR.ReadString();
             Frame = BR.ReadInt32();
+            TimelineIndex = BR.ReadInt32();
+            TimelineFrame = BR.ReadInt32();
             PageIndex = BR.ReadInt32();
             PageFrame = BR.ReadInt32();
             WaitingForConfirm = BR.ReadBoolean();
@@ -104,6 +133,8 @@ namespace ProjectEternity.Core.Scene
             PendingSignal = BR.ReadString();
             DialogueIndex = BR.ReadInt32();
             ChosenAnswerIndex = BR.ReadInt32();
+            PromptIndex = BR.ReadInt32();
+            PromptPressCount = BR.ReadInt32();
             ListBodyPose = new List<Matrix[]>();
             int BodyCount = BR.ReadInt32();
             for (int B = 0; B < BodyCount; B++)
@@ -127,6 +158,8 @@ namespace ProjectEternity.Core.Scene
             BW.Write(IsPlaying);
             BW.Write(NextScenePath);
             BW.Write(Frame);
+            BW.Write(TimelineIndex);
+            BW.Write(TimelineFrame);
             BW.Write(PageIndex);
             BW.Write(PageFrame);
             BW.Write(WaitingForConfirm);
@@ -134,6 +167,8 @@ namespace ProjectEternity.Core.Scene
             BW.Write(PendingSignal);
             BW.Write(DialogueIndex);
             BW.Write(ChosenAnswerIndex);
+            BW.Write(PromptIndex);
+            BW.Write(PromptPressCount);
             BW.Write(ListBodyPose.Count);
             foreach (Matrix[] ArrayNodeTransform in ListBodyPose)
             {

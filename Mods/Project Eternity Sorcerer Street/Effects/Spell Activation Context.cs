@@ -1,4 +1,5 @@
-﻿using ProjectEternity.Core;
+﻿using System.Collections.Generic;
+using ProjectEternity.Core;
 using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.SorcererStreetScreen
@@ -21,6 +22,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public Area TargetArea;
         public string TerrainType;
         public Card SelectedCard;
+        public List<Card> ListDiscardedCard;//Cards discarded for a Synthesis, before the target of the spell is chosen
         public string SelectedCardType;
         public CardLocations Location;
         private int SharedRoll = -1;
@@ -69,6 +71,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             TargetArea = SourceSpellContext.TargetArea;
             TerrainType = SourceSpellContext.TerrainType;
             SelectedCard = SourceSpellContext.SelectedCard;
+            ListDiscardedCard = SourceSpellContext.ListDiscardedCard;
             SelectedCardType = SourceSpellContext.SelectedCardType;
             Location = SourceSpellContext.Location;
         }

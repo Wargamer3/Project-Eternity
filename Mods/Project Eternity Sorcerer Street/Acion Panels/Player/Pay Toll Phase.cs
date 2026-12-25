@@ -86,15 +86,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             CreatureCard InvadingCreature = ActivePlayer.GetCreatureInHand(ActionMenuCursor);
             int SummonCost = ActivePlayer.GetFinalCardCost(InvadingCreature, Map);
-            List<Card> ListSacrifice = ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(ActivePlayer, InvadingCreature, ActionPanelCreatureSummon.GetSummonDiscardCount(Map, InvadingCreature));
+            AISummonPayment Payment = new AISummonPayment(Map, ActivePlayer, InvadingCreature);
             AIBattleForecast Forecast = new AIBattleForecast(Map, ActiveTerrain, ActivePlayerIndex);
-            _InvasionForecast = Forecast.ChooseInvasionItem(InvadingCreature, SummonCost, ListSacrifice);
+            _InvasionForecast = Forecast.ChooseInvasionItem(Payment.SummonedCreature, SummonCost, Payment.ListCardLeavingHand);
         }
 
         protected override bool CanSelectCard(Card HandCard, out bool InsufficientGold)
         {
             InsufficientGold = false;
-            if (!ActiveTerrain.CanBeInvadedBy(ActivePlayer))
+            if (!ActiveTerrain.CanBeInvadedBy(Map, ActivePlayer))
             {
                 return false;
             }
@@ -110,12 +110,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public static int GetBestInvasionForAI(SorcererStreetMap Map, int InvaderIndex, TerrainSorcererStreet Territory, List<Card> ListRejectedCard, out long BestInvasionGain)
         {
             Player Invader = Map.ListPlayer[InvaderIndex];
+            if (!Territory.CanBeInvadedBy(Map, Invader))
+            {
+                BestInvasionGain = 0;
+                return Invader.ListCardInHand.Count;
+            }
+
+            return GetBestInvasionForAI(Map, InvaderIndex, Territory, GetToll(Invader, Territory), ListRejectedCard, out BestInvasionGain);
+        }
+
+        public static int GetBestInvasionForAI(SorcererStreetMap Map, int InvaderIndex, TerrainSorcererStreet Territory, int Toll, List<Card> ListRejectedCard, out long BestInvasionGain)
+        {
+            Player Invader = Map.ListPlayer[InvaderIndex];
             int NoInvasionHandIndex = Invader.ListCardInHand.Count;
             BestInvasionGain = 0;
-            if (!Territory.CanBeInvadedBy(Invader))
-            {
-                return NoInvasionHandIndex;
-            }
 
             List<int> ListInvadingHandIndex = new List<int>();
             for (int C = 0; C < Invader.ListCardInHand.Count; C++)
@@ -131,14 +139,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return NoInvasionHandIndex;
             }
 
-            int Toll = GetToll(Invader, Territory);
             AIBattleForecast Trial = new AIBattleForecast(Map, Territory, InvaderIndex);
             List<AIInvasionTrials> ListTrials = new List<AIInvasionTrials>(ListInvadingHandIndex.Count);
             foreach (int HandIndex in ListInvadingHandIndex)
             {
                 CreatureCard Creature = Invader.GetCreatureInHand(HandIndex);
-                List<Card> ListSacrifice = ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Invader, Creature, ActionPanelCreatureSummon.GetSummonDiscardCount(Map, Creature));
-                ListTrials.Add(Trial.RunInvasionTrialsAI(Creature, HandIndex, Invader.GetFinalCardCost(Creature, Map), ListSacrifice));
+                AISummonPayment Payment = new AISummonPayment(Map, Invader, Creature);
+                ListTrials.Add(Trial.RunInvasionTrialsAI(Payment.SummonedCreature, HandIndex, Invader.GetFinalCardCost(Creature, Map), Payment.ListCardLeavingHand));
             }
 
             int ChosenHandIndex;
@@ -320,11 +327,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private static long GetInvasionValue(SorcererStreetMap Map, Player Invader, TerrainSorcererStreet Territory, AIBattleForecast Trial, CreatureCard Creature, int SummonCost, int Toll)
         {
-            List<Card> ListSacrifice = ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Invader, Creature, ActionPanelCreatureSummon.GetSummonDiscardCount(Map, Creature));
-            AIBattleForecast.ItemForecast Equipment = Trial.ChooseInvasionItem(Creature, SummonCost, ListSacrifice);
+            AISummonPayment Payment = new AISummonPayment(Map, Invader, Creature);
+            AIBattleForecast.ItemForecast Equipment = Trial.ChooseInvasionItem(Payment.SummonedCreature, SummonCost, Payment.ListCardLeavingHand);
 
             long TotalCost = Convert.ToInt64(SummonCost) + Equipment.Cost;
-            foreach (Card CardToSacrifice in ListSacrifice)
+            foreach (Card CardToSacrifice in Payment.ListSacrifice)
             {
                 TotalCost += CardToSacrifice.MagicCost;
             }
@@ -335,7 +342,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override void OnCardSelected(Card CardSelected)
         {
-            AddToPanelListAndSelect(new ActionPanelConfirmCreatureSummonBattle(Map, ActivePlayerIndex, (CreatureCard)CardSelected));
+            AddToPanelListAndSelect(new ActionPanelConfirmCreatureSummonBattle(Map, ActivePlayerIndex, (CreatureCard)CardSelected, ActiveTerrain));
         }
 
         public override void OnEndCardSelected()
@@ -492,7 +499,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             if (AnimationPhase == AnimationPhases.CardSelection && ActionMenuCursor < ActivePlayer.ListCardInHand.Count)
             {
                 Card SelectedCard = ActivePlayer.ListCardInHand[ActionMenuCursor];
-                SelectedCard.DrawCardInfo(g, Map.Symbols, Map.fntMenuText, ActivePlayer, 0, 0, Map);
+                HandCardDisplay.DrawInfo(g, Map, SelectedCard, ActivePlayer, ActivePlayer);
                 if (_InvasionForecast != null && _ForecastedCard == SelectedCard)
                 {
                     DrawInvasionForecast(g);

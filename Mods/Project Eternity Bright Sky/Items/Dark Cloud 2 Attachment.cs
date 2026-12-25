@@ -1,11 +1,12 @@
 ﻿using System;
 using System.IO;
+using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.BrightSkyScreen
 {
     /// <summary>
     /// What an attachment gives to the weapon it is fused with (ATTACH_USED): the ten values (attack, durability, then the 8 elements) and
-    /// the special bits. A Spectrumized item keeps what it was made of: its item, its name, its level and its spectrum value.
+    /// the special powers (WeaponEffect.Name). A Spectrumized item keeps what it was made of: its item, its name, its level and its spectrum value.
     /// </summary>
     public class DarkCloud2Attachment
     {
@@ -27,7 +28,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public readonly int[] ArrayStatus;
         public SpectrumTypes SpectrumType;
         public int SpectrumValue;
-        public int Special;
+        public readonly List<string> ListEffectName;
         public int SourceItem;
         public int Level;
         public string Name;
@@ -35,6 +36,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public DarkCloud2Attachment()
         {
             ArrayStatus = new int[StatusCount];
+            ListEffectName = new List<string>();
             Clear();
         }
 
@@ -43,7 +45,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Array.Clear(ArrayStatus, 0, StatusCount);
             SpectrumType = SpectrumTypes.None;
             SpectrumValue = 0;
-            Special = 0;
+            ListEffectName.Clear();
             SourceItem = 0;
             Level = 0;
             Name = string.Empty;
@@ -54,7 +56,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Array.Copy(Source.ArrayStatus, ArrayStatus, StatusCount);
             SpectrumType = Source.SpectrumType;
             SpectrumValue = Source.SpectrumValue;
-            Special = Source.Special;
+            ListEffectName.Clear();
+            ListEffectName.AddRange(Source.ListEffectName);
             SourceItem = Source.SourceItem;
             Level = Source.Level;
             Name = Source.Name;
@@ -90,7 +93,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             BW.Write((byte)SpectrumType);
             BW.Write(SpectrumValue);
-            BW.Write(Special);
+            BW.Write(ListEffectName.Count);
+            foreach (string EffectName in ListEffectName)
+            {
+                BW.Write(EffectName);
+            }
+
             BW.Write(SourceItem);
             BW.Write(Level);
             BW.Write(Name);
@@ -105,7 +113,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             SpectrumType = (SpectrumTypes)BR.ReadByte();
             SpectrumValue = BR.ReadInt32();
-            Special = BR.ReadInt32();
+            ListEffectName.Clear();
+            int ListEffectNameCount = BR.ReadInt32();
+            for (int E = 0; E < ListEffectNameCount; ++E)
+            {
+                ListEffectName.Add(BR.ReadString());
+            }
+
             SourceItem = BR.ReadInt32();
             Level = BR.ReadInt32();
             Name = BR.ReadString();

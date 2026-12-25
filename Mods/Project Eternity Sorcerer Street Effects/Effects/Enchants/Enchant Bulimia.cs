@@ -45,7 +45,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            long CardValue = SpellBoardValue.GetExpectedDrawValue(ExpectedCreatureState.Owner.ListCardInHand);
+            Player HandReader = ExpectedCreatureState.Owner;
+            if (Params.AIEffectPreview.SpellContext != null)
+            {
+                HandReader = Params.AIEffectPreview.SpellContext.SpellUser;
+            }
+
+            long CardValue = SpellBoardValue.GetExpectedHandCardValueForAI(ExpectedCreatureState.Owner, HandReader);
             ExpectedCreatureState.SetEnchantmentGoldEstimate(Name, -Math.Min(CardValue, ExpectedCreatureState.EstimateBattleStatChangeInGold(Params.Map, 20, 0)));
             return true;
         }

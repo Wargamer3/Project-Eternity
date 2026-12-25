@@ -55,6 +55,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        public int GetPrice(Card SoldCard)
+        {
+            if (Stock.CardPrice > 0)
+            {
+                return Stock.CardPrice;
+            }
+
+            return SoldCard.MagicCost;
+        }
+
         public CreatureCard GetSoldCreature(int SoldCardIndex)
         {
             if (ListSoldCard[SoldCardIndex] is CreatureCard SoldCreature)

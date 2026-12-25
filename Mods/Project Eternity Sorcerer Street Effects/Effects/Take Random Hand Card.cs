@@ -54,7 +54,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Params.AIEffectPreview.TargetExcludedByAI = true;
             }
 
-            long TakenCardValue = SpellBoardValue.GetExpectedDrawValue(SpellContext.Target.ListCardInHand);
+            long TakenCardValue = SpellBoardValue.GetExpectedHandCardValueForAI(SpellContext.Target, SpellContext.SpellUser);
             Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(TakenCardValue - SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, TakenCardValue));
             return true;
         }

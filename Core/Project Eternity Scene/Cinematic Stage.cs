@@ -29,6 +29,10 @@ namespace ProjectEternity.Core.Scene
         public List<SceneCameraFollow> ListCameraFollow;
         public List<SceneCameraFocus> ListCameraFocus;
         public List<SceneColorGrade> ListColorGrade;
+        public List<SceneAttachment> ListAttachment;
+        // The faces the scene gives its models, and what it has them say sound by sound, at their story frames.
+        public List<SceneFace> ListFace;
+        public List<SceneSpeech> ListSpeech;
         // The texture cues at their story frames.
         public List<SceneTexture> ListTexture;
         // The Content-relative path another scene names to chain to this one; empty for the scene a playback starts with.
@@ -131,6 +135,9 @@ namespace ProjectEternity.Core.Scene
             ListCameraFollow = Motion.GetOrderedFollows();
             ListCameraFocus = Motion.GetOrderedFocuses();
             ListColorGrade = Motion.GetOrderedColorGrades();
+            ListAttachment = Motion.GetOrderedAttachments();
+            ListFace = Motion.GetOrderedFaces();
+            ListSpeech = Motion.GetOrderedSpeeches();
             ListTexture = Motion.GetStoryTextures();
         }
 

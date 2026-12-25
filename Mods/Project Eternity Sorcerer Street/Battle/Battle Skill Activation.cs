@@ -7,7 +7,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 {
     public sealed class BattleSkillActivation
     {
-        public enum AbilitySources { Creature, CreatureEnchant, PlayerEnchant, Item }
+        public enum AbilitySources { Creature, CreatureEnchant, PlayerEnchant, Item, World }
 
         private readonly SorcererStreetBattleContext Context;
 
@@ -212,6 +212,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         Context.ActiveSkillItem = EquippedItem;
                         AddSourceActivation(ListSkillActivation, EquippedItem.GetAvailableActivation(RequirementName), EquippedItem, true, RequirementName);
                         Context.ActiveSkillItem = PreviousSkillSourceItem;
+                    }
+                    break;
+
+                case AbilitySources.World:
+                    if (BattleAbilitiesAllowed && Context.ActiveWorldEnchant != null && Context.ActiveWorldEnchant.BattleEnchant != null)
+                    {
+                        AddEnchantActivation(ListSkillActivation, Context.ActiveWorldEnchant.BattleEnchant, RequirementName);
                     }
                     break;
             }

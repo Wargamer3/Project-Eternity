@@ -307,6 +307,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return new ArchitecturePlacementEdit(Name, Home, House);
         }
 
+        // A dungeon's entrance on open ground is a building of its own. On a lot or in a house it is one of their pieces.
+        internal bool IsBuildingOfItsOwn()
+        {
+            return Name == "Dungeon Gate" && Destination.Lot == null && Destination.Structure == null;
+        }
+
+        // The ground under the entrance is graded, as it is under a house.
+        internal WorldEdit CreateEntranceEdit(MapInfo Chunk)
+        {
+            FurnitureItem Entrance = Preview.AddFurniture[0];
+            Vector3 Ground = Entrance.Position;
+            float EntranceAngle = Entrance.Angle;
+            Entrance.SetTransform(Vector3.Zero, 0f);
+            return new GradedHousePlacementEdit(Name, Chunk, Ground, EntranceAngle, new List<BuildingItem>(), Preview.AddFurniture);
+        }
+
         // A piece dropped on an empty lot goes in the lot's own structure, whose origin moves the preview.
         internal void MovePreviewOntoLot()
         {

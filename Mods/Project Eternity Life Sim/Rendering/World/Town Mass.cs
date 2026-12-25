@@ -139,6 +139,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public VertexPositionColorNormalTexture[] ArraySurface;
             public IndexBuffer SurfaceIndices;
             public List<MaterialRange> ListMaterials;
+            // The surfaces with a moving texture, such as a waterfall. They are drawn after everything solid, and neither hide nor shade anything.
+            public List<MaterialRange> ListFlowingMaterials;
             public List<SurfaceGroup> ListGroups;
         }
         sealed class SurfaceGroup
@@ -187,6 +189,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public TownTexture Texture;
             public int AlphaCut;
             public bool Blend;
+            // How its texture moves. Null for a surface that stays still.
+            public GltfUvAnimation Flow;
         }
         sealed class ModelDraw
         {
@@ -215,6 +219,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // What Draw drew in the latest frame. Only Draw counts: the proxies drawn near the eye are left out.
         public static readonly TownDrawCounts FarCounts;
         static bool CountingFar;
+        // Whether the view being drawn is the one the player sees, which chooses the detail levels. The shadows, the depths, and the reflections keep them.
+        static bool ChoosingLevels;
 
         static TownMass()
         {
@@ -316,6 +322,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // Reads in the background the models of every structure, so the far towns don't fill in before the player's eyes. Called each frame until it says they are all there.
+        public static bool PrepareWorld(GraphicsDevice Device, NavMapGameManager World)
+        {
+            Prepare(World);
+            bool IsReady = true;
+            foreach (Structure TownStructure in WorldStream.Structures.Structures)
+            {
+                if (!TownStructure.Alive || Broken.Contains(TownStructure))
+                {
+                    continue;
+                }
+
+                Proxy Mesh = Get(Device, TownStructure);
+                if (Mesh == null || Mesh.Awaiting.Count > 0)
+                {
+                    IsReady = false;
+                }
+            }
+
+            return IsReady;
+        }
+
         public static void Draw(GraphicsDevice Device, Matrix View, Matrix Projection, Vector3 Origin, float FogStart, float FogSpan, Vector3 FogTint)
         {
             Draw(Device, View, Projection, Origin, FogStart, FogSpan, FogTint, null, null);
@@ -334,6 +362,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FarCounts.Clear();
             ListHorizonStructure.Clear();
             CountingFar = true;
+            ChoosingLevels = true;
             foreach (Structure TownStructure in WorldStream.Structures.Structures)
             {
                 if (!TownStructure.Alive || (Visibility != null && !Visibility.ShowsProxy(TownStructure)))
@@ -355,14 +384,67 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 ListHorizonStructure.Add(TownStructure);
                 Costs.BeginStructureGroup(Device, TownStructure, RenderCostFrame.Categories.Horizon, "Horizon mass");
-                DrawProxy(Device, TownStructure, View, Projection, FogStart, FogSpan, FogTint);
+                DrawSolidSurfaces(Device, TownStructure, View, Projection, FogStart, FogSpan, FogTint);
                 Costs.EndGroup(Device, 0, false);
+            }
+
+            CountingFar = false;
+            ChoosingLevels = false;
+        }
+
+        // Draws the moving water of the structures Draw drew. Called once the sea is there, or it would cover the foam that floats on it.
+        public static void DrawMovingWater(GraphicsDevice Device, Matrix View, Matrix Projection, float FogStart, float FogSpan, Vector3 FogTint)
+        {
+            CountingFar = true;
+            foreach (Structure HorizonStructure in ListHorizonStructure)
+            {
+                DrawFlowingSurfaces(Device, HorizonStructure, View, Projection, FogStart, FogSpan, FogTint);
             }
 
             CountingFar = false;
         }
 
-        public static void DrawProxy(GraphicsDevice Device, Structure House, Matrix View, Matrix Projection, float FogStart = -1f, float FogSpan = -1f, Vector3? FogTint = null)
+        // Draws the waterfalls among the structures near the eye, which the scene leaves out of its own pieces.
+        public static void DrawNearWaterfalls(GraphicsDevice Device, List<Structure> ListDrawnStructure, Matrix View, Matrix Projection)
+        {
+            foreach (Structure DrawnStructure in ListDrawnStructure)
+            {
+                if (IsWaterfall(Device, DrawnStructure))
+                {
+                    DrawFlowingSurfaces(Device, DrawnStructure, View, Projection, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor);
+                }
+            }
+        }
+
+        // Whether a structure is made of moving water only. False while its models are not all read.
+        public static bool IsWaterfall(GraphicsDevice Device, Structure House)
+        {
+            Proxy Mesh = Get(Device, House);
+            if (Mesh == null || Mesh.Awaiting.Count > 0 || Mesh.Vertices != null || Mesh.Models.Count == 0)
+            {
+                return false;
+            }
+
+            foreach (ModelDraw Part in Mesh.Models)
+            {
+                if (Part.Mesh.ListFlowingMaterials == null || Part.Mesh.ListFlowingMaterials.Count == 0 || Part.Mesh.ListMaterials.Count > 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        public static void DrawProxy(GraphicsDevice Device, Structure House, Matrix View, Matrix Projection)
+        {
+            ChoosingLevels = true;
+            DrawSolidSurfaces(Device, House, View, Projection, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor);
+            ChoosingLevels = false;
+            DrawFlowingSurfaces(Device, House, View, Projection, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor);
+        }
+
+        static void DrawSolidSurfaces(GraphicsDevice Device, Structure House, Matrix View, Matrix Projection, float FogStart, float FogSpan, Vector3 FogTint)
         {
             Proxy Mesh = Get(Device, House);
             if (Mesh != null && Mesh.Awaiting.Count > 0)
@@ -389,42 +471,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
         
-            if (Effect == null || Effect.GraphicsDevice != Device)
-            {
-                if (Effect != null)
-                {
-                    Effect.Dispose();
-                    WhiteTexture.Dispose();
-                }
-                string ShaderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", "Life Sim", "Shaders", "TownSurface.mgfx");
-                Effect = new Effect(Device, File.ReadAllBytes(ShaderPath));
-                WhiteTexture = new Texture2D(Device, 1, 1);
-                WhiteTexture.SetData(new[] { Color.White });
-            }
-
-            if (FogStart < 0f)
-            {
-                FogStart = SkyDraw.FogStart;
-            }
-            if (FogSpan < 0f)
-            {
-                FogSpan = SkyDraw.FogSpan;
-            }
-            Vector3 FogColor = SkyDraw.FogColor;
-            if (FogTint.HasValue)
-            {
-                FogColor = FogTint.Value;
-            }
-            Effect.Parameters["ViewProjection"].SetValue(View * Projection);
-            Effect.Parameters["Eye"].SetValue(Matrix.Invert(View).Translation);
-            Effect.Parameters["FogRange"].SetValue(new Vector2(FogStart, FogSpan));
-            Effect.Parameters["FogTint"].SetValue(FogColor);
-            Effect.Parameters["Ambient"].SetValue(SkyDraw.SkyAmbient);
-            Effect.Parameters["TowardSun"].SetValue(SkyDraw.KeyDirection);
-            Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
-            Effect.Parameters["TowardFill"].SetValue(SkyDraw.FillDirection);
-            Effect.Parameters["FillColor"].SetValue(SkyDraw.FillColor);
-            LifeSimRenderResources.Get(Device).Shadows.Apply(Effect);
+            BindView(Device, View, Projection, FogStart, FogSpan, FogTint);
             Device.BlendState = BlendState.Opaque;
             Device.DepthStencilState = DepthStencilState.Default;
             Device.RasterizerState = RasterizerState.CullNone;
@@ -565,6 +612,73 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
 
+        // Gives the effect the view, the fog, and the light of the hour.
+        static void BindView(GraphicsDevice Device, Matrix View, Matrix Projection, float FogStart, float FogSpan, Vector3 FogTint)
+        {
+            if (Effect == null || Effect.GraphicsDevice != Device)
+            {
+                if (Effect != null)
+                {
+                    Effect.Dispose();
+                    WhiteTexture.Dispose();
+                }
+                string ShaderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Content", "Life Sim", "Shaders", "TownSurface.mgfx");
+                Effect = new Effect(Device, File.ReadAllBytes(ShaderPath));
+                WhiteTexture = new Texture2D(Device, 1, 1);
+                WhiteTexture.SetData(new[] { Color.White });
+            }
+
+            Effect.Parameters["ViewProjection"].SetValue(View * Projection);
+            Effect.Parameters["Eye"].SetValue(Matrix.Invert(View).Translation);
+            Effect.Parameters["FogRange"].SetValue(new Vector2(FogStart, FogSpan));
+            Effect.Parameters["FogTint"].SetValue(FogTint);
+            Effect.Parameters["Ambient"].SetValue(SkyDraw.SkyAmbient);
+            Effect.Parameters["TowardSun"].SetValue(SkyDraw.KeyDirection);
+            Effect.Parameters["SunColor"].SetValue(SkyDraw.KeyColor);
+            Effect.Parameters["TowardFill"].SetValue(SkyDraw.FillDirection);
+            Effect.Parameters["FillColor"].SetValue(SkyDraw.FillColor);
+            LifeSimRenderResources.Get(Device).Shadows.Apply(Effect);
+        }
+
+        // Moving water lets what is behind it show through, so it is drawn once everything solid is there.
+        static void DrawFlowingSurfaces(GraphicsDevice Device, Structure House, Matrix View, Matrix Projection, float FogStart, float FogSpan, Vector3 FogTint)
+        {
+            Proxy Mesh = Get(Device, House);
+            if (Mesh == null)
+            {
+                return;
+            }
+
+            Vector3 Shift = ChunkOrigin.Near(House.OriginX, House.OriginY);
+            foreach (ModelDraw Part in Mesh.Models)
+            {
+                if (Part.Mesh.ListFlowingMaterials == null || Part.Mesh.ListFlowingMaterials.Count == 0)
+                {
+                    continue;
+                }
+
+                BindView(Device, View, Projection, FogStart, FogSpan, FogTint);
+                SetSurfacePose(Part.Pose * Matrix.CreateTranslation(Shift));
+                Effect.CurrentTechnique = Effect.Techniques["TownSurface"];
+                Device.BlendState = BlendState.NonPremultiplied;
+                Device.DepthStencilState = DepthStencilState.DepthRead;
+                Device.RasterizerState = RasterizerState.CullNone;
+                Device.SetVertexBuffer(Part.Mesh.Vertices);
+                Device.Indices = Part.Mesh.SurfaceIndices;
+                foreach (MaterialRange SurfaceMaterial in Part.Mesh.ListFlowingMaterials)
+                {
+                    SetSurfaceMaterial(Vector3.One, SurfaceMaterial.Texture.Upload(Device), SurfaceMaterial.AlphaCut);
+                    Effect.Parameters["UvShift"].SetValue(SurfaceMaterial.Flow.Sample(WaterDraw.Time));
+                    Effect.CurrentTechnique.Passes[0].Apply();
+                    Device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, SurfaceMaterial.Start, SurfaceMaterial.Count);
+                    CountFullDetail(SurfaceMaterial.Count);
+                }
+
+                Device.BlendState = BlendState.Opaque;
+                Device.DepthStencilState = DepthStencilState.Default;
+            }
+        }
+
         // Counts a draw of a surface that keeps its full detail at any distance.
         static void CountFullDetail(int Triangles)
         {
@@ -588,6 +702,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static void SetSurfaceMaterial(Vector3 Tint, Texture2D Albedo, int AlphaCut)
         {
             Effect.Parameters["Tint"].SetValue(Tint);
+            Effect.Parameters["UvShift"].SetValue(Vector2.Zero);
             Effect.Parameters["Albedo"].SetValue(Albedo);
             Effect.Parameters["AlphaCut"].SetValue(AlphaCut / 255f);
         }
@@ -647,7 +762,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
         
-                DrawProxy(Device, NearbyStructure, View, Projection);
+                DrawSolidSurfaces(Device, NearbyStructure, View, Projection, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor);
+                DrawFlowingSurfaces(Device, NearbyStructure, View, Projection, SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor);
                 Triangles += Cost;
                 if (++Count >= 32)
                 {
@@ -681,6 +797,53 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Device.BlendState = BlendState.Opaque;
+        }
+
+        // Puts the structures of the last view in the depth of the current target, without color, so what another game draws there stays behind them.
+        // ReplacedStructure: the one that game draws itself, or null.
+        public static void DrawViewDepth(GraphicsDevice Device, Matrix View, Matrix Projection, Structure ReplacedStructure)
+        {
+            Effect Depth = LifeSimRenderResources.Get(Device).Shadows.GetDepthEffect(Device);
+            BoundingFrustum Sight = new BoundingFrustum(View * Projection);
+            Device.BlendState = DepthOnly;
+            foreach (Structure HorizonStructure in ListHorizonStructure)
+            {
+                if (HorizonStructure != ReplacedStructure)
+                {
+                    DrawProxyDepth(Device, Depth, HorizonStructure, View, Projection, Sight);
+                }
+            }
+
+            // The horizon leaves out the ones close enough to be drawn piece by piece.
+            foreach (Structure NearbyStructure in Nearby)
+            {
+                if (NearbyStructure.Alive && NearbyStructure != ReplacedStructure && !ListHorizonStructure.Contains(NearbyStructure))
+                {
+                    DrawProxyDepth(Device, Depth, NearbyStructure, View, Projection, Sight);
+                }
+            }
+
+            Device.BlendState = BlendState.Opaque;
+        }
+
+        // Asks for the models that DrawViewDepth needs of the structures near the last view, which are read in the background. True once they are all there.
+        public static bool PrepareViewDepth(GraphicsDevice Device, Structure ReplacedStructure)
+        {
+            foreach (Structure NearbyStructure in Nearby)
+            {
+                if (!NearbyStructure.Alive || NearbyStructure == ReplacedStructure || Broken.Contains(NearbyStructure))
+                {
+                    continue;
+                }
+
+                Proxy Mesh = Get(Device, NearbyStructure);
+                if (Mesh == null || Mesh.Awaiting.Count > 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         // Draws a structure's proxy in Depth with the blend state already set.
@@ -1085,7 +1248,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // elsewhere, and picking again for them would copy the levels back and forth every frame.
         static void ShowDetailLevels(Proxy Mesh, Matrix World, Matrix View, Matrix Projection)
         {
-            if (!CountingFar && Mesh.ListDetailPieces[0].ShownLevel != -2)
+            if (!ChoosingLevels && Mesh.ListDetailPieces[0].ShownLevel != -2)
             {
                 return;
             }
@@ -1155,6 +1318,35 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // What shows of a loaded structure from afar and casts its shadow: its walls and floors, and a dungeon's entrance, which is as large as
+        // a building although it is a piece of furniture. The rest of the furniture is indoors.
+        static List<BuildingItem> GetSeenPieces(Structure House)
+        {
+            List<BuildingItem> ListSeenPiece = new List<BuildingItem>(House.Buildings);
+            foreach (FurnitureItem Furnishing in House.Furniture)
+            {
+                if (Furnishing.Interaction == "Dungeon Gate")
+                {
+                    ListSeenPiece.Add(CreateStandIn(Furnishing));
+                }
+            }
+
+            return ListSeenPiece;
+        }
+
+        // A building piece that looks like the furniture, for the proxy alone.
+        static BuildingItem CreateStandIn(FurnitureItem Furnishing)
+        {
+            BuildingItem StandIn = new BuildingItem();
+            StandIn.Kind = BuildingKind.Wall;
+            StandIn.Body = Furnishing.VisibleBody();
+            StandIn.Swatch = Furnishing.Swatch;
+            StandIn.Model = Furnishing.Model;
+            StandIn.ModelMeters = Furnishing.ModelMeters;
+            StandIn.ModelShift = Furnishing.ModelShift;
+            return StandIn;
+        }
+
         static Proxy Get(GraphicsDevice Device, Structure House)
         {
             if (House == null || !House.Alive || Broken.Contains(House))
@@ -1188,7 +1380,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         
             try
             {
-                IList<BuildingItem> ListBuildings = House.Buildings;
+                IList<BuildingItem> ListBuildings = GetSeenPieces(House);
                 if (ReadDisk)
                 {
                     DiskBuilds++;
@@ -1370,6 +1562,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Vector3 Maximum = new Vector3(float.MinValue);
             Dictionary<int, GltfAuthoredLod> DicDetails = new Dictionary<int, GltfAuthoredLod>();
             GltfAuthoredLod.Read(PathName, Root, Root.DefaultScene, DicDetails);
+            Dictionary<int, GltfUvAnimation> DicFlowByMaterial = new Dictionary<int, GltfUvAnimation>();
+            if (Root.LogicalAnimations.Count > 0)
+            {
+                foreach (GltfMaterialAnimation MaterialAnimation in new GltfSceneData(Root).ListMaterialAnimation)
+                {
+                    if (MaterialAnimation.UvSampler != null)
+                    {
+                        DicFlowByMaterial[MaterialAnimation.MaterialIndex] = MaterialAnimation.CreateUvAnimation();
+                    }
+                }
+            }
+
             List<SurfaceGroup> ListGroups = new List<SurfaceGroup>();
             // The surfaces without detail levels are always drawn whole, so they are gathered here and drawn once per material.
             List<int> ListFixedIndices = new List<int>();
@@ -1387,7 +1591,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 if (Detail == null)
                 {
-                    AppendGltfNode(BaseNode, BaseNode.WorldMatrix, DicWorldTextures, ListSurface, ListFixedIndices, ListFixedMaterials, true, ref Minimum, ref Maximum);
+                    AppendGltfNode(BaseNode, BaseNode.WorldMatrix, DicWorldTextures, DicFlowByMaterial, ListSurface, ListFixedIndices, ListFixedMaterials, true, ref Minimum, ref Maximum);
                     continue;
                 }
 
@@ -1407,13 +1611,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         }
                     }
                     SurfaceLevel Level = new SurfaceLevel { FirstIndex = ListIndices.Count, FirstMaterial = ListMaterials.Count };
-                    AppendGltfNode(MeshNode, Transform, DicWorldTextures, ListSurface, ListIndices, ListMaterials, L == 0, ref Minimum, ref Maximum);
+                    AppendGltfNode(MeshNode, Transform, DicWorldTextures, DicFlowByMaterial, ListSurface, ListIndices, ListMaterials, L == 0, ref Minimum, ref Maximum);
                     Level.MaterialCount = ListMaterials.Count - Level.FirstMaterial;
                     Level.Triangles = (ListIndices.Count - Level.FirstIndex) / 3;
                     Group.ArrayLevels[L] = Level;
                 }
             }
 
+            List<MaterialRange> ListFlowingMaterials = TakeFlowingMaterials(ListFixedMaterials);
             if (ListFixedMaterials.Count > 0)
             {
                 SurfaceGroup FixedGroup = new SurfaceGroup(null, Matrix.Identity);
@@ -1421,7 +1626,32 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListGroups.Add(FixedGroup);
             }
 
-            return new ModelMesh { ArraySurface = ListSurface.ToArray(), Indices = ListIndices.ToArray(), ListMaterials = ListMaterials, ListGroups = ListGroups, Bounds = new BoundingBox(Minimum, Maximum) };
+            // Their indices come last, outside every detail level.
+            foreach (MaterialRange FlowingMaterial in ListFlowingMaterials)
+            {
+                int FirstIndex = ListIndices.Count;
+                ListIndices.AddRange(ListFixedIndices.GetRange(FlowingMaterial.Start, FlowingMaterial.Count * 3));
+                FlowingMaterial.Start = FirstIndex;
+            }
+
+            return new ModelMesh { ArraySurface = ListSurface.ToArray(), Indices = ListIndices.ToArray(), ListMaterials = ListMaterials, ListFlowingMaterials = ListFlowingMaterials, ListGroups = ListGroups,
+                Bounds = new BoundingBox(Minimum, Maximum) };
+        }
+
+        // Removes the surfaces with a moving texture from the list and returns them.
+        static List<MaterialRange> TakeFlowingMaterials(List<MaterialRange> ListSourceMaterials)
+        {
+            List<MaterialRange> ListFlowingMaterials = new List<MaterialRange>();
+            for (int M = ListSourceMaterials.Count - 1; M >= 0; M--)
+            {
+                if (ListSourceMaterials[M].Flow != null && ListSourceMaterials[M].Texture != null)
+                {
+                    ListFlowingMaterials.Insert(0, ListSourceMaterials[M]);
+                    ListSourceMaterials.RemoveAt(M);
+                }
+            }
+
+            return ListFlowingMaterials;
         }
 
         // Appends the source ranges to ListIndices with one range per texture and alpha mode, and returns the level that holds them.
@@ -1460,7 +1690,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         static void AppendGltfNode(SharpGLTF.Schema2.Node MeshNode, System.Numerics.Matrix4x4 Transform, Dictionary<string, TownTexture> DicWorldTextures,
-            List<VertexPositionColorNormalTexture> ListSurface, List<int> ListIndices, List<MaterialRange> ListMaterials, bool IncludeBounds, ref Vector3 Minimum, ref Vector3 Maximum)
+            Dictionary<int, GltfUvAnimation> DicFlowByMaterial, List<VertexPositionColorNormalTexture> ListSurface, List<int> ListIndices, List<MaterialRange> ListMaterials, bool IncludeBounds, ref Vector3 Minimum, ref Vector3 Maximum)
         {
             bool Invertible = System.Numerics.Matrix4x4.Invert(Transform, out System.Numerics.Matrix4x4 Inverse);
             System.Numerics.Matrix4x4 NormalTransform = System.Numerics.Matrix4x4.Transpose(Inverse);
@@ -1476,6 +1706,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     Range.Blend = true;
                     Range.AlphaCut = 1;
+                }
+                if (Primitive.Material != null)
+                {
+                    DicFlowByMaterial.TryGetValue(Primitive.Material.LogicalIndex, out Range.Flow);
                 }
                 if (Material.Texture != null && Material.Texture.PrimaryImage != null)
                 {

@@ -60,6 +60,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
             RollCondition WeaknessCondition = new RollCondition();
             WeaknessCondition.Name = SpellCastContext.CastSpell.Name + " weakness";
+            if (SpellCastContext.Choice.Length > 0)
+            {
+                // Several options of the spell can each give one.
+                WeaknessCondition.Name = SpellCastContext.CastSpell.Name + " weakness (" + _DamageTypes.ToLowerInvariant() + ")";
+            }
+
             WeaknessCondition.Value = _Amount + _AmountPerHeighten * SpellCastContext.HeightenSteps;
             if (_LevelDivisor > 0)
             {
@@ -69,7 +75,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WeaknessCondition.WeaknessTypes = _DamageTypes;
             WeaknessCondition.When = _When;
             WeaknessCondition.Clock = _Clock;
-            WeaknessCondition.Rounds = _Rounds;
+            WeaknessCondition.Rounds = SpellConditionEffect.GetCountedRounds(_Clock, _Rounds, SpellCastContext.LastingSpell.SpellUser);
             WeaknessCondition.OriginSpell = SpellCastContext.LastingSpell;
             if (_Clock == "Spell")
             {

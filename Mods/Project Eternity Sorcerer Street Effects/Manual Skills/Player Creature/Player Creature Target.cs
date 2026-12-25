@@ -158,13 +158,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            return MapSpellCast.AllowsTerrainSpell(Spell, TargetTerritory, TargetSpellContext.SpellType, true) && MapSpellCast.MeetsSpellRequirements(Map, Spell, TargetSpellContext);
+            return MapSpellCast.AllowsTerrainSpell(Map, Spell, TargetTerritory, TargetSpellContext.SpellType, true) && MapSpellCast.MeetsSpellRequirements(Map, Spell, TargetSpellContext);
         }
 
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
-            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, TargetSpellContext.HandSpell);
+            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, TargetSpellContext);
             List<Card> ListDiscardedCard = new List<Card>(DiscardCost);
             if (DiscardCost == 0)
             {

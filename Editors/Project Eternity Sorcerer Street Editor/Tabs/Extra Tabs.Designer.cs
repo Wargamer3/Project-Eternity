@@ -51,6 +51,11 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.lsCardShopCards = new System.Windows.Forms.ListBox();
             this.btnAddCardShopCard = new System.Windows.Forms.Button();
             this.btnRemoveCardShopCard = new System.Windows.Forms.Button();
+            this.lblCardShopPrice = new System.Windows.Forms.Label();
+            this.txtCardShopPrice = new System.Windows.Forms.NumericUpDown();
+            this.tabSpecialSquare = new System.Windows.Forms.TabPage();
+            this.pgSpecialSquare = new System.Windows.Forms.PropertyGrid();
+            this.lblSpecialSquare = new System.Windows.Forms.Label();
             this.tabControl1.SuspendLayout();
             this.tabAreas.SuspendLayout();
             this.gbAreasTiles.SuspendLayout();
@@ -59,6 +64,8 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.gbLandValue.SuspendLayout();
             this.tabCardShop.SuspendLayout();
             this.gbCardShop.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.txtCardShopPrice)).BeginInit();
+            this.tabSpecialSquare.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.txtLandValue)).BeginInit();
             this.SuspendLayout();
             // 
@@ -67,6 +74,7 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.tabControl1.Controls.Add(this.tabAreas);
             this.tabControl1.Controls.Add(this.tabLandValue);
             this.tabControl1.Controls.Add(this.tabCardShop);
+            this.tabControl1.Controls.Add(this.tabSpecialSquare);
             this.tabControl1.Location = new System.Drawing.Point(3, 3);
             this.tabControl1.Name = "tabControl1";
             this.tabControl1.SelectedIndex = 0;
@@ -267,13 +275,15 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             // 
             this.gbCardShop.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
+            this.gbCardShop.Controls.Add(this.txtCardShopPrice);
+            this.gbCardShop.Controls.Add(this.lblCardShopPrice);
             this.gbCardShop.Controls.Add(this.btnRemoveCardShopCard);
             this.gbCardShop.Controls.Add(this.btnAddCardShopCard);
             this.gbCardShop.Controls.Add(this.lsCardShopCards);
             this.gbCardShop.Controls.Add(this.lblCardShopSquare);
             this.gbCardShop.Location = new System.Drawing.Point(6, 6);
             this.gbCardShop.Name = "gbCardShop";
-            this.gbCardShop.Size = new System.Drawing.Size(319, 188);
+            this.gbCardShop.Size = new System.Drawing.Size(319, 218);
             this.gbCardShop.TabIndex = 0;
             this.gbCardShop.TabStop = false;
             this.gbCardShop.Text = "Cards For Sale";
@@ -315,6 +325,57 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.btnRemoveCardShopCard.Text = "Remove";
             this.btnRemoveCardShopCard.UseVisualStyleBackColor = true;
             // 
+            // lblCardShopPrice
+            // 
+            this.lblCardShopPrice.AutoSize = true;
+            this.lblCardShopPrice.Location = new System.Drawing.Point(6, 191);
+            this.lblCardShopPrice.Name = "lblCardShopPrice";
+            this.lblCardShopPrice.Size = new System.Drawing.Size(180, 13);
+            this.lblCardShopPrice.TabIndex = 4;
+            this.lblCardShopPrice.Text = "Price of each card (0: its own cost):";
+            // 
+            // txtCardShopPrice
+            // 
+            this.txtCardShopPrice.Location = new System.Drawing.Point(223, 189);
+            this.txtCardShopPrice.Maximum = new decimal(new int[] {
+            9999,
+            0,
+            0,
+            0});
+            this.txtCardShopPrice.Name = "txtCardShopPrice";
+            this.txtCardShopPrice.Size = new System.Drawing.Size(90, 20);
+            this.txtCardShopPrice.TabIndex = 5;
+            // 
+            // tabSpecialSquare
+            // 
+            this.tabSpecialSquare.Controls.Add(this.pgSpecialSquare);
+            this.tabSpecialSquare.Controls.Add(this.lblSpecialSquare);
+            this.tabSpecialSquare.Location = new System.Drawing.Point(4, 22);
+            this.tabSpecialSquare.Name = "tabSpecialSquare";
+            this.tabSpecialSquare.Padding = new System.Windows.Forms.Padding(3);
+            this.tabSpecialSquare.Size = new System.Drawing.Size(331, 594);
+            this.tabSpecialSquare.TabIndex = 5;
+            this.tabSpecialSquare.Text = "Special Squares";
+            this.tabSpecialSquare.UseVisualStyleBackColor = true;
+            // 
+            // lblSpecialSquare
+            // 
+            this.lblSpecialSquare.AutoSize = true;
+            this.lblSpecialSquare.Location = new System.Drawing.Point(6, 9);
+            this.lblSpecialSquare.Name = "lblSpecialSquare";
+            this.lblSpecialSquare.Size = new System.Drawing.Size(37, 13);
+            this.lblSpecialSquare.TabIndex = 0;
+            // 
+            // pgSpecialSquare
+            // 
+            this.pgSpecialSquare.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
+            | System.Windows.Forms.AnchorStyles.Left) 
+            | System.Windows.Forms.AnchorStyles.Right)));
+            this.pgSpecialSquare.Location = new System.Drawing.Point(6, 30);
+            this.pgSpecialSquare.Name = "pgSpecialSquare";
+            this.pgSpecialSquare.Size = new System.Drawing.Size(319, 558);
+            this.pgSpecialSquare.TabIndex = 1;
+            // 
             // ExtraTabsUserControl
             // 
             this.Controls.Add(this.tabControl1);
@@ -331,6 +392,9 @@ namespace ProjectEternity.Editors.ConquestMapEditor
             this.tabCardShop.ResumeLayout(false);
             this.gbCardShop.ResumeLayout(false);
             this.gbCardShop.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.txtCardShopPrice)).EndInit();
+            this.tabSpecialSquare.ResumeLayout(false);
+            this.tabSpecialSquare.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.txtLandValue)).EndInit();
             this.ResumeLayout(false);
 
@@ -359,5 +423,10 @@ namespace ProjectEternity.Editors.ConquestMapEditor
         public System.Windows.Forms.ListBox lsCardShopCards;
         public System.Windows.Forms.Button btnAddCardShopCard;
         public System.Windows.Forms.Button btnRemoveCardShopCard;
+        private System.Windows.Forms.Label lblCardShopPrice;
+        public System.Windows.Forms.NumericUpDown txtCardShopPrice;
+        public System.Windows.Forms.TabPage tabSpecialSquare;
+        public System.Windows.Forms.Label lblSpecialSquare;
+        public System.Windows.Forms.PropertyGrid pgSpecialSquare;
     }
 }

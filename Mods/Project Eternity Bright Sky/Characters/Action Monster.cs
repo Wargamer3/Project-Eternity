@@ -132,17 +132,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const float KeyThrow = 2f;
 
         /// <summary>
-        /// WEAPON_SPECIAL bits of the killing hit that the rewards read: WEALTH and LESS_MONEY move the money by 30%, ABS_UP gives 1.2 times the
-        /// ABS.
+        /// The share of the money the ally 17 adds.
         /// </summary>
-        public const int SpecialWealth = 0x1;
-        public const int SpecialLessMoney = 0x2;
-        public const int SpecialSteal = 0x10;
-        public const int SpecialAbsUp = 0x800;
-        public const int SpecialHolyWater = 0x40000;
-        public const int SpecialBadgeDrop = 0x80000;
-        private const float SpecialMoneyRate = 0.3f;
-        private const float SpecialAbsRate = 1.2f;
+        private const float AllyMoneyRate = 0.3f;
         private const float DeadRadiusRate = 3f;
         private const float DeadHeightRate = 2f;
         private const float DeadHeightLimit = 60f;
@@ -319,9 +311,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         public int LastHitSource;
 
         /// <summary>
-        /// last_hit_attr: the WEAPON_SPECIAL bits of the killing hit (more or less money, more ABS).
+        /// What the powers of the weapon that beat it change of its rewards: a share of its money added or taken away, and the rate of its ABS.
         /// </summary>
-        public int LastHitSpecial;
+        public float AddedMoneyRate;
+        public float AbsRate;
+
+        /// <summary>
+        /// The conditions hits leave on it.
+        /// </summary>
+        public readonly ActionMonsterStatus Status;
 
         /// <summary>
         /// drop_badge: the killing hit was fit to leave the monster's transformation badge.
@@ -431,6 +429,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             ArrayVariable = new int[VariableCount];
             ArraySecondVariable = new int[SecondVariableCount];
             HitPalette = new ActionPalette();
+            Status = new ActionMonsterStatus();
             RagePalette = new ActionPalette();
             SoundCues = new ActionSoundCues(Definition.ListSoundCue);
             IsSoundPositional = true;
@@ -515,7 +514,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             NoDamageCount = 0;
             LastHitCharacter = -1;
             LastHitSource = ActionHit.SourceNone;
-            LastHitSpecial = 0;
+            AddedMoneyRate = 0f;
+            AbsRate = 1f;
+            Status.Clear();
             IsBadgeDropped = false;
             GiftMarkTime = 0;
             GiftMarkAngle = 0f;
@@ -1080,8 +1081,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// _SET_DEAD_START's drops at the first entry object: the money (30% more with the ally 17 or a wealth weapon, 30% less with a weapon
-        /// that brings less), seven tenths of it in a large coin (with what five coins cannot share) thrown straight up, the rest in five coins
+        /// _SET_DEAD_START's drops at the first entry object: the money (30% more with the ally 17, then what the powers of the weapon change),
+        /// seven tenths of it in a large coin (with what five coins cannot share) thrown straight up, the rest in five coins
         /// scattered; the transformation badge the killing hit freed; one roll in six the first drop item (the second when the roll is under 20
         /// and there is one, or when there is no first); one in four the third, every time with the ally 2.
         /// </summary>
@@ -1092,19 +1093,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             float MoneyRate = 1f;
             if (Manager.Bag != null && Manager.Bag.AllyNumber == PartyBag.AllyMoney)
             {
-                MoneyRate += SpecialMoneyRate;
+                MoneyRate += AllyMoneyRate;
             }
 
-            if ((LastHitSpecial & SpecialWealth) != 0)
-            {
-                MoneyRate += SpecialMoneyRate;
-            }
-
-            if ((LastHitSpecial & SpecialLessMoney) != 0)
-            {
-                MoneyRate -= SpecialMoneyRate;
-            }
-
+            MoneyRate += AddedMoneyRate;
             int Total = (int)(Definition.Money * MoneyRate);
             int LargeCoin = (int)(LargeCoinRate * Total);
             LargeCoin += (Total - LargeCoin) % SmallCoinCount;
@@ -1184,11 +1176,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private int SetExperienceOrbs()
         {
-            int Experience = Definition.Abs;
-            if ((LastHitSpecial & SpecialAbsUp) != 0)
-            {
-                Experience = (int)(Experience * SpecialAbsRate);
-            }
+            int Experience = (int)(Definition.Abs * AbsRate);
 
             int OrbCount = 0;
             if (Experience > 0 && Experience < 6)
@@ -1262,12 +1250,31 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// CheckStatusAttr: a tick of its conditions; the poison's bite shows over it.
+        /// </summary>
+        public void StepStatus()
+        {
+            int NewLife = Status.Step(Life, MaximumLife, HitPalette);
+            if (NewLife < Life && Manager.DamageScores != null)
+            {
+                Manager.DamageScores.SetMonsterDamage(GetFirstEntryPosition() + new Vector3(0f, BodyHeight, 0f), Life - NewLife);
+            }
+
+            Life = NewLife;
+        }
+
+        /// <summary>
         /// CActiveMonster::Step: StepParam, then the motion on the KEY's own step, posed, and where its entry objects now stand.
         /// </summary>
         public void Step(Random MonsterRandom)
         {
             StepParam(MonsterRandom);
             Motion.SetDefaultStep();
+            if (Status.IsSlow)
+            {
+                Motion.StepRate *= ActionMonsterStatus.SlowRate;
+            }
+
             SoundCues.Step(Motion, IsSoundPositional, GetTargetPosition(), Manager.Sounds, Definition.SoundBank, string.Empty, Manager.BaseSoundBank, -1);
             Motion.NormalDrive();
             Motion.Pose(Model);
@@ -1838,8 +1845,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     ArraySparePictureBank[Machine.GetInteger(A)] = Machine.GetString(A + 1);
                     break;
 
-                case 58: // _GET_STS_ATTR: no ailment yet
-                    Machine.SetInteger(A + 1, 0);
+                case 58: // _GET_STS_ATTR(bits, &those the monster has)
+                    Machine.SetInteger(A + 1, Status.GetFlags(Machine.GetInteger(A)));
                     break;
 
                 case 64: // _GET_EVENT_INFO(0, &time): what is left on the event's clock

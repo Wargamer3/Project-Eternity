@@ -21,8 +21,9 @@ static const float4 SkyReach = float4(32.0, 96.0, 224.0, 480.0);
 // The mipmap each reach reads, whose texels are about as wide as the reach, so the patches the eight directions read at one reach
 // meet and a cover's outline does not show once per direction.
 static const float4 SkyMip = float4(3.5, 5.0, 6.2, 7.3);
-// The share of the hidden sky that cover takes away: crowns and the gaps between houses let the rest through.
-static const float SkyBlock = 0.8;
+// The share of the hidden sky that cover takes away: crowns and the gaps between houses let the rest through, and so does the light that
+// tall walls send back.
+float SkyBlock = 0.8;
 // The height a surface's own relief may rise around it without hiding the sky, in world units.
 static const float SkyRelief = 8.0;
 

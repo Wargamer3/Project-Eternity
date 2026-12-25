@@ -339,17 +339,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             : base(Name)
         {
             // Measured before HousePlacementEdit turns the pieces, while they are still in the house's own frame.
-            Footprint = GetFootprint(Chunk, Ground, Angle, ListBuildings);
+            Footprint = GetFootprint(Chunk, Ground, Angle, GetFootprintParts(ListBuildings, ListFurniture));
             GroundLevel = Ground.Z;
             Grading = new WorldTerrainStroke(TerrainStroke.Flatten);
             Placement = new HousePlacementEdit(Name, Chunk, Ground, Angle, ListBuildings, ListFurniture);
         }
 
-        static LotRect GetFootprint(MapInfo Chunk, Vector3 Ground, float Angle, List<BuildingItem> ListBuildings)
+        // The walls and floors of a house show where it stands. An entrance that is a building of its own has none.
+        static List<PlacedPiece> GetFootprintParts(List<BuildingItem> ListBuildings, List<FurnitureItem> ListFurniture)
+        {
+            List<PlacedPiece> ListPart = new List<PlacedPiece>(ListBuildings);
+            if (ListPart.Count == 0)
+            {
+                ListPart.AddRange(ListFurniture);
+            }
+
+            return ListPart;
+        }
+
+        static LotRect GetFootprint(MapInfo Chunk, Vector3 Ground, float Angle, List<PlacedPiece> ListPart)
         {
             Vector2 Min = new Vector2(float.MaxValue);
             Vector2 Max = new Vector2(float.MinValue);
-            foreach (BuildingItem Part in ListBuildings)
+            foreach (PlacedPiece Part in ListPart)
             {
                 Vector2 Center = new Vector2(Part.Body.Position.X, Part.Body.Position.Y);
                 Vector2 Along = new Vector2(MathF.Cos(Part.Body.Angle), MathF.Sin(Part.Body.Angle)) * (Part.Body.Width * .5f);

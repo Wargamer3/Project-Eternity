@@ -8,11 +8,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // "Items/Pathfinder 2e/Scrolls/1st-rank Scroll|Pathfinder 2e/Heal".
     public sealed class DungeonTreasure
     {
-        // How far under and over the level of the characters a treasure is.
+        public enum Kinds { Gem, Scroll, Wand, Staff, Weapon }
+
+        // How far under and over the level of the characters a treasure is, and how far over it the best one is.
         const int LevelsUnder = 3;
         const int LevelsOver = 1;
+        const int BestLevelsOver = 2;
         const char SpellSeparator = '|';
 
+        // The folders of each kind.
         static readonly string[][] ArrayKindFolders = new string[][]
         {
             new string[] { "Items/Pathfinder 2e/Gems/" },
@@ -58,15 +62,57 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return InventoryEditing.AddGear(Receiver, Kind, GearPath, 1, SpellPath, out Result);
         }
 
-        public string Choose()
+        // One of the kinds the room keeps, or anything when there is none of them near the level of the characters. The best ones are over that level.
+        public string Choose(DungeonRoomKind RoomKind, bool IsBest)
         {
-            List<string[]> ListKind = new List<string[]>(ArrayKindFolders);
-            string Treasure = string.Empty;
-            while (Treasure.Length == 0 && ListKind.Count > 0)
+            List<Kinds> ListAnyKind = new List<Kinds>(Enum.GetValues<Kinds>());
+            List<Kinds> ListRoomKind = new List<Kinds>(RoomKind.ListTreasureKind);
+            if (!OffersBonusWeapon())
             {
-                string[] ArrayFolder = ListKind[Dice.Next(ListKind.Count)];
-                ListKind.Remove(ArrayFolder);
-                Treasure = ChooseFrom(ArrayFolder);
+                ListAnyKind.Remove(Kinds.Weapon);
+                ListRoomKind.Remove(Kinds.Weapon);
+            }
+
+            string Treasure = string.Empty;
+            if (IsBest)
+            {
+                Treasure = ChooseAmong(ListRoomKind, CharacterLevel + 1, CharacterLevel + BestLevelsOver);
+                if (Treasure.Length == 0)
+                {
+                    Treasure = ChooseAmong(ListAnyKind, CharacterLevel + 1, CharacterLevel + BestLevelsOver);
+                }
+            }
+
+            if (Treasure.Length == 0)
+            {
+                Treasure = ChooseAmong(ListRoomKind, CharacterLevel - LevelsUnder, CharacterLevel + LevelsOver);
+            }
+
+            if (Treasure.Length == 0)
+            {
+                Treasure = ChooseAmong(ListAnyKind, CharacterLevel - LevelsUnder, CharacterLevel + LevelsOver);
+            }
+
+            return Treasure;
+        }
+
+        // Every magic weapon a chest holds has a bonus of its own, which the rules of the world can make rare.
+        bool OffersBonusWeapon()
+        {
+            int Chance = LifeSimCharacterParams.Rules.BonusWeaponChance;
+            return Chance >= 100 || Dice.Next(100) < Chance;
+        }
+
+        // Looks through the kinds in a random order. Empty when none has gear between the levels.
+        string ChooseAmong(List<Kinds> ListKind, int LowestLevel, int HighestLevel)
+        {
+            List<Kinds> ListLeft = new List<Kinds>(ListKind);
+            string Treasure = string.Empty;
+            while (Treasure.Length == 0 && ListLeft.Count > 0)
+            {
+                Kinds Kind = ListLeft[Dice.Next(ListLeft.Count)];
+                ListLeft.Remove(Kind);
+                Treasure = ChooseFrom(ArrayKindFolders[Convert.ToInt32(Kind)], LowestLevel, HighestLevel);
             }
 
             return Treasure;
@@ -82,8 +128,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // Reads the gear of the folders in a random order, up to the first near enough to the level of the characters. Empty when there is none.
-        string ChooseFrom(string[] ArrayFolder)
+        // Reads the gear of the folders in a random order, up to the first between the levels. Empty when there is none.
+        string ChooseFrom(string[] ArrayFolder, int LowestLevel, int HighestLevel)
         {
             List<string> ListRow = new List<string>();
             foreach (string Folder in ArrayFolder)
@@ -101,7 +147,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 string GearRow = ListRow[Dice.Next(ListRow.Count)];
                 ListRow.Remove(GearRow);
-                string Treasure = CreateTreasure(GearRow);
+                string Treasure = CreateTreasure(GearRow, LowestLevel, HighestLevel);
                 if (Treasure.Length > 0)
                 {
                     return Treasure;
@@ -111,8 +157,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return string.Empty;
         }
 
-        // Empty when the gear isn't near the level of the characters.
-        string CreateTreasure(string GearRow)
+        // Empty when the gear isn't between the levels.
+        string CreateTreasure(string GearRow, int LowestLevel, int HighestLevel)
         {
             GearCatalog.GearKinds Kind;
             string GearPath;
@@ -120,7 +166,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Kind == GearCatalog.GearKinds.Weapon)
             {
                 Weapon MagicWeapon = new Weapon(GearPath, null);
-                if (TreasureLevel.HasLevel(MagicWeapon) && IsNear(TreasureLevel.GetLevel(MagicWeapon)))
+                if (TreasureLevel.HasLevel(MagicWeapon) && IsBetween(TreasureLevel.GetLevel(MagicWeapon), LowestLevel, HighestLevel))
                 {
                     return GearRow;
                 }
@@ -129,7 +175,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Item MagicItem = new Item(GearPath, null);
-            if (!TreasureLevel.HasLevel(MagicItem) || !IsNear(TreasureLevel.GetLevel(MagicItem)))
+            if (!TreasureLevel.HasLevel(MagicItem) || !IsBetween(TreasureLevel.GetLevel(MagicItem), LowestLevel, HighestLevel))
             {
                 return string.Empty;
             }
@@ -142,9 +188,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return GearRow;
         }
 
-        bool IsNear(int Level)
+        static bool IsBetween(int Level, int LowestLevel, int HighestLevel)
         {
-            return Level >= CharacterLevel - LevelsUnder && Level <= CharacterLevel + LevelsOver;
+            return Level >= LowestLevel && Level <= HighestLevel;
         }
 
         // A spell of the item's own rank.

@@ -34,6 +34,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return AthleticsManeuverRules.HasFreeHand(Fight, Character) && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, null);
         }
 
+        public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            Weapon GripWeapon = GetGrappleWeapon(Character, Target);
+            if (Target.Combat.StaysHeldAfterTurnOf(Character) || (GripWeapon == null && !AthleticsManeuverRules.HasHandForAI(Character)))
+            {
+                return 0;
+            }
+
+            int SuccessDamage = 0;
+            if (SuccessDamageMode != EncounterGrappleEffect.SuccessDamageModes.None)
+            {
+                SuccessDamage = Math.Max(0, Character.STR);
+            }
+
+            AIDegreeOdds Odds = AthleticsManeuverRules.GetAIGrappleOdds(Character, Target, GripWeapon);
+            return ManeuverWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, new ManeuverHarm("Grabbed", SuccessDamage), new ManeuverHarm("Restrained", SuccessDamage));
+        }
+
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
         {
             Weapon GripWeapon = GetGrappleWeapon(Character, Target);

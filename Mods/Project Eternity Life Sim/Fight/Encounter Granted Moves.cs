@@ -24,10 +24,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (!Offered)
             {
                 Offered = true;
-                foreach (GrantedMove OfferedMove in ListMove)
-                {
-                    Encounter.GrantedMoves.Offer(OfferedMove);
-                }
+                Encounter.GrantedMoves.Offer(ListMove);
             }
 
             foreach (GrantedMove OfferedMove in ListMove)

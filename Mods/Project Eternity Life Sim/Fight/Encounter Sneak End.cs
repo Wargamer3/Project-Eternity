@@ -102,8 +102,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            PlayCharacterSneak();
             EncounterAwareness.NoteLeftHiding(Fight, Owner, WasHidden);
             StealthCheck.OfferResult();
+        }
+
+        // What the traits and feats of the creature do about the nearest foe that no longer knows where it is.
+        private void PlayCharacterSneak()
+        {
+            PlayerCharacter NearestFoe = null;
+            float NearestDistance = float.MaxValue;
+            foreach (PlayerCharacter Observer in ListUnseenObserver)
+            {
+                float ObserverDistance = CombatFrame.Distance(Owner, Observer);
+                if (Observer.CurrentHP > 0 && Fight.Relations.IsHostile(Owner, Observer) && ObserverDistance < NearestDistance
+                    && EncounterAwareness.GetDetectionState(Fight, Observer, Owner) == EncounterAwareness.DetectionStates.Undetected)
+                {
+                    NearestFoe = Observer;
+                    NearestDistance = ObserverDistance;
+                }
+            }
+
+            if (NearestFoe != null)
+            {
+                TraitMoment.Play(Fight, Owner, NearestFoe, LifeSimRequirement.AfterSneakRequirementName);
+            }
         }
 
         protected override AutomatedAction Copy()

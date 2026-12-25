@@ -59,12 +59,24 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return "Drew 1 Card";
             }
 
+            if (Params.Map.HasPathSwitch)
+            {
+                Params.Map.PathSwitches.SetOpenExit(!Params.Map.PathSwitches.OpensSecondExit);
+                SorcererStreetAudio.PlayRouteChanged(Params.Map);
+                return "Every path switch changed";
+            }
+
             SpellContext.FollowUp.AddPanel(new ActionPanelMapChangeSwitch(Params.Map, Params.Map.ListPlayer.IndexOf(SpellContext.SpellUser)));
             return "Route Change";
         }
 
         private bool HasMapSwitch()
         {
+            if (Params.Map.HasPathSwitch)
+            {
+                return true;
+            }
+
             foreach (TerrainSorcererStreet BoardSquare in Params.Map.GetBoardSquares())
             {
                 if (BoardSquare is MapChangeSwitchTerrain)

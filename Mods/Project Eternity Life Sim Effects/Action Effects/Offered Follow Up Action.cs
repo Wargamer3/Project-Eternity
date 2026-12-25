@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // creature chooses among the options of the action, one after the other until one is taken.
     public sealed class OfferedFollowUpAction : EncounterSequence
     {
-        public enum Stages { OfferAction, WaitForDecision, OfferOption, WaitForOption, PlayAction }
+        public enum Stages { OfferAction, WaitForDecision, WaitForOption, PlayAction }
 
         private readonly Skirmish Fight;
         private readonly CastableSpell FollowUpAction;
@@ -15,7 +15,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private Stages Stage;
         private EncounterDecision ActiveDecision;
         private List<string> ListOption;
-        private int OfferedOptionIndex;
         private EncounterFollowUpAction ChosenAction;
 
         public OfferedFollowUpAction(Skirmish Fight, CastableSpell FollowUpAction, PlayerCharacter Target, bool TargetChooses)
@@ -62,47 +61,34 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
 
                 ListOption = FollowUpAction.GetReactionCastChoices();
-                Stage = Stages.OfferOption;
+                OfferOptions();
             }
 
-            while (Stage == Stages.OfferOption || Stage == Stages.WaitForOption)
+            if (Stage == Stages.WaitForOption)
             {
-                if (Stage == Stages.OfferOption)
-                {
-                    OfferOption();
-                }
-                else if (!ActiveDecision.Answered)
+                if (!ActiveDecision.Answered)
                 {
                     return;
                 }
-                else
-                {
-                    TakeOptionAnswer();
-                }
+
+                TakeOptionAnswer();
             }
 
             ChosenAction.PlayStages();
             IsComplete = ChosenAction.IsComplete;
         }
 
-        // The last option left needs no question.
-        private void OfferOption()
+        // The last option is the one taken when the others are declined.
+        private void OfferOptions()
         {
-            int OptionsLeft = ListOption.Count - OfferedOptionIndex;
-            if (OptionsLeft <= 1)
+            if (ListOption.Count <= 1)
             {
-                StartAction();
+                StartAction(0);
                 return;
             }
 
-            string DeclineLabel = "Other";
-            if (OptionsLeft == 2)
-            {
-                DeclineLabel = ListOption[OfferedOptionIndex + 1];
-            }
-
             ActiveDecision = Fight.AskCombatDecision(OptionChooser, OptionChooser.Name + " chooses what " + FollowUpAction.CastSpell.Name + " does to " + Target.Name + ".",
-                ListOption[OfferedOptionIndex], DeclineLabel);
+                ListOption.GetRange(0, ListOption.Count - 1), ListOption[ListOption.Count - 1]);
             Stage = Stages.WaitForOption;
         }
 
@@ -110,20 +96,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             if (ActiveDecision.Accepted)
             {
-                StartAction();
-                return;
+                StartAction(ActiveDecision.AcceptedIndex);
             }
-
-            OfferedOptionIndex++;
-            Stage = Stages.OfferOption;
+            else
+            {
+                StartAction(ListOption.Count - 1);
+            }
         }
 
-        private void StartAction()
+        private void StartAction(int OptionIndex)
         {
             CastableSpell OptionAction = FollowUpAction;
             if (ListOption.Count > 0)
             {
-                OptionAction = FollowUpAction.CreateWithChoice(ListOption[OfferedOptionIndex]);
+                OptionAction = FollowUpAction.CreateWithChoice(ListOption[OptionIndex]);
             }
 
             ChosenAction = new EncounterFollowUpAction(Fight, OptionAction, Target);

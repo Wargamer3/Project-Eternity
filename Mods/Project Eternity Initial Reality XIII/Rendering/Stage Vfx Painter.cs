@@ -213,6 +213,20 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             }
         }
 
+        /// <summary>
+        /// How bright the brightest of the lights that light the whole place is, like lightning.
+        /// </summary>
+        public float GetPlaceBrightness()
+        {
+            float Brightness = 0;
+            for (int L = 0; L < PlaceLightNumber; L++)
+            {
+                Brightness = Math.Max(Brightness, ArrayLightColor[L].Y);
+            }
+
+            return Brightness;
+        }
+
         private void ReadPlaceLamps()
         {
             for (int E = 0; E < ListEffectModel.Count; E++)

@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Project Eternity Animation Screen\Project Eternity Animation Screen.csproj" />
     <ProjectReference Include="..\Project Eternity Base Item\Project Eternity Base Item.csproj" />
+    <ProjectReference Include="..\Project Eternity Control Helper\Project Eternity Control Helper.csproj" />
     <ProjectReference Include="..\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
     <ProjectReference Include="..\Project Eternity Game Screen\Project Eternity Game Screen.csproj" />
     <ProjectReference Include="..\Project Eternity Graphics\Project Eternity Graphics.csproj" />
@@ -24,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="Scene Dissolve.cs" />
     <Compile Include="Scene Event.cs" />
     <Compile Include="Cinematic Scene.cs" />
     <Compile Include="Cinematic Playback.cs" />
@@ -53,6 +55,7 @@
     <Compile Include="Scene Shadow.cs" />
     <Compile Include="Scene Camera Roll.cs" />
     <Compile Include="Scene Camera Follow.cs" />
+    <Compile Include="Scene Camera Dissolve.cs" />
     <Compile Include="Scene Camera Focus.cs" />
     <Compile Include="Scene Focus.cs" />
     <Compile Include="Scene Focus Blur.cs" />
@@ -64,10 +67,24 @@
     <Compile Include="Scene Given Answer.cs" />
     <Compile Include="Scene Answer.cs" />
     <Compile Include="Scene Dialogue Answer.cs" />
+    <Compile Include="Scene Button Prompt.cs" />
+    <Compile Include="Scene Button Reader.cs" />
+    <Compile Include="Scene Choice.cs" />
+    <Compile Include="Scene Prompt Display.cs" />
     <Compile Include="Scene Answer Menu.cs" />
     <Compile Include="Scene Route Part.cs" />
     <Compile Include="Scene Route.cs" />
     <Compile Include="Scene Box.cs" />
+    <Compile Include="Scene Attachment.cs" />
+    <Compile Include="Scene Face.cs" />
+    <Compile Include="Scene Face Pose.cs" />
+    <Compile Include="Scene Expression Part.cs" />
+    <Compile Include="Scene Sound Part.cs" />
+    <Compile Include="Scene Spoken Sound.cs" />
+    <Compile Include="Scene Speech.cs" />
+    <Compile Include="Scene Said Page.cs" />
+    <Compile Include="Scene Line Speech.cs" />
+    <Compile Include="Text Syllable.cs" />
     <Compile Include="Scene Box Splitter.cs" />
     <Compile Include="Scene Motion Start.cs" />
     <Compile Include="Scene Colors.cs" />
@@ -80,6 +97,7 @@
     <Compile Include="Scene View Cast.cs" />
     <Compile Include="Scene View Character.cs" />
     <Compile Include="Scene View Picture.cs" />
+    <Compile Include="Scene View Player.cs" />
     <Compile Include="Scene View Reply.cs" />
     <Compile Include="Cinematic Audio.cs" />
     <Compile Include="Cinematic Scene Cues.cs" />

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ProjectEternity.Core.Rendering;
@@ -22,6 +23,9 @@ namespace ProjectEternity.Core.Scene
         private readonly bool HasTextureCue;
         private readonly bool HasMaterialSampleCue;
         private bool HeldByScene;
+        // The node of its head, looked for the first time someone looks at it.
+        private bool HeadIsKnown;
+        private int HeadNodeIndex;
         public string IdleClip;
         public double IdleStartSeconds;
         public Vector3 StartPosition;
@@ -210,6 +214,28 @@ namespace ProjectEternity.Core.Scene
             }
 
             return ShownTexture;
+        }
+
+        /// <summary>
+        /// The node others look at when they look at this model: its head, or -1 when it has none.
+        /// </summary>
+        public int GetHeadNodeIndex()
+        {
+            if (!HeadIsKnown)
+            {
+                HeadIsKnown = true;
+                HeadNodeIndex = -1;
+                foreach (string NodeName in Model.GetNodeNames())
+                {
+                    if (NodeName.EndsWith("Head", StringComparison.OrdinalIgnoreCase))
+                    {
+                        HeadNodeIndex = Model.GetAttachedNodes(new List<string>() { NodeName })[0];
+                        break;
+                    }
+                }
+            }
+
+            return HeadNodeIndex;
         }
 
         /// <summary>

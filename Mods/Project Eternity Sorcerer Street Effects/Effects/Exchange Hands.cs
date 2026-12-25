@@ -40,19 +40,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
-            long GainedValue = GetHandValueForAI(SpellContext.Target, SpellContext.CastingCard) - GetHandValueForAI(SpellContext.SpellUser, SpellContext.CastingCard);
+            long GainedValue = GetHandValueForAI(SpellContext.Target, SpellContext) - GetHandValueForAI(SpellContext.SpellUser, SpellContext);
             Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(GainedValue - SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, GainedValue));
             return true;
         }
 
-        private static long GetHandValueForAI(Player HandOwner, Card CastingCard)
+        private static long GetHandValueForAI(Player HandOwner, SpellActivationContext SpellContext)
         {
             long HandValue = 0;
             foreach (Card HandCard in HandOwner.ListCardInHand)
             {
-                if (HandCard != CastingCard)
+                if (HandCard != SpellContext.CastingCard)
                 {
-                    HandValue += SpellBoardValue.GetCardValueForAI(HandCard);
+                    HandValue += SpellBoardValue.GetHandCardValueForAI(HandCard, HandOwner, SpellContext.SpellUser);
                 }
             }
 

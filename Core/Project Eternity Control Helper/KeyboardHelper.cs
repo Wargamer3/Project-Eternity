@@ -453,6 +453,16 @@ namespace ProjectEternity.Core.ControlHelper
             return InputPressed(InputCancelStatus);
         }
 
+        public static bool InputConfirmHold()
+        {
+            return InputConfirmStatus > 0;
+        }
+
+        public static bool InputCancelHold()
+        {
+            return InputCancelStatus > 0;
+        }
+
         public static bool InputCommand1Pressed()
         {
             return InputPressed(InputCommand1Status);

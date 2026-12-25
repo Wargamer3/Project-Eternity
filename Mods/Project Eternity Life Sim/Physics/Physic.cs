@@ -744,8 +744,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return true;
         }
 
+        // A creature without a body, as one the computer moves, is taken where it stands.
         internal Vector3 GetParkourFeet(PlayerCharacter Who)
         {
+            if (!DicBodyByCharacter.ContainsKey(Who))
+            {
+                return ToPhysics(Who) - Vector3.UnitY * CharacterCenter;
+            }
+
             return PhysicSimulation.Bodies[DicBodyByCharacter[Who]].Pose.Position - Vector3.UnitY * CharacterCenter;
         }
 
@@ -847,11 +853,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return SweepBodyAbove(Who, Feet, 0f, Displacement, PassThrough);
         }
 
+        // The handle of no body for a creature that has none.
+        private BodyHandle GetBodyHandle(PlayerCharacter Who)
+        {
+            if (DicBodyByCharacter.TryGetValue(Who, out BodyHandle Handle))
+            {
+                return Handle;
+            }
+
+            return new BodyHandle(-1);
+        }
+
         // Sweeps the part of the body above the height, from its feet up.
         private ParkourHit SweepBodyAbove(PlayerCharacter Who, Vector3 Feet, float SkippedHeight, Vector3 Displacement, PlayerCharacter PassThrough)
         {
             ParkourHit Hit = new ParkourHit();
-            Hit.Self = DicBodyByCharacter[Who];
+            Hit.Self = GetBodyHandle(Who);
             Hit.IgnoredContacts = Characters.IgnoredContacts;
             if (PassThrough != null && DicBodyByCharacter.TryGetValue(PassThrough, out BodyHandle PassThroughBody))
             {

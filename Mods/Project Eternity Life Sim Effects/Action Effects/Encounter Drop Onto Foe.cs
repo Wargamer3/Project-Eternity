@@ -65,6 +65,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListConditionName.Add("Prone");
             ListConditionName.Add("Stunned");
             SaveEffect FallEffect = new SaveEffect(FallingCreature, "falling body", new List<string>(), ListConditionName, true, Target);
+            FallEffect.ListDamageType.Add("Bludgeoning");
             ReflexSave = Fight.RollDefensiveSave(FallEffect, Target, "Reflex", RandomHelper.Next(20) + 1, TargetCombat.Reflex, StatusPenalty + CircumstancePenalty,
                 ClassDifficulty.GetClassDC(FallingCreature), 0);
             Stage = Stages.WaitForSave;

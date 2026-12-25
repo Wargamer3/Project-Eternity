@@ -8,19 +8,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     public sealed class JumpRules : EncounterJump
     {
         private readonly EncounterJumpEffect.Jumps Jump;
-        // A High Jump goes as high as a Long Jump goes far, and either one can be as long as twice the Speed.
+        // A High Jump goes as high as a Long Jump goes far, and either one can be as long as so many times the Speed.
         private readonly bool JumpsFarther;
+        private readonly int SpeedMultiplier;
 
         public JumpRules(EncounterJumpEffect.Jumps Jump)
-            : this(Jump, false)
+            : this(Jump, false, 1)
         {
         }
 
-        public JumpRules(EncounterJumpEffect.Jumps Jump, bool JumpsFarther)
+        public JumpRules(EncounterJumpEffect.Jumps Jump, bool JumpsFarther, int SpeedMultiplier)
             : base(Jump == EncounterJumpEffect.Jumps.HighJump || Jump == EncounterJumpEffect.Jumps.LongJump, Jump == EncounterJumpEffect.Jumps.LongJump, Jump != EncounterJumpEffect.Jumps.Leap)
         {
             this.Jump = Jump;
             this.JumpsFarther = JumpsFarther;
+            this.SpeedMultiplier = SpeedMultiplier;
         }
 
         public override JumpOutcome GetOutcome(PlayerCharacter Character, bool Vertical, float RunUpFeet, int Natural)
@@ -59,24 +61,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             string Result = "rolls " + Total + " against DC " + Difficulty + " (" + Degree + ").";
             if (JumpsFarther && Degree >= StrikeDegree.Success)
             {
-                return new JumpOutcome(GetFartherJump(Character, Speed, High, Modifiers, Total, Result), Degree);
+                return new JumpOutcome(GetFartherJump(Character, Speed * SpeedMultiplier, High, Modifiers, Total, Result), Degree);
             }
 
             return new JumpOutcome(GetCheckedOutcome(Character, Speed, High, Modifiers, Total, Degree, Result), Degree);
         }
 
-        // The distance of a Long Jump, up to twice the Speed, forward or up.
-        private static JumpOutcome GetFartherJump(PlayerCharacter Character, int Speed, bool High, JumpModifiers Modifiers, int Total, string Result)
+        // The distance of a Long Jump, up to the limit, forward or up.
+        private static JumpOutcome GetFartherJump(PlayerCharacter Character, int LimitFeet, bool High, JumpModifiers Modifiers, int Total, string Result)
         {
             CharacterCombat Combat = Character.Combat;
             if (High)
             {
-                int Height = Math.Min(Speed * 2, Total / 5 * 5 + Modifiers.VerticalFeet) + Combat.JumpDistanceBonusFeet;
+                int Height = Math.Min(LimitFeet, Total / 5 * 5 + Modifiers.VerticalFeet) + Combat.JumpDistanceBonusFeet;
                 return new JumpOutcome(5 + Combat.LeapHorizontalBonusFeet, Height, false, Result);
             }
 
             int Distance = Total / 5 * 5 + Modifiers.HorizontalFeet + Combat.LeapHorizontalBonusFeet + Combat.LongJumpBonusFeet;
-            return new JumpOutcome(Math.Min(Speed * 2, Distance) + Combat.JumpDistanceBonusFeet, 0, false, Result);
+            return new JumpOutcome(Math.Min(LimitFeet, Distance) + Combat.JumpDistanceBonusFeet, 0, false, Result);
         }
 
         // Where the jump lands once its Athletics check has the degree.

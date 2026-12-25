@@ -56,6 +56,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public const string NeverFlankedFlag = "NeverFlanked";
         public const string OffGuardToSourceFlag = "OffGuardToSource";
         public const string CannotFlankSourceFlag = "CannotFlankSource";
+        // The creature flanks nobody, nor helps its allies flank.
+        public const string CannotFlankFlag = "CannotFlank";
+        // A raised shield and a cover lower than greater give the creature no bonus to Armor Class.
+        public const string ExposedDefenseFlag = "ExposedDefense";
+        // The condition ends after the next attack of its source against the creature.
+        public const string EndsAfterSourceAttackFlag = "EndsAfterSourceAttack";
+        // The condition ends after the next attack of its bearer, if its own duration didn't end it before.
+        public const string EndsAfterOwnAttackFlag = "EndsAfterOwnAttack";
         // A creature that succeeds at a check to Seek critically succeeds.
         public const string SeeksCriticallyFlag = "SeeksCritically";
         // The creature uses martial weapons with its proficiency in simple ones, when it is better.
@@ -948,7 +956,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             TakenCover.End(Attacker);
             for (int C = Attacker.Combat.Conditions.Count - 1; C >= 0; C--)
             {
-                if (Attacker.Combat.Conditions[C].Clock == "Attack")
+                if (Attacker.Combat.Conditions[C].Clock == "Attack" || BattleCondition.Listed(Attacker.Combat.Conditions[C].Flag, EndsAfterOwnAttackFlag))
                 {
                     Attacker.Combat.EndCondition(Attacker.Combat.Conditions[C]);
                 }
@@ -962,7 +970,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             for (int C = Target.Combat.Conditions.Count - 1; C >= 0; C--)
             {
                 ActiveCondition HeldCondition = Target.Combat.Conditions[C];
-                if (HeldCondition.Clock == "Attacked" || HelpsAttack(HeldCondition, Attacker))
+                bool EndsAfterSource = HeldCondition.OriginCreature == Attacker && BattleCondition.Listed(HeldCondition.Flag, EndsAfterSourceAttackFlag);
+                if (HeldCondition.Clock == "Attacked" || EndsAfterSource || HelpsAttack(HeldCondition, Attacker))
                 {
                     Target.Combat.EndCondition(HeldCondition);
                 }

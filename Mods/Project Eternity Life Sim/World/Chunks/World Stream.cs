@@ -92,6 +92,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public static void Start(NavMapGameManager Manager, WorldSlot SelectedWorld)
         {
+            LifeSimCharacterParams.UseRules(SelectedWorld.RulesPath);
             TerrainDigging.Reset();
             LifeSimLoadScreen.Report("Reading the save");
             if (PendingHeader != null)

@@ -197,7 +197,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            if (_PlayerTarget != PlayerTargets.Self && MapSpellCast.IsProtectedFromTargetingSpells(TargetPlayer, Spell))
+            if (_PlayerTarget != PlayerTargets.Self && MapSpellCast.IsProtectedFromTargetingSpells(Map, TargetPlayer, Spell))
             {
                 return false;
             }
@@ -332,7 +332,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
-            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, TargetSpellContext.HandSpell);
+            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, TargetSpellContext);
             List<Card> ListDiscardedCard = new List<Card>(DiscardCost);
             if (DiscardCost == 0)
             {

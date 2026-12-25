@@ -59,7 +59,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 ItemHandCost = SpellBoardValue.GetHandCost(SpellContext.Target, SpellContext.CastingCard, ItemCard.ItemCardType);
             }
 
-            long SpellHandCost = SpellBoardValue.GetHandCost(SpellContext.Target, SpellContext.CastingCard, SpellCard.SpellCardType);
+            long SpellHandCost = SpellBoardValue.GetSpellHandCostForAI(SpellContext.Target, SpellContext.SpellUser, SpellContext.CastingCard);
             long CostChange = (CreatureHandCost + ItemHandCost) / 2 - SpellHandCost;
             Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, CostChange));
             return true;

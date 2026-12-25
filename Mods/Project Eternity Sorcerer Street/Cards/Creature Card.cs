@@ -27,6 +27,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public int CurrentST;
         public string Subtype;
         public int BattleCount;//Battles fought since the creature was summoned, the current one included.
+        public bool IsFatigued;//No territory command until its owner completes a lap or stops on a fort or the castle.
         public readonly byte DiscardCardRequired;
         public readonly float BoardScale;
 
@@ -406,6 +407,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Effect.Params.RememberEffects = PreviousRememberEffects;
         }
 
+        public override bool HasSynthesis()
+        {
+            return HasActivationForRequirement(CreatureSynthesis.RequirementName);
+        }
+
+        public override bool HasElement(ElementalAffinity Element)
+        {
+            return Array.IndexOf(GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None).ArrayElementAffinity, Element) >= 0;
+        }
+
         public override bool IsEquipmentRestricted(CreatureCard Creature)
         {
             if (KeepsAbilitiesWhenEquipped())
@@ -464,6 +475,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return (CreatureCard)Copy(Params.DicRequirement, Params.DicEffect, Params.DicAutomaticSkillTarget, Params.DicManualSkillTarget);
         }
 
+        public void BecomeFatigued()
+        {
+            if (!GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).Vigorous)
+            {
+                IsFatigued = true;
+            }
+        }
+
         public CreatureCard CopyForBattle()
         {
             CreatureCard Copy = new CreatureCard(this, null, null, null);
@@ -473,6 +492,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Copy.MaxHP = MaxHP;
             Copy.CurrentST = CurrentST;
             Copy.BattleCount = BattleCount;
+            Copy.IsFatigued = IsFatigued;
             Copy.GamePiece.SetPosition(GamePiece.Position);
             Copy.GlobalAbilities.Add(GlobalAbilities);
             if (EnchantAbilities != null)
@@ -632,7 +652,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override ActionPanelSorcererStreet ActivateOnMap(SorcererStreetMap Map, int ActivePlayerIndex)
         {
-            return new ActionPanelConfirmCreatureSummon(Map, ActivePlayerIndex, this);
+            return new ActionPanelConfirmCreatureSummon(Map, ActivePlayerIndex, this, Map.GetTerrain(Map.ListPlayer[ActivePlayerIndex].GamePiece.Position));
         }
 
         public void ClearEnchant()

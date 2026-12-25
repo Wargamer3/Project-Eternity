@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using ProjectEternity.Editors.BrightSkyControls;
 using ProjectEternity.GameScreens.BrightSkyScreen;
 
 namespace ProjectEternity.Editors.BrightSkyItemEditor
@@ -11,14 +12,12 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
         public enum IconSheets { Weapons, Items }
 
         protected readonly DarkCloud2ItemInfo Info;
-        private readonly MenuMessageFile Messages;
-        private readonly MessageGlyphTable Glyphs;
+        private readonly EditedMessageFile Messages;
 
-        public DarkCloud2ItemEntry(DarkCloud2ItemInfo Info, MenuMessageFile Messages, MessageGlyphTable Glyphs)
+        public DarkCloud2ItemEntry(DarkCloud2ItemInfo Info, EditedMessageFile Messages)
         {
             this.Info = Info;
             this.Messages = Messages;
-            this.Glyphs = Glyphs;
         }
 
         #region Properties
@@ -53,11 +52,11 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
         {
             get
             {
-                return Messages.GetText(Info.MessageNumber + ActionItemMenu.DescriptionMessageBase, Glyphs);
+                return Messages.GetText(Info.MessageNumber + ActionItemMenu.DescriptionMessageBase);
             }
             set
             {
-                Messages.SetText(Info.MessageNumber + ActionItemMenu.DescriptionMessageBase, value, Glyphs);
+                Messages.SetText(Info.MessageNumber + ActionItemMenu.DescriptionMessageBase, value);
             }
         }
 

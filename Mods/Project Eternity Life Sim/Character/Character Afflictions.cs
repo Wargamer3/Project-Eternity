@@ -111,14 +111,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The hours go by for each affliction: its onset or its maximum duration may end. Returns the afflictions whose stage ended, which bring a save.
+        // The hours go by for each affliction: its onset may end, or its maximum duration, which starts once the onset is over. Returns the afflictions whose stage ended, which bring a save.
         private List<ActiveAffliction> Advance(double Hours, Skirmish Fight)
         {
             List<ActiveAffliction> ListDueAffliction = new List<ActiveAffliction>();
             for (int A = ListAffliction.Count - 1; A >= 0; A--)
             {
                 ActiveAffliction HeldAffliction = ListAffliction[A];
-                if (HeldAffliction.HasMaximumDuration)
+                if (HeldAffliction.HasMaximumDuration && HeldAffliction.OnsetHoursLeft <= 0d)
                 {
                     HeldAffliction.HoursLeft -= Hours;
                     if (HeldAffliction.HoursLeft <= TimeOver)

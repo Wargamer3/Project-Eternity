@@ -2,22 +2,6 @@ using System.Collections.Generic;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public abstract class ActiveStanceEffect
-    {
-        public readonly string StancePath;
-
-        protected ActiveStanceEffect(string StancePath)
-        {
-            this.StancePath = StancePath;
-        }
-
-        public abstract bool IsFinished { get; }
-        public abstract void OnTurnStart(PlayerCharacter Combatant);
-        public abstract void OnTurnEnd(PlayerCharacter Combatant);
-        public abstract void AlterHitDamage(PlayerCharacter Target, StrikeRoll Roll);
-        public abstract void End();
-    }
-
     public abstract class CombatStance
     {
         public readonly Weapon Attack;

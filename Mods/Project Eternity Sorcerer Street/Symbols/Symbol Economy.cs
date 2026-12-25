@@ -106,6 +106,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
     public sealed class SymbolEconomy
     {
+        private const int TheftPricePercent = 150;
+
         private readonly SorcererStreetMap Map;
         private readonly Dictionary<Area, SymbolMarket> DicSymbolMarketByArea;
 
@@ -301,6 +303,30 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             ActivePlayer.ChangeOwnedSymbols(ActiveArea, Element, -Count);
             ActivePlayer.Gold += (int)Proceeds;
+            Map.UpdateTotalMagic();
+            return true;
+        }
+
+        /// <summary>
+        /// The victim receives the price of the symbols, and the thief pays more than that.
+        /// </summary>
+        public int GetTheftPrice(Area ActiveArea, ElementalAffinity Element)
+        {
+            return GetMarket(ActiveArea).GetPrice(Element) * TheftPricePercent / 100;
+        }
+
+        public bool Steal(Player Thief, Player Victim, Area ActiveArea, ElementalAffinity Element, int Count)
+        {
+            int TheftCost = GetTheftPrice(ActiveArea, Element) * Count;
+            if (Count <= 0 || Count > Victim.GetOwnedSymbols(ActiveArea, Element) || TheftCost > Thief.Gold)
+            {
+                return false;
+            }
+
+            Victim.ChangeOwnedSymbols(ActiveArea, Element, -Count);
+            Victim.Gold += GetMarket(ActiveArea).GetPrice(Element) * Count;
+            Thief.ChangeOwnedSymbols(ActiveArea, Element, Count);
+            Thief.Gold -= TheftCost;
             Map.UpdateTotalMagic();
             return true;
         }

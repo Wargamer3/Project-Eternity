@@ -190,8 +190,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return false;
             }
 
-            if (!MapSpellCast.AllowsTerrainSpell(Spell, FirstTerritory, TargetSpellContext.SpellType, true)
-                || !MapSpellCast.AllowsTerrainSpell(Spell, SecondTerritory, TargetSpellContext.SpellType, true))
+            if (!MapSpellCast.AllowsTerrainSpell(Map, Spell, FirstTerritory, TargetSpellContext.SpellType, true)
+                || !MapSpellCast.AllowsTerrainSpell(Map, Spell, SecondTerritory, TargetSpellContext.SpellType, true))
             {
                 return false;
             }
@@ -202,7 +202,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public void PayDiscardsAndCastSpell(ManualSkill Spell, SpellActivationContext TargetSpellContext)
         {
             SorcererStreetMap Map = Params.Map;
-            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, TargetSpellContext.HandSpell);
+            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, TargetSpellContext);
             List<Card> ListDiscardedCard = new List<Card>(DiscardCost);
             if (DiscardCost == 0)
             {

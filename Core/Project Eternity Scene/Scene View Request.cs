@@ -12,8 +12,8 @@ namespace ProjectEternity.Core.Scene
     public sealed class SceneViewRequest
     {
         // Show holds the scene on the frame and Play plays it from there. The others only count while it plays: KeepPlaying changes nothing, Confirm goes on past the
-        // page or the signal it waits on, and ChooseAnswer gives an answer.
-        public enum Orders { Show, Play, KeepPlaying, Confirm, ChooseAnswer }
+        // page or the signal it waits on, ChooseAnswer gives an answer, and PressButton presses the button the scene asks for.
+        public enum Orders { Show, Play, KeepPlaying, Confirm, ChooseAnswer, PressButton }
 
         // Where a game that shows edited scenes listens, on the computer it runs on.
         public const int GamePort = 8095;
@@ -25,6 +25,8 @@ namespace ProjectEternity.Core.Scene
         // Those of the scene when these bytes were written; empty in the request a game reads.
         private readonly List<SceneAnswer> ListSceneAnswer;
         private readonly List<SceneDialogue> ListSceneDialogue;
+        private readonly List<SceneButtonPrompt> ListScenePrompt;
+        private readonly List<CinematicScene> ListSceneTimeline;
         public Orders Order;
         // The names of the answers the player is supposed to have given in other scenes.
         public readonly List<string> ListStoryAnswer;
@@ -46,6 +48,8 @@ namespace ProjectEternity.Core.Scene
             ArraySceneByte = SceneSnapshot.Write(Scene);
             ListSceneAnswer = Scene.GetAllAnswers();
             ListSceneDialogue = Scene.GetAllDialogues();
+            ListScenePrompt = Scene.GetAllButtonPrompts();
+            ListSceneTimeline = Scene.GetAllTimelines();
             Order = Orders.Show;
             ListStoryAnswer = new List<string>();
             ListShownAnswerIndex = new List<int>();
@@ -60,6 +64,8 @@ namespace ProjectEternity.Core.Scene
             ArraySceneByte = BR.ReadBytes(BR.ReadInt32());
             ListSceneAnswer = new List<SceneAnswer>();
             ListSceneDialogue = new List<SceneDialogue>();
+            ListScenePrompt = new List<SceneButtonPrompt>();
+            ListSceneTimeline = new List<CinematicScene>();
             Order = Enum.GetValues<Orders>()[BR.ReadByte()];
             ListStoryAnswer = new List<string>();
             int StoryAnswerCount = BR.ReadInt32();
@@ -225,6 +231,32 @@ namespace ProjectEternity.Core.Scene
             }
 
             return ListSceneAnswer[GameAnswer.ChosenAnswerIndex];
+        }
+
+        /// <summary>
+        /// The button the player has to press in what the game answered to this request; null when there is none.
+        /// </summary>
+        public SceneButtonPrompt GetAskedPrompt(SceneViewAnswer GameAnswer)
+        {
+            if (GameAnswer.PromptIndex < 0)
+            {
+                return null;
+            }
+
+            return ListScenePrompt[GameAnswer.PromptIndex];
+        }
+
+        /// <summary>
+        /// The frame the game is on in what it answered to this request, counted along a route of the scene; -1 when that route doesn't go through it.
+        /// </summary>
+        public int GetRouteFrame(SceneViewAnswer GameAnswer, CinematicScene Route)
+        {
+            if (GameAnswer.TimelineIndex < 0)
+            {
+                return -1;
+            }
+
+            return Route.GetRouteFrame(ListSceneTimeline[GameAnswer.TimelineIndex], GameAnswer.TimelineFrame);
         }
 
         /// <summary>

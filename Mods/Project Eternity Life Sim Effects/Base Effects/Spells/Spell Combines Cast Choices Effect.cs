@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private int _OptionCount = 2;
         private bool _ChangesOnSustain = false;
+        private string _OptionsTakenAlone = "";
 
         public SpellCombinesCastChoicesEffect()
             : base(Name, false)
@@ -29,12 +30,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             _OptionCount = BR.ReadInt32();
             _ChangesOnSustain = BR.ReadBoolean();
+            _OptionsTakenAlone = BR.ReadString();
         }
 
         protected override void Save(BinaryWriter BW)
         {
             BW.Write(_OptionCount);
             BW.Write(_ChangesOnSustain);
+            BW.Write(_OptionsTakenAlone);
         }
 
         public override bool CanActivate()
@@ -46,8 +49,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             LifeSimSpellCastContext SpellCastContext = Params.SpellCastContext;
             List<string> ListCastChoice = SpellCastContext.ListCastChoice;
+            List<string> ListOptionTakenAlone = new List<string>();
+            foreach (string OptionTakenAlone in _OptionsTakenAlone.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (ListCastChoice.Remove(OptionTakenAlone))
+                {
+                    ListOptionTakenAlone.Add(OptionTakenAlone);
+                }
+            }
+
             List<string> ListCombination = SpellOptions.GetCombinations(ListCastChoice, Math.Min(_OptionCount, ListCastChoice.Count));
             ListCastChoice.Clear();
+            ListCastChoice.AddRange(ListOptionTakenAlone);
             ListCastChoice.AddRange(ListCombination);
             if (_ChangesOnSustain)
             {
@@ -70,6 +83,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCombinesCastChoicesEffect NewEffect = new SpellCombinesCastChoicesEffect(Params);
             NewEffect._OptionCount = _OptionCount;
             NewEffect._ChangesOnSustain = _ChangesOnSustain;
+            NewEffect._OptionsTakenAlone = _OptionsTakenAlone;
             return NewEffect;
         }
 
@@ -78,6 +92,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             SpellCombinesCastChoicesEffect CopyEffect = (SpellCombinesCastChoicesEffect)Copy;
             _OptionCount = CopyEffect._OptionCount;
             _ChangesOnSustain = CopyEffect._ChangesOnSustain;
+            _OptionsTakenAlone = CopyEffect._OptionsTakenAlone;
         }
 
         #region Properties
@@ -109,6 +124,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             set
             {
                 _ChangesOnSustain = value;
+            }
+        }
+
+        [Category("Spell")]
+        [Description("Options of the spell that are never combined, separated by commas. They come before the combinations of the others.")]
+        [DefaultValue("")]
+        public string OptionsTakenAlone
+        {
+            get
+            {
+                return _OptionsTakenAlone;
+            }
+            set
+            {
+                _OptionsTakenAlone = value;
             }
         }
 

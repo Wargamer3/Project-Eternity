@@ -633,6 +633,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Mill;
         }
 
+        // Buildings can use this model from now on, at the size of its surface.
+        internal static void AddFittedModel(string Model, SurfaceItem Surface)
+        {
+            DicFittedModels.Add(Model, Surface);
+        }
+
         internal static SurfaceItem FittedModel(string Model)
         {
             if (!string.IsNullOrEmpty(Model) && DicFittedModels.TryGetValue(Model, out SurfaceItem Card))

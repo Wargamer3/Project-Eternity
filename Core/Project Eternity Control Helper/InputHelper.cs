@@ -219,11 +219,11 @@
         }
         public static bool InputConfirmHold()
         {
-            return KeyboardHelper.InputConfirmStatus > 0 || MouseHelper.InputLeftButtonHold();
+            return KeyboardHelper.InputConfirmHold() || MouseHelper.InputLeftButtonHold();
         }
         public static bool InputCancelHold()
         {
-            return KeyboardHelper.InputCancelStatus > 0 || MouseHelper.InputRightButtonHold();
+            return KeyboardHelper.InputCancelHold() || MouseHelper.InputRightButtonHold();
         }
         public static bool InputCommand1Hold()
         {

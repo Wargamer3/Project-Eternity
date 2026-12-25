@@ -1,5 +1,7 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
 
 namespace ProjectEternity.Core.Scene
 {
@@ -61,6 +63,30 @@ namespace ProjectEternity.Core.Scene
             }
 
             return ConditionGiven == (_Condition == Conditions.AnswerGiven);
+        }
+
+        public void Load(BinaryReader BR, Dictionary<string, SceneEvent> DicSceneEventByType)
+        {
+            Text = BR.ReadString();
+            Name = BR.ReadString();
+            Destination = Enum.Parse<Destinations>(BR.ReadString());
+            NextScenePath = BR.ReadString();
+            Condition = Enum.Parse<Conditions>(BR.ReadString());
+            ConditionAnswer = BR.ReadString();
+            Automatic = BR.ReadBoolean();
+            Timeline.ReadTimeline(BR, DicSceneEventByType);
+        }
+
+        public void Save(BinaryWriter BW)
+        {
+            BW.Write(Text);
+            BW.Write(Name);
+            BW.Write(Destination.ToString());
+            BW.Write(NextScenePath);
+            BW.Write(Condition.ToString());
+            BW.Write(ConditionAnswer);
+            BW.Write(Automatic);
+            Timeline.WriteTimeline(BW, Timeline.GetHeldEvents());
         }
 
         #region Properties

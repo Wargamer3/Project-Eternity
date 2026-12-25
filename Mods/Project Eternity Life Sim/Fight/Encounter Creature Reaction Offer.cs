@@ -17,7 +17,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public enum CreatureMoments
         {
             WouldBeReducedToZeroHitPoints, ReducedToZeroHitPoints, WouldDie, Dies, LandsFromFall, GainsCondition, CheckResult, RegainsConsciousness, Touches, Grabs, FinishesMove,
-            FinishesOwnMove, Grows, SeekFails, WouldBeMoved, CompletesLastAction
+            FinishesOwnMove, Grows, SeekFails, WouldBeMoved, CompletesLastAction, CastsOwnSpell, MadeStrikePair
         }
 
         private readonly Skirmish Fight;
@@ -103,6 +103,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListReactor.Clear();
             ListReactor.Add(AnsweringCreature);
+        }
+
+        // The creature answers the pair of Strikes it just made at the target, whose results the pair context keeps.
+        public EncounterCreatureReactionOffer(Skirmish Fight, PlayerCharacter Striker, PlayerCharacter Target)
+            : this(Fight, CreatureMoments.MadeStrikePair, Striker)
+        {
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            ListTarget.Add(Target);
+            Trigger = new ReactionTrigger(Striker, ListTarget, "", null);
+        }
+
+        // The creature answers the spell it casts itself.
+        public EncounterCreatureReactionOffer(Skirmish Fight, TriggeringSpell OwnSpell)
+            : this(Fight, CreatureMoments.CastsOwnSpell, OwnSpell.SpellUser)
+        {
+            Trigger = new ReactionTrigger(OwnSpell.SpellUser, OwnSpell.ListTarget, "", null, OwnSpell);
         }
 
         // The seeker answers its failed Seek, whose trigger holds the creatures it missed.
@@ -200,6 +216,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 case CreatureMoments.CompletesLastAction:
                     return LifeSimRequirement.CompletesLastActionRequirementName;
+
+                case CreatureMoments.CastsOwnSpell:
+                    return LifeSimRequirement.CastsOwnSpellRequirementName;
+
+                case CreatureMoments.MadeStrikePair:
+                    return LifeSimRequirement.MadeStrikePairRequirementName;
 
                 case CreatureMoments.FinishesMove:
                     return LifeSimRequirement.OpponentMovedRequirementName;
@@ -344,6 +366,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 case CreatureMoments.CompletesLastAction:
                     return Creature.Name + " completed the last action of its turn.";
 
+                case CreatureMoments.CastsOwnSpell:
+                    return Creature.Name + " casts " + Trigger.Spell.CastSpell.Name + ".";
+
+                case CreatureMoments.MadeStrikePair:
+                    return Creature.Name + " struck " + Trigger.ListThreatenedCreature[0].Name + " twice.";
+
                 case CreatureMoments.FinishesMove:
                 case CreatureMoments.FinishesOwnMove:
                     return Creature.Name + " moved.";
@@ -365,7 +393,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (OfferedReaction.ActsWithoutReaction)
             {
-                UseOfferedReaction(null);
+                UseOfferedReaction(OfferedReaction.GetCastTarget(Fight, Trigger));
                 return;
             }
 

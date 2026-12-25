@@ -78,6 +78,7 @@ namespace ProjectEternity.Editors.CardEditor
             BW.Write(txtFlavorText.Text);
             BW.Write(txtTags.Text);
             BW.Write(cbDoublecast.Checked);
+            BW.Write(cbHidden.Checked);
             BW.Write((int)txtMagicCost.Value);
             BW.Write((byte)txtCardSacrificed.Value);
             BW.Write((byte)cboRarity.SelectedIndex);
@@ -124,6 +125,7 @@ namespace ProjectEternity.Editors.CardEditor
             txtFlavorText.Text = LoadedCard.FlavorText;
             txtTags.Text = LoadedCard.Tags;
             cbDoublecast.Checked = LoadedCard.Doublecast;
+            cbHidden.Checked = LoadedCard.IsHidden;
 
             txtMagicCost.Value = LoadedCard.MagicCost;
             txtCardSacrificed.Value = LoadedCard.DiscardCost;

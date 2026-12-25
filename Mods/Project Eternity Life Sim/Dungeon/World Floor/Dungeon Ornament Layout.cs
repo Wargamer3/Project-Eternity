@@ -7,57 +7,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     // Stands ornaments along the walls of the rooms, out of the way of the people and of all they use. The same floor always gets the same ones.
     public sealed class DungeonOrnamentLayout
     {
-        // One ornament for this many cells of a room.
-        const int CellsPerOrnament = 14;
-        const int MostPerRoom = 6;
+        const int MostPerRoom = 9;
         // How far a back stands from the front of the wall behind it, which has a plinth.
         const float WallGap = 0.1f * PracticeMath.UnitsPerMeter;
-        // How far along a wall nothing stands on either side of a lamp.
+        // How far along a wall nothing tall stands on either side of a lamp, and how much of a height, in meters, passes below one.
         const float LampGap = DungeonKit.CellSize * 0.75f;
+        const float HeightBelowLamps = 1.6f;
         // Hashes of the same cell for its order among the others, for its ornament and for how it is turned.
         const int OrderShift = 1009;
         const int TurnShift = 2003;
         const int TurnSteps = 64;
-        // The cells around one, in a ring that starts at its north.
-        static readonly Point[] ArrayRing = new Point[]
-        {
-            new Point(0, -1), new Point(1, -1), new Point(1, 0), new Point(1, 1), new Point(0, 1), new Point(-1, 1), new Point(-1, 0), new Point(-1, -1),
-        };
 
         public readonly List<FurnitureItem> ListOrnament;
         // The cell that each ornament belongs to the room of.
         public readonly List<DungeonCell> ListOrnamentCell;
         readonly DungeonFloorPlan Plan;
-        readonly DungeonFurnishing Furnishing;
+        readonly DungeonClearance Clearance;
         // Where the lamps hang, on the front of their walls.
         readonly List<Vector2> ListLampPoint;
         // The cells of rock that the ground before a wall goes into.
         readonly HashSet<Point> SetOpening;
-        // The cells that stay free, with the ones around them.
-        readonly HashSet<Point> SetUsedCell;
 
-        public DungeonOrnamentLayout(DungeonFloorPlan Plan, DungeonFurnishing Furnishing, List<Vector2> ListLampPoint)
+        public DungeonOrnamentLayout(DungeonFloorPlan Plan, DungeonClearance Clearance, List<Vector2> ListLampPoint)
         {
             this.Plan = Plan;
-            this.Furnishing = Furnishing;
+            this.Clearance = Clearance;
             this.ListLampPoint = ListLampPoint;
             ListOrnament = new List<FurnitureItem>();
             ListOrnamentCell = new List<DungeonCell>();
             SetOpening = new HashSet<Point>();
-            SetUsedCell = new HashSet<Point>();
             foreach (DungeonOpening Opening in Plan.Ground.ListOpening)
             {
                 SetOpening.Add(Opening.Cell);
-            }
-
-            foreach (DungeonSpawn WaitingSpawn in Plan.Floor.Spawns)
-            {
-                SetUsedCell.Add(new Point(WaitingSpawn.X, WaitingSpawn.Y));
-            }
-
-            foreach (DungeonCell FurnishedCell in Furnishing.SetFurnishedCell)
-            {
-                SetUsedCell.Add(new Point(FurnishedCell.X, FurnishedCell.Y));
             }
 
             for (int R = 0; R < Plan.Floor.Rooms.Count; R++)
@@ -66,7 +47,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // The ornaments of the room take turns until there are enough, or until none finds a place.
         void StandOrnaments(int RoomId)
+        {
+            DungeonRoomKind RoomKind = Plan.Floor.GetRoomKind(RoomId);
+            List<DungeonCell> ListRoomCell = GetRoomCells(RoomId);
+            DungeonRoomFacing Facing = new DungeonRoomFacing(Plan, RoomId);
+            int First = 0;
+            if (RoomKind.IsMixed)
+            {
+                First = Plan.Floor.VisualHash(RoomId, OrderShift) % RoomKind.ListOrnament.Count;
+            }
+
+            int Left = Math.Min(ListRoomCell.Count / RoomKind.CellsPerOrnament, MostPerRoom);
+            int[] ArrayCount = new int[RoomKind.ListOrnament.Count];
+            bool HasPlace = true;
+            while (HasPlace)
+            {
+                HasPlace = false;
+                for (int O = 0; O < ArrayCount.Length; O++)
+                {
+                    int OrnamentIndex = (First + O) % ArrayCount.Length;
+                    DungeonOrnament Ornament = RoomKind.ListOrnament[OrnamentIndex];
+                    bool KeepsApart = RoomKind.IsMixed || !Ornament.HasBack;
+                    if (Left > 0 && ArrayCount[OrnamentIndex] < Ornament.MostPerRoom && StandsInRoom(Ornament, KeepsApart, ListRoomCell, Facing))
+                    {
+                        ArrayCount[OrnamentIndex]++;
+                        Left--;
+                        HasPlace = true;
+                    }
+                }
+            }
+        }
+
+        // The ground of the room, in the order its ornaments look for a place.
+        List<DungeonCell> GetRoomCells(int RoomId)
         {
             List<DungeonCell> ListRoomCell = new List<DungeonCell>();
             foreach (DungeonCell FloorCell in Plan.Floor.Cells)
@@ -77,22 +92,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            List<DungeonOrnament> ListChoice = Plan.GetTheme(RoomId).ListOrnament;
-            int Left = Math.Min(ListRoomCell.Count / CellsPerOrnament, MostPerRoom);
             ListRoomCell.Sort(CompareOrder);
-            foreach (DungeonCell RoomCell in ListRoomCell)
-            {
-                if (Left == 0)
-                {
-                    return;
-                }
-
-                DungeonOrnament Ornament = ListChoice[Plan.Floor.VisualHash(RoomCell.X, RoomCell.Y) % ListChoice.Count];
-                if (StandsOn(Ornament, RoomCell))
-                {
-                    Left--;
-                }
-            }
+            return ListRoomCell;
         }
 
         int CompareOrder(DungeonCell First, DungeonCell Second)
@@ -106,33 +107,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Order;
         }
 
-        // Stands the ornament there if one of the walls beside the cell suits it.
-        bool StandsOn(DungeonOrnament Ornament, DungeonCell FirstCell)
+        // Stands the ornament on the first cell that suits it. Those with their backs to a wall may stand side by side.
+        bool StandsInRoom(DungeonOrnament Ornament, bool KeepsApart, List<DungeonCell> ListRoomCell, DungeonRoomFacing Facing)
         {
-            if (!IsFree(FirstCell))
+            if (Ornament.IsFaced)
             {
-                return false;
+                return StandsBeforeFacedWall(Ornament, KeepsApart, ListRoomCell, Facing);
             }
 
-            foreach (DungeonSides.Sides WallSide in Enum.GetValues<DungeonSides.Sides>())
+            foreach (DungeonCell RoomCell in ListRoomCell)
             {
-                Point Outward = DungeonSides.GetOutward(WallSide);
-                if (!HasWall(Ornament, FirstCell, Outward))
+                if (!Clearance.IsFree(RoomCell, KeepsApart))
                 {
                     continue;
                 }
 
-                if (Ornament.WallCells == 1)
+                foreach (DungeonSides.Sides WallSide in Enum.GetValues<DungeonSides.Sides>())
                 {
-                    Stand(Ornament, FirstCell, FirstCell, Outward);
-                    return true;
+                    if (StandsOn(Ornament, KeepsApart, RoomCell, WallSide))
+                    {
+                        return true;
+                    }
                 }
+            }
 
-                DungeonCell SecondCell = Plan.Floor.At(FirstCell.X - Outward.Y, FirstCell.Y + Outward.X);
-                if (SecondCell != null && SecondCell.RoomId == FirstCell.RoomId && Plan.GetLevel(SecondCell) == Plan.GetLevel(FirstCell) && HasWall(Ornament, SecondCell, Outward)
-                    && IsFreeBeside(SecondCell, FirstCell))
+            return false;
+        }
+
+        // As near as it can to the middle of the wall.
+        bool StandsBeforeFacedWall(DungeonOrnament Ornament, bool KeepsApart, List<DungeonCell> ListRoomCell, DungeonRoomFacing Facing)
+        {
+            List<DungeonCell> ListNearCell = new List<DungeonCell>(ListRoomCell);
+            ListNearCell.Sort((First, Second) => GetWallDistance(First, Facing).CompareTo(GetWallDistance(Second, Facing)));
+            foreach (DungeonCell NearCell in ListNearCell)
+            {
+                if (Clearance.IsFree(NearCell, KeepsApart) && StandsOn(Ornament, KeepsApart, NearCell, Facing.Side))
                 {
-                    Stand(Ornament, FirstCell, SecondCell, Outward);
                     return true;
                 }
             }
@@ -140,7 +150,38 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
-        // Whether a wall without a lamp stands on that side.
+        static float GetWallDistance(DungeonCell RoomCell, DungeonRoomFacing Facing)
+        {
+            return Facing.GetDistance(new Vector2(RoomCell.X + 0.5f, RoomCell.Y + 0.5f), 1f);
+        }
+
+        // Stands the ornament on the free cell if the wall on that side suits it.
+        bool StandsOn(DungeonOrnament Ornament, bool KeepsApart, DungeonCell FirstCell, DungeonSides.Sides WallSide)
+        {
+            Point Outward = DungeonSides.GetOutward(WallSide);
+            if (!HasWall(Ornament, FirstCell, Outward))
+            {
+                return false;
+            }
+
+            if (Ornament.WallCells == 1)
+            {
+                Stand(Ornament, FirstCell, FirstCell, Outward);
+                return true;
+            }
+
+            DungeonCell SecondCell = Plan.Floor.At(FirstCell.X - Outward.Y, FirstCell.Y + Outward.X);
+            if (SecondCell != null && SecondCell.RoomId == FirstCell.RoomId && Plan.GetLevel(SecondCell) == Plan.GetLevel(FirstCell) && HasWall(Ornament, SecondCell, Outward)
+                && Clearance.IsFreeBeside(SecondCell, FirstCell, KeepsApart))
+            {
+                Stand(Ornament, FirstCell, SecondCell, Outward);
+                return true;
+            }
+
+            return false;
+        }
+
+        // Whether a wall stands on that side, without a lamp in the way.
         bool HasWall(DungeonOrnament Ornament, DungeonCell Cell, Point Outward)
         {
             Point Behind = new Point(Cell.X + Outward.X, Cell.Y + Outward.Y);
@@ -151,67 +192,17 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Vector2 WallPoint = DungeonFloorLayout.GetCenter(Cell) + Outward.ToVector2() * DungeonKit.CellSize * 0.5f;
+            bool IsTall = BuildCatalog.Find(Ornament.Name).Rise > HeightBelowLamps;
             foreach (Vector2 LampPoint in ListLampPoint)
             {
-                if (Vector2.Distance(LampPoint, WallPoint) < LampGap)
+                if (IsTall && Vector2.Distance(LampPoint, WallPoint) < LampGap)
                 {
                     return false;
                 }
             }
 
-            return !Ornament.HasBack || !SetOpening.Contains(Behind);
-        }
-
-        // Whether nothing uses the cell or one around it, and people still go from any side of it to any other.
-        bool IsFree(DungeonCell Cell)
-        {
-            if (Cell.Role != DungeonRole.Floor || Cell.Reserved || Plan.IsStep(Cell) || SetUsedCell.Contains(new Point(Cell.X, Cell.Y)))
-            {
-                return false;
-            }
-
-            int EdgeCount = 0;
-            for (int R = 0; R < ArrayRing.Length; R++)
-            {
-                DungeonCell RingCell = GetRingCell(Cell, R);
-                if (RingCell != null && RingCell.Walkable() && IsKeptClear(Cell, RingCell))
-                {
-                    return false;
-                }
-
-                if (IsPassable(RingCell) != IsPassable(GetRingCell(Cell, R + 1)))
-                {
-                    EdgeCount++;
-                }
-            }
-
-            return EdgeCount <= 2;
-        }
-
-        // The same, once the first cell of the ornament is taken.
-        bool IsFreeBeside(DungeonCell Cell, DungeonCell FirstCell)
-        {
-            Furnishing.SetFurnishedCell.Add(FirstCell);
-            bool StaysFree = IsFree(Cell);
-            Furnishing.SetFurnishedCell.Remove(FirstCell);
-            return StaysFree;
-        }
-
-        // Halls, doors, steps and what people use have nothing beside them.
-        bool IsKeptClear(DungeonCell Cell, DungeonCell RingCell)
-        {
-            return RingCell.RoomId != Cell.RoomId || RingCell.Role != DungeonRole.Floor || Plan.IsStep(RingCell) || SetUsedCell.Contains(new Point(RingCell.X, RingCell.Y));
-        }
-
-        DungeonCell GetRingCell(DungeonCell Cell, int RingIndex)
-        {
-            Point Offset = ArrayRing[RingIndex % ArrayRing.Length];
-            return Plan.Floor.At(Cell.X + Offset.X, Cell.Y + Offset.Y);
-        }
-
-        bool IsPassable(DungeonCell Cell)
-        {
-            return Cell != null && Cell.Walkable() && !Furnishing.SetFurnishedCell.Contains(Cell);
+            // What the room faces stands out from the wall, which may be a round one.
+            return !Ornament.HasBack || Ornament.IsFaced || !SetOpening.Contains(Behind);
         }
 
         void Stand(DungeonOrnament Ornament, DungeonCell FirstCell, DungeonCell LastCell, Point Outward)
@@ -231,10 +222,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Piece.Position = new Vector3(Center, Plan.GetLevel(FirstCell));
             ListOrnament.Add(Piece);
             ListOrnamentCell.Add(FirstCell);
-            Furnishing.SetFurnishedCell.Add(FirstCell);
-            Furnishing.SetFurnishedCell.Add(LastCell);
-            SetUsedCell.Add(new Point(FirstCell.X, FirstCell.Y));
-            SetUsedCell.Add(new Point(LastCell.X, LastCell.Y));
+            Clearance.Take(FirstCell);
+            Clearance.Take(LastCell);
         }
     }
 }

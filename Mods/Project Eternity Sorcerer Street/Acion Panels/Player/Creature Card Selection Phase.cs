@@ -262,15 +262,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return 0;
             }
 
+            AISummonPayment Payment = new AISummonPayment(Map, Owner, Creature);
+            CreatureCard SummonedCreature = Payment.SummonedCreature;
             int LandValue = Territory.CalculateValue(1);
             string TerrainType = Map.TerrainHolder.ListTerrainType[Territory.TerrainTypeIndex];
-            CardAbilities Abilities = Creature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
+            CardAbilities Abilities = SummonedCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.None);
             int LandHP = BattleTerrainBonuses.GetLandBonus(Abilities, TerrainType, Territory.LandLevel);
-            int Defense = Math.Clamp(2 * (Creature.CurrentHP + LandHP) + Creature.CurrentST, 0, 200);
+            int Defense = Math.Clamp(2 * (SummonedCreature.CurrentHP + LandHP) + SummonedCreature.CurrentST, 0, 200);
             long ClaimValue = Convert.ToInt64(LandValue) * (100 + Defense) / 300 - SummonPrice;
-            int SacrificeCount = ActionPanelCreatureSummon.GetSummonDiscardCount(Map, Creature);
-
-            foreach (Card CardToSacrifice in ActionPanelSummonSacrifices.GetCheapestCreatureSacrifices(Owner, Creature, SacrificeCount))
+            foreach (Card CardToSacrifice in Payment.ListSacrifice)
             {
                 ClaimValue -= CardToSacrifice.MagicCost;
             }

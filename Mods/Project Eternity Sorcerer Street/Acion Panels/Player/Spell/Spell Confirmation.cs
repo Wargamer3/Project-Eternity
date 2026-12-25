@@ -23,7 +23,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected void ChooseDiscards()
         {
-            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, HandSpell);
+            int DiscardCost = ActionPanelSpellDiscards.GetDiscardCost(Map, SpellContext);
             List<Card> ListDiscardedCard = new List<Card>(DiscardCost);
             if (DiscardCost == 0)
             {

@@ -160,6 +160,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             BW.Write(Map.SpeakNewRound);
             BW.Write(Map.SpokeCurtain);
             BW.Write(Map.BoardMusicSlot);
+            BW.Write(Map.HasFatigueRule);
+            BW.Write(Map.NormalDiceCount);
+            BW.Write(Map.NeutralMorphElement);
+            Map.PathSwitches.Save(BW);
+            BW.Write(Map.ActiveWorldEnchant != null);
+            if (Map.ActiveWorldEnchant != null)
+            {
+                Map.ActiveWorldEnchant.Save(BW, Map);
+            }
         }
 
         private static void LoadMatchProgress(BinaryReader BR, SorcererStreetMap Map)
@@ -178,6 +187,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             Map.SpeakNewRound = BR.ReadBoolean();
             Map.SpokeCurtain = BR.ReadBoolean();
             Map.BoardMusicSlot = BR.ReadInt32();
+            Map.HasFatigueRule = BR.ReadBoolean();
+            Map.NormalDiceCount = BR.ReadInt32();
+            Map.NeutralMorphElement = BR.ReadString();
+            Map.PathSwitches.Load(BR);
+            if (BR.ReadBoolean())
+            {
+                Map.ActiveWorldEnchant = new WorldEnchant(BR, Map);
+            }
         }
 
         private static void ReapplyBoardEffects(SorcererStreetMap Map)

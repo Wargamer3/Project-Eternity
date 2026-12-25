@@ -38,6 +38,11 @@
     <Compile Include="Scene Preview Model.cs" />
     <Compile Include="Scene Preview Models.cs" />
     <Compile Include="Scene Preview Painter.cs" />
+    <Compile Include="Story Preview Map.cs" />
+    <Compile Include="Story Preview Model.cs" />
+    <Compile Include="Story Preview Painter.cs" />
+    <Compile Include="Story Subtitle Pictures.cs" />
+    <Compile Include="Story Subtitle Timeline.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
 

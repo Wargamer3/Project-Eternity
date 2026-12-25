@@ -23,9 +23,8 @@
     <Compile Include="..\Shared Controls\Content File.cs" Link="Shared Controls\Content File.cs" />
     <Compile Include="..\Shared Controls\Dark Cloud 2 Elements.cs" Link="Shared Controls\Dark Cloud 2 Elements.cs" />
     <Compile Include="..\Shared Controls\Dark Cloud 2 File List.cs" Link="Shared Controls\Dark Cloud 2 File List.cs" />
-    <Compile Include="..\Shared Controls\Dark Cloud 2 Message Files.cs" Link="Shared Controls\Dark Cloud 2 Message Files.cs" />
-    <Compile Include="..\Shared Controls\Dark Cloud 2 Weapon Specials.cs" Link="Shared Controls\Dark Cloud 2 Weapon Specials.cs" />
     <Compile Include="..\Shared Controls\Disk File.cs" Link="Shared Controls\Disk File.cs" />
+    <Compile Include="..\Shared Controls\Edited Message File.cs" Link="Shared Controls\Edited Message File.cs" />
     <Compile Include="..\Shared Controls\Element Changed Event Args.cs" Link="Shared Controls\Element Changed Event Args.cs" />
     <Compile Include="..\Shared Controls\Element Column.cs" Link="Shared Controls\Element Column.cs" />
     <Compile Include="..\Shared Controls\Element List.cs" Link="Shared Controls\Element List.cs" />
@@ -52,6 +51,7 @@
     <Compile Include="..\Shared Controls\Number Row.cs" Link="Shared Controls\Number Row.cs" />
     <Compile Include="..\Shared Controls\Property Page.cs" Link="Shared Controls\Property Page.cs" />
     <Compile Include="..\Shared Controls\Property View.cs" Link="Shared Controls\Property View.cs" />
+    <Compile Include="..\Shared Controls\Sound Row.cs" Link="Shared Controls\Sound Row.cs" />
     <Compile Include="..\Shared Controls\Text Row.cs" Link="Shared Controls\Text Row.cs" />
     <Compile Include="..\Shared Controls\Texture Group Columns.cs" Link="Shared Controls\Texture Group Columns.cs" />
     <Compile Include="..\Shared Controls\Value List Row.cs" Link="Shared Controls\Value List Row.cs" />
@@ -80,6 +80,7 @@
     <Compile Include="Dark Cloud 2 Used Item Entry.cs" />
     <Compile Include="Dark Cloud 2 Weapon Editor.cs" />
     <Compile Include="Dark Cloud 2 Weapon Editor.Designer.cs" DependentUpon="Dark Cloud 2 Weapon Editor.cs" />
+    <Compile Include="Dark Cloud 2 Weapon Effect Editor.cs" />
     <Compile Include="Dark Cloud 2 Weapon Fields.cs" />
     <Compile Include="Item Editor.cs" />
     <Compile Include="Item Editor.Designer.cs" DependentUpon="Item Editor.cs" />

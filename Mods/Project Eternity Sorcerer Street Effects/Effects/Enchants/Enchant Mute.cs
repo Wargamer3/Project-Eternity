@@ -51,9 +51,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             long SpellValue = 0;
             foreach (Card HandCard in SpellContext.Target.ListCardInHand)
             {
-                if (HandCard != SpellContext.CastingCard && HandCard.CardType == SpellCard.SpellCardType && HandCard.MagicCost <= SpellContext.Target.Gold)
+                if (HandCard == SpellContext.CastingCard || HandCard.CardType != SpellCard.SpellCardType)
                 {
-                    SpellValue = Math.Max(SpellValue, SpellBoardValue.GetCardValueForAI(HandCard));
+                    continue;
+                }
+
+                if (SpellBoardValue.IsUnknownToAI(HandCard, SpellContext.Target, SpellContext.SpellUser) || HandCard.MagicCost <= SpellContext.Target.Gold)
+                {
+                    SpellValue = Math.Max(SpellValue, SpellBoardValue.GetHandCardValueForAI(HandCard, SpellContext.Target, SpellContext.SpellUser));
                 }
             }
 

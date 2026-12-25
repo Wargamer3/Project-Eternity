@@ -13,6 +13,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
     public sealed class ScenePlayerScreen : GameScreen
     {
         private readonly string ScenePath;
+        private readonly SceneButtonReader ButtonReader;
         private StageWorld Stage;
         private CinematicPlayback Playback;
         private LoadingNotice Notice;
@@ -23,6 +24,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
             : base()
         {
             this.ScenePath = ScenePath;
+            ButtonReader = new SceneButtonReader();
             IsLoadingShown = false;
             WasConfirmHeld = false;
             RequireFocus = true;
@@ -46,7 +48,8 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 return;
             }
 
-            if (InputHelper.InputCancelPressed())
+            ButtonReader.Read(Playback);
+            if (InputHelper.InputCancelPressed() && !Playback.HoldsButtons)
             {
                 SkipScene();
                 return;

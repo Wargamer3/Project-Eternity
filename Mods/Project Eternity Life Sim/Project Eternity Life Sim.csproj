@@ -386,6 +386,7 @@
     <Compile Include="Character\Personality.cs" />
     <Compile Include="Character\Character Belief.cs" />
     <Compile Include="Character\Character Relationship.cs" />
+    <Compile Include="Building Mode\Piece Model.cs" />
     <Compile Include="Building Mode\Placed Box.cs" />
     <Compile Include="Building Mode\Box Place.cs" />
     <Compile Include="Building Mode\Placed Box Draw.cs" />
@@ -479,6 +480,7 @@
     <Compile Include="Character\Third Person Rig.cs" />
     <Compile Include="Character\Bestiary\Bestiary Entry.cs" />
     <Compile Include="Character\Bestiary\Bestiary Resistance.cs" />
+    <Compile Include="Character\Bestiary\Bestiary Skill.cs" />
     <Compile Include="Character\Bestiary\Bestiary Strike.cs" />
     <Compile Include="Character\Bestiary\Bestiary Weakness.cs" />
     <Compile Include="Character\Bestiary\Shot Weapon Catalog.cs" />
@@ -690,6 +692,11 @@
     <Compile Include="Dungeon\Masonry\Dungeon Piece.cs" />
     <Compile Include="Dungeon\Masonry\Gothic Masonry.cs" />
     <Compile Include="Dungeon\Masonry\Temple Masonry.cs" />
+    <Compile Include="Dungeon\World Floor\Cavern Rooms.cs" />
+    <Compile Include="Dungeon\World Floor\Crypt Rooms.cs" />
+    <Compile Include="Dungeon\World Floor\Dungeon Centerpiece.cs" />
+    <Compile Include="Dungeon\World Floor\Dungeon Centerpiece Layout.cs" />
+    <Compile Include="Dungeon\World Floor\Dungeon Clearance.cs" />
     <Compile Include="Dungeon\World Floor\Dungeon Corner Cut.cs" />
     <Compile Include="Dungeon\World Floor\Dungeon Corner Cutter.cs" />
     <Compile Include="Dungeon\World Floor\Dungeon Ground.cs" />
@@ -719,7 +726,10 @@
     <Compile Include="Dungeon\Drawing\Dungeon Sheet.cs" />
     <Compile Include="Dungeon\Drawing\Dungeon Tracing.cs" />
     <Compile Include="Dungeon\World Floor\Dungeon Raised Ground.cs" />
+    <Compile Include="Dungeon\World Floor\Dungeon Room Facing.cs" />
+    <Compile Include="Dungeon\World Floor\Dungeon Room Kind.cs" />
     <Compile Include="Dungeon\World Floor\Dungeon Wall Shape.cs" />
+    <Compile Include="Dungeon\World Floor\Temple Rooms.cs" />
     <Compile Include="Dungeon\Dungeon Generator.cs" />
     <Compile Include="Dungeon\Dungeon Wfc.cs" />
     <Compile Include="Dungeon\Dungeon Objects.cs" />
@@ -1027,6 +1037,8 @@
     <Compile Include="Fight\Strike Damage Portion.cs" />
     <Compile Include="Fight\Encounter Sequence.cs" />
     <Compile Include="Fight\Encounter Strike.cs" />
+    <Compile Include="Fight\AI Degree Odds.cs" />
+    <Compile Include="Fight\Spell Result AI.cs" />
     <Compile Include="Fight\Defensive Save.cs" />
     <Compile Include="Fight\Encounter Shield Shard Damage.cs" />
     <Compile Include="Fight\Encounter Attack Reaction Offer.cs" />
@@ -1038,7 +1050,6 @@
     <Compile Include="Fight\Encounter Spell Area Saves.cs" />
     <Compile Include="Fight\Encounter Strike Rolls.cs" />
     <Compile Include="Fight\Encounter Strike Damage.cs" />
-    <Compile Include="Fight\Encounter Combined Strikes.cs" />
     <Compile Include="Fight\Encounter Strike Pair.cs" />
     <Compile Include="Fight\Encounter Strike Pair Contacts.cs" />
     <Compile Include="Fight\Encounter Jump Strike Landing.cs" />
@@ -1317,6 +1328,7 @@
     <Compile Include="Fight\Encounter Spell Maneuvers.cs" />
     <Compile Include="Fight\Active Spell Cast Trait.cs" />
     <Compile Include="Fight\Added Action Traits.cs" />
+    <Compile Include="Fight\Added Precision Dice.cs" />
     <Compile Include="Fight\Cast Share.cs" />
     <Compile Include="Fight\Companion Cast Share.cs" />
     <Compile Include="Fight\Spell Follow Up.cs" />
@@ -1332,6 +1344,7 @@
     <Compile Include="Fight\Forced Movement.cs" />
     <Compile Include="Fight\Forced Push.cs" />
     <Compile Include="Fight\Free Action Offer.cs" />
+    <Compile Include="Fight\Kept Hit Rolls.cs" />
     <Compile Include="Fight\Knowledge Attempts.cs" />
     <Compile Include="Fight\Known Creature Fact.cs" />
     <Compile Include="Fight\Lodged Weapon.cs" />
@@ -1382,6 +1395,10 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Utilities\Params.cs" />
     <Compile Include="Rules\Deathmatch Game Rule.cs" />
+    <Compile Include="Rules\World Rules.cs" />
+    <Compile Include="Rules\World Rules Choice.cs" />
+    <Compile Include="Rules\Level Gain.cs" />
+    <Compile Include="Character\Automatic Bonuses.cs" />
     <Compile Include="Text\Dice Result Processor.cs" />
     <Compile Include="Text\Dice Roll Processor.cs" />
     <Compile Include="World\Terrain\Terrain Holder.cs" />

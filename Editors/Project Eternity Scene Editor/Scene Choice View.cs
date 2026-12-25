@@ -14,7 +14,7 @@ namespace ProjectEternity.Editors.SceneEditor
         private static readonly Color ConditionColor = Color.FromArgb(235, 190, 70);
         private readonly SceneChoiceTree Tree;
         private readonly Font TitleFont;
-        private SceneDialogue SelectedQuestion;
+        private SceneChoice SelectedQuestion;
         private SceneAnswer _SelectedAnswer;
 
         public event EventHandler SelectionChanged;

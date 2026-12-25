@@ -331,6 +331,16 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int LoadedMusic;
         private int NextFloor;
         private SkipSteps SkipStep;
+
+        /// <summary>
+        /// The scene the program started (_INIT_DRAMA_SCENE), by its place among those of the script, from 1.
+        /// </summary>
+        public int SceneNumber;
+
+        /// <summary>
+        /// The program started a scene since the last TakeSceneStart.
+        /// </summary>
+        private bool IsSceneStarted;
         private bool _IsRunning;
         private bool _IsPartyLocked;
 
@@ -506,6 +516,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 return (PauseBits & PauseMonsterDraw) == 0;
+            }
+        }
+
+        /// <summary>
+        /// _SET_MONS_DRAW from outside the program: a scene of the scene editor.
+        /// </summary>
+        public void ShowMonsters(bool AreNowShown)
+        {
+            PauseBits |= PauseMonsterDraw;
+            if (AreNowShown)
+            {
+                PauseBits &= ~PauseMonsterDraw;
             }
         }
 
@@ -702,6 +724,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             NextProgram = NoProgram;
             NextScriptName = string.Empty;
             SkipStep = SkipSteps.None;
+            IsSceneStarted = false;
             Pad.Clear();
             CloseMessages();
             Scene.ClearOrders();
@@ -922,6 +945,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             if (HasProgram(NextProgram))
             {
+                IsSceneStarted = false;
                 Machine.Run(NextProgram, this, null);
                 CheckRuntimeError();
             }
@@ -929,6 +953,44 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 Finish();
             }
+        }
+
+        /// <summary>
+        /// Whether the program started a scene since this was asked last.
+        /// </summary>
+        public bool TakeSceneStart()
+        {
+            bool HasStarted = IsSceneStarted;
+            IsSceneStarted = false;
+            return HasStarted;
+        }
+
+        /// <summary>
+        /// The name of the script, such as g02 for a map or d03 for a dungeon.
+        /// </summary>
+        public string GetScriptName()
+        {
+            return ScriptName;
+        }
+
+        /// <summary>
+        /// A scene of the scene editor played in place of the program's own: the script goes on as after a scene the player skipped, from a dark screen. The moves
+        /// its own scene had begun are given up.
+        /// </summary>
+        public void PassScene()
+        {
+            Scene.ClearOrders();
+            Scene.Fade.FadeOut(1, SkipFadeColor);
+            Scene.Fade.Step();
+            LeaveScene();
+        }
+
+        private void LeaveScene()
+        {
+            SkipStep = SkipSteps.None;
+            CloseMessages();
+            Voice.Stop();
+            Machine.Skip(this, null);
         }
 
         private void StepSkip()
@@ -940,10 +1002,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
             else if (SkipStep == SkipSteps.FadeOut && Scene.Fade.IsEnd)
             {
-                SkipStep = SkipSteps.None;
-                CloseMessages();
-                Voice.Stop();
-                Machine.Skip(this, null);
+                LeaveScene();
             }
         }
 
@@ -1336,6 +1395,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
                 case 515: // _INIT_DRAMA_SCENE
                     SkipStep = SkipSteps.Allowed;
+                    IsSceneStarted = true;
+                    SceneNumber = Machine.GetCallNumber(Function);
                     return true;
 
                 case 1085: // _SET_BIT_CTRL(bit, on)

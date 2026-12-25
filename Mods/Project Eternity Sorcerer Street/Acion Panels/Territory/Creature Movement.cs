@@ -149,7 +149,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             List<TerrainSorcererStreet> ListDestination = new List<TerrainSorcererStreet>();
             foreach (TerrainSorcererStreet ReachableTerritory in ListMovementDestination)
             {
-                if (IsLegalTerritoryDestination(CreatureOwner, SourceTerritory, ReachableTerritory, CanInvade))
+                if (IsLegalTerritoryDestination(Map, CreatureOwner, SourceTerritory, ReachableTerritory, CanInvade))
                 {
                     ListDestination.Add(ReachableTerritory);
                 }
@@ -234,7 +234,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private static bool IsLegalTerritoryDestination(Player CreatureOwner, TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory, bool CanInvade)
+        private static bool IsLegalTerritoryDestination(SorcererStreetMap Map, Player CreatureOwner, TerrainSorcererStreet SourceTerritory, TerrainSorcererStreet DestinationTerritory, bool CanInvade)
         {
             if (DestinationTerritory == SourceTerritory || !(DestinationTerritory is ElementalTerrain))
             {
@@ -246,7 +246,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return true;
             }
 
-            return CanInvade && DestinationTerritory.CanBeInvadedBy(CreatureOwner)
+            return CanInvade && DestinationTerritory.CanBeInvadedBy(Map, CreatureOwner)
                 && !DestinationTerritory.DefendingCreature.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).MovedInvaderProtection;
         }
 
@@ -437,7 +437,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DestinationArea = Map.GetTerrainArea(Destination);
             }
 
-            long LandValueChange = -Convert.ToInt64(Source.CalculateValue(Map.GetTerrainChainLevel(Source)));
+            bool ChainPairedElements = Map.GetGlobalCreatureAbilities().ChainPairedElements;
+            long LandValueChange = -Convert.ToInt64(Source.CalculateValue(Map.GetTerrainChainLevel(Source, ChainPairedElements)));
             foreach (TerrainSorcererStreet Territory in Map.ListSummonedCreature)
             {
                 if (Territory == Source || Territory.PlayerOwner.TeamIndex != TeamIndex)
@@ -447,11 +448,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 Area TerritoryArea = Map.GetTerrainArea(Territory);
                 int ChainChange = 0;
-                if (Territory.TerrainTypeIndex == Source.TerrainTypeIndex && TerritoryArea == SourceArea)
+                if (Map.HaveChainedElements(Territory.TerrainTypeIndex, Source.TerrainTypeIndex, ChainPairedElements) && TerritoryArea == SourceArea)
                 {
                     ChainChange--;
                 }
-                if (Destination != null && Territory.TerrainTypeIndex == Destination.TerrainTypeIndex)
+                if (Destination != null && Map.HaveChainedElements(Territory.TerrainTypeIndex, Destination.TerrainTypeIndex, ChainPairedElements))
                 {
                     if (TerritoryArea == DestinationArea)
                     {
@@ -462,7 +463,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
                 if (ChainChange != 0)
                 {
-                    int OldChain = Map.GetTerrainChainLevel(Territory);
+                    int OldChain = Map.GetTerrainChainLevel(Territory, ChainPairedElements);
                     LandValueChange += Territory.CalculateValue(OldChain + ChainChange) - Territory.CalculateValue(OldChain);
                 }
             }

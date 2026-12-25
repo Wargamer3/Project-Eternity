@@ -94,7 +94,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int _PartType;
         private int _Defense;
         private int _Energy;
-        private int _Special;
+        private List<string> _ListEffectName;
         private int _SynthPoints;
         private int _SynthPointsPerLevel;
         private int _BuyPrice;
@@ -134,7 +134,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _Defense = 0;
             _Energy = 0;
             _CapacityUse = 0;
-            _Special = 0;
+            _ListEffectName = new List<string>();
             _SynthPoints = 0;
             _SynthPointsPerLevel = 0;
             _BuyPrice = 0;
@@ -232,7 +232,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _PartType = BR.ReadInt32();
             _Defense = BR.ReadInt32();
             _Energy = BR.ReadInt32();
-            _Special = BR.ReadInt32();
+
+            int ListEffectNameCount = BR.ReadInt32();
+            _ListEffectName = new List<string>(ListEffectNameCount);
+            for (int E = 0; E < ListEffectNameCount; ++E)
+            {
+                _ListEffectName.Add(BR.ReadString());
+            }
+
             _SynthPoints = BR.ReadInt32();
             _SynthPointsPerLevel = BR.ReadInt32();
             _BuyPrice = BR.ReadInt32();
@@ -300,7 +307,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(_PartType);
             BW.Write(_Defense);
             BW.Write(_Energy);
-            BW.Write(_Special);
+
+            BW.Write(_ListEffectName.Count);
+            foreach (string EffectName in _ListEffectName)
+            {
+                BW.Write(EffectName);
+            }
+
             BW.Write(_SynthPoints);
             BW.Write(_SynthPointsPerLevel);
             BW.Write(_BuyPrice);
@@ -1168,19 +1181,20 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
-        [Category("Dark Cloud 2"),
-        Description("WEP_SPE special: the WEAPON_SPECIAL bits of a Dark Cloud 2 weapon's hits (1 more money, 2 less money, 0x10 steal, 0x800 more "
-            + "ABS, 0x40000 holy water, 0x80000 badge drop...). 0 for none."),
-        DefaultValue(0)]
-        public int Special
+        [Editor("System.Windows.Forms.Design.StringCollectionEditor, System.Design", typeof(UITypeEditor)),
+        DesignerSerializationVisibility(DesignerSerializationVisibility.Content),
+        DisplayName("Weapon Effects"),
+        Category("Dark Cloud 2"),
+        Description("Special powers of the weapon, relative to Content/Bright Sky 2/Weapon Effects, without the extension.")]
+        public List<string> ListEffectName
         {
             get
             {
-                return _Special;
+                return _ListEffectName;
             }
             set
             {
-                _Special = value;
+                _ListEffectName = value;
             }
         }
 

@@ -381,7 +381,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
-            Defense = Math.Max(Defense, RangedCover.GetLoweredBonus(CoverBonus, Target.ActiveSpells.GetCoverDegreesRemoved()));
+            CoverBonus = RangedCover.GetLoweredBonus(CoverBonus, Target.ActiveSpells.GetCoverDegreesRemoved());
+            Defense = Math.Max(Defense, TakenCover.GetExposedBonus(Target, CoverBonus));
             Defense = Math.Max(Defense, Target.ActiveSpells.GetCircumstanceDefense(Roll.ListSpellTraitPath));
             Defense = Math.Max(Defense, TargetArmorAgainstUser);
 
@@ -559,7 +560,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Roll.Hit)
             {
-                SpellUser.Combat.ApplyStanceHitDamage(Target, Roll);
             }
 
             PlayerCharacter HitTaker = Target;
@@ -598,6 +598,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FightRoll.RememberSpellPersistent(HitTaker, Roll, Degree, "Critical");
             FightRoll.ApplyConditions(HitTaker, Roll, Degree, SpellUser);
             Roll.SpellOutcome.GrantImmunity(SpellUser, Target, Degree);
+            Roll.SpellOutcome.RememberCreature(SpellUser, Target);
             CountAttack();
             Fight.LastDamage = Damage;
             if (AtGuessedSpace && !Roll.Hit)

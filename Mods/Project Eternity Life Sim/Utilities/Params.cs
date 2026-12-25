@@ -35,6 +35,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         public PlayerCharacter SecondTarget;
         public int HitDamage;
+        // How many of the two Strikes hit, and whether one of them was a critical hit.
+        public int HitCount;
+        public bool HasCriticalHit;
+        // The weapon both Strikes were made with.
+        public Weapon Attack;
         public string StrikePairPath;
     }
 
@@ -61,6 +66,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // At the Would Hit moment, the lowest circumstance bonus to the target's Armor Class that would make that degree worse. 0 when none would.
         public int ArmorThatHelps;
         public TargetedAttackReaction UsedReaction;
+        // Every reaction used against the attack so far.
+        public AttackReactions Reactions;
         // What the reaction does after the attack, for the game to play, as a Step away. Written by an effect of the reaction.
         public EncounterSequence ReactionSequence;
     }
@@ -267,6 +274,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The maneuvers the spell user makes against the targets of the spell, or against the creatures its Strikes hit, as a Shove. None raises the multiple attack
         // penalty of the others.
         public readonly List<EncounterManeuver> ListManeuver;
+        // A success of one of its maneuvers is a critical one.
+        public bool ImprovesManeuverSuccess;
+        // The maneuvers of the spell don't raise the multiple attack penalty, as a Shove that is a part of the blow before it.
+        public bool SparesManeuverPenalty;
+        // The maneuvers of the spell come once its Strikes are all made, only when one of them dealt precision damage.
+        public bool ManeuversFollowSneakAttack;
         // Those it makes against each creature its Strikes fail to hit, without a critical failure.
         public readonly List<EncounterManeuver> ListMissManeuver;
         // What the spell has creatures do once it took effect or was Sustained, as to Escape.
@@ -506,8 +519,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool RaisesShield;
         // The circumstance bonus to AC the capability gives its user until its next turn, as a parry.
         public int ExpectedArmorBonus;
-        // The chance, in percent, that the capability weakens each hostile it reaches without damage, as by frightening it, added together.
-        public int ExpectedWeakenedPercent;
+        // What the capability takes from the hostiles it weakens without damage, as by frightening them, in average damage: what they would no longer deal and what their
+        // foes would deal them more, over the two turns that follow or the one it lasts for.
+        public int ExpectedWeakening;
+        // The capability makes the next one of its user that has all these traits cost that many fewer actions.
+        public readonly List<string> ListDiscountedTraitPath;
+        public int DiscountedActions;
+        // The chance, in percent, that the capability frees its user from the creature that holds it, or from the condition when aimed at its user.
+        public int ExpectedEscapePercent;
         // The capability has its user stand up from prone.
         public bool StandsUp;
         // The capability goes on with the last Strike of its user on the target and rolls no attack, as a push behind the blow.
@@ -516,6 +535,29 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool HelpsStrikes;
         // How far the moves that are part of a spell bring its user, in world units, when the spell does nothing more.
         public float ExpectedMoveUnits;
+
+        public AIActionPreview()
+        {
+            ListDiscountedTraitPath = new List<string>();
+        }
+
+        public bool Discounts(CharacterCapability NextCapability)
+        {
+            if (DiscountedActions <= 0 || NextCapability.ActionCost <= 1)
+            {
+                return false;
+            }
+
+            foreach (string DiscountedTraitPath in ListDiscountedTraitPath)
+            {
+                if (!NextCapability.HasTraitAsset(DiscountedTraitPath))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
     }
 
     public class LifeSimCharacterParams
@@ -629,6 +671,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         // The subject of the feat whose unlockables are being read, empty outside a feat. Unlockables that use the feat's subject read it.
         public string UnlockingFeatSubject = string.Empty;
         public static readonly Dictionary<string, UnlockRequirementEvaluator> DicRequirementByName;
+        // The rules of the world in play. Outside a world, as in an editor, the printed ones.
+        public static WorldRules Rules = new WorldRules();
 
         static LifeSimCharacterParams()
         {
@@ -697,6 +741,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WeaponPropertiesContext = Clone.WeaponPropertiesContext;
             SpellCasts = Clone.SpellCasts;
             ActivationContext = new EffectActivationContext(Clone.ActivationContext);
+        }
+
+        // Characters read the rules when their stats are updated: the world sets them before it loads any. An empty path is for the printed rules.
+        public static void UseRules(string RulesPath)
+        {
+            if (RulesPath.Length == 0)
+            {
+                Rules = new WorldRules();
+            }
+            else
+            {
+                Rules = new WorldRules(RulesPath);
+            }
         }
 
         public static void Init()

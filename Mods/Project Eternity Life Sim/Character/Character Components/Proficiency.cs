@@ -204,10 +204,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public Proficiency.ProficiencyRanks ProficiencyRank;
 
         private int StatBonus;
+        // The modifier a stat block prints for the skill of a creature, which stands for its attribute, level and rank.
+        public readonly bool HasPrintedModifier;
+        private readonly int PrintedModifier;
 
         public ProficiencyLink(string LinkedProficiencyRelativePath)
         {
             this.LinkedProficiencyRelativePath = LinkedProficiencyRelativePath;
+        }
+
+        public ProficiencyLink(BestiarySkill PrintedSkill)
+        {
+            LinkedProficiencyRelativePath = PrintedSkill.SkillPath;
+            LinkedProficiency = LifeSimCharacterParams.DicProficiencyByPath[PrintedSkill.SkillPath];
+            ProficiencyRank = Proficiency.ProficiencyRanks.Trained;
+            HasPrintedModifier = true;
+            PrintedModifier = PrintedSkill.Modifier;
         }
 
         public ProficiencyLink(BinaryReader BR)
@@ -231,30 +243,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
-            StatBonus = 0;
+            if (HasPrintedModifier)
+            {
+                StatBonus = PrintedModifier - LinkedProficiency.BaseValue;
+                return;
+            }
+
+            StatBonus = Owner.AutomaticBonuses.GetProficiencyBonus(LinkedProficiencyRelativePath);
+            if (LinkedProficiency.Category == Proficiency.ProficiencyCategories.ClassDC)
+            {
+                StatBonus += Owner.AutomaticBonuses.ClassDCBonus;
+            }
 
             if (ProficiencyRank > Proficiency.ProficiencyRanks.None)
             {
-                StatBonus += Owner.Level;
-
-                switch (ProficiencyRank)
-                {
-                    case Proficiency.ProficiencyRanks.Trained:
-                        StatBonus += 2;
-                        break;
-
-                    case Proficiency.ProficiencyRanks.Expert:
-                        StatBonus += 4;
-                        break;
-
-                    case Proficiency.ProficiencyRanks.Master:
-                        StatBonus += 6;
-                        break;
-
-                    case Proficiency.ProficiencyRanks.Legendary:
-                        StatBonus += 8;
-                        break;
-                }
+                StatBonus += Owner.Level + PracticeMath.RankBonus(ProficiencyRank);
 
                 if (LinkedProficiency != null && LinkedProficiency.UsesKeyAttribute)
                 {

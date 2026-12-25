@@ -47,6 +47,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        public int GetAIEscapePercent(PlayerCharacter Character, PlayerCharacter Obstacle)
+        {
+            return EscapeRules.GetAIEscapePercent(Character, Obstacle, CreateCheck(Character), PracticeMath.MapPenalty(Character.Combat.StrikesThisTurn));
+        }
+
         private EscapeCheck CreateCheck(PlayerCharacter Character)
         {
             if (Check == EncounterEscapeEffect.CheckTypes.Unarmed)

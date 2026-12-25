@@ -47,10 +47,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private CubeBackgroundSmall CubeBackground;
 
         private Texture2D sprRoomNameFrame;
-        private Texture2D sprButtonBigColor;
         private Texture2D sprButtonBigGray;
         private Texture2D sprButtonBigBlack;
-        private Texture2D sprButtonSmall;
         private Texture2D sprPlayerBox;
         private Texture2D sprPlayerIcon;
         private Texture2D sprRoomInfo;
@@ -151,10 +149,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             fntOxanimumBoldTitle = Content.Load<SpriteFont>("Fonts/Oxanium Bold Title");
 
             sprRoomNameFrame = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Waiting/Room Name Frame");
-            sprButtonBigColor = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Big Color");
             sprButtonBigGray = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Big Gray");
             sprButtonBigBlack = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Big Black");
-            sprButtonSmall = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Small");
             sprPlayerBox = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Waiting/Player Slot");
             sprPlayerIcon = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Waiting/Player Icon");
             sprPlayerInfo = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Waiting/Player Info");
@@ -177,18 +173,18 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
 
             float Ratio = Constants.Height / 2160f;
 
-            int DrawX = (int)(2758 * Ratio) + sprButtonSmall.Width / 4;
-            int DrawY = (int)(726 * Ratio) + sprButtonSmall.Height / 4;
+            int DrawX = (int)(2997 * Ratio);
+            int DrawY = (int)(804 * Ratio);
 
             RoomSettingButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Small}{Centered}{Color:65,70,65,255}Room Settings}}", "Deathmatch/Lobby Menu/Interactive/Button Tab", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, OnOpenRoomSettingsScreenPressed);
-            DrawX = (int)(3280 * Ratio) + sprButtonSmall.Width / 4;
+            DrawX = (int)(3525 * Ratio);
             PlayerSettingsButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Small}{Centered}{Color:65,70,65,255}Player Settings}}", "Deathmatch/Lobby Menu/Interactive/Button Tab", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, PlayerSettingsScreen);
 
-            DrawX = (int)(2784 * Ratio) + sprButtonBigColor.Width / 4;
-            DrawY = (int)(1648 * Ratio) + sprButtonBigColor.Width / 16;
+            DrawX = (int)(3261 * Ratio);
+            DrawY = (int)(1744 * Ratio);
             ReadyButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold}{Centered}{Color:65,70,65,255}Ready}}", "Deathmatch/Lobby Menu/Interactive/Button Big Color", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, Ready);
             StartButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold}{Centered}{Color:65,70,65,255}Start}}", "Deathmatch/Lobby Menu/Interactive/Button Big Color", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, StartGame);
-            DrawY = (int)(1876 * Ratio) + sprButtonBigColor.Width / 16;
+            DrawY = (int)(1972 * Ratio);
             BackToLobbyButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold}{Centered}{Color:65,70,65,255}Leave}}", "Deathmatch/Lobby Menu/Interactive/Button Big Color", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, ReturnToLobby);
 
             sprTabChat = new AnimatedSprite(Content, "Triple Thunder/Menus/Channel/Tab Chat", new Vector2(0, 0), 0, 1, 4);
@@ -616,43 +612,43 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             GraphicsDevice.Clear(BackgroundColor);
 
             CubeBackground.Draw(g, false);
-            g.DrawString(fntOxanimumBoldTitle, "Lobby", new Vector2(120, 28), TextColorDark);
-            g.Draw(sprRoomNameFrame, new Vector2(385, 24), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
+            g.DrawString(fntOxanimumBoldTitle, "Lobby", new Vector2(240, 56) * Ratio, TextColorDark);
+            g.Draw(sprRoomNameFrame, new Vector2(770, 48) * Ratio, null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
             g.DrawStringRightAligned(fntOxanimumBoldSmall, "001", new Vector2(1000 * Ratio, 90 * Ratio), TextColorDark);
             g.DrawString(fntOxanimumBoldSmall, Room.RoomName, new Vector2(1140 * Ratio, 90 * Ratio), TextColorLight);
 
-            g.Draw(sprPlayerInfo, new Vector2(Constants.Width - 559, 34), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
+            g.Draw(sprPlayerInfo, new Vector2(2722, 68) * Ratio, null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
 
-            g.Draw(sprRoomInfo, new Vector2(Constants.Width - 550, 342), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
+            g.Draw(sprRoomInfo, new Vector2(2740, 684) * Ratio, null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
 
             if (Room.MapName != null)
             {
-                int DrawY = (int)(1840 * Ratio);
-                g.DrawString(fntOxanimumBoldSmall, "Game Mode:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
-                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.GameMode, new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
+                int DrawY = (int)(920 * Ratio);
+                g.DrawString(fntOxanimumBoldSmall, "Game Mode:", new Vector2(2816 * Ratio, DrawY), TextColorDark);
+                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.GameMode, new Vector2(3688 * Ratio, DrawY), TextColorDark);
 
-                DrawY += (int)(148 * Ratio);
-                g.DrawString(fntOxanimumBoldSmall, "Players:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
-                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MinNumberOfPlayer + " - " + Room.MaxNumberOfPlayer, new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
+                DrawY += (int)(74 * Ratio);
+                g.DrawString(fntOxanimumBoldSmall, "Players:", new Vector2(2816 * Ratio, DrawY), TextColorDark);
+                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MinNumberOfPlayer + " - " + Room.MaxNumberOfPlayer, new Vector2(3688 * Ratio, DrawY), TextColorDark);
 
-                DrawY += (int)(148 * Ratio);
-                g.DrawString(fntOxanimumBoldSmall, "Map Size:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
-                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MapSize.X + " X " + Room.MapSize.Y, new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
+                DrawY += (int)(74 * Ratio);
+                g.DrawString(fntOxanimumBoldSmall, "Map Size:", new Vector2(2816 * Ratio, DrawY), TextColorDark);
+                g.DrawStringRightAligned(fntOxanimumBoldSmall, Room.MapSize.X + " X " + Room.MapSize.Y, new Vector2(3688 * Ratio, DrawY), TextColorDark);
 
-                DrawY += (int)(444 * Ratio);
-                g.DrawString(fntOxanimumBoldSmall, "Map:", new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
+                DrawY += (int)(222 * Ratio);
+                g.DrawString(fntOxanimumBoldSmall, "Map:", new Vector2(2816 * Ratio, DrawY), TextColorDark);
                 foreach (string NameLine in MapNameWrap.WrapToWidth(fntOxanimumBoldSmall, Room.MapName, (int)(700 * Ratio)))
                 {
-                    g.DrawStringRightAligned(fntOxanimumBoldSmall, NameLine.TrimEnd(), new Vector2(3688 * Ratio, DrawY * Ratio), TextColorDark);
-                    DrawY += (int)(108 * Ratio);
+                    g.DrawStringRightAligned(fntOxanimumBoldSmall, NameLine.TrimEnd(), new Vector2(3688 * Ratio, DrawY), TextColorDark);
+                    DrawY += (int)(54 * Ratio);
                 }
 
-                DrawY += (int)(40 * Ratio);
+                DrawY += (int)(20 * Ratio);
 
                 foreach (string DescriptionLine in MapDescriptionWrap.WrapToWidth(fntOxanimumBoldSmaller, Room.MapDescription, (int)(872 * Ratio)))
                 {
-                    g.DrawString(fntOxanimumBoldSmaller, DescriptionLine, new Vector2(2816 * Ratio, DrawY * Ratio), TextColorDark);
-                    DrawY += (int)(108 * Ratio);
+                    g.DrawString(fntOxanimumBoldSmaller, DescriptionLine, new Vector2(2816 * Ratio, DrawY), TextColorDark);
+                    DrawY += (int)(54 * Ratio);
                 }
             }
 
@@ -661,7 +657,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
                 ActiveButton.Draw(g);
             }
 
-            g.Draw(sprChatBox, new Vector2(30, 780), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
+            g.Draw(sprChatBox, new Vector2(60, 1560) * Ratio, null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 0.9f);
             if (OnlineCommunicationClient != null)
             {
                 ChatHelper.DrawChat(g, fntText, OnlineCommunicationClient.Chat, ChatInput);

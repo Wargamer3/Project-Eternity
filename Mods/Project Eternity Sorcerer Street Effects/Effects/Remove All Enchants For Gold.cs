@@ -58,6 +58,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
+            if (Params.Map.ActiveWorldEnchant != null)
+            {
+                EstimatedValue += SpellBoardValue.GetWorldEnchantRemovalValueForAI(Params.Map, SpellContext.SpellUser);
+            }
+
             Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(EstimatedValue);
             return true;
         }
@@ -89,6 +94,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 EnchantedLand.Enchant = null;
             }
 
+            Map.ActiveWorldEnchant = null;
             LocalContext.SpellContext.SpellUser.Gold += EnchantCount * _GoldPerEnchant;
             Map.UpdateTotalMagic();
             return "Acquired " + EnchantCount * _GoldPerEnchant + "G";
@@ -97,6 +103,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int CountEnchants()
         {
             int EnchantCount = EnchantHelper.GetEnchantedLands(Params.Map).Count;
+            if (Params.Map.ActiveWorldEnchant != null)
+            {
+                EnchantCount++;
+            }
+
             foreach (TerrainSorcererStreet CreatureTerritory in Params.Map.ListSummonedCreature)
             {
                 if (CreatureTerritory.DefendingCreature.Enchant != null)

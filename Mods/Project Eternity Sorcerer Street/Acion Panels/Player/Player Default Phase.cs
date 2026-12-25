@@ -106,6 +106,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             while (Map.ListPlayer[Map.ActivePlayerIndex].TeamIndex < 0 || SkipsTurn(Map.ListPlayer[Map.ActivePlayerIndex]));
 
             ActivePlayer = Map.ListPlayer[Map.ActivePlayerIndex];
+            ActivePlayer.TurnRoll = -1;
             Map.ListPassedTerrain.Clear();
             Map.ListHighlightedTerrain.Clear();
             DeleteBattleInformation();
@@ -127,6 +128,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SorcererStreetBattleContext Context = Map.GlobalSorcererStreetBattleContext;
             string TurnLifetime = SkillEffect.LifetimeTypeTurns + Map.ActivePlayerIndex;
             EnchantHelper.StartNextMoveLifetimes(Map.ListPlayer[Map.ActivePlayerIndex], Map.ActivePlayerIndex);
+            EnchantHelper.EndExpiredWorldEnchant(Map, Map.ActivePlayerIndex);
             EnchantHelper.EndExpiredCreatureEnchants(Map.ListSummonedCreature, TurnLifetime);
             foreach (Player EnchantOwner in Map.ListPlayer)
             {
@@ -415,7 +417,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             int BoxWidth = Convert.ToInt32(268 * Ratio);
             //Draw Player Name's turn
             List<string> ListLine = TurnBannerWrap.WrapToWidth(Map.fntMenuText, Map.ListPlayer[Map.ActivePlayerIndex].Name + "'s turn", BoxWidth);
-            int BoxHeight = Convert.ToInt32(42 * Ratio) + Map.fntMenuText.LineSpacing * (ListLine.Count + 1);
+            int LineCount = ListLine.Count + 1;
+            if (Map.ActiveWorldEnchant != null)
+            {
+                LineCount += 2;
+            }
+
+            int BoxHeight = Convert.ToInt32(42 * Ratio) + Map.fntMenuText.LineSpacing * LineCount;
             float X = (Constants.Width - BoxWidth) / 2;
             float Y = 553 * Ratio - BoxHeight / 2;
             MenuHelper.DrawBorderlessBox(g, new Vector2(X, Y), BoxWidth, BoxHeight);
@@ -425,6 +433,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             //Draw Round + round number
             g.DrawString(Map.fntMenuText, "Round " + Map.GameTurn, new Vector2(X, Y), SorcererStreetMap.TextColor);
             Y += Map.fntMenuText.LineSpacing;
+            if (Map.ActiveWorldEnchant != null)
+            {
+                g.DrawString(Map.fntMenuText, Map.ActiveWorldEnchant.SourceName, new Vector2(X, Y), SorcererStreetMap.TextColor);
+                g.DrawString(Map.fntMenuText, Map.ActiveWorldEnchant.RemainingRounds + " R remaining", new Vector2(X, Y + Map.fntMenuText.LineSpacing), SorcererStreetMap.TextColor);
+                Y += Map.fntMenuText.LineSpacing * 2;
+            }
+
             TextHelper.DrawTextMultiline(g, Map.fntMenuText, ListLine, TextHelper.TextAligns.Left, X + BoxWidth / 2, Y, BoxWidth, SorcererStreetMap.TextColor);
         }
 
@@ -583,7 +598,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float Ratio = Constants.Height / 720f;
             int IconWidth = (int)(32 * Ratio);
             int IconHeight = (int)(32 * Ratio);
-            string SpecialTerrainDescription = GetSpecialTerrainDescription(Map.TerrainHolder.ListTerrainType[HoverTerrain.TerrainTypeIndex]);
+            string SpecialTerrainDescription = GetSpecialTerrainDescription(Map, Map.TerrainHolder.ListTerrainType[HoverTerrain.TerrainTypeIndex]);
 
             if (SpecialTerrainDescription.Length > 0)
             {
@@ -594,6 +609,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     g.DrawString(Map.fntMenuText, DescriptionLine, new Vector2(X + 40 * Ratio, LineY), SorcererStreetMap.TextColor);
                     LineY += 36 * Ratio;
                 }
+
+                g.DrawStringRightAligned(Map.fntMenuText, HoverTerrain.GetStateText(Map), new Vector2(X + 430 * Ratio, Y + 24 * Ratio), SorcererStreetMap.TextColor);
                 return;
             }
 
@@ -619,6 +636,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             g.DrawString(Map.fntMenuText, "Toll: " + LandToll, new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
             CurrentY += LineHeight;
             g.DrawString(Map.fntMenuText, "Level: " + HoverTerrain.LandLevel, new Vector2(CurrentX, CurrentY), SorcererStreetMap.TextColor);
+            if (HoverTerrain.DefendingCreature != null && HoverTerrain.DefendingCreature.IsFatigued)
+            {
+                g.DrawString(Map.fntMenuText, "Fatigued", new Vector2(X + 200 * Ratio, CurrentY), SorcererStreetMap.TextColor);
+            }
 
             CurrentX = X + 400 * Ratio;
             CurrentY = Y + 130 * Ratio;
@@ -642,7 +663,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private static string GetSpecialTerrainDescription(string TerrainType)
+        private static string GetSpecialTerrainDescription(SorcererStreetMap Map, string TerrainType)
         {
             switch (TerrainType)
             {
@@ -653,6 +674,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 case TerrainSorcererStreet.WestTower:
                 case TerrainSorcererStreet.SouthTower:
                 case TerrainSorcererStreet.NorthTower:
+                    if (!Map.HasCastle)
+                    {
+                        return "Fort\nWhen you pass all forts, you\nreceive a lap bonus. The\nothers give a fort bonus.";
+                    }
+
                     return "Fort\nWhen you stop at or pass by\na fort, you obtain a fort\nbonus.";
 
                 case TerrainSorcererStreet.Shrine:
@@ -674,7 +700,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return "Fortune-teller\nWhen you stop here, you can\ndraw a card from your book.";
 
                 case TerrainSorcererStreet.CardShop:
-                    return "Card Shop\nWhen you stop here, you can\nbuy a card for the magic\nit costs to use.";
+                    return "Card Shop\nWhen you stop here, you can\nbuy a card.";
+
+                case TerrainSorcererStreet.PathSwitch:
+                    return "Path Switch\nPieces must follow the arrow.\nWhen you stop here, you can\nturn every path switch.";
+
+                case TerrainSorcererStreet.MagicTrap:
+                    return "Magic Trap\nA roll of 6 or more loses 20%\nof your magic. A roll of 3 or\nless takes the magic lost here.";
+
+                case TerrainSorcererStreet.SpellCircle:
+                    return "Spell Circle\nWhen you stop here, you can\ncast one of two spells for\nfree.";
+
+                case TerrainSorcererStreet.SiegeTower:
+                    return "Siege Tower\nWhen you stop here, you can\nplace a creature or invade\non any land.";
+
+                case TerrainSorcererStreet.GemStore:
+                    return "Gem Store\nWhen you stop or pass\nthrough here, you can buy,\nsell or steal Symbols.";
 
                 case TerrainSorcererStreet.Bridge:
                     return "Bridge\nWhen you stop at or pass by\na fort, you are moved to a\ndifferent bridge.";

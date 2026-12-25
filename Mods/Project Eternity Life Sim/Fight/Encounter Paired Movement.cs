@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
@@ -8,6 +9,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly PlayerCharacter Mover;
         private readonly PlayerCharacter Partner;
         private readonly PhysicsManager Physics;
+        // The creatures without a body of their own in the physics of the world, which have one for the time of the movement.
+        private readonly List<PlayerCharacter> ListLentBody;
         // The chunks whose frames the mover's and the partner's positions are in: where each stood as the movement began. Either may cross into another chunk.
         private readonly MapInfo MoverFrame;
         private readonly MapInfo PartnerFrame;
@@ -35,6 +38,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             this.Mover = Mover;
             this.Partner = Partner;
             Physics = Mover.Movement.Physics;
+            ListLentBody = new List<PlayerCharacter>();
+            LendBody(Mover);
+            LendBody(Partner);
             MoverFrame = CombatFrame.FrameOf(Mover);
             PartnerFrame = CombatFrame.FrameOf(Partner);
             StartMover = Mover.Position;
@@ -54,9 +60,30 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private static bool HasClearPath(PlayerCharacter Mover, PlayerCharacter Partner, Vector3 MoverOffset, Vector3 PartnerOffset)
         {
-            return Mover.Movement.PhysicsDriven && Partner.Movement.PhysicsDriven && Mover.Movement.Physics == Partner.Movement.Physics
+            // The world moves bodies only once one of them is there, as that of a player's character.
+            bool HasBody = Mover.Movement.PhysicsDriven || Partner.Movement.PhysicsDriven;
+            return HasBody && !Mover.Movement.IgnoreTownSolids && !Partner.Movement.IgnoreTownSolids && Mover.Movement.Physics == Partner.Movement.Physics
                 && Mover.Movement.Physics.IsTraversalStepClear(Mover, Mover.Position, Mover.Position + MoverOffset, Partner)
                 && Partner.Movement.Physics.IsTraversalStepClear(Partner, Partner.Position, Partner.Position + PartnerOffset, Mover);
+        }
+
+        private void LendBody(PlayerCharacter Character)
+        {
+            if (!Character.Movement.PhysicsDriven)
+            {
+                Physics.Adopt(Character);
+                ListLentBody.Add(Character);
+            }
+        }
+
+        private void TakeBodiesBack()
+        {
+            foreach (PlayerCharacter LentCreature in ListLentBody)
+            {
+                Physics.Release(LentCreature);
+            }
+
+            ListLentBody.Clear();
         }
 
         public bool CanMoveBy(Vector3 Offset)
@@ -219,6 +246,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 CompleteLanding(false);
             }
+            else
+            {
+                TakeBodiesBack();
+            }
         }
 
         private void ReleaseBodies(JumpLandingProtection MoverProtection)
@@ -246,6 +277,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             LandingInProgress = false;
             Landed = BodiesCameToRest;
+            TakeBodiesBack();
         }
 
         private void StandIfSupported(PlayerCharacter Character)

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.ComponentModel;
 using ProjectEternity.Editors.BrightSkyControls;
 using ProjectEternity.GameScreens.BrightSkyScreen;
@@ -11,8 +12,8 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
     {
         private readonly DarkCloud2Attachment Attachment;
 
-        public DarkCloud2AttachmentEntry(DarkCloud2ItemInfo Info, MenuMessageFile Messages, MessageGlyphTable Glyphs, DarkCloud2Attachment Attachment)
-            : base(Info, Messages, Glyphs)
+        public DarkCloud2AttachmentEntry(DarkCloud2ItemInfo Info, EditedMessageFile Messages, DarkCloud2Attachment Attachment)
+            : base(Info, Messages)
         {
             this.Attachment = Attachment;
         }
@@ -31,15 +32,11 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
 
         [Category("Attachment"),
         Description("The special abilities the attachment gives the weapon.")]
-        public DarkCloud2WeaponSpecials Specials
+        public List<string> ListEffectName
         {
             get
             {
-                return (DarkCloud2WeaponSpecials)Attachment.Special;
-            }
-            set
-            {
-                Attachment.Special = (int)value;
+                return Attachment.ListEffectName;
             }
         }
 

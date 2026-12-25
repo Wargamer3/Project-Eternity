@@ -635,7 +635,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (Structure ActiveStructure in ListDrawnStructure)
             {
                 BoundingBox Bounds = ActiveStructure.Bounds;
-                if (GridStructures.Contains(ActiveStructure))
+                // The waterfalls are drawn after the water they fall into.
+                if (GridStructures.Contains(ActiveStructure) || TownMass.IsWaterfall(Device, ActiveStructure))
                 {
                     continue;
                 }
@@ -733,6 +734,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Ocean.Draw(Device, View, Projection, ListOceanChunk);
             }
 
+            TownMass.DrawNearWaterfalls(Device, ListDrawnStructure, View, Projection);
             WaterSpray.Draw(Device, View, Projection);
         }
 

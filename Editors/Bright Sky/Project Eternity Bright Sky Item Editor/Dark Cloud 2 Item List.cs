@@ -28,17 +28,13 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
         };
 
         private readonly DarkCloud2ItemFiles Files;
-        private readonly string MessagePath;
-        private readonly MenuMessageFile Messages;
-        private readonly MessageGlyphTable Glyphs;
+        private readonly EditedMessageFile Messages;
         private readonly List<List<DarkCloud2ItemEntry>> ListGroup;
 
         public DarkCloud2ItemList(List<string> ListLoadError)
         {
             Files = new DarkCloud2ItemFiles(ListLoadError);
-            MessagePath = BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.MenuMessageName;
-            Messages = DarkCloud2MessageFiles.Load(MessagePath, ListLoadError);
-            Glyphs = new MessageGlyphTable(ListLoadError);
+            Messages = new EditedMessageFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.MenuMessageName, ListLoadError);
             ListGroup = new List<List<DarkCloud2ItemEntry>>();
             for (int G = 0; G < ArrayGroupName.Length; ++G)
             {
@@ -65,15 +61,15 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
             if (ShownInfo.UsedType == DarkCloud2ItemInfo.UsedTypes.Attachment && ShownInfo.ItemNumber != DarkCloud2ItemTable.ItemSpectol
                 && ShownInfo.ItemNumber != DarkCloud2ItemTable.ItemMonsterDrop && ShownInfo.ListNumber < Files.ListAttachment.Count)
             {
-                return new DarkCloud2AttachmentEntry(ShownInfo, Messages, Glyphs, Files.ListAttachment[ShownInfo.ListNumber]);
+                return new DarkCloud2AttachmentEntry(ShownInfo, Messages, Files.ListAttachment[ShownInfo.ListNumber]);
             }
 
             if (ShownInfo.HasUse)
             {
-                return new DarkCloud2UsedItemEntry(ShownInfo, Messages, Glyphs);
+                return new DarkCloud2UsedItemEntry(ShownInfo, Messages);
             }
 
-            return new DarkCloud2ItemEntry(ShownInfo, Messages, Glyphs);
+            return new DarkCloud2ItemEntry(ShownInfo, Messages);
         }
 
         public int GroupCount
@@ -97,7 +93,7 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
         public void Save()
         {
             Files.Save();
-            Messages.Save(MessagePath);
+            Messages.Save();
         }
     }
 }

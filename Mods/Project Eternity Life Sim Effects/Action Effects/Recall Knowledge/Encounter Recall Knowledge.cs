@@ -115,27 +115,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     break;
             }
 
-            PlayKnowledgeMoment(Fight, User, Creature, KnowledgeCheck.SkillPath, Degree);
-        }
-
-        // What the traits and feats of the user do once it knows how well it did (Life Sim After Recall Knowledge), as what a hunter tells its allies about its prey.
-        private static void PlayKnowledgeMoment(Skirmish Fight, PlayerCharacter User, PlayerCharacter Creature, string SkillPath, StrikeDegree Degree)
-        {
-            LifeSimBattleContext BattleContext = LifeSimCharacterParams.GlobalParams.BattleContext;
-            LifeSimSpellCastContext SpellCastContext = LifeSimCharacterParams.GlobalParams.SpellCastContext;
-            ReactionTrigger CastTrigger = SpellCastContext.Trigger;
-            CheckEvent KnowledgeResult = new CheckEvent(User, CheckEvent.CheckKinds.Skill, SkillPath, Degree);
-            SpellCastContext.Trigger = new ReactionTrigger(User, null, null, null, null, KnowledgeResult, null);
-            foreach (BaseAutomaticSkill ActiveSkill in User.GetTraitSkills())
-            {
-                BattleContext.Self = User;
-                BattleContext.Opponent = Creature;
-                BattleContext.Roll = null;
-                BattleContext.Fight = Fight;
-                ActiveSkill.AddSkillEffectsToTarget(LifeSimRequirement.AfterRecallKnowledgeRequirementName);
-            }
-
-            SpellCastContext.Trigger = CastTrigger;
+            // What the traits and feats of the user do once it knows how well it did, as what a hunter tells its allies about its prey.
+            TraitMoment.PlayCheck(Fight, Creature, LifeSimRequirement.AfterRecallKnowledgeRequirementName, new CheckEvent(User, CheckEvent.CheckKinds.Skill, KnowledgeCheck.SkillPath, Degree));
         }
 
         private static bool CanStudy(Skirmish Fight, PlayerCharacter User, CharacterCapability Capability, PlayerCharacter Creature)

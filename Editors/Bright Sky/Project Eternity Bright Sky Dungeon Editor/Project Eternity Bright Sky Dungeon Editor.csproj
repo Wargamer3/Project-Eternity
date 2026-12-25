@@ -21,8 +21,8 @@
     <Compile Include="..\Shared Controls\Check Row.cs" Link="Shared Controls\Check Row.cs" />
     <Compile Include="..\Shared Controls\Choice Row.cs" Link="Shared Controls\Choice Row.cs" />
     <Compile Include="..\Shared Controls\Content File.cs" Link="Shared Controls\Content File.cs" />
-    <Compile Include="..\Shared Controls\Dark Cloud 2 Message Files.cs" Link="Shared Controls\Dark Cloud 2 Message Files.cs" />
     <Compile Include="..\Shared Controls\Disk File.cs" Link="Shared Controls\Disk File.cs" />
+    <Compile Include="..\Shared Controls\Edited Message File.cs" Link="Shared Controls\Edited Message File.cs" />
     <Compile Include="..\Shared Controls\Element Changed Event Args.cs" Link="Shared Controls\Element Changed Event Args.cs" />
     <Compile Include="..\Shared Controls\Element Column.cs" Link="Shared Controls\Element Column.cs" />
     <Compile Include="..\Shared Controls\Element List.cs" Link="Shared Controls\Element List.cs" />
@@ -49,11 +49,15 @@
     <Compile Include="..\Shared Controls\Number Row.cs" Link="Shared Controls\Number Row.cs" />
     <Compile Include="..\Shared Controls\Property Page.cs" Link="Shared Controls\Property Page.cs" />
     <Compile Include="..\Shared Controls\Property View.cs" Link="Shared Controls\Property View.cs" />
+    <Compile Include="..\Shared Controls\Sound Row.cs" Link="Shared Controls\Sound Row.cs" />
     <Compile Include="..\Shared Controls\Text Row.cs" Link="Shared Controls\Text Row.cs" />
     <Compile Include="..\Shared Controls\Texture Group Columns.cs" Link="Shared Controls\Texture Group Columns.cs" />
     <Compile Include="..\Shared Controls\Value List Row.cs" Link="Shared Controls\Value List Row.cs" />
     <Compile Include="Clown Item Number.cs" />
     <Compile Include="Clown Item Number Converter.cs" />
+    <Compile Include="Dark Cloud 2 Dialogue Editor.cs" />
+    <Compile Include="Dark Cloud 2 Dialogue Editor.Designer.cs" DependentUpon="Dark Cloud 2 Dialogue Editor.cs" />
+    <Compile Include="Dark Cloud 2 Dialogue Files.cs" />
     <Compile Include="Dark Cloud 2 Dungeon Editor.cs" />
     <Compile Include="Dark Cloud 2 Dungeon Editor.Designer.cs" DependentUpon="Dark Cloud 2 Dungeon Editor.cs" />
     <Compile Include="Dark Cloud 2 Dungeon Fields.cs" />
@@ -67,6 +71,11 @@
     <Compile Include="Dungeon Editor.Designer.cs" DependentUpon="Dungeon Editor.cs" />
     <Compile Include="Dungeon Element Source.cs" />
     <Compile Include="Dungeon Fields.cs" />
+    <Compile Include="Dialogue Group.cs" />
+    <Compile Include="Edited Story File.cs" />
+    <Compile Include="Message Entry.cs" />
+    <Compile Include="Message Group.cs" />
+    <Compile Include="Story Line Entry.cs" />
     <Compile Include="First Small Boxes.cs" />
     <Compile Include="Village Condition Entry.cs" />
     <Compile Include="Village Names.cs" />

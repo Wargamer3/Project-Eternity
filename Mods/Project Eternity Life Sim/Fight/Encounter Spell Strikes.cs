@@ -138,7 +138,42 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
 
+            NoteStrikePair();
             IsComplete = true;
+        }
+
+        // Strikes that go together against one creature count as a pair for what the feats of the spell user add to one, as a blow that stuns.
+        private void NoteStrikePair()
+        {
+            if (Group == null || ListResult.Count < 2)
+            {
+                return;
+            }
+
+            PlayerCharacter PairTarget = ListResult[0].StruckCreature;
+            int HitDamage = 0;
+            int HitCount = 0;
+            bool HasCriticalHit = false;
+            foreach (SpellStrikeResult MadeStrikeResult in ListResult)
+            {
+                if (MadeStrikeResult.StruckCreature != PairTarget)
+                {
+                    return;
+                }
+
+                if (MadeStrikeResult.Context.Roll.Hit)
+                {
+                    HitCount++;
+                    HitDamage += MadeStrikeResult.Context.Roll.DamageDealt;
+                    HasCriticalHit = HasCriticalHit || MadeStrikeResult.Context.Roll.Critical;
+                }
+            }
+
+            if (HitCount > 0)
+            {
+                Fight.ActivateStrikePairSkills(StrikingSpell.SpellUser, PairTarget, PairTarget, HitDamage, HitCount, HasCriticalHit, StrikingSpell.CastSpell.RelativePath,
+                    ListResult[0].Context.Attack);
+            }
         }
 
         // Plays the next Strike. False while it waits for the choice of its target or for the Strike to be over, and once the spell failed for lack of a creature to strike.
@@ -272,6 +307,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             PlaceFreeHand(StrikeRules, StrikeAttack);
             SpellStrike MadeStrike = new SpellStrike(SpellCastContext, StrikeRules, Group, ListCombinedHit);
+            if (ListResult.Count > 0)
+            {
+                MadeStrike.PreviousStrike = ListResult[ListResult.Count - 1].Context;
+            }
+
             StartedStrike = Fight.Strikes.StartSpellStrike(StrikingSpell.SpellUser, StrikeTarget, StrikeAttack, Natural, MadeStrike);
             if (StartedStrike == null)
             {

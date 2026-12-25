@@ -5871,7 +5871,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
             FurnitureItem Piece = Placement.Preview.AddFurniture[0];
-            FurniturePlacementEdit FurnitureDrop = new FurniturePlacementEdit(Placement.Destination, Piece);
+            WorldEdit FurnitureDrop;
+            if (Placement.IsBuildingOfItsOwn())
+            {
+                FurnitureDrop = Placement.CreateEntranceEdit(Hit.Chunk);
+            }
+            else
+            {
+                FurnitureDrop = new FurniturePlacementEdit(Placement.Destination, Piece);
+            }
+
             if (FurnitureDrop.Switch())
             {
                 History.Add(FurnitureDrop);

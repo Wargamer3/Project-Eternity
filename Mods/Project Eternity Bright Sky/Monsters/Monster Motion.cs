@@ -55,6 +55,14 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             return (Frame - _Start) / _Speed / DungeonPlayer.TicksPerSecond;
         }
 
+        /// <summary>
+        /// The key frame that many seconds into the motion at its own speed.
+        /// </summary>
+        public float GetFrame(float Seconds)
+        {
+            return _Start + Seconds * _Speed * DungeonPlayer.TicksPerSecond;
+        }
+
         public override string ToString()
         {
             return _Start + " to " + _End + " at " + _Speed;

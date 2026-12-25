@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Compile Include="Rendering\Picture File.cs" />
+    <Compile Include="Rendering\Stage Downpour.cs" />
     <Compile Include="Rendering\Stage Effect.cs" />
     <Compile Include="Rendering\Stage Finish.cs" />
     <Compile Include="Rendering\Stage Focus.cs" />
@@ -35,11 +36,14 @@
     <Compile Include="Rendering\Stage Lighting.cs" />
     <Compile Include="Rendering\Stage Material.cs" />
     <Compile Include="Rendering\Stage Model.cs" />
+    <Compile Include="Rendering\Stage Face.cs" />
+    <Compile Include="Rendering\Stage Face Part.cs" />
     <Compile Include="Rendering\Stage Model Part.cs" />
     <Compile Include="Rendering\Stage Model Vertex.cs" />
     <Compile Include="Rendering\Stage Pictures.cs" />
     <Compile Include="Rendering\Stage Place.cs" />
     <Compile Include="Rendering\Stage Posed Model.cs" />
+    <Compile Include="Rendering\Stage Rain Vertex.cs" />
     <Compile Include="Rendering\Stage Shadow Map.cs" />
     <Compile Include="Rendering\Stage Vfx Copy.cs" />
     <Compile Include="Rendering\Stage Vfx Curve.cs" />
@@ -51,6 +55,7 @@
     <Compile Include="Rendering\Stage Vfx Trail.cs" />
     <Compile Include="Rendering\Stage Vfx Vertex.cs" />
     <Compile Include="Rendering\Stage Vfx View.cs" />
+    <Compile Include="Rendering\Stage Weather.cs" />
     <Compile Include="Rendering\Stage World.cs" />
     <Compile Include="Scenes\Edited Scene Screen.cs" />
     <Compile Include="Scenes\Loading Notice.cs" />

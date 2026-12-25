@@ -201,6 +201,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
 
+                SpellCastContext.LastingSpell.AddStruckCreatures(ListReachedCreature);
                 foreach (PlayerCharacter UnchangedCreature in SpellCastContext.LastingSpell.ListUnchangedCreature)
                 {
                     ListReachedCreature.Remove(UnchangedCreature);
@@ -238,6 +239,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LaterMoves.EndFlights();
 
             IsComplete = true;
+            SpellToCast.OfferUserReactions();
         }
 
         // The creatures the spell reaches now, which only its moves and what follows it ask for. Empty for a spell without them.

@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using ProjectEternity.Core;
 using ProjectEternity.Core.Graphics;
+using ProjectEternity.Core.Scene;
 using ProjectEternity.Core.Rendering;
 using ProjectEternity.Core.ControlHelper;
 
@@ -32,7 +33,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     /// hands for another of its bag, and R the partner menu (ActionPartnerMenu, which the game opens from its main menu's list), where
     /// another character of the party takes the floor.
     /// </summary>
-    public class BrightSky2Screen : GameScreen, IMonsterBoxOwner, IStoryEventStage
+    public class BrightSky2Screen : GameScreen, IMonsterBoxOwner, IStoryEventStage, IStorySceneWorld
     {
         private const float TickSeconds = 1f / ActionCharacter.TicksPerSecond;
         private const int MaximumTicksPerUpdate = 4;
@@ -177,6 +178,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// Event 1150 of the wood: its first talk with a pumpkin monster gives the Sundrop the sprout of the last floor needs.
         /// </summary>
         private const int MonsterTalkEvent = 1150;
+
+        /// <summary>
+        /// Those a scene of the scene editor names without a pack.
+        /// </summary>
+        private const string MaxSceneName = "Max";
+        private const string MonicaSceneName = "Monica";
         private const int SundropMonsterNumber = 52;
         private const int SundropGivenFlag = 290;
 
@@ -661,7 +668,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// <summary>
         /// The dungeon's talk file (@param, then the lines): what each placed monster says to Monica in its form; the monster talking.
         /// </summary>
-        private readonly Dictionary<int, string> DicMonsterTalkByParam;
+        private StoryEventTexts MonsterTalkTexts;
         private ActionMonster TalkingMonster;
         private int FloorNumber;
         private GateSteps GateStep;
@@ -793,6 +800,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private bool IsCancelLatched;
         private readonly ActionLifeGauge BossLifeGauge;
         private readonly Dictionary<string, CharacterModel> DicWeaponModelByPath;
+        private readonly Dictionary<string, CharacterModel> DicStatusModelByPath;
         private readonly List<Vector3> ListMapMonsterPosition;
         private readonly List<bool> ListMapMonsterBlink;
         private readonly List<Vector3> ListMapCirclePosition;
@@ -858,6 +866,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The story events, the floor one of them asked for, the event box the character stands in and the pictures the scenes show.
         /// </summary>
         private StoryEventPlayer StoryEvents;
+
+        /// <summary>
+        /// A scene of the scene editor in place of one of the scripts'.
+        /// </summary>
+        private StoryScene EditedStory;
+        private const int FirstEditedNumber = 1000;
         private int PendingFloor;
 
         /// <summary>
@@ -1191,7 +1205,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LensEffects.BattleSoundBank = BattleSoundBank;
             ListFloorMonster = new List<int>();
             ListFloorMonsterParam = new List<int>();
-            DicMonsterTalkByParam = new Dictionary<int, string>();
+            MonsterTalkTexts = null;
             FloorNumber = FirstFloorNumber;
             Dungeon = GridDungeon.GetDungeon(GridDungeon.FirstDungeon);
             FloorName = string.Empty;
@@ -1230,6 +1244,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DicBuildUpTarget = new Dictionary<string, List<Weapon>>();
             ActiveMember = null;
             DicWeaponModelByPath = new Dictionary<string, CharacterModel>();
+            DicStatusModelByPath = new Dictionary<string, CharacterModel>();
             ListMapMonsterPosition = new List<Vector3>();
             ListMapMonsterBlink = new List<bool>();
             ListMapCirclePosition = new List<Vector3>();
@@ -1320,6 +1335,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
 
             ItemTable = new DarkCloud2ItemTable(ListLoadError);
+            Monsters.WeaponEffects = new WeaponEffects(ListLoadError);
             PartyGoods = new DarkCloud2PartyGoods(Bag, ItemTable, ListPartyMember, ArrayPartyCharacterPath);
             PartyGoods.RefreshWeaponCount();
 
@@ -1355,7 +1371,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Texture2D WindowSheet = BrightSky2Interface.LoadSheet(GraphicsDevice,
                 BrightSky2Content.GetTexturePath(BrightSky2Content.InterfaceTextureFolder, BrightSky2Content.WindowPicture), ListLoadError);
             MenuWindow = new MessageWindow(HudInterface, WindowSheet);
-            ItemMenu = new ActionItemMenu(GraphicsDevice, HudInterface, MenuWindow, ListLoadError);
+            ItemMenu = new ActionItemMenu(GraphicsDevice, HudInterface, MenuWindow, Monsters.WeaponEffects, ListLoadError);
             CommandWindow = new ActionCommandWindow(HudInterface, MenuWindow, ListLoadError);
             DicEventPictureByName = new Dictionary<string, Texture2D>();
             PendingFloor = NoFloor;
@@ -1372,6 +1388,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             SphedaWallMesh = GridCollisionMesh.Read(BrightSky2Content.DataPath + BrightSky2Content.SphedaCollisionPath);
             Movies = new DarkCloud2MoviePlayer(GraphicsDevice, Content, HudInterface);
             StoryEvents = new StoryEventPlayer(this, HudInterface, MenuWindow, WindowSheet, Sounds, Music, Effects, Movies);
+            EditedStory = new StoryScene(this, Music);
             StoryEvents.Fishing = new StoryEventFishing(this, StoryEvents, new DarkCloud2FishPrizes(ListLoadError));
             Monsters.EventClock = StoryEvents.Stopwatch;
             Effects.EventScene = StoryEvents.Scene;
@@ -1380,7 +1397,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             MenuMessages = new MenuMessageBank(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.MenuMessageName,
                 HudInterface.Font, false, ListLoadError);
             SynthesisMenu = new WeaponSynthesisMenu(GraphicsDevice, HudInterface, ItemMenu, CommandWindow, MenuMessages, this, ItemTable, PartyGoods, Monsters.KillCounts,
-                GetMonsterModel(BrightSky2Content.BuildUpEffectModelPath), ListLoadError);
+                Monsters.WeaponEffects, GetMonsterModel(BrightSky2Content.BuildUpEffectModelPath), ListLoadError);
             UseEffects = new ItemUseEffects(HudInterface, ItemMenu.GetSheet("menueff0"), ItemMenu.GetSheet("mt0"),
                 GetMonsterModel(BrightSky2Content.RepairEffectModelPath));
             CommandWeapon = null;
@@ -2561,10 +2578,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Dungeon.ReadMap(ListLoadError);
             LayoutName = string.Empty;
             string MonsterTalkPath = BrightSky2Content.DataPath + BrightSky2Content.GetMonsterTalkPath(Dungeon.Number);
-            if (CheckFile(MonsterTalkPath))
-            {
-                ReadMonsterTalk(System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(MonsterTalkPath)));
-            }
+            CheckFile(MonsterTalkPath);
+            MonsterTalkTexts = new StoryEventTexts(MonsterTalkPath);
 
             DungeonTables = new GridDungeonDefinition(Dungeon.Number, ListLoadError);
             FloorTask.SetFloors(Dungeon.Number, DungeonTables);
@@ -3345,6 +3360,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             LoadedModel = new CharacterModel(GraphicsDevice, Content, ModelPath);
             DicWeaponModelByPath.Add(ModelPath, LoadedModel);
             return LoadedModel;
+        }
+
+        /// <summary>
+        /// MenuItemChrLoad: the model of the weapon's status page, upright, is the item's own one rather than the one held in the hand; a weapon or a part
+        /// without it shows the latter.
+        /// </summary>
+        private CharacterModel LoadStatusModel(OwnedWeapon ShownWeapon)
+        {
+            CharacterModel StatusModel;
+            string WeaponPath = ShownWeapon.Definition.RelativePath;
+            if (DicStatusModelByPath.TryGetValue(WeaponPath, out StatusModel))
+            {
+                return StatusModel;
+            }
+
+            DarkCloud2ItemInfo Info = PartyGoods.GetWeaponInfo(ShownWeapon);
+            string ModelPath = string.Empty;
+            if (Info != null)
+            {
+                ModelPath = BrightSky2Content.GetItemModelPath(Info);
+            }
+
+            if (ModelPath == string.Empty)
+            {
+                StatusModel = LoadWeaponModel(ShownWeapon.Definition);
+            }
+            else
+            {
+                StatusModel = GetMonsterModel(ModelPath);
+            }
+
+            DicStatusModelByPath.Add(WeaponPath, StatusModel);
+            return StatusModel;
         }
 
         /// <summary>
@@ -4437,46 +4485,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
-        /// GetBuffMesIdPtr's file: each "@number" line starts the text of that number, which runs to the next one.
-        /// </summary>
-        private void ReadMonsterTalk(string Text)
-        {
-            DicMonsterTalkByParam.Clear();
-            int Param = -1;
-            System.Text.StringBuilder Lines = new System.Text.StringBuilder();
-            string[] ArrayLine = Text.Replace("\r", string.Empty).Split('\n');
-            for (int L = 0; L <= ArrayLine.Length; ++L)
-            {
-                bool IsEnd = L == ArrayLine.Length;
-                int NewParam;
-                if (IsEnd || (ArrayLine[L].StartsWith("@") && int.TryParse(ArrayLine[L].Substring(1).Trim(), out NewParam)))
-                {
-                    if (Param != -1 && !DicMonsterTalkByParam.ContainsKey(Param))
-                    {
-                        DicMonsterTalkByParam.Add(Param, Lines.ToString().TrimEnd('\n'));
-                    }
-
-                    if (IsEnd)
-                    {
-                        break;
-                    }
-
-                    int.TryParse(ArrayLine[L].Substring(1).Trim(), out Param);
-                    Lines.Clear();
-                }
-                else if (Param != -1)
-                {
-                    if (Lines.Length > 0)
-                    {
-                        Lines.Append('\n');
-                    }
-
-                    Lines.Append(ArrayLine[L]);
-                }
-            }
-        }
-
-        /// <summary>
         /// CheckEventFieldStart's monster talk (DNG_EVENT_MONSTER_TALK, d01_1.stb's program 1150): in the form, Confirm or the item button by a
         /// monster that can talk (CheckMonsterTolk) pauses the floor; they turn to each other, the monster talks (会話) and its line of the
         /// talk file shows until a button; then it stands again.
@@ -4498,8 +4506,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return true;
             }
 
-            string TalkText;
-            if (Talker == null || !DicMonsterTalkByParam.TryGetValue(Talker.LocateParam, out TalkText))
+            string TalkText = string.Empty;
+            if (Talker != null)
+            {
+                TalkText = MonsterTalkTexts.GetText(Talker.LocateParam);
+            }
+
+            if (TalkText == string.Empty)
             {
                 return false;
             }
@@ -7527,6 +7540,328 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         }
 
         /// <summary>
+        /// Shows the scene editor's scene in place of the one the program just started, when there is one: the program holds until it is over.
+        /// </summary>
+        private void StartEditedStory()
+        {
+            if (!StoryEvents.IsRunning || !StoryEvents.TakeSceneStart())
+            {
+                return;
+            }
+
+            string ScenePath = StoryScene.FindScene(StoryEvents.GetScriptName(), StoryEvents.SceneNumber);
+            if (ScenePath.Length == 0)
+            {
+                return;
+            }
+
+            string SceneWarning = EditedStory.Start(ScenePath, GraphicsDevice, Content);
+            if (SceneWarning.Length > 0)
+            {
+                ListLoadError.Add(SceneWarning);
+                return;
+            }
+
+            StoryEvents.Scene.ListEditedCharacter = EditedStory.ListLentCharacter;
+            Sounds.ClearRequests();
+        }
+
+        /// <summary>
+        /// One tick of the scene editor's scene. Once it is over, or skipped, the program goes on after its own.
+        /// </summary>
+        private void StepEditedStory()
+        {
+            StoryEventPad Pad = StoryEvents.Pad;
+            int AnswerStep = 0;
+            if (Pad.IsUpPressed)
+            {
+                AnswerStep = -1;
+            }
+            else if (Pad.IsDownPressed)
+            {
+                AnswerStep = 1;
+            }
+
+            EditedStory.Update(TickSeconds, Pad.IsConfirmPressed, AnswerStep);
+            if (EditedStory.IsFinished || Pad.IsStartPressed)
+            {
+                LeaveSceneLeader();
+                EditedStory.End();
+                StoryEvents.Scene.ListEditedCharacter = null;
+                StoryEvents.Scene.DicEditedCharacter.Clear();
+                StoryEvents.Scene.DicEditedHandle.Clear();
+                StoryEvents.PassScene();
+            }
+
+            Pad.Clear();
+        }
+
+        /// <summary>
+        /// The party goes on from where the scene leaves its leader.
+        /// </summary>
+        private void LeaveSceneLeader()
+        {
+            string LeaderName = MaxSceneName;
+            if (Player.Character.Number == ActionCharacter.CharacterMonica)
+            {
+                LeaderName = MonicaSceneName;
+            }
+
+            StoryEventCharacter SceneLeader = EditedStory.FindCharacter(LeaderName);
+            StoryEventObject ScriptLeader = StoryEvents.Scene.GetCharacter(StoryEventScene.PartyCharacter);
+            if (SceneLeader != null && ScriptLeader != null)
+            {
+                ScriptLeader.SetPosition(SceneLeader.GetPosition());
+                ScriptLeader.SetRotation(SceneLeader.GetRotation());
+            }
+        }
+
+        /// <summary>
+        /// The game's own camera, for a scene that shows none.
+        /// </summary>
+        Matrix ICinematicWorld.View
+        {
+            get
+            {
+                return Camera.View;
+            }
+        }
+
+        Matrix ICinematicWorld.Projection
+        {
+            get
+            {
+                return Camera.Projection;
+            }
+        }
+
+        float ICinematicWorld.NearPlane
+        {
+            get
+            {
+                return Camera.ActiveNearPlane;
+            }
+        }
+
+        float ICinematicWorld.FarPlane
+        {
+            get
+            {
+                return Camera.ActiveFarPlane;
+            }
+        }
+
+        CinematicWorldCharacter ICinematicWorld.GetCharacter(string CharacterName)
+        {
+            return EditedStory.LendCharacter(CharacterName);
+        }
+
+        /// <summary>
+        /// The map under an edited scene, seen by the scene's camera.
+        /// </summary>
+        void ICinematicWorld.Draw(CustomSpriteBatch g, Matrix View, Matrix Projection, List<CinematicWorldCharacter> ListLentCharacter)
+        {
+            Camera.ShowScene(View, Projection);
+            EditedStory.PlaceCharacters(ListLentCharacter);
+            RenderTarget2D OwnScreenTarget = ActiveScreenTarget;
+            ActiveScreenTarget = GetBoundTarget();
+            g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+            DrawScreen(g);
+            g.End();
+            ActiveScreenTarget = OwnScreenTarget;
+        }
+
+        /// <summary>
+        /// The target the water, the blur and the sun read the picture from: a scene that blurs or colours its stage draws it in one of its own.
+        /// </summary>
+        private RenderTarget2D GetBoundTarget()
+        {
+            RenderTargetBinding[] ArrayBinding = GraphicsDevice.GetRenderTargets();
+            if (ActiveScreenTarget == null || ArrayBinding.Length == 0)
+            {
+                return ActiveScreenTarget;
+            }
+
+            RenderTarget2D BoundTarget = ArrayBinding[0].RenderTarget as RenderTarget2D;
+            if (BoundTarget == null)
+            {
+                return ActiveScreenTarget;
+            }
+
+            return BoundTarget;
+        }
+
+        /// <summary>
+        /// The character an edited scene names by its pack, or Max or Monica in the clothes they wear, with the packs of motions named after it.
+        /// </summary>
+        StoryEventCharacter IStorySceneWorld.CreateSceneCharacter(string WorldName)
+        {
+            List<string> ListPackPath = new List<string>(WorldName.Split(new string[] { StorySceneCharacter.PackSeparator }, StringSplitOptions.None));
+            string FirstName = ListPackPath[0];
+            ListPackPath.RemoveAt(0);
+            if (FirstName == MaxSceneName)
+            {
+                return LoadEventCostume(ActionCharacter.CharacterMax, ListPackPath);
+            }
+
+            if (FirstName == MonicaSceneName)
+            {
+                return LoadEventCostume(ActionCharacter.CharacterMonica, ListPackPath);
+            }
+
+            if (!StoryEventPack.IsOnDisc(FirstName))
+            {
+                return null;
+            }
+
+            if (ListPackPath.Count > 0)
+            {
+                return LoadEventCharacterMotions(FirstName, ListPackPath[0]);
+            }
+
+            return LoadEventCharacter(FirstName);
+        }
+
+        StoryScenePart IStorySceneWorld.CreateScenePart(string WorldName)
+        {
+            if (WorldName.StartsWith(StoryScenePart.LampNameStart, StringComparison.Ordinal))
+            {
+                GridMapPointLight MapLamp = Floor.Map.GetPointLight(WorldName.Substring(StoryScenePart.LampNameStart.Length));
+                if (MapLamp == null)
+                {
+                    return null;
+                }
+
+                return new StoryScenePart(new StoryEventPointLight(MapLamp), null);
+            }
+
+            string[] ArrayName = WorldName.Substring(StoryScenePart.NameStart.Length).Split(StoryScenePart.PieceSeparator);
+            GridRoomPart RoomPart = Floor.GetRoomPart(ArrayName[0]);
+            if (RoomPart == null)
+            {
+                return null;
+            }
+
+            if (ArrayName.Length == 1)
+            {
+                return new StoryScenePart(new StoryEventPart(Floor, RoomPart), null);
+            }
+
+            GridRoomPiece RoomPiece = RoomPart.GetPiece(ArrayName[1]);
+            if (RoomPiece == null)
+            {
+                return null;
+            }
+
+            return new StoryScenePart(new StoryEventPiece(Floor, RoomPiece), RoomPart);
+        }
+
+        ActionEffect IStorySceneWorld.CreateSceneEffect(string EffectName, StoryEventObject Holder, int HandleNumber, StoryEventObject Target)
+        {
+            ActionPartyMember MaxMember = GetPartyMember(ActionCharacter.CharacterMax);
+            if (MaxMember == null)
+            {
+                return null;
+            }
+
+            int HolderNumber = -1;
+            if (Holder != null)
+            {
+                HolderNumber = AddEditedNumber(Holder);
+                StoryEvents.Scene.DicEditedHandle[HandleNumber] = Holder;
+            }
+
+            ActionEffect NewEffect = Effects.Create(EffectName, MaxMember.Character, HolderNumber, false);
+            if (NewEffect != null && Target != null)
+            {
+                NewEffect.TargetId = AddEditedNumber(Target);
+            }
+
+            return NewEffect;
+        }
+
+        /// <summary>
+        /// The number the effects know somebody of an edited scene by, past those of the scripts.
+        /// </summary>
+        private int AddEditedNumber(StoryEventObject EditedObject)
+        {
+            Dictionary<int, StoryEventObject> DicEditedCharacter = StoryEvents.Scene.DicEditedCharacter;
+            foreach (KeyValuePair<int, StoryEventObject> ActiveObject in DicEditedCharacter)
+            {
+                if (ActiveObject.Value == EditedObject)
+                {
+                    return ActiveObject.Key;
+                }
+            }
+
+            int NewNumber = FirstEditedNumber + DicEditedCharacter.Count;
+            DicEditedCharacter.Add(NewNumber, EditedObject);
+            return NewNumber;
+        }
+
+        void IStorySceneWorld.ClearSceneEffects()
+        {
+            Effects.Clear();
+        }
+
+        void IStorySceneWorld.DeleteSceneEffect(ActionEffect DeletedEffect)
+        {
+            Effects.Delete(DeletedEffect);
+        }
+
+        void IStorySceneWorld.ShowWaves(Vector3 Wave)
+        {
+            StoryEvents.Raster.Show(Wave.X, Wave.Y, Wave.Z);
+        }
+
+        void IStorySceneWorld.ShowMapPoint(string PartName, string PointName, bool IsShown)
+        {
+            Floor.ShowEvent(PartName, PointName, IsShown);
+        }
+
+        void IStorySceneWorld.SetSceneRain(bool IsFalling, StoryEventObject RainedObject)
+        {
+            int RainedNumber = StoryEventRain.NoCharacter;
+            if (RainedObject != null)
+            {
+                RainedNumber = AddEditedNumber(RainedObject);
+            }
+
+            StoryEvents.Scene.Rain.SetCharacter(RainedNumber);
+            StoryEvents.Scene.Rain.SetFalling(IsFalling, Camera.Position, Camera.Target);
+        }
+
+        void IStorySceneWorld.StepSceneRain()
+        {
+            StoryEvents.Scene.StepRain(Camera.Position, Camera.Target);
+        }
+
+        void IStorySceneWorld.ShowMonsters(bool AreShown)
+        {
+            StoryEvents.ShowMonsters(AreShown);
+        }
+
+        void IStorySceneWorld.DissolvePicture(int TickCount)
+        {
+            StartCrossfade(TickCount);
+        }
+
+        /// <summary>
+        /// The picture of the game, or the one of an edited scene, which draws the game's under its own.
+        /// </summary>
+        private void DrawView(CustomSpriteBatch g)
+        {
+            if (EditedStory.IsPlaying)
+            {
+                EditedStory.Draw(g);
+            }
+            else
+            {
+                DrawScreen(g);
+            }
+        }
+
+        /// <summary>
         /// EdEventLoop: the story event's ticks; the rest of the floor stands still but for its moving frames, its effects and its sounds.
         /// </summary>
         private void UpdateStoryEvent(GameTime gameTime)
@@ -7557,8 +7892,17 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             while (TickTimeLeft >= TickSeconds && FloorEventStep == FloorEventSteps.Story)
             {
                 TickTimeLeft -= TickSeconds;
-                ReadEventStick();
-                StoryEvents.Step();
+                if (EditedStory.IsPlaying)
+                {
+                    StepEditedStory();
+                }
+                else
+                {
+                    ReadEventStick();
+                    StoryEvents.Step();
+                    StartEditedStory();
+                }
+
                 GeoStone.Step(Sounds);
                 StepMap();
                 Music.StepFadeOut();
@@ -13543,7 +13887,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 }
             }
 
-            DrawScreen(g);
+            DrawView(g);
             if (ArrayBinding == null && CrossfadeTimeLeft <= 0f)
             {
                 return;
@@ -13624,7 +13968,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             RenderTargetBinding[] ArrayBinding = GraphicsDevice.GetRenderTargets();
             GraphicsDevice.SetRenderTarget(DissolvedTarget);
             ActiveScreenTarget = DissolvedTarget;
-            DrawScreen(g);
+            DrawView(g);
             g.End();
             GraphicsDevice.SetRenderTargets(ArrayBinding);
             GraphicsDevice.Viewport = ScreenView;
@@ -13897,6 +14241,13 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 return;
             }
 
+            if (FloorEventStep == FloorEventSteps.Story && EditedStory.IsPlaying)
+            {
+                // What the scene shows over the map is its own.
+                g.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+                return;
+            }
+
             if (FloorEventStep == FloorEventSteps.Story)
             {
                 if (ActiveTownRoom == null)
@@ -14117,23 +14468,39 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// </summary>
         private void DrawCostumeWeapons()
         {
-            StoryEventObject Leader = StoryEvents.Scene.GetArmedCostume();
-            if (Leader == null || ActiveTownRoom != null)
+            if (ActiveTownRoom != null)
             {
                 return;
             }
 
-            Floor.Lights.LightCharacter(Lighting, Leader.GetPosition(), true);
-            Vector3 LeaderAmbient = Player.GetAmbient(Lighting.Ambient);
-            if (MainWeaponModel != null && StoryEvents.Scene.IsMainWeaponShown)
+            if (EditedStory.IsPlaying)
             {
-                DrawWeapon(MainWeaponModel, Leader.GetNodeWorld(ActiveMember.Character.MainWeaponFrame), LeaderAmbient);
+                DrawHeldWeapon(MainWeaponModel, EditedStory.GetWeaponHolder(StoryScene.MainWeaponName), ActiveMember.Character.MainWeaponFrame);
+                DrawHeldWeapon(SubWeaponModel, EditedStory.GetWeaponHolder(StoryScene.SubWeaponName), ActiveMember.Character.SubWeaponFrame);
+                return;
             }
 
-            if (SubWeaponModel != null && StoryEvents.Scene.IsSubWeaponShown)
+            StoryEventObject Leader = StoryEvents.Scene.GetArmedCostume();
+            if (StoryEvents.Scene.IsMainWeaponShown)
             {
-                DrawWeapon(SubWeaponModel, Leader.GetNodeWorld(ActiveMember.Character.SubWeaponFrame), LeaderAmbient);
+                DrawHeldWeapon(MainWeaponModel, Leader, ActiveMember.Character.MainWeaponFrame);
             }
+
+            if (StoryEvents.Scene.IsSubWeaponShown)
+            {
+                DrawHeldWeapon(SubWeaponModel, Leader, ActiveMember.Character.SubWeaponFrame);
+            }
+        }
+
+        private void DrawHeldWeapon(CharacterModel WeaponModel, StoryEventObject Holder, string FrameName)
+        {
+            if (WeaponModel == null || Holder == null || !Holder.IsShown)
+            {
+                return;
+            }
+
+            Floor.Lights.LightCharacter(Lighting, Holder.GetPosition(), true);
+            DrawWeapon(WeaponModel, Holder.GetNodeWorld(FrameName), Player.GetAmbient(Lighting.Ambient));
         }
 
         /// <summary>
@@ -14236,7 +14603,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             {
                 if (!SynthesisMenu.IsWeaponHidden)
                 {
-                    LensStage.DrawWeapon(GraphicsDevice, LastGameTime, ModelEffect, LoadWeaponModel(ItemMenu.StatusWeapon.Definition));
+                    LensStage.DrawWeapon(GraphicsDevice, LastGameTime, ModelEffect, LoadStatusModel(ItemMenu.StatusWeapon));
                 }
             }
             else

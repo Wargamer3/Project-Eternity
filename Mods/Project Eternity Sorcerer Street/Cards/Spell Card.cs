@@ -25,6 +25,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public const string SpellCardType = "Spell";
+        private const string DiscardedCardRequirementName = "Sorcerer Street Discarded Card";
 
         public SpellTypes SpellType;
 
@@ -43,6 +44,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             FlavorText = BR.ReadString();
             Tags = BR.ReadString();
             Doublecast = BR.ReadBoolean();
+            IsHidden = BR.ReadBoolean();
             MagicCost = BR.ReadInt32();
             DiscardCost = BR.ReadByte();
             Rarity = (CardRarities)BR.ReadByte();
@@ -175,11 +177,64 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public override ActionPanelSorcererStreet ActivateOnMap(SorcererStreetMap Map, int ActivePlayerIndex)
         {
-            Player ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            SorcererStreetBattleParams Params = Map.SorcererStreetParams;
-            Params.GlobalSpellContext = new SpellActivationContext(ActivePlayer, this);
-            ListSpell[0].ActiveSkillFromMenu();
+            OpenSpell(Map, new SpellActivationContext(Map.ListPlayer[ActivePlayerIndex], this));
             return null;
+        }
+
+        /// <summary>
+        /// Opens the first choice of the spell: the discarded card with a Synthesis, otherwise the target.
+        /// </summary>
+        public void OpenSpell(SorcererStreetMap Map, SpellActivationContext SpellContext)
+        {
+            Map.SorcererStreetParams.GlobalSpellContext = SpellContext;
+            if (!HasSynthesis())
+            {
+                ListSpell[0].ActiveSkillFromMenu();
+                return;
+            }
+
+            List<Card> ListDiscardChoice = new List<Card>(ActionPanelSpellDiscards.GetDiscardChoices(SpellContext.SpellUser, this, new List<Card>(), null));
+            if (ListDiscardChoice.Count == 0)
+            {
+                ActionPanelSpellChoiceMessage.ShowCastFailure(Map, SpellContext.SpellUser, this, SpellContext.Source, "Not enough cards to pay the discard cost.");
+                return;
+            }
+
+            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSynthesisDiscard(Map, SpellContext, ListDiscardChoice));
+        }
+
+        /// <summary>
+        /// The second spell of the card is its version after a Synthesis.
+        /// </summary>
+        public override bool HasSynthesis()
+        {
+            return ListSpell.Count > 1;
+        }
+
+        public bool IsSynthesizedBy(SorcererStreetMap Map, SpellActivationContext SpellContext, Card DiscardedCard)
+        {
+            SpellActivationContext DiscardContext = new SpellActivationContext(SpellContext);
+            DiscardContext.ListDiscardedCard = new List<Card>() { DiscardedCard };
+            return GetSpellForDiscard(Map, DiscardContext) != ListSpell[0];
+        }
+
+        public ManualSkill GetSpellForDiscard(SorcererStreetMap Map, SpellActivationContext SpellContext)
+        {
+            if (!HasSynthesis())
+            {
+                return ListSpell[0];
+            }
+
+            Map.GlobalSorcererStreetBattleContext.SpellContext = SpellContext;
+            foreach (BaseSkillRequirement SynthesisRequirement in ListSpell[1].ListRequirement)
+            {
+                if (SynthesisRequirement.SkillRequirementName == DiscardedCardRequirementName && !SynthesisRequirement.CanActivatePassive())
+                {
+                    return ListSpell[0];
+                }
+            }
+
+            return ListSpell[1];
         }
 
         public override BoardCardReward.RewardCategories GetRewardCategory()

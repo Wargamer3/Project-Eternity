@@ -28,7 +28,56 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 AddOccupant(Floor, Drawn.ListMark[M], M, Wing);
             }
 
+            for (int R = 0; R < Floor.RoomDetails.Count; R++)
+            {
+                Floor.RoomDetails[R].Purpose = GetPurpose(R);
+            }
+
             return Floor;
+        }
+
+        // What the marks drawn in a room tell of it, those who live there first. A room without any stays plain, like the one people arrive in.
+        DungeonPurpose GetPurpose(int RoomId)
+        {
+            if (HasMark(RoomId, DungeonDrawnMark.Kinds.StairsUp))
+            {
+                return DungeonPurpose.Entrance;
+            }
+
+            if (HasMark(RoomId, DungeonDrawnMark.Kinds.Creatures))
+            {
+                return DungeonPurpose.Guard;
+            }
+
+            if (HasMark(RoomId, DungeonDrawnMark.Kinds.Captive))
+            {
+                return DungeonPurpose.Rescue;
+            }
+
+            if (HasMark(RoomId, DungeonDrawnMark.Kinds.Chest))
+            {
+                return DungeonPurpose.Treasure;
+            }
+
+            if (HasMark(RoomId, DungeonDrawnMark.Kinds.Wanderer))
+            {
+                return DungeonPurpose.Rest;
+            }
+
+            return DungeonPurpose.Entrance;
+        }
+
+        bool HasMark(int RoomId, DungeonDrawnMark.Kinds Kind)
+        {
+            foreach (DungeonDrawnMark FloorMark in Drawn.ListMark)
+            {
+                if (FloorMark.Kind == Kind && Drawn.GetRoomId(FloorMark.Cell) == RoomId)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // With its stairs and its chests, but nobody in it.

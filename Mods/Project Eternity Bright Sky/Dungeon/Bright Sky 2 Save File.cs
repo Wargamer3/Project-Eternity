@@ -12,7 +12,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
     {
         private const string DirectoryPath = "User data/Saves/Bright Sky 2";
         private const string Signature = "Bright Sky 2 Save";
-        private const int Format = 16;
+        private const int Format = 17;
         public const int FileCount = 13;
         public const int NoSlot = -1;
         private const string FileNameStart = "File ";

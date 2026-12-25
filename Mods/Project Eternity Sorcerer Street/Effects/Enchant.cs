@@ -56,6 +56,15 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             SourceDescription = BR.ReadString();
         }
 
+        public Enchant Copy()
+        {
+            Enchant NewEnchant = new Enchant(new BaseAutomaticSkill(Skill), sprIcon);
+            NewEnchant.SourcePlayer = SourcePlayer;
+            NewEnchant.SourceName = SourceName;
+            NewEnchant.SourceDescription = SourceDescription;
+            return NewEnchant;
+        }
+
         private static BaseAutomaticSkill LoadSkill(BinaryReader BR, SorcererStreetBattleParams Params)
         {
             string SkillName = BR.ReadString();
@@ -440,6 +449,32 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        /// <summary>
+        /// Enchants the creature of a land without casting a spell on it.
+        /// </summary>
+        public static void EnchantCreature(SorcererStreetMap Map, TerrainSorcererStreet Territory, Enchant NewEnchant)
+        {
+            CreatureCard EnchantedCreature = Territory.DefendingCreature;
+            int CreatureOwnerIndex = Map.ListPlayer.IndexOf(Territory.PlayerOwner);
+            EnchantedCreature.Enchant = NewEnchant;
+            Territory.Enchant = null;
+            StartEnchantLifetimes(NewEnchant, CreatureOwnerIndex);
+            SorcererStreetBattleContext Context = Map.GlobalSorcererStreetBattleContext;
+            Context.SetMapEffectTarget(Map, EnchantedCreature, CreatureOwnerIndex, Territory, EnchantedCreature, CreatureOwnerIndex);
+            ReapplyCreatureAbilities(Context, Context.SelfCreature);
+        }
+
+        /// <summary>
+        /// The new enchantment of the board replaces the one it already has.
+        /// </summary>
+        public static void EnchantWorld(SorcererStreetMap Map, SpellActivationContext SpellContext, string EnchantName, GlobalCreatureAbilities WorldAbilities, Enchant BattleEnchant)
+        {
+            int SpellUserIndex = Map.ListPlayer.IndexOf(SpellContext.SpellUser);
+            Map.ActiveWorldEnchant = new WorldEnchant(EnchantName, SpellContext.CastingCard, SpellUserIndex, WorldAbilities, BattleEnchant);
+            string EnchantMessage = "The world gained " + EnchantName + ".\n(" + SpellContext.CastingCard.Name + ")";
+            SpellContext.FollowUp.EndMessage = new ActionPanelSystemMessage(Map, SpellUserIndex, EnchantMessage, null);
+        }
+
         public static void StartEnchantLifetimes(Enchant StartedEnchant, int EnchantOwnerIndex)
         {
             foreach (BaseEffectLifetime ActiveLifetime in StartedEnchant.GetLifetimes())
@@ -561,6 +596,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
+            if (Map.ActiveWorldEnchant != null && Map.ActiveWorldEnchant.SourcePlayerIndex == EndingTurnPlayerIndex)
+            {
+                --Map.ActiveWorldEnchant.RemainingRounds;
+            }
+
             foreach (TerrainSorcererStreet EnchantedLand in GetEnchantedLands(Map))
             {
                 CountDownLifetimes(EnchantedLand.Enchant, TurnLifetime);
@@ -579,6 +619,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 {
                     --ActiveLifetime.Lifetime;
                 }
+            }
+        }
+
+        public static void EndExpiredWorldEnchant(SorcererStreetMap Map, int StartingTurnPlayerIndex)
+        {
+            if (Map.ActiveWorldEnchant != null && Map.ActiveWorldEnchant.SourcePlayerIndex == StartingTurnPlayerIndex && Map.ActiveWorldEnchant.RemainingRounds <= 0)
+            {
+                Map.ActiveWorldEnchant = null;
             }
         }
 

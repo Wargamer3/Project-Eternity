@@ -100,6 +100,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
+        // True when the capability is a free action that one of its spells grants until the end of the turn.
+        public bool IsGrantedForTurn(CharacterCapability Capability)
+        {
+            foreach (ActiveSpell OwnSpell in ListCastSpell)
+            {
+                if (OwnSpell.EndsWithTurnInProgress && OwnSpell.GrantedCapability == Capability && Capability.ActionCost == 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         // Gives a spell the character cast to a creature that comes to be affected by it, such as an ally that enters its emanation.
         public void AddAffectedCreature(ActiveSpell OwnSpell, PlayerCharacter AffectedCreature)
         {
@@ -416,6 +430,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             foreach (ActiveSpell OwnSpell in new List<ActiveSpell>(ListCastSpell))
             {
                 if (!WeaponGrip.Holds(Character, OwnSpell.NeededWeapons) && ListCastSpell.Contains(OwnSpell))
+                {
+                    End(OwnSpell);
+                }
+            }
+        }
+
+        // The character leaves its stance: what the sheet of the stance gave it ends.
+        public void EndSpellsWithStance()
+        {
+            foreach (ActiveSpell OwnSpell in new List<ActiveSpell>(ListCastSpell))
+            {
+                if (OwnSpell.LastsWithStance && ListCastSpell.Contains(OwnSpell))
                 {
                     End(OwnSpell);
                 }
@@ -1247,6 +1273,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     LifeSimSpellCastContext MomentContext = PlayNestedMoment(Fight, OwnSpell, CastingSpellContext.Target, LifeSimRequirement.SpellUserCastsSpellRequirementName,
                         CastingSpellContext);
                     MomentContext.Outcome.GiveTimedOutcome(Character, StrikeDegree.Success, Fight);
+                }
+            }
+        }
+
+        // The character tumbled past the creature or leapt over it: the spells it cast that wait for that act on the creature.
+        public void PlayPassingMoments(Skirmish Fight, PlayerCharacter PassedCreature)
+        {
+            foreach (ActiveSpell OwnSpell in new List<ActiveSpell>(ListCastSpell))
+            {
+                if (OwnSpell.ActsOnUserPassing && ListCastSpell.Contains(OwnSpell))
+                {
+                    OwnSpell.SourceCastableSpell.ApplyMoment(Fight, OwnSpell, PassedCreature, LifeSimRequirement.SpellUserPassesCreatureRequirementName, false);
                 }
             }
         }

@@ -52,7 +52,7 @@ namespace ProjectEternity.Editors.BrightSkyControls
             }
             else if (AddedProperty.PropertyType == typeof(string))
             {
-                AddRow(new TextRow(Title, PropertyPath, false, null));
+                AddRow(new TextRow(Title, PropertyPath, 0, null));
             }
             else
             {
@@ -70,12 +70,25 @@ namespace ProjectEternity.Editors.BrightSkyControls
 
         public void AddLongText(string Title, string PropertyPath)
         {
-            AddRow(new TextRow(Title, PropertyPath, true, null));
+            AddLongText(Title, PropertyPath, TextRow.UsualTextHeight);
+        }
+
+        public void AddLongText(string Title, string PropertyPath, int TextHeight)
+        {
+            AddRow(new TextRow(Title, PropertyPath, TextHeight, null));
+        }
+
+        /// <summary>
+        /// The property holds the path of a sound file, or an empty text.
+        /// </summary>
+        public void AddSound(string Title, string PropertyPath)
+        {
+            AddRow(new SoundRow(Title, PropertyPath));
         }
 
         public void AddFile(string Title, string PropertyPath, ContentFile NamedFile)
         {
-            AddRow(new TextRow(Title, PropertyPath, false, NamedFile));
+            AddRow(new TextRow(Title, PropertyPath, 0, NamedFile));
         }
 
         public void AddNumberArray(string Title, string PropertyPath, int NumberCount)

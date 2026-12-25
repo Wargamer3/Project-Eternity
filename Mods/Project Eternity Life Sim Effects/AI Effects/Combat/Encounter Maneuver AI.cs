@@ -31,7 +31,7 @@
         }
 
         /// <summary>
-        /// A maneuver that reaches a hostile target counts it as a hostile target. One the target is out of reach of leaves the preview empty.
+        /// A maneuver that reaches a hostile target counts it as a hostile target, and what it would take from it. One the target is out of reach of leaves the preview empty.
         /// The outcome stays unknown for a maneuver without a target or on a target that is not hostile: no preview value describes it.
         /// </summary>
         public static bool PreviewAIManeuver(LifeSimCharacterParams Params, EncounterManeuver Maneuver)
@@ -58,6 +58,8 @@
             {
                 Params.AIActionPreview.ExpectedHostileTargetCount = 1;
             }
+
+            Params.AIActionPreview.ExpectedWeakening += Maneuver.GetAIWeakening(Encounter.Fight, ManeuverUser, AimTarget);
 
             return true;
         }

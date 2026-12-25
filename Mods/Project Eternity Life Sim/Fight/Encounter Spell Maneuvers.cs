@@ -17,15 +17,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly List<EncounterManeuver> ListManeuver;
         private readonly List<PlayerCharacter> ListTarget;
         // How many attacks its user had made before the first maneuver, none outside its own turn.
-        private readonly int AttackCount;
+        private int AttackCount;
+        // A success of the maneuvers is a critical one.
+        private readonly bool ImprovesSuccess;
+        // The maneuvers don't count for the multiple attack penalty.
+        private readonly bool SparesPenalty;
+        // The spell that keeps the degree of each maneuver for what follows it. Null when nothing does.
+        private readonly ActiveSpell ResultSpell;
         private int Natural;
         private int NextManeuverIndex;
         private int NextTargetIndex;
         private Stages Stage;
         private StrikeContact Contact;
 
-        public EncounterSpellManeuvers(OverworldEncounter Encounter, PlayerCharacter ManeuverUser, List<EncounterManeuver> ListManeuver, List<PlayerCharacter> ListTarget, int Natural)
+        public EncounterSpellManeuvers(OverworldEncounter Encounter, PlayerCharacter ManeuverUser, List<EncounterManeuver> ListManeuver, List<PlayerCharacter> ListTarget, int Natural,
+            bool ImprovesSuccess, bool SparesPenalty, ActiveSpell ResultSpell)
         {
+            this.ImprovesSuccess = ImprovesSuccess;
+            this.SparesPenalty = SparesPenalty;
+            this.ResultSpell = ResultSpell;
             this.Encounter = Encounter;
             this.ManeuverUser = ManeuverUser;
             this.ListManeuver = new List<EncounterManeuver>(ListManeuver);
@@ -37,6 +47,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
 
             Stage = Stages.StartNext;
+        }
+
+        // The maneuvers don't have the multiple attack penalty.
+        public void IgnoreEarlierAttacks()
+        {
+            AttackCount = 0;
         }
 
         public override void PlayStages()
@@ -104,8 +120,21 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             EncounterManeuver NextManeuver = ListManeuver[NextManeuverIndex];
             PlayerCharacter NextTarget = ListTarget[NextTargetIndex];
             int PreviousActivityCount = ManeuverUser.Combat.ActivityAttackCount;
+            int PreviousStrikeCount = ManeuverUser.Combat.StrikesThisTurn;
             ManeuverUser.Combat.ActivityAttackCount = AttackCount;
+            ManeuverUser.Combat.ImprovesCheckSuccess = ImprovesSuccess;
             NextManeuver.Apply(Encounter.Fight, ManeuverUser, NextTarget, Natural);
+            ManeuverUser.Combat.ImprovesCheckSuccess = false;
+            if (SparesPenalty)
+            {
+                ManeuverUser.Combat.StrikesThisTurn = PreviousStrikeCount;
+            }
+
+            if (ResultSpell != null)
+            {
+                ResultSpell.RememberSaveDegree(NextTarget, ManeuverUser.Combat.LastCheckDegree);
+            }
+
             ManeuverUser.Combat.ActivityAttackCount = PreviousActivityCount;
             Encounter.FollowManeuverResult(ManeuverUser, NextManeuver.Motion, NextTarget);
             Natural = RandomHelper.Next(20) + 1;

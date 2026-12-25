@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Collections.Generic;
+using ProjectEternity.Editors.BrightSkyControls;
 using ProjectEternity.GameScreens.BrightSkyScreen;
 
 namespace ProjectEternity.Editors.BrightSkyItemEditor
@@ -10,15 +11,13 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
     public class DarkCloud2ShopEntry
     {
         private readonly int _Number;
-        private readonly MenuMessageFile Names;
-        private readonly MessageGlyphTable Glyphs;
+        private readonly EditedMessageFile Names;
         private readonly List<DarkCloud2ShopGood> _ListGood;
 
-        public DarkCloud2ShopEntry(int Number, MenuMessageFile Names, MessageGlyphTable Glyphs)
+        public DarkCloud2ShopEntry(int Number, EditedMessageFile Names)
         {
             _Number = Number;
             this.Names = Names;
-            this.Glyphs = Glyphs;
             _ListGood = new List<DarkCloud2ShopGood>();
         }
 
@@ -40,11 +39,11 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
         {
             get
             {
-                return Names.GetText(_Number, Glyphs);
+                return Names.GetText(_Number);
             }
             set
             {
-                Names.SetText(_Number, value, Glyphs);
+                Names.SetText(_Number, value);
             }
         }
 

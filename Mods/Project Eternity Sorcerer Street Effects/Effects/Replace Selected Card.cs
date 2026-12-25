@@ -58,7 +58,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             SpellActivationContext SpellContext = Params.AIEffectPreview.SpellContext;
-            long CardValueChange = ReplacementValueForAI - SpellBoardValue.GetCardValueForAI(SpellContext.SelectedCard);
+            long CardValueChange = ReplacementValueForAI - SpellBoardValue.GetSelectedCardValueForAI(SpellContext);
             Params.AIEffectPreview.ResourceEstimates.AddBoardGoldEstimate(SpellBoardValue.GetTargetGoldEstimateForSpellUser(SpellContext, CardValueChange));
             return true;
         }

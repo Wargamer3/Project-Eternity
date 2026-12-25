@@ -11,9 +11,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 {
     public sealed class TownTexture : IDisposable
     {
-        // Every town texture is resampled to this square size, so each can also fill one slice of the towns' texture array.
-        public const int Size = 256;
+        public const int DefaultSize = 256;
+        // Every town texture is resampled to this square size, so each can also fill one slice of the towns' texture array. A world whose far
+        // walls need finer stones sets it before its towns are read, and gives the default back when it closes.
+        public static int Size = DefaultSize;
+        // An image larger than this many times the size is halved first, because one resampling skips most of its pixels.
+        private const int LargestReduction = 4;
         private readonly List<byte[]> ListLevels;
+        private readonly int TextureSize;
         // The texture's slice in the towns' texture array. Slice 0 is the white of the surfaces without a texture.
         public readonly int Slice;
         private Texture2D Texture;
@@ -22,13 +27,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             ListLevels = new List<byte[]>();
             this.Slice = Slice;
+            TextureSize = Size;
             using MemoryStream Stream = new MemoryStream(Source.ToArray(), false);
             using Drawing.Bitmap Original = new Drawing.Bitmap(Stream);
             Drawing.Bitmap Previous = Original;
-            int W = Size;
-            int H = Size;
+            int W = TextureSize;
+            int H = TextureSize;
             try
             {
+                while (Math.Max(Previous.Width, Previous.Height) > TextureSize * LargestReduction)
+                {
+                    Drawing.Bitmap Half = new Drawing.Bitmap(Previous, Math.Max(1, Previous.Width / 2), Math.Max(1, Previous.Height / 2));
+                    if (Previous != Original)
+                    {
+                        Previous.Dispose();
+                    }
+                    Previous = Half;
+                }
                 while (true)
                 {
                     Drawing.Bitmap Level = new Drawing.Bitmap(Previous, W, H);
@@ -91,7 +106,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Texture == null || Texture.IsDisposed || Texture.GraphicsDevice != Device)
             {
                 Dispose();
-                Texture = new Texture2D(Device, Size, Size, true, SurfaceFormat.Color);
+                Texture = new Texture2D(Device, TextureSize, TextureSize, true, SurfaceFormat.Color);
                 for (int L = 0; L < ListLevels.Count; L++)
                 {
                     byte[] ArrayPixels = ListLevels[L];

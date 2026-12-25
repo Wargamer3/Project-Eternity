@@ -34,31 +34,58 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 RemoveFromPanelList(this);
                 Encounter.CompleteEncounterDecision(Decision, false);
             }
-            else if (ActiveInputManager.InputUpPressed() || ActiveInputManager.InputDownPressed())
+            else if (ActiveInputManager.InputUpPressed())
             {
-                ActionMenuCursor = 1 - ActionMenuCursor;
-                MapManager.sndSelection.Play();
+                MoveCursor(-1);
+            }
+            else if (ActiveInputManager.InputDownPressed())
+            {
+                MoveCursor(1);
             }
             else if (Owner.KeyPressed(Keys.Enter) || ActiveInputManager.InputConfirmPressed())
             {
                 RemoveFromPanelList(this);
-                Encounter.CompleteEncounterDecision(Decision, ActionMenuCursor == 0);
+                if (ActionMenuCursor < Decision.ListAcceptLabel.Count)
+                {
+                    Encounter.AcceptEncounterDecision(Decision, ActionMenuCursor);
+                }
+                else
+                {
+                    Encounter.CompleteEncounterDecision(Decision, false);
+                }
             }
+
             Owner.EndKeys();
+        }
+
+        // The ways to accept, then the one to decline.
+        private void MoveCursor(int Lines)
+        {
+            int LineCount = Decision.ListAcceptLabel.Count + 1;
+            ActionMenuCursor = (ActionMenuCursor + Lines + LineCount) % LineCount;
+            MapManager.sndSelection.Play();
         }
 
         public override void Draw(CustomSpriteBatch Batch)
         {
-            Color AcceptColor = Color.Yellow;
-            Color DeclineColor = Color.White;
-            if (ActionMenuCursor == 1)
-            {
-                AcceptColor = Color.White;
-                DeclineColor = Color.Yellow;
-            }
             TextHelper.DrawText(Batch, Decision.Prompt, new Vector2(40, 48), Color.LightGray);
-            TextHelper.DrawText(Batch, Decision.AcceptLabel, new Vector2(40, 76), AcceptColor);
-            TextHelper.DrawText(Batch, Decision.DeclineLabel, new Vector2(40, 100), DeclineColor);
+            for (int L = 0; L < Decision.ListAcceptLabel.Count; L++)
+            {
+                DrawLine(Batch, Decision.ListAcceptLabel[L], L);
+            }
+
+            DrawLine(Batch, Decision.DeclineLabel, Decision.ListAcceptLabel.Count);
+        }
+
+        private void DrawLine(CustomSpriteBatch Batch, string Label, int LineIndex)
+        {
+            Color LineColor = Color.White;
+            if (LineIndex == ActionMenuCursor)
+            {
+                LineColor = Color.Yellow;
+            }
+
+            TextHelper.DrawText(Batch, Label, new Vector2(40, 76 + LineIndex * 24), LineColor);
         }
 
         public override void DoRead(ByteReader BR)

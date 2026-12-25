@@ -42,6 +42,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Dictionary<string, SceneryModel> DicTileModelByPath;
         private Dictionary<string, Animated3DModel> DicCreatureModelByPath;
         private List<PlacedTileModel> ListPlacedTileModel;
+        private Dictionary<TerrainSorcererStreet, PlacedTileModel> DicPlacedArrowByPathSwitch;
         private SceneryModelDrawBatch TileModelBatch;
         private AlphaTestEffect TileModelEffect;
         private bool IsBoardRebuildPending;
@@ -61,6 +62,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             DicTileModelByPath = new Dictionary<string, SceneryModel>();
             DicCreatureModelByPath = new Dictionary<string, Animated3DModel>();
             ListPlacedTileModel = new List<PlacedTileModel>();
+            DicPlacedArrowByPathSwitch = new Dictionary<TerrainSorcererStreet, PlacedTileModel>();
             DicTileBorder = new Dictionary<Texture2D, Tile3DHolder>();
             ListTileBorderHolder = new List<Tile3DHolder>();
             this.Map = Map;
@@ -137,6 +139,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void CreateTileModels(SorcererStreetMap Map, LayerHolderSorcererStreet LayerManager)
         {
             ListPlacedTileModel.Clear();
+            DicPlacedArrowByPathSwitch.Clear();
 
             float TileModelScale = Map.TileSize.X / TileModelSize;
 
@@ -171,6 +174,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                         foreach (string TileModelPath in Map.TerrainHolder.GetTileModelPaths(TilesetName, Map.TerrainHolder.ListTerrainType[ActiveTerrain.TerrainTypeIndex]))
                         {
                             ListPlacedTileModel.Add(new PlacedTileModel(GetTileModel(Map, TileModelPath), World, Opacity, L));
+                        }
+
+                        if (ActiveTerrain.GetOpenDirection(Map) != UnitMapComponent.DirectionNone)
+                        {
+                            DicPlacedArrowByPathSwitch.Add(ActiveTerrain, new PlacedTileModel(GetTileModel(Map, PathSwitchTerrain.ArrowModelPath), World, Opacity, L));
                         }
                     }
                 }
@@ -1068,6 +1076,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 }
             }
 
+            foreach (KeyValuePair<TerrainSorcererStreet, PlacedTileModel> PlacedArrow in DicPlacedArrowByPathSwitch)
+            {
+                PlacedTileModel ArrowModel = PlacedArrow.Value;
+                if (Map.ShowLayerIndex == -1 || ArrowModel.LayerIndex == Map.ShowLayerIndex)
+                {
+                    Matrix ArrowRotation = Matrix.CreateRotationY(MathHelper.ToRadians(PlacedArrow.Key.GetOpenDirection(Map)));
+                    TileModelBatch.Add(ArrowModel.Model, TileModelEffect, ArrowRotation * ArrowModel.World * Map.World, ArrowModel.Opacity);
+                }
+            }
+
             TileModelBatch.Draw();
         }
 
@@ -1291,7 +1309,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     continue;
                 }
 
-                Piece.DrawBoardModel(View, PolygonEffect.Projection, SorcererStreetGltf.Board(World), IsRightOfActivePlayer(Piece, View));
+                if (DefendingTerrain.DefendingCreature.IsFatigued)
+                {
+                    Piece.DrawDarkenedBoardModel(View, PolygonEffect.Projection, SorcererStreetGltf.Board(World), IsRightOfActivePlayer(Piece, View));
+                }
+                else
+                {
+                    Piece.DrawBoardModel(View, PolygonEffect.Projection, SorcererStreetGltf.Board(World), IsRightOfActivePlayer(Piece, View));
+                }
             }
 
             g.End();

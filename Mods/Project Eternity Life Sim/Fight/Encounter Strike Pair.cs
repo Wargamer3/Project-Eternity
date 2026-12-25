@@ -78,6 +78,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         public void StartFirstContact()
         {
+            Fight.ActivateStrikePairStart(Attacker, FirstTarget, StrikePairPath);
             FirstStrike = Fight.Strikes.PreparePairedStrike(Attacker, FirstTarget, Attack, FirstNatural, FirstDieFace, Activity, FirstLethal, FirstAugmentation, ResistanceBypass);
             if (FirstStrike == null)
             {
@@ -306,17 +307,23 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             Fight.LastDamage = FirstDamage + SecondDamage;
             int HitDamage = 0;
+            int HitCount = 0;
+            bool HasCriticalHit = false;
             if (FirstHit)
             {
                 HitDamage += FirstDamage;
+                HitCount++;
+                HasCriticalHit = FirstStrike.Roll.Critical;
             }
 
             if (SecondHit)
             {
                 HitDamage += SecondDamage;
+                HitCount++;
+                HasCriticalHit |= SecondStrike.Roll.Critical;
             }
 
-            Fight.ActivateStrikePairSkills(Attacker, FirstTarget, SecondTarget, HitDamage, StrikePairPath);
+            Fight.ActivateStrikePairSkills(Attacker, FirstTarget, SecondTarget, HitDamage, HitCount, HasCriticalHit, StrikePairPath, Attack);
 
             Stage = Stages.AfterSecondContact;
             IsComplete = true;

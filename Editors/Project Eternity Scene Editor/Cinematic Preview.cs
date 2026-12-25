@@ -50,6 +50,8 @@ namespace ProjectEternity.Editors.SceneEditor
         // The answers of other scenes the player is supposed to have given before.
         private List<string> ListStoryAnswer;
         private SceneAnswer OpenAnswer;
+        // The scene played through them in its whole length.
+        private CinematicScene ShownRoute;
         // Where the free view was left, to come back to it; null until it is opened.
         private SceneCameraPose FreePose;
 
@@ -79,11 +81,25 @@ namespace ProjectEternity.Editors.SceneEditor
             }
         }
 
+        // The frame the preview is on, counted along the route it shows. The scene that plays skips the time left to press a button that goes on at once.
         public int Frame
         {
             get
             {
-                return Playback.Frame;
+                if (GameView.IsPlaying)
+                {
+                    return Playback.Frame;
+                }
+
+                SceneRoutePart PlayedPart = Playback.PlayingRoute.GetRoutePart(Playback.Frame);
+                int RouteFrame = ShownRoute.GetRouteFrame(PlayedPart.Timeline, PlayedPart.GetTimelineFrame(Playback.Frame));
+                if (RouteFrame < 0)
+                {
+                    // It plays another scene, or an answer the route doesn't go through yet.
+                    return Playback.Frame;
+                }
+
+                return RouteFrame;
             }
         }
 
@@ -152,6 +168,38 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
 
                 return Playback.ChoosingAnswer;
+            }
+        }
+
+        // The button the player has to press while the scene plays; null when there is none.
+        public SceneButtonPrompt AskedPrompt
+        {
+            get
+            {
+                if (GameView.FollowsPlay)
+                {
+                    return GameView.GetAskedPrompt();
+                }
+
+                if (GameView.IsPlaying)
+                {
+                    return null;
+                }
+
+                return Playback.AskedPrompt;
+            }
+        }
+
+        public int PromptPressCount
+        {
+            get
+            {
+                if (GameView.FollowsPlay)
+                {
+                    return GameView.GameAnswer.PromptPressCount;
+                }
+
+                return Playback.PromptPressCount;
             }
         }
 
@@ -305,6 +353,8 @@ namespace ProjectEternity.Editors.SceneEditor
 
         protected override void Initialize()
         {
+            // The stage drawn apart to be blurred or colored would come back over an erased window, and its edges around the picture would stay purple.
+            GraphicsDevice.PresentationParameters.RenderTargetUsage = RenderTargetUsage.PreserveContents;
             PreviewContent = new ContentManager(Services, Path.GetFullPath("Content"));
             PreviewBatch = new SpriteBatch(GraphicsDevice);
             g = new CustomSpriteBatch(PreviewBatch);
@@ -466,7 +516,14 @@ namespace ProjectEternity.Editors.SceneEditor
             SceneDialogue WaitingDialogue = GameView.GetWaitingDialogue();
             if (WaitingDialogue == null)
             {
-                SetShownFrame(null, 0, PlayAnswer.Frame);
+                int RouteFrame = GameView.GetRouteFrame(ShownRoute);
+                if (RouteFrame < 0)
+                {
+                    // The route doesn't go yet through the answer the game was given.
+                    RouteFrame = PlayAnswer.Frame;
+                }
+
+                SetShownFrame(null, 0, RouteFrame);
             }
             else
             {
@@ -478,9 +535,11 @@ namespace ProjectEternity.Editors.SceneEditor
 
         /// <summary>
         /// Shows the scene through these answers from the next scrub on, the open one in its whole length, as if those of other scenes had been given before.
+        /// Route: the scene played through them.
         /// </summary>
-        public void ShowAnswers(HashSet<SceneAnswer> SetShownAnswer, List<string> ListStoryAnswer, SceneAnswer OpenAnswer)
+        public void ShowAnswers(HashSet<SceneAnswer> SetShownAnswer, List<string> ListStoryAnswer, SceneAnswer OpenAnswer, CinematicScene Route)
         {
+            ShownRoute = Route;
             this.SetShownAnswer = SetShownAnswer;
             this.ListStoryAnswer = ListStoryAnswer;
             this.OpenAnswer = OpenAnswer;
@@ -491,6 +550,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 if (GameView.FollowsPlay)
                 {
                     // The frame the game plays is counted along the answer it was just given.
+                    FollowGameFrame();
                     ScrubPlayback();
                 }
             }
@@ -535,12 +595,58 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
+        /// Presses the button the scene asks for, whichever it is in the game.
+        /// </summary>
+        public void PressAskedButton()
+        {
+            if (GameView.IsPlaying)
+            {
+                GameView.PressButton();
+                return;
+            }
+
+            Playback.PressAskedButton();
+            Invalidate();
+        }
+
+        /// <summary>
         /// Shows the keys and placements changed since the scene was loaded, once a frame is scrubbed to.
         /// </summary>
         public void ReloadPlacements()
         {
             Playback.ReloadPlacements();
             GiveSceneToGame();
+        }
+
+        /// <summary>
+        /// What the open game says of the scene it is asked to show; empty when none is asked.
+        /// </summary>
+        public string GetGameStatus()
+        {
+            if (!AsksGame)
+            {
+                return string.Empty;
+            }
+
+            if (GameAnswer == null)
+            {
+                return "No game answers. Load its world and start its Remote Control.";
+            }
+
+            switch (GameAnswer.State)
+            {
+                case SceneViewAnswer.States.Refused:
+                    return "The game can't show it: " + GameAnswer.Message.ReplaceLineEndings(" ");
+
+                case SceneViewAnswer.States.GettingReady:
+                    return "The game gets ready: " + GameAnswer.Message;
+
+                case SceneViewAnswer.States.Shown:
+                    return "In the game: " + GameAnswer.Message;
+
+                default:
+                    return string.Empty;
+            }
         }
 
         /// <summary>
@@ -705,6 +811,32 @@ namespace ProjectEternity.Editors.SceneEditor
         public Quaternion GetObjectRotation(string ObjectName)
         {
             return Playback.GetObjectRotation(ObjectName);
+        }
+
+        /// <summary>
+        /// Where the keys put an object at this moment, in the space of the model holding it.
+        /// </summary>
+        public Matrix GetObjectPlace(string ObjectName)
+        {
+            return Playback.GetObjectPlace(ObjectName);
+        }
+
+        /// <summary>
+        /// The model holding an object at this moment, and the node it is held by; an empty name for an object nothing holds.
+        /// </summary>
+        public string GetHolderName(string ObjectName, out int NodeIndex)
+        {
+            return Playback.GetHolderName(ObjectName, out NodeIndex);
+        }
+
+        public Matrix GetNodeWorld(string ModelName, int NodeIndex)
+        {
+            return Playback.GetNodeWorld(ModelName, NodeIndex);
+        }
+
+        public int GetModelNodeIndex(string ModelName, string NodeName)
+        {
+            return Playback.GetModelNodeIndex(ModelName, NodeName);
         }
 
         /// <summary>

@@ -12,6 +12,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Weapon.WeaponGroups RequiredWeaponGroup;
         // Empty for a training with every weapon of the categories.
         private readonly List<string> ListWeaponTraitPath;
+        // Base weapons the training is also for, besides those with one of the traits.
+        private readonly List<string> ListBaseWeaponPath;
         // The one weapon the training is for, as one that remembers those who used it. Null for a training with every weapon described.
         private readonly Weapon OnlyWeapon;
         // The training is for the weapons this deity favors. Null for any other training.
@@ -31,6 +33,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             HasRequiredWeaponGroup = true;
             this.RequiredWeaponGroup = RequiredWeaponGroup;
+        }
+
+        public WeaponTraining(List<Weapon.WeaponCategories> ListWeaponCategory, List<string> ListWeaponTraitPath, List<string> ListBaseWeaponPath, Proficiency.ProficiencyRanks Rank)
+            : this(ListWeaponCategory, ListWeaponTraitPath, Rank)
+        {
+            this.ListBaseWeaponPath = ListBaseWeaponPath;
         }
 
         public WeaponTraining(Weapon OnlyWeapon, Proficiency.ProficiencyRanks Rank)
@@ -65,7 +73,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            if (ListWeaponTraitPath.Count == 0)
+            if (ListWeaponTraitPath.Count == 0 || (ListBaseWeaponPath != null && ListBaseWeaponPath.Contains(TrainedWeapon.GetBaseWeaponPath())))
             {
                 return true;
             }

@@ -72,12 +72,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private const int ItemWithThreePoints = 391;
 
         /// <summary>
-        /// CheckWeaponAttribute's pairs: a bit of the weapon and the bit of the part that cancel each other.
-        /// </summary>
-        private const int SpecialCount = 12;
-        private static readonly int[] ArrayOppositeSpecial = { 0x2, 0x1, 0, 0, 0, 0x40, 0x20, 0x100, 0x80, 0x400, 0x200, 0 };
-
-        /// <summary>
         /// GetStatusParam: the ten values of a weapon.
         /// </summary>
         public static int[] GetStatus(OwnedWeapon Source)
@@ -116,25 +110,6 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 int Status = DarkCloud2Attachment.StatusFirstElement + E;
                 ArrayStatus[Status] = Math.Max(0, Math.Min(ArrayStatus[Status], Definition.ArrayElementMaximum[E]));
             }
-        }
-
-        /// <summary>
-        /// CheckWeaponAttribute: the bits of both, without the pairs that cancel each other.
-        /// </summary>
-        public static int JoinSpecials(int WeaponSpecial, int PartSpecial)
-        {
-            for (int S = 0; S < SpecialCount; ++S)
-            {
-                int Bit = 1 << S;
-                int Opposite = ArrayOppositeSpecial[S];
-                if (Opposite != 0 && (WeaponSpecial & Bit) != 0 && (PartSpecial & Opposite) != 0)
-                {
-                    WeaponSpecial &= ~Bit;
-                    PartSpecial &= ~Opposite;
-                }
-            }
-
-            return WeaponSpecial | PartSpecial;
         }
 
         /// <summary>
@@ -194,7 +169,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                     Result.ArrayStatus[S] = Source.ArrayStatus[S] * Count;
                 }
 
-                Result.Special = Source.Special;
+                Result.ListEffectName.AddRange(Source.ListEffectName);
                 Result.SpectrumType = DarkCloud2Attachment.SpectrumTypes.Attachment;
                 if (Slot.ItemNumber == DarkCloud2ItemTable.ItemMonsterDrop)
                 {
@@ -221,7 +196,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// ToSpectolTrans for a weapon, or a part of the ridepod, which counts as an item: from level 5 the weapon leaves its attack, six tenths
-        /// of its other values, its special bits and a spectrum value of its level, up to 20.
+        /// of its other values, its special powers and a spectrum value of its level, up to 20.
         /// </summary>
         public static DarkCloud2Attachment SpectrumizeWeapon(OwnedWeapon Source, DarkCloud2ItemInfo Info, Random SpectrumRandom)
         {
@@ -248,7 +223,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Result.SpectrumType = DarkCloud2Attachment.SpectrumTypes.Weapon;
             Result.SpectrumValue = Math.Min(Source.Level, StrongValueLimit);
-            Result.Special = Source.Special;
+            Result.ListEffectName.AddRange(Source.ListEffectName);
             GetStatus(Source).CopyTo(Result.ArrayStatus, 0);
             for (int S = DarkCloud2Attachment.StatusEndurance; S < DarkCloud2Attachment.StatusCount; ++S)
             {
@@ -306,9 +281,9 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         /// <summary>
         /// BuildUpWeaponTrans: the weapon becomes Target at level 0 with the same share of ABS, gains a tenth of the target's attack and elements
-        /// and its special bits, and keeps its WHP, its durability and its synth points.
+        /// and its special powers, and keeps its WHP, its durability and its synth points.
         /// </summary>
-        public static void BuildUp(OwnedWeapon Source, Weapon Target)
+        public static void BuildUp(OwnedWeapon Source, Weapon Target, WeaponEffects Effects)
         {
             float AbsMaximum = WeaponGrowth.GetAbsMaximum(Source);
             float AbsRate = 0f;
@@ -327,7 +302,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             CheckLimits(Target, ArrayStatus);
             Source.ChangeDefinition(Target);
             SetStatus(Source, ArrayStatus);
-            Source.Special = JoinSpecials(Source.Special, Target.Special);
+            Source.SetEffects(Effects.JoinEffects(Source.ListEffectName, Target.ListEffectName));
             Source.Level = 0;
             Source.Abs = WeaponGrowth.GetAbsMaximum(Source) * AbsRate;
         }

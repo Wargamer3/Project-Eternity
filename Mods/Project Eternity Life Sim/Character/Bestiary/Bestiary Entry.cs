@@ -6,7 +6,7 @@ using System.Text;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    // A creature as a bestiary prints it: final defenses, Perception, saves, Athletics and strikes instead of a class, gear and
+    // A creature as a bestiary prints it: final defenses, Perception, saves, skills and strikes instead of a class, gear and
     // proficiencies. The game loads it as a character that reads these numbers; its abilities are traits such as Goblin Scuttle.
     public sealed class BestiaryEntry
     {
@@ -37,7 +37,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private int _Intelligence;
         private int _Wisdom;
         private int _Charisma;
-        private int _Athletics;
+        private List<BestiarySkill> _ListSkill;
         private List<BestiaryStrike> _ListStrike;
         private readonly List<string> ListAbilityPath;
 
@@ -54,6 +54,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _ArmorClass = 10;
             _HitPoints = 1;
             _SpeedFeet = 25;
+            _ListSkill = new List<BestiarySkill>();
             _ListStrike = new List<BestiaryStrike>();
             ListAbilityPath = new List<string>();
             _ListWeakness = new List<BestiaryWeakness>();
@@ -110,7 +111,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             _Intelligence = BR.ReadInt32();
             _Wisdom = BR.ReadInt32();
             _Charisma = BR.ReadInt32();
-            _Athletics = BR.ReadInt32();
+            int SkillCount = BR.ReadInt32();
+            _ListSkill.Clear();
+            for (int S = 0; S < SkillCount; S++)
+            {
+                _ListSkill.Add(new BestiarySkill(BR));
+            }
             int StrikeCount = BR.ReadInt32();
             _ListStrike.Clear();
             for (int S = 0; S < StrikeCount; S++)
@@ -162,7 +168,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             BW.Write(_Intelligence);
             BW.Write(_Wisdom);
             BW.Write(_Charisma);
-            BW.Write(_Athletics);
+            BW.Write(_ListSkill.Count);
+            foreach (BestiarySkill SavedSkill in _ListSkill)
+            {
+                SavedSkill.Write(BW);
+            }
             BW.Write(_ListStrike.Count);
             foreach (BestiaryStrike SavedStrike in _ListStrike)
             {
@@ -535,17 +545,16 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         [CategoryAttribute("Skills"),
-        DescriptionAttribute("The printed Athletics modifier, for maneuvers such as Grapple, Shove and Trip."),
-        DefaultValueAttribute(0)]
-        public int Athletics
+        DescriptionAttribute("The skills the stat block prints, which the creature is trained in, such as Stealth +8. With any other skill, only its attribute counts.")]
+        public List<BestiarySkill> ListSkill
         {
             get
             {
-                return _Athletics;
+                return _ListSkill;
             }
             set
             {
-                _Athletics = value;
+                _ListSkill = value;
             }
         }
 

@@ -168,11 +168,41 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 DungeonItem("Cavern Stalagmites B", "Dungeon Cavern/Cavern Stalagmites 2", 20, "Spires of dripstone.", 0.95f, 0.95f, 1.55f, PlaceRule.Floor),
                 DungeonItem("Cavern Boulders A", "Dungeon Cavern/Cavern Boulders 1", 20, "Fallen rocks.", 1.3f, 0.9f, 0.7f, PlaceRule.Floor),
                 DungeonItem("Cavern Boulders B", "Dungeon Cavern/Cavern Boulders 2", 20, "Fallen rocks.", 1.3f, 0.9f, 0.65f, PlaceRule.Floor),
-                DungeonItem("Cavern Mushrooms", "Dungeon Cavern/Cavern Mushrooms", 40, "Tall mushrooms whose gills glow.", 0.8f, 0.8f, 0.895f, PlaceRule.Floor),
+                DungeonItem("Cavern Mushrooms", "Dungeon Cavern/Cavern Mushrooms", 40, "Tall mushrooms whose gills glow.", 0.906f, 0.744f, 0.938f, PlaceRule.Floor),
                 DungeonItem("Temple Serpent", "Dungeon Temple/Temple Serpent", 420, "The feathered serpent, in carved sandstone.", 1.42f, 1.195f, 1.452f, PlaceRule.Floor),
                 DungeonItem("Temple Mask", "Dungeon Temple/Temple Mask", 420, "The face of an old god, in carved sandstone.", 1.4f, 1.134f, 1.471f, PlaceRule.Floor),
                 DungeonItem("Temple Jars", "Dungeon Temple/Temple Jars", 70, "Two clay jars with a band of glyphs.", 0.944f, 0.671f, 0.97f, PlaceRule.Floor),
                 DungeonItem("Temple Fire Bowl", "Dungeon Temple/Temple Fire Bowl", 120, "A bronze bowl of embers on a stone bracket.", 0.57f, 0.54f, 0.42f, PlaceRule.Wall),
+                DungeonItem("Crypt Ossuary", "Dungeon Crypt/Crypt Ossuary", 340, "Shelves of stone, filled with skulls.", 2.92f, 0.6f, 2.475f, PlaceRule.Floor),
+                DungeonItem("Crypt Coffin A", "Dungeon Crypt/Crypt Coffin A", 180, "A closed coffin on a bier.", 0.92f, 2.1f, 0.814f, PlaceRule.Floor),
+                DungeonItem("Crypt Coffin B", "Dungeon Crypt/Crypt Coffin B", 180, "An open coffin, with someone still in it.", 1.231f, 2.111f, 0.776f, PlaceRule.Floor),
+                DungeonItem("Crypt Noble Tomb", "Dungeon Crypt/Crypt Noble Tomb", 520, "The tomb of someone who mattered, among four candles.", 1.96f, 2.92f, 1.41f, PlaceRule.Floor),
+                DungeonItem("Crypt Bookcases", "Dungeon Crypt/Crypt Bookcases", 420, "Two tall cases of old books.", 2.78f, 0.55f, 2.8f, PlaceRule.Floor),
+                DungeonItem("Crypt Bookcase", "Dungeon Crypt/Crypt Bookcase", 220, "A tall case of old books.", 1.38f, 0.55f, 2.8f, PlaceRule.Floor),
+                DungeonItem("Crypt Reading Table", "Dungeon Crypt/Crypt Reading Table", 360, "A desk under books and scrolls, and a chair.", 2.84f, 1.44f, 1.563f, PlaceRule.Floor),
+                DungeonItem("Crypt Lectern", "Dungeon Crypt/Crypt Lectern", 160, "A lectern with a heavy book on it.", 1.198f, 0.883f, 1.312f, PlaceRule.Floor),
+                DungeonItem("Crypt Candles", "Dungeon Crypt/Crypt Candles", 80, "Candles on iron stands, and more on the floor.", 0.848f, 0.745f, 1.539f, PlaceRule.Floor),
+                DungeonItem("Crypt Cell", "Dungeon Crypt/Crypt Cell", 300, "A cell behind rusty bars, its gate open.", 2.94f, 1.399f, 2.601f, PlaceRule.Floor),
+                DungeonItem("Crypt Shackles", "Dungeon Crypt/Crypt Shackles", 60, "Chains on a wall, and whoever they held.", 1.36f, 0.959f, 1.809f, PlaceRule.Floor),
+                DungeonItem("Cavern Nest", "Dungeon Cavern/Cavern Nest", 240, "A nest of branches around five large eggs.", 2.872f, 2.816f, 0.731f, PlaceRule.Floor),
+                DungeonItem("Cavern Camp Fire", "Dungeon Cavern/Cavern Camp Fire", 120, "A pot over a fire in a ring of stones.", 1.195f, 1.225f, 1.618f, PlaceRule.Floor),
+                DungeonItem("Cavern Tent", "Dungeon Cavern/Cavern Tent", 200, "A tent of hides.", 2.3f, 2.75f, 1.75f, PlaceRule.Floor),
+                DungeonItem("Cavern Supplies", "Dungeon Cavern/Cavern Supplies", 90, "Crates, a barrel and arms, thrown together.", 1.469f, 1.128f, 1.827f, PlaceRule.Floor),
+                DungeonItem("Cavern Great Teal Crystals", "Dungeon Cavern/Cavern Great Teal Crystals", 380, "Crystals as tall as a person.", 1.418f, 1.513f, 1.861f, PlaceRule.Floor),
+                DungeonItem("Cavern Great Violet Crystals", "Dungeon Cavern/Cavern Great Violet Crystals", 380, "Crystals as tall as a person.", 1.453f, 1.374f, 1.563f, PlaceRule.Floor),
+                DungeonItem("Cavern Giant Mushrooms", "Dungeon Cavern/Cavern Giant Mushrooms", 160, "Mushrooms taller than a person.", 1.751f, 1.597f, 2.478f, PlaceRule.Floor),
+                DungeonItem("Dungeon Bones", "Dungeon Cavern/Cavern Gnawed Bones", 30, "A heap of old bones.", 1.309f, 1.282f, 0.561f, PlaceRule.Floor),
+                DungeonItem("Dungeon Cage", "Dungeon Cavern/Cavern Cage", 180, "An iron cage large enough for a person.", 1.205f, 1.226f, 2.225f, PlaceRule.Floor),
+                DungeonItem("Temple Arms Rack", "Dungeon Temple/Temple Arms Rack", 220, "Swords, spears and a shield on a wooden stand.", 1.258f, 0.844f, 2.006f, PlaceRule.Floor),
+                DungeonItem("Temple Banner", "Dungeon Temple/Temple Banner", 140, "A griffin on a banner that hangs from a pole.", 1.23f, 0.48f, 3.02f, PlaceRule.Floor),
+                DungeonItem("Temple Treasure Heap", "Dungeon Temple/Temple Treasure Heap", 900, "Coins and cups, with a sword stuck in them.", 1.315f, 1.237f, 1.144f, PlaceRule.Floor),
+                DungeonItem("Temple Relic", "Dungeon Temple/Temple Relic", 640, "A golden skull on a pillar.", 0.84f, 0.84f, 1.37f, PlaceRule.Floor),
+                DungeonItem("Temple Altar", "Dungeon Temple/Temple Altar", 480, "An altar set for an offering.", 2.88f, 1.44f, 1.338f, PlaceRule.Floor),
+                DungeonItem("Temple Idol", "Dungeon Temple/Temple Idol", 760, "A god with a beard of tentacles.", 1.48f, 1.4f, 2.9f, PlaceRule.Floor),
+                DungeonItem("Temple Pew", "Dungeon Temple/Temple Pew", 110, "A stone pew.", 2.7f, 0.62f, 0.98f, PlaceRule.Floor),
+                DungeonItem("Temple Torture Rack", "Dungeon Temple/Temple Torture Rack", 260, "A rack with rollers and spikes.", 2.76f, 1.06f, 0.94f, PlaceRule.Floor),
+                DungeonItem("Temple Iron Maiden", "Dungeon Temple/Temple Iron Maiden", 300, "An iron case with spikes inside.", 1.32f, 1.312f, 2.277f, PlaceRule.Floor),
+                DungeonItem("Temple Stocks", "Dungeon Temple/Temple Stocks", 90, "Holes for a head and two hands.", 1.349f, 0.971f, 1.456f, PlaceRule.Floor),
                 Item(CatalogPage.Miscellaneous, "Tent", 120, "A camp bed. Sleep here and the rest still counts.", 4, 0, 0, 0, 0, new Vector3(0.45f, 0.42f, 0.28f)),
                 Item(CatalogPage.Hobby, "Garden Plot", 60, "A patch of soil for herbs and vegetables.", 0, 2, 0, 0, 1, new Vector3(0.35f, 0.45f, 0.22f)),
                 Item(CatalogPage.Hobby, "Fishing Spot", 80, "A place to sit and fish.", 0, 2, 1, 0, 0, new Vector3(0.3f, 0.45f, 0.62f)),
@@ -947,6 +977,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             AnimatedLight("Hearthvale Campfire", "Hearthvale Campfire Fire");
             AnimatedLight("Temple Fire Bowl", "Hearthvale Brazier Fire");
             AnimatedLight("Dungeon Gate", "Hearthvale Brazier Fire");
+            AnimatedLight("Cavern Camp Fire", "Hearthvale Campfire Fire");
             Find("Cavern Teal Crystals").HasPointLight = true;
             Find("Cavern Violet Crystals").HasPointLight = true;
             MountAt("Tavern Deer Mount", 1.0f);
@@ -1125,6 +1156,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Dungeon Gate", DungeonStairs.ExitName, DungeonStairs.UpName, DungeonStairs.DownName, DungeonKit.ChestName);
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Crypt Tomb A", "Crypt Tomb B", "Crypt Angel", "Crypt Urn", "Temple Serpent", "Temple Mask", "Temple Jars");
             Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Cavern Stalagmites A", "Cavern Stalagmites B", "Cavern Boulders A", "Cavern Boulders B", "Cavern Mushrooms");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Crypt Ossuary", "Crypt Coffin A", "Crypt Coffin B", "Crypt Noble Tomb", "Crypt Bookcases", "Crypt Bookcase", "Crypt Reading Table", "Crypt Lectern");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Crypt Candles", "Crypt Cell", "Crypt Shackles", "Cavern Nest", "Cavern Camp Fire", "Cavern Tent", "Cavern Supplies");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Cavern Great Teal Crystals", "Cavern Great Violet Crystals", "Cavern Giant Mushrooms", "Dungeon Bones", "Dungeon Cage", "Temple Arms Rack", "Temple Banner");
+            Tag("Outdoor/Camp and dungeon, Sets/Dungeon", "Temple Treasure Heap", "Temple Relic", "Temple Altar", "Temple Idol", "Temple Pew", "Temple Torture Rack", "Temple Iron Maiden", "Temple Stocks");
             Tag("Lighting/Wall, Sets/Dungeon", "Cavern Teal Crystals", "Cavern Violet Crystals", "Temple Fire Bowl");
             Tag("Outdoor/Camp and dungeon, Sets/Modern", "Tent");
             Tag("Outdoor/Ground, Sets/Medieval Tavern", "Tavern Stone Path", "Tavern Ground Debris 1", "Tavern Ground Debris 2", "Tavern Ground Debris 3", "Tavern Ground Debris 4");

@@ -99,8 +99,13 @@ namespace ProjectEternity.Editors.BrightSkyItemEditor
 
             pnlWeapon.StartColumn(ListColumn);
             FieldGroup gbSpecial = pnlWeapon.AddGroup("Special abilities", FileLabel);
-            gbSpecial.AddFlagList(nameof(Weapon.Special), typeof(DarkCloud2WeaponSpecials));
+            gbSpecial.AddFileList(nameof(Weapon.ListEffectName), CreateEffectFile());
             return pnlWeapon;
+        }
+
+        public static ContentFile CreateEffectFile()
+        {
+            return new ContentFile(DarkCloud2FileList.WeaponEffectRootPath, BrightSky2Content.WeaponEffectsPath, WeaponEffect.FileExtension);
         }
 
         private static void AddRidepodGroup(FieldPanel pnlWeapon)

@@ -4,7 +4,8 @@ using Microsoft.Xna.Framework;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    public enum DungeonPurpose { Entrance, Guard, Treasure, Rescue, Rest, Shrine, Exit }
+    // The strongest creature of a dungeon waits in the lair, at the end of its last floor.
+    public enum DungeonPurpose { Entrance, Guard, Treasure, Rescue, Rest, Shrine, Exit, Lair }
     public sealed class DungeonRoom
     {
         public Rectangle Bounds;
@@ -44,6 +45,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         const int RoomsPerShortcut = 4;
         // From this many rooms free for it, a second one is guarded.
         const int RoomsForSecondGuard = 6;
+        // A lair is at least this large, in cells, when some room far enough is.
+        const int SmallestLair = 36;
 
         static readonly Point[] ArraySide = new Point[] { new Point(0, -1), new Point(1, 0), new Point(0, 1), new Point(-1, 0) };
 
@@ -73,7 +76,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
-                int LastRoomId = GetLastRoomId(Floor);
+                int LastRoomId = GetLastRoomId(Floor, 0);
+                if (Index == Count - 1 && GetLastRoomId(Floor, SmallestLair) >= 0)
+                {
+                    LastRoomId = GetLastRoomId(Floor, SmallestLair);
+                }
+
                 if (LastRoomId < 0)
                 {
                     continue;
@@ -86,7 +94,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
                 else
                 {
-                    Floor.RoomDetails[LastRoomId].Purpose = DungeonPurpose.Treasure;
+                    Floor.RoomDetails[LastRoomId].Purpose = DungeonPurpose.Lair;
                 }
 
                 AssignPurposes(Floor, LastRoomId);
@@ -259,8 +267,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The room whose middle is the longest walk from the entry, among the ones people can still walk through with a flight of stairs in the middle.
-        static int GetLastRoomId(DungeonFloor Floor)
+        // The room whose middle is the longest walk from the entry, among the ones this large that people can still walk through with a flight of stairs in the middle.
+        static int GetLastRoomId(DungeonFloor Floor, int SmallestArea)
         {
             int[] ArrayDistance = Distances(Floor);
             int LastRoomId = -1;
@@ -270,7 +278,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 Point Center = Floor.Rooms[R].Center;
                 int Distance = ArrayDistance[Center.Y * Floor.Width + Center.X];
                 bool IsEntry = Center.X == Floor.UpX && Center.Y == Floor.UpY;
-                if (Distance > LongestDistance && !IsEntry && IsWalkedAround(Floor, Center))
+                if (Distance > LongestDistance && !IsEntry && GetArea(Floor, R) >= SmallestArea && IsWalkedAround(Floor, Center))
                 {
                     LongestDistance = Distance;
                     LastRoomId = R;

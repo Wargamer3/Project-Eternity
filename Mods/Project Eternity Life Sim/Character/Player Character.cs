@@ -21,6 +21,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public List<PlayerCharacter.CharacterStats> ListStatChoosen;
         // An attribute flaw, such as an elf's Constitution: the attribute is lowered instead of boosted.
         public bool IsFlaw;
+        // The modifier is raised by a whole 1 after every boost, even above +4, and is then at least the lowest one.
+        public bool IsIncrease;
+        public int LowestIncreasedModifier;
     }
 
     [FirstUpdateMethods(nameof(Update), nameof(UpdateLife))]
@@ -100,6 +103,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public int CHA;
         public Dictionary<string, ProficiencyLink> DicProficiencyLevelByName;
         private readonly Dictionary<string, int> DicProficiencyItemBonus;
+        // The bonuses of its level under the rules of the world, which add to those of its items.
+        public readonly AutomaticBonuses AutomaticBonuses;
         private readonly Dictionary<string, string> DicLevelUpSelection;
         private readonly Dictionary<string, LevelUpProficiency> DicLevelUpProficiency;
         // The feats the character has taken. Its level-up choices give them, so reading the traits from nothing gives them again.
@@ -226,6 +231,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListActionMenuChoice = new ActionPanelHolderLifeSim(MapManager);
             DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
             DicProficiencyItemBonus = new Dictionary<string, int>();
+            AutomaticBonuses = new AutomaticBonuses();
             DicLevelUpSelection = new Dictionary<string, string>(StringComparer.Ordinal);
             ListPartialBoostAttribute = new List<CharacterStats>();
             DicLevelUpProficiency = new Dictionary<string, LevelUpProficiency>(StringComparer.Ordinal);
@@ -326,6 +332,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             ListActionMenuChoice = new ActionPanelHolderLifeSim(MapManager);
             DicProficiencyLevelByName = new Dictionary<string, ProficiencyLink>();
             DicProficiencyItemBonus = new Dictionary<string, int>();
+            AutomaticBonuses = new AutomaticBonuses();
             DicLevelUpSelection = new Dictionary<string, string>(StringComparer.Ordinal);
             ListPartialBoostAttribute = new List<CharacterStats>();
             DicLevelUpProficiency = new Dictionary<string, LevelUpProficiency>(StringComparer.Ordinal);
@@ -671,7 +678,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.WriteCombatScores();
         }
 
-        // A bestiary creature takes its printed attributes, Hit Points and combat scores; what its traits unlock, such as an action, and their passive bonuses still apply on top.
+        // A bestiary creature takes its printed attributes, Hit Points, skills and combat scores; what its traits unlock, such as an action, and their passive bonuses still apply on top.
         void UpdateCreatureStats()
         {
             BestiaryEntry Creature = Combat.Creature;
@@ -683,6 +690,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             WIS = Creature.Wisdom;
             CHA = Creature.Charisma;
             ApplyTraitUnlockables();
+            foreach (BestiarySkill PrintedSkill in Creature.ListSkill)
+            {
+                DicProficiencyLevelByName[PrintedSkill.SkillPath] = new ProficiencyLink(PrintedSkill);
+            }
+
             RefreshPassiveBonuses();
             MaxHP = Creature.HitPoints - Combat.DrainedHitPoints;
             ComputeProficiencyScores();
@@ -854,6 +866,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 MasterStatistics.ClearMasterStatistics();
                 ListNaturalAttack.Clear();
                 ExtraHitPointsPerLevel = 0;
+                AutomaticBonuses.Clear();
                 DicTraitProficiencyByName.Clear();
                 DicTrainingSourceCountByPath.Clear();
                 DicReplaceableTrainingCountByPath.Clear();
@@ -862,6 +875,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ActiveUnlockable.Init(SharedMapContex, ListTraitStatBoost, DicTraitProficiencyByName);
                     ActiveUnlockable.CheckUnlocks();
                 }
+
+                GiveLevelGains();
 
                 foreach (Trait OwnedTrait in GetOwnedTraits())
                 {
@@ -949,6 +964,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 }
             }
             while (TraitUnlockGranted);
+        }
+
+        // What the rules of the world give at the level of the character. A bestiary creature keeps its printed numbers, and what serves a master follows it.
+        private void GiveLevelGains()
+        {
+            if (Combat.Creature != null || Combat.Owner != null)
+            {
+                return;
+            }
+
+            foreach (LevelGain ActiveGain in LifeSimCharacterParams.Rules.ListLevelGain)
+            {
+                if (Level >= ActiveGain.Level)
+                {
+                    ActiveGain.Gain.Init(SharedMapContex, ListTraitStatBoost, DicTraitProficiencyByName);
+                    ActiveGain.Gain.Unlock();
+                }
+            }
         }
 
         // A proficiency rank given by an unlockable, counted so a training that duplicates another source can be replaced.
@@ -1336,6 +1369,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     continue;
                 }
 
+                if (ActiveStatBoost.IsIncrease)
+                {
+                    continue;
+                }
+
                 foreach (CharacterStats ActiveStat in ActiveStatBoost.ArrayStatToChoose)
                 {
                     if (ActiveStatBoost.IsFlaw)
@@ -1348,6 +1386,28 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     }
                 }
             }
+
+            foreach (StatsToAsign ActiveStatIncrease in ListStatBoost)
+            {
+                if (!ActiveStatIncrease.IsIncrease)
+                {
+                    continue;
+                }
+
+                foreach (CharacterStats ActiveStat in ActiveStatIncrease.ArrayStatToChoose)
+                {
+                    ApplyStatIncrease(ActiveStat, ActiveStatIncrease.LowestIncreasedModifier);
+                }
+            }
+        }
+
+        private void ApplyStatIncrease(CharacterStats Attribute, int LowestModifier)
+        {
+            int IncreasedModifier = Math.Max(GetAttributeModifier(Attribute) + 1, LowestModifier);
+            while (GetAttributeModifier(Attribute) < IncreasedModifier)
+            {
+                RaiseStat(Attribute);
+            }
         }
 
         // A boost raises an attribute modifier by one. From +4, each boost is partial and two of them raise it by one.
@@ -1359,6 +1419,11 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            RaiseStat(Attribute);
+        }
+
+        private void RaiseStat(CharacterStats Attribute)
+        {
             switch (Attribute)
             {
                 case CharacterStats.STR:
@@ -1553,6 +1618,14 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Combat.TemporaryStrideSupport = false;
             Combat.InitiativeStanceChoice = false;
             Combat.StartTurnStanceChoice = false;
+            Combat.DeniesAdvantage = false;
+            Combat.ListInitiativeSkill.Clear();
+            Combat.FlanksFromAnySide = false;
+            Combat.FeintsWithThrownWeapons = false;
+            Combat.DisarmsWithThievery = false;
+            Combat.ListOpeningConditionName.Clear();
+            Combat.ThrownRangeBonusFeet = 0;
+            Combat.ThrownIncrementPenalty = PracticeMath.IncrementPenalty;
             Combat.AthleticsManeuverSizeLimit = 1;
             Combat.FirstStrikeFortuneFloor = 0;
             Combat.MovementReactionArmor = 0;
@@ -2097,6 +2170,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Body.Combat.DexCap = Combat.DexCap;
             Body.Combat.ItemArmor = Combat.ItemArmor;
             Body.Combat.ArmorProficiency = Combat.ArmorProficiency;
+            Body.AutomaticBonuses.CopyFrom(AutomaticBonuses);
             Body.DicProficiencyLevelByName = DicProficiencyLevelByName;
             Body.Ancestry = Ancestry;
             Body.Class = Class;

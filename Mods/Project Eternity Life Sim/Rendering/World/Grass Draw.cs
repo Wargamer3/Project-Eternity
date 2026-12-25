@@ -899,6 +899,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                         return true;
                     }
                 }
+
+                // Nothing grows on the steps of a dungeon's entrance.
+                foreach (FurnitureItem NearbyFurniture in ActiveGroup.Furniture)
+                {
+                    if (NearbyFurniture.Interaction == "Dungeon Gate" && NearbyFurniture.FootprintContains(X - ActiveGroup.Shift.X, Z - ActiveGroup.Shift.Y))
+                    {
+                        return true;
+                    }
+                }
             }
 
             return false;

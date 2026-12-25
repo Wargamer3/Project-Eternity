@@ -987,14 +987,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             }
         }
 
-        // The spell user remembers the creature, and is hidden from it when its check diverted its attention.
-        public void NoteCheckedCreature(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree, Skirmish Fight)
+        // The spell user remembers the creature its spell affected, whatever the degree of the check, the save or the attack.
+        public void RememberCreature(PlayerCharacter SpellUser, PlayerCharacter Creature)
         {
             foreach (SpellCreatureMemory CreatureMemory in ListCreatureMemory)
             {
                 CreatureMemory.Remember(SpellUser, Creature);
             }
+        }
 
+        // The spell user remembers the creature, and is hidden from it when its check diverted its attention.
+        public void NoteCheckedCreature(PlayerCharacter SpellUser, PlayerCharacter Creature, StrikeDegree Degree, Skirmish Fight)
+        {
+            RememberCreature(SpellUser, Creature);
             if (HidesUserWhen.Length > 0 && FightRoll.ConditionMatches(HidesUserWhen, Degree))
             {
                 Fight.Awareness.NoteDiversion(Creature, SpellUser);
@@ -1420,14 +1425,19 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     GainedCondition.Name = ActiveIncrease.ConditionName;
                     GainedCondition.Value = Math.Min(ActiveIncrease.Maximum, ActiveIncrease.Increase);
                     Creature.Combat.TakeCondition(GainedCondition, SpellUser);
+                    HeldCondition = Creature.Combat.FindCondition(ActiveIncrease.ConditionName);
                 }
                 else
                 {
                     HeldCondition.Value = Math.Min(ActiveIncrease.Maximum, HeldCondition.Value + ActiveIncrease.Increase);
                 }
 
-                Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText("'s ").AddCondition(ActiveIncrease.ConditionName.ToLowerInvariant()).AddText(" rises to ")
-                    .AddNumber(Creature.Combat.FindCondition(ActiveIncrease.ConditionName).Value).AddText("."));
+                // A creature immune to the condition doesn't gain it.
+                if (HeldCondition != null)
+                {
+                    Fight.ReportOutcome(new CombatLogLine().AddCombatant(Creature).AddText("'s ").AddCondition(ActiveIncrease.ConditionName.ToLowerInvariant()).AddText(" rises to ")
+                        .AddNumber(HeldCondition.Value).AddText("."));
+                }
             }
         }
 

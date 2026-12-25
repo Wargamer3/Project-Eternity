@@ -7,21 +7,28 @@ using ProjectEternity.Core.Item;
 
 namespace ProjectEternity.GameScreens.LifeSimScreen
 {
-    /// <summary>A yes or no question put to a character during a fight, with its answer once it is given.</summary>
+    /// <summary>
+    /// A question put to a character during a fight, with its answer once it is given: it accepts or declines. There can be several ways to accept, as the options of an action.
+    /// </summary>
     public sealed class EncounterDecision
     {
         public readonly PlayerCharacter Character;
         public readonly string Prompt;
+        // The first way to accept.
         public readonly string AcceptLabel;
+        public readonly List<string> ListAcceptLabel;
         public readonly string DeclineLabel;
         public bool Answered;
         public bool Accepted;
+        // Which way to accept was chosen.
+        public int AcceptedIndex;
 
-        public EncounterDecision(PlayerCharacter Character, string Prompt, string AcceptLabel, string DeclineLabel)
+        public EncounterDecision(PlayerCharacter Character, string Prompt, List<string> ListAcceptLabel, string DeclineLabel)
         {
             this.Character = Character;
             this.Prompt = Prompt;
-            this.AcceptLabel = AcceptLabel;
+            this.ListAcceptLabel = ListAcceptLabel;
+            AcceptLabel = ListAcceptLabel[0];
             this.DeclineLabel = DeclineLabel;
         }
 
@@ -52,6 +59,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     {
         private enum DisplacementModes { WithinReach, StraightPush, DirectedPush, ForcedPush, ChosenPush }
 
+        // How many ways to each side, up to a quarter turn, the AI looks at to aim a push.
+        private const int AIPushTurns = 4;
+
         private sealed class DisplacementChoice
         {
             public readonly PlayerCharacter Chooser;
@@ -63,14 +73,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             public readonly CombatPushRule PushRule;
             public readonly DisplacementModes Mode;
             public readonly bool AllowsThroughChooser;
-            public readonly CombatPushConfirmation Confirmation;
-
-            public DisplacementChoice(PlayerCharacter Chooser, PlayerCharacter MovedCharacter, CombatPushConfirmation Confirmation)
-            {
-                this.Chooser = Chooser;
-                this.MovedCharacter = MovedCharacter;
-                this.Confirmation = Confirmation;
-            }
 
             public DisplacementChoice(PlayerCharacter Chooser, PlayerCharacter MovedCharacter, float Distance, float Reach,
                 Vector3 PushDirection, float PushStep, CombatPushRule PushRule, DisplacementModes Mode, bool AllowsThroughChooser = false)
@@ -1379,7 +1381,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         {
             foreach (CharacterCapability OwnedCapability in GetCapabilitiesInEncounter(Character))
             {
-                if (Character.Combat.IsOfferedForFree(OwnedCapability) && CanActivateCapability(Character, OwnedCapability))
+                bool IsFree = Character.Combat.IsOfferedForFree(OwnedCapability) || Character.ActiveSpells.IsGrantedForTurn(OwnedCapability);
+                if (IsFree && CanActivateCapability(Character, OwnedCapability))
                 {
                     return true;
                 }
@@ -1517,42 +1520,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             OfferCombatPush(Character, Target, Steps, StepDistance, false, null, DisplacementModes.ForcedPush);
         }
 
-        public void OfferCombatPushConfirmation(PlayerCharacter Character, PlayerCharacter Target, CombatPushConfirmation Confirmation)
-        {
-            if (GetManualUser(Character) == null)
-            {
-                Confirmation.Confirm(this, Character, Target, RandomHelper.Next(20) + 1);
-            }
-            else
-            {
-                PendingDisplacement = new DisplacementChoice(Character, Target, Confirmation);
-            }
-        }
-
-        internal string GetCombatPushPrompt()
-        {
-            if (PendingDisplacement != null && PendingDisplacement.Confirmation != null)
-            {
-                return PendingDisplacement.Confirmation.Prompt;
-            }
-            return null;
-        }
-
-        internal void ConfirmCombatPush(PlayerCharacter Character, int Natural)
-        {
-            DisplacementChoice Choice = PendingDisplacement;
-            if (Choice == null || Choice.Chooser != Character || Choice.Confirmation == null)
-            {
-                return;
-            }
-
-            ClearDisplacementChoice();
-            if (Character.CurrentHP > 0 && Choice.MovedCharacter.CurrentHP > 0 && Fight.Bodies.Contains(Choice.MovedCharacter))
-            {
-                Choice.Confirmation.Confirm(this, Character, Choice.MovedCharacter, Natural);
-            }
-        }
-
         // A spell or an effect moves the creature in steps of 5 feet along the direction. A player taking the turn chooses how far, up to the steps,
         // when ChooseDistance is set and no other displacement waits for a choice; otherwise the creature moves the whole distance.
         public void ForceCombatantMovement(PlayerCharacter Character, PlayerCharacter Target, Vector3 Direction, int Steps, bool ChooseDistance, CombatPushRule PushRule)
@@ -1595,7 +1562,50 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return;
             }
 
+            if (Mode == DisplacementModes.DirectedPush)
+            {
+                Direction = GetAIPushDirection(Target, Steps, StepDistance, Direction);
+            }
+
             StartForcedMovement(new ForcedPush(Character, Target, Steps, Direction, PushRule, Mode == DisplacementModes.StraightPush));
+        }
+
+        // How many steps the AI could push the creature where it would aim it. 0 when it is blocked on every side.
+        public int GetAIPushSteps(PlayerCharacter Pusher, PlayerCharacter Target, int Steps, float StepDistance)
+        {
+            Vector3 Direction = CombatFrame.PositionSeenBy(Pusher, Target) - Pusher.Position;
+            Direction.Z = 0f;
+            if (Direction.LengthSquared() < .001f)
+            {
+                return 0;
+            }
+
+            Direction.Normalize();
+            Vector3 Landing;
+            return PlanCombatPush(Target, Steps, StepDistance, GetAIPushDirection(Target, Steps, StepDistance, Direction), out Landing).MovedSteps;
+        }
+
+        // Where the AI aims a push it can aim, as a throw: straight away from it, or else the way to one side that takes the creature the farthest.
+        private Vector3 GetAIPushDirection(PlayerCharacter Target, int Steps, float StepDistance, Vector3 StraightDirection)
+        {
+            Vector3 BestDirection = StraightDirection;
+            Vector3 Landing;
+            int MostSteps = PlanCombatPush(Target, Steps, StepDistance, StraightDirection, out Landing).MovedSteps;
+            for (int T = 1; T <= AIPushTurns && MostSteps < Steps; T++)
+            {
+                for (int S = -1; S <= 1; S += 2)
+                {
+                    Vector3 TurnedDirection = Vector3.Transform(StraightDirection, Matrix.CreateRotationZ(S * T * MathHelper.PiOver2 / AIPushTurns));
+                    int TurnedSteps = PlanCombatPush(Target, Steps, StepDistance, TurnedDirection, out Landing).MovedSteps;
+                    if (TurnedSteps > MostSteps)
+                    {
+                        MostSteps = TurnedSteps;
+                        BestDirection = TurnedDirection;
+                    }
+                }
+            }
+
+            return BestDirection;
         }
 
         private void StartForcedMovement(ForcedMovement Movement)
@@ -1642,7 +1652,20 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         private CombatPushResult ApplyCombatPush(PlayerCharacter Target, int Steps, float StepDistance, Vector3 Direction)
         {
-            Vector3 Landing = Target.Position;
+            Vector3 Landing;
+            CombatPushResult Result = PlanCombatPush(Target, Steps, StepDistance, Direction, out Landing);
+            if (Result.MovedSteps > 0)
+            {
+                MoveDisplacedCombatant(Target, Landing);
+            }
+
+            return Result;
+        }
+
+        // How far the creature would go, and what would stop it.
+        private CombatPushResult PlanCombatPush(PlayerCharacter Target, int Steps, float StepDistance, Vector3 Direction, out Vector3 Landing)
+        {
+            Landing = Target.Position;
             PlayerCharacter BlockingCombatant = null;
             bool HitSolid = false;
             int MovedSteps = 0;
@@ -1686,10 +1709,6 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 MovedSteps++;
             }
 
-            if (MovedSteps > 0)
-            {
-                MoveDisplacedCombatant(Target, Landing);
-            }
             return new CombatPushResult(Target, Steps, MovedSteps, BlockingCombatant, HitSolid);
         }
 
@@ -1843,7 +1862,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         internal bool UseCombatDisplacement(Vector3 ChosenDestination, MapInfo DestinationFrame)
         {
             DisplacementChoice Choice = PendingDisplacement;
-            if (Choice == null || Choice.Confirmation != null || Choice.Chooser.CurrentHP <= 0 || Choice.MovedCharacter.CurrentHP <= 0)
+            if (Choice == null || Choice.Chooser.CurrentHP <= 0 || Choice.MovedCharacter.CurrentHP <= 0)
             {
                 return false;
             }
@@ -2279,7 +2298,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public EncounterDecision AskEncounterDecision(PlayerCharacter Character, string Prompt, string AcceptLabel, string DeclineLabel)
         {
-            EncounterDecision Decision = new EncounterDecision(Character, Prompt, AcceptLabel, DeclineLabel);
+            List<string> ListAcceptLabel = new List<string>();
+            ListAcceptLabel.Add(AcceptLabel);
+            return AskEncounterDecision(Character, Prompt, ListAcceptLabel, DeclineLabel);
+        }
+
+        // The same with several ways to accept, of which a character without a player takes the first.
+        public EncounterDecision AskEncounterDecision(PlayerCharacter Character, string Prompt, List<string> ListAcceptLabel, string DeclineLabel)
+        {
+            EncounterDecision Decision = new EncounterDecision(Character, Prompt, ListAcceptLabel, DeclineLabel);
             if (Ended || Character.CurrentHP <= 0)
             {
                 Decision.Answer(false);
@@ -2341,6 +2368,12 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
                 Choice.Answer(ChosenTarget);
             }
+        }
+
+        public void AcceptEncounterDecision(EncounterDecision Decision, int AcceptedIndex)
+        {
+            Decision.AcceptedIndex = AcceptedIndex;
+            CompleteEncounterDecision(Decision, true);
         }
 
         internal void CompleteEncounterDecision(EncounterDecision Decision, bool Accept)
@@ -2941,6 +2974,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public void WatchMovement(PlayerCharacter Mover, bool ProvokesReactions, bool IsStride, bool IsLeap, PlayerCharacter IgnoredReactor, out EncounterWatcherReactions OpeningReactions)
         {
             Mover.Combat.TookMoveAction = true;
+            Mover.Combat.NotePlainMove(IsStride, IsLeap);
             Mover.Combat.MoveActionsStarted++;
             Mover.Combat.MovesCarefully = !ProvokesReactions && !IsStride && !IsLeap;
             DicMovementReactionByMover.Remove(Mover);
@@ -4480,7 +4514,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         /// <summary>
-        /// Enters a stance through another capability, such as Qi Center: that capability pays its own cost and a stance cast as a focus spell spends no Focus Point.
+        /// Enters a stance through another capability: that capability pays its own cost and a stance cast as a focus spell spends no Focus Point.
         /// </summary>
         public bool UseStanceWithoutFocusPoint(PlayerCharacter Character, CharacterCapability PayingCapability, CharacterCapability StanceCapability)
         {

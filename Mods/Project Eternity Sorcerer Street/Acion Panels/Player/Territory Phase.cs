@@ -40,15 +40,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ChoiceHelpWrap = new TextWrapCache();
 
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
-            this.AllTerritory = AllTerritory || ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands;
+            this.AllTerritory = AllTerritory || Map.HasFatigueRule || ActivePlayer.GetCurrentAbilities(SorcererStreetBattleContext.EffectActivationPhases.Enchant).AllowTerrainCommands;
             PlayerAIParameter = ActivePlayer.Inventory.Character.Character.PlayerCharacterAIParameter;
             ActiveTerrain = Map.GetTerrain(ActivePlayer.GamePiece.Position);
         }
 
-        public static void OpenForAllTerritories(SorcererStreetMap Map, int ActivePlayerIndex)
+        /// <summary>
+        /// The player stops on a fort or a castle.
+        /// </summary>
+        public static void EndFatigueAndOpenAllTerritories(SorcererStreetMap Map, int ActivePlayerIndex)
         {
+            Map.EndCreaturesFatigue(Map.ListPlayer[ActivePlayerIndex]);
+            string StopMessage = "All lands may be selected for territory commands.";
+            if (Map.HasFatigueRule)
+            {
+                StopMessage = "Your creatures are no longer fatigued.";
+            }
+
             Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelTerritoryMenuPhase(Map, ActivePlayerIndex, true));
-            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, ActivePlayerIndex, "All lands may be selected for territory commands.", null));
+            Map.ListActionMenuChoice.AddToPanelListAndSelect(new ActionPanelSystemMessage(Map, ActivePlayerIndex, StopMessage, null));
         }
 
         public override void OnSelect()

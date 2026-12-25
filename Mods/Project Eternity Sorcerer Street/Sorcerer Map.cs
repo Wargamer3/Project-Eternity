@@ -39,6 +39,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public const string OnSummonedRequirementName = "Sorcerer Street On Summoned";
         public const string OnLandCommandRequirementName = "Sorcerer Street On Land Command";
         public const string OnDiceRolledRequirementName = "Sorcerer Street On Dice Rolled";
+        public const string OnEnchantedRequirementName = "Sorcerer Street On Enchanted";
         public const string EventTypePlayerActionDone = "Player Action Done";
         public const string EventTypeMatchOver = "Match Over";
         public const int TurnStartOutput = 0;
@@ -153,6 +154,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public BoardCardReward CardReward;
         private readonly SceneLighting BoardModelLighting;
         public List<Checkpoints> ListCheckpoint;
+        public bool HasCastle;
+        public bool HasPathSwitch;
+        public PathSwitches PathSwitches;
+        public string NeutralMorphElement;//Land made by a neutral creature on a Morph land.
         public List<TerrainSorcererStreet> ListSummonedCreature;
         public Dictionary<CreatureCard.ElementalAffinity, byte> DicCreatureCountByElementType;
         public int TotalCreaturesDestroyed;
@@ -224,6 +229,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         public readonly List<BoardMutator> ListActiveMutator;
+        public int NormalDiceCount;//Dice rolled by a player without an effect on the dice.
+        public bool HasFatigueRule;//Placed and commanded creatures become fatigued, and the lands of the others can all be commanded.
+        public WorldEnchant ActiveWorldEnchant;
         private readonly List<SpellCreatureResult> ListPendingCreatureHPChange;
 
         public TerritoryAbilitySource PendingTerritoryAbility;
@@ -263,6 +271,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             LowestDieRoll = 1;
             HighestDieRoll = 6;
+            NormalDiceCount = 1;
             CardSeries = string.Empty;
             Lighting = new BoardLighting();
             CardReward = new BoardCardReward();
@@ -294,6 +303,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MapEnvironment = new EnvironmentManagerSorcererStreet(this);
             Params.ActiveParser = new SorcererStreetFormulaParser(Params);
             ListCheckpoint = new List<Checkpoints>();
+            PathSwitches = new PathSwitches();
+            NeutralMorphElement = TerrainSorcererStreet.NeutralElement;
             ListSummonedCreature = new List<TerrainSorcererStreet>();
             DicCreatureCountByElementType = new Dictionary<CreatureCard.ElementalAffinity, byte>();
             DicCreatureCountByElementType.Add(ElementalAffinity.Air, 0);
@@ -549,6 +560,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 ListCheckpoint.Add(NewCheckpoint);
             }
+        }
+
+        public int GetLapStopCount()
+        {
+            if (HasCastle)
+            {
+                return ListCheckpoint.Count + 1;
+            }
+
+            return ListCheckpoint.Count;
         }
 
         protected override void LoadMapInterface()
@@ -903,6 +924,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ActivePlayerIndex = 0;
             GameTurn++;
             SpeakNewRound = true;
+            PathSwitches.StartRound();
 
             UpdateMapEvent(EventTypeTurn, 0);
         }
@@ -919,7 +941,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public GlobalCreatureAbilities GetGlobalCreatureAbilities()
         {
-            return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature);
+            return GlobalCreatureAbilities.GetAllActiveGlobalAbilities(ListSummonedCreature, ActiveWorldEnchant);
         }
 
         public bool UpdateMapEventUntilPanelOpens(string EventType, List<int> ListOutputIndex)
@@ -1083,6 +1105,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
             if (ActiveTerrain.DefendingCreature == SummonedCreature)
             {
+                if (ActivateSummonEffects)
+                {
+                    FatigueActingCreature(SummonedCreature);
+                }
+
                 foreach (BoardMutator ActiveMutator in ListActiveMutator)
                 {
                     ActiveMutator.OnCreatureSummoned(ActiveTerrain);
@@ -2609,6 +2636,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public override void SetMutators(List<Mutator> ListMutator)
         {
             ListActiveMutator.Clear();
+            HasFatigueRule = false;
+            NormalDiceCount = 1;
+            NeutralMorphElement = TerrainSorcererStreet.NeutralElement;
             foreach (SorcererStreetMutator SelectedMutator in ListMutator)
             {
                 SelectedMutator.AddToMap(this);
@@ -2927,6 +2957,42 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             {
                 Context.SkillActivation.ActivateCreatureEnchant(LandCreature.Enchant, OnLandCommandRequirementName, false);
             }
+
+            FatigueActingCreature(LandCreature);
+        }
+
+        /// <summary>
+        /// The creature was placed, was used for a territory command or used its territory ability.
+        /// </summary>
+        public void FatigueActingCreature(CreatureCard ActingCreature)
+        {
+            if (HasFatigueRule)
+            {
+                ActingCreature.BecomeFatigued();
+            }
+        }
+
+        public void EndCreaturesFatigue(Player CreatureOwner)
+        {
+            foreach (TerrainSorcererStreet OwnedTerritory in CreatureOwner.ListSummonedCreature)
+            {
+                OwnedTerritory.DefendingCreature.IsFatigued = false;
+            }
+        }
+
+        /// <summary>
+        /// A single enchantment spell just enchanted the creature of the land.
+        /// </summary>
+        public void ActivateCreatureEnchanted(TerrainSorcererStreet Territory)
+        {
+            SorcererStreetBattleContext Context = GlobalSorcererStreetBattleContext;
+            CreatureCard EnchantedCreature = Territory.DefendingCreature;
+            int CreatureOwnerIndex = ListPlayer.IndexOf(Territory.PlayerOwner);
+            Context.SetMapEffectTarget(this, EnchantedCreature, CreatureOwnerIndex, Territory, EnchantedCreature, CreatureOwnerIndex);
+            if (Context.SkillActivation.CanCreatureUseEffect(EnchantedCreature))
+            {
+                Context.SkillActivation.ActivateSkill(EnchantedCreature.GetAvailableActivation(OnEnchantedRequirementName));
+            }
         }
 
         public void ActivateDiceRolled(int RollingPlayerIndex, int DiceRoll)
@@ -3136,6 +3202,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         public int GetTerrainChainLevel(TerrainSorcererStreet Terrain)
         {
+            return GetTerrainChainLevel(Terrain, GetGlobalCreatureAbilities().ChainPairedElements);
+        }
+
+        public int GetTerrainChainLevel(TerrainSorcererStreet Terrain, bool ChainPairedElements)
+        {
             if (Terrain.PlayerOwner == null || Terrain.DefendingCreature == null)
             {
                 return 1;
@@ -3145,7 +3216,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (TerrainSorcererStreet OtherTerritory in ActiveArea.ListTerrainInArea)
             {
                 if (OtherTerritory.DefendingCreature != null && OtherTerritory.PlayerOwner != null && OtherTerritory.PlayerOwner.TeamIndex == Terrain.PlayerOwner.TeamIndex
-                    && OtherTerritory.TerrainTypeIndex == Terrain.TerrainTypeIndex)
+                    && HaveChainedElements(OtherTerritory.TerrainTypeIndex, Terrain.TerrainTypeIndex, ChainPairedElements))
                 {
                     ChainLevel++;
                 }
@@ -3153,19 +3224,68 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ChainLevel;
         }
 
+        /// <summary>
+        /// Lands of the same type chain together. When the elements are paired, Fire lands also chain with Earth lands and Water lands with Air lands.
+        /// </summary>
+        public bool HaveChainedElements(byte FirstTerrainTypeIndex, byte SecondTerrainTypeIndex, bool ChainPairedElements)
+        {
+            if (FirstTerrainTypeIndex == SecondTerrainTypeIndex)
+            {
+                return true;
+            }
+
+            return ChainPairedElements && ArePairedElements(TerrainHolder.ListTerrainType[FirstTerrainTypeIndex], TerrainHolder.ListTerrainType[SecondTerrainTypeIndex]);
+        }
+
+        private static bool ArePairedElements(string FirstElement, string SecondElement)
+        {
+            switch (FirstElement)
+            {
+                case TerrainSorcererStreet.FireElement:
+                    return SecondElement == TerrainSorcererStreet.EarthElement;
+
+                case TerrainSorcererStreet.EarthElement:
+                    return SecondElement == TerrainSorcererStreet.FireElement;
+
+                case TerrainSorcererStreet.WaterElement:
+                    return SecondElement == TerrainSorcererStreet.AirElement;
+
+                case TerrainSorcererStreet.AirElement:
+                    return SecondElement == TerrainSorcererStreet.WaterElement;
+
+                default:
+                    return false;
+            }
+        }
+
         public int GetTeamChainLevel(Area ChainArea, int TeamIndex, ElementalAffinity Element)
         {
-            int ChainLevel = 0;
+            bool ChainPairedElements = GetGlobalCreatureAbilities().ChainPairedElements;
+            int ElementLandCount = 0;
+            int PairedLandCount = 0;
             foreach (TerrainSorcererStreet AreaTerritory in ChainArea.ListTerrainInArea)
             {
-                if (AreaTerritory.DefendingCreature != null && AreaTerritory.PlayerOwner != null && AreaTerritory.PlayerOwner.TeamIndex == TeamIndex
-                    && SymbolEconomy.GetSymbolElement(AreaTerritory) == Element)
+                if (AreaTerritory.DefendingCreature == null || AreaTerritory.PlayerOwner == null || AreaTerritory.PlayerOwner.TeamIndex != TeamIndex)
                 {
-                    ChainLevel++;
+                    continue;
+                }
+
+                if (SymbolEconomy.GetSymbolElement(AreaTerritory) == Element)
+                {
+                    ElementLandCount++;
+                }
+                else if (ChainPairedElements && ArePairedElements(TerrainHolder.ListTerrainType[AreaTerritory.TerrainTypeIndex], Element.ToString()))
+                {
+                    PairedLandCount++;
                 }
             }
 
-            return ChainLevel;
+            if (ElementLandCount == 0)
+            {
+                return 0;
+            }
+
+            return ElementLandCount + PairedLandCount;
         }
     }
 

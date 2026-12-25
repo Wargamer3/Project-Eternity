@@ -117,7 +117,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case 11:
-                    GameMapSelectionScreen.SelectMap("Deathmatch/Santana Village");
+                    GameMapSelectionScreen.SelectMap("Deathmatch/Saga/Santana Village");
                     break;
 
                 case 12:

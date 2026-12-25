@@ -7,7 +7,7 @@ using ProjectEternity.Core.Scene;
 namespace ProjectEternity.Editors.SceneEditor
 {
     /// <summary>
-    /// The sounds and the music that start in a box of a path and go on in the next ones, and the lines laid on its animations.
+    /// The sounds and the music that start in a box of a path and go on in the next ones, the lines laid on its animations, and the buttons the player has to press.
     /// </summary>
     public sealed class SceneLastingCues
     {
@@ -16,53 +16,82 @@ namespace ProjectEternity.Editors.SceneEditor
         private static readonly Color SoundColor = Color.FromArgb(58, 98, 122);
         private static readonly Color MusicColor = Color.FromArgb(132, 76, 112);
         private readonly SceneSoundLengths SoundLengths;
-        private readonly Dictionary<SceneBox, int> DicStartByBox;
-        private readonly Dictionary<SceneBox, int> DicEndByBox;
+        // What the path plays of each box, in the order of the story.
+        private readonly List<SceneStoryPart> ListPart;
+        private readonly HashSet<SceneBox> SetPlayedBox;
         // What plays under each name: the next sound of that name replaces it. The music without a name plays under an empty one.
         private readonly Dictionary<string, SceneLastingCue> DicCueByName;
         private SceneLastingCue LastLine;
+        private SceneLastingCue LastButton;
         // In the order they start.
         public readonly List<SceneLastingCue> ListCue;
 
         public SceneLastingCues(SceneShownPath ShownPath, CinematicScene Route, SceneSoundLengths SoundLengths)
         {
             this.SoundLengths = SoundLengths;
-            DicStartByBox = new Dictionary<SceneBox, int>();
-            DicEndByBox = new Dictionary<SceneBox, int>();
+            ListPart = new List<SceneStoryPart>();
+            SetPlayedBox = new HashSet<SceneBox>();
             DicCueByName = new Dictionary<string, SceneLastingCue>();
             ListCue = new List<SceneLastingCue>();
             int StoryFrame = 0;
-            foreach (SceneRoutePart BoxPart in Route.GetRouteParts())
+            List<SceneRoutePart> ListRoutePart = Route.GetRouteParts();
+            for (int P = 0; P < ListRoutePart.Count; P++)
             {
-                SceneBox PlayedBox = ShownPath.GetBox(BoxPart.Timeline);
-                DicStartByBox.Add(PlayedBox, StoryFrame);
-                StoryFrame = ReadBox(PlayedBox, StoryFrame);
-                DicEndByBox.Add(PlayedBox, StoryFrame);
+                int NextFrame = Route.FrameCount;
+                if (P + 1 < ListRoutePart.Count)
+                {
+                    NextFrame = ListRoutePart[P + 1].Frame;
+                }
+
+                SceneRoutePart BoxPart = ListRoutePart[P];
+                SceneStoryPart StoryPart = new SceneStoryPart(ShownPath.GetBox(BoxPart.Timeline), BoxPart.TimelineFrame, BoxPart.GetTimelineFrame(NextFrame), StoryFrame);
+                ListPart.Add(StoryPart);
+                SetPlayedBox.Add(StoryPart.Box);
+                ReadPart(StoryPart);
+                StoryFrame = StoryPart.End;
             }
 
             for (int C = ListCue.Count - 1; C >= 0; C--)
             {
                 SceneLastingCue Cue = ListCue[C];
                 Cue.End = Math.Min(Cue.End, StoryFrame);
-                if (Cue.Entry is SceneAudio && Cue.End <= DicEndByBox[Cue.Box])
+                foreach (SceneStoryPart PlayedPart in ListPart)
                 {
-                    ListCue.RemoveAt(C);
-                    continue;
+                    if (PlaysDuring(Cue, PlayedPart))
+                    {
+                        Cue.LastBox = PlayedPart.Box;
+                    }
                 }
 
-                foreach (SceneBox PlayedBox in DicStartByBox.Keys)
+                if (Cue.Entry is SceneAudio && StaysInPart(Cue))
                 {
-                    if (PlaysDuring(Cue, PlayedBox) && DicStartByBox[PlayedBox] > DicStartByBox[Cue.LastBox])
-                    {
-                        Cue.LastBox = PlayedBox;
-                    }
+                    ListCue.RemoveAt(C);
                 }
             }
         }
 
+        private static bool PlaysDuring(SceneLastingCue Cue, SceneStoryPart PlayedPart)
+        {
+            return Cue.End > PlayedPart.Start && Cue.Start < PlayedPart.End;
+        }
+
+        // Whether a cue ends before the path goes to another box, or to an answer.
+        private bool StaysInPart(SceneLastingCue Cue)
+        {
+            foreach (SceneStoryPart PlayedPart in ListPart)
+            {
+                if (Cue.Start < PlayedPart.End)
+                {
+                    return Cue.End <= PlayedPart.End;
+                }
+            }
+
+            return true;
+        }
+
         public bool GoesThrough(SceneBox Box)
         {
-            return DicStartByBox.ContainsKey(Box);
+            return SetPlayedBox.Contains(Box);
         }
 
         /// <summary>
@@ -70,7 +99,15 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         public bool PlaysDuring(SceneLastingCue Cue, SceneBox Box)
         {
-            return Cue.End > DicStartByBox[Box] && Cue.Start < DicEndByBox[Box];
+            foreach (SceneStoryPart PlayedPart in ListPart)
+            {
+                if (PlayedPart.Box == Box && PlaysDuring(Cue, PlayedPart))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -78,15 +115,27 @@ namespace ProjectEternity.Editors.SceneEditor
         /// </summary>
         public double GetPlayedPart(SceneBox Box, int StoryFrame)
         {
-            double BoxLength = DicEndByBox[Box] - DicStartByBox[Box];
-            return Math.Clamp((StoryFrame - DicStartByBox[Box]) / BoxLength, 0, 1);
+            double BoxLength = Box.Timeline.FrameCount;
+            double PlayedLength = 0;
+            foreach (SceneStoryPart PlayedPart in ListPart)
+            {
+                if (PlayedPart.Box == Box && PlayedPart.Start <= StoryFrame)
+                {
+                    double StoryLength = PlayedPart.End - PlayedPart.Start;
+                    double PartShare = Math.Min(1, (StoryFrame - PlayedPart.Start) / StoryLength);
+                    PlayedLength = PlayedPart.FirstFrame + PartShare * (PlayedPart.EndFrame - PlayedPart.FirstFrame);
+                }
+            }
+
+            return Math.Min(1, PlayedLength / BoxLength);
         }
 
         /// <summary>
-        /// Reads what a box starts and returns the story frame after its last one.
+        /// Reads what a part of a box starts, and the story frame after its last one.
         /// </summary>
-        private int ReadBox(SceneBox Box, int BoxStart)
+        private void ReadPart(SceneStoryPart PlayedPart)
         {
+            SceneBox Box = PlayedPart.Box;
             List<SceneEvent> ListStart = GetOrderedAudio(Box.Timeline);
             foreach (SceneDialogue Dialogue in Box.Timeline.GetShownDialogues())
             {
@@ -94,21 +143,43 @@ namespace ProjectEternity.Editors.SceneEditor
                 InsertInOrder(ListStart, Dialogue);
             }
 
+            foreach (SceneButtonPrompt Prompt in Box.Timeline.ListButtonPrompt)
+            {
+                InsertInOrder(ListStart, Prompt);
+            }
+
             int PageFrameCount = 0;
             foreach (SceneEvent StartedCue in ListStart)
             {
-                int StoryFrame = BoxStart + StartedCue.Frame + PageFrameCount;
+                if (StartedCue.Frame < PlayedPart.FirstFrame || StartedCue.Frame >= PlayedPart.EndFrame)
+                {
+                    continue;
+                }
+
+                int StoryFrame = PlayedPart.Start + StartedCue.Frame - PlayedPart.FirstFrame + PageFrameCount;
+                SceneButtonPrompt Prompt = StartedCue as SceneButtonPrompt;
                 if (StartedCue is SceneAudio)
                 {
                     ReadAudio((SceneAudio)StartedCue, StartedCue, Box, StoryFrame);
                 }
+                else if (Prompt != null)
+                {
+                    LastButton = new SceneLastingCue(Prompt, Box, SceneBoxLayout.GetButtonName(Prompt), SceneBoxLayout.ButtonColor, StoryFrame, StoryFrame + Math.Max(1, Prompt.Duration));
+                    ListCue.Add(LastButton);
+                }
                 else
                 {
-                    PageFrameCount += ReadDialogue((SceneDialogue)StartedCue, Box, StoryFrame);
+                    int DialogueLength = ReadDialogue((SceneDialogue)StartedCue, Box, StoryFrame);
+                    PageFrameCount += DialogueLength;
+                    if (LastButton != null && LastButton.End > StoryFrame)
+                    {
+                        // The time to press it stops while a dialogue holds the scene.
+                        LastButton.End += DialogueLength;
+                    }
                 }
             }
 
-            return BoxStart + Box.Timeline.FrameCount + PageFrameCount;
+            PlayedPart.End = PlayedPart.Start + PlayedPart.EndFrame - PlayedPart.FirstFrame + PageFrameCount;
         }
 
         private static List<SceneEvent> GetOrderedAudio(CinematicScene AudioTimeline)

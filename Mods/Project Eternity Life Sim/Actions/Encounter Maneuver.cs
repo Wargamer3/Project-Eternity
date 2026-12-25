@@ -53,6 +53,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return false;
         }
 
+        // What the AI expects it to take from the hostile target, in average damage, less what its failure would cost the character (AIActionPreview.ExpectedWeakening). 0 for one that
+        // isn't made to weaken.
+        public virtual int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            return 0;
+        }
+
         public abstract bool CanUse(PlayerCharacter Character);
         public abstract bool CanTarget(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target);
         public abstract void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural);

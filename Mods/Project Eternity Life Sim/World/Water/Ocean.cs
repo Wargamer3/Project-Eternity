@@ -288,7 +288,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Effect.Parameters["MoonDir"].SetValue(SkyDraw.MoonDirection);
             Effect.Parameters["MoonShine"].SetValue(SkyDraw.MoonShine);
             Effect.Parameters["FogColor"].SetValue(SkyDraw.FogColor);
-            Effect.Parameters["DepthBias"].SetValue(0.00002f);
+            Effect.Parameters["DepthBias"].SetValue(0.01f);
             EffectParameter FogNear = Effect.Parameters["FogStart"];
             if (FogNear != null)
             {

@@ -30,7 +30,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private static List<Card> GetRequiredCards(string Collection)
         {
             string[] ArrayCollectionPart = Collection.Split(';');
-            string CardSetPath = ArrayCollectionPart[0].Trim() + "/";
+            string CardSetFolder = ArrayCollectionPart[0].Trim();
             bool HasRewardCategory = ArrayCollectionPart.Length > 1;
             BoardCardReward.RewardCategories RequiredRewardCategory = BoardCardReward.RewardCategories.None;
             if (HasRewardCategory)
@@ -39,9 +39,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
 
             List<Card> ListRequiredCard = new List<Card>();
-            foreach (CardInfo CatalogCard in CardBook.LoadAllCardsBook().ListCard)
+            foreach (CardInfo CatalogCard in CardBook.LoadCardsBook(CardSetFolder).ListCard)
             {
-                if (CatalogCard.Card.Rarity == Card.CardRarities.Extra || !CatalogCard.Card.Path.StartsWith(CardSetPath, StringComparison.Ordinal))
+                if (CatalogCard.Card.Rarity == Card.CardRarities.Extra)
                 {
                     continue;
                 }

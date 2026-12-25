@@ -75,6 +75,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Player CreatureOwner = TargetTerritory.PlayerOwner;
             ReplacementCreature.Enchant = TargetTerritory.DefendingCreature.Enchant;
+            ReplacementCreature.IsFatigued = TargetTerritory.DefendingCreature.IsFatigued;
             ReplacementCreature.ClearAbilities();
             Map.RemoveSummonedCreature(TargetTerritory);
             Map.PlaceSpellCreature(TargetTerritory, CreatureOwner, ReplacementCreature);

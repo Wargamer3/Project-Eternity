@@ -9,8 +9,7 @@ namespace ProjectEternity.Editors.BrightSkyDungeonEditor
     /// </summary>
     public class DarkCloud2VillageFiles
     {
-        private readonly string MessagePath;
-        private readonly MenuMessageFile Messages;
+        private readonly EditedMessageFile Messages;
         private readonly List<VillagePartFile> ListPartFile;
 
         public readonly VillageConditionFile Conditions;
@@ -48,14 +47,12 @@ namespace ProjectEternity.Editors.BrightSkyDungeonEditor
             }
 
             ReadParts();
-            MessagePath = BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.EventMessageName;
-            Messages = DarkCloud2MessageFiles.Load(MessagePath, ListLoadError);
-            MessageGlyphTable Glyphs = new MessageGlyphTable(ListLoadError);
+            Messages = new EditedMessageFile(BrightSky2Content.DataPath + BrightSky2Content.MenuDataFolder + BrightSky2Content.EventMessageName, ListLoadError);
             DarkCloud2Townspeople Townspeople = new DarkCloud2Townspeople(ListLoadError);
             ListResident = new List<VillageResidentEntry>();
             foreach (VillageResident ActiveResident in Conditions.ListResident)
             {
-                ListResident.Add(new VillageResidentEntry(ActiveResident, Townspeople.GetName(ActiveResident.Number), Messages, Glyphs));
+                ListResident.Add(new VillageResidentEntry(ActiveResident, Townspeople.GetName(ActiveResident.Number), Messages));
             }
 
             Names = new VillageNames(ListPart, Townspeople, Conditions.ListResident);
@@ -128,7 +125,7 @@ namespace ProjectEternity.Editors.BrightSkyDungeonEditor
                 ActiveFile.Save();
             }
 
-            Messages.Save(MessagePath);
+            Messages.Save();
         }
     }
 }

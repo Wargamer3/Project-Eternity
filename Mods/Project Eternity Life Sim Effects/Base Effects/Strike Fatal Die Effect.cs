@@ -41,6 +41,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             int FatalDieFaces = PracticeMath.GetLargerDieFaces(_DiceFaces, Roll.FatalDieSteps);
             if (FatalDieFaces > Roll.DiceFaces)
             {
+                Roll.DiceFacesBeforeFatal = Roll.DiceFaces;
                 Roll.DiceFaces = FatalDieFaces;
             }
 

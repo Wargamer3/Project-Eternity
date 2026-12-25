@@ -101,11 +101,14 @@
     <Compile Include="$(RuntimeSource)Spells\Territory Ability Source.cs"><Link>Shared\Spells\Territory Ability Source.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Spells\Spell Source.cs"><Link>Shared\Spells\Spell Source.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Spells\Hand Spell Source.cs"><Link>Shared\Spells\Hand Spell Source.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Spells\Spell Circle Source.cs"><Link>Shared\Spells\Spell Circle Source.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Spells\Spell Visual Playback.cs"><Link>Shared\Spells\Spell Visual Playback.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Spells\Spell Visuals.cs"><Link>Shared\Spells\Spell Visuals.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Spell Activation Context.cs"><Link>Shared\Effects\Spell Activation Context.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)AI\Spell Board Value.cs"><Link>Shared\AI\Spell Board Value.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)AI\AI Spell Forecast.cs"><Link>Shared\AI\AI Spell Forecast.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)AI\AI Summon Payment.cs"><Link>Shared\AI\AI Summon Payment.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)AI\AI Team Values.cs"><Link>Shared\AI\AI Team Values.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)AI\Target Scoring\AI Spell Target Scoring.cs"><Link>Shared\AI\Target Scoring\AI Spell Target Scoring.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)AI\Target Scoring\AI Best Target Scoring.cs"><Link>Shared\AI\Target Scoring\AI Best Target Scoring.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)AI\Target Scoring\AI All Targets Scoring.cs"><Link>Shared\AI\Target Scoring\AI All Targets Scoring.cs</Link></Compile>
@@ -125,6 +128,8 @@
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Spell\Spell Confirmation Discards.cs"><Link>Shared\Acion Panels\Player\Spell\Spell Confirmation Discards.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Spells\Spell Cast Follow Up.cs"><Link>Shared\Spells\Spell Cast Follow Up.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Spell\Spell Discards.cs"><Link>Shared\Acion Panels\Player\Spell\Spell Discards.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Player\Spell\Synthesis Discard.cs"><Link>Shared\Acion Panels\Player\Spell\Synthesis Discard.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Player\Spell\Hidden Card Reveal.cs"><Link>Shared\Acion Panels\Player\Spell\Hidden Card Reveal.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Summon Sacrifices.cs"><Link>Shared\Acion Panels\Player\Summon Sacrifices.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Audio\Narrator.cs"><Link>Shared\Audio\Narrator.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Audio\Sorcerer Street Audio.cs"><Link>Shared\Audio\Sorcerer Street Audio.cs</Link></Compile>
@@ -155,6 +160,10 @@
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Draw Card Phase.cs"><Link>Shared\Acion Panels\Player\Draw Card Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Territory\Special Terrain Book Draw Choice.cs"><Link>Shared\Acion Panels\Territory\Special Terrain Book Draw Choice.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Territory\Card Shop.cs"><Link>Shared\Acion Panels\Territory\Card Shop.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Territory\Path Switch.cs"><Link>Shared\Acion Panels\Territory\Path Switch.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Territory\Spell Circle.cs"><Link>Shared\Acion Panels\Territory\Spell Circle.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Territory\Siege Tower.cs"><Link>Shared\Acion Panels\Territory\Siege Tower.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Acion Panels\Territory\Siege Tower Creature.cs"><Link>Shared\Acion Panels\Territory\Siege Tower Creature.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Acion Panels\Player\Castle Phase.cs"><Link>Shared\Acion Panels\Player\Castle Phase.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Checkpoint Animation.cs"><Link>Shared\Rendering\Checkpoint Animation.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Board Rumble.cs"><Link>Shared\Rendering\Board Rumble.cs</Link></Compile>
@@ -189,6 +198,7 @@
     <Compile Include="$(RuntimeSource)Rendering\Battle Draw Message.cs"><Link>Shared\Rendering\Battle Draw Message.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Battle Message Banner.cs"><Link>Shared\Rendering\Battle Message Banner.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Dialog Box.cs"><Link>Shared\Rendering\Dialog Box.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Rendering\Hand Card Display.cs"><Link>Shared\Rendering\Hand Card Display.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\Mini Map.cs"><Link>Shared\Rendering\Mini Map.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\System Message.cs"><Link>Shared\Rendering\System Message.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Rendering\System Message Line.cs"><Link>Shared\Rendering\System Message Line.cs</Link></Compile>
@@ -338,6 +348,7 @@
     <Compile Include="$(RuntimeSource)Team.cs"><Link>Shared\Team.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Player Character.cs"><Link>Shared\Player Character.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Enchant.cs"><Link>Shared\Effects\Enchant.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchant.cs"><Link>Shared\Effects\World Enchant.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Sorceret Street Manual Skill Target.cs"><Link>Shared\Effects\Sorceret Street Manual Skill Target.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Battle Tester.cs"><Link>Shared\Lobby\Battle Tester.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Lobby\Battle Tester\Battle Tester Battle Screen.cs"><Link>Shared\Lobby\Battle Tester\Battle Tester Battle Screen.cs</Link></Compile>
@@ -353,6 +364,7 @@
     <Compile Include="$(RuntimeSource)Cards\Damage Neutralization.cs"><Link>Shared\Cards\Damage Neutralization.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Damage Reflection.cs"><Link>Shared\Cards\Damage Reflection.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Creature Card.cs"><Link>Shared\Cards\Creature Card.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Cards\Creature Synthesis.cs"><Link>Shared\Cards\Creature Synthesis.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Item Card.cs"><Link>Shared\Cards\Item Card.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Spell Card.cs"><Link>Shared\Cards\Spell Card.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Cards\Rewards\Board Card Reward.cs"><Link>Shared\Cards\Rewards\Board Card Reward.cs</Link></Compile>
@@ -414,6 +426,13 @@
     <Compile Include="$(RuntimeSource)Terrain\Tileset Models.cs"><Link>Shared\Terrain\Tileset Models.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Card Shop Stock.cs"><Link>Shared\Terrain\Card Shop Stock.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Card Shop Terrain.cs"><Link>Shared\Terrain\Card Shop Terrain.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Path Switch Exits.cs"><Link>Shared\Terrain\Path Switch Exits.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Path Switches.cs"><Link>Shared\Terrain\Path Switches.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Path Switch Terrain.cs"><Link>Shared\Terrain\Path Switch Terrain.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Magic Trap Terrain.cs"><Link>Shared\Terrain\Magic Trap Terrain.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Spell Circle Stock.cs"><Link>Shared\Terrain\Spell Circle Stock.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Spell Circle Terrain.cs"><Link>Shared\Terrain\Spell Circle Terrain.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Terrain\Siege Tower Terrain.cs"><Link>Shared\Terrain\Siege Tower Terrain.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Linked Transport Terrain.cs"><Link>Shared\Terrain\Linked Transport Terrain.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Shrine\Shrine Event Draw.cs"><Link>Shared\Terrain\Shrine\Shrine Event Draw.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Terrain\Shrine\Shrine Event.cs"><Link>Shared\Terrain\Shrine\Shrine Event.cs</Link></Compile>

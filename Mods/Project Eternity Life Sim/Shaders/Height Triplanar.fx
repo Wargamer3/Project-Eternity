@@ -1019,6 +1019,9 @@ FarWaterOutput FarWaterVS(FarInput input)
 float4 FarWaterPS(FarWaterOutput input) : COLOR0
 {
     clip(input.Depth);
+    // Still water lies flat. Between a wet sample and a dry one far below, at the top of a cliff, the sheet would hang down the rock.
+    float3 lie = cross(ddx(input.World), ddy(input.World));
+    clip(abs(lie.y) - 0.7 * length(lie));
     float3 toEye = Eye - input.World;
     float away = length(toEye);
     float3 view = toEye / max(away, 0.001);

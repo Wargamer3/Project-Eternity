@@ -46,6 +46,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         private readonly Dictionary<PlayerCharacter, int> DicActedTurnByCreature;
         // Which creatures and which moves the difficult terrain of the zone slows.
         public SpellZoneTerrain Terrain;
+        // The difficult terrain of the zone is greater difficult terrain where the ground is already difficult without it.
+        public bool WorsensTerrain;
         // What the zone is for the creatures whose save against it says so, as ground that slows only those that failed.
         private readonly Dictionary<PlayerCharacter, SpellZoneCreatureState> DicStateByCreature;
         // The 5-foot squares of a zone that is cleared square by square or acts on each square a creature moves into. Null for a zone that counts none.

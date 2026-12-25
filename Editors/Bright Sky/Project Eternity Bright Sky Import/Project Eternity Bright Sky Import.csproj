@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\Core\Project Eternity Editor Helper\Project Eternity Editor Helper.csproj" />
     <ProjectReference Include="..\..\..\Mods\Project Eternity Bright Sky\Project Eternity Bright Sky.csproj" />
+    <ProjectReference Include="..\..\..\Mods\Project Eternity Bright Sky Effects\Project Eternity Bright Sky Effects.csproj" />
     <ProjectReference Include="..\..\Project Eternity Base Editor\Project Eternity Base Editor.csproj" />
   </ItemGroup>
 
@@ -45,6 +46,7 @@
     <Compile Include="Dark Cloud Synth Voice.cs" />
     <Compile Include="Dark Cloud Texture Bank.cs" />
     <Compile Include="Dark Cloud 2 Village Rules.cs" />
+    <Compile Include="Dark Cloud 2 Weapon Powers.cs" />
     <Compile Include="Edited Files.cs" />
     <Compile Include="Executable Segment.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

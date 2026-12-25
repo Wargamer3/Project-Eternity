@@ -14,6 +14,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private Player ActivePlayer;
         private int CursorIndex;
+        private DynamicText WorldEnchantDescription;
         private static readonly string[] ArrayMenuLabel = new string[] { "Hand Info", "Player Info", "Symbol Info", "Land Info", "Return" };
 
         public ActionPanelInfo(SorcererStreetMap Map)
@@ -117,6 +118,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             DrawMatchInfo(g, Map, 434 * Ratio);
             DrawRemainingRounds(g);
+            if (Map.ActiveWorldEnchant != null)
+            {
+                DrawWorldEnchant(g, Map.ActiveWorldEnchant);
+            }
+
             MenuHelper.DrawFingerIcon(g, new Vector2(MenuX - 26 * Ratio, MenuY + (60 + 36 * CursorIndex) * Ratio), Ratio);
         }
 
@@ -141,6 +147,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 RoundsLabel = Math.Max(0, Map.RoundLimit - Map.GameTurn + 1) + " Rounds Remaining";
             }
             g.DrawString(Map.fntMenuText, RoundsLabel, new Vector2(904, 606) * Constants.Height / 720f, SorcererStreetMap.TextColor);
+        }
+
+        private void DrawWorldEnchant(CustomSpriteBatch g, WorldEnchant ShownWorldEnchant)
+        {
+            float Ratio = Constants.Height / 720f;
+            float TextX = 156 * Ratio;
+            if (WorldEnchantDescription == null)
+            {
+                WorldEnchantDescription = Card.CreateTextParser(Map.Content, Map.Symbols, Map.fntMenuText, SorcererStreetMap.TextColor, 240 * Ratio);
+                WorldEnchantDescription.ParseText(ShownWorldEnchant.SourceDescription.Replace('\n', ' '));
+            }
+
+            MenuHelper.DrawBox(g, new Vector2(126, 322) * Ratio, Convert.ToInt32(300 * Ratio), Convert.ToInt32(337 * Ratio));
+            g.DrawString(Map.fntMenuText, ShownWorldEnchant.SourceName, new Vector2(TextX, 346 * Ratio), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, ShownWorldEnchant.RemainingRounds + " R remaining", new Vector2(TextX, 376 * Ratio), SorcererStreetMap.TextColor);
+            WorldEnchantDescription.Draw(g, new Vector2(TextX, 412 * Ratio));
         }
 
         private void DrawHandInfo(CustomSpriteBatch g)

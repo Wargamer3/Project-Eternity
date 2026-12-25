@@ -53,7 +53,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             LifeSimRequirement.GrowsRequirementName,
             LifeSimRequirement.SeekFailsRequirementName,
             LifeSimRequirement.WouldBeMovedRequirementName,
-            LifeSimRequirement.CompletesLastActionRequirementName
+            LifeSimRequirement.CompletesLastActionRequirementName,
+            LifeSimRequirement.CastsOwnSpellRequirementName,
+            LifeSimRequirement.MadeStrikePairRequirementName
         };
 
         public CharacterReaction(PlayerCharacter Reactor, BaseAutomaticSkill ReactionSkill, string ReactionName, CastableSpell ReactionSpell)
@@ -105,6 +107,18 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         public bool CastsSameSpellAs(CharacterReaction OtherReaction)
         {
             return ReactionSpell != null && OtherReaction.ReactionSpell != null && ReactionSpell.CastSpell.RelativePath == OtherReaction.ReactionSpell.CastSpell.RelativePath;
+        }
+
+        // True for one of the options of a spell or an action, each of which is offered on its own.
+        public bool HasOption()
+        {
+            return ReactionSpell != null && ReactionSpell.Choice.Length > 0;
+        }
+
+        // The option alone, for a menu that shows those of the same reaction.
+        public string GetOptionName()
+        {
+            return ReactionSpell.Choice;
         }
 
         // True when the creature has a reaction left for it, or needs none.
@@ -292,7 +306,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                     ListCastTarget.RemoveRange(ReactionSpell.CastSpell.MaxTargetCount, ListCastTarget.Count - ReactionSpell.CastSpell.MaxTargetCount);
                 }
 
-                return ReactionSpell.CastAsReaction(Fight, MomentRequirementName, Trigger, ListCastTarget);
+                return ReactionSpell.CastAsReaction(Fight, MomentRequirementName, Trigger, ListCastTarget, ActsWithoutReaction);
             }
 
             CastableSpell CastSpell = ReactionSpell;
@@ -301,7 +315,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 CastSpell = ReactionSpell.CreateWithDestination(DestinationChoice.Destination);
             }
 
-            return CastSpell.CastAsReaction(Fight, MomentRequirementName, Trigger, CastTarget);
+            return CastSpell.CastAsReaction(Fight, MomentRequirementName, Trigger, CastTarget, ActsWithoutReaction);
         }
     }
 }

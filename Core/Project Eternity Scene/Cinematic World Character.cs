@@ -18,8 +18,15 @@ namespace ProjectEternity.Core.Scene
         public string SpeakerName;
         // What the line on screen gives to its mouth; at rest while it says nothing.
         public VoiceMouthMovement.MouthShapes MouthShape;
-        // The face the last line it said gives it; neutral before its first one.
+        // The face the scene gives it: that of the last line it said, or of a face cue after it; neutral before its first one.
         public SceneDialoguePage.Expressions Expression;
+        // The same face in detail, on its way from one expression to another and from one sound to the next, with its eyes. A game whose faces can show it uses it instead of
+        // the two above.
+        public readonly SceneFacePose Face;
+        // The character of the world that holds it; null when it stands on its own, or when the scene's own model holds it.
+        public CinematicWorldCharacter Holder { get; private set; }
+        private bool IsHeld;
+        private Matrix HeldWorld;
 
         public CinematicWorldCharacter(string Name, IPosedModel Model, Vector3 Position, Quaternion Rotation, Vector3 Scale)
         {
@@ -32,10 +39,37 @@ namespace ProjectEternity.Core.Scene
             SpeakerName = Name;
             MouthShape = VoiceMouthMovement.MouthShapes.AtRest;
             Expression = SceneDialoguePage.Expressions.Neutral;
+            Face = new SceneFacePose();
+        }
+
+        /// <summary>
+        /// Puts it in the hand of a model. The game can place it as any other: its position, rotation and scale are those it has in the scene.
+        /// </summary>
+        public void Hold(CinematicWorldCharacter Holder, Matrix HeldWorld)
+        {
+            this.Holder = Holder;
+            this.HeldWorld = HeldWorld;
+            IsHeld = true;
+            if (!HeldWorld.Decompose(out Scale, out Rotation, out Position))
+            {
+                Position = HeldWorld.Translation;
+                Rotation = Quaternion.Identity;
+            }
+        }
+
+        public void LetGo()
+        {
+            Holder = null;
+            IsHeld = false;
         }
 
         public Matrix GetWorldMatrix()
         {
+            if (IsHeld)
+            {
+                return HeldWorld;
+            }
+
             return Matrix.CreateScale(Scale) * Matrix.CreateFromQuaternion(Rotation) * Matrix.CreateTranslation(Position);
         }
     }

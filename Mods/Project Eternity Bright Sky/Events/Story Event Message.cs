@@ -475,6 +475,15 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             }
         }
 
+        /// <summary>
+        /// The whole text at once, with its window.
+        /// </summary>
+        public void ShowWhole()
+        {
+            Fade = 1f;
+            Reveal = LetterCount;
+        }
+
         public int GetLetterCount()
         {
             return LetterCount;

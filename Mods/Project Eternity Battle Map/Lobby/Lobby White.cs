@@ -38,7 +38,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private Texture2D sprButtonSettings;
         private Texture2D sprButtonBigColor;
         private Texture2D sprButtonBigGray;
-        private Texture2D sprButtonSmall;
         private Texture2D sprFriendsList;
         private Texture2D sprButtonFriendsActive;
         private Texture2D sprButtonFriendsInactive;
@@ -170,7 +169,6 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             sprButtonSettings = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Settings");
             sprButtonBigColor = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Big Color");
             sprButtonBigGray = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Big Gray");
-            sprButtonSmall = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Small");
             sprFriendsList = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Extra Frame");
             sprButtonFriendsActive = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Friend Active");
             sprButtonFriendsInactive = Content.Load<Texture2D>("Deathmatch/Lobby Menu/Interactive/Button Friend Inactive");
@@ -221,15 +219,15 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             DrawX += (int)(232 * Ratio);
             ShowGuildsFilter = new TextButton(Content, "{{Text:{Font:a Atomic Md}{Centered}{Color:65,70,65,255}Guild}}", "Deathmatch/Lobby Menu/Interactive/Button Friend", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, ShowGuild);
 
-            DrawX = Constants.Width - 550 + sprButtonSmall.Width / 4;
-            DrawY = 147 + sprButtonSmall.Height / 4;
+            DrawX = (int)(2999 * Ratio);
+            DrawY = (int)(362 * Ratio);
             InventoryButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold}{Centered}{Color:65,70,65,255}Inventory}}", "Deathmatch/Lobby Menu/Interactive/Button Tab", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, OpenInventory);
-            DrawX += 290;
+            DrawX = (int)(3563 * Ratio);
             ShopButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold}{Centered}{Color:65,70,65,255}Shop}}", "Deathmatch/Lobby Menu/Interactive/Button Tab", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, OpenShop);
-            DrawX = Constants.Width - 550 + sprButtonSmall.Width / 4;
-            DrawY = 238 + sprButtonSmall.Height / 4;
+            DrawX = (int)(2999 * Ratio);
+            DrawY = (int)(544 * Ratio);
             InfoButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Big}{Centered}{Color:65,70,65,255}Stats}}", "Deathmatch/Lobby Menu/Interactive/Button Tab", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, OpenInfo);
-            DrawX += 290;
+            DrawX = (int)(3563 * Ratio);
             RankingButton = new TextButton(Content, "{{Text:{Font:Oxanium Bold Big}{Centered}{Color:65,70,65,255}Ranking}}", "Deathmatch/Lobby Menu/Interactive/Button Tab", new Vector2(DrawX, DrawY), 4, 1, Ratio, OnButtonOver, null);
 
             ShowAllPlayersFilter.CanBeChecked = true;
@@ -639,19 +637,13 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             float Ratio = Constants.Height / 2160f;
             Color TextColorLight = Color.FromNonPremultiplied(243, 243, 243, 255);
             Color TextColorDark = Color.FromNonPremultiplied(65, 70, 65, 255);
-            int DrawX = 90;
-            int DrawY = 26;
-            g.DrawString(fntOxanimumBoldTitle, "Lobby", new Vector2(DrawX + 30, DrawY + 2), TextColorDark);
+            g.DrawString(fntOxanimumBoldTitle, "Lobby", new Vector2(240, 56) * Ratio, TextColorDark);
 
             DrawPlayerIcons(g);
 
-            DrawX = Constants.Width - 540;
-            DrawY = 350;
-            g.Draw(sprFriendsList, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
+            g.Draw(sprFriendsList, new Vector2(2760, 700) * Ratio, null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
 
-            DrawX = 30;
-            DrawY = 780;
-            g.Draw(sprChatBox, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
+            g.Draw(sprChatBox, new Vector2(60, 1560) * Ratio, null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
 
             g.DrawString(fntArial12, "Lv." + PlayerManager.OnlinePlayerLevel, new Vector2(LeftSideWidth + 38, 17), Color.White);
             g.DrawString(fntArial12, PlayerManager.OnlinePlayerName, new Vector2(LeftSideWidth + 98, 15), Color.White);
@@ -676,13 +668,14 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
         private void DrawPlayerIcons(CustomSpriteBatch g)
         {
             float Ratio = Constants.Height / 2160f;
-            int DrawX = 870;
-            int DrawY = 6;
+            int DrawX = (int)(1740 * Ratio);
+            int DrawY = (int)(12 * Ratio);
+            Vector2 NumberOffset = new Vector2(140, 24) * Ratio;
             Color TextColorLight = Color.FromNonPremultiplied(243, 243, 243, 255);
 
             g.Draw(sprIconPlayerActive, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
-            g.DrawString(fntOxanimumBold, "1", new Vector2(DrawX + 70, DrawY + 12), TextColorLight);
-            DrawX += 110;
+            g.DrawString(fntOxanimumBold, "1", new Vector2(DrawX, DrawY) + NumberOffset, TextColorLight);
+            DrawX += (int)(220 * Ratio);
             if (PlayerManager.ListLocalPlayer.Count >= 2)
             {
                 g.Draw(sprIconPlayerActive, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
@@ -691,8 +684,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             {
                 g.Draw(sprIconPlayerInactive, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
             }
-            g.DrawString(fntOxanimumBold, "2", new Vector2(DrawX + 70, DrawY + 12), TextColorLight);
-            DrawX += 110;
+            g.DrawString(fntOxanimumBold, "2", new Vector2(DrawX, DrawY) + NumberOffset, TextColorLight);
+            DrawX += (int)(220 * Ratio);
             if (PlayerManager.ListLocalPlayer.Count >= 3)
             {
                 g.Draw(sprIconPlayerActive, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
@@ -701,8 +694,8 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             {
                 g.Draw(sprIconPlayerInactive, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
             }
-            g.DrawString(fntOxanimumBold, "3", new Vector2(DrawX + 70, DrawY + 12), TextColorLight);
-            DrawX += 110;
+            g.DrawString(fntOxanimumBold, "3", new Vector2(DrawX, DrawY) + NumberOffset, TextColorLight);
+            DrawX += (int)(220 * Ratio);
             if (PlayerManager.ListLocalPlayer.Count >= 4)
             {
                 g.Draw(sprIconPlayerActive, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
@@ -711,7 +704,7 @@ namespace ProjectEternity.GameScreens.BattleMapScreen
             {
                 g.Draw(sprIconPlayerInactive, new Vector2(DrawX, DrawY), null, Color.White, 0f, Vector2.Zero, Ratio, SpriteEffects.None, 1f);
             }
-            g.DrawString(fntOxanimumBold, "4", new Vector2(DrawX + 70, DrawY + 12), TextColorLight);
+            g.DrawString(fntOxanimumBold, "4", new Vector2(DrawX, DrawY) + NumberOffset, TextColorLight);
 
         }
 

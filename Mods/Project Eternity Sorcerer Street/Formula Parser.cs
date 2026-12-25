@@ -512,7 +512,14 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     {
                         if (HandCard.CardType == SpellCard.SpellCardType && (ForecastSpellContext == null || HandCard != ForecastSpellContext.CastingCard))
                         {
-                            HandSpellCost += HandCard.MagicCost;
+                            if (ForecastSpellContext != null && SpellBoardValue.IsUnknownToAI(HandCard, ActivePlayer, ForecastSpellContext.SpellUser))
+                            {
+                                HandSpellCost += SpellBoardValue.UnknownCardCost;
+                            }
+                            else
+                            {
+                                HandSpellCost += HandCard.MagicCost;
+                            }
                         }
                     }
                     return HandSpellCost.ToString();

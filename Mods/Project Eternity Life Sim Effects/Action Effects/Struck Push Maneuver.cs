@@ -37,6 +37,24 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return MadeStrike != null && CombatFrame.Distance(Character, Target) <= OverworldEncounter.GetMeleeReachUnits(Character, Target, MadeStrike.Attack);
         }
 
+        // The push needs no check.
+        public override int GetAIWeakening(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target)
+        {
+            AIDegreeOdds Odds = new AIDegreeOdds();
+            Odds.Add(StrikeDegree.Success, AIDegreeOdds.NaturalCount);
+            return PushWeakeningAI.GetAIWeakening(Fight, Character, Target, Odds, GetPushSteps());
+        }
+
+        private int GetPushSteps()
+        {
+            if (PushFeet > 0)
+            {
+                return PushFeet / 5;
+            }
+
+            return 1;
+        }
+
         public override void Apply(Skirmish Fight, PlayerCharacter Character, PlayerCharacter Target, int Natural)
         {
             CombatLogLine PushLine = new CombatLogLine().AddCombatant(Character).AddText(" knocks ").AddCombatant(Target).AddText(" back");
@@ -51,13 +69,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             Fight.Report(PushLine.AddText("."));
             bool IsCriticalPush = Degree == StrikeDegree.CriticalSuccess || (FollowsStrikeDegree && Character.Combat.GetStrikeFollowed(FollowedStrike).Roll.Critical);
-            int Steps = 1;
-            if (PushFeet > 0)
-            {
-                Steps = PushFeet / 5;
-            }
-
-            DisplacementManeuver.PushAsShove(Fight, Character, Target, IsCriticalPush, !FollowsStrikeDegree, Steps);
+            DisplacementManeuver.PushAsShove(Fight, Character, Target, IsCriticalPush, !FollowsStrikeDegree, GetPushSteps());
             if (Degree >= StrikeDegree.Success && Target.CurrentHP > 0)
             {
                 TripManeuver.KnockDown(Character, Target, Degree == StrikeDegree.CriticalSuccess);

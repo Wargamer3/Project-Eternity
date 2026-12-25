@@ -147,7 +147,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             List<TerrainSorcererStreet> ListDestination = new List<TerrainSorcererStreet>();
             if (_Destination == Destinations.Castle)
             {
-                TerrainSorcererStreet Castle = CastleTerrain.FindStartingCastle(Map);
+                TerrainSorcererStreet Castle = CastleTerrain.FindStartingTerrain(Map);
                 if (Castle != null)
                 {
                     ListDestination.Add(Castle);
@@ -251,7 +251,8 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     return Type == TerrainSorcererStreet.AirElement;
 
                 case Destinations.Special:
-                    return Terrain is CastleTerrain || Terrain is TowerTerrain || Terrain is ShrineTerrain || Terrain is TempleTerrain || Terrain is FortuneTellerTerrain || Terrain is CardShopTerrain;
+                    return Terrain is CastleTerrain || Terrain is TowerTerrain || Terrain is ShrineTerrain || Terrain is TempleTerrain || Terrain is FortuneTellerTerrain || Terrain is CardShopTerrain
+                        || Terrain is SpellCircleTerrain || Terrain is SiegeTowerTerrain || Terrain is MagicTrapTerrain || Terrain is PathSwitchTerrain;
 
                 case Destinations.Vacant:
                     return Terrain is ElementalTerrain && Terrain.PlayerOwner == null && Terrain.DefendingCreature == null;

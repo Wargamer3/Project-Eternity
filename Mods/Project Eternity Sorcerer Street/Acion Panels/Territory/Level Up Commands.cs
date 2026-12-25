@@ -221,7 +221,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             foreach (TerrainSorcererStreet OwnedTerritory in Decision.ListOwnedTerritory)
             {
                 if (CanUpgrade(Decision.ActivePlayer, OwnedTerritory) && GetFinalUpgradePrice(OwnedTerritory, OwnedTerritory.LandLevel + 1) <= Decision.SpendableGold
-                    && !AITerritoryCommands.IsVulnerableAI(OwnedTerritory))
+                    && !Decision.IsVulnerableAI(OwnedTerritory))
                 {
                     return true;
                 }

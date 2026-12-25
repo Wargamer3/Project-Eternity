@@ -117,6 +117,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             return Sight.IsCutOff(GetFloorPoint(Eye), GetFloorPoint(Watched));
         }
 
+        // Whether a stair, a chest or what fills a room stands on the ground at a point of the world.
+        public bool IsFurnished(Vector2 WorldPoint)
+        {
+            DungeonCell GroundCell = Layout.Plan.Ground.GetCell(WorldPoint - Origin);
+            return GroundCell != null && Layout.Furnishing.SetFurnishedCell.Contains(GroundCell);
+        }
+
         public bool IsChestClosed(FurnitureItem Chest)
         {
             return !Layout.Furnishing.DicLootByChest[Chest].Opened;

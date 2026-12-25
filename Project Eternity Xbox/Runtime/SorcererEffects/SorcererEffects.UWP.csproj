@@ -112,6 +112,7 @@
     <Compile Include="$(RuntimeSource)Effects\Move Creature.cs"><Link>Shared\Effects\Move Creature.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Invade From Hand.cs"><Link>Shared\Effects\Invade From Hand.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Look At Book.cs"><Link>Shared\Effects\Look At Book.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Look At Hidden Cards.cs"><Link>Shared\Effects\Look At Hidden Cards.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Effect Choice Option.cs"><Link>Shared\Effects\Effect Choice Option.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Open Effect Choice Menu.cs"><Link>Shared\Effects\Open Effect Choice Menu.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Player Enchant Effect\Set Card Costs.cs"><Link>Shared\Effects\Player Enchant Effect\Set Card Costs.cs</Link></Compile>
@@ -250,6 +251,16 @@
     <Compile Include="$(RuntimeSource)Manual Skills\Creature Spell Cast.cs"><Link>Shared\Manual Skills\Creature Spell Cast.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Manual Skills\No Target Target Type.cs"><Link>Shared\Manual Skills\No Target Target Type.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Manual Skills\No Target Spell Cast.cs"><Link>Shared\Manual Skills\No Target Spell Cast.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Enchant World Raise Cost.cs"><Link>Shared\Effects\World Enchants\Enchant World Raise Cost.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Enchant World Cross-Element Chains.cs"><Link>Shared\Effects\World Enchants\Enchant World Cross-Element Chains.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Enchant World Land Protection.cs"><Link>Shared\Effects\World Enchants\Enchant World Land Protection.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Enchant World Creature Anti-Spell.cs"><Link>Shared\Effects\World Enchants\Enchant World Creature Anti-Spell.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Enchant World Abilities Disabled.cs"><Link>Shared\Effects\World Enchants\Enchant World Abilities Disabled.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Enchant World No Conditions.cs"><Link>Shared\Effects\World Enchants\Enchant World No Conditions.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Enchant World Mercy.cs"><Link>Shared\Effects\World Enchants\Enchant World Mercy.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Enchant World Player Anti-Spell.cs"><Link>Shared\Effects\World Enchants\Enchant World Player Anti-Spell.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Enchant World Extinction.cs"><Link>Shared\Effects\World Enchants\Enchant World Extinction.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\World Enchants\Remove World Enchant.cs"><Link>Shared\Effects\World Enchants\Remove World Enchant.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Add Card.cs"><Link>Shared\Effects\Add Card.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Change Creature Movement.cs"><Link>Shared\Effects\Change Creature Movement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Creature Enchant Effect\Disable Lap Regeneration.cs"><Link>Shared\Effects\Creature Enchant Effect\Disable Lap Regeneration.cs</Link></Compile>
@@ -352,6 +363,7 @@
     <Compile Include="$(RuntimeSource)Effects\Enchants\Enchant Free Cards.cs"><Link>Shared\Effects\Enchants\Enchant Free Cards.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Enchants\Enchant Release.cs"><Link>Shared\Effects\Enchants\Enchant Release.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Enchants\Enchant Holy Word 5.cs"><Link>Shared\Effects\Enchants\Enchant Holy Word 5.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Enchants\Enchant Vigorous.cs"><Link>Shared\Effects\Enchants\Enchant Vigorous.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Scroll Critical Hit.cs"><Link>Shared\Effects\Scroll Critical Hit.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Sell Most Owned Symbols.cs"><Link>Shared\Effects\Sell Most Owned Symbols.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Creature Enchant Effect\Scroll Attack.cs"><Link>Shared\Effects\Creature Enchant Effect\Scroll Attack.cs</Link></Compile>
@@ -385,6 +397,7 @@
     <Compile Include="$(RuntimeSource)Effects\Creature Enchant Effect\Item Type Limit.cs"><Link>Shared\Effects\Creature Enchant Effect\Item Type Limit.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Creature Enchant Effect\Random Toll.cs"><Link>Shared\Effects\Creature Enchant Effect\Random Toll.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Creature Enchant Effect\Grant Territory Ability.cs"><Link>Shared\Effects\Creature Enchant Effect\Grant Territory Ability.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Creature Enchant Effect\Vigorous.cs"><Link>Shared\Effects\Creature Enchant Effect\Vigorous.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Play Battle Animation.cs"><Link>Shared\Effects\Play Battle Animation.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Change Stats.cs"><Link>Shared\Effects\Change Stats.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Gather Players.cs"><Link>Shared\Effects\Gather Players.cs</Link></Compile>
@@ -412,6 +425,14 @@
     <Compile Include="$(RuntimeSource)Effects\Reward Territory Line.cs"><Link>Shared\Effects\Reward Territory Line.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Borrowed Ability Source.cs"><Link>Shared\Effects\Borrowed Ability Source.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Effects\Use Target Ability.cs"><Link>Shared\Effects\Use Target Ability.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Evolve Paid Creature.cs"><Link>Shared\Effects\Evolve Paid Creature.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Become Discarded Creature.cs"><Link>Shared\Effects\Become Discarded Creature.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Draw Cards With Synthesis.cs"><Link>Shared\Effects\Draw Cards With Synthesis.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Fatigue Creature.cs"><Link>Shared\Effects\Fatigue Creature.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\End Fatigue.cs"><Link>Shared\Effects\End Fatigue.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Spread Enchantment.cs"><Link>Shared\Effects\Spread Enchantment.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Anti-Element Fatigued Creatures.cs"><Link>Shared\Effects\Anti-Element Fatigued Creatures.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Effects\Destroy And Take Land.cs"><Link>Shared\Effects\Destroy And Take Land.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Properties\AssemblyInfo.cs"><Link>Shared\Properties\AssemblyInfo.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Battle Start Requirement.cs"><Link>Shared\Requirements\Battle Start Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Destroyed By Spell Requirement.cs"><Link>Shared\Requirements\Destroyed By Spell Requirement.cs</Link></Compile>
@@ -477,6 +498,13 @@
     <Compile Include="$(RuntimeSource)Requirements\No Territory Ability Requirement.cs"><Link>Shared\Requirements\No Territory Ability Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Most Numerous Element Requirement.cs"><Link>Shared\Requirements\Most Numerous Element Requirement.cs</Link></Compile>
     <Compile Include="$(RuntimeSource)Requirements\Hand Item Count Requirement.cs"><Link>Shared\Requirements\Hand Item Count Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\On Discard Requirement.cs"><Link>Shared\Requirements\On Discard Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\Discarded Card Requirement.cs"><Link>Shared\Requirements\Discarded Card Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\Highest Territory Requirement.cs"><Link>Shared\Requirements\Highest Territory Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\Fatigued Requirement.cs"><Link>Shared\Requirements\Fatigued Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\On Enchanted Requirement.cs"><Link>Shared\Requirements\On Enchanted Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\World Enchanted Requirement.cs"><Link>Shared\Requirements\World Enchanted Requirement.cs</Link></Compile>
+    <Compile Include="$(RuntimeSource)Requirements\Copies In Play Requirement.cs"><Link>Shared\Requirements\Copies In Play Requirement.cs</Link></Compile>
   </ItemGroup>
   <Import Project="..\UwpLibrary.targets" />
 </Project>

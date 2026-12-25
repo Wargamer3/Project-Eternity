@@ -45,17 +45,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 Map.UpdateTotalMagic();
                 if (!CompleteCastleArrival(Map, ActivePlayer, false) && MovementRemaining <= 0)
                 {
-                    ActionPanelTerritoryMenuPhase.OpenForAllTerritories(Map, ActivePlayerIndex);
+                    ActionPanelTerritoryMenuPhase.EndFatigueAndOpenAllTerritories(Map, ActivePlayerIndex);
                 }
             }
 
-            if (ActivePlayer.Enchant != null)
+            CountDownCastleEnchant(Map, ActivePlayer);
+        }
+
+        public static void CountDownCastleEnchant(SorcererStreetMap Map, Player Visitor)
+        {
+            if (Visitor.Enchant != null)
             {
-                EnchantHelper.CountDownLifetimes(ActivePlayer.Enchant, CastleReachedLifetimeType);
-                EnchantHelper.EndExpiredPlayerEnchant(ActivePlayer, CastleReachedLifetimeType);
+                EnchantHelper.CountDownLifetimes(Visitor.Enchant, CastleReachedLifetimeType);
+                EnchantHelper.EndExpiredPlayerEnchant(Visitor, CastleReachedLifetimeType);
             }
 
-            EnchantHelper.ReapplyPlayerEnchant(Map, ActivePlayer);
+            EnchantHelper.ReapplyPlayerEnchant(Map, Visitor);
         }
 
         public static bool CompleteCastleArrival(SorcererStreetMap Map, Player Visitor, bool CompletedLap)
@@ -80,9 +85,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         }
 
         //A board can have several castles. Players only return to the one where they start.
-        public static TerrainSorcererStreet FindStartingCastle(SorcererStreetMap Map)
+        //On a board without a castle, they return to the fort where they start.
+        public static TerrainSorcererStreet FindStartingTerrain(SorcererStreetMap Map)
         {
-            TerrainSorcererStreet FirstCastle = null;
+            TerrainSorcererStreet FirstTerrain = null;
 
             for (int L = 0; L < Map.LayerManager.ListLayer.Count; ++L)
             {
@@ -93,7 +99,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     for (int Y = 0; Y < Map.MapSize.Y; ++Y)
                     {
                         TerrainSorcererStreet Terrain = ActiveLayer.ArrayTerrain[X, Y];
-                        if (Map.TerrainHolder.ListTerrainType[Terrain.TerrainTypeIndex] != TerrainSorcererStreet.Castle)
+                        if (!CanStartOn(Map, Terrain))
                         {
                             continue;
                         }
@@ -103,15 +109,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                             return Terrain;
                         }
 
-                        if (FirstCastle == null)
+                        if (FirstTerrain == null)
                         {
-                            FirstCastle = Terrain;
+                            FirstTerrain = Terrain;
                         }
                     }
                 }
             }
 
-            return FirstCastle;
+            return FirstTerrain;
+        }
+
+        private static bool CanStartOn(SorcererStreetMap Map, TerrainSorcererStreet Terrain)
+        {
+            if (Map.HasCastle)
+            {
+                return Terrain is CastleTerrain;
+            }
+
+            return Terrain is TowerTerrain;
         }
 
         private static bool IsStartingPoint(MapLayer ActiveLayer, int X, int Y)

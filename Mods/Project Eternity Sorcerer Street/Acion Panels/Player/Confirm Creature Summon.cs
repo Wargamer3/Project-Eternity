@@ -16,6 +16,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private Player ActivePlayer;
         private double AITimer;
         private CreatureCard SelectedCard;
+        private TerrainSorcererStreet SummonedTerritory;
 
         private int CursorIndex;
         private bool WaitingForSacrifices;
@@ -27,9 +28,10 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             ListSacrifice = new List<Card>();
         }
 
-        public ActionPanelConfirmCreatureSummon(SorcererStreetMap Map, int ActivePlayerIndex, CreatureCard SelectedCard)
+        public ActionPanelConfirmCreatureSummon(SorcererStreetMap Map, int ActivePlayerIndex, CreatureCard SelectedCard, TerrainSorcererStreet SummonedTerritory)
             : base(PanelName, Map, false)
         {
+            this.SummonedTerritory = SummonedTerritory;
             ListSacrifice = new List<Card>();
             this.ActivePlayerIndex = ActivePlayerIndex;
             this.SelectedCard = SelectedCard;
@@ -118,7 +120,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 return;
             }
 
-            AddToPanelListAndSelect(new ActionPanelCreatureSummon(Map, ActivePlayerIndex, SelectedCard, ListSacrifice));
+            AddToPanelListAndSelect(new ActionPanelCreatureSummon(Map, ActivePlayerIndex, SelectedCard, SummonedTerritory, ListSacrifice));
         }
 
         protected override void OnCancelPanel()
@@ -129,6 +131,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             ActivePlayerIndex = BR.ReadInt32();
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
+            SummonedTerritory = Map.GetTerrain(ActivePlayer.GamePiece.Position);
             string CardType = BR.ReadString();
             string CardPath = BR.ReadString();
             foreach (Card HandCard in ActivePlayer.ListCardInHand)

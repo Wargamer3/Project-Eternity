@@ -18,6 +18,8 @@ namespace ProjectEternity.Editors.SceneEditor
         public readonly bool UsesNumberedMarkers;
         public readonly bool IsGroupHeading;
         public readonly bool IsCameraChangeTrack;
+        // Whether the mouse can pull the end of its entries.
+        public readonly bool IsStretchable;
         public readonly TrackGroups Group;
         public readonly string GroupName;
         // The entries of every object or camera, those of this track included.
@@ -39,6 +41,7 @@ namespace ProjectEternity.Editors.SceneEditor
             UsesNumberedMarkers = SameTrack.UsesNumberedMarkers;
             IsGroupHeading = SameTrack.IsGroupHeading;
             IsCameraChangeTrack = SameTrack.IsCameraChangeTrack;
+            IsStretchable = SameTrack.IsStretchable;
             Group = SameTrack.Group;
             GroupName = SameTrack.GroupName;
             GroupNameProperty = SameTrack.GroupNameProperty;
@@ -73,6 +76,7 @@ namespace ProjectEternity.Editors.SceneEditor
             this.GroupName = GroupName;
             UsesNumberedMarkers = EntryType == typeof(SceneDialogue);
             IsCameraChangeTrack = EntryType == typeof(SceneCameraCut);
+            IsStretchable = EntryType == typeof(SceneButtonPrompt) || IsCameraChangeTrack;
             PropertyDescriptorCollection EntryProperties = TypeDescriptor.GetProperties(EntryType);
             LengthProperty = EntryProperties[LengthPropertyName];
             HasEndFrame = LengthPropertyName == nameof(SceneModelClip.EndFrame) || LengthPropertyName == nameof(SceneAnimation.StopFrame);
@@ -173,6 +177,27 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             return Math.Max(1, Length);
+        }
+
+        public void SetDuration(object Entry, int Duration)
+        {
+            if (IsCameraChangeTrack && Duration == 1)
+            {
+                // A single frame is a plain cut.
+                LengthProperty.SetValue(Entry, 0);
+                return;
+            }
+
+            LengthProperty.SetValue(Entry, Duration);
+        }
+
+        /// <summary>
+        /// Whether the mouse can pull the end of an entry. A plain camera cut has none: it is too thin to be moved without pulling it.
+        /// </summary>
+        public bool CanStretch(object Entry)
+        {
+            SceneCameraCut CameraCut = Entry as SceneCameraCut;
+            return IsStretchable && (CameraCut == null || CameraCut.DissolveFrames > 0);
         }
 
         /// <summary>
@@ -338,12 +363,14 @@ namespace ProjectEternity.Editors.SceneEditor
 
     public sealed class SceneWorkbenchTimeline : Control
     {
-        private enum PressedActions { Scrub, None, DragSelection, DrawArea }
+        private enum PressedActions { Scrub, None, DragSelection, StretchEntry, DrawArea }
 
         private const int LabelWidth = 124;
         private const int RulerHeight = 26;
         private const int LaneHeight = 25;
         private const int ShortestView = 20;
+        // The end of a bar the mouse can pull, unless the bar is too short to leave it that much.
+        private const int EndWidth = 6;
         private const double ZoomStep = 1.5;
         private readonly List<SceneWorkbenchTrack> ListTrack;
         private readonly List<SceneWorkbenchTrack> ListVisibleTrack;
@@ -366,6 +393,8 @@ namespace ProjectEternity.Editors.SceneEditor
         private int FirstDragFrame;
         private int LastDragFrame;
         private bool DragStarted;
+        // The length the mouse gives to the selected entry while it pulls its end.
+        private int StretchedDuration;
         // The rectangle drawn to select what it touches, between the point where the mouse was pressed and where it is.
         private Point AreaStart;
         private Point AreaEnd;
@@ -753,6 +782,11 @@ namespace ProjectEternity.Editors.SceneEditor
                     {
                         Canvas.DrawRectangle(Pens.White, Bounds.X, Bounds.Y, Bounds.Width - 1, Bounds.Height - 1);
                     }
+
+                    if (IsStretched(Entry))
+                    {
+                        TextRenderer.DrawText(Canvas, StretchedDuration + " frames", Font, new Point(Bounds.Right + 4, Y + 4), ForeColor);
+                    }
                 }
 
                 Canvas.ResetClip();
@@ -974,6 +1008,16 @@ namespace ProjectEternity.Editors.SceneEditor
                 return;
             }
 
+            if (!KeepsSelection && ClickedEntry != null && IsOnEnd(ClickedTrack, ClickedEntry, LaneY, e.X))
+            {
+                SelectEntry(ClickedTrack, ClickedEntry);
+                DragStartX = e.X;
+                StretchedDuration = ClickedTrack.GetDuration(ClickedEntry);
+                PressedAction = PressedActions.StretchEntry;
+                Capture = true;
+                return;
+            }
+
             if (KeepsSelection && Selection.Contains(ClickedEntry))
             {
                 PressedAction = PressedActions.None;
@@ -1009,6 +1053,41 @@ namespace ProjectEternity.Editors.SceneEditor
             PressedAction = PressedActions.DragSelection;
             Capture = true;
             Scrub(DragStartFrame);
+        }
+
+        /// <summary>
+        /// Whether the mouse is on the end of a bar it can pull.
+        /// </summary>
+        private bool IsOnEnd(SceneWorkbenchTrack EntryTrack, object Entry, int LaneY, int X)
+        {
+            Rectangle Bounds = GetEntryBounds(EntryTrack, Entry, LaneY);
+            return EntryTrack.CanStretch(Entry) && X >= Bounds.Right - Math.Min(EndWidth, Bounds.Width / 3);
+        }
+
+        private bool IsStretched(object Entry)
+        {
+            return PressedAction == PressedActions.StretchEntry && Entry == Selection.MainEntry;
+        }
+
+        // Shows which ends the mouse can pull.
+        private void ShowCursor(Point Location)
+        {
+            Cursor = Cursors.Default;
+            int TrackIndex = (Location.Y - RulerHeight) / LaneHeight;
+            if (Location.Y < RulerHeight || TrackIndex >= ListVisibleTrack.Count || !ListVisibleTrack[TrackIndex].IsStretchable)
+            {
+                return;
+            }
+
+            SceneWorkbenchTrack HoveredTrack = ListVisibleTrack[TrackIndex];
+            int LaneY = RulerHeight + TrackIndex * LaneHeight;
+            foreach (object Entry in HoveredTrack.ListEntry)
+            {
+                if (GetEntryBounds(HoveredTrack, Entry, LaneY).Contains(Location) && IsOnEnd(HoveredTrack, Entry, LaneY, Location.X))
+                {
+                    Cursor = Cursors.SizeWE;
+                }
+            }
         }
 
         private Rectangle GetArea()
@@ -1161,6 +1240,12 @@ namespace ProjectEternity.Editors.SceneEditor
                 DragFrame = Math.Clamp(DragStartFrame + Delta, FirstDragFrame, LastDragFrame);
                 Scrub(DragFrame);
             }
+            else if (PressedAction == PressedActions.StretchEntry)
+            {
+                int AddedFrames = Convert.ToInt32((e.X - DragStartX) * VisibleLength() / TimeWidth());
+                StretchedDuration = Math.Max(1, Selection.MainTrack.GetDuration(Selection.MainEntry) + AddedFrames);
+                Invalidate();
+            }
             else if (PressedAction == PressedActions.DrawArea)
             {
                 AreaEnd = e.Location;
@@ -1169,6 +1254,10 @@ namespace ProjectEternity.Editors.SceneEditor
             else if (PressedAction == PressedActions.Scrub && e.Button == MouseButtons.Left && e.X >= LabelWidth)
             {
                 Scrub(GetFrameAt(e.X));
+            }
+            else
+            {
+                ShowCursor(e.Location);
             }
         }
 
@@ -1195,6 +1284,20 @@ namespace ProjectEternity.Editors.SceneEditor
                     SelectEntry(Selection.MainTrack, Selection.MainEntry);
                 }
             }
+            else if (PressedAction == PressedActions.StretchEntry)
+            {
+                PressedAction = PressedActions.None;
+                Capture = false;
+                if (StretchedDuration != Selection.MainTrack.GetDuration(Selection.MainEntry))
+                {
+                    Selection.MainTrack.SetDuration(Selection.MainEntry, StretchedDuration);
+                    NotifyEdit();
+                    // The last frame of its time.
+                    Scrub(Math.Min(Selection.MainTrack.GetFrame(Selection.MainEntry) + StretchedDuration, SceneLength) - 1);
+                }
+
+                Invalidate();
+            }
             else if (PressedAction == PressedActions.DrawArea)
             {
                 AreaEnd = e.Location;
@@ -1207,7 +1310,8 @@ namespace ProjectEternity.Editors.SceneEditor
         protected override void OnMouseCaptureChanged(EventArgs e)
         {
             base.OnMouseCaptureChanged(e);
-            if (!Capture && (PressedAction == PressedActions.DragSelection || PressedAction == PressedActions.DrawArea))
+            bool HoldsEntry = PressedAction == PressedActions.DragSelection || PressedAction == PressedActions.StretchEntry;
+            if (!Capture && (HoldsEntry || PressedAction == PressedActions.DrawArea))
             {
                 PressedAction = PressedActions.None;
                 Invalidate();
@@ -1262,7 +1366,13 @@ namespace ProjectEternity.Editors.SceneEditor
                 return new Rectangle(X, LaneY + 4, MarkerWidth, LaneHeight - 8);
             }
 
-            return new Rectangle(X, LaneY + 5, Math.Max(5, GetX(Start + EntryTrack.GetDuration(Entry)) - X), LaneHeight - 10);
+            int Duration = EntryTrack.GetDuration(Entry);
+            if (IsStretched(Entry))
+            {
+                Duration = StretchedDuration;
+            }
+
+            return new Rectangle(X, LaneY + 5, Math.Max(5, GetX(Start + Duration) - X), LaneHeight - 10);
         }
 
         private int TimeWidth()

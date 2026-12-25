@@ -6,7 +6,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
     /// </summary>
     public sealed class CombatCapabilityStep : CombatTurnStep
     {
-        private readonly CharacterCapability ChosenCapability;
+        public readonly CharacterCapability ChosenCapability;
         private readonly PlayerCharacter Target;
         private readonly Weapon ChosenWeapon;
         // The section of a barrier the capability is used on instead of a creature. Null for none.

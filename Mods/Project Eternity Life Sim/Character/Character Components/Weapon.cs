@@ -237,7 +237,10 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 ListTraits = new List<Trait>(ListTraitsRelativePath.Count);
                 foreach (string ActivePath in ListTraitsRelativePath)
                 {
-                    ListTraits.Add(new Trait(ActivePath));
+                    if (!LifeSimCharacterParams.Rules.IgnoresWeaponTrait(ActivePath))
+                    {
+                        ListTraits.Add(new Trait(ActivePath));
+                    }
                 }
             }
 

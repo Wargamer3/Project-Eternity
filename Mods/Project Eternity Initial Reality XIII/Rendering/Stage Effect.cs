@@ -90,6 +90,7 @@ namespace ProjectEternity.GameScreens.InitialRealityXIIIScreen
                 case "ShadowLight":
                 case "ShadowSettings":
                 case "UvOffset":
+                case "WeatherMove":
                     return false;
 
                 default:

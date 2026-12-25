@@ -16,7 +16,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             private readonly SpellCard BorrowedSpell;
 
             public BorrowedSpellCast(SorcererStreetBattleParams Params, Player SpellUser, Player CardOwner, SpellCard BorrowedSpell)
-                : base(Params.Map, SpellUser, "Cast this spell", 1)
+                : base(Params.Map, SpellUser, null, "Cast this spell", 1)
             {
                 this.Params = Params;
                 this.SpellUser = SpellUser;
@@ -31,13 +31,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             protected override void Choose(int ChoiceIndex)
             {
-                ManualSkill Spell = BorrowedSpell.ListSpell[0];
                 SpellActivationContext BorrowedSpellContext = new SpellActivationContext(SpellUser, BorrowedSpell);
                 BorrowedSpellContext.Source = new BorrowedSpellSource(SpellUser, CardOwner, BorrowedSpell);
                 if (SpellUser.IsAIControlled())
                 {
                     AISpellForecast Forecast = new AISpellForecast(Map, SpellUser, 0);
-                    long SpellValue = Forecast.GetSkillValueForAI(Spell, BorrowedSpellContext, out SpellActivationContext AISelectedSpellContext);
+                    long SpellValue = Forecast.GetHandSpellValueForAI(BorrowedSpell, BorrowedSpellContext, 0, out SpellActivationContext AISelectedSpellContext);
                     if (SpellValue <= 0)
                     {
                         return;
@@ -46,8 +45,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     Map.PendingAISpellContext = AISelectedSpellContext;
                 }
 
-                Params.GlobalSpellContext = BorrowedSpellContext;
-                Spell.ActiveSkillFromMenu();
+                BorrowedSpell.OpenSpell(Map, BorrowedSpellContext);
             }
         }
 
@@ -84,10 +82,16 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
             Player SpellUser = Preview.SpellContext.SpellUser;
             Player CardOwner = Preview.SpellContext.Target;
+            if (SpellBoardValue.IsUnknownToAI(Preview.SpellContext.SelectedCard, CardOwner, SpellUser))
+            {
+                Preview.TargetExcludedByAI = true;
+                return true;
+            }
+
             SpellCard BorrowedSpell = CardOwner.GetSpellInHand(CardOwner.ListCardInHand.IndexOf(Preview.SpellContext.SelectedCard));
             SpellActivationContext BorrowedSpellContext = new SpellActivationContext(SpellUser, BorrowedSpell);
             AISpellForecast Forecast = new AISpellForecast(Params.Map, SpellUser, 0);
-            long BorrowedSpellValue = Forecast.GetSkillValueForAI(BorrowedSpell.ListSpell[0], BorrowedSpellContext, out _);
+            long BorrowedSpellValue = Forecast.GetHandSpellValueForAI(BorrowedSpell, BorrowedSpellContext, 0, out _);
             if (BorrowedSpellValue <= 0)
             {
                 Preview.TargetExcludedByAI = true;

@@ -17,13 +17,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         protected override bool CanApplySpell()
         {
-            return MapSpellCast.AllowsTerrainSpell(Spell, TargetSpellContext.Terrain, TargetSpellContext.SpellType, true) && MapSpellCast.CanActivateSpellEffects(Map, Spell, TargetSpellContext)
+            return MapSpellCast.AllowsTerrainSpell(Map, Spell, TargetSpellContext.Terrain, TargetSpellContext.SpellType, true) && MapSpellCast.CanActivateSpellEffects(Map, Spell, TargetSpellContext)
                 && MapSpellCast.MeetsSpellRequirements(Map, Spell, TargetSpellContext);
         }
 
         protected override void ExecuteSpell()
         {
+            CreatureCard TargetCreature = TargetSpellContext.Terrain.DefendingCreature;
+            Enchant PreviousEnchant = null;
+            if (TargetCreature != null)
+            {
+                PreviousEnchant = TargetCreature.Enchant;
+            }
+
             EnchantHelper.ActivateOnTerrain(Map, Map.GlobalSorcererStreetBattleContext, Spell, TargetSpellContext.Terrain, Map.ListPlayer.IndexOf(TargetSpellContext.Target), TargetSpellContext);
+            if (TargetSpellContext.SpellType == SpellCard.SpellTypes.SingleEnchant && TargetCreature != null && TargetCreature == TargetSpellContext.Terrain.DefendingCreature
+                && TargetCreature.Enchant != null && TargetCreature.Enchant != PreviousEnchant)
+            {
+                Map.ActivateCreatureEnchanted(TargetSpellContext.Terrain);
+            }
         }
     }
 }

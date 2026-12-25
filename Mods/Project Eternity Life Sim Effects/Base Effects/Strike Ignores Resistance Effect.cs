@@ -39,7 +39,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
         protected override string DoExecuteEffect()
         {
-            Params.BattleContext.Roll.ListIgnoredResistanceType.Add(_DamageType);
+            if (_DamageType == "All")
+            {
+                Params.BattleContext.Roll.IgnoresResistance = true;
+            }
+            else
+            {
+                Params.BattleContext.Roll.ListIgnoredResistanceType.Add(_DamageType);
+            }
+
             return "Ignores " + _DamageType + " resistance";
         }
 

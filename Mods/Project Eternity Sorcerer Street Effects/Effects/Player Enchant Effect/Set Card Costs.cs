@@ -52,7 +52,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             long CostSavingPerRound = 0;
             foreach (string AffectedCardType in ArrayAffectedCardType)
             {
-                Card MostExpensiveCard = GetMostExpensiveCardAI(CardOwner, AffectedCardType, SpellContext.CastingCard);
+                Card MostExpensiveCard = GetMostExpensiveCardAI(CardOwner, AffectedCardType, SpellContext);
                 if (MostExpensiveCard != null)
                 {
                     CostSavingPerRound += CardOwner.GetFinalCardCost(MostExpensiveCard, Params.Map) - Convert.ToInt32(Math.Truncate(MostExpensiveCard.MagicCost * _Multiplier));
@@ -63,13 +63,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return true;
         }
 
-        private Card GetMostExpensiveCardAI(Player CardOwner, string CardType, Card CastingCard)
+        private Card GetMostExpensiveCardAI(Player CardOwner, string CardType, SpellActivationContext SpellContext)
         {
             Card MostExpensiveCard = null;
             int HighestCost = -1;
             foreach (Card HandCard in CardOwner.ListCardInHand)
             {
-                if (HandCard == CastingCard || HandCard.CardType != CardType)
+                if (HandCard == SpellContext.CastingCard || HandCard.CardType != CardType || SpellBoardValue.IsUnknownToAI(HandCard, CardOwner, SpellContext.SpellUser))
                 {
                     continue;
                 }

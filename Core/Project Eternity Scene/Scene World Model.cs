@@ -17,6 +17,9 @@ namespace ProjectEternity.Core.Scene
         private string _PreviewPosition = "0, 0, 0";
         private float _PreviewYaw = 0f;
         private float _PreviewScale = 1f;
+        // The model that holds it when the scene starts, for a world that takes the models of the scene. The file doesn't have it.
+        private string HolderName = "";
+        private int HolderNodeIndex = -1;
 
         public SceneWorldModel()
             : base("WorldModel")
@@ -55,6 +58,12 @@ namespace ProjectEternity.Core.Scene
             Scene.ListWorldModel.Add(this);
         }
 
+        public void SetHolder(string HolderName, int HolderNodeIndex)
+        {
+            this.HolderName = HolderName;
+            this.HolderNodeIndex = HolderNodeIndex;
+        }
+
         public SceneModel CreatePreviewPlacement()
         {
             SceneModel PreviewPlacement = new SceneModel();
@@ -64,6 +73,8 @@ namespace ProjectEternity.Core.Scene
             PreviewPlacement.PositionText = PreviewPosition;
             PreviewPlacement.Yaw = PreviewYaw;
             PreviewPlacement.Scale = PreviewScale;
+            PreviewPlacement.ParentModelName = HolderName;
+            PreviewPlacement.ParentNodeIndex = HolderNodeIndex;
             return PreviewPlacement;
         }
 

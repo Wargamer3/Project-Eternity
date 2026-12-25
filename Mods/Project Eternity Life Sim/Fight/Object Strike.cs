@@ -75,16 +75,15 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             if (Ranged || (Roll.AttackAbility == Attacker.DEX && Attacker.DEX > Attacker.STR))
             {
                 StatusPenalty = Math.Max(StatusPenalty, Attacker.Combat.StatusPenalty("DEX"));
-                if (Roll.IsThrown)
+                if (!Ranged || Roll.IsThrown)
                 {
-                    Roll.DamageAbility -= Attacker.Combat.StatusPenalty("STR");
+                    Roll.DamageAbility -= Roll.GetDamagePenalty(Attacker);
                 }
             }
             else
             {
-                int StrengthPenalty = Attacker.Combat.StatusPenalty("STR");
-                StatusPenalty = Math.Max(StatusPenalty, StrengthPenalty);
-                Roll.DamageAbility -= StrengthPenalty;
+                StatusPenalty = Math.Max(StatusPenalty, Attacker.Combat.StatusPenalty("STR"));
+                Roll.DamageAbility -= Roll.GetDamagePenalty(Attacker);
             }
 
             float RangeFeet = Attack.FarRange / PracticeMath.FeetToMeters;
@@ -95,7 +94,8 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             if (Ranged && RangeFeet > 0f)
             {
-                Roll.RaiseCircumstancePenalty(PracticeMath.RangeCircumstancePenalty(Distance, RangeFeet, Attacker.Combat.FarShot, Roll.LastUnpenalizedIncrement));
+                int IncrementPenalty = WeaponThrow.GetIncrementPenalty(Attacker, Roll.IsThrown);
+                Roll.RaiseCircumstancePenalty(PracticeMath.RangeCircumstancePenalty(Distance, RangeFeet, Attacker.Combat.FarShot, Roll.LastUnpenalizedIncrement, IncrementPenalty));
             }
 
             Roll.RaiseCircumstancePenalty(Attacker.Combat.CircumstancePenalty("Attack"));
@@ -186,7 +186,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FightRoll.PlayStrikeMoment(Fight, null, Roll, LifeSimRequirement.BeforeStrikeDamageRequirementName);
             if (ImmuneToPrecision)
             {
-                Roll.PrecisionDiceCount = 0;
+                Roll.ClearPrecisionDice();
             }
 
             Dictionary<string, int> DicDamageByType = new Dictionary<string, int>();

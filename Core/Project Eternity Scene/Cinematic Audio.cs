@@ -41,13 +41,18 @@ namespace ProjectEternity.Core.Scene
         }
 
         /// <summary>
-        /// Decodes the scene's sound effects, voices and dialogue confirm sounds, so their cues do not read files while the scene plays.
+        /// Decodes the scene's sound effects, voices, dialogue confirm sounds and button sounds, so their cues do not read files while the scene plays.
         /// </summary>
         public void LoadSounds(CinematicScene Scene)
         {
             foreach (CinematicScene SceneTimeline in Scene.GetAllTimelines())
             {
                 LoadCueSounds(SceneTimeline.ListAudio);
+                foreach (SceneButtonPrompt Prompt in SceneTimeline.ListButtonPrompt)
+                {
+                    GetLoadedSound(Prompt.PressSoundPath);
+                }
+
                 foreach (SceneDialogue DialogueCue in SceneTimeline.ListDialogue)
                 {
                     GetLoadedSound(DialogueCue.ConfirmSoundPath);

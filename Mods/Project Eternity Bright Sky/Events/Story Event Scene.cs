@@ -102,6 +102,18 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// The characters that draw themselves, by their numbers; the party's own is drawn by the dungeon.
         /// </summary>
         private readonly Dictionary<int, StoryEventCharacter> DicCharacterByNumber;
+
+        /// <summary>
+        /// The characters of a scene of the scene editor, drawn in place of the script's own while it plays; null without one.
+        /// </summary>
+        public List<StoryEventCharacter> ListEditedCharacter;
+
+        /// <summary>
+        /// Who the effects of such a scene know by a number, as a character or as a handle.
+        /// </summary>
+        public readonly Dictionary<int, StoryEventObject> DicEditedCharacter;
+        public readonly Dictionary<int, StoryEventObject> DicEditedHandle;
+
         /// <summary>
         /// The packs the characters came from, for _COPY_CHARA.
         /// </summary>
@@ -140,6 +152,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Fade = new StoryEventFade();
             Spheda = new StoryEventSpheda(Stage);
             Rain = new StoryEventRain();
+            DicEditedCharacter = new Dictionary<int, StoryEventObject>();
+            DicEditedHandle = new Dictionary<int, StoryEventObject>();
             DicObjectByCharacter = new Dictionary<int, StoryEventObject>();
             MainWeapon = new StoryEventHeldWeapon();
             SubWeapon = new StoryEventHeldWeapon();
@@ -184,7 +198,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             get
             {
                 StoryEventObject Leader;
-                return !DicCharacterByNumber.ContainsKey(PartyCharacter) && DicObjectByCharacter.TryGetValue(PartyCharacter, out Leader) && Leader.IsActive
+                return ListEditedCharacter == null && !DicCharacterByNumber.ContainsKey(PartyCharacter) && DicObjectByCharacter.TryGetValue(PartyCharacter, out Leader) && Leader.IsActive
                     && Leader.IsShown;
             }
         }
@@ -381,6 +395,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public StoryEventObject GetHandle(int HandleNumber)
         {
+            StoryEventObject EditedObject;
+            if (DicEditedHandle.TryGetValue(HandleNumber, out EditedObject))
+            {
+                return EditedObject;
+            }
+
             if (HandleNumber < 0 || HandleNumber >= HandleCount)
             {
                 return null;
@@ -470,6 +490,12 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public StoryEventObject GetCharacter(int CharacterNumber)
         {
+            StoryEventObject EditedCharacter;
+            if (DicEditedCharacter.TryGetValue(CharacterNumber, out EditedCharacter))
+            {
+                return EditedCharacter;
+            }
+
             if (ListWaitingCostume.Contains(CharacterNumber))
             {
                 BuildCostume(CharacterNumber);
@@ -497,6 +523,10 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 NewCharacter.IsActive = OldCharacter.IsActive;
                 NewCharacter.IsShown = OldCharacter.IsShown;
                 ReplaceHandles(OldCharacter, NewCharacter);
+                foreach (StoryEventCharacter HeldCharacter in DicCharacterByNumber.Values)
+                {
+                    HeldCharacter.ReplaceParent(OldCharacter, NewCharacter);
+                }
             }
 
             RemoveModel(CharacterNumber);
@@ -706,7 +736,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
             Spheda.Step();
             Camera.Step(Fade);
-            StepRain();
+            StepRain(GetCameraPosition(), GetCameraReference());
             for (int H = 0; H < HandleCount; ++H)
             {
                 if (ArrayHandle[H] != null && !DicObjectByCharacter.ContainsValue(ArrayHandle[H]))
@@ -723,9 +753,19 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             Fade.Step();
         }
 
+        private List<StoryEventCharacter> GetDrawnCharacters()
+        {
+            if (ListEditedCharacter != null)
+            {
+                return ListEditedCharacter;
+            }
+
+            return new List<StoryEventCharacter>(DicCharacterByNumber.Values);
+        }
+
         public void Draw(GraphicsDevice g, GameTime gameTime, AlphaTestEffect ModelEffect, Matrix View, Matrix Projection, DungeonLighting Lighting)
         {
-            foreach (StoryEventCharacter ActiveCharacter in DicCharacterByNumber.Values)
+            foreach (StoryEventCharacter ActiveCharacter in GetDrawnCharacters())
             {
                 if (ActiveCharacter.IsOutOfView)
                 {
@@ -741,7 +781,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             DrawWorldSprites(g, View, Projection);
         }
 
-        private void StepRain()
+        public void StepRain(Vector3 CameraPosition, Vector3 CameraReference)
         {
             StoryEventObject RainedCharacter = GetCharacter(Rain.GetCharacter());
             Vector3 HatPosition = Vector3.Zero;
@@ -750,7 +790,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
                 HatPosition = RainedCharacter.GetNodeWorld(HatNode).Translation;
             }
 
-            Rain.Step(GetCameraPosition(), GetCameraReference(), RainedCharacter != null, HatPosition);
+            Rain.Step(CameraPosition, CameraReference, RainedCharacter != null, HatPosition);
         }
 
         /// <summary>
@@ -849,7 +889,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
 
         public void AddShadows(DungeonShadows Shadows, Vector3 Direction)
         {
-            foreach (StoryEventCharacter ActiveCharacter in DicCharacterByNumber.Values)
+            foreach (StoryEventCharacter ActiveCharacter in GetDrawnCharacters())
             {
                 if (ActiveCharacter.IsCastingShadow && !ActiveCharacter.IsOutOfView)
                 {

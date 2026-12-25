@@ -80,7 +80,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return "No creature to save";
             }
 
-            int SaveDC = _DC;
+            int SaveDC = ClassDifficulty.GetItemDC(Attacker, _DC);
             if (_UsesClassDC)
             {
                 SaveDC = Math.Max(ClassDifficulty.GetClassDC(Attacker), Params.BattleContext.Roll.ClassDCReplacement);

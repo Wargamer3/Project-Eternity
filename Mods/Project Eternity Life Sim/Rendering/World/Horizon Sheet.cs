@@ -32,6 +32,13 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         static VertexBuffer ReflectionVertices;
         static IndexBuffer ReflectionIndices;
         static int ReflectionTriangles;
+        // The mirrored ground has at most this many points each way.
+        const int ReflectionPoints = 129;
+        // Spread over a wide world, the points would make hills wider than its lakes, and mirror them in the water. Past this distance between
+        // two points, the mirrored ground covers only the surroundings of the eye, at the sheet's own spacing.
+        const float WidestReflectionStep = 1024f;
+        // The middle of the mirrored ground, in the space of the world.
+        static Vector2 ReflectionCenter;
         public static float ReflectionFar
         {
             get
@@ -185,6 +192,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             Ocean.HazeSpan = Haze;
             Ocean.DrawHorizon(Device, Camera.View, Projection, Far * 0.92f);
             PassTimings.EndPass();
+            TownMass.DrawMovingWater(Device, Camera.View, Projection, SkyDraw.FogStart, Haze, SkyDraw.FogColor);
         }
 
         public static int DrawReflection(GraphicsDevice Device, Matrix View, Matrix Projection)
@@ -193,9 +201,22 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             {
                 return 0;
             }
+            Vector3 MirroredEye = Matrix.Invert(View).Translation;
+            Vector2 GroundEye = new Vector2(MirroredEye.X + Convert.ToSingle(WorldAnchor.X), MirroredEye.Z + Convert.ToSingle(WorldAnchor.Z));
+            if (IsReflectionLocal() && Vector2.Distance(GroundEye, ReflectionCenter) > StepX * ReflectionPoints / 8f)
+            {
+                ReleaseReflection();
+                ReflectionCenter = GroundEye;
+            }
+
             WarmReflection(Device);
             HeightDraw.DrawSheet(Device, ReflectionVertices, ReflectionIndices, ReflectionTriangles, View, Projection, new Vector3(-(float)WorldAnchor.X, 0, -(float)WorldAnchor.Z), SkyDraw.FogStart, SkyDraw.FogSpan, SkyDraw.FogColor, Vector3.One, true);
             return ReflectionTriangles;
+        }
+
+        static bool IsReflectionLocal()
+        {
+            return Math.Max(StepX * (CountX - 1), StepZ * (CountZ - 1)) / (ReflectionPoints - 1) > WidestReflectionStep;
         }
 
         internal static void WarmReflection(GraphicsDevice Device)
@@ -215,15 +236,25 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 {
                     ReflectionIndices.Dispose();
                 }
-                int XCount = Math.Min(129, CountX), ZCount = Math.Min(129, CountZ);
+                int XCount = Math.Min(ReflectionPoints, CountX), ZCount = Math.Min(ReflectionPoints, CountZ);
                 float XStep = StepX * (CountX - 1) / (XCount - 1);
                 float ZStep = StepZ * (CountZ - 1) / (ZCount - 1);
+                float FirstX = OriginX;
+                float FirstZ = OriginZ;
+                if (IsReflectionLocal())
+                {
+                    XStep = StepX;
+                    ZStep = StepZ;
+                    FirstX += Math.Clamp(Convert.ToInt32((ReflectionCenter.X - OriginX) / StepX) - XCount / 2, 0, CountX - XCount) * StepX;
+                    FirstZ += Math.Clamp(Convert.ToInt32((ReflectionCenter.Y - OriginZ) / StepZ) - ZCount / 2, 0, CountZ - ZCount) * StepZ;
+                }
+
                 HeightVertex[] ArrayPoints = new HeightVertex[XCount * ZCount];
                 for (int Z = 0; Z < ZCount; Z++)
                 {
                     for (int X = 0; X < XCount; X++)
                     {
-                        float AtX = OriginX + X * XStep, AtZ = OriginZ + Z * ZStep;
+                        float AtX = FirstX + X * XStep, AtZ = FirstZ + Z * ZStep;
                         HeightAt(AtX, AtZ, out float Height);
                         HeightAt(Math.Max(OriginX, AtX - XStep), AtZ, out float Left);
                         HeightAt(Math.Min(OriginX + StepX * (CountX - 1), AtX + XStep), AtZ, out float Right);

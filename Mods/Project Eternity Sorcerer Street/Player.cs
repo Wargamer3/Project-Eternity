@@ -57,6 +57,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public SorcererStreetUnit GamePiece;
         public int Gold;
         public int CompletedLaps;
+        public int TurnRoll;//Sum of the dice rolled this turn, or -1 before the dice are rolled.
 
         private readonly PlayerAbilities Abilities;//Base abilities that cannot be modified.
         private PlayerAbilities EnchantAbilities;//Based on Abilities
@@ -85,7 +86,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             public int DiceValue;
             public int DiceValueMin;
             public int DiceValueMax;
-            public int DiceCount;//Number of dice rolled, the player moves their sum.
+            public int DiceCount;//Number of dice rolled, the player moves their sum. 0 rolls the normal dice of the match.
 
             public float ItemCostMultiplier;
             public float SpellCostMultiplier;
@@ -133,7 +134,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 DiceValue = -1;
                 DiceValueMin = -1;
                 DiceValueMax = -1;
-                DiceCount = 1;
+                DiceCount = 0;
 
                 ItemCostMultiplier = 1;
                 SpellCostMultiplier = 1;

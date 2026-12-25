@@ -495,7 +495,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         }
 
         // True when the chooser can take the space at the point, in the frame of its chunk: within the distance of the choice's origin, free of other creatures,
-        // and seen by the chooser when the choice needs it.
+        // on ground that holds who goes there, and seen by the chooser when the choice needs it.
         public bool CanOccupySpace(SpaceChoice Choice, Vector3 Point)
         {
             if (Choice.MovedSpell != null)
@@ -517,7 +517,9 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
                 return false;
             }
 
-            return IsSpaceFree(Point, CombatFrame.FrameOf(Chooser), Choice.GetMover());
+            PlayerCharacter Mover = Choice.GetMover();
+            MapInfo Frame = CombatFrame.FrameOf(Chooser);
+            return IsSpaceFree(Point, Frame, Mover) && LandingSpace.IsOnGround(Mover, CombatFrame.PointForCreature(Mover, Point, Frame));
         }
 
         // The space the AI takes for a choice: among the free spaces within the distance, every 5 feet in 16 directions, the one farthest from the creatures hostile
@@ -877,6 +879,31 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
         /// </summary>
         public DefensiveSave RollSpellSave(SaveEffect Effect, PlayerCharacter Target, StrikeRoll Roll, int Natural)
         {
+            DefensiveSave SpellSave = CreateSpellSave(Effect, Target, Roll, Natural);
+            if (!SpellSave.IsComplete)
+            {
+                Field.StartSequence(SpellSave, Target);
+            }
+
+            return SpellSave;
+        }
+
+        /// <summary>
+        /// The save the creature would attempt against the prepared cast, which is never rolled: the AI reads how likely each of its degrees is.
+        /// </summary>
+        public DefensiveSave CreateAISave(CastableSpell SpellToCast, PlayerCharacter Target, LifeSimSpellCastContext SpellCastContext)
+        {
+            StrikeRoll Roll = CreateSaveRoll(SpellToCast.SpellUser, SpellToCast.GetEffectTraits(SpellCastContext), SpellCastContext.Defense.ToString(), SpellCastContext.DifficultyClass,
+                SpellCastContext.ListDamage, SpellCastContext.ListCondition);
+            Roll.TakeSpellOutcome(SpellCastContext.Outcome);
+            List<PlayerCharacter> ListTarget = new List<PlayerCharacter>();
+            ListTarget.Add(Target);
+            return CreateSpellSave(CreateSpellSaveEffect(SpellToCast.SpellUser, SpellToCast.CastSpell.Name, Roll, ListTarget, null), Target, Roll, 0);
+        }
+
+        // The save of the creature with its modifiers, or with its result already known, before anyone is asked about it.
+        private DefensiveSave CreateSpellSave(SaveEffect Effect, PlayerCharacter Target, StrikeRoll Roll, int Natural)
+        {
             PlayerCharacter SpellUser = Effect.Source;
             int StatusModifier = Target.ActiveSpells.GetSaveStatusModifier(Roll.ListSpellTraitPath);
             int EffectStatusPenalty = Math.Max(Math.Max(0, -StatusModifier), ConditionRules.GetSaveStatusPenaltyAgainst(Target, SpellUser, Roll.Save, Roll.ListSpellTraitPath));
@@ -898,7 +925,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
 
             // A countermeasure against the cast gives its targets a status bonus to their saves against it.
             int EffectStatusBonus = Math.Max(Math.Max(0, StatusModifier), Effect.Spell.DefenseStatusBonus);
-            return Field.RollDefensiveSave(Effect, Target, Roll.Save, Natural, Bonus, Roll.SpellOutcome.GetSavePenalty(Target), Roll.SaveDifficulty, EffectStatusBonus);
+            return new DefensiveSave(Field, Effect, Target, Roll.Save, Natural, Bonus, Roll.SpellOutcome.GetSavePenalty(Target), Roll.SaveDifficulty, EffectStatusBonus);
         }
 
         /// <summary>
@@ -1008,6 +1035,7 @@ namespace ProjectEternity.GameScreens.LifeSimScreen
             FightRoll.RememberSpellPersistent(AffectedCreature, Roll, Degree, "CriticalFailure");
             FightRoll.ApplyConditions(AffectedCreature, Roll, Degree, SpellUser);
             Roll.SpellOutcome.GrantImmunity(SpellUser, Target, Degree);
+            Roll.SpellOutcome.RememberCreature(SpellUser, Target);
             Field.LastDamage = Damage;
             CombatLogLine SaveLine = new CombatLogLine().AddCombatant(Target).AddText(" rolled ").AddAction(Roll.Save).AddText(": ").AddDegree(Degree);
             if (AffectedCreature != Target)

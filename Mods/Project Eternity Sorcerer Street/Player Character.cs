@@ -567,9 +567,9 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             return ArraySymbolSaleCount[SymbolSell - 2];
         }
 
-        public bool IsWillingToBuyCard(Card SoldCard, int Gold)
+        public bool IsWillingToBuyCard(Card SoldCard, int Price, int Gold)
         {
-            if (SoldCard.MagicCost > Gold * CardPurchaseGoldPercent / 100 || Gold - SoldCard.MagicCost < GetGoldReserve())
+            if (Price > Gold * CardPurchaseGoldPercent / 100 || Gold - Price < GetGoldReserve())
             {
                 return false;
             }

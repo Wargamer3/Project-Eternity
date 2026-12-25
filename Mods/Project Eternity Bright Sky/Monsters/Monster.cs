@@ -37,6 +37,7 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         /// A monster the book of the monsters does not have.
         /// </summary>
         public const int NoBookPage = -1;
+        private const int DefaultLifeShareRate = 100;
 
         /// <summary>
         /// MONSTER_TBL_FLAG bits: hits never make the monster flinch, hits never knock it back.
@@ -102,6 +103,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
         private int _SwordEffectCount;
         private int _BookArea;
         private int _BookNumber;
+        private int _ConditionResists;
+        private int _LifeShareRate;
         private int[] _ArrayElementResist;
         private int[] _ArrayAttackKindRate;
         private List<MonsterEffect> _ListEffect;
@@ -135,6 +138,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _GiftType = -1;
             _BookArea = NoBookPage;
             _BookNumber = NoBookPage;
+            _ConditionResists = 0;
+            _LifeShareRate = DefaultLifeShareRate;
             _ListSoundCue = new List<ActionSoundCue>();
         }
 
@@ -311,6 +316,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             _SwordEffectCount = BR.ReadInt32();
             _BookArea = BR.ReadInt32();
             _BookNumber = BR.ReadInt32();
+            _ConditionResists = BR.ReadInt32();
+            _LifeShareRate = BR.ReadInt32();
         }
 
         public void Save(BinaryWriter BW)
@@ -441,6 +448,8 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             BW.Write(_SwordEffectCount);
             BW.Write(_BookArea);
             BW.Write(_BookNumber);
+            BW.Write(_ConditionResists);
+            BW.Write(_LifeShareRate);
         }
 
         /// <summary>
@@ -1420,6 +1429,38 @@ namespace ProjectEternity.GameScreens.BrightSkyScreen
             set
             {
                 _BookNumber = value;
+            }
+        }
+
+        [DisplayName("Resists"),
+        Category("Stats"),
+        Description("resist_attr: the conditions of a Dark Cloud 2 hit (ActionHit.Status) that never take hold of the monster."),
+        DefaultValue(0)]
+        public int ConditionResists
+        {
+            get
+            {
+                return _ConditionResists;
+            }
+            set
+            {
+                _ConditionResists = value;
+            }
+        }
+
+        [DisplayName("Life share %"),
+        Category("Stats"),
+        Description("ratio_damage_rate: how much of a hit that takes a share of the highest life the monster takes, in percent."),
+        DefaultValue(DefaultLifeShareRate)]
+        public int LifeShareRate
+        {
+            get
+            {
+                return _LifeShareRate;
+            }
+            set
+            {
+                _LifeShareRate = value;
             }
         }
 

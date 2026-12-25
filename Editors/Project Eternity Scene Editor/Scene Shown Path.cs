@@ -11,10 +11,15 @@ namespace ProjectEternity.Editors.SceneEditor
     public sealed class SceneShownPath
     {
         private const string NameSeparator = " - ";
+        // What asks for an answer, in its place.
+        private const int DialoguePlace = 0;
+        private const int ButtonPlace = 1;
         private readonly HashSet<SceneAnswer> SetShownAnswer;
-        private readonly Dictionary<SceneAnswer, SceneDialogue> DicQuestionByAnswer;
-        // The timeline each question is asked on, and the answer each timeline belongs to. Those of the scene belong to none.
-        private readonly Dictionary<SceneDialogue, CinematicScene> DicTimelineByQuestion;
+        // The dialogue or the button each answer is one of.
+        private readonly Dictionary<SceneAnswer, SceneChoice> DicQuestionByAnswer;
+        // The timeline that asks for each answer, that of each dialogue, and the answer each timeline belongs to. Those of the scene belong to none.
+        private readonly Dictionary<SceneAnswer, CinematicScene> DicAskingTimelineByAnswer;
+        private readonly Dictionary<SceneDialogue, CinematicScene> DicTimelineByDialogue;
         private readonly Dictionary<CinematicScene, SceneAnswer> DicAnswerByTimeline;
         // The timeline whose boxes hold that of a box, and the frame of it the box starts on.
         private readonly Dictionary<CinematicScene, CinematicScene> DicHolderByTimeline;
@@ -69,8 +74,9 @@ namespace ProjectEternity.Editors.SceneEditor
         public SceneShownPath(CinematicScene Scene)
         {
             SetShownAnswer = new HashSet<SceneAnswer>();
-            DicQuestionByAnswer = new Dictionary<SceneAnswer, SceneDialogue>();
-            DicTimelineByQuestion = new Dictionary<SceneDialogue, CinematicScene>();
+            DicQuestionByAnswer = new Dictionary<SceneAnswer, SceneChoice>();
+            DicAskingTimelineByAnswer = new Dictionary<SceneAnswer, CinematicScene>();
+            DicTimelineByDialogue = new Dictionary<SceneDialogue, CinematicScene>();
             DicAnswerByTimeline = new Dictionary<CinematicScene, SceneAnswer>();
             DicHolderByTimeline = new Dictionary<CinematicScene, CinematicScene>();
             DicStartByTimeline = new Dictionary<CinematicScene, int>();
@@ -88,7 +94,8 @@ namespace ProjectEternity.Editors.SceneEditor
         {
             SetShownAnswer = new HashSet<SceneAnswer>(SamePath.SetShownAnswer);
             DicQuestionByAnswer = SamePath.DicQuestionByAnswer;
-            DicTimelineByQuestion = SamePath.DicTimelineByQuestion;
+            DicAskingTimelineByAnswer = SamePath.DicAskingTimelineByAnswer;
+            DicTimelineByDialogue = SamePath.DicTimelineByDialogue;
             DicAnswerByTimeline = SamePath.DicAnswerByTimeline;
             DicHolderByTimeline = SamePath.DicHolderByTimeline;
             DicStartByTimeline = SamePath.DicStartByTimeline;
@@ -108,21 +115,25 @@ namespace ProjectEternity.Editors.SceneEditor
             _Scene = ReadScene;
             _JoinedScene = SceneRoute.CreateJoinedScene(ReadScene);
             DicQuestionByAnswer.Clear();
-            DicTimelineByQuestion.Clear();
+            DicAskingTimelineByAnswer.Clear();
+            DicTimelineByDialogue.Clear();
             DicAnswerByTimeline.Clear();
             DicHolderByTimeline.Clear();
             DicStartByTimeline.Clear();
             foreach (CinematicScene SceneTimeline in ReadScene.GetAllTimelines())
             {
                 ReadBoxes(SceneTimeline);
-                foreach (SceneDialogue Question in SceneTimeline.ListDialogue)
+                foreach (SceneDialogue Dialogue in SceneTimeline.ListDialogue)
                 {
-                    DicTimelineByQuestion.Add(Question, SceneTimeline);
-                    foreach (SceneAnswer QuestionAnswer in Question.ListAnswer)
-                    {
-                        DicQuestionByAnswer.Add(QuestionAnswer, Question);
-                        DicAnswerByTimeline.Add(QuestionAnswer.Timeline, QuestionAnswer);
-                    }
+                    DicTimelineByDialogue.Add(Dialogue, SceneTimeline);
+                    ReadAnswers(new SceneChoice(Dialogue), SceneTimeline);
+                }
+
+                foreach (SceneButtonPrompt Prompt in SceneTimeline.ListButtonPrompt)
+                {
+                    // Its time goes on through the next boxes.
+                    int LeftLength = GetHolder(SceneTimeline).GetLength() - GetHolderFrame(SceneTimeline, 0);
+                    ReadAnswers(new SceneChoice(Prompt, LeftLength), SceneTimeline);
                 }
             }
 
@@ -133,6 +144,16 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             CreateRoute();
+        }
+
+        private void ReadAnswers(SceneChoice Question, CinematicScene AskingTimeline)
+        {
+            foreach (SceneAnswer QuestionAnswer in Question.ListAnswer)
+            {
+                DicQuestionByAnswer.Add(QuestionAnswer, Question);
+                DicAskingTimelineByAnswer.Add(QuestionAnswer, AskingTimeline);
+                DicAnswerByTimeline.Add(QuestionAnswer.Timeline, QuestionAnswer);
+            }
         }
 
         // What a box holds belongs to the same answer as the box.
@@ -174,12 +195,12 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Whether that answer can be given on the shown path. One whose question the path doesn't get to counts as one that can.
+        /// Whether that answer can be given on the shown path. One whose question the path doesn't get to counts as one that can, and nothing keeps a button from being pressed or not.
         /// </summary>
         public bool IsOffered(SceneAnswer Answer)
         {
-            SceneDialogue Question = GetQuestion(Answer);
-            if (!Question.AsksChoice() || !Reaches(Question))
+            SceneDialogue Question = GetQuestion(Answer).Dialogue;
+            if (Question == null || !Question.AsksChoice() || !Reaches(Question))
             {
                 return true;
             }
@@ -215,7 +236,7 @@ namespace ProjectEternity.Editors.SceneEditor
 
         public bool Holds(SceneDialogue Dialogue)
         {
-            return DicTimelineByQuestion.ContainsKey(Dialogue);
+            return DicTimelineByDialogue.ContainsKey(Dialogue);
         }
 
         public bool Holds(SceneBox Box)
@@ -262,14 +283,22 @@ namespace ProjectEternity.Editors.SceneEditor
             RemoveUnofferedAnswers(new HashSet<SceneAnswer>());
         }
 
-        public SceneDialogue GetQuestion(SceneAnswer Answer)
+        /// <summary>
+        /// The dialogue or the button an answer is one of. Its frames are those of the timeline that asks, and can go past its end.
+        /// </summary>
+        public SceneChoice GetQuestion(SceneAnswer Answer)
         {
             return DicQuestionByAnswer[Answer];
         }
 
+        public CinematicScene GetAskingTimeline(SceneAnswer Answer)
+        {
+            return DicAskingTimelineByAnswer[Answer];
+        }
+
         public CinematicScene GetTimeline(SceneDialogue Dialogue)
         {
-            return DicTimelineByQuestion[Dialogue];
+            return DicTimelineByDialogue[Dialogue];
         }
 
         /// <summary>
@@ -306,10 +335,36 @@ namespace ProjectEternity.Editors.SceneEditor
             return BoxStart + TimelineFrame;
         }
 
-        // The frame a question is asked on, counted in the same way.
-        public int GetHolderFrame(SceneDialogue Question)
+        /// <summary>
+        /// The frame the question of an answer is asked on, counted in the same way.
+        /// </summary>
+        public int GetAskedFrame(SceneAnswer Answer)
         {
-            return GetHolderFrame(GetTimeline(Question), Question.Frame);
+            return GetHolderFrame(GetAskingTimeline(Answer), GetQuestion(Answer).AskedFrame);
+        }
+
+        /// <summary>
+        /// The frame an answer is given on, counted in the same way: that of its question, or the last one of the time to press a button.
+        /// </summary>
+        public int GetGivenFrame(SceneAnswer Answer)
+        {
+            return GetHolderFrame(GetAskingTimeline(Answer), GetQuestion(Answer).Frame);
+        }
+
+        /// <summary>
+        /// The frame of the route an answer is given on, or the one its question is asked on when the route doesn't go through it; -1 when it doesn't get there either.
+        /// </summary>
+        public int GetRouteFrame(SceneAnswer Answer)
+        {
+            foreach (SceneGivenAnswer GivenAnswer in ListGivenAnswer)
+            {
+                if (GivenAnswer.Answer == Answer)
+                {
+                    return GivenAnswer.Frame;
+                }
+            }
+
+            return _Route.GetRouteFrame(GetAskingTimeline(Answer), GetQuestion(Answer).AskedFrame);
         }
 
         /// <summary>
@@ -330,7 +385,7 @@ namespace ProjectEternity.Editors.SceneEditor
             while (PathAnswer != null)
             {
                 ListPathAnswer.Add(PathAnswer);
-                PathAnswer = GetAnswer(GetTimeline(GetQuestion(PathAnswer)));
+                PathAnswer = GetAnswer(GetAskingTimeline(PathAnswer));
             }
 
             return ListPathAnswer;
@@ -358,6 +413,21 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             RemoveUnofferedAnswers(SetNeededAnswer);
+        }
+
+        /// <summary>
+        /// Shows the scene through an answer and gives back the frame of the route it is given on, or the one its question is asked on when the route can't go through it.
+        /// </summary>
+        public int ShowGivenFrame(SceneAnswer Answer)
+        {
+            ShowAnswer(Answer);
+            int AskedFrame = ShowFrame(GetAskingTimeline(Answer), GetQuestion(Answer).AskedFrame);
+            if (IsOnRoute(Answer))
+            {
+                return GetRouteFrame(Answer);
+            }
+
+            return AskedFrame;
         }
 
         private void GoThrough(HashSet<SceneAnswer> SetNeededAnswer)
@@ -428,7 +498,7 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             bool PathChanged = false;
-            foreach (SceneGivenAnswer GivenAnswer in GetAnswersBefore(GetQuestion(Answer)))
+            foreach (SceneGivenAnswer GivenAnswer in GetAnswersBefore(GetQuestion(Answer).Dialogue))
             {
                 if (GivenAnswer.Answer.Name == Answer.ConditionAnswer && !SetNeededAnswer.Contains(GivenAnswer.Answer))
                 {
@@ -545,16 +615,23 @@ namespace ProjectEternity.Editors.SceneEditor
                         return PathAnswer == Answer && Answer != LaterAnswer;
                     }
 
-                    SceneDialogue Question = GetQuestion(PathAnswer);
-                    SceneDialogue LaterQuestion = GetQuestion(LaterPathAnswer);
-                    if (GetHolder(GetTimeline(Question)) == GetHolder(GetTimeline(LaterQuestion)))
+                    if (GetHolder(GetAskingTimeline(PathAnswer)) == GetHolder(GetAskingTimeline(LaterPathAnswer)))
                     {
-                        return GetHolderFrame(Question) < GetHolderFrame(LaterQuestion);
+                        return IsGivenBefore(PathAnswer, LaterPathAnswer);
                     }
                 }
             }
 
             return false;
+        }
+
+        // A button whose time ends on the frame of a question gets its answer after it.
+        private bool IsGivenBefore(SceneAnswer Answer, SceneAnswer LaterAnswer)
+        {
+            int GivenFrame = GetGivenFrame(Answer);
+            int LaterFrame = GetGivenFrame(LaterAnswer);
+            bool AnswersButtonAfter = GetQuestion(Answer).Prompt == null && GetQuestion(LaterAnswer).Prompt != null;
+            return GivenFrame < LaterFrame || (GivenFrame == LaterFrame && AnswersButtonAfter);
         }
 
         /// <summary>
@@ -733,13 +810,13 @@ namespace ProjectEternity.Editors.SceneEditor
         /// <summary>
         /// The same path changed to go through an answer, without showing it.
         /// </summary>
-        public CinematicScene CreateRouteThrough(SceneAnswer Answer)
+        public SceneShownPath CreatePathThrough(SceneAnswer Answer)
         {
             SceneShownPath AnswerPath = new SceneShownPath(_Scene);
             AnswerPath.SetShownAnswer.UnionWith(SetShownAnswer);
             AnswerPath.ListStoryAnswer.AddRange(ListStoryAnswer);
             AnswerPath.ShowAnswer(Answer);
-            return AnswerPath.Route;
+            return AnswerPath;
         }
 
         /// <summary>
@@ -947,8 +1024,66 @@ namespace ProjectEternity.Editors.SceneEditor
         }
 
         /// <summary>
-        /// Where an answer stands: the number of its dialogue in the scene or the answer that asks it, and its own there, to find it again in another state of the scene.
-        /// Null stands for the scene itself, at no place. Cutting a box or joining two of them changes no place.
+        /// The buttons of the scene or of an answer, in the same way.
+        /// </summary>
+        public static List<SceneButtonPrompt> GetButtonPrompts(CinematicScene Holder)
+        {
+            List<SceneButtonPrompt> ListOrderedPrompt = new List<SceneButtonPrompt>();
+            AddButtonPrompts(ListOrderedPrompt, Holder);
+            foreach (SceneBox HeldBox in Holder.ListBox)
+            {
+                AddButtonPrompts(ListOrderedPrompt, HeldBox.Timeline);
+            }
+
+            return ListOrderedPrompt;
+        }
+
+        private static void AddButtonPrompts(List<SceneButtonPrompt> ListOrderedPrompt, CinematicScene Timeline)
+        {
+            int FirstIndex = ListOrderedPrompt.Count;
+            foreach (SceneButtonPrompt Prompt in Timeline.ListButtonPrompt)
+            {
+                int InsertIndex = ListOrderedPrompt.Count;
+                while (InsertIndex > FirstIndex && ListOrderedPrompt[InsertIndex - 1].Frame > Prompt.Frame)
+                {
+                    InsertIndex--;
+                }
+
+                ListOrderedPrompt.Insert(InsertIndex, Prompt);
+            }
+        }
+
+        /// <summary>
+        /// The questions of the scene, of an answer or of a box, in the order they get their answer: the dialogues that have some, and the buttons.
+        /// </summary>
+        public List<SceneChoice> GetQuestions(CinematicScene AskingTimeline)
+        {
+            List<SceneChoice> ListQuestion = new List<SceneChoice>();
+            foreach (SceneDialogue Dialogue in GetDialogues(AskingTimeline))
+            {
+                if (Dialogue.ListAnswer.Count > 0)
+                {
+                    ListQuestion.Add(GetQuestion(Dialogue.ListAnswer[0]));
+                }
+            }
+
+            foreach (SceneButtonPrompt Prompt in GetButtonPrompts(AskingTimeline))
+            {
+                int InsertIndex = ListQuestion.Count;
+                while (InsertIndex > 0 && IsGivenBefore(Prompt.ListAnswer[0], ListQuestion[InsertIndex - 1].ListAnswer[0]))
+                {
+                    InsertIndex--;
+                }
+
+                ListQuestion.Insert(InsertIndex, GetQuestion(Prompt.ListAnswer[0]));
+            }
+
+            return ListQuestion;
+        }
+
+        /// <summary>
+        /// Where an answer stands, to find it again in another state of the scene: whether a dialogue or a button asks for it, the number of that one among those of the scene
+        /// or the answer that holds it, and its own there. Null stands for the scene itself, at no place. Cutting a box or joining two of them changes no place.
         /// </summary>
         public List<int> GetPlace(SceneAnswer Answer)
         {
@@ -956,10 +1091,20 @@ namespace ProjectEternity.Editors.SceneEditor
             SceneAnswer PathAnswer = Answer;
             while (PathAnswer != null)
             {
-                SceneDialogue Question = GetQuestion(PathAnswer);
-                CinematicScene Holder = GetHolder(GetTimeline(Question));
+                SceneChoice Question = GetQuestion(PathAnswer);
+                CinematicScene Holder = GetHolder(GetAskingTimeline(PathAnswer));
                 ListPlace.Insert(0, Question.ListAnswer.IndexOf(PathAnswer));
-                ListPlace.Insert(0, GetDialogues(Holder).IndexOf(Question));
+                if (Question.Dialogue != null)
+                {
+                    ListPlace.Insert(0, GetDialogues(Holder).IndexOf(Question.Dialogue));
+                    ListPlace.Insert(0, DialoguePlace);
+                }
+                else
+                {
+                    ListPlace.Insert(0, GetButtonPrompts(Holder).IndexOf(Question.Prompt));
+                    ListPlace.Insert(0, ButtonPlace);
+                }
+
                 PathAnswer = GetAnswer(Holder);
             }
 
@@ -972,18 +1117,36 @@ namespace ProjectEternity.Editors.SceneEditor
         public static CinematicScene GetTimelineAt(CinematicScene ReadScene, List<int> ListPlace)
         {
             CinematicScene Timeline = ReadScene;
-            for (int P = 0; P < ListPlace.Count; P += 2)
+            for (int P = 0; P < ListPlace.Count; P += 3)
             {
-                List<SceneDialogue> ListDialogue = GetDialogues(Timeline);
-                if (ListPlace[P] >= ListDialogue.Count || ListPlace[P + 1] >= ListDialogue[ListPlace[P]].ListAnswer.Count)
+                List<SceneAnswer> ListAnswer = GetAnswersAt(Timeline, ListPlace[P], ListPlace[P + 1]);
+                if (ListPlace[P + 2] >= ListAnswer.Count)
                 {
                     return ReadScene;
                 }
 
-                Timeline = ListDialogue[ListPlace[P]].ListAnswer[ListPlace[P + 1]].Timeline;
+                Timeline = ListAnswer[ListPlace[P + 2]].Timeline;
             }
 
             return Timeline;
+        }
+
+        // Those of the dialogue or the button that has that number in the scene or in an answer; none when there is no such one.
+        private static List<SceneAnswer> GetAnswersAt(CinematicScene Holder, int PlaceKind, int QuestionIndex)
+        {
+            List<SceneDialogue> ListDialogue = GetDialogues(Holder);
+            List<SceneButtonPrompt> ListPrompt = GetButtonPrompts(Holder);
+            if (PlaceKind == DialoguePlace && QuestionIndex < ListDialogue.Count)
+            {
+                return ListDialogue[QuestionIndex].ListAnswer;
+            }
+
+            if (PlaceKind == ButtonPlace && QuestionIndex < ListPrompt.Count)
+            {
+                return ListPrompt[QuestionIndex].ListAnswer;
+            }
+
+            return new List<SceneAnswer>();
         }
 
         /// <summary>

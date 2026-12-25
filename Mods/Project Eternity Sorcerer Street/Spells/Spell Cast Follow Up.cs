@@ -10,6 +10,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         public readonly List<ActionPanel> ListPanelAfterSpell;
         public readonly List<ActionPanelCreatureReturnAnimation> ListReturnAnimation;
         public readonly List<ActionPanelSpellChoice> ListEffectChoice;
+        public ActionPanelSystemMessage EndMessage;//Shown before the other results of the spell.
         public bool SpellEnded;
 
         public SpellCastFollowUp(SorcererStreetMap Map)

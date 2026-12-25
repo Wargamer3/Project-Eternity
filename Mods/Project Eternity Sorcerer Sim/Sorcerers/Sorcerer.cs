@@ -30,6 +30,8 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public uint Money;
         // Null until they stand in their world.
         public PlayerCharacter Body;
+        // Null when no match was prepared, or when the one that was is being played. It has the book and the money they had then: what changes them drops it.
+        private ReadyMatch NextMatch;
 
         // A new game. It has no save yet: CreateWorld, then Save, make one.
         public Sorcerer(string Name, StartingSorcerer Start)
@@ -74,6 +76,45 @@ namespace ProjectEternity.GameScreens.SorcererSimScreen
         public void CreateWorld(string StartingWorldName)
         {
             CopyFolder(Path.Combine(ContentPaths.GetReadPath(StartingWorldsPath), StartingWorldName, WorldFolderName), GetWorldFolder());
+        }
+
+        // Loads a match ahead, so it starts at once when they come to play it.
+        public void PrepareMatch(string BoardPath)
+        {
+            DropReadyMatch();
+            NextMatch = new ReadyMatch(BoardPath, this);
+        }
+
+        public bool HasReadyMatch()
+        {
+            return NextMatch != null;
+        }
+
+        public bool HasReadyMatch(string BoardPath)
+        {
+            return NextMatch != null && NextMatch.BoardPath == BoardPath;
+        }
+
+        // The caller plays it. Takes a few seconds when it wasn't prepared.
+        public ReadyMatch TakeReadyMatch(string BoardPath)
+        {
+            if (!HasReadyMatch(BoardPath))
+            {
+                PrepareMatch(BoardPath);
+            }
+
+            ReadyMatch TakenMatch = NextMatch;
+            NextMatch = null;
+            return TakenMatch;
+        }
+
+        public void DropReadyMatch()
+        {
+            if (NextMatch != null)
+            {
+                NextMatch.Unload();
+                NextMatch = null;
+            }
         }
 
         // Written beside the last save, then put in its place, so a crash never leaves half a save.

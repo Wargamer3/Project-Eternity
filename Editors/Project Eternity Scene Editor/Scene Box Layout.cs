@@ -29,6 +29,7 @@ namespace ProjectEternity.Editors.SceneEditor
         public static readonly Color AutomaticColor = Color.FromArgb(26, 118, 134);
         private static readonly Color AnimationColor = Color.FromArgb(63, 72, 204);
         public static readonly Color DialogueColor = Color.FromArgb(34, 140, 66);
+        public static readonly Color ButtonColor = Color.FromArgb(186, 52, 92);
         private static readonly Color SignalColor = Color.FromArgb(178, 98, 24);
         private static readonly Color ExitColor = Color.FromArgb(74, 90, 100);
         private readonly SceneShownPath ShownPath;
@@ -179,11 +180,11 @@ namespace ProjectEternity.Editors.SceneEditor
                 AddPlace(BoxPlace, GetBoxWidth(BoxPlace), RowX);
                 DicTitleByBox.Add(Box, BoxPlace.Title);
                 BoxStart += Box.Timeline.FrameCount;
-                foreach (SceneDialogue Dialogue in SceneShownPath.GetDialogues(Box.Timeline))
+                foreach (SceneChoice Question in ShownPath.GetQuestions(Box.Timeline))
                 {
-                    foreach (SceneAnswer DialogueAnswer in Dialogue.ListAnswer)
+                    foreach (SceneAnswer QuestionAnswer in Question.ListAnswer)
                     {
-                        AddAnswer(DialogueAnswer, RowX + AnswerIndent);
+                        AddAnswer(QuestionAnswer, RowX + AnswerIndent);
                     }
                 }
             }
@@ -274,6 +275,7 @@ namespace ProjectEternity.Editors.SceneEditor
                 }
             }
 
+            BoxPlace.ButtonCount = Box.Timeline.ListButtonPrompt.Count;
             DialogueCount += Box.Timeline.ListDialogue.Count;
             if (Box.Name.Length > 0)
             {
@@ -281,6 +283,20 @@ namespace ProjectEternity.Editors.SceneEditor
             }
 
             return BoxPlace;
+        }
+
+        /// <summary>
+        /// Names a button to press: the one of the game, and how many times when once isn't enough.
+        /// </summary>
+        public static string GetButtonName(SceneButtonPrompt Prompt)
+        {
+            string ButtonName = "Press " + Prompt.Button;
+            if (Prompt.PressCount > 1)
+            {
+                ButtonName += " × " + Prompt.PressCount;
+            }
+
+            return ButtonName;
         }
 
         private static string GetSeconds(int Length)

@@ -12,6 +12,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
     public sealed class ActionPanelSymbolShop : ActionPanelSorcererStreet
     {
         private enum ShopSteps { Trade, Area, Element, Quantity, Confirmation }
+        private enum Trades { Buy, Sell, Steal }
 
         private const int MaximumPurchase = 50;
         private const int AffordablePriceMultiplier = 10;
@@ -21,9 +22,11 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private int ActivePlayerIndex;
         private int MovementRemaining;
         private bool IsDeficiencySale;
+        private bool CanSteal;
         private Player ActivePlayer;
         private ShopSteps Step;
-        private bool Selling;
+        private Trades ChosenTrade;
+        private int VictimIndex;
         private int AreaIndex;
         private int ElementIndex;
         private int Quantity;
@@ -41,17 +44,20 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
         }
 
-        public ActionPanelSymbolShop(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining)
+        public ActionPanelSymbolShop(SorcererStreetMap Map, int ActivePlayerIndex, int MovementRemaining, bool AllowsTheft)
             : this(Map)
         {
             this.ActivePlayerIndex = ActivePlayerIndex;
             this.MovementRemaining = MovementRemaining;
             ActivePlayer = Map.ListPlayer[ActivePlayerIndex];
             AreaIndex = Map.ListArea.IndexOf(Map.GetTerrainArea(Map.GetTerrain(ActivePlayer.GamePiece.Position)));
+            VictimIndex = ActivePlayerIndex;
+            MoveVictim(1);
+            CanSteal = AllowsTheft && VictimIndex != ActivePlayerIndex;
         }
 
         public ActionPanelSymbolShop(SorcererStreetMap Map, int ActivePlayerIndex)
-            : this(Map, ActivePlayerIndex, 0)
+            : this(Map, ActivePlayerIndex, 0, false)
         {
             OpenDeficiencySale();
         }
@@ -102,12 +108,26 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             else if (ActiveInputManager.InputUpPressed())
             {
                 SorcererStreetAudio.PlayMenuCursor(Map);
-                MoveSelection(-1, 1);
+                if (IsChoosingVictim())
+                {
+                    MoveVictim(-1);
+                }
+                else
+                {
+                    MoveSelection(-1, 1);
+                }
             }
             else if (ActiveInputManager.InputDownPressed())
             {
                 SorcererStreetAudio.PlayMenuCursor(Map);
-                MoveSelection(1, -1);
+                if (IsChoosingVictim())
+                {
+                    MoveVictim(1);
+                }
+                else
+                {
+                    MoveSelection(1, -1);
+                }
             }
             else if (ActiveInputManager.InputLeftPressed())
             {
@@ -121,12 +141,41 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
+        private bool IsChoosingVictim()
+        {
+            return Step == ShopSteps.Element && ChosenTrade == Trades.Steal;
+        }
+
+        private void MoveVictim(int Direction)
+        {
+            for (int P = 1; P <= Map.ListPlayer.Count; P++)
+            {
+                int NextVictimIndex = (VictimIndex + (Direction + Map.ListPlayer.Count) * P) % Map.ListPlayer.Count;
+                Player NextVictim = Map.ListPlayer[NextVictimIndex];
+                if (NextVictim.TeamIndex >= 0 && NextVictim.TeamIndex != ActivePlayer.TeamIndex)
+                {
+                    VictimIndex = NextVictimIndex;
+                    return;
+                }
+            }
+        }
+
+        private int GetTradeChoiceCount()
+        {
+            if (CanSteal)
+            {
+                return 4;
+            }
+
+            return 3;
+        }
+
         private void MoveSelection(int Direction, int QuantityChange)
         {
             switch (Step)
             {
                 case ShopSteps.Trade:
-                    ActionMenuCursor = (ActionMenuCursor + Direction + 3) % 3;
+                    ActionMenuCursor = (ActionMenuCursor + Direction + GetTradeChoiceCount()) % GetTradeChoiceCount();
                     break;
 
                 case ShopSteps.Area:
@@ -138,7 +187,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case ShopSteps.Quantity:
-                    int Maximum = GetTradeLimit(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex], Selling);
+                    int Maximum = GetTradeLimit(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex]);
                     Quantity = Convert.ToInt32(Math.Clamp(Convert.ToInt64(Quantity) + QuantityChange, Math.Min(1, Maximum), Maximum));
                     break;
 
@@ -150,7 +199,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
 
         private bool CanConfirmChoice()
         {
-            return Step != ShopSteps.Element || GetTradeLimit(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex], Selling) > 0;
+            return Step != ShopSteps.Element || GetTradeLimit(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex]) > 0;
         }
 
         private void ConfirmChoice()
@@ -158,12 +207,22 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             switch (Step)
             {
                 case ShopSteps.Trade:
-                    if (ActionMenuCursor == 2)
+                    if (ActionMenuCursor == GetTradeChoiceCount() - 1)
                     {
                         Leave();
                         return;
                     }
-                    Selling = ActionMenuCursor == 1;
+
+                    ChosenTrade = Trades.Buy;
+                    if (ActionMenuCursor == 1)
+                    {
+                        ChosenTrade = Trades.Sell;
+                    }
+                    else if (ActionMenuCursor == 2)
+                    {
+                        ChosenTrade = Trades.Steal;
+                    }
+
                     Step = ShopSteps.Area;
                     break;
 
@@ -172,7 +231,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case ShopSteps.Element:
-                    Quantity = Math.Min(1, GetTradeLimit(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex], Selling));
+                    Quantity = Math.Min(1, GetTradeLimit(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex]));
                     Step = ShopSteps.Quantity;
                     break;
 
@@ -182,7 +241,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     break;
 
                 case ShopSteps.Confirmation:
-                    if (ConfirmationCursor == 0 && Trade(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex], Quantity, Selling))
+                    if (ConfirmationCursor == 0 && Trade(Map.ListArea[AreaIndex], SymbolMarket.Elements[ElementIndex], Quantity))
                     {
                         Leave();
                     }
@@ -227,33 +286,54 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             }
         }
 
-        private int GetTradeLimit(Area Area, ElementalAffinity Element, bool Selling)
+        private int GetPrice(Area Area, ElementalAffinity Element)
         {
-            int Price = Map.SymbolEconomy.GetMarket(Area).GetPrice(Element);
+            if (ChosenTrade == Trades.Steal)
+            {
+                return Map.SymbolEconomy.GetTheftPrice(Area, Element);
+            }
+
+            return Map.SymbolEconomy.GetMarket(Area).GetPrice(Element);
+        }
+
+        private int GetTradeLimit(Area Area, ElementalAffinity Element)
+        {
+            int Price = GetPrice(Area, Element);
             int Holding = ActivePlayer.GetOwnedSymbols(Area, Element);
-            if (Selling)
+            if (ChosenTrade == Trades.Sell)
             {
                 long SellLimit = (int.MaxValue - Convert.ToInt64(ActivePlayer.Gold)) / Price;
                 return Convert.ToInt32(Math.Min(Holding, SellLimit));
             }
 
             int Capacity = Math.Min(SymbolMarket.MaximumHolding - Holding, int.MaxValue - ActivePlayer.DicOwnedSymbols[Element]);
+            if (ChosenTrade == Trades.Steal)
+            {
+                Capacity = Math.Min(Capacity, Map.ListPlayer[VictimIndex].GetOwnedSymbols(Area, Element));
+            }
+
             return Math.Max(0, Math.Min(MaximumPurchase, Math.Min(Capacity, ActivePlayer.Gold / Price)));
         }
 
-        private bool Trade(Area Area, ElementalAffinity Element, int Count, bool Selling)
+        private bool Trade(Area Area, ElementalAffinity Element, int Count)
         {
             Map.UpdateTotalMagic();
-            if (Count <= 0 || Count > GetTradeLimit(Area, Element, Selling))
+            if (Count <= 0 || Count > GetTradeLimit(Area, Element))
             {
                 return false;
             }
 
-            if (Selling)
+            switch (ChosenTrade)
             {
-                return Map.SymbolEconomy.Sell(ActivePlayer, Area, Element, Count);
+                case Trades.Sell:
+                    return Map.SymbolEconomy.Sell(ActivePlayer, Area, Element, Count);
+
+                case Trades.Steal:
+                    return Map.SymbolEconomy.Steal(ActivePlayer, Map.ListPlayer[VictimIndex], Area, Element, Count);
+
+                default:
+                    return Map.SymbolEconomy.Buy(ActivePlayer, Area, Element, Count);
             }
-            return Map.SymbolEconomy.Buy(ActivePlayer, Area, Element, Count);
         }
 
         private void PlanAITrade()
@@ -315,7 +395,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             if (Step == ShopSteps.Trade)
             {
-                int TargetCursor = 2;
+                int TargetCursor = GetTradeChoiceCount() - 1;
                 if (!AILeave)
                 {
                     TargetCursor = 0;
@@ -531,7 +611,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void OpenDeficiencySale()
         {
             IsDeficiencySale = true;
-            Selling = true;
+            ChosenTrade = Trades.Sell;
             Step = ShopSteps.Area;
         }
 
@@ -576,12 +656,25 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             float WindowX = 465 * Ratio;
             float WindowY = 305 * Ratio;
             ActionPanelPlayerDefault.DrawPlayerInformation(g, Map, ActivePlayer);
-            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(350 * Ratio), (int)(185 * Ratio));
+            string Title = "Stopped at a temple";
+            float LastChoiceY = WindowY + 132 * Ratio;
+            if (CanSteal)
+            {
+                Title = "Stopped at a gem store";
+                LastChoiceY += 36 * Ratio;
+            }
 
-            g.DrawString(Map.fntMenuText, "Stopped at a temple", new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), SorcererStreetMap.TextColor);
+            MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(350 * Ratio), (int)(LastChoiceY - WindowY + 53 * Ratio));
+
+            g.DrawString(Map.fntMenuText, Title, new Vector2(WindowX + 40 * Ratio, WindowY + 24 * Ratio), SorcererStreetMap.TextColor);
             g.DrawString(Map.fntMenuText, "Buy symbols", new Vector2(WindowX + 70 * Ratio, WindowY + 60 * Ratio), SorcererStreetMap.TextColor);
             g.DrawString(Map.fntMenuText, "Sell symbols", new Vector2(WindowX + 70 * Ratio, WindowY + 96 * Ratio), SorcererStreetMap.TextColor);
-            g.DrawString(Map.fntMenuText, "Do nothing", new Vector2(WindowX + 70 * Ratio, WindowY + 132 * Ratio), SorcererStreetMap.TextColor);
+            if (CanSteal)
+            {
+                g.DrawString(Map.fntMenuText, "Steal symbols", new Vector2(WindowX + 70 * Ratio, WindowY + 132 * Ratio), SorcererStreetMap.TextColor);
+            }
+
+            g.DrawString(Map.fntMenuText, "Do nothing", new Vector2(WindowX + 70 * Ratio, LastChoiceY), SorcererStreetMap.TextColor);
             MenuHelper.DrawFingerIcon(g, new Vector2(WindowX - 26 * Ratio, WindowY + (60 + 36 * ActionMenuCursor) * Ratio), Ratio);
         }
 
@@ -619,6 +712,12 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                 g.DrawString(Map.fntMenuText, Market.GetPrice(SymbolMarket.Elements[E]).ToString(), new Vector2(ColumnX + 45 * Ratio, HeaderY), SorcererStreetMap.TextColor);
             }
 
+            int PointedPlayerIndex = ActivePlayerIndex;
+            if (ChosenTrade == Trades.Steal)
+            {
+                PointedPlayerIndex = VictimIndex;
+            }
+
             for (int P = 0; P < Map.ListPlayer.Count; P++)
             {
                 Player SymbolOwner = Map.ListPlayer[P];
@@ -637,7 +736,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
                     g.DrawString(Map.fntMenuText, Holding.ToString(), new Vector2(WindowX + (395 + 135 * E) * Ratio, NameY), SorcererStreetMap.TextColor);
                 }
 
-                if (SymbolOwner == ActivePlayer && Step != ShopSteps.Area)
+                if (P == PointedPlayerIndex && Step != ShopSteps.Area)
                 {
                     MenuHelper.DrawFingerIcon(g, new Vector2(WindowX + (299 + 135 * ElementIndex) * Ratio, NameY), Ratio);
                 }
@@ -648,7 +747,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         {
             Area SelectedArea = Map.ListArea[AreaIndex];
             ElementalAffinity SelectedElement = SymbolMarket.Elements[ElementIndex];
-            long TotalPrice = Convert.ToInt64(Quantity) * Map.SymbolEconomy.GetMarket(SelectedArea).GetPrice(SelectedElement);
+            long TotalPrice = Convert.ToInt64(Quantity) * GetPrice(SelectedArea, SelectedElement);
             float WindowX = 425 * Ratio;
             float WindowY = 537 * Ratio;
             float QuantityY = WindowY + 51 * Ratio;
@@ -656,15 +755,19 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), (int)(430 * Ratio), (int)(132 * Ratio));
 
             string Prompt = "How many will you buy?";
-            if (Selling)
+            if (ChosenTrade == Trades.Sell)
             {
                 Prompt = "How many will you sell?";
+            }
+            else if (ChosenTrade == Trades.Steal)
+            {
+                Prompt = "How many will you steal?";
             }
 
             g.DrawString(Map.fntMenuText, Prompt, new Vector2(WindowX + 50 * Ratio, WindowY + 15 * Ratio), SorcererStreetMap.TextColor);
             g.DrawStringRightAligned(Map.fntMenuText, "1", new Vector2(WindowX + 182 * Ratio, QuantityY), SorcererStreetMap.TextColor);
             g.DrawString(Map.fntMenuText, "~", new Vector2(WindowX + 192 * Ratio, QuantityY), SorcererStreetMap.TextColor);
-            g.DrawString(Map.fntMenuText, GetTradeLimit(SelectedArea, SelectedElement, Selling).ToString(), new Vector2(WindowX + 215 * Ratio, QuantityY), SorcererStreetMap.TextColor);
+            g.DrawString(Map.fntMenuText, GetTradeLimit(SelectedArea, SelectedElement).ToString(), new Vector2(WindowX + 215 * Ratio, QuantityY), SorcererStreetMap.TextColor);
             g.DrawString(Map.fntMenuText, Quantity.ToString(), new Vector2(WindowX + 330 * Ratio, QuantityY), SorcererStreetMap.TextColor);
             g.DrawString(Map.fntMenuText, "Total", new Vector2(WindowX + 88 * Ratio, TotalY), SorcererStreetMap.TextColor);
             g.Draw(Map.Symbols.sprMenuG, new Rectangle((int)(WindowX + 165 * Ratio), (int)TotalY, (int)(17 * Ratio), (int)(32 * Ratio)), Color.White);
@@ -678,7 +781,7 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
         private void DrawTradeConfirmation(CustomSpriteBatch g, float Ratio)
         {
             ElementalAffinity SelectedElement = SymbolMarket.Elements[ElementIndex];
-            int Price = Map.SymbolEconomy.GetMarket(Map.ListArea[AreaIndex]).GetPrice(SelectedElement);
+            int Price = GetPrice(Map.ListArea[AreaIndex], SelectedElement);
             int WindowWidth = (int)(400 * Ratio);
             int WindowHeight = (int)(204 * Ratio);
             int WindowX = (Constants.Width - WindowWidth) / 2;
@@ -687,9 +790,13 @@ namespace ProjectEternity.GameScreens.SorcererStreetScreen
             MenuHelper.DrawBox(g, new Vector2(WindowX, WindowY), WindowWidth, WindowHeight);
 
             string TradeLabel = "Purchase ";
-            if (Selling)
+            if (ChosenTrade == Trades.Sell)
             {
                 TradeLabel = "Sell ";
+            }
+            else if (ChosenTrade == Trades.Steal)
+            {
+                TradeLabel = "Steal ";
             }
 
             string SymbolLabel = " symbols";
